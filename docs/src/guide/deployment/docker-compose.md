@@ -35,9 +35,7 @@ and every console on one listener (the auth console at `/console/auth`, the admi
 console at `/console/admin`, the account console at `/console/account`). To run the
 consoles as their own service instead, see
 [Console Replicas](./console-replicas.md). The `command` is the CLI's own
-argument list; `start` is also the image's default command, and the former
-`server/core` prefix is deprecated (accepted with a notice on stderr for the
-rest of the 1.0.0-beta line, removed in v1.0.0).
+argument list; `start` is also the image's default command.
 
 The Authup container carries no volume, because the image keeps no durable
 state: every durable value lives in the database. The volume in the example

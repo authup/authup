@@ -18,6 +18,18 @@ unchanged.
 **Action required:** none for a relying party following OIDC RP-Initiated Logout. A custom caller
 posting to `/logout` must send one of the two media types.
 
+### The `server/core` prefix and the worker's `GET /` are removed
+
+Both were deprecated in the 1.0.0-beta line and are now gone:
+
+- **The image no longer strips a `server/core` prefix** from the container command.
+  `server/core start` fails as an unknown command.
+- **The worker answers `GET /` with 404.** Its health lives at `/readyz` and `/livez`.
+
+**Action required:** pass the CLI's own argument list as the container command (`start`,
+`start worker`, `migration run`), and point worker probes at `/readyz` (and `/livez`).
+The helm chart and the files `create-authup` writes already do both.
+
 ## v1.0.0-beta.77 (was: next release after v1.0.0-beta.76)
 
 ### Provisioning binds a realm's relations after its entities

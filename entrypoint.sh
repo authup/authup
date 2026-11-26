@@ -12,13 +12,7 @@ set -e
 BASE_DIR=/opt/authup
 
 # One binary, so the container command is the CLI's own argument list:
-# `start`, `start worker`, `start console admin`, `migration run`. The
-# `server/core` prefix selected a binary while the image carried several.
-# It is stripped through the 1.0.0-beta line and removed in v1.0.0.
-if [ "${1}" = "server/core" ]; then
-    echo "The 'server/core' prefix is deprecated and is removed in v1.0.0: pass the command directly (start, start worker, start console admin, migration run)." >&2
-    shift
-fi
+# `start`, `start worker`, `start console admin`, `migration run`.
 
 # typeorm resolves a nested workspace driver install (better-sqlite3)
 # through a process.cwd()/node_modules fallback and the lockfile nests

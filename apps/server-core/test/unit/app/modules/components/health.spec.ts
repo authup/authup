@@ -46,7 +46,7 @@ describe('app/modules/components/health', () => {
         const { baseURL, app } = await serve();
 
         try {
-            const response = await fetch(`${baseURL}/`);
+            const response = await fetch(`${baseURL}/readyz`);
 
             expect(response.status).toEqual(200);
             expect(await response.json()).toEqual({
@@ -54,7 +54,7 @@ describe('app/modules/components/health', () => {
                 checks: [{ name: 'components', ok: true }],
                 components: [],
             });
-            expect((await fetch(`${baseURL}/`, { method: 'HEAD' })).status).toEqual(200);
+            expect((await fetch(`${baseURL}/readyz`, { method: 'HEAD' })).status).toEqual(200);
         } finally {
             await app.teardown();
         }
@@ -78,7 +78,7 @@ describe('app/modules/components/health', () => {
         const { baseURL, app } = await serve(health);
 
         try {
-            const response = await fetch(`${baseURL}/`);
+            const response = await fetch(`${baseURL}/readyz`);
 
             expect(response.status).toEqual(503);
             expect(await response.json()).toEqual({
@@ -87,7 +87,7 @@ describe('app/modules/components/health', () => {
                 components: health.components,
             });
 
-            expect((await fetch(`${baseURL}/`, { method: 'HEAD' })).status).toEqual(503);
+            expect((await fetch(`${baseURL}/readyz`, { method: 'HEAD' })).status).toEqual(503);
         } finally {
             await app.teardown();
         }
@@ -101,15 +101,16 @@ describe('app/modules/components/health', () => {
         });
 
         try {
-            expect((await fetch(`${baseURL}/?probe=1`)).status).toEqual(200);
-            expect((await fetch(`${baseURL}/`, { method: 'POST' })).status).toEqual(404);
+            expect((await fetch(`${baseURL}/readyz?probe=1`)).status).toEqual(200);
+            expect((await fetch(`${baseURL}/readyz`, { method: 'POST' })).status).toEqual(404);
+            expect((await fetch(`${baseURL}/`)).status).toEqual(404);
             expect((await fetch(`${baseURL}/health`)).status).toEqual(404);
         } finally {
             await app.teardown();
         }
     });
 
-    it('should answer /readyz like the deprecated root path', async () => {
+    it('should answer HEAD /readyz with the status of GET /readyz', async () => {
         const health : ComponentsHealth = {
             healthy: false,
             hung: false,
@@ -128,11 +129,9 @@ describe('app/modules/components/health', () => {
 
         try {
             const ready = await fetch(`${baseURL}/readyz`);
-            const root = await fetch(`${baseURL}/`);
 
             expect(ready.status).toEqual(503);
             expect(ready.headers.get('cache-control')).toEqual('no-store');
-            expect(await ready.json()).toEqual(await root.json());
             expect((await fetch(`${baseURL}/readyz`, { method: 'HEAD' })).status).toEqual(503);
         } finally {
             await app.teardown();
