@@ -91,16 +91,46 @@ describe('record shell on /users/:id', () => {
     it('should drop the Security tab without the three security permissions', async () => {
         allow([PermissionName.USER_UPDATE, PermissionName.USER_ROLE_READ]);
 
-        const { wrapper, router } = await mountUser(`/users/${USER_ID}`);
+        const { wrapper } = await mountUser(`/users/${USER_ID}`);
 
         await vi.waitFor(() => expect(tabLabels(wrapper)).toEqual(['Overview', 'Access']), { timeout: 10_000 });
 
-        await router.push(`/users/${USER_ID}/security`);
-        await flushPromises();
+        wrapper.unmount();
+    });
 
+    it('should send a tab with no visible view to the record overview', async () => {
+        allow([PermissionName.USER_UPDATE, PermissionName.USER_ROLE_READ]);
+
+        const { wrapper, router } = await mountUser(`/users/${USER_ID}/security`);
+
+        await vi.waitFor(() => expect(router.currentRoute.value.path).toEqual(`/users/${USER_ID}`), { timeout: 10_000 });
         expect(wrapper.find('[data-record-views]').exists()).toBe(false);
 
         wrapper.unmount();
+    });
+
+    it('should mount no view before every permission check has settled', async () => {
+        const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockImplementation(async (ctx: PermissionEvaluationContext) => {
+            const requested = Array.isArray(ctx.name) ? ctx.name : [ctx.name];
+
+            // the permissions view settles late: until then, the fallback must not mount
+            if (requested.includes(PermissionName.USER_PERMISSION_READ)) {
+                await gate;
+            }
+        });
+
+        const mounted = await mountUser(`/users/${USER_ID}/access?view=permissions`);
+
+        expect(mounted.wrapper.find('[data-view]').exists()).toBe(false);
+        expect(mounted.httpClient.requests.some((request) => request.url.startsWith('user-roles'))).toBe(false);
+
+        release();
+
+        await vi.waitFor(() => expect(mounted.wrapper.find('[data-view="permissions"]').exists()).toBe(true), { timeout: 10_000 });
+
+        mounted.wrapper.unmount();
     });
 
     it('should render the view named by ?view=', async () => {

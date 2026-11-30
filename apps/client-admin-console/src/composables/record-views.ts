@@ -5,34 +5,41 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { usePermissionCheck, useTranslations } from '@authup/client-web-kit';
+import { usePermissionCheckState, useTranslations } from '@authup/client-web-kit';
 import { writeRouteQuery } from '@authup/client-web-admin-kit';
 import { TranslatorTranslationCommonKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import type { MaybeRefOrGetter, Ref } from 'vue';
 import { computed, toValue } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { RecordViewSections } from '../config/layout/record-views.ts';
+import { RECORD_VIEW_TABS, RecordViewSections } from '../config/layout/record-views.ts';
 import type { LayoutSection } from '../config/layout/sections.ts';
 import type { RecordView, RecordViewTab } from '../config/layout/types.ts';
 
-const TAB_ORDER : RecordViewTab[] = ['access', 'security', 'activity'];
+export type VisibleViews = {
+    views: Ref<RecordView[]>,
+    /** Whether every permission check has answered, so `views` is final. */
+    settled: Ref<boolean>,
+};
 
 /**
  * The record views of a section the actor may see. Resolves permissions
  * through `inject()`, so it has to run synchronously in `setup()`.
  */
-export function useVisibleViews(section: LayoutSection) : Ref<RecordView[]> {
+export function useVisibleViews(section: LayoutSection) : VisibleViews {
     const views = RecordViewSections[section] ?? [];
     const names = [...new Set(views.flatMap((view) => view.permissions ?? []))];
-    const allowed = new Map(names.map((name) => [name, usePermissionCheck({ name })]));
+    const checks = new Map(names.map((name) => [name, usePermissionCheckState({ name })]));
 
-    return computed(() => views.filter((view) => !view.permissions ||
-        view.permissions.some((name) => allowed.get(name)?.value)));
+    return {
+        views: computed(() => views.filter((view) => !view.permissions ||
+            view.permissions.some((name) => checks.get(name)?.allowed.value))),
+        settled: computed(() => checks.values().every((check) => check.settled.value)),
+    };
 }
 
 /** The nav items of a record page: Overview plus every tab with a visible view. */
 export function useRecordTabs(section: LayoutSection, entityId: Ref<string | undefined>) {
-    const visible = useVisibleViews(section);
+    const { views: visible } = useVisibleViews(section);
     const translations = useTranslations([
         { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.OVERVIEW },
         { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.ACCESS },
@@ -49,21 +56,29 @@ export function useRecordTabs(section: LayoutSection, entityId: Ref<string | und
 
         return [
             { name: translations.overview, url: base },
-            ...TAB_ORDER
+            ...RECORD_VIEW_TABS
                 .filter((tab) => visible.value.some((view) => view.tab === tab))
                 .map((tab) => ({ name: translations[tab], url: `${base}/${tab}` })),
         ];
     });
 }
 
-/** The `?view=` switch of one tab: its visible views, the selected one and the writer. */
+/**
+ * The `?view=` switch of one tab: its visible views, the selected one and the
+ * writer. Nothing is selected until every check has settled, so a view the
+ * actor turns out to see is never replaced by a fallback that already loaded.
+ */
 export function useRecordView(section: LayoutSection, tab: MaybeRefOrGetter<RecordViewTab>) {
     const route = useRoute();
     const router = useRouter();
-    const visible = useVisibleViews(section);
+    const { views: visible, settled } = useVisibleViews(section);
     const views = computed(() => visible.value.filter((view) => view.tab === toValue(tab)));
 
     const current = computed(() => {
+        if (!settled.value) {
+            return undefined;
+        }
+
         const key = route.query.view;
 
         return views.value.find((view) => view.key === key) ?? views.value[0];
@@ -76,6 +91,7 @@ export function useRecordView(section: LayoutSection, tab: MaybeRefOrGetter<Reco
     return {
         views,
         current,
+        settled,
         select,
     };
 }

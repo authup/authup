@@ -24,7 +24,13 @@ import { buildActivityFilters } from '../../config/layout/activity.ts';
 import type { ActivityDirection } from '../../config/layout/types.ts';
 import { EVENT_SORT_KEYS, useEventRail } from '../../composables/event-list.ts';
 
-const FILTER_KEYS = ['from', 'to', 'event', 'ref'] as const;
+type FilterKey = 'from' | 'to' | 'event' | 'ref';
+
+// The ref filter narrows the actions only: in changes mode a stray ?ref is no filter.
+const FILTER_KEYS : Record<ActivityDirection, FilterKey[]> = {
+    changes: ['from', 'to', 'event'],
+    actions: ['from', 'to', 'event', 'ref'],
+};
 
 export default defineComponent({
     components: {
@@ -54,7 +60,7 @@ export default defineComponent({
     },
     emits: ['failed'],
     setup(props, { emit }) {
-        const filter = useFilterQuery(FILTER_KEYS);
+        const filter = useFilterQuery<FilterKey>(FILTER_KEYS[props.direction]);
         const sort = useTableSort({
             allowed: EVENT_SORT_KEYS,
             fallback: [{ key: 'createdAt', direction: 'desc' }],

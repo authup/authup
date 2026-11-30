@@ -9,12 +9,10 @@ import { pickEntityAPI } from '@authup/core-http-kit';
 import type { IClient } from '@authup/core-http-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import { buildActivityFilters } from './activity.ts';
-import { JunctionDefinitions } from './junctions.ts';
 import { EntityType } from '@authup/core-kit';
-import type { EntityTypeMap } from '@authup/core-kit';
 import type {
     ActivityDirection,
-    AssignedJunction,
+    JunctionDefinition,
     RecordSummaryContext,
     RecordViewSummary,
 } from './types.ts';
@@ -34,12 +32,10 @@ function toSummary<T extends { id: string }>(
     };
 }
 
-/** One generic loader for every assigned-only junction view. */
-export function buildJunctionSummary(junction: AssignedJunction) {
-    const definition = JunctionDefinitions[junction];
-
-    return async (client: IClient, id: string): Promise<RecordViewSummary> => {
-        const api = pickEntityAPI(client, definition.junction as keyof EntityTypeMap);
+/** One generic loader for every assigned-only junction view, in the order the view lists. */
+export function buildJunctionSummary(definition: JunctionDefinition) {
+    return async (client: IClient, id: string, context: RecordSummaryContext): Promise<RecordViewSummary> => {
+        const api = pickEntityAPI(client, definition.junction);
 
         if (!api?.getMany) {
             return { total: 0, items: [] };
@@ -48,13 +44,14 @@ export function buildJunctionSummary(junction: AssignedJunction) {
         const response = await api.getMany({
             filters: { [definition.ownerKey]: id },
             relations: [definition.targetRelation],
+            sorts: [`${definition.targetRelation}.name`],
             pagination: { limit: RECORD_SUMMARY_LIMIT },
         });
 
         return toSummary<SummaryRow>(response, (row) => {
             const target = row[definition.targetRelation] as { name?: string, displayName?: string } | undefined;
 
-            return target?.displayName || target?.name || row.id;
+            return target ? context.translateEntityName(definition.target, target) : row.id;
         });
     };
 }

@@ -16,27 +16,8 @@ import {
     it,
     vi,
 } from 'vitest';
-import { defineComponent, h } from 'vue';
-import { RouterView } from 'vue-router';
-import { provideAdminConsoleConfig } from '../../src/di.ts';
-import { mountPage, warmRecordViews } from '../utils/index.ts';
-
-/** The shell the console boots with: the pages inject its runtime config. */
-const Root = defineComponent({
-    setup() {
-        provideAdminConsoleConfig({
-            apiUrl: 'http://fake.test',
-            accountConsoleUrl: 'http://fake.test/console/account',
-            basePath: '/console/admin',
-            clientId: 'admin-console',
-            cookiePath: '/',
-            cookieSession: false,
-            enabled: true,
-        });
-
-        return () => h(RouterView);
-    },
-});
+import { RecordViewSections } from '../../src/config/layout/record-views.ts';
+import { ConfigRoot, mountPage, warmRecordViews } from '../utils/index.ts';
 
 const ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
 
@@ -114,13 +95,21 @@ async function mountSection(section: string, suffix: string) {
                 offset: 0,
             },
         }),
-    }, undefined, { root: Root });
+    }, undefined, { root: ConfigRoot });
 
     await flushPromises();
     await flushPromises();
 
     return mounted;
 }
+
+describe('record view table', () => {
+    it.each(Object.entries(RecordViewSections))('should name every view of %s once', (_section, views) => {
+        const keys = (views ?? []).map((view) => view.key);
+
+        expect(new Set(keys).size).toEqual(keys.length);
+    });
+});
 
 describe('record shell on every section', () => {
     beforeAll(warmRecordViews, 30_000);
@@ -240,7 +229,7 @@ describe('record shell on every section', () => {
                     offset: 0,
                 },
             }),
-        }, undefined, { root: Root });
+        }, undefined, { root: ConfigRoot });
 
         await vi.waitFor(() => expect(requests.join('')).toContain('clientId'), { timeout: 10_000 });
         expect(requests.join('')).toContain(ID);
@@ -250,32 +239,28 @@ describe('record shell on every section', () => {
         wrapper.unmount();
     });
 
-    it('should redirect the retired child routes onto their tab and view', async () => {
+    it.each([
+        ['clients', 'roles', 'access', 'roles'],
+        ['clients', 'permissions', 'access', 'permissions'],
+        ['clients', 'scopes', 'access', 'scopes'],
+        ['clients', 'token-exchange-capabilities', 'security', 'token-exchange-capabilities'],
+        ['roles', 'users', 'access', 'users'],
+        ['roles', 'clients', 'access', 'clients'],
+        ['roles', 'permissions', 'access', 'permissions'],
+        ['permissions', 'policies', 'access', 'policies'],
+        ['permissions', 'roles', 'access', 'roles'],
+        ['permissions', 'users', 'access', 'users'],
+        ['permissions', 'clients', 'access', 'clients'],
+        ['scopes', 'clients', 'access', 'clients'],
+        ['identity-providers', 'roles', 'access', 'roles'],
+    ])('should redirect the retired route /%s/:id/%s onto its tab and view', async (section, old, tab, view) => {
         allow();
 
-        const cases : [string, string, string, string][] = [
-            ['clients', 'roles', 'access', 'roles'],
-            ['clients', 'permissions', 'access', 'permissions'],
-            ['clients', 'scopes', 'access', 'scopes'],
-            ['clients', 'token-exchange-capabilities', 'security', 'token-exchange-capabilities'],
-            ['roles', 'users', 'access', 'users'],
-            ['roles', 'clients', 'access', 'clients'],
-            ['roles', 'permissions', 'access', 'permissions'],
-            ['permissions', 'policies', 'access', 'policies'],
-            ['permissions', 'roles', 'access', 'roles'],
-            ['permissions', 'users', 'access', 'users'],
-            ['permissions', 'clients', 'access', 'clients'],
-            ['scopes', 'clients', 'access', 'clients'],
-            ['identity-providers', 'roles', 'access', 'roles'],
-        ];
+        const { wrapper, router } = await mountSection(section, `/${old}`);
 
-        for (const [section, old, tab, view] of cases) {
-            const { wrapper, router } = await mountSection(section, `/${old}`);
-
-            expect(router.currentRoute.value.path, `${section}/${old}`).toEqual(`/${section}/${ID}/${tab}`);
-            expect(router.currentRoute.value.query.view, `${section}/${old}`).toEqual(view);
-            wrapper.unmount();
-        }
+        expect(router.currentRoute.value.path).toEqual(`/${section}/${ID}/${tab}`);
+        expect(router.currentRoute.value.query.view).toEqual(view);
+        wrapper.unmount();
     });
 
     it('should redirect the client url route onto its overview', async () => {

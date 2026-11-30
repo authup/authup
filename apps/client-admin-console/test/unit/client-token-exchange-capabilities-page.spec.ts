@@ -16,6 +16,7 @@ import { VCModalContent } from '@vuecs/overlays';
 import type { RouteRecordRaw } from 'vue-router';
 import {
     afterEach,
+    beforeAll,
     describe,
     expect,
     it,
@@ -23,7 +24,7 @@ import {
 } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { routes } from '../../src/router.ts';
-import { mountPage } from '../utils/index.ts';
+import { ConfigRoot, mountPage, warmRecordViews } from '../utils/index.ts';
 
 const CLIENT_ID = '3f5a1c2e-7d4b-4e8a-9c0f-1a2b3c4d5e6f';
 const CAPABILITY_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -68,7 +69,14 @@ function allow(...names: string[]) {
     });
 }
 
-async function mountCapabilities(path: string = CAPABILITIES_URL) {
+type Mounted = Awaited<ReturnType<typeof mountPage>>;
+
+/** What the mount waits for: by default the capability table. */
+type Ready = (mounted: Mounted) => void;
+
+const tableReady : Ready = (mounted) => expect(mounted.wrapper.find('table').exists()).toBe(true);
+
+async function mountCapabilities(path: string = CAPABILITIES_URL, ready: Ready = tableReady) {
     const mounted = await mountPage(path, {
         [`GET /clients/${CLIENT_ID}`]: () => ({
             data: {
@@ -94,22 +102,28 @@ async function mountCapabilities(path: string = CAPABILITIES_URL) {
             },
             meta: {},
         }),
-    }, testRoutes);
+    }, testRoutes, { root: ConfigRoot });
 
-    await flushPromises();
+    await vi.waitFor(() => ready(mounted), { timeout: 10_000 });
     await flushPromises();
 
     return mounted;
 }
 
-function capabilityRequests(mounted: Awaited<ReturnType<typeof mountCapabilities>>, method: string) {
+function capabilityRequests(mounted: Mounted, method: string) {
     return mounted.httpClient.requests.filter(
         (request) => request.method === method &&
             new URL(request.url, 'http://localhost').pathname === '/client-token-exchange-capabilities',
     );
 }
 
-describe('src/pages/clients/[id]/token-exchange-capabilities.vue', () => {
+function tabLabels(mounted: Mounted) {
+    return mounted.wrapper.findAll('[data-record-tabs] a').map((el) => el.text());
+}
+
+describe('client token exchange capabilities view', () => {
+    beforeAll(warmRecordViews, 30_000);
+
     afterEach(() => {
         vi.restoreAllMocks();
     });
@@ -117,18 +131,23 @@ describe('src/pages/clients/[id]/token-exchange-capabilities.vue', () => {
     it('should hide the tab without any permission that reads the capabilities', async () => {
         allow(PermissionName.CLIENT_UPDATE);
 
-        const { wrapper } = await mountCapabilities(`/clients/${CLIENT_ID}/probe`);
+        const mounted = await mountCapabilities(`/clients/${CLIENT_ID}/probe`, (current) => {
+            expect(current.wrapper.find('.probe').exists()).toBe(true);
+            expect(tabLabels(current)).toContain('Access');
+        });
 
-        expect(wrapper.find('.probe').exists()).toBe(true);
-        expect(wrapper.text()).not.toContain('Token exchange capabilities');
+        expect(tabLabels(mounted)).not.toContain('Security');
 
-        wrapper.unmount();
+        mounted.wrapper.unmount();
     });
 
     it('should neither render nor load the capabilities without a permission that reads them', async () => {
         allow(PermissionName.CLIENT_UPDATE);
 
-        const mounted = await mountCapabilities();
+        // the tab holds nothing the actor may see, so the record's Overview answers
+        const mounted = await mountCapabilities(CAPABILITIES_URL, (current) => {
+            expect(current.router.currentRoute.value.path).toEqual(`/clients/${CLIENT_ID}`);
+        });
 
         expect(mounted.wrapper.find('table').exists()).toBe(false);
         expect(capabilityRequests(mounted, 'GET')).toHaveLength(0);

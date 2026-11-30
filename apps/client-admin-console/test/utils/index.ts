@@ -18,12 +18,30 @@ import { Suspense, defineComponent, h } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
 import { RecordViewSections } from '../../src/config/layout/record-views.ts';
+import { provideAdminConsoleConfig } from '../../src/di.ts';
 import { routes as appRoutes } from '../../src/router.ts';
 import type { MountPageOptions } from './types.ts';
 
 export type { MountPageOptions } from './types.ts';
 
 const noop = () => undefined;
+
+/** The shell the console boots with, for a page that injects its runtime config (`options.root`). */
+export const ConfigRoot = defineComponent({
+    setup() {
+        provideAdminConsoleConfig({
+            apiUrl: 'http://fake.test',
+            accountConsoleUrl: 'http://fake.test/console/account',
+            basePath: '/console/admin',
+            clientId: 'admin-console',
+            cookiePath: '/',
+            cookieSession: false,
+            enabled: true,
+        });
+
+        return () => h(RouterView);
+    },
+});
 
 /**
  * Mount the page a path resolves to, behind a memory-history router over the

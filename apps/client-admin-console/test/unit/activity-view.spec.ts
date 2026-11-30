@@ -152,6 +152,8 @@ describe('activity tab on /users/:id', () => {
         expect(eventReads(mounted).pop()).not.toContain('refType,\'session\'');
         // only the table header names it, the rail field is absent
         expect(mounted.wrapper.text().split('Reference')).toHaveLength(2);
+        // and a stray ?ref is no active filter there
+        expect(mounted.wrapper.find('[data-action="reset"]').attributes('disabled')).toBeDefined();
 
         mounted.wrapper.unmount();
     });

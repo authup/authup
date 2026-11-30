@@ -38,16 +38,18 @@ export default defineComponent({
         });
 
         const summary = ref<RecordViewSummary>({ total: 0, items: [] });
-        const failed = ref(false);
+        // The total is shown once read: a "(0)" before the load would be a claim.
+        const loaded = ref(false);
 
         // Best-effort: a failed read leaves the panel empty and says nothing.
         onMounted(async () => {
             try {
                 if (props.view.summary) {
                     summary.value = await props.view.summary(client, props.entityId, { translateEntityName });
+                    loaded.value = true;
                 }
             } catch {
-                failed.value = true;
+                // the panel stays empty
             }
         });
 
@@ -57,7 +59,7 @@ export default defineComponent({
             title,
             viewAll,
             summary,
-            failed,
+            loaded,
             url,
         };
     },
@@ -75,7 +77,7 @@ export default defineComponent({
                 data-summary-all
                 class="normal-case"
             >
-                {{ viewAll }}<template v-if="!failed">
+                {{ viewAll }}<template v-if="loaded">
                     ({{ summary.total }})
                 </template>
             </VCLink>

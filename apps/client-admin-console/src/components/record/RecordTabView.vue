@@ -2,7 +2,13 @@
 import { useTranslations } from '@authup/client-web-kit';
 import { VCButton } from '@vuecs/button';
 import type { Component, PropType } from 'vue';
-import { computed, defineAsyncComponent, defineComponent } from 'vue';
+import {
+    computed,
+    defineAsyncComponent,
+    defineComponent,
+    watch,
+} from 'vue';
+import { useRouter } from 'vue-router';
 import { RecordViewSections } from '../../config/layout/record-views.ts';
 import { useRecordView } from '../../composables/record-views.ts';
 import type { LayoutSection } from '../../config/layout/sections.ts';
@@ -21,7 +27,7 @@ export default defineComponent({
             required: true,
         },
         entity: {
-            type: Object,
+            type: Object as PropType<{ id: string }>,
             required: true,
         },
     },
@@ -29,8 +35,19 @@ export default defineComponent({
         const {
             views,
             current,
+            settled,
             select,
         } = useRecordView(props.section, () => props.tab);
+
+        // A tab the actor may see nothing of (a bookmark, a narrowed grant)
+        // lands on the record's Overview rather than a blank area.
+        const router = useRouter();
+
+        watch([settled, () => views.value.length], ([done, count]) => {
+            if (done && count === 0) {
+                router.replace(`/${props.section}/${props.entity.id}`);
+            }
+        }, { immediate: true });
 
         const labels = useTranslations(
             (RecordViewSections[props.section] ?? [])

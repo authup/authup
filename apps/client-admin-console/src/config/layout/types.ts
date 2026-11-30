@@ -72,34 +72,29 @@ export type RecordView = {
     summary?: (client: IClient, id: string, context: RecordSummaryContext) => Promise<RecordViewSummary>,
 };
 
-/** The junction an assigned-only view lists: the owner's rows with the other side included. */
-export type JunctionDefinition = {
-    junction: `${EntityType}`,
-    ownerKey: string,
-    targetKey: string,
-    target: `${EntityType}`,
-    /** The relation the junction row carries the target in, also the prefix of its filter and sort keys. */
-    targetRelation: string,
-    createPermission: PermissionName,
-    deletePermission: PermissionName,
-};
-
-/**
- * The assigned-only views, by id: the junction type for the direction its
- * owner comes first in, `:by<Owner>` for the reverse direction of a junction
- * both sides list (a role's users, a scope's clients).
- */
-export type AssignedJunction = `${EntityType.USER_ROLE}` |
+/** The junction types an assigned-only view lists. */
+export type JunctionEntityType = `${EntityType.USER_ROLE}` |
     `${EntityType.USER_PERMISSION}` |
     `${EntityType.CLIENT_ROLE}` |
     `${EntityType.CLIENT_PERMISSION}` |
     `${EntityType.CLIENT_SCOPE}` |
     `${EntityType.ROLE_PERMISSION}` |
     `${EntityType.PERMISSION_POLICY}` |
-    `${EntityType.IDENTITY_PROVIDER_ROLE_MAPPING}` |
-    `${EntityType.USER_ROLE}:byRole` |
-    `${EntityType.CLIENT_ROLE}:byRole` |
-    `${EntityType.ROLE_PERMISSION}:byPermission` |
-    `${EntityType.USER_PERMISSION}:byPermission` |
-    `${EntityType.CLIENT_PERMISSION}:byPermission` |
-    `${EntityType.CLIENT_SCOPE}:byScope`;
+    `${EntityType.IDENTITY_PROVIDER_ROLE_MAPPING}`;
+
+/**
+ * The junction an assigned-only view lists: the owner's rows with the other
+ * side included. A junction both sides list has one definition per direction.
+ */
+export type JunctionDefinition = {
+    junction: JunctionEntityType,
+    ownerKey: string,
+    targetKey: string,
+    target: `${EntityType}`,
+    /** The relation the junction row carries the target in, also the prefix of its filter and sort keys. */
+    targetRelation: string,
+    /** Narrows the targets the Assign dialog offers (a permission takes root policies only). */
+    targetFilters?: Record<string, string | null>,
+    createPermission: PermissionName,
+    deletePermission: PermissionName,
+};

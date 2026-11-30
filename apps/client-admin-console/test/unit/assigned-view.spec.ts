@@ -7,6 +7,7 @@
 
 import { PermissionEvaluator } from '@authup/access';
 import type { PermissionEvaluationContext } from '@authup/access';
+import { AIdentityProviderRoleAssignment } from '@authup/client-web-kit';
 import type { FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
 import {
@@ -44,6 +45,7 @@ function allow() {
 
 type Handlers = {
     create?: (request: FakeRequest) => unknown,
+    remove?: (request: FakeRequest) => unknown,
     rolesTotal?: number,
 };
 
@@ -86,7 +88,7 @@ async function mountAccess(path: string = ACCESS_URL, handlers: Handlers = {}) {
             data: { ...(request.body as Record<string, unknown>), id: 'new-id' },
             meta: {},
         })),
-        [`DELETE /user-roles/${JUNCTION_ID}`]: () => ({ data: { id: JUNCTION_ID }, meta: {} }),
+        [`DELETE /user-roles/${JUNCTION_ID}`]: handlers.remove ?? (() => ({ data: { id: JUNCTION_ID }, meta: {} })),
         '*': () => ({
             data: [],
             meta: {
@@ -224,7 +226,7 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         await flushPromises();
         await flushPromises();
 
-        expect(show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger' }));
+        await vi.waitFor(() => expect(show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning' })));
 
         mounted.wrapper.unmount();
     });
@@ -232,7 +234,7 @@ describe('assigned-only junction view (/users/:id/access)', () => {
     it('should delete the junction row on remove', async () => {
         const mounted = await mountAccess();
 
-        await mounted.wrapper.find('table button[aria-label="Delete"], table button[title="Delete"]').trigger('click');
+        await mounted.wrapper.find('table button[aria-label="Remove"]').trigger('click');
         await flushPromises();
         await flushPromises();
 
@@ -247,6 +249,21 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         mounted.wrapper.unmount();
     });
 
+    it('should show an error toast when the removal is refused', async () => {
+        const mounted = await mountAccess(ACCESS_URL, {
+            remove: () => {
+                throw new Error('forbidden');
+            },
+        });
+
+        await mounted.wrapper.find('table button[aria-label="Remove"]').trigger('click');
+
+        await vi.waitFor(() => expect(show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning' })));
+        expect(mounted.wrapper.find('table').text()).toContain('admin-role');
+
+        mounted.wrapper.unmount();
+    });
+
     it('should hint at the page limit when the target list is longer', async () => {
         const mounted = await mountAccess(ACCESS_URL, { rolesTotal: 45 });
 
@@ -255,6 +272,82 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         await flushPromises();
 
         expect(document.querySelector('[data-assign-limit]')?.textContent).toContain('first 20');
+
+        mounted.wrapper.unmount();
+    });
+});
+
+const RECORD_ID = '2a7d9c1b-3e4f-4a5b-8c6d-7e8f9a0b1c2d';
+const POLICY_ID = '6d5c4b3a-2f1e-4d0c-9b8a-7f6e5d4c3b2a';
+
+function collection(data: Record<string, unknown>[]) {
+    return {
+        data,
+        meta: {
+            total: data.length,
+            limit: 20,
+            offset: 0,
+        },
+    };
+}
+
+describe('access views with their own semantics', () => {
+    beforeAll(warmRecordViews, 30_000);
+
+    beforeEach(() => {
+        allow();
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('should offer the root policies only when assigning to a permission', async () => {
+        const mounted = await mountPage(`/permissions/${RECORD_ID}/access?view=policies`, {
+            [`GET /permissions/${RECORD_ID}`]: () => ({ data: { id: RECORD_ID, name: 'data_read' }, meta: {} }),
+            'GET /policies': () => collection([{ id: POLICY_ID, name: 'group' }]),
+            '*': () => collection([]),
+        });
+
+        await vi.waitFor(() => expect(mounted.wrapper.find('[data-assign-open]').exists()).toBe(true), { timeout: 10_000 });
+        await mounted.wrapper.find('[data-assign-open]').trigger('click');
+
+        const reads = () => mounted.httpClient.requests
+            .filter((request) => request.method === 'GET' &&
+                new URL(request.url, 'http://localhost').pathname === '/policies')
+            .map((request) => new URL(request.url, 'http://localhost').searchParams.get('filter'));
+
+        await vi.waitFor(() => expect(reads()).toHaveLength(1), { timeout: 10_000 });
+        expect(reads()[0]).toContain('parentId');
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should edit the claim condition of an identity provider role mapping', async () => {
+        const mounted = await mountPage(`/identity-providers/${RECORD_ID}/access`, {
+            [`GET /identity-providers/${RECORD_ID}`]: () => ({
+                data: {
+                    id: RECORD_ID,
+                    name: 'github',
+                    protocol: 'oauth2',
+                },
+                meta: {},
+            }),
+            'GET /roles': () => collection([{ id: ROLE_ASSIGNED, name: 'admin-role' }]),
+            '*': () => collection([]),
+        });
+
+        await vi.waitFor(() => expect(mounted.wrapper.findComponent(AIdentityProviderRoleAssignment).exists()).toBe(true), { timeout: 10_000 });
+
+        const mapping = mounted.wrapper.findComponent(AIdentityProviderRoleAssignment);
+
+        await mapping.find('button').trigger('click');
+        await flushPromises();
+
+        expect(mapping.findAll('input').length).toBeGreaterThanOrEqual(2);
+        expect(mapping.text()).toContain('Name');
+        expect(mapping.text()).toContain('Value');
+        expect(mapping.text()).toContain('Regex');
 
         mounted.wrapper.unmount();
     });

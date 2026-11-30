@@ -1,10 +1,12 @@
 <script lang="ts">
-import type { EntityCollectionVEmitOptions, EntityListQueryInput } from '@authup/client-web-kit';
-import type { UserRole } from '@authup/core-kit';
+import type { EntityListQueryInput } from '@authup/client-web-kit';
+import type { EntityTypeMap } from '@authup/core-kit';
 import {
     AEntityDelete,
     APagination,
     defineEntityCollectionManager,
+    defineEntityCollectionVEmitOptions,
+    useEntityNameTranslator,
     usePermissionCheck,
     useTranslations,
     useTranslator,
@@ -13,7 +15,6 @@ import {
     AFilterLayout,
     AFilterRail,
     AFilterSearch,
-    buildFilterValueCondition,
     composeFilters,
     useFilterQuery,
     useTableSort,
@@ -31,18 +32,19 @@ import { contains, defineQuery } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
 import { VCTimeago } from '@vuecs/timeago';
 import type { TableColumn } from '@vuecs/table';
-import type { PropType, SetupContext } from 'vue';
+import type { PropType } from 'vue';
 import {
     computed,
     defineComponent,
     ref,
     watch,
 } from 'vue';
-import { JunctionDefinitions } from '../../config/layout/junctions.ts';
-import type { AssignedJunction } from '../../config/layout/types.ts';
+import type { JunctionDefinition, JunctionEntityType } from '../../config/layout/types.ts';
 import AssignDialog from './AssignDialog.vue';
 
 type Row = ObjectLiteral & { id: string };
+type Target = { name?: string, displayName?: string };
+type JunctionRecord = EntityTypeMap[JunctionEntityType];
 
 export default defineComponent({
     components: {
@@ -60,14 +62,14 @@ export default defineComponent({
             type: Object as PropType<{ id: string }>,
             required: true,
         },
-        junction: {
-            type: String as PropType<AssignedJunction>,
+        definition: {
+            type: Object as PropType<JunctionDefinition>,
             required: true,
         },
     },
-    emits: ['failed'],
+    emits: defineEntityCollectionVEmitOptions<JunctionRecord>(),
     setup(props, ctx) {
-        const definition = JunctionDefinitions[props.junction];
+        const { definition } = props;
         const relation = definition.targetRelation;
         const nameKey = `${relation}.name`;
         const sortKeys = [nameKey, 'createdAt'];
@@ -82,19 +84,19 @@ export default defineComponent({
 
         const query = computed(() => defineQuery<ObjectLiteral>({
             filters: composeFilters({ [definition.ownerKey]: props.entity.id }, [
-                filter.values.value[searchKey] ?
-                    contains(nameKey, filter.values.value[searchKey]) :
-                    buildFilterValueCondition(nameKey, ''),
+                filter.values.value[searchKey] ? contains(nameKey, filter.values.value[searchKey]) : undefined,
             ]),
             relations: [relation],
             sorts: sort.sorts.value,
         }));
 
         const manager = defineEntityCollectionManager({
-            type: definition.junction as 'userRole',
+            type: definition.junction,
             props: {},
-            setup: ctx as unknown as SetupContext<EntityCollectionVEmitOptions<UserRole>>,
-            query: () => query.value as EntityListQueryInput<UserRole>,
+            setup: ctx,
+            query: () => query.value as EntityListQueryInput<JunctionRecord>,
+            // The channel carries the rows of every owner.
+            socket: { processEvent: (event) => (event.data as ObjectLiteral)[definition.ownerKey] === props.entity.id },
         });
 
         const collection = computed(() => ({
@@ -137,6 +139,13 @@ export default defineComponent({
 
         const assigning = ref(false);
 
+        const translateEntityName = useEntityNameTranslator();
+        const targetLabel = (row: Row) => {
+            const target = row[relation] as Target | undefined;
+
+            return target ? translateEntityName(definition.target, target) : '';
+        };
+
         // The prompt names the assignment, never the entity type: "Delete
         // role?" would read as deleting the role itself.
         const translate = useTranslator();
@@ -146,13 +155,10 @@ export default defineComponent({
             const titles : Record<string, string> = {};
 
             for (const row of rows as Row[]) {
-                const target = row[relation] as { name?: string, displayName?: string } | undefined;
-
-
                 titles[row.id] = await translate({
                     namespace: TranslatorTranslationNamespace.APP,
                     key: TranslatorTranslationAppKey.ASSIGNMENT_REMOVE_CONFIRM_TITLE,
-                    data: { name: target?.displayName || target?.name || '' },
+                    data: { name: targetLabel(row) },
                 });
             }
 
@@ -166,7 +172,6 @@ export default defineComponent({
         return {
             assigning,
             columns,
-            definition,
             filter,
             handleAssigned,
             hasCreatePermission,
@@ -178,6 +183,7 @@ export default defineComponent({
             searchValue: computed(() => filter.values.value[searchKey]),
             searchKey,
             sortState: sort.state,
+            targetLabel,
             translations,
         };
     },
@@ -203,7 +209,11 @@ export default defineComponent({
             :busy="manager.busy.value"
         >
             <template #[nameCell]="{ row }">
-                {{ row[relation]?.name }}
+                <span>{{ targetLabel(row) }}</span>
+                <small
+                    v-if="row[relation] && targetLabel(row) !== row[relation].name"
+                    class="block text-fg-muted"
+                >{{ row[relation].name }}</small>
             </template>
             <template #cell-createdAt="{ row }">
                 <VCTimeago :datetime="row.createdAt" />
@@ -215,9 +225,10 @@ export default defineComponent({
                     :with-text="false"
                     :prompt-title="removeTitles[row.id]"
                     :prompt-description="translations.removeConfirmDescription"
-                    :prompt-confirm-label="translations.remove"
+                    :action-label="translations.remove"
                     :disabled="!hasDeletePermission"
                     @deleted="manager.handleDeleted"
+                    @failed="$emit('failed', $event)"
                 />
             </template>
         </VCTable>

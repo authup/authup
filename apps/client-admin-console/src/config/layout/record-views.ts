@@ -12,6 +12,22 @@ import {
 } from '@authup/i18n';
 import { EntityType, PermissionName } from '@authup/core-kit';
 import { TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS } from '../permissions.ts';
+import {
+    CLIENT_PERMISSION_JUNCTION,
+    CLIENT_ROLE_JUNCTION,
+    CLIENT_SCOPE_JUNCTION,
+    IDENTITY_PROVIDER_ROLE_MAPPING_JUNCTION,
+    PERMISSION_CLIENT_JUNCTION,
+    PERMISSION_POLICY_JUNCTION,
+    PERMISSION_ROLE_JUNCTION,
+    PERMISSION_USER_JUNCTION,
+    ROLE_CLIENT_JUNCTION,
+    ROLE_PERMISSION_JUNCTION,
+    ROLE_USER_JUNCTION,
+    SCOPE_CLIENT_JUNCTION,
+    USER_PERMISSION_JUNCTION,
+    USER_ROLE_JUNCTION,
+} from './junctions.ts';
 import { LayoutSection } from './sections.ts';
 import {
     buildActivitySummary,
@@ -20,7 +36,10 @@ import {
     summarizeUserIdentityProviderAccounts,
     summarizeUserSessions,
 } from './summaries.ts';
-import type { AssignedJunction, RecordView } from './types.ts';
+import type { JunctionDefinition, RecordView, RecordViewTab } from './types.ts';
+
+/** The tabs holding views, in render order after Overview. */
+export const RECORD_VIEW_TABS : RecordViewTab[] = ['access', 'security', 'activity'];
 
 
 type EntityKeyName = keyof typeof TranslatorTranslationEntityKey;
@@ -37,7 +56,7 @@ function entityLabel(key: EntityKeyName): RecordView['label'] {
 function assignedView(
     key: string,
     label: EntityKeyName,
-    junction: AssignedJunction,
+    definition: JunctionDefinition,
     permissions: PermissionName[],
 ): RecordView {
     return {
@@ -46,8 +65,8 @@ function assignedView(
         label: entityLabel(label),
         permissions,
         component: () => import('../../components/record/AssignedView.vue').then((m) => m.default),
-        props: { junction },
-        summary: buildJunctionSummary(junction),
+        props: { definition },
+        summary: buildJunctionSummary(definition),
     };
 }
 
@@ -68,6 +87,21 @@ function changesView(entityType: EntityType): RecordView {
             key: TranslatorTranslationAppKey.ACTIVITY_RECENT,
         },
         summary: buildActivitySummary(entityType),
+    };
+}
+
+/** The events a section's record performed itself. */
+function actionsView(entityType: EntityType): RecordView {
+    return {
+        key: 'actions',
+        tab: 'activity',
+        label: {
+            namespace: TranslatorTranslationNamespace.APP,
+            key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS,
+        },
+        permissions: [PermissionName.EVENT_READ],
+        component: () => import('../../components/record/ActivityView.vue').then((m) => m.default),
+        props: { entityType, direction: 'actions' },
     };
 }
 
@@ -117,42 +151,14 @@ const IDENTITY_PROVIDER_ROLE_PERMISSIONS = [
  */
 export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = {
     [LayoutSection.USERS]: [
-        {
-            key: 'roles',
-            tab: 'access',
-            label: {
-                namespace: TranslatorTranslationNamespace.ENTITY,
-                key: TranslatorTranslationEntityKey.ROLE,
-                count: 2,
-            },
-            component: () => import('../../components/record/AssignedView.vue').then((m) => m.default),
-            permissions: USER_ROLE_PERMISSIONS,
-            props: { junction: 'userRole' },
-            summary: buildJunctionSummary('userRole'),
-        },
-        {
-            key: 'permissions',
-            tab: 'access',
-            label: {
-                namespace: TranslatorTranslationNamespace.ENTITY,
-                key: TranslatorTranslationEntityKey.PERMISSION,
-                count: 2,
-            },
-            component: () => import('../../components/record/AssignedView.vue').then((m) => m.default),
-            permissions: USER_PERMISSION_PERMISSIONS,
-            props: { junction: 'userPermission' },
-            summary: buildJunctionSummary('userPermission'),
-        },
+        assignedView('roles', 'ROLE', USER_ROLE_JUNCTION, USER_ROLE_PERMISSIONS),
+        assignedView('permissions', 'PERMISSION', USER_PERMISSION_JUNCTION, USER_PERMISSION_PERMISSIONS),
         {
             key: 'sessions',
             tab: 'security',
-            label: {
-                namespace: TranslatorTranslationNamespace.ENTITY,
-                key: TranslatorTranslationEntityKey.SESSION,
-                count: 2,
-            },
+            label: entityLabel('SESSION'),
             permissions: [PermissionName.SESSION_READ],
-            component: () => import('../../pages/users/[id]/sessions.vue').then((m) => m.default),
+            component: () => import('../../components/record/views/SessionsView.vue').then((m) => m.default),
             summary: summarizeUserSessions,
         },
         {
@@ -163,100 +169,69 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
                 key: TranslatorTranslationAppKey.AUTHENTICATOR,
             },
             permissions: [PermissionName.USER_AUTHENTICATOR_READ],
-            component: () => import('../../pages/users/[id]/authenticators.vue').then((m) => m.default),
+            component: () => import('../../components/record/views/UserAuthenticatorsView.vue').then((m) => m.default),
             summary: summarizeUserAuthenticators,
         },
         {
             key: 'identity-provider-accounts',
             tab: 'security',
-            label: {
-                namespace: TranslatorTranslationNamespace.ENTITY,
-                key: TranslatorTranslationEntityKey.IDENTITY_PROVIDER_ACCOUNT,
-                count: 2,
-            },
+            label: entityLabel('IDENTITY_PROVIDER_ACCOUNT'),
             permissions: [PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ],
-            component: () => import('../../pages/users/[id]/identity-provider-accounts.vue').then((m) => m.default),
+            component: () => import('../../components/record/views/UserIdentityProviderAccountsView.vue').then((m) => m.default),
             summary: summarizeUserIdentityProviderAccounts,
         },
-        {
-            key: 'changes',
-            tab: 'activity',
-            label: {
-                namespace: TranslatorTranslationNamespace.APP,
-                key: TranslatorTranslationAppKey.ACTIVITY_CHANGES,
-            },
-            permissions: [PermissionName.EVENT_READ],
-            component: () => import('../../components/record/ActivityView.vue').then((m) => m.default),
-            props: { entityType: EntityType.USER, direction: 'changes' },
-            summaryLabel: {
-                namespace: TranslatorTranslationNamespace.APP,
-                key: TranslatorTranslationAppKey.ACTIVITY_RECENT,
-            },
-            summary: buildActivitySummary(EntityType.USER),
-        },
-        {
-            key: 'actions',
-            tab: 'activity',
-            label: {
-                namespace: TranslatorTranslationNamespace.APP,
-                key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS,
-            },
-            permissions: [PermissionName.EVENT_READ],
-            component: () => import('../../components/record/ActivityView.vue').then((m) => m.default),
-            props: { entityType: EntityType.USER, direction: 'actions' },
-        },
+        changesView(EntityType.USER),
+        actionsView(EntityType.USER),
     ],
     [LayoutSection.CLIENTS]: [
-        assignedView('roles', 'ROLE', 'clientRole', CLIENT_ROLE_PERMISSIONS),
-        assignedView('permissions', 'PERMISSION', 'clientPermission', CLIENT_PERMISSION_PERMISSIONS),
-        assignedView('scopes', 'SCOPE', 'clientScope', CLIENT_SCOPE_PERMISSIONS),
+        assignedView('roles', 'ROLE', CLIENT_ROLE_JUNCTION, CLIENT_ROLE_PERMISSIONS),
+        assignedView('permissions', 'PERMISSION', CLIENT_PERMISSION_JUNCTION, CLIENT_PERMISSION_PERMISSIONS),
+        assignedView('scopes', 'SCOPE', CLIENT_SCOPE_JUNCTION, CLIENT_SCOPE_PERMISSIONS),
         {
             key: 'token-exchange-capabilities',
             tab: 'security',
             label: entityLabel('CLIENT_TOKEN_EXCHANGE_CAPABILITY'),
             permissions: TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS as PermissionName[],
-            component: () => import('../../pages/clients/[id]/token-exchange-capabilities.vue').then((m) => m.default),
+            component: () => import('../../components/record/views/ClientTokenExchangeCapabilitiesView.vue').then((m) => m.default),
         },
         {
             key: 'sessions',
             tab: 'security',
             label: entityLabel('SESSION'),
             permissions: [PermissionName.SESSION_READ],
-            component: () => import('../../pages/users/[id]/sessions.vue').then((m) => m.default),
+            component: () => import('../../components/record/views/SessionsView.vue').then((m) => m.default),
             props: { filterKey: 'clientId' },
         },
         changesView(EntityType.CLIENT),
-        {
-            key: 'actions',
-            tab: 'activity',
-            label: {
-                namespace: TranslatorTranslationNamespace.APP,
-                key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS,
-            },
-            permissions: [PermissionName.EVENT_READ],
-            component: () => import('../../components/record/ActivityView.vue').then((m) => m.default),
-            props: { entityType: EntityType.CLIENT, direction: 'actions' },
-        },
+        actionsView(EntityType.CLIENT),
     ],
     [LayoutSection.ROLES]: [
-        assignedView('permissions', 'PERMISSION', 'rolePermission', ROLE_PERMISSION_PERMISSIONS),
-        assignedView('users', 'USER', 'userRole:byRole', USER_ROLE_PERMISSIONS),
-        assignedView('clients', 'CLIENT', 'clientRole:byRole', CLIENT_ROLE_PERMISSIONS),
+        assignedView('permissions', 'PERMISSION', ROLE_PERMISSION_JUNCTION, ROLE_PERMISSION_PERMISSIONS),
+        assignedView('users', 'USER', ROLE_USER_JUNCTION, USER_ROLE_PERMISSIONS),
+        assignedView('clients', 'CLIENT', ROLE_CLIENT_JUNCTION, CLIENT_ROLE_PERMISSIONS),
         changesView(EntityType.ROLE),
     ],
     [LayoutSection.PERMISSIONS]: [
-        assignedView('policies', 'POLICY', 'permissionPolicy', PERMISSION_POLICY_PERMISSIONS),
-        assignedView('roles', 'ROLE', 'rolePermission:byPermission', ROLE_PERMISSION_PERMISSIONS),
-        assignedView('users', 'USER', 'userPermission:byPermission', USER_PERMISSION_PERMISSIONS),
-        assignedView('clients', 'CLIENT', 'clientPermission:byPermission', CLIENT_PERMISSION_PERMISSIONS),
+        assignedView('policies', 'POLICY', PERMISSION_POLICY_JUNCTION, PERMISSION_POLICY_PERMISSIONS),
+        assignedView('roles', 'ROLE', PERMISSION_ROLE_JUNCTION, ROLE_PERMISSION_PERMISSIONS),
+        assignedView('users', 'USER', PERMISSION_USER_JUNCTION, USER_PERMISSION_PERMISSIONS),
+        assignedView('clients', 'CLIENT', PERMISSION_CLIENT_JUNCTION, CLIENT_PERMISSION_PERMISSIONS),
         changesView(EntityType.PERMISSION),
     ],
     [LayoutSection.SCOPES]: [
-        assignedView('clients', 'CLIENT', 'clientScope:byScope', CLIENT_SCOPE_PERMISSIONS),
+        assignedView('clients', 'CLIENT', SCOPE_CLIENT_JUNCTION, CLIENT_SCOPE_PERMISSIONS),
         changesView(EntityType.SCOPE),
     ],
     [LayoutSection.IDENTITY_PROVIDERS]: [
-        assignedView('roles', 'ROLE', 'identityProviderRoleMapping', IDENTITY_PROVIDER_ROLE_PERMISSIONS),
+        {
+            // Not the assigned view: a mapping carries a claim condition it cannot edit.
+            key: 'roles',
+            tab: 'access',
+            label: entityLabel('ROLE'),
+            permissions: IDENTITY_PROVIDER_ROLE_PERMISSIONS,
+            component: () => import('../../components/record/views/IdentityProviderRolesView.vue').then((m) => m.default),
+            summary: buildJunctionSummary(IDENTITY_PROVIDER_ROLE_MAPPING_JUNCTION),
+        },
         changesView(EntityType.IDENTITY_PROVIDER),
     ],
 };

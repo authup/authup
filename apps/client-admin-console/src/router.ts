@@ -8,8 +8,12 @@
 import { PermissionName } from '@authup/core-kit';
 import type { RouteRecordRaw, Router } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
-import type { RecordViewTab } from './config/layout/types.ts';
-import { LayoutKey, LayoutSection, RecordViewSections } from './config/layout/index.ts';
+import {
+    LayoutKey,
+    LayoutSection,
+    RECORD_VIEW_TABS,
+    RecordViewSections,
+} from './config/layout/index.ts';
 
 declare module 'vue-router' {
     interface RouteMeta {
@@ -42,18 +46,21 @@ function crud(entity: string) : `${PermissionName}`[] {
 }
 
 /**
- * The child routes of a record page: one per tab, rendering the tab's views,
- * plus a redirect from every retired per-relation route onto its tab and
- * view, so bookmarks keep working.
+ * The child routes of a record page: one per tab holding a view of the
+ * section, rendering the tab's views, plus a redirect from every retired
+ * per-relation route onto its tab and view, so bookmarks keep working.
  */
-function recordTabRoutes(section: LayoutSection, tabs: RecordViewTab[]) : RouteRecordRaw[] {
+function recordTabRoutes(section: LayoutSection) : RouteRecordRaw[] {
+    const views = RecordViewSections[section] ?? [];
+    const tabs = RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
+
     return [
         ...tabs.map((tab) : RouteRecordRaw => ({
             path: tab,
             component: () => import('./components/record/RecordTabView.vue'),
             props: { section, tab },
         })),
-        ...(RecordViewSections[section] ?? []).map((view) : RouteRecordRaw => ({
+        ...views.map((view) : RouteRecordRaw => ({
             path: view.key,
             redirect: (to) => ({
                 path: `/${section}/${to.params.id}/${view.tab}`,
@@ -64,11 +71,12 @@ function recordTabRoutes(section: LayoutSection, tabs: RecordViewTab[]) : RouteR
 }
 
 /**
- * The route table, one entry per file of the former Nuxt `pages/` tree
- * (which is kept as-is under src/pages): `<section>/index.vue` frames the
- * collection routes (overview + add), `<section>/[id].vue` frames the record
- * routes (general + the relation tabs). Every page is a lazy import, so
- * each keeps its own chunk.
+ * The route table, one entry per file of `src/pages/` (laid out like the
+ * former Nuxt tree): `<section>/index.vue` frames the collection routes
+ * (overview + add), `<section>/[id].vue` frames the record routes (the
+ * Overview plus one route per tab, whose views live under
+ * `components/record/`). Every page is a lazy import, so each keeps its own
+ * chunk.
  */
 export const routes : RouteRecordRaw[] = [
     {
@@ -119,7 +127,7 @@ export const routes : RouteRecordRaw[] = [
         children: [
             { path: '', component: () => import('./pages/clients/[id]/index.vue') },
             { path: 'url', redirect: (to) => ({ path: `/clients/${to.params.id}`, query: to.query }) },
-            ...recordTabRoutes(LayoutSection.CLIENTS, ['access', 'security', 'activity']),
+            ...recordTabRoutes(LayoutSection.CLIENTS),
         ],
     },
 
@@ -156,7 +164,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.IDENTITY_PROVIDER_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/identity-providers/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.IDENTITY_PROVIDERS, ['access', 'activity']),
+            ...recordTabRoutes(LayoutSection.IDENTITY_PROVIDERS),
         ],
     },
 
@@ -223,7 +231,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.PERMISSION_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/permissions/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.PERMISSIONS, ['access', 'activity']),
+            ...recordTabRoutes(LayoutSection.PERMISSIONS),
         ],
     },
 
@@ -295,7 +303,7 @@ export const routes : RouteRecordRaw[] = [
         ]),
         children: [
             { path: '', component: () => import('./pages/roles/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.ROLES, ['access', 'activity']),
+            ...recordTabRoutes(LayoutSection.ROLES),
         ],
     },
 
@@ -318,7 +326,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.SCOPE_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/scopes/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.SCOPES, ['access', 'activity']),
+            ...recordTabRoutes(LayoutSection.SCOPES),
         ],
     },
 
@@ -379,7 +387,7 @@ export const routes : RouteRecordRaw[] = [
         ]),
         children: [
             { path: '', component: () => import('./pages/users/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.USERS, ['access', 'security', 'activity']),
+            ...recordTabRoutes(LayoutSection.USERS),
         ],
     },
 

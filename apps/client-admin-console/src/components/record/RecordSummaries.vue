@@ -19,7 +19,7 @@ export default defineComponent({
     },
     setup(props) {
         // Resolves permissions through inject(): synchronously, before any await.
-        const visible = useVisibleViews(props.section);
+        const { views: visible } = useVisibleViews(props.section);
         const summaryViews = computed(() => visible.value.filter((view) => view.summary));
 
         return { summaryViews };

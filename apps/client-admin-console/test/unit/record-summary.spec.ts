@@ -101,6 +101,7 @@ describe('overview summary panels on /users/:id', () => {
 
         expect(read.get('page[limit]') ?? read.get('limit')).toEqual('5');
         expect(read.get('include')).toEqual('role');
+        expect(read.get('sort')).toEqual('role.name');
 
         const panel = mounted.wrapper.find('[data-record-summary="roles"]');
 

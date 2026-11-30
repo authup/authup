@@ -1,5 +1,6 @@
 <script lang="ts">
-import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
+import { injectHTTPClient, useEntityNameTranslator, useTranslations } from '@authup/client-web-kit';
+import { composeFilters } from '@authup/client-web-admin-kit';
 import { pickEntityAPI } from '@authup/core-http-kit';
 import type { EntityTypeMap } from '@authup/core-kit';
 import {
@@ -19,10 +20,14 @@ import {
     ref,
     watch,
 } from 'vue';
-import { useToast } from '../../composables/toast.ts';
+import { useErrorToast } from '../../composables/error.ts';
 import type { JunctionDefinition } from '../../config/layout/types.ts';
 
-type Option = { id: string, name: string };
+type Option = {
+    id: string,
+    name: string,
+    displayName?: string | null
+};
 
 const PAGE_LIMIT = 20;
 
@@ -51,7 +56,8 @@ export default defineComponent({
     emits: ['update:open', 'assigned'],
     setup(props, { emit }) {
         const client = injectHTTPClient();
-        const toast = useToast();
+        const errorToast = useErrorToast();
+        const translateEntityName = useEntityNameTranslator();
 
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.ASSIGN },
@@ -108,7 +114,9 @@ export default defineComponent({
 
             try {
                 const response = await api.getMany({
-                    filters: term.value ? contains('name', term.value) : undefined,
+                    filters: composeFilters(props.definition.targetFilters ?? {}, [
+                        term.value ? contains('name', term.value) : undefined,
+                    ]),
                     sorts: ['name'],
                     pagination: { limit: PAGE_LIMIT },
                 });
@@ -125,7 +133,7 @@ export default defineComponent({
                 total.value = response.meta.total;
                 selected.value = selected.value.filter((id) => !ids.includes(id));
             } catch (e) {
-                toast.show({ variant: 'danger', body: (e as Error).message });
+                await errorToast.show(e);
             }
         };
 
@@ -171,7 +179,7 @@ export default defineComponent({
                 emit('assigned');
                 close();
             } catch (e) {
-                toast.show({ variant: 'danger', body: (e as Error).message });
+                await errorToast.show(e);
                 emit('assigned');
                 await load();
             } finally {
@@ -179,12 +187,18 @@ export default defineComponent({
             }
         };
 
+        const optionLabel = (option: Option) => translateEntityName(props.definition.target, {
+            name: option.name,
+            displayName: option.displayName ?? undefined,
+        });
+
         return {
             assigned,
             busy,
             canConfirm: computed(() => selected.value.length > 0 && !busy.value),
             close,
             confirm,
+            optionLabel,
             options,
             selected,
             term,
@@ -226,7 +240,13 @@ export default defineComponent({
                             :checked="assigned.includes(option.id) || selected.includes(option.id)"
                             @change="toggle(option.id, ($event.target as HTMLInputElement).checked)"
                         >
-                        <span>{{ option.name }}</span>
+                        <span>
+                            {{ optionLabel(option) }}
+                            <small
+                                v-if="optionLabel(option) !== option.name"
+                                class="block text-fg-muted"
+                            >{{ option.name }}</small>
+                        </span>
                     </label>
                 </li>
                 <li v-if="options.length === 0">
