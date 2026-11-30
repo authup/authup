@@ -47,6 +47,7 @@ export default function clientWebKitTheme() {
             // disabled cue; a disabled segment looked selectable.
             // Upstream: tada5hi/vuecs#1792
             formRadio: { classes: { segment: extend('cursor-pointer disabled:cursor-not-allowed disabled:opacity-60') } },
+            // Upstream: tada5hi/vuecs#1797
             // theme-tailwind styles only the labels and presets; the layout
             // lives in `@vuecs/forms/style.css`, whose rules for the other
             // form elements this theme does not load.

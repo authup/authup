@@ -15,6 +15,8 @@ import { cloneClientError, isClientError } from 'hapic';
  * a logger or a serializer. Unlike hapic's `stripClientError`, the cause
  * is kept, since it names why a request never got an answer (refused
  * connection, timeout); a ClientError found there is stripped the same way.
+ *
+ * Upstream: tada5hi/hapic#1148 (local transformer until stripClientError can keep the cause)
  */
 export function stripClientErrorRequest<T = any>(error: ClientError<T>): ClientError<T> {
     const cause = isClientError(error.cause) ?
