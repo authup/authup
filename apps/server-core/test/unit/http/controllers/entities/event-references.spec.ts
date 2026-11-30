@@ -6,7 +6,10 @@
  */
 
 import { Client as HTTPClient } from '@authup/core-http-kit';
-import { EntityType, EventName } from '@authup/core-kit';
+import type { Event } from '@authup/core-kit';
+import { EntityType, EventName, PermissionName } from '@authup/core-kit';
+import type { ICondition } from '@rapiq/core';
+import { and, eq, gte } from '@rapiq/core';
 import {
     afterAll,
     beforeAll,
@@ -65,6 +68,10 @@ describe('event (references)', () => {
         const selfPassword = 'event-references-self-pw';
         const { data: self } = await suite.client.user.create(createFakeUser({ password: selfPassword }));
         const { data: other } = await suite.client.user.create(createFakeUser());
+        const { data: selfManage } = await suite.client.permission.getOne(PermissionName.USER_SELF_MANAGE);
+
+        await suite.client.userPermission.create({ userId: self.id, permissionId: selfManage.id });
+
         const selfToken = await suite.client.token.createWithPassword({
             username: self.name,
             password: selfPassword,
@@ -150,21 +157,52 @@ describe('event (references)', () => {
         expect(assignment).toBeDefined();
         expect(assignment!.references).toEqual(expect.arrayContaining([
             {
-                eventId: assignment!.id, 
-                refType: EntityType.USER, 
-                refId: userId, 
+                eventId: assignment!.id,
+                refType: EntityType.USER,
+                refId: userId,
             },
             {
-                eventId: assignment!.id, 
-                refType: EntityType.ROLE, 
-                refId: roleId, 
+                eventId: assignment!.id,
+                refType: EntityType.ROLE,
+                refId: roleId,
             },
         ]));
     });
 
+    it('answers the stats read from raw rows within the horizon, narrowed by a references filter', async () => {
+        const { data: user } = await suite.client.user.create(createFakeUser());
+
+        await suite.client.userRole.create({ userId: user.id, roleId });
+
+        const lower = gte('createdAt', new Date(Date.now() - 3_600_000).toISOString());
+        const read = async (...conditions: ICondition[]) => {
+            const { data } = await suite.client.event.getStats({
+                filters: conditions.length > 0 ? and(lower, ...conditions) : lower,
+                groups: [{ name: 'bucket', params: ['createdAt', 'hour'] }, 'name'],
+                aggregates: ['count'],
+            });
+
+            return data
+                .filter((row) => row.name === EventName.CREATED)
+                .reduce((sum, row) => sum + row.count, 0);
+        };
+
+        const narrowed = await read(
+            eq('references.refType' as keyof Event & string, EntityType.USER),
+            eq('references.refId' as keyof Event & string, user.id),
+        );
+
+        // the user row and the user-role row, nothing else
+        expect(narrowed).toEqual(2);
+        expect(await read()).toBeGreaterThan(narrowed);
+    });
+
     it('limits a reader without EVENT_READ to its own events', async () => {
+        await selfUser.user.update(selfUserId, { displayName: 'event-references-self' });
+
         const own = await listBy(selfUser, EntityType.USER, selfUserId);
 
+        expect(own.data.length).toBeGreaterThan(0);
         expect(own.data.every((event) => event.actorId === selfUserId)).toBe(true);
 
         const foreign = await listBy(selfUser, EntityType.USER, otherUserId);

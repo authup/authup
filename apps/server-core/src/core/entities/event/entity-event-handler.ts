@@ -149,7 +149,7 @@ export class EntityEventHandler implements IDomainEventHandler {
                 name,
                 refType: ctx.content.type,
                 refId,
-                references: buildEventReferences(ctx.content.type, refId, ctx.content.data, ctx.dataPrevious),
+                references: buildEventReferences(ctx.content.type, ctx.content.data, ctx.dataPrevious),
                 realmId,
                 actorType: requestContext?.actorType ?? null,
                 actorId: requestContext?.actorId ?? null,

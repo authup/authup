@@ -7,11 +7,11 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Key, User } from '@authup/core-kit';
-import { 
-    EntityType, 
-    EventName, 
-    IdentityType, 
-    UserAuthenticatorKind, 
+import {
+    EntityType,
+    EventName,
+    IdentityType,
+    UserAuthenticatorKind,
 } from '@authup/core-kit';
 import {
     ErrorCode,

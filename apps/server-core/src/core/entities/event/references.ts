@@ -44,14 +44,6 @@ export const EVENT_REFERENCE_KEYS : Partial<Record<`${EntityType}`, Record<strin
  * folder's activity would be every event inside it.
  */
 export const EVENT_REFERENCE_EXCLUDED_KEYS = new Set<string>([
-    'realmId',
-    'userRealmId',
-    'roleRealmId',
-    'permissionRealmId',
-    'policyRealmId',
-    'clientRealmId',
-    'providerRealmId',
-    'scopeRealmId',
     'pathId',
     'parentId',
 ]);
@@ -83,39 +75,23 @@ function pickString(rows: (Record<string, unknown> | null | undefined)[], key: s
 }
 
 /**
- * The row itself plus one reference per mapped foreign key. Each key is read
- * from the first row carrying it, so a delete (which publishes a row stripped
- * of its keys) falls back to the previous one.
+ * One reference per mapped foreign key. Each key is read from the first row
+ * carrying it, so a delete (which publishes a row stripped of its keys) falls
+ * back to the previous one. The row itself is the caller's refType/refId.
  */
 export function buildEventReferences(
     type: string,
-    id: string | null,
     ...rows: (Record<string, unknown> | null | undefined)[]
 ): EventReferenceInput[] {
     const references : EventReferenceInput[] = [];
-    const seen = new Set<string>();
-
-    const add = (refType: string, refId: string | undefined | null) => {
-        if (!refId) {
-            return;
-        }
-
-        const key = `${refType}\0${refId}`;
-
-        if (seen.has(key)) {
-            return;
-        }
-
-        seen.add(key);
-        references.push({ refType, refId });
-    };
-
-    add(type, id);
-
     const keys = EVENT_REFERENCE_KEYS[type as `${EntityType}`] ?? {};
 
     for (const [key, target] of Object.entries(keys)) {
-        add(target, pickString(rows, key));
+        const refId = pickString(rows, key);
+
+        if (refId) {
+            references.push({ refType: target, refId });
+        }
     }
 
     return references;

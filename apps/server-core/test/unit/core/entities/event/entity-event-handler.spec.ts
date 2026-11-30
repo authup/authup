@@ -135,9 +135,9 @@ describe('EntityEventHandler', () => {
             content: {
                 type: EntityType.USER_ROLE,
                 data: {
-                    id: entityId, 
-                    userId, 
-                    roleId, 
+                    id: entityId,
+                    userId,
+                    roleId,
                 },
             },
         }));
@@ -148,7 +148,7 @@ describe('EntityEventHandler', () => {
         ]));
     });
 
-    it('reads the references of a delete from the previous row', async () => {
+    it('references both sides of a deleted junction row from the previous row', async () => {
         const userId = randomUUID();
         const roleId = randomUUID();
 
@@ -159,9 +159,9 @@ describe('EntityEventHandler', () => {
                 data: { id: entityId },
             },
             dataPrevious: {
-                id: entityId, 
-                userId, 
-                roleId, 
+                id: entityId,
+                userId,
+                roleId,
             },
         }));
 

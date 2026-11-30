@@ -7,11 +7,11 @@
 
 import { randomUUID } from 'node:crypto';
 import type { User } from '@authup/core-kit';
-import { 
-    EntityType, 
-    EventName, 
-    EventRefType, 
-    IdentityType, 
+import {
+    EntityType,
+    EventName,
+    EventRefType,
+    IdentityType,
 } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
 import {

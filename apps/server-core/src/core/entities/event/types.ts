@@ -6,8 +6,10 @@
  */
 
 import type {
+    EntityType,
     Event,
     EventName,
+    EventReference,
     EventScope,
     IdentityType,
 } from '@authup/core-kit';
@@ -61,7 +63,7 @@ export type EventSaveOptions = {
 };
 
 export type EventCreateInput = Omit<Partial<Event>, 'references'> & {
-    references?: EventReferenceInput[],
+    references?: Omit<EventReference, 'eventId'>[],
 };
 
 export interface IEventRepository {
@@ -97,7 +99,7 @@ export type EventDeleteExpiredOptions = {
 };
 
 export type EventReferenceInput = {
-    refType: string,
+    refType: `${EntityType}`,
     refId: string,
 };
 

@@ -262,19 +262,19 @@ describe('EventService', () => {
 
             expect(row.references).toEqual([
                 {
-                    eventId, 
-                    refType: 'user', 
-                    refId: 'u1', 
+                    eventId,
+                    refType: 'user',
+                    refId: 'u1',
                 },
                 {
-                    eventId, 
-                    refType: 'role', 
-                    refId: 'x'.repeat(64), 
+                    eventId,
+                    refType: 'role',
+                    refId: 'x'.repeat(64),
                 },
                 {
-                    eventId, 
-                    refType: 'userRole', 
-                    refId: 'j1', 
+                    eventId,
+                    refType: 'userRole',
+                    refId: 'j1',
                 },
             ]);
         });

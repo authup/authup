@@ -39,7 +39,6 @@ import { sanitizeEventData } from './sanitize.ts';
 import type {
     EventReadVisibility,
     EventRecordInput,
-    EventReferenceInput,
     EventServiceOptions,
     EventServiceReadOptions,
     IEventRepository,
@@ -329,7 +328,7 @@ export class EventService extends AbstractEntityService implements IEventService
 }
 
 function buildReferences(eventId: string, input: EventRecordInput): EventReference[] {
-    const candidates : EventReferenceInput[] = [...(input.references ?? [])];
+    const candidates : { refType: string, refId: string }[] = [...(input.references ?? [])];
 
     if (input.refType && input.refId) {
         candidates.push({ refType: input.refType, refId: input.refId });
@@ -354,9 +353,9 @@ function buildReferences(eventId: string, input: EventRecordInput): EventReferen
 
         seen.add(key);
         references.push({
-            eventId, 
-            refType, 
-            refId, 
+            eventId,
+            refType,
+            refId,
         });
     }
 

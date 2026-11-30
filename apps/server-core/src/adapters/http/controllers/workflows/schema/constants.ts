@@ -11,8 +11,7 @@ import { EntityType } from '@authup/core-kit';
  * The collection path each registered schema is served under as
  * `GET /<collection>/@schema`. Every registered schema but the owner-scoped
  * user authenticator (`/users/:id/authenticators`) and the include-only event
- * reference has one; the bulk
- * `GET /schemas` still describes it.
+ * reference has one; the bulk `GET /schemas` still describes it.
  */
 export const SCHEMA_COLLECTIONS: Record<string, `${EntityType}`> = {
     clients: EntityType.CLIENT,
