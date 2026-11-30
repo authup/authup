@@ -192,7 +192,7 @@ export default defineComponent({
                 key: 'subject',
                 label: translations.subject,
                 headerClass: 'text-left',
-                cellClass: 'text-left',
+                cellClass: 'text-left whitespace-nowrap',
             },
             {
                 key: 'authMethod',

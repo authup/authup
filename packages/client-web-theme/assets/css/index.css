@@ -38,6 +38,17 @@
    ------------------------------------------------------------------ */
 @layer base {
     /*
+     * An icon (`<VCIcon>`) renders a bare `<svg role="img">`, which Tailwind's
+     * preflight makes a block: it would sit on its own line above the text
+     * beside it. Base layer, so a utility such as `block` still wins. The
+     * hand-drawn logos carry no `role` and keep their block box.
+     */
+    svg[role="img"] {
+        display: inline-block;
+        vertical-align: -0.125em;
+    }
+
+    /*
      * Authup theme tokens — three groups:
      *
      *   1. Themeable SURFACES (`--authup-surface-*` + `--authup-on-surface*`)
