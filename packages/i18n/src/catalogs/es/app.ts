@@ -149,5 +149,21 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: 'Esto elimina {{paths}} subcarpetas y desarchiva {{users}} usuarios y {{clients}} clientes. No se elimina ningún usuario ni cliente. Esta acción no se puede deshacer.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Las subcarpetas de esta carpeta se eliminan y todos los usuarios y clientes archivados en ellas quedan sin carpeta. No se pudieron leer los recuentos. Esta acción no se puede deshacer.',
 
+    [TranslatorTranslationAppKey.FILTERS]: 'Filtros',
+    [TranslatorTranslationAppKey.FILTER_RESET]: 'Restablecer',
+    [TranslatorTranslationAppKey.FILTER_SEARCH_IN]: 'Buscar en',
+    [TranslatorTranslationAppKey.FILTER_ALL_FIELDS]: 'Todos los campos',
+    [TranslatorTranslationAppKey.FILTER_ANY]: 'Cualquiera',
+    [TranslatorTranslationAppKey.FILTER_NO]: 'No',
+    [TranslatorTranslationAppKey.FILTER_CUSTOM]: 'Personalizado',
+    [TranslatorTranslationAppKey.FILTER_ORIGIN]: 'Origen',
+    [TranslatorTranslationAppKey.FILTER_OWNER]: 'Propietario',
+    [TranslatorTranslationAppKey.FILTER_OWNER_NONE]: 'Ningún cliente',
+    [TranslatorTranslationAppKey.FILTER_REALM_CURRENT]: 'Este dominio',
+    [TranslatorTranslationAppKey.FILTER_FAILURES_ONLY]: 'Solo fallos y alertas',
+    [TranslatorTranslationAppKey.FILTER_TOP_LEVEL]: 'Solo nivel superior',
+    [TranslatorTranslationAppKey.FILTER_EXPIRING_SOON]: 'Caduca en 24 horas',
+    [TranslatorTranslationAppKey.FILTER_REQUEST_PATH]: 'Ruta de la solicitud',
+
     [TranslatorTranslationAppKey.BACK_TO_APP]: 'Volver a {{host}}',
 };

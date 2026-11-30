@@ -1,0 +1,103 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import { buildEntitySearchCondition } from '@authup/client-web-kit';
+import type { ObjectLiteral } from '@authup/kit';
+import type { FiltersBuildInput, ICondition } from '@rapiq/core';
+import {
+    and,
+    contains,
+    defineFilters,
+    eq,
+    gte,
+    lte,
+} from '@rapiq/core';
+import { fromDateInput } from '@vuecs/forms';
+
+/**
+ * The condition a rail search contributes. No field means the collection's
+ * default search (name, the entity's extra fields and matching catalog
+ * labels, `names`); a field means a substring match on that field alone.
+ */
+export function buildFilterSearchCondition(input: {
+    type: string,
+    text: string,
+    field: string,
+    names?: string[],
+}) : ICondition | undefined {
+    if (!input.text) {
+        return undefined;
+    }
+
+    if (!input.field) {
+        return buildEntitySearchCondition(input.type, input.text, input.names ?? []);
+    }
+
+    return contains(input.field, input.text);
+}
+
+/**
+ * The bounds of a calendar-day range in the browser's timezone. A cleared
+ * or invalid side adds no bound.
+ */
+export function buildFilterDateConditions(field: string, from: string, to: string) : ICondition[] {
+    const conditions : ICondition[] = [];
+
+    const start = fromDateInput(from || undefined, 'start');
+
+    if (start) {
+        conditions.push(gte(field, start));
+    }
+
+    const end = fromDateInput(to || undefined, 'end');
+
+    if (end) {
+        conditions.push(lte(field, end));
+    }
+
+    return conditions;
+}
+
+/** `'true'` / `'false'` from the route as an equality, anything else as none. */
+export function buildFilterBooleanCondition(field: string, value: string) : ICondition | undefined {
+    if (value === 'true') {
+        return eq(field, true);
+    }
+
+    if (value === 'false') {
+        return eq(field, false);
+    }
+
+    return undefined;
+}
+
+/** A plain value from the route as an equality, `''` as none. */
+export function buildFilterValueCondition(field: string, value: string) : ICondition | undefined {
+    return value ? eq(field, value) : undefined;
+}
+
+export function compactConditions(conditions: (ICondition | undefined)[]) : ICondition[] {
+    return conditions.filter((condition): condition is ICondition => !!condition);
+}
+
+/**
+ * A page's own filters (realm, folder scope) AND the rail's conditions. The
+ * page's part stays an object while the rail adds nothing, so an unfiltered
+ * page sends exactly the query it sent before the rail existed.
+ */
+export function composeFilters(
+    base: FiltersBuildInput<ObjectLiteral>,
+    conditions: (ICondition | undefined)[],
+) : FiltersBuildInput<ObjectLiteral> | ICondition {
+    const list = compactConditions(conditions);
+
+    if (list.length === 0) {
+        return base;
+    }
+
+    return and(defineFilters(base), ...list);
+}
