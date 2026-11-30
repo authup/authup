@@ -7,35 +7,12 @@
 
 import type { ObjectLiteral } from '@authup/kit';
 import type { TableColumn, TableSortState } from '@vuecs/table';
-import type { ComputedRef, WritableComputedRef } from 'vue';
 import { computed } from 'vue';
-import { useFilterQuery } from './filter-query.ts';
+import { useFilterQuery } from '../filter-query/index.ts';
+import type { TableSort, TableSortOptions } from './types.ts';
 
 /** The route key a table's sort travels in, apart from the filters. */
 export const TABLE_SORT_QUERY_KEY = 'sort';
-
-export type TableSortOptions = {
-    /**
-     * The keys the entity's sort schema allows (server-core
-     * `core/entities/<entity>/schema.ts`). Anything else in the route is
-     * dropped rather than sent, since the server would drop it too.
-     */
-    allowed: readonly string[],
-    /** The order the page lists in when the route names none. */
-    fallback: TableSortState,
-    /**
-     * Several keys at once. Off for the unbounded tables, whose schemas
-     * accept only a sequence one index serves.
-     */
-    multiple?: boolean,
-};
-
-export type TableSort = {
-    /** The table's `v-model:sort`. */
-    state: WritableComputedRef<TableSortState>,
-    /** The same order as rapiq sorts, for the page's query. */
-    sorts: ComputedRef<Record<string, 'ASC' | 'DESC'>>,
-};
 
 /** `-createdAt,name` as sort descriptors, keeping allowed keys only, once each. */
 export function parseTableSort(value: string, allowed: readonly string[]) : TableSortState {

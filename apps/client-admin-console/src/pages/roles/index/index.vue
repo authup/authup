@@ -28,21 +28,23 @@ import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
 import type { TableColumn } from '@vuecs/table';
 import { computed, defineComponent, ref } from 'vue';
-import FilterChoice from '../../../components/filter/FilterChoice.vue';
-import FilterField from '../../../components/filter/FilterField.vue';
-import FilterLayout from '../../../components/filter/FilterLayout.vue';
-import FilterRail from '../../../components/filter/FilterRail.vue';
-import FilterSearch from '../../../components/filter/FilterSearch.vue';
-import FilterSelect from '../../../components/filter/FilterSelect.vue';
 import {
+    AFilterChoice,
+    AFilterField,
+    AFilterLayout,
+    AFilterRail,
+    AFilterSearch,
+    AFilterSelect,
     FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
     buildFilterSearchCondition,
     composeFilters,
-} from '../../../composables/filter-condition.ts';
-import { useClientFilterOptions } from '../../../composables/filter-options.ts';
-import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
-import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
+    useClientFilterOptions,
+    useFilterQuery,
+    useTableSort,
+    watchFilterReload,
+    withSortableColumns,
+} from '@authup/client-web-admin-kit';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
@@ -67,12 +69,12 @@ export default defineComponent({
         APagination,
         ARoles,
         AEntityDelete,
-        FilterChoice,
-        FilterField,
-        FilterLayout,
-        FilterRail,
-        FilterSearch,
-        FilterSelect,
+        AFilterChoice,
+        AFilterField,
+        AFilterLayout,
+        AFilterRail,
+        AFilterSearch,
+        AFilterSelect,
         VCButton,
         VCIcon,
     },
@@ -250,7 +252,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <FilterLayout>
+    <AFilterLayout>
         <ARoles
             ref="collection"
             :query="query"
@@ -324,34 +326,34 @@ export default defineComponent({
             </template>
         </ARoles>
         <template #filters>
-            <FilterRail
+            <AFilterRail
                 :active="filterActive"
                 @reset="filter.reset"
             >
-                <FilterSearch
+                <AFilterSearch
                     :model-value="filterValues.q"
                     :field="filterValues.in"
                     :fields="searchFields"
                     @update:model-value="filter.set({ q: $event })"
                     @update:field="filter.set({ in: $event })"
                 />
-                <FilterField :label="translations.filterOrigin">
-                    <FilterChoice
+                <AFilterField :label="translations.filterOrigin">
+                    <AFilterChoice
                         :model-value="filterValues.builtIn"
                         :options="originOptions"
                         :label="translations.filterOrigin"
                         @update:model-value="filter.set({ builtIn: $event })"
                     />
-                </FilterField>
-                <FilterField :label="translations.filterOwner">
-                    <FilterSelect
+                </AFilterField>
+                <AFilterField :label="translations.filterOwner">
+                    <AFilterSelect
                         :model-value="filterValues.owner"
                         :options="ownerOptions"
                         :label="translations.filterOwner"
                         @update:model-value="filter.set({ owner: $event })"
                     />
-                </FilterField>
-            </FilterRail>
+                </AFilterField>
+            </AFilterRail>
         </template>
-    </FilterLayout>
+    </AFilterLayout>
 </template>

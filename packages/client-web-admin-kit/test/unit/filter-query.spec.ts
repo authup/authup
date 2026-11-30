@@ -8,8 +8,7 @@
 import { EntityType } from '@authup/core-kit';
 import { describe, expect, it } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { buildFilterSearchCondition, composeFilters } from '../../src/composables/filter-condition.ts';
-import { writeRouteQuery } from '../../src/composables/route-query.ts';
+import { buildFilterSearchCondition, composeFilters, writeRouteQuery } from '../../src/index.ts';
 
 async function createTestRouter(guard?: () => Promise<void>) {
     const router = createRouter({

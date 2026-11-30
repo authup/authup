@@ -36,21 +36,24 @@ import {
     defineComponent,
     ref,
 } from 'vue';
-import FilterChoice from '../../../components/filter/FilterChoice.vue';
-import FilterField from '../../../components/filter/FilterField.vue';
-import FilterLayout from '../../../components/filter/FilterLayout.vue';
-import FilterRail from '../../../components/filter/FilterRail.vue';
-import FilterSearch from '../../../components/filter/FilterSearch.vue';
 import {
+    AFilterChoice,
+    AFilterField,
+    AFilterLayout,
+    AFilterRail,
+    AFilterSearch,
     FILTER_NAME_SEARCH_FIELDS,
+    PATH_SCOPE_QUERY_KEY,
     buildFilterBooleanCondition,
     buildFilterDateConditions,
     buildFilterSearchCondition,
     composeFilters,
-} from '../../../composables/filter-condition.ts';
-import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
-import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
-import { PATH_SCOPE_QUERY_KEY, usePathScope } from '../../../composables/path-scope.ts';
+    useFilterQuery,
+    usePathScope,
+    useTableSort,
+    watchFilterReload,
+    withSortableColumns,
+} from '@authup/client-web-admin-kit';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
@@ -71,11 +74,11 @@ export default defineComponent({
         APathTree,
         AUsers,
         AEntityDelete,
-        FilterChoice,
-        FilterField,
-        FilterLayout,
-        FilterRail,
-        FilterSearch,
+        AFilterChoice,
+        AFilterField,
+        AFilterLayout,
+        AFilterRail,
+        AFilterSearch,
         VCAlert,
         VCButton,
         VCFormDateRange,
@@ -317,7 +320,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <FilterLayout>
+    <AFilterLayout>
         <AUsers
             ref="collection"
             :query="query"
@@ -422,18 +425,18 @@ export default defineComponent({
             </template>
         </AUsers>
         <template #filters>
-            <FilterRail
+            <AFilterRail
                 :active="filterActive"
                 @reset="filter.reset"
             >
-                <FilterSearch
+                <AFilterSearch
                     :model-value="filterValues.q"
                     :field="filterValues.in"
                     :fields="searchFields"
                     @update:model-value="filter.set({ q: $event })"
                     @update:field="filter.set({ in: $event })"
                 />
-                <FilterField
+                <AFilterField
                     v-if="hasPathReadPermission"
                     :label="translations.pathScope"
                 >
@@ -461,16 +464,16 @@ export default defineComponent({
                     >
                         {{ translations.pathScopeIncomplete }}
                     </VCAlert>
-                </FilterField>
-                <FilterField :label="translations.status">
-                    <FilterChoice
+                </AFilterField>
+                <AFilterField :label="translations.status">
+                    <AFilterChoice
                         :model-value="filterValues.active"
                         :options="activeOptions"
                         :label="translations.status"
                         @update:model-value="filter.set({ active: $event })"
                     />
-                </FilterField>
-                <FilterField :label="translations.createdAt">
+                </AFilterField>
+                <AFilterField :label="translations.createdAt">
                     <VCFormDateRange
                         v-model="dateRange"
                         :presets="dateRangePresets"
@@ -478,8 +481,8 @@ export default defineComponent({
                         :to-label="translations.dateRangeTo"
                         :presets-label="translations.dateRangePresets"
                     />
-                </FilterField>
-            </FilterRail>
+                </AFilterField>
+            </AFilterRail>
         </template>
-    </FilterLayout>
+    </AFilterLayout>
 </template>

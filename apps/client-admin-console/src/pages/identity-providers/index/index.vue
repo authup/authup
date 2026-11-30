@@ -29,22 +29,24 @@ import {
 import { storeToRefs } from 'pinia';
 import type { TableColumn } from '@vuecs/table';
 import { computed, defineComponent, ref } from 'vue';
-import FilterChoice from '../../../components/filter/FilterChoice.vue';
-import FilterField from '../../../components/filter/FilterField.vue';
-import FilterLayout from '../../../components/filter/FilterLayout.vue';
-import FilterRail from '../../../components/filter/FilterRail.vue';
-import FilterSearch from '../../../components/filter/FilterSearch.vue';
-import EntityActivity from '../../../components/stats/EntityActivity.vue';
-import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 import {
+    AFilterChoice,
+    AFilterField,
+    AFilterLayout,
+    AFilterRail,
+    AFilterSearch,
     FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
     buildFilterSearchCondition,
     buildFilterValueCondition,
     composeFilters,
-} from '../../../composables/filter-condition.ts';
-import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
-import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
+    useFilterQuery,
+    useTableSort,
+    watchFilterReload,
+    withSortableColumns,
+} from '@authup/client-web-admin-kit';
+import EntityActivity from '../../../components/stats/EntityActivity.vue';
+import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 const FILTER_KEYS = [
     'q',
@@ -60,11 +62,11 @@ export default defineComponent({
         EntityActivity,
         APagination,
         AIdentityProviderIcon,
-        FilterChoice,
-        FilterField,
-        FilterLayout,
-        FilterRail,
-        FilterSearch,
+        AFilterChoice,
+        AFilterField,
+        AFilterLayout,
+        AFilterRail,
+        AFilterSearch,
         AIdentityProviders,
         AEntityDelete,
         VCTimeago,
@@ -223,7 +225,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <FilterLayout>
+    <AFilterLayout>
         <AIdentityProviders
             ref="collection"
             :query="query"
@@ -291,34 +293,34 @@ export default defineComponent({
             </template>
         </AIdentityProviders>
         <template #filters>
-            <FilterRail
+            <AFilterRail
                 :active="filterActive"
                 @reset="filter.reset"
             >
-                <FilterSearch
+                <AFilterSearch
                     :model-value="filterValues.q"
                     :field="filterValues.in"
                     :fields="searchFields"
                     @update:model-value="filter.set({ q: $event })"
                     @update:field="filter.set({ in: $event })"
                 />
-                <FilterField :label="translations.protocol">
-                    <FilterChoice
+                <AFilterField :label="translations.protocol">
+                    <AFilterChoice
                         :model-value="filterValues.protocol"
                         :options="protocolOptions"
                         :label="translations.protocol"
                         @update:model-value="filter.set({ protocol: $event })"
                     />
-                </FilterField>
-                <FilterField :label="translations.enabled">
-                    <FilterChoice
+                </AFilterField>
+                <AFilterField :label="translations.enabled">
+                    <AFilterChoice
                         :model-value="filterValues.enabled"
                         :options="enabledOptions"
                         :label="translations.enabled"
                         @update:model-value="filter.set({ enabled: $event })"
                     />
-                </FilterField>
-            </FilterRail>
+                </AFilterField>
+            </AFilterRail>
         </template>
-    </FilterLayout>
+    </AFilterLayout>
 </template>

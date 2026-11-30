@@ -6,9 +6,7 @@
  */
 
 import type { LocationQueryRaw, Router } from 'vue-router';
-
-/** A patch of query keys; `''`, `null` or `undefined` removes a key. */
-export type RouteQueryPatch = Record<string, string | null | undefined>;
+import type { RouteQueryPatch } from './types.ts';
 
 /** The writes waiting for the next navigation, one batch per router. */
 const pendingPatches = new WeakMap<Router, RouteQueryPatch>();

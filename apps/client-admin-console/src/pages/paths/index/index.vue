@@ -40,10 +40,11 @@ import {
     buildPathCollectionFilters,
     readPathScopeQuery,
     reloadCollection,
-} from '../../../composables/path-scope.ts';
+    useTableSort,
+    withSortableColumns,
+} from '@authup/client-web-admin-kit';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
-import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
 
 const PATH_SORT_KEYS = ['path', 'createdAt'];
 

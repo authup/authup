@@ -23,6 +23,7 @@ export default defineConfig({
             '@authup/core-kit': path.join(packagesRoot, 'core-kit', 'src'),
             '@authup/core-http-kit': path.join(packagesRoot, 'core-http-kit', 'src'),
             '@authup/kit': path.join(packagesRoot, 'kit', 'src'),
+            '@authup/client-web-admin-kit': path.join(packagesRoot, 'client-web-admin-kit', 'src'),
             '@authup/client-web-kit': path.join(packagesRoot, 'client-web-kit', 'src'),
             '@authup/specs': path.join(packagesRoot, 'specs', 'src'),
         },
