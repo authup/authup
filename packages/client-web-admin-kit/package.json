@@ -64,6 +64,7 @@
         "@vitejs/plugin-vue": "^6.0.11",
         "@vue/test-utils": "^2.6.0",
         "@vuecs/button": "^1.4.4",
+        "@vuecs/core": "^3.6.1",
         "@vuecs/forms": "^5.5.0",
         "@vuecs/table": "^1.6.3",
         "cross-env": "^10.1.0",
@@ -75,6 +76,7 @@
     },
     "peerDependencies": {
         "@vuecs/button": "^1.4.4",
+        "@vuecs/core": "^3.6.1",
         "@vuecs/forms": "^5.5.0",
         "@vuecs/table": "^1.6.3",
         "vue": "^3.5.46",
