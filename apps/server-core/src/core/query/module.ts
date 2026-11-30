@@ -19,6 +19,7 @@ import { clientScopeSchema } from '../entities/client-scope/schema.ts';
 import { clientTokenExchangeCapabilitySchema } from '../entities/client-token-exchange-capability/schema.ts';
 import { consentSchema } from '../entities/consent/schema.ts';
 import { eventSchema } from '../entities/event/schema.ts';
+import { eventReferenceSchema } from '../entities/event-reference/schema.ts';
 import { identityProviderSchema } from '../entities/identity-provider/schema.ts';
 import { identityProviderAccountSchema } from '../entities/identity-provider-account/schema.ts';
 import { identityProviderRoleMappingSchema } from '../entities/identity-provider-role-mapping/schema.ts';
@@ -76,6 +77,7 @@ export const schemas : Schema<any>[] = [
     clientTokenExchangeCapabilitySchema,
     consentSchema,
     eventSchema,
+    eventReferenceSchema,
     identityProviderSchema,
     identityProviderAccountSchema,
     identityProviderRoleMappingSchema,

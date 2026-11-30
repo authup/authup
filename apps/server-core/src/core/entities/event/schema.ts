@@ -9,6 +9,9 @@ import { defineSchema } from '@rapiq/core';
 import type { Event } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { createRelationsReadGate } from '../../query/relations.ts';
+
+const schemaMapping = { references: EntityType.EVENT_REFERENCE };
 
 export const eventSchema = defineSchema<Event>({
     name: EntityType.EVENT,
@@ -73,7 +76,7 @@ export const eventSchema = defineSchema<Event>({
         indexed: true,
         validate: createTimestampFiltersGate(),
     },
-    relations: { allowed: [] },
+    relations: { allowed: ['references'], validate: createRelationsReadGate(schemaMapping) },
     sorts: { allowed: ['createdAt', 'id'], indexed: true },
     groups: {
         allowed: ['scope', 'name', 'refType'],
@@ -81,4 +84,5 @@ export const eventSchema = defineSchema<Event>({
     },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },
+    schemaMapping,
 });

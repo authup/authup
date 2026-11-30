@@ -278,7 +278,7 @@ source pairing.
 | Guard | Fails on |
 |---|---|
 | marker -> document | a marker naming a schema `x-authup-schemas` lacks |
-| registry -> operations | a registered schema with no marked collection read (exclusion list empty; a stale entry fails) |
+| registry -> operations | a registered schema with no marked collection read (an include-only target such as `eventReference` is listed in the exclusion list; a stale entry fails) |
 | marker -> source | `describeQuerySchema` in an unmarked method, or a marked method describing nothing unless listed in `MARKERS_WITHOUT_DESCRIBE` |
 
 **Trap: trapi `paths` resolution.** If it breaks, entries fall through to the

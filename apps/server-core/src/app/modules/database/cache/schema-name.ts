@@ -15,6 +15,7 @@ import { SCHEMA_ENTITY_TARGETS } from '../repositories/schema-validation.ts';
 // append-heavy tables no cached read carries a tag of, so a write bumps nothing.
 const CACHE_SCHEMA_NAMES_UNTRACKED = new Set<string>([
     EntityType.EVENT,
+    EntityType.EVENT_REFERENCE,
     EntityType.SESSION,
     EntityType.SESSION_TOKEN,
 ]);

@@ -6,8 +6,10 @@
  */
 
 import type {
+    EntityType,
     Event,
     EventName,
+    EventReference,
     EventScope,
     IdentityType,
 } from '@authup/core-kit';
@@ -60,8 +62,12 @@ export type EventSaveOptions = {
     transaction?: unknown,
 };
 
+export type EventCreateInput = Omit<Partial<Event>, 'references'> & {
+    references?: Omit<EventReference, 'eventId'>[],
+};
+
 export interface IEventRepository {
-    create(data: Partial<Event>): Event;
+    create(data: EventCreateInput): Event;
 
     save(entity: Event, options?: EventSaveOptions): Promise<Event>;
 
@@ -92,11 +98,20 @@ export type EventDeleteExpiredOptions = {
     batchSize?: number,
 };
 
+export type EventReferenceInput = {
+    refType: `${EntityType}`,
+    refId: string,
+};
+
 export type EventRecordInput = {
     scope: `${EventScope}`,
     name: `${EventName}`,
     refType?: string | null,
     refId?: string | null,
+    /**
+     * Further entities the event is findable under, besides refType/refId.
+     */
+    references?: EventReferenceInput[],
     clientId?: string | null,
     sessionId?: string | null,
     actorType?: `${IdentityType}` | null,

@@ -7,7 +7,12 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Key, User } from '@authup/core-kit';
-import { EventName, IdentityType, UserAuthenticatorKind } from '@authup/core-kit';
+import {
+    EntityType,
+    EventName,
+    IdentityType,
+    UserAuthenticatorKind,
+} from '@authup/core-kit';
 import {
     ErrorCode,
     isAuthupError,
@@ -384,6 +389,7 @@ describe('UserAuthenticatorService', () => {
                 name: EventName.MFA_ENROLLED,
                 sessionId: requestSessionId,
             });
+            expect(call.references).toEqual([{ refType: EntityType.USER, refId: userId }]);
         });
 
         it('attributes a challenge event to the verifying session', async () => {

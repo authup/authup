@@ -14,6 +14,7 @@ import {
 import { hasOwnProperty, isObject } from '@authup/kit';
 import type { DomainEventPublishContext, IDomainEventHandler } from '@authup/server-kit';
 import { buildEntityDiff } from './diff.ts';
+import { buildEventReferences } from './references.ts';
 import type {
     EntityEventHandlerOptions,
     EventRequestContext,
@@ -59,6 +60,7 @@ const ENTITY_REALM_KEY_MAP : Record<`${EntityType}`, string> = {
     // and the key is the one it would resolve through if that changed.
     [EntityType.SESSION_TOKEN]: 'sessionId',
     [EntityType.EVENT]: 'realmId',
+    [EntityType.EVENT_REFERENCE]: 'realmId',
     [EntityType.IDENTITY_PROVIDER]: 'realmId',
     [EntityType.IDENTITY_PROVIDER_ACCOUNT]: 'userRealmId',
     [EntityType.IDENTITY_PROVIDER_ATTRIBUTE]: 'realmId',
@@ -147,6 +149,7 @@ export class EntityEventHandler implements IDomainEventHandler {
                 name,
                 refType: ctx.content.type,
                 refId,
+                references: buildEventReferences(ctx.content.type, ctx.content.data, ctx.dataPrevious),
                 realmId,
                 actorType: requestContext?.actorType ?? null,
                 actorId: requestContext?.actorId ?? null,

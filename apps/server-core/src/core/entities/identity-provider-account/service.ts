@@ -14,6 +14,7 @@ import {
 import { EntityNotFoundError } from '@authup/errors';
 import type { IdentityProviderAccount } from '@authup/core-kit';
 import {
+    EntityType,
     EventName,
     EventRefType,
     EventScope,
@@ -237,6 +238,10 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
             name: EventName.IDENTITY_PROVIDER_UNLINKED,
             refType: EventRefType.IDENTITY_PROVIDER_ACCOUNT,
             refId: entityId,
+            references: [
+                { refType: EntityType.USER, refId: entity.userId },
+                { refType: EntityType.IDENTITY_PROVIDER, refId: entity.providerId },
+            ],
             realmId: entity.userRealmId ?? null,
             actorType: actor.identity?.type ?? null,
             actorId: actor.identity?.data.id ?? null,

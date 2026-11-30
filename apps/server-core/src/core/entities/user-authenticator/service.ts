@@ -15,6 +15,7 @@ import {
 import { ValidatorGroup } from '@authup/kit';
 import { eq, inArray, or } from '@rapiq/core';
 import {
+    EntityType,
     EventName,
     EventRefType,
     EventScope,
@@ -1577,6 +1578,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             name,
             refType: EventRefType.USER_AUTHENTICATOR,
             refId: entity.id,
+            references: [{ refType: EntityType.USER, refId: entity.userId }],
             actorType: IdentityType.USER,
             actorId: entity.userId,
             realmId: entity.realmId,

@@ -25,7 +25,7 @@ import {
 } from '@rapiq/core';
 import type { IQuery } from '@rapiq/core';
 import { EventScope, PermissionName } from '@authup/core-kit';
-import type { Event } from '@authup/core-kit';
+import type { Event, EventReference } from '@authup/core-kit';
 import { EntityNotFoundError } from '@authup/errors';
 import { buildUUIDv7LowerBound, createUUIDv7 } from '@authup/kit';
 import { AbstractEntityService } from '@authup/server-kit';
@@ -158,8 +158,9 @@ export class EventService extends AbstractEntityService implements IEventService
         try {
             const retentionDays = input.retentionDays ?? this.options.retentionDays ?? EVENT_LOG_RETENTION_DAYS_DEFAULT;
 
+            const id = createUUIDv7();
             const entity = this.repository.create({
-                id: createUUIDv7(),
+                id,
                 scope: input.scope,
                 name: input.name,
                 refType: truncate(input.refType, 64),
@@ -175,6 +176,7 @@ export class EventService extends AbstractEntityService implements IEventService
                 requestUserAgent: truncate(input.requestUserAgent, 512),
                 realmId: input.realmId ?? null,
                 data,
+                references: buildReferences(id, input),
                 expiring: retentionDays > 0,
                 expiresAt: retentionDays > 0 ?
                     new Date(Date.now() + (retentionDays * DAY_IN_MS)).toISOString() :
@@ -323,6 +325,41 @@ export class EventService extends AbstractEntityService implements IEventService
 
         return entity;
     }
+}
+
+function buildReferences(eventId: string, input: EventRecordInput): EventReference[] {
+    const candidates : { refType: string, refId: string }[] = [...(input.references ?? [])];
+
+    if (input.refType && input.refId) {
+        candidates.push({ refType: input.refType, refId: input.refId });
+    }
+
+    const seen = new Set<string>();
+    const references : EventReference[] = [];
+
+    for (const candidate of candidates) {
+        const refType = truncate(candidate.refType, 64);
+        const refId = truncate(candidate.refId, 64);
+
+        if (!refType || !refId) {
+            continue;
+        }
+
+        const key = `${refType}\0${refId}`;
+
+        if (seen.has(key)) {
+            continue;
+        }
+
+        seen.add(key);
+        references.push({
+            eventId,
+            refType,
+            refId,
+        });
+    }
+
+    return references;
 }
 
 function truncate(value: string | null | undefined, maxLength: number): string | null {

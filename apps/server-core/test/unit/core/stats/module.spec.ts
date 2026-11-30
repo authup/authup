@@ -101,7 +101,7 @@ function evaluatorOf(actor: ActorContext): FakePermissionEvaluator {
 type StatsInput = {
     from?: string,
     unit?: 'hour' | 'day' | 'month',
-    groups?: (keyof Event & string)[],
+    groups?: Exclude<keyof Event & string, 'references'>[],
     filter?: ICondition,
 };
 

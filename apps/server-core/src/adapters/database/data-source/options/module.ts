@@ -31,6 +31,7 @@ import {
     ConsentEntitySubscriber,
     EventAggregateEntity,
     EventEntity,
+    EventReferenceEntity,
     IdentityProviderAccountEntity,
     IdentityProviderAccountSubscriber,
     IdentityProviderAttributeEntity,
@@ -177,6 +178,7 @@ export class DataSourceOptionsBuilder {
                 KeyEntity,
 
                 EventEntity,
+                EventReferenceEntity,
                 EventAggregateEntity,
 
                 SessionEntity,

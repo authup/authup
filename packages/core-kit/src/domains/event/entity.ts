@@ -8,6 +8,7 @@
 import type { IdentityType } from '../identity/index.ts';
 import type { Realm } from '../realm/index.ts';
 import type { EventName, EventScope } from './constants.ts';
+import type { EventReference } from './reference.ts';
 
 export interface Event {
     id: string;
@@ -43,6 +44,11 @@ export interface Event {
      * failed login or registration).
      */
     sessionId: string | null;
+
+    /**
+     * Every entity the event touches, so it is found from each of them.
+     */
+    references?: EventReference[];
 
     // ------------------------------------------------------------------
 

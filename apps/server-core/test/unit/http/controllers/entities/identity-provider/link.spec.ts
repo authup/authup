@@ -16,6 +16,7 @@ import {
     it,
 } from 'vitest';
 import type { IdentityProvider, Realm, User } from '@authup/core-kit';
+import { EntityType, EventName } from '@authup/core-kit';
 import type { Logger } from '@authup/server-kit';
 import { createNoopLogger } from '@authup/server-kit';
 import { generateOAuth2CodeVerifier } from '../../../../../../src/core/index.ts';
@@ -221,6 +222,13 @@ describe('identity-provider link flow', () => {
         expect(rows.data.data[0].providerUserId).toEqual(externalUserId);
         expect(rows.data.data[0].providerId).toEqual(provider.id);
         expect(rows.data.data[0]).not.toHaveProperty('accessToken');
+
+        for (const [refType, refId] of [[EntityType.USER, user.id], [EntityType.IDENTITY_PROVIDER, provider.id]]) {
+            const { data: events } = await suite.client.event.getMany({ filters: { 'references.refType': refType, 'references.refId': refId } });
+
+            expect(events.some((event) => event.name === EventName.IDENTITY_PROVIDER_LINKED &&
+                event.refId === rows.data.data[0].id)).toBe(true);
+        }
     });
 
     it('is idempotent for the same user', async () => {

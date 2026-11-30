@@ -14,6 +14,7 @@ import { applyQuery, fetchMany } from '../query.ts';
 import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
 import type {
     EventCountRecentFilter,
+    EventCreateInput,
     EventDeleteExpiredOptions,
     EventFindManyOptions,
     EventSaveOptions,
@@ -36,7 +37,7 @@ export class EventRepositoryAdapter implements IEventRepository {
         this.transactionQueue = new WeakMap();
     }
 
-    create(data: Partial<Event>): Event {
+    create(data: EventCreateInput): Event {
         return this.repository.create(data);
     }
 
