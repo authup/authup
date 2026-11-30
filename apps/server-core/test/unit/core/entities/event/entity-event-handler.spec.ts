@@ -127,6 +127,50 @@ describe('EntityEventHandler', () => {
         expect(eventService.recordCalls[0].realmId).toEqual(realmId);
     });
 
+    it('references both sides of a junction write', async () => {
+        const userId = randomUUID();
+        const roleId = randomUUID();
+
+        await buildHandler().handle(buildPublishContext({
+            content: {
+                type: EntityType.USER_ROLE,
+                data: {
+                    id: entityId, 
+                    userId, 
+                    roleId, 
+                },
+            },
+        }));
+
+        expect(eventService.recordCalls[0].references).toEqual(expect.arrayContaining([
+            { refType: 'user', refId: userId },
+            { refType: 'role', refId: roleId },
+        ]));
+    });
+
+    it('reads the references of a delete from the previous row', async () => {
+        const userId = randomUUID();
+        const roleId = randomUUID();
+
+        await buildHandler().handle(buildPublishContext({
+            content: {
+                event: 'deleted',
+                type: EntityType.USER_ROLE,
+                data: { id: entityId },
+            },
+            dataPrevious: {
+                id: entityId, 
+                userId, 
+                roleId, 
+            },
+        }));
+
+        expect(eventService.recordCalls[0].references).toEqual(expect.arrayContaining([
+            { refType: 'user', refId: userId },
+            { refType: 'role', refId: roleId },
+        ]));
+    });
+
     it('attributes realm events to the realm itself', async () => {
         await buildHandler().handle(buildPublishContext({
             content: {

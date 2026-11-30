@@ -8,6 +8,7 @@
 export * from './constants.ts';
 export * from './diff.ts';
 export * from './entity-event-handler.ts';
+export * from './references.ts';
 export * from './sanitize.ts';
 export * from './service.ts';
 export * from './types.ts';

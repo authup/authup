@@ -242,6 +242,65 @@ describe('EventService', () => {
             expect(repository.rows).toHaveLength(0);
         });
 
+        it('saves the references under the event id, truncated, with the event\'s own pair added', async () => {
+            const long = 'x'.repeat(100);
+
+            await service.record({
+                scope: EventScope.ENTITY,
+                name: EventName.CREATED,
+                refType: 'userRole',
+                refId: 'j1',
+                references: [
+                    { refType: 'user', refId: 'u1' },
+                    { refType: 'role', refId: long },
+                    { refType: 'user', refId: 'u1' },
+                ],
+            });
+
+            const [row] = repository.rows;
+            const eventId = row.id;
+
+            expect(row.references).toEqual([
+                {
+                    eventId, 
+                    refType: 'user', 
+                    refId: 'u1', 
+                },
+                {
+                    eventId, 
+                    refType: 'role', 
+                    refId: 'x'.repeat(64), 
+                },
+                {
+                    eventId, 
+                    refType: 'userRole', 
+                    refId: 'j1', 
+                },
+            ]);
+        });
+
+        it('does not duplicate the event\'s own pair', async () => {
+            await service.record({
+                scope: EventScope.ENTITY,
+                name: EventName.CREATED,
+                refType: 'userRole',
+                refId: 'j1',
+                references: [{ refType: 'userRole', refId: 'j1' }],
+            });
+
+            expect(repository.rows[0].references).toHaveLength(1);
+        });
+
+        it('persists no references when disabled', async () => {
+            await buildService({ enabled: false }).record({
+                scope: EventScope.ENTITY,
+                name: EventName.CREATED,
+                references: [{ refType: 'user', refId: 'u1' }],
+            });
+
+            expect(repository.rows).toHaveLength(0);
+        });
+
         it('resolves without throwing when the repository save fails (fire-and-forget)', async () => {
             repository.saveError = new Error('database unavailable');
 

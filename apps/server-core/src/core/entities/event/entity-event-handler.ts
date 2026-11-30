@@ -14,6 +14,7 @@ import {
 import { hasOwnProperty, isObject } from '@authup/kit';
 import type { DomainEventPublishContext, IDomainEventHandler } from '@authup/server-kit';
 import { buildEntityDiff } from './diff.ts';
+import { buildEventReferences } from './references.ts';
 import type {
     EntityEventHandlerOptions,
     EventRequestContext,
@@ -148,6 +149,7 @@ export class EntityEventHandler implements IDomainEventHandler {
                 name,
                 refType: ctx.content.type,
                 refId,
+                references: buildEventReferences(ctx.content.type, refId, ctx.content.data, ctx.dataPrevious),
                 realmId,
                 actorType: requestContext?.actorType ?? null,
                 actorId: requestContext?.actorId ?? null,

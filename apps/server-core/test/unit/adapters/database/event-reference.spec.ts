@@ -17,6 +17,7 @@ import {
 } from 'vitest';
 import { EventEntity, EventReferenceEntity } from '../../../../src/adapters/database/domains/index.ts';
 import { EventRepositoryAdapter } from '../../../../src/app/modules/database/repositories/index.ts';
+import type { EventCreateInput } from '../../../../src/core/index.ts';
 import { createTestDatabaseApplication } from '../../../app/index.ts';
 
 describe('adapters/database/domains/event-reference', () => {
@@ -32,7 +33,7 @@ describe('adapters/database/domains/event-reference', () => {
         await suite.teardown();
     });
 
-    const build = (extra: Partial<Event>) => repository.create({
+    const build = (extra: EventCreateInput) => repository.create({
         scope: EventScope.IDENTITY,
         name: EventName.LOGIN,
         ...extra,
@@ -46,7 +47,7 @@ describe('adapters/database/domains/event-reference', () => {
             references: [
                 { refType: 'user', refId: userId },
                 { refType: 'role', refId: roleId },
-            ] as Event['references'],
+            ],
         }));
 
         const rows = await suite.dataSource.getRepository(EventReferenceEntity).findBy({ eventId: event.id });
@@ -55,11 +56,21 @@ describe('adapters/database/domains/event-reference', () => {
             .toEqual([`role:${roleId}`, `user:${userId}`].sort());
     });
 
+    it('should persist the references through the caller\'s transaction', async () => {
+        const userId = randomUUID();
+
+        const event = await suite.dataSource.transaction((manager) => repository.save(build({ references: [{ refType: 'user', refId: userId }] }), { transaction: manager }));
+
+        const rows = await suite.dataSource.getRepository(EventReferenceEntity).findBy({ eventId: event.id });
+
+        expect(rows.map((r) => `${r.refType}:${r.refId}`)).toEqual([`user:${userId}`]);
+    });
+
     it('should delete the references with the retention sweep', async () => {
         const event = await repository.save(build({
             expiring: true,
             expiresAt: new Date(Date.now() - 60_000).toISOString(),
-            references: [{ refType: 'user', refId: randomUUID() }] as Event['references'],
+            references: [{ refType: 'user', refId: randomUUID() }],
         }));
 
         const deleted = await repository.deleteExpired(new Date().toISOString());
