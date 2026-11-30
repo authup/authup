@@ -15,10 +15,14 @@ import {
     injectStore,
     install,
     runInAppScope,
-    syncTranslatorLocaleFromManager,
     useTranslation,
 } from '@authup/client-web-kit';
-import { TranslatorTranslationCommonKey, TranslatorTranslationNamespace, matchLocale  } from '@authup/i18n';
+import {
+    DEFAULT_LOCALE, 
+    LOCALE_CODES, 
+    TranslatorTranslationCommonKey, 
+    TranslatorTranslationNamespace,
+} from '@authup/i18n';
 import { createPinia } from 'pinia';
 import { createApp, ref } from 'vue';
 
@@ -28,6 +32,7 @@ import { fr } from 'date-fns/locale/fr';
 
 import vuecs from '@vuecs/core';
 import { installLocale } from '@vuecs/locale';
+import { syncLocale } from '@ilingo/vuecs';
 import clientWebKitTheme from '@authup/client-web-kit-theme';
 import clientWebTheme from '@authup/client-web-theme';
 import installButton from '@vuecs/button';
@@ -75,7 +80,9 @@ provideAdminConsoleConfig(config, app);
 const localeSource = createCookieRef(LOCALE_COOKIE, undefined, LOCALE_UNSET);
 const localeHandles = installLocale(app, {
     source: localeSource,
-    navigatorLanguage: ref(typeof navigator !== 'undefined' ? navigator.language : undefined),
+    navigatorLanguage: ref(typeof navigator !== 'undefined' ? navigator.languages : undefined),
+    supported: LOCALE_CODES,
+    fallback: DEFAULT_LOCALE,
 });
 
 // The same ref every `createColorMode()` in the layouts gets (one per cookie
@@ -89,7 +96,7 @@ install(app, {
     baseURL: config.apiUrl,
     pinia,
     cookieSession: config.cookieSession,
-    translatorLocale: matchLocale(localeHandles.resolved.value),
+    translatorLocale: localeHandles.resolved.value,
     // Scope the session cookies to the sub-path authup is served under
     // (shared with the hosted auth pages and the account console: one
     // session per deployment). See resolveCookiePath
@@ -102,7 +109,7 @@ install(app, {
 });
 
 // One-way: ilingo (authup catalogs) follows vuecs's resolved locale.
-syncTranslatorLocaleFromManager(app);
+syncLocale(app);
 
 // After install(): the store factory the guard resolves is provided there.
 router.beforeEach(createRoutingGuard({
