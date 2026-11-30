@@ -7,7 +7,6 @@ import {
 import { useTranslations } from '@authup/client-web-kit';
 import type { FormOption } from '@vuecs/forms';
 import { VCFormInput } from '@vuecs/forms';
-import { VCIcon } from '@vuecs/icon';
 import type { PropType } from 'vue';
 import {
     defineComponent,
@@ -27,7 +26,6 @@ export default defineComponent({
     components: {
         FilterSelect,
         VCFormInput,
-        VCIcon,
     },
     props: {
         modelValue: {
@@ -89,15 +87,8 @@ export default defineComponent({
             :model-value="text"
             :aria-label="translations.search"
             :placeholder="translations.search"
-            group-prepend
             @update:model-value="update"
-        >
-            <template #groupPrepend="slotProps">
-                <div :class="slotProps?.class">
-                    <VCIcon name="fa6-solid:magnifying-glass" />
-                </div>
-            </template>
-        </VCFormInput>
+        />
         <FilterSelect
             v-if="fields.length > 0"
             :model-value="field"
