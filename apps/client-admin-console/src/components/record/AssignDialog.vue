@@ -1,5 +1,11 @@
 <script lang="ts">
-import { injectHTTPClient, useEntityNameTranslator, useTranslations } from '@authup/client-web-kit';
+import {
+    buildEntitySearchCondition,
+    injectHTTPClient,
+    useEntityNameSearch,
+    useEntityNameTranslator,
+    useTranslations,
+} from '@authup/client-web-kit';
 import { composeFilters } from '@authup/client-web-admin-kit';
 import { pickEntityAPI } from '@authup/core-http-kit';
 import type { EntityTypeMap } from '@authup/core-kit';
@@ -9,7 +15,6 @@ import {
     TranslatorTranslationCommonKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { contains } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
 import { VCFormInput } from '@vuecs/forms';
 import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
@@ -26,7 +31,8 @@ import type { JunctionDefinition } from '../../config/layout/types.ts';
 type Option = {
     id: string,
     name: string,
-    displayName?: string | null
+    displayName?: string | null,
+    builtIn?: boolean | null,
 };
 
 const PAGE_LIMIT = 20;
@@ -58,6 +64,7 @@ export default defineComponent({
         const client = injectHTTPClient();
         const errorToast = useErrorToast();
         const translateEntityName = useEntityNameTranslator();
+        const searchEntityNames = useEntityNameSearch();
 
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.ASSIGN },
@@ -79,6 +86,8 @@ export default defineComponent({
         const busy = ref(false);
 
         let generation = 0;
+        // Bumped per opening, so a confirm outliving its opening leaves a later one alone.
+        let opening = 0;
 
         const targetAPI = () => pickEntityAPI(client, props.definition.target as keyof EntityTypeMap);
         const junctionAPI = () => pickEntityAPI(client, props.definition.junction as keyof EntityTypeMap);
@@ -115,7 +124,13 @@ export default defineComponent({
             try {
                 const response = await api.getMany({
                     filters: composeFilters(props.definition.targetFilters ?? {}, [
-                        term.value ? contains('name', term.value) : undefined,
+                        term.value ?
+                            buildEntitySearchCondition(
+                                props.definition.target,
+                                term.value,
+                                searchEntityNames(props.definition.target, term.value),
+                            ) :
+                            undefined,
                     ]),
                     sorts: ['name'],
                     pagination: { limit: PAGE_LIMIT },
@@ -133,6 +148,10 @@ export default defineComponent({
                 total.value = response.meta.total;
                 selected.value = selected.value.filter((id) => !ids.includes(id));
             } catch (e) {
+                if (current !== generation) {
+                    return;
+                }
+
                 await errorToast.show(e);
             }
         };
@@ -146,6 +165,8 @@ export default defineComponent({
                 return;
             }
 
+            opening += 1;
+            busy.value = false;
             term.value = '';
             selected.value = [];
             load();
@@ -166,31 +187,45 @@ export default defineComponent({
                 return;
             }
 
+            const started = opening;
+            const isCurrent = () => started === opening;
+
             busy.value = true;
 
             try {
-                for (const id of selected.value) {
+                for (const id of [...selected.value]) {
                     await api.create({
                         [props.definition.ownerKey]: props.ownerId,
                         [props.definition.targetKey]: id,
                     });
+
+                    // A retry replays only the failed and unattempted ids.
+                    if (isCurrent()) {
+                        selected.value = selected.value.filter((item) => item !== id);
+                    }
                 }
 
                 emit('assigned');
-                close();
+
+                if (isCurrent()) {
+                    close();
+                }
             } catch (e) {
                 await errorToast.show(e);
                 emit('assigned');
-                await load();
+
+                if (isCurrent()) {
+                    await load();
+                }
             } finally {
-                busy.value = false;
+                if (isCurrent()) {
+                    busy.value = false;
+                }
             }
         };
 
-        const optionLabel = (option: Option) => translateEntityName(props.definition.target, {
-            name: option.name,
-            displayName: option.displayName ?? undefined,
-        });
+        // The whole row, `builtIn` included: a built-in row shows its catalog label.
+        const optionLabel = (option: Option) => translateEntityName(props.definition.target, option);
 
         return {
             assigned,

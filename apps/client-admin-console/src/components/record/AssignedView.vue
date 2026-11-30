@@ -4,12 +4,14 @@ import type { EntityTypeMap } from '@authup/core-kit';
 import {
     AEntityDelete,
     APagination,
+    APermissionPolicyBindingButton,
     defineEntityCollectionManager,
     defineEntityCollectionVEmitOptions,
+    useEntityNameSearch,
     useEntityNameTranslator,
     usePermissionCheck,
+    useTranslation,
     useTranslations,
-    useTranslator,
 } from '@authup/client-web-kit';
 import {
     AFilterLayout,
@@ -28,7 +30,7 @@ import {
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { contains, defineQuery } from '@rapiq/core';
+import { defineQuery } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
 import { VCTimeago } from '@vuecs/timeago';
 import type { TableColumn } from '@vuecs/table';
@@ -37,18 +39,27 @@ import {
     computed,
     defineComponent,
     ref,
-    watch,
 } from 'vue';
 import type { JunctionDefinition, JunctionEntityType } from '../../config/layout/types.ts';
 import AssignDialog from './AssignDialog.vue';
+import { buildRelatedSearchCondition } from './search.ts';
 
 type Row = ObjectLiteral & { id: string };
-type Target = { name?: string, displayName?: string };
+type Target = {
+    name?: string,
+    displayName?: string,
+    builtIn?: boolean
+};
+
+/** Stands in for the name in the translated Remove title, replaced per row. */
+const REMOVE_TITLE_NAME_SLOT = '%%name%%';
+
 type JunctionRecord = EntityTypeMap[JunctionEntityType];
 
 export default defineComponent({
     components: {
         AEntityDelete,
+        APermissionPolicyBindingButton,
         AFilterLayout,
         AFilterRail,
         AFilterSearch,
@@ -82,13 +93,24 @@ export default defineComponent({
             fallback: [{ key: nameKey, direction: 'asc' }],
         });
 
-        const query = computed(() => defineQuery<ObjectLiteral>({
-            filters: composeFilters({ [definition.ownerKey]: props.entity.id }, [
-                filter.values.value[searchKey] ? contains(nameKey, filter.values.value[searchKey]) : undefined,
-            ]),
-            relations: [relation],
-            sorts: sort.sorts.value,
-        }));
+        // The server strips a dotted key on a target the reader may not list,
+        // which would present the unfiltered rows as search results.
+        const canSearch = usePermissionCheck({ name: definition.targetReadPermissions });
+        const searchEntityNames = useEntityNameSearch();
+
+        const query = computed(() => {
+            const text = canSearch.value ? filter.values.value[searchKey] : undefined;
+
+            return defineQuery<ObjectLiteral>({
+                filters: composeFilters({ [definition.ownerKey]: props.entity.id }, [
+                    text ?
+                        buildRelatedSearchCondition(relation, text, searchEntityNames(definition.target, text)) :
+                        undefined,
+                ]),
+                relations: [relation],
+                sorts: sort.sorts.value,
+            });
+        });
 
         const manager = defineEntityCollectionManager({
             type: definition.junction,
@@ -147,23 +169,27 @@ export default defineComponent({
         };
 
         // The prompt names the assignment, never the entity type: "Delete
-        // role?" would read as deleting the role itself.
-        const translate = useTranslator();
-        const removeTitles = ref<Record<string, string>>({});
+        // role?" would read as deleting the role itself. The title is built
+        // synchronously from one translated template, and falls back to the
+        // row's own label while that resolves, so a click never opens the
+        // generic prompt.
+        const removeTitleTemplate = useTranslation({
+            namespace: TranslatorTranslationNamespace.APP,
+            key: TranslatorTranslationAppKey.ASSIGNMENT_REMOVE_CONFIRM_TITLE,
+            data: { name: REMOVE_TITLE_NAME_SLOT },
+        });
 
-        watch(() => manager.data.value, async (rows) => {
-            const titles : Record<string, string> = {};
+        const removeTitle = (row: Row) : string => {
+            const target = row[relation] as Target | undefined;
+            const label = targetLabel(row) || target?.name || String(row[definition.targetKey] ?? row.id);
+            const template = removeTitleTemplate.value;
 
-            for (const row of rows as Row[]) {
-                titles[row.id] = await translate({
-                    namespace: TranslatorTranslationNamespace.APP,
-                    key: TranslatorTranslationAppKey.ASSIGNMENT_REMOVE_CONFIRM_TITLE,
-                    data: { name: targetLabel(row) },
-                });
+            if (template && template.includes(REMOVE_TITLE_NAME_SLOT)) {
+                return template.replace(REMOVE_TITLE_NAME_SLOT, () => label);
             }
 
-            removeTitles.value = titles;
-        }, { immediate: true });
+            return label;
+        };
 
         const handleAssigned = () => {
             manager.load();
@@ -171,6 +197,7 @@ export default defineComponent({
 
         return {
             assigning,
+            canSearch,
             columns,
             filter,
             handleAssigned,
@@ -179,7 +206,7 @@ export default defineComponent({
             manager,
             nameCell: `cell-${nameKey}`,
             relation,
-            removeTitles,
+            removeTitle,
             searchValue: computed(() => filter.values.value[searchKey]),
             searchKey,
             sortState: sort.state,
@@ -190,7 +217,8 @@ export default defineComponent({
 });
 </script>
 <template>
-    <AFilterLayout>
+    <!-- Without a search the rail would only reserve an empty column. -->
+    <component :is="canSearch ? 'AFilterLayout' : 'div'">
         <div class="mb-3 flex justify-end">
             <VCButton
                 v-if="hasCreatePermission"
@@ -219,17 +247,27 @@ export default defineComponent({
                 <VCTimeago :datetime="row.createdAt" />
             </template>
             <template #cell-options="{ row }">
-                <AEntityDelete
-                    :entity-id="row.id"
-                    :entity-type="definition.junction"
-                    :with-text="false"
-                    :prompt-title="removeTitles[row.id]"
-                    :prompt-description="translations.removeConfirmDescription"
-                    :action-label="translations.remove"
-                    :disabled="!hasDeletePermission"
-                    @deleted="manager.handleDeleted"
-                    @failed="$emit('failed', $event)"
-                />
+                <span class="inline-flex items-center gap-1">
+                    <APermissionPolicyBindingButton
+                        v-if="definition.rowAction === 'policyBinding'"
+                        :key="row.id"
+                        :entity-type="definition.junction"
+                        :entity="row"
+                        @updated="manager.handleUpdated"
+                        @failed="$emit('failed', $event)"
+                    />
+                    <AEntityDelete
+                        :entity-id="row.id"
+                        :entity-type="definition.junction"
+                        :with-text="false"
+                        :prompt-title="removeTitle(row)"
+                        :prompt-description="translations.removeConfirmDescription"
+                        :action-label="translations.remove"
+                        :disabled="!hasDeletePermission"
+                        @deleted="manager.handleDeleted"
+                        @failed="$emit('failed', $event)"
+                    />
+                </span>
             </template>
         </VCTable>
         <APagination
@@ -243,7 +281,10 @@ export default defineComponent({
             :owner-id="entity.id"
             @assigned="handleAssigned"
         />
-        <template #filters>
+        <template
+            v-if="canSearch"
+            #filters
+        >
             <AFilterRail
                 :active="filter.active.value"
                 @reset="filter.reset"
@@ -254,5 +295,5 @@ export default defineComponent({
                 />
             </AFilterRail>
         </template>
-    </AFilterLayout>
+    </component>
 </template>

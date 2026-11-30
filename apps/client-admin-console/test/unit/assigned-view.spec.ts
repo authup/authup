@@ -7,7 +7,8 @@
 
 import { PermissionEvaluator } from '@authup/access';
 import type { PermissionEvaluationContext } from '@authup/access';
-import { AIdentityProviderRoleAssignment } from '@authup/client-web-kit';
+import { AIdentityProviderRoleAssignment, APermissionPolicyBindingButton } from '@authup/client-web-kit';
+import { PermissionName } from '@authup/core-kit';
 import type { FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
 import {
@@ -19,6 +20,7 @@ import {
     it,
     vi,
 } from 'vitest';
+import AssignDialog from '../../src/components/record/AssignDialog.vue';
 import { mountPage, warmRecordViews } from '../utils/index.ts';
 
 const show = vi.hoisted(() => vi.fn());
@@ -279,6 +281,8 @@ describe('assigned-only junction view (/users/:id/access)', () => {
 
 const RECORD_ID = '2a7d9c1b-3e4f-4a5b-8c6d-7e8f9a0b1c2d';
 const POLICY_ID = '6d5c4b3a-2f1e-4d0c-9b8a-7f6e5d4c3b2a';
+const CHILD_POLICY_ID = '3b2a1f0e-9d8c-4b7a-8f6e-5d4c3b2a1f0e';
+const ROOT_POLICY_FILTER = 'eq(parentId,null)';
 
 function collection(data: Record<string, unknown>[]) {
     return {
@@ -305,7 +309,18 @@ describe('access views with their own semantics', () => {
     it('should offer the root policies only when assigning to a permission', async () => {
         const mounted = await mountPage(`/permissions/${RECORD_ID}/access?view=policies`, {
             [`GET /permissions/${RECORD_ID}`]: () => ({ data: { id: RECORD_ID, name: 'data_read' }, meta: {} }),
-            'GET /policies': () => collection([{ id: POLICY_ID, name: 'group' }]),
+            // A root policy for the root predicate, a child for anything else.
+            'GET /policies': (request: FakeRequest) => {
+                const filter = new URL(request.url, 'http://localhost').searchParams.get('filter');
+
+                return filter === ROOT_POLICY_FILTER ?
+                    collection([{ id: POLICY_ID, name: 'group' }]) :
+                    collection([{
+                        id: CHILD_POLICY_ID,
+                        name: 'group-child',
+                        parentId: POLICY_ID,
+                    }]);
+            },
             '*': () => collection([]),
         });
 
@@ -318,7 +333,14 @@ describe('access views with their own semantics', () => {
             .map((request) => new URL(request.url, 'http://localhost').searchParams.get('filter'));
 
         await vi.waitFor(() => expect(reads()).toHaveLength(1), { timeout: 10_000 });
-        expect(reads()[0]).toContain('parentId');
+        expect(reads()[0]).toEqual(ROOT_POLICY_FILTER);
+
+        await vi.waitFor(() => expect(document.querySelectorAll('[data-assign-option]')).toHaveLength(1));
+
+        const values = Array.from(document.querySelectorAll<HTMLInputElement>('[data-assign-option]'))
+            .map((box) => box.value);
+
+        expect(values).toEqual([POLICY_ID]);
 
         mounted.wrapper.unmount();
     });
@@ -348,6 +370,258 @@ describe('access views with their own semantics', () => {
         expect(mapping.text()).toContain('Name');
         expect(mapping.text()).toContain('Value');
         expect(mapping.text()).toContain('Regex');
+
+        mounted.wrapper.unmount();
+    });
+});
+
+const PERMISSION_ID = '1f2e3d4c-5b6a-4987-8a7b-6c5d4e3f2a1b';
+const PERMISSION_JUNCTION_ID = '8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d';
+const PERMISSIONS_URL = `/users/${USER_ID}/access?view=permissions`;
+
+type PermissionHandlers = {
+    update?: (request: FakeRequest) => unknown,
+    create?: (request: FakeRequest) => unknown,
+};
+
+async function mountPermissions(path: string = PERMISSIONS_URL, handlers: PermissionHandlers = {}) {
+    const mounted = await mountPage(path, {
+        [`GET /users/${USER_ID}`]: () => ({ data: { id: USER_ID, name: 'alice' }, meta: {} }),
+        'GET /user-permissions': () => collection([{
+            id: PERMISSION_JUNCTION_ID,
+            userId: USER_ID,
+            permissionId: PERMISSION_ID,
+            policyId: null,
+            realmScope: 'own',
+            permission: {
+                id: PERMISSION_ID,
+                name: 'user_read',
+                builtIn: true,
+            },
+            createdAt: '2026-01-01T00:00:00.000Z',
+        }]),
+        'GET /permissions': () => collection([
+            {
+                id: PERMISSION_ID,
+                name: 'user_read',
+                builtIn: true,
+            },
+            { id: ROLE_OTHER, name: 'custom_read' },
+            { id: ROLE_ASSIGNED, name: 'custom_write' },
+        ]),
+        [`POST /user-permissions/${PERMISSION_JUNCTION_ID}`]: handlers.update ?? ((request: FakeRequest) => ({
+            data: { id: PERMISSION_JUNCTION_ID, ...(request.body as Record<string, unknown>) },
+            meta: {},
+        })),
+        'POST /user-permissions': handlers.create ?? ((request: FakeRequest) => ({
+            data: { ...(request.body as Record<string, unknown>), id: 'new-id' },
+            meta: {},
+        })),
+        '*': () => collection([]),
+    });
+
+    await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
+    await flushPromises();
+
+    return mounted;
+}
+
+function readsOf(mounted: Mounted, pathname: string) {
+    return mounted.httpClient.requests
+        .filter((request) => request.method === 'GET' &&
+            new URL(request.url, 'http://localhost').pathname === pathname)
+        .map((request) => new URL(request.url, 'http://localhost').searchParams);
+}
+
+async function openAssign(mounted: Mounted) {
+    await mounted.wrapper.find('[data-assign-open]').trigger('click');
+    await flushPromises();
+    await flushPromises();
+}
+
+function option(id: string) {
+    return document.querySelector<HTMLInputElement>(`[data-assign-option][value="${CSS.escape(id)}"]`)!;
+}
+
+describe('permission assignments', () => {
+    beforeAll(warmRecordViews, 30_000);
+
+    beforeEach(() => {
+        show.mockClear();
+        allow();
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('should render the policy binding control on a permission junction row only', async () => {
+        const permissions = await mountPermissions();
+
+        expect(permissions.wrapper.findAllComponents(APermissionPolicyBindingButton)).toHaveLength(1);
+
+        permissions.wrapper.unmount();
+
+        const roles = await mountAccess();
+
+        expect(roles.wrapper.findAllComponents(APermissionPolicyBindingButton)).toHaveLength(0);
+
+        roles.wrapper.unmount();
+    });
+
+    it('should patch the junction when its binding is edited', async () => {
+        const mounted = await mountPermissions();
+        const binding = mounted.wrapper.findComponent(APermissionPolicyBindingButton);
+
+        expect(binding.props('entity')).toEqual(expect.objectContaining({ id: PERMISSION_JUNCTION_ID, realmScope: 'own' }));
+
+        await binding.find('button').trigger('click');
+        await flushPromises();
+
+        const any = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+            .find((button) => button.textContent?.trim() === 'Any realm')!;
+
+        any.click();
+        await flushPromises();
+        await flushPromises();
+
+        const posts = mounted.httpClient.requests.filter((request) => request.method === 'POST');
+
+        expect(posts.map((request) => request.url)).toEqual([`user-permissions/${PERMISSION_JUNCTION_ID}`]);
+        expect(posts[0].body).toEqual({ realmScope: 'any' });
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should search the display name and the localized label of a built-in target', async () => {
+        const mounted = await mountPermissions(`${PERMISSIONS_URL}&permissionQ=${encodeURIComponent('Read users')}`);
+        const filter = readsOf(mounted, '/user-permissions').at(-1)!.get('filter')!;
+
+        expect(filter).toContain("contains(permission.name,'Read users')");
+        expect(filter).toContain("contains(permission.displayName,'Read users')");
+        expect(filter).toContain("in(permission.name,'user_read')");
+        expect(filter).toContain("eq(permission.builtIn,'true')");
+        expect(filter).toContain(`eq(userId,'${USER_ID}')`);
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should show the localized label of a built-in target in the picker', async () => {
+        const mounted = await mountPermissions();
+
+        await openAssign(mounted);
+
+        expect(option(PERMISSION_ID).closest('label')!.textContent).toContain('Read users');
+        expect(option(ROLE_OTHER).closest('label')!.textContent).toContain('custom_read');
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should keep only the failed ids selected after a partial assign', async () => {
+        const mounted = await mountPermissions(PERMISSIONS_URL, {
+            create: (request: FakeRequest) => {
+                const body = request.body as Record<string, string>;
+
+                if (body.permissionId === ROLE_ASSIGNED) {
+                    throw new Error('refused');
+                }
+
+                return { data: { ...body, id: 'new-id' }, meta: {} };
+            },
+        });
+
+        await openAssign(mounted);
+        option(ROLE_OTHER).click();
+        option(ROLE_ASSIGNED).click();
+        await flushPromises();
+
+        document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
+        await vi.waitFor(() => expect(show).toHaveBeenCalled());
+        await flushPromises();
+
+        const created = () => mounted.httpClient.requests
+            .filter((request) => request.method === 'POST' && request.url === 'user-permissions')
+            .map((request) => (request.body as Record<string, string>).permissionId);
+
+        expect(created()).toEqual([ROLE_OTHER, ROLE_ASSIGNED]);
+
+        document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
+        await flushPromises();
+        await flushPromises();
+
+        expect(created()).toEqual([ROLE_OTHER, ROLE_ASSIGNED, ROLE_ASSIGNED]);
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should not let a stale confirm close a later opening', async () => {
+        let release : () => void = () => undefined;
+
+        const mounted = await mountPermissions(PERMISSIONS_URL, {
+            create: (request: FakeRequest) => new Promise((resolve) => {
+                release = () => resolve({ data: { ...(request.body as Record<string, unknown>), id: 'new-id' }, meta: {} });
+            }),
+        });
+
+        await openAssign(mounted);
+        option(ROLE_OTHER).click();
+        await flushPromises();
+        document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
+        await flushPromises();
+
+        // Close, then reopen while the create is still pending.
+        Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+            .find((button) => button.textContent?.trim() === 'Close')!
+            .click();
+        await flushPromises();
+        await openAssign(mounted);
+
+        const dialog = mounted.wrapper.findComponent(AssignDialog);
+
+        expect(dialog.props('open')).toBe(true);
+
+        // The new opening is not blocked by the pending request.
+        option(ROLE_ASSIGNED).click();
+        await flushPromises();
+
+        expect(document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.disabled).toBe(false);
+
+        release();
+        await flushPromises();
+        await flushPromises();
+
+        expect(dialog.props('open')).toBe(true);
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should offer no search without a read permission on the target', async () => {
+        vi.restoreAllMocks();
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf')
+            .mockImplementation(async (ctx: PermissionEvaluationContext) => {
+                const names = Array.isArray(ctx.name) ? ctx.name : [ctx.name];
+
+                if (names.includes(PermissionName.ROLE_READ)) {
+                    throw new Error('denied');
+                }
+            });
+
+        const mounted = await mountAccess(`${ACCESS_URL}?roleQ=adm`);
+
+        expect(mounted.wrapper.find('table').text()).toContain('admin-role');
+        expect(mounted.wrapper.find('input[type="search"]').exists()).toBe(false);
+        expect(junctionReads(mounted).every((params) => !params.get('filter')!.includes('role.name'))).toBe(true);
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should name the assignment in the remove prompt from the first render', async () => {
+        const mounted = await mountPermissions();
+
+        await mounted.wrapper.find('table button[aria-label="Remove"]').trigger('click');
+        await flushPromises();
+
+        expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ title: 'Remove assignment "Read users"?' }));
 
         mounted.wrapper.unmount();
     });

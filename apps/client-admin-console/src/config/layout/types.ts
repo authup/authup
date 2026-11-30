@@ -83,6 +83,12 @@ export type JunctionEntityType = `${EntityType.USER_ROLE}` |
     `${EntityType.IDENTITY_PROVIDER_ROLE_MAPPING}`;
 
 /**
+ * A control an assigned-only view renders on each row besides Remove.
+ * `policyBinding` edits a permission junction's policy and realm scope.
+ */
+export type JunctionRowAction = 'policyBinding';
+
+/**
  * The junction an assigned-only view lists: the owner's rows with the other
  * side included. A junction both sides list has one definition per direction.
  */
@@ -95,6 +101,12 @@ export type JunctionDefinition = {
     targetRelation: string,
     /** Narrows the targets the Assign dialog offers (a permission takes root policies only). */
     targetFilters?: Record<string, string | null>,
+    /**
+     * The target service's own list read set. Without one of them the server
+     * strips every dotted `<targetRelation>.*` filter, so the view offers no search.
+     */
+    targetReadPermissions: PermissionName[],
+    rowAction?: JunctionRowAction,
     createPermission: PermissionName,
     deletePermission: PermissionName,
 };
