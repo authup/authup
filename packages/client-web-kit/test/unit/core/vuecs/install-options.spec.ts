@@ -21,7 +21,9 @@ import {
     getCurrentScope,
     isRef,
     onScopeDispose,
+    unref,
 } from 'vue';
+import { injectLocale } from '@ilingo/vue';
 import { buildVuecsInstallOptions, runInAppScope } from '../../../../src/core/index.ts';
 import { install } from '../../../../src/module.ts';
 
@@ -73,6 +75,20 @@ describe('core/vuecs: buildVuecsInstallOptions', () => {
         const submitButton = options.defaults?.submitButton as Record<string, unknown>;
 
         expect(isRef(submitButton.createText)).toBe(true);
+    });
+
+    it('should name the pagination buttons in the active locale', () => {
+        const app = createKitApp();
+        const options = runInAppScope(app, () => buildVuecsInstallOptions({}));
+        const pagination = options.defaults?.pagination as Record<string, unknown>;
+        const pageLabel = pagination.pageLabel as (page: number) => string;
+
+        expect(unref(pagination.firstLabel)).toEqual('First page');
+        expect(pageLabel(3)).toEqual('Page 3');
+
+        app.runWithContext(() => injectLocale()).value = 'de';
+
+        expect(pageLabel(3)).toEqual('Seite 3');
     });
 
     it('should stop what ran in the app scope when the app unmounts', () => {

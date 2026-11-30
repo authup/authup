@@ -7,4 +7,5 @@
 
 export * from './empty-state.ts';
 export * from './module.ts';
+export * from './pagination.ts';
 export * from './types.ts';
