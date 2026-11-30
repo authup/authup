@@ -33,7 +33,7 @@ export function useVisibleViews(section: LayoutSection) : VisibleViews {
     return {
         views: computed(() => views.filter((view) => !view.permissions ||
             view.permissions.some((name) => checks.get(name)?.allowed.value))),
-        settled: computed(() => checks.values().every((check) => check.settled.value)),
+        settled: computed(() => Array.from(checks.values()).every((check) => check.settled.value)),
     };
 }
 
