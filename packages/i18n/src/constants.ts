@@ -631,6 +631,8 @@ export enum TranslatorTranslationCommonKey {
     INVERTED = 'inverted',
     CONFIDENTIAL = 'confidential',
     BASIC = 'basic',
+    ACCESS = 'access',
+    ACTIVITY = 'activity',
     SECURITY = 'security',
     CONNECTION = 'connection',
     ENDPOINTS = 'endpoints',

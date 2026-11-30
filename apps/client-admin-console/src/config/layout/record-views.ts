@@ -1,0 +1,76 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import {
+    TranslatorTranslationAppKey,
+    TranslatorTranslationEntityKey,
+    TranslatorTranslationNamespace,
+} from '@authup/i18n';
+import { PermissionName } from '@authup/core-kit';
+import { LayoutSection } from './sections.ts';
+import type { RecordView } from './types.ts';
+
+/**
+ * The views each section's record page holds, grouped by tab. The first
+ * visible view of a tab is the one `?view=` falls back to.
+ */
+export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = {
+    [LayoutSection.USERS]: [
+        {
+            key: 'roles',
+            tab: 'access',
+            label: {
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.ROLE,
+                count: 2,
+            },
+            component: () => import('../../pages/users/[id]/roles.vue').then((m) => m.default),
+        },
+        {
+            key: 'permissions',
+            tab: 'access',
+            label: {
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.PERMISSION,
+                count: 2,
+            },
+            component: () => import('../../pages/users/[id]/permissions.vue').then((m) => m.default),
+        },
+        {
+            key: 'sessions',
+            tab: 'security',
+            label: {
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.SESSION,
+                count: 2,
+            },
+            permissions: [PermissionName.SESSION_READ],
+            component: () => import('../../pages/users/[id]/sessions.vue').then((m) => m.default),
+        },
+        {
+            key: 'authenticators',
+            tab: 'security',
+            label: {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.AUTHENTICATOR,
+            },
+            permissions: [PermissionName.USER_AUTHENTICATOR_READ],
+            component: () => import('../../pages/users/[id]/authenticators.vue').then((m) => m.default),
+        },
+        {
+            key: 'identity-provider-accounts',
+            tab: 'security',
+            label: {
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.IDENTITY_PROVIDER_ACCOUNT,
+                count: 2,
+            },
+            permissions: [PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ],
+            component: () => import('../../pages/users/[id]/identity-provider-accounts.vue').then((m) => m.default),
+        },
+    ],
+};

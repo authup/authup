@@ -30,6 +30,8 @@ export const TranslatorTranslationCommonSpanish : NamespaceTranslations<`${Trans
     [TranslatorTranslationCommonKey.INVERTED]: 'Invertido',
     [TranslatorTranslationCommonKey.CONFIDENTIAL]: 'Confidencial',
     [TranslatorTranslationCommonKey.BASIC]: 'Básico',
+    [TranslatorTranslationCommonKey.ACCESS]: 'Acceso',
+    [TranslatorTranslationCommonKey.ACTIVITY]: 'Actividad',
     [TranslatorTranslationCommonKey.SECURITY]: 'Seguridad',
     [TranslatorTranslationCommonKey.CONNECTION]: 'Conexión',
     [TranslatorTranslationCommonKey.ENDPOINTS]: 'Puntos de conexión',

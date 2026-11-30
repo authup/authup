@@ -8,7 +8,8 @@
 import { PermissionName } from '@authup/core-kit';
 import type { RouteRecordRaw, Router } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
-import { LayoutKey } from './config/layout/index.ts';
+import type { RecordViewTab } from './config/layout/types.ts';
+import { LayoutKey, LayoutSection, RecordViewSections } from './config/layout/index.ts';
 import { TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS } from './config/permissions.ts';
 
 declare module 'vue-router' {
@@ -39,6 +40,28 @@ function crud(entity: string) : `${PermissionName}`[] {
         `${entity}_delete`,
         `${entity}_create`,
     ] as `${PermissionName}`[];
+}
+
+/**
+ * The child routes of a record page: one per tab, rendering the tab's views,
+ * plus a redirect from every retired per-relation route onto its tab and
+ * view, so bookmarks keep working.
+ */
+function recordTabRoutes(section: LayoutSection, tabs: RecordViewTab[]) : RouteRecordRaw[] {
+    return [
+        ...tabs.map((tab) : RouteRecordRaw => ({
+            path: tab,
+            component: () => import('./components/record/RecordTabView.vue'),
+            props: { section, tab },
+        })),
+        ...(RecordViewSections[section] ?? []).map((view) : RouteRecordRaw => ({
+            path: view.key,
+            redirect: (to) => ({
+                path: `/${section}/${to.params.id}/${view.tab}`,
+                query: { ...to.query, view: view.key },
+            }),
+        })),
+    ];
 }
 
 /**
@@ -369,23 +392,7 @@ export const routes : RouteRecordRaw[] = [
         ]),
         children: [
             { path: '', component: () => import('./pages/users/[id]/index.vue') },
-            {
-                path: 'authenticators',
-                component: () => import('./pages/users/[id]/authenticators.vue'),
-                meta: { [LayoutKey.REQUIRED_PERMISSIONS]: [PermissionName.USER_AUTHENTICATOR_READ] },
-            },
-            {
-                path: 'identity-provider-accounts',
-                component: () => import('./pages/users/[id]/identity-provider-accounts.vue'),
-                meta: { [LayoutKey.REQUIRED_PERMISSIONS]: [PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ] },
-            },
-            { path: 'permissions', component: () => import('./pages/users/[id]/permissions.vue') },
-            { path: 'roles', component: () => import('./pages/users/[id]/roles.vue') },
-            {
-                path: 'sessions',
-                component: () => import('./pages/users/[id]/sessions.vue'),
-                meta: { [LayoutKey.REQUIRED_PERMISSIONS]: [PermissionName.SESSION_READ] },
-            },
+            ...recordTabRoutes(LayoutSection.USERS, ['access', 'security']),
         ],
     },
 

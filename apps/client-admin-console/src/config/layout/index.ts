@@ -7,4 +7,5 @@
 
 export * from './contants.ts';
 export * from './module.ts';
+export * from './record-views.ts';
 export * from './sections.ts';

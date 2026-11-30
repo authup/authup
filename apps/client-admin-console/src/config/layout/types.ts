@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { Component } from 'vue';
 import type { LayoutKey } from './contants.ts';
 
 /**
@@ -31,3 +32,20 @@ export type NavigationItemMeta = {
  * context the imperative translator needs).
  */
 export type NavigationTranslate = (input: NavigationItemTranslation) => Promise<string>;
+
+/** The tabs a record detail page may carry, in render order after Overview. */
+export type RecordTab = 'overview' | 'access' | 'security' | 'activity';
+
+/** The tabs that hold `?view=` switched views (everything but Overview). */
+export type RecordViewTab = Exclude<RecordTab, 'overview'>;
+
+export type RecordView = {
+    /** The `?view=` value, also the path of the retired child route. */
+    key: string,
+    tab: RecordViewTab,
+    label: NavigationItemTranslation,
+    /** The view is visible when the actor holds any of them; none means always. */
+    permissions?: string[],
+    /** Receives the record as `entity`. */
+    component: () => Promise<Component>,
+};
