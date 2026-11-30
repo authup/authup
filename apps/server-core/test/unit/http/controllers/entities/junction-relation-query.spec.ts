@@ -127,6 +127,7 @@ describe('http/controllers (junction relation query)', () => {
     type Condition = ReturnType<typeof and> | ReturnType<typeof eq>;
 
     type Case = {
+        /** The junction, plus `:by<Owner>` for the direction the other side lists. */
         junction: string,
         relation: string,
         ownerKey: string,
@@ -162,6 +163,9 @@ describe('http/controllers (junction relation query)', () => {
     const targetPermission = async (name: string) => (await suite.client.permission.create(createFakePermission({ name }))).data.id;
     const targetScope = async (name: string) => (await suite.client.scope.create(createFakeScope({ name }))).data.id;
     const targetPolicy = async (name: string) => (await suite.client.policy.create(createFakeTimePolicy({ name }))).data.id;
+    const targetUser = async (name: string) => (await suite.client.user.create(createFakeUser({ name }))).data.id;
+    const targetClient = async (name: string) => (await suite.client.client.create(createFakeClient({ name }))).data.id;
+    const scope = async () => (await suite.client.scope.create(createFakeScope())).data.id;
 
     const cases: Case[] = [
         {
@@ -269,10 +273,93 @@ describe('http/controllers (junction relation query)', () => {
             owner: provider,
             target: targetRole,
         },
+        // The reverse directions: the other side lists its assignments.
+        {
+            junction: 'userRole:byRole',
+            relation: 'user',
+            ownerKey: 'roleId',
+            create: (ownerId, targetId) => suite.client.userRole.create({ roleId: ownerId, userId: targetId }),
+            read: (filters, sorted) => suite.client.userRole.getMany({
+                filters,
+                relations: ['user'],
+                // the nested form: the dotted key outgrows the depth of the sort type
+                ...(sorted ? { sorts: { user: { name: 'ASC' } } } : {}),
+            }),
+            owner: role,
+            target: targetUser,
+        },
+        {
+            junction: 'clientRole:byRole',
+            relation: 'client',
+            ownerKey: 'roleId',
+            create: (ownerId, targetId) => suite.client.clientRole.create({ roleId: ownerId, clientId: targetId }),
+            read: (filters, sorted) => suite.client.clientRole.getMany({
+                filters,
+                relations: ['client'],
+                ...(sorted ? { sorts: ['client.name'] } : {}),
+            }),
+            owner: role,
+            target: targetClient,
+        },
+        {
+            junction: 'rolePermission:byPermission',
+            relation: 'role',
+            ownerKey: 'permissionId',
+            // a created permission is assigned to the global admin role as well
+            extraRows: 1,
+            create: (ownerId, targetId) => suite.client.rolePermission.create({ permissionId: ownerId, roleId: targetId }),
+            read: (filters, sorted) => suite.client.rolePermission.getMany({
+                filters,
+                relations: ['role'],
+                ...(sorted ? { sorts: ['role.name'] } : {}),
+            }),
+            owner: permission,
+            target: targetRole,
+        },
+        {
+            junction: 'userPermission:byPermission',
+            relation: 'user',
+            ownerKey: 'permissionId',
+            create: (ownerId, targetId) => suite.client.userPermission.create({ permissionId: ownerId, userId: targetId }),
+            read: (filters, sorted) => suite.client.userPermission.getMany({
+                filters,
+                relations: ['user'],
+                // the nested form: the dotted key outgrows the depth of the sort type
+                ...(sorted ? { sorts: { user: { name: 'ASC' } } } : {}),
+            }),
+            owner: permission,
+            target: targetUser,
+        },
+        {
+            junction: 'clientPermission:byPermission',
+            relation: 'client',
+            ownerKey: 'permissionId',
+            create: (ownerId, targetId) => suite.client.clientPermission.create({ permissionId: ownerId, clientId: targetId }),
+            read: (filters, sorted) => suite.client.clientPermission.getMany({
+                filters,
+                relations: ['client'],
+                ...(sorted ? { sorts: ['client.name'] } : {}),
+            }),
+            owner: permission,
+            target: targetClient,
+        },
+        {
+            junction: 'clientScope:byScope',
+            relation: 'client',
+            ownerKey: 'scopeId',
+            create: (ownerId, targetId) => suite.client.clientScope.create({ scopeId: ownerId, clientId: targetId }),
+            read: (filters, sorted) => suite.client.clientScope.getMany({
+                filters,
+                relations: ['client'],
+                ...(sorted ? { sorts: ['client.name'] } : {}),
+            }),
+            owner: scope,
+            target: targetClient,
+        },
     ];
 
     describe.each(cases)('$junction', (item) => {
-        const prefix = `${item.junction.toLowerCase()}-`;
+        const prefix = `${item.junction.toLowerCase().replace(':', '-')}-`;
         let ownerId: string;
 
         beforeAll(async () => {
