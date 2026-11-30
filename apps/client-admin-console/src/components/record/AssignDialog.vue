@@ -1,5 +1,6 @@
 <script lang="ts">
 import {
+    APermissionPolicyBindingButton,
     buildEntitySearchCondition,
     injectHTTPClient,
     useEntityNameSearch,
@@ -39,6 +40,7 @@ const PAGE_LIMIT = 20;
 
 export default defineComponent({
     components: {
+        APermissionPolicyBindingButton,
         VCButton,
         VCFormInput,
         VCModal,
@@ -229,12 +231,46 @@ export default defineComponent({
             }
         };
 
+        // A permission junction can be created WITH its policy and realm scope,
+        // so the grant never exists unnarrowed. One template per option, kept
+        // stable across renders: the control resets its staged choice on a
+        // new template.
+        const bindingTemplates = computed<Record<string, Record<string, string>>>(() => {
+            const output : Record<string, Record<string, string>> = {};
+
+            if (props.definition.rowAction !== 'policyBinding') {
+                return output;
+            }
+
+            for (const option of options.value) {
+                output[option.id] = {
+                    [props.definition.ownerKey]: props.ownerId,
+                    [props.definition.targetKey]: option.id,
+                };
+            }
+
+            return output;
+        });
+
+        const handleBindingCreated = (id: string) => {
+            assigned.value = [...assigned.value, id];
+            selected.value = selected.value.filter((item) => item !== id);
+            emit('assigned');
+        };
+
+        const handleBindingFailed = async (e: Error) => {
+            await errorToast.show(e);
+        };
+
         // The whole row, `builtIn` included: a built-in row shows its catalog label.
         const optionLabel = (option: Option) => translateEntityName(props.definition.target, option);
 
         return {
             assigned,
+            bindingTemplates,
             busy,
+            handleBindingCreated,
+            handleBindingFailed,
             canConfirm: computed(() => selected.value.length > 0 && !busy.value),
             close,
             confirm,
@@ -271,23 +307,33 @@ export default defineComponent({
                     v-for="option in options"
                     :key="option.id"
                 >
-                    <label class="flex items-center gap-2 py-1">
-                        <input
-                            type="checkbox"
-                            data-assign-option
-                            :value="option.id"
-                            :disabled="assigned.includes(option.id)"
-                            :checked="assigned.includes(option.id) || selected.includes(option.id)"
-                            @change="toggle(option.id, ($event.target as HTMLInputElement).checked)"
-                        >
-                        <span>
-                            {{ optionLabel(option) }}
-                            <small
-                                v-if="optionLabel(option) !== option.name"
-                                class="block text-fg-muted"
-                            >{{ option.name }}</small>
-                        </span>
-                    </label>
+                    <div class="flex items-center gap-2">
+                        <label class="flex grow items-center gap-2 py-1">
+                            <input
+                                type="checkbox"
+                                data-assign-option
+                                :value="option.id"
+                                :disabled="assigned.includes(option.id)"
+                                :checked="assigned.includes(option.id) || selected.includes(option.id)"
+                                @change="toggle(option.id, ($event.target as HTMLInputElement).checked)"
+                            >
+                            <span>
+                                {{ optionLabel(option) }}
+                                <small
+                                    v-if="optionLabel(option) !== option.name"
+                                    class="block text-fg-muted"
+                                >{{ option.name }}</small>
+                            </span>
+                        </label>
+                        <APermissionPolicyBindingButton
+                            v-if="bindingTemplates[option.id] && !assigned.includes(option.id)"
+                            data-assign-binding
+                            :entity-type="definition.junction"
+                            :entity="bindingTemplates[option.id]"
+                            @created="handleBindingCreated(option.id)"
+                            @failed="handleBindingFailed"
+                        />
+                    </div>
                 </li>
                 <li v-if="options.length === 0">
                     {{ translations.noResults }}

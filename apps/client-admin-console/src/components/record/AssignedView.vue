@@ -10,6 +10,7 @@ import {
     useEntityNameSearch,
     useEntityNameTranslator,
     usePermissionCheck,
+    usePermissionCheckState,
     useTranslation,
     useTranslations,
 } from '@authup/client-web-kit';
@@ -94,12 +95,16 @@ export default defineComponent({
         });
 
         // The server strips a dotted key on a target the reader may not list,
-        // which would present the unfiltered rows as search results.
-        const canSearch = usePermissionCheck({ name: definition.targetReadPermissions });
+        // which would present the unfiltered rows as search results. The term
+        // is dropped only once that is known, so a deep link a permitted
+        // reader opens loads once.
+        const searchCheck = usePermissionCheckState({ name: definition.targetReadPermissions });
+        const canSearch = computed(() => searchCheck.allowed.value);
+        const searchDenied = computed(() => searchCheck.settled.value && !searchCheck.allowed.value);
         const searchEntityNames = useEntityNameSearch();
 
         const query = computed(() => {
-            const text = canSearch.value ? filter.values.value[searchKey] : undefined;
+            const text = searchDenied.value ? undefined : filter.values.value[searchKey];
 
             return defineQuery<ObjectLiteral>({
                 filters: composeFilters({ [definition.ownerKey]: props.entity.id }, [
@@ -217,8 +222,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <!-- Without a search the rail would only reserve an empty column. -->
-    <component :is="canSearch ? 'AFilterLayout' : 'div'">
+    <AFilterLayout>
         <div class="mb-3 flex justify-end">
             <VCButton
                 v-if="hasCreatePermission"
@@ -281,11 +285,9 @@ export default defineComponent({
             :owner-id="entity.id"
             @assigned="handleAssigned"
         />
-        <template
-            v-if="canSearch"
-            #filters
-        >
+        <template #filters>
             <AFilterRail
+                v-if="canSearch"
                 :active="filter.active.value"
                 @reset="filter.reset"
             >
@@ -295,5 +297,5 @@ export default defineComponent({
                 />
             </AFilterRail>
         </template>
-    </component>
+    </AFilterLayout>
 </template>

@@ -437,6 +437,7 @@ async function mountPermissions(path: string = PERMISSIONS_URL, handlers: Permis
             data: { id: PERMISSION_JUNCTION_ID, ...(request.body as Record<string, unknown>) },
             meta: {},
         })),
+        'GET /policies': () => collection([{ id: POLICY_ID, name: 'group' }]),
         'POST /user-permissions': handlers.create ?? ((request: FakeRequest) => ({
             data: { ...(request.body as Record<string, unknown>), id: 'new-id' },
             meta: {},
@@ -509,6 +510,62 @@ describe('permission assignments', () => {
 
         expect(posts.map((request) => request.url)).toEqual([`user-permissions/${PERMISSION_JUNCTION_ID}`]);
         expect(posts[0].body).toEqual({ realmScope: 'any' });
+    });
+
+    it('should create a permission junction with its policy and realm scope in one request', async () => {
+        const mounted = await mountPermissions();
+
+        await openAssign(mounted);
+
+        const binding = mounted.wrapper.findAllComponents(APermissionPolicyBindingButton)
+            .find((component) => {
+                const entity = component.props('entity') as Record<string, string>;
+
+                return !entity.id && entity.permissionId === ROLE_OTHER;
+            })!;
+
+        expect(binding.props('entity')).toEqual({ userId: USER_ID, permissionId: ROLE_OTHER });
+
+        await binding.find('button').trigger('click');
+        await flushPromises();
+        await flushPromises();
+
+        const buttons = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button'));
+
+        buttons().find((button) => button.textContent?.trim() === 'Any realm')!.click();
+        await flushPromises();
+
+        const policyRow = Array.from(document.querySelectorAll<HTMLElement>('li'))
+            .find((element) => element.textContent?.includes('group'))!;
+
+        Array.from(policyRow.querySelectorAll<HTMLButtonElement>('button')).at(-1)!.click();
+        await flushPromises();
+
+        buttons().find((button) => button.textContent?.trim() === 'Add')!.click();
+        await flushPromises();
+        await flushPromises();
+
+        const posts = mounted.httpClient.requests.filter((request) => request.method === 'POST');
+
+        expect(posts.map((request) => request.url)).toEqual(['user-permissions']);
+        expect(posts[0].body).toEqual({
+            userId: USER_ID,
+            permissionId: ROLE_OTHER,
+            realmScope: 'any',
+            policyId: POLICY_ID,
+        });
+        expect(option(ROLE_OTHER).disabled).toBe(true);
+    });
+
+    it('should list a deep-linked search with a single request', async () => {
+        const mounted = await mountAccess(`${ACCESS_URL}?roleQ=adm`);
+
+        await flushPromises();
+
+        const reads = junctionReads(mounted);
+
+        expect(reads).toHaveLength(1);
+        expect(reads[0].get('filter')).toContain("contains(role.name,'adm')");
     });
 
     it('should search the display name and the localized label of a built-in target', async () => {
@@ -659,7 +716,8 @@ describe('permission assignments', () => {
 
         expect(mounted.wrapper.find('table').text()).toContain('admin-role');
         expect(mounted.wrapper.find('input[type="search"]').exists()).toBe(false);
-        expect(junctionReads(mounted).every((params) => !params.get('filter')!.includes('role.name'))).toBe(true);
+        // A first read may carry the term before the verdict settles; the rows shown never do.
+        expect(junctionReads(mounted).at(-1)!.get('filter')).not.toContain('role.name');
     });
 
     it('should name the assignment in the remove prompt before any async translation settles', async () => {
