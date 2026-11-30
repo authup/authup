@@ -88,7 +88,7 @@ export default defineComponent({
             <component
                 :is="component"
                 :entity="entity"
-                v-bind="$attrs"
+                v-bind="{ ...current.props, ...$attrs }"
             />
         </div>
     </div>

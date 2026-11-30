@@ -1,0 +1,245 @@
+<script lang="ts">
+import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
+import { pickEntityAPI } from '@authup/core-http-kit';
+import type { EntityTypeMap } from '@authup/core-kit';
+import {
+    TranslatorTranslationActionKey,
+    TranslatorTranslationCommonKey,
+    TranslatorTranslationNamespace,
+} from '@authup/i18n';
+import { contains } from '@rapiq/core';
+import { VCButton } from '@vuecs/button';
+import { VCFormInput } from '@vuecs/forms';
+import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
+import type { PropType } from 'vue';
+import {
+    computed,
+    defineComponent,
+    ref,
+    watch,
+} from 'vue';
+import { useToast } from '../../composables/toast.ts';
+import type { JunctionDefinition } from '../../config/layout/types.ts';
+
+type Option = { id: string, name: string };
+
+const PAGE_LIMIT = 20;
+
+export default defineComponent({
+    components: {
+        VCButton,
+        VCFormInput,
+        VCModal,
+        VCModalContent,
+        VCModalTitle,
+    },
+    props: {
+        open: {
+            type: Boolean,
+            default: false,
+        },
+        definition: {
+            type: Object as PropType<JunctionDefinition>,
+            required: true,
+        },
+        ownerId: {
+            type: String,
+            required: true,
+        },
+    },
+    emits: ['update:open', 'assigned'],
+    setup(props, { emit }) {
+        const client = injectHTTPClient();
+        const toast = useToast();
+
+        const translations = useTranslations([
+            { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.ASSIGN },
+            { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.CLOSE },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SEARCH },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.NO_RESULTS },
+        ]);
+
+        const term = ref('');
+        const options = ref<Option[]>([]);
+        const assigned = ref<string[]>([]);
+        const selected = ref<string[]>([]);
+        const busy = ref(false);
+
+        let generation = 0;
+
+        const targetAPI = () => pickEntityAPI(client, props.definition.target as keyof EntityTypeMap);
+        const junctionAPI = () => pickEntityAPI(client, props.definition.junction as keyof EntityTypeMap);
+
+        const loadAssigned = async (ids: string[]) => {
+            const api = junctionAPI();
+
+            if (!api?.getMany || ids.length === 0) {
+                return [];
+            }
+
+            const response = await api.getMany({
+                filters: {
+                    [props.definition.ownerKey]: props.ownerId,
+                    [props.definition.targetKey]: ids,
+                },
+                pagination: { limit: ids.length },
+            });
+
+            return (response.data as Record<string, string>[]).map((row) => row[props.definition.targetKey]);
+        };
+
+        const load = async () => {
+            const api = targetAPI();
+
+            if (!api?.getMany) {
+                return;
+            }
+
+            generation += 1;
+
+            const current = generation;
+
+            try {
+                const response = await api.getMany({
+                    filters: term.value ? contains('name', term.value) : undefined,
+                    sorts: ['name'],
+                    pagination: { limit: PAGE_LIMIT },
+                });
+
+                const rows = response.data as Option[];
+                const ids = await loadAssigned(rows.map((row) => row.id));
+
+                if (current !== generation) {
+                    return;
+                }
+
+                options.value = rows;
+                assigned.value = ids;
+            } catch (e) {
+                toast.show({ variant: 'danger', body: (e as Error).message });
+            }
+        };
+
+        const close = () => {
+            emit('update:open', false);
+        };
+
+        watch(() => props.open, (open) => {
+            if (!open) {
+                return;
+            }
+
+            term.value = '';
+            selected.value = [];
+            load();
+        }, { immediate: true });
+
+        watch(term, () => load());
+
+        const toggle = (id: string, checked: boolean) => {
+            selected.value = checked ?
+                [...selected.value, id] :
+                selected.value.filter((item) => item !== id);
+        };
+
+        const confirm = async () => {
+            const api = junctionAPI();
+
+            if (!api?.create || busy.value) {
+                return;
+            }
+
+            busy.value = true;
+
+            try {
+                for (const id of selected.value) {
+                    await api.create({
+                        [props.definition.ownerKey]: props.ownerId,
+                        [props.definition.targetKey]: id,
+                    });
+                }
+
+                emit('assigned');
+                close();
+            } catch (e) {
+                toast.show({ variant: 'danger', body: (e as Error).message });
+                emit('assigned');
+                load();
+            } finally {
+                busy.value = false;
+            }
+        };
+
+        return {
+            assigned,
+            busy,
+            canConfirm: computed(() => selected.value.length > 0 && !busy.value),
+            close,
+            confirm,
+            options,
+            selected,
+            term,
+            toggle,
+            translations,
+        };
+    },
+});
+</script>
+<template>
+    <VCModal
+        :open="open"
+        @update:open="$emit('update:open', $event)"
+    >
+        <VCModalContent>
+            <VCModalTitle class="mb-3">
+                {{ translations.assign }}
+            </VCModalTitle>
+            <VCFormInput
+                v-model="term"
+                type="search"
+                class="mb-3"
+                :aria-label="translations.search"
+                :placeholder="translations.search"
+            />
+            <ul class="mb-3 max-h-80 overflow-y-auto">
+                <li
+                    v-for="option in options"
+                    :key="option.id"
+                >
+                    <label class="flex items-center gap-2 py-1">
+                        <input
+                            type="checkbox"
+                            data-assign-option
+                            :value="option.id"
+                            :disabled="assigned.includes(option.id)"
+                            :checked="assigned.includes(option.id) || selected.includes(option.id)"
+                            @change="toggle(option.id, ($event.target as HTMLInputElement).checked)"
+                        >
+                        <span>{{ option.name }}</span>
+                    </label>
+                </li>
+                <li v-if="options.length === 0">
+                    {{ translations.noResults }}
+                </li>
+            </ul>
+            <div class="flex justify-end gap-2">
+                <VCButton
+                    type="button"
+                    size="sm"
+                    color="neutral"
+                    :label="translations.close"
+                    @click="close"
+                />
+                <VCButton
+                    type="button"
+                    data-assign-confirm
+                    size="sm"
+                    color="primary"
+                    :disabled="!canConfirm"
+                    :label="translations.assign"
+                    @click="confirm"
+                />
+            </div>
+        </VCModalContent>
+    </VCModal>
+</template>

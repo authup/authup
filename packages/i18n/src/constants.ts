@@ -602,6 +602,7 @@ export enum TranslatorTranslationActionKey {
     RETRY = 'retry',
     COPY = 'copy',
     COPIED = 'copied',
+    ASSIGN = 'assign',
 }
 
 /**

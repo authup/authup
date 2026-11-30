@@ -10,7 +10,7 @@ import {
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { PermissionName } from '@authup/core-kit';
+import { EntityType, PermissionName } from '@authup/core-kit';
 import { LayoutSection } from './sections.ts';
 import type { RecordView } from './types.ts';
 
@@ -28,7 +28,8 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
                 key: TranslatorTranslationEntityKey.ROLE,
                 count: 2,
             },
-            component: () => import('../../pages/users/[id]/roles.vue').then((m) => m.default),
+            component: () => import('../../components/record/AssignedView.vue').then((m) => m.default),
+            props: { junction: EntityType.USER_ROLE },
         },
         {
             key: 'permissions',
@@ -38,7 +39,8 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
                 key: TranslatorTranslationEntityKey.PERMISSION,
                 count: 2,
             },
-            component: () => import('../../pages/users/[id]/permissions.vue').then((m) => m.default),
+            component: () => import('../../components/record/AssignedView.vue').then((m) => m.default),
+            props: { junction: EntityType.USER_PERMISSION },
         },
         {
             key: 'sessions',

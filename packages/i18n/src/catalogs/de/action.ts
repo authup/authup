@@ -31,4 +31,5 @@ export const TranslatorTranslationActionGerman : NamespaceTranslations<`${Transl
     [TranslatorTranslationActionKey.RETRY]: 'Erneut versuchen',
     [TranslatorTranslationActionKey.COPY]: 'Kopieren',
     [TranslatorTranslationActionKey.COPIED]: 'Kopiert',
+    [TranslatorTranslationActionKey.ASSIGN]: 'Zuweisen',
 };

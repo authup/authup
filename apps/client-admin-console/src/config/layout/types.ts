@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { EntityType, PermissionName } from '@authup/core-kit';
 import type { Component } from 'vue';
 import type { LayoutKey } from './contants.ts';
 
@@ -48,4 +49,18 @@ export type RecordView = {
     permissions?: string[],
     /** Receives the record as `entity`. */
     component: () => Promise<Component>,
+    /** Extra props for the component, next to `entity`. */
+    props?: Record<string, unknown>,
+};
+
+/** The junction an assigned-only view lists: the owner's rows with the other side included. */
+export type JunctionDefinition = {
+    junction: `${EntityType}`,
+    ownerKey: string,
+    targetKey: string,
+    target: `${EntityType}`,
+    /** The relation the junction row carries the target in, also the prefix of its filter and sort keys. */
+    targetRelation: string,
+    createPermission: PermissionName,
+    deletePermission: PermissionName,
 };
