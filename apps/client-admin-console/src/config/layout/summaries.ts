@@ -1,0 +1,76 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import { pickEntityAPI } from '@authup/core-http-kit';
+import type { IClient } from '@authup/core-http-kit';
+import type { ObjectLiteral } from '@authup/kit';
+import { JunctionDefinitions } from './junctions.ts';
+import type { AssignedJunction, RecordViewSummary } from './types.ts';
+
+/** The rows an Overview panel lists. */
+export const RECORD_SUMMARY_LIMIT = 5;
+
+type SummaryRow = ObjectLiteral & { id: string };
+
+function toSummary<T extends { id: string }>(
+    response: { data: T[], meta: { total?: number } },
+    label: (row: T) => string,
+): RecordViewSummary {
+    return {
+        total: response.meta.total ?? response.data.length,
+        items: response.data.map((row) => ({ id: row.id, label: label(row) })),
+    };
+}
+
+/** One generic loader for every assigned-only junction view. */
+export function buildJunctionSummary(junction: AssignedJunction) {
+    const definition = JunctionDefinitions[junction];
+
+    return async (client: IClient, id: string): Promise<RecordViewSummary> => {
+        const api = pickEntityAPI(client, junction);
+
+        if (!api?.getMany) {
+            return { total: 0, items: [] };
+        }
+
+        const response = await api.getMany({
+            filters: { [definition.ownerKey]: id },
+            relations: [definition.targetRelation],
+            pagination: { limit: RECORD_SUMMARY_LIMIT },
+        });
+
+        return toSummary<SummaryRow>(response, (row) => {
+            const target = row[definition.targetRelation] as { name?: string, displayName?: string } | undefined;
+
+            return target?.displayName || target?.name || row.id;
+        });
+    };
+}
+
+export async function summarizeUserSessions(client: IClient, id: string): Promise<RecordViewSummary> {
+    const response = await client.session.getMany({
+        filters: { userId: id },
+        pagination: { limit: RECORD_SUMMARY_LIMIT },
+    });
+
+    return toSummary(response, (row) => row.userAgent || row.ipAddress || row.id);
+}
+
+export async function summarizeUserAuthenticators(client: IClient, id: string): Promise<RecordViewSummary> {
+    const response = await client.userAuthenticator.getMany(id, { pagination: { limit: RECORD_SUMMARY_LIMIT } });
+
+    return toSummary(response, (row) => row.name || row.kind || row.id);
+}
+
+export async function summarizeUserIdentityProviderAccounts(client: IClient, id: string): Promise<RecordViewSummary> {
+    const response = await client.identityProviderAccount.getMany({
+        filters: { userId: id },
+        pagination: { limit: RECORD_SUMMARY_LIMIT },
+    });
+
+    return toSummary(response, (row) => row.providerUserName || row.providerUserEmail || row.id);
+}

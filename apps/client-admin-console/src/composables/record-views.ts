@@ -21,7 +21,7 @@ const TAB_ORDER : RecordViewTab[] = ['access', 'security', 'activity'];
  * The record views of a section the actor may see. Resolves permissions
  * through `inject()`, so it has to run synchronously in `setup()`.
  */
-function useVisibleViews(section: LayoutSection) : Ref<RecordView[]> {
+export function useVisibleViews(section: LayoutSection) : Ref<RecordView[]> {
     const views = RecordViewSections[section] ?? [];
     const names = [...new Set(views.flatMap((view) => view.permissions ?? []))];
     const allowed = new Map(names.map((name) => [name, usePermissionCheck({ name })]));

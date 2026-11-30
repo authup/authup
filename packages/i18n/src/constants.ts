@@ -605,6 +605,7 @@ export enum TranslatorTranslationActionKey {
     COPY = 'copy',
     COPIED = 'copied',
     ASSIGN = 'assign',
+    VIEW_ALL = 'viewAll',
 }
 
 /**

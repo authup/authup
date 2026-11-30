@@ -32,4 +32,5 @@ export const TranslatorTranslationActionEnglish : NamespaceTranslations<`${Trans
     [TranslatorTranslationActionKey.COPY]: 'Copy',
     [TranslatorTranslationActionKey.COPIED]: 'Copied',
     [TranslatorTranslationActionKey.ASSIGN]: 'Assign',
+    [TranslatorTranslationActionKey.VIEW_ALL]: 'View all',
 };

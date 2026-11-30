@@ -12,6 +12,12 @@ import {
 } from '@authup/i18n';
 import { EntityType, PermissionName } from '@authup/core-kit';
 import { LayoutSection } from './sections.ts';
+import {
+    buildJunctionSummary,
+    summarizeUserAuthenticators,
+    summarizeUserIdentityProviderAccounts,
+    summarizeUserSessions,
+} from './summaries.ts';
 import type { RecordView } from './types.ts';
 
 /**
@@ -30,6 +36,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             },
             component: () => import('../../components/record/AssignedView.vue').then((m) => m.default),
             props: { junction: EntityType.USER_ROLE },
+            summary: buildJunctionSummary(EntityType.USER_ROLE),
         },
         {
             key: 'permissions',
@@ -41,6 +48,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             },
             component: () => import('../../components/record/AssignedView.vue').then((m) => m.default),
             props: { junction: EntityType.USER_PERMISSION },
+            summary: buildJunctionSummary(EntityType.USER_PERMISSION),
         },
         {
             key: 'sessions',
@@ -52,6 +60,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             },
             permissions: [PermissionName.SESSION_READ],
             component: () => import('../../pages/users/[id]/sessions.vue').then((m) => m.default),
+            summary: summarizeUserSessions,
         },
         {
             key: 'authenticators',
@@ -62,6 +71,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             },
             permissions: [PermissionName.USER_AUTHENTICATOR_READ],
             component: () => import('../../pages/users/[id]/authenticators.vue').then((m) => m.default),
+            summary: summarizeUserAuthenticators,
         },
         {
             key: 'identity-provider-accounts',
@@ -73,6 +83,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             },
             permissions: [PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ],
             component: () => import('../../pages/users/[id]/identity-provider-accounts.vue').then((m) => m.default),
+            summary: summarizeUserIdentityProviderAccounts,
         },
     ],
 };

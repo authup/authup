@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { IClient } from '@authup/core-http-kit';
 import type { EntityType, PermissionName } from '@authup/core-kit';
 import type { Component } from 'vue';
 import type { LayoutKey } from './contants.ts';
@@ -40,6 +41,12 @@ export type RecordTab = 'overview' | 'access' | 'security' | 'activity';
 /** The tabs that hold `?view=` switched views (everything but Overview). */
 export type RecordViewTab = Exclude<RecordTab, 'overview'>;
 
+/** What an Overview panel shows of a view: the total and its first rows. */
+export type RecordViewSummary = {
+    total: number,
+    items: { id: string, label: string }[],
+};
+
 export type RecordView = {
     /** The `?view=` value, also the path of the retired child route. */
     key: string,
@@ -51,6 +58,8 @@ export type RecordView = {
     component: () => Promise<Component>,
     /** Extra props for the component, next to `entity`. */
     props?: Record<string, unknown>,
+    /** Feeds the Overview panel; a view without one gets no panel. */
+    summary?: (client: IClient, id: string) => Promise<RecordViewSummary>,
 };
 
 /** The junction an assigned-only view lists: the owner's rows with the other side included. */
