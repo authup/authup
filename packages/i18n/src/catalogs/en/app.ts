@@ -160,7 +160,6 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.FILTER_OWNER]: 'Owner',
     [TranslatorTranslationAppKey.FILTER_OWNER_NONE]: 'No client',
     [TranslatorTranslationAppKey.FILTER_REALM_CURRENT]: 'This realm',
-    [TranslatorTranslationAppKey.FILTER_FAILURES_ONLY]: 'Only failures and alerts',
     [TranslatorTranslationAppKey.FILTER_TOP_LEVEL]: 'Top level only',
     [TranslatorTranslationAppKey.FILTER_EXPIRING_SOON]: 'Expires within 24 hours',
     [TranslatorTranslationAppKey.FILTER_REQUEST_PATH]: 'Request path',

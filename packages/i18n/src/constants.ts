@@ -427,7 +427,6 @@ export enum TranslatorTranslationAppKey {
     FILTER_OWNER = 'filterOwner',
     FILTER_OWNER_NONE = 'filterOwnerNone',
     FILTER_REALM_CURRENT = 'filterRealmCurrent',
-    FILTER_FAILURES_ONLY = 'filterFailuresOnly',
     FILTER_TOP_LEVEL = 'filterTopLevel',
     FILTER_EXPIRING_SOON = 'filterExpiringSoon',
     FILTER_REQUEST_PATH = 'filterRequestPath',

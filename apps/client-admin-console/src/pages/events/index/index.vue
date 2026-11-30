@@ -1,6 +1,6 @@
 <script lang="ts">
 
-import { and, defineQuery, inArray } from '@rapiq/core';
+import { and, defineQuery } from '@rapiq/core';
 import type { Event as EventEntity } from '@authup/core-kit';
 import {
     EntityType,
@@ -29,7 +29,6 @@ import {
 import { storeToRefs } from 'pinia';
 import { VCButton } from '@vuecs/button';
 import {
-    VCFormCheckbox,
     VCFormDateRange,
     createDateRangePresets,
 } from '@vuecs/forms';
@@ -57,21 +56,11 @@ import {
 import { useClientFilterOptions } from '../../../composables/filter-options.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
 
-/** The events an operator looks for first: refusals and detected attacks. */
-const EVENT_FAILURE_NAMES : string[] = [
-    EventName.LOGIN_FAILED,
-    EventName.AUTHORIZE_FAILED,
-    EventName.MFA_CHALLENGE_FAILED,
-    EventName.REFRESH_REPLAY_DETECTED,
-    EventName.BACKCHANNEL_LOGOUT_FAILED,
-];
-
 const FILTER_KEYS = [
     'q',
     'in',
     'from',
     'to',
-    'failures',
     'scope',
     'event',
     'actor',
@@ -90,7 +79,6 @@ export default defineComponent({
         FilterSearch,
         FilterSelect,
         VCButton,
-        VCFormCheckbox,
         VCFormDateRange,
         VCIcon,
     },
@@ -117,7 +105,6 @@ export default defineComponent({
                     names: values.in ? [] : searchEntityNames(EntityType.EVENT, values.q),
                 }),
                 ...buildFilterDateConditions('createdAt', values.from, values.to),
-                values.failures === 'true' ? inArray('name', EVENT_FAILURE_NAMES) : undefined,
                 buildFilterValueCondition('scope', values.scope),
                 buildFilterValueCondition('name', values.event),
                 buildFilterValueCondition('actorType', values.actor),
@@ -143,11 +130,6 @@ export default defineComponent({
             set: (value) => filter.set({ from: value.from ?? '', to: value.to ?? '' }),
         });
 
-        const failuresOnly = computed<boolean>({
-            get: () => filter.values.value.failures === 'true',
-            set: (value) => filter.set({ failures: value ? 'true' : '' }),
-        });
-
         const translateEntityName = useEntityNameTranslator();
         const eventLabel = (row: Pick<EventEntity, 'name'>) => translateEntityName(EntityType.EVENT, row as EventEntity);
 
@@ -166,7 +148,6 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.SCOPE },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_FAILURES_ONLY },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_REQUEST_PATH },
             {
                 namespace: TranslatorTranslationNamespace.ENTITY, 
@@ -283,7 +264,6 @@ export default defineComponent({
             dateRangePresets,
             eventLabel,
             eventOptions,
-            failuresOnly,
             filter,
             filterValues: filter.values,
             filterActive: filter.active,
@@ -405,10 +385,6 @@ export default defineComponent({
                         :presets-label="translations.dateRangePresets"
                     />
                 </FilterField>
-                <VCFormCheckbox
-                    v-model="failuresOnly"
-                    :label-content="translations.filterFailuresOnly"
-                />
                 <FilterField :label="translations.scope">
                     <FilterChoice
                         :model-value="filterValues.scope"
