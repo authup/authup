@@ -17,7 +17,7 @@ import { EventEntity } from '../event/index.ts';
 
 // One row per entity an audit event touches. The event owns its references:
 // the retention sweep of auth_events cascades here. No subscriber.
-@Index(['refType', 'refId'])
+@Index(['refId', 'refType'])
 @Entity({ name: 'auth_event_references' })
 export class EventReferenceEntity implements EventReference {
     @PrimaryColumn({ name: 'event_id', type: 'uuid' })

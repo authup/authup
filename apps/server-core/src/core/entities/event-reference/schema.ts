@@ -12,8 +12,7 @@ import { EntityType } from '@authup/core-kit';
 export const eventReferenceSchema = defineSchema<EventReference>({
     name: EntityType.EVENT_REFERENCE,
     indexes: [
-        ['refType', 'refId'],
-        ['eventId'],
+        ['refId', 'refType'],
     ],
     fields: { default: ['eventId', 'refType', 'refId'] },
     filters: {

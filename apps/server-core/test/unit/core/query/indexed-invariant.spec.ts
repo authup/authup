@@ -44,8 +44,8 @@ describe('core/query (indexed invariant)', () => {
             const leading = new Set((description.indexes || []).map((index: string[]) => index[0]));
 
             for (const key of description.filters?.allowed || []) {
-                // refId alone is refused through the relation: see the pair spec below
-                if (key === 'refId' && INCLUDE_ONLY.has(description.name as string)) {
+                // refType alone is refused through the relation: see the spec below
+                if (key === 'refType' && INCLUDE_ONLY.has(description.name as string)) {
                     continue;
                 }
 
@@ -127,11 +127,12 @@ describe('core/query (indexed invariant)', () => {
      * Asserted per schema rather than per endpoint: a per-endpoint case
      * would leave the next schema that forgets the block unguarded.
      */
-    it('should refuse refId alone on an event reference and admit the pair', async () => {
+    it('should decode refId alone on an event reference, with or without refType, and refuse refType alone', async () => {
         const id = '01a22cf1-34c1-7969-9457-32a19fe0cc41';
 
-        await expect(decodeQuery({ filter: { 'references.refId': id } }, { schema: 'event' })).rejects.toBeDefined();
+        await expect(decodeQuery({ filter: { 'references.refId': id } }, { schema: 'event' })).resolves.toBeDefined();
         await expect(decodeQuery({ filter: { 'references.refType': 'user', 'references.refId': id } }, { schema: 'event' })).resolves.toBeDefined();
+        await expect(decodeQuery({ filter: { 'references.refType': 'user' } }, { schema: 'event' })).rejects.toBeDefined();
     });
 
     it('should not decode a sort on an include-only relation', async () => {
