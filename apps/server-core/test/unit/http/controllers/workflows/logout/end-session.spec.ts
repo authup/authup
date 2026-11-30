@@ -13,6 +13,7 @@ import {
 } from 'vitest';
 import type { Client, Realm } from '@authup/core-kit';
 import { ScopeName } from '@authup/core-kit';
+import { ErrorCode } from '@authup/errors';
 import { Client as HTTPClient } from '@authup/core-http-kit';
 import {
     OAuth2AuthorizationCodeChallengeMethod,
@@ -338,5 +339,67 @@ describe('end-session (/logout)', () => {
 
         // the hop itself decides nothing
         expect(await refreshSucceeds(tokens.refresh_token!)).toBe(true);
+    });
+
+    it('should read a JSON body with parameters and in any letter case as the end-session call', async () => {
+        const response = await httpRequest(suite, 'POST', '/logout', {
+            body: JSON.stringify({}),
+            headers: { 'Content-Type': 'Application/JSON; charset=UTF-8' },
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(200);
+        expect(response.headers.get('cache-control')).toEqual('no-store');
+
+        const body = await response.json();
+
+        expect(body.serverRevoked).toBe(false);
+    });
+
+    it('should forward a urlencoded form_post in any letter case', async () => {
+        const response = await httpRequest(suite, 'POST', '/logout', {
+            body: new URLSearchParams({ client_id: client.id }).toString(),
+            headers: { 'Content-Type': 'APPLICATION/X-WWW-FORM-URLENCODED; charset=UTF-8' },
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(302);
+
+        const location = new URL(response.headers.get('location') ?? '');
+
+        expect(location.pathname.endsWith('/logout')).toBe(true);
+        expect(location.searchParams.get('client_id')).toEqual(client.id);
+    });
+
+    it('should refuse a POST without a content type with 415', async () => {
+        // a byte body makes fetch send no content-type of its own
+        const response = await httpRequest(suite, 'POST', '/logout', {
+            body: new TextEncoder().encode(JSON.stringify({})),
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(415);
+        await expect(response.json()).resolves.toMatchObject({ code: ErrorCode.UNSUPPORTED_MEDIA_TYPE });
+    });
+
+    it('should refuse an unsupported media type with 415', async () => {
+        const response = await httpRequest(suite, 'POST', '/logout', {
+            body: JSON.stringify({}),
+            headers: { 'Content-Type': 'text/plain' },
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(415);
+        await expect(response.json()).resolves.toMatchObject({ code: ErrorCode.UNSUPPORTED_MEDIA_TYPE });
+    });
+
+    it('should refuse a malformed content type with 400', async () => {
+        const response = await httpRequest(suite, 'POST', '/logout', {
+            body: JSON.stringify({}),
+            headers: { 'Content-Type': 'application/' },
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(400);
     });
 });
