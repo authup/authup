@@ -63,6 +63,7 @@ export async function mountPage(
                     httpClient,
                     pinia,
                     isServer: true,
+                    translatorLocale: 'en',
                     cookieGet: noop,
                     cookieSet: noop,
                     cookieUnset: noop,
