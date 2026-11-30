@@ -55,6 +55,10 @@ import {
 } from '../../../composables/filter-condition.ts';
 import { useClientFilterOptions } from '../../../composables/filter-options.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
+
+/** The event schema's sort allow-list, among the columns shown. */
+const EVENT_SORT_KEYS = ['createdAt'];
 
 const FILTER_KEYS = [
     'q',
@@ -92,6 +96,10 @@ export default defineComponent({
         const { realmManagementId } = storeToRefs(store);
 
         const filter = useFilterQuery(FILTER_KEYS);
+        const sort = useTableSort({
+            allowed: EVENT_SORT_KEYS,
+            fallback: [{ key: 'createdAt', direction: 'desc' }],
+        });
         const searchEntityNames = useEntityNameSearch();
 
         const query = computed(() => {
@@ -113,14 +121,14 @@ export default defineComponent({
             ]);
 
             return defineQuery<EventEntity>({
-                sorts: { createdAt: 'DESC' },
+                sorts: sort.sorts.value,
                 ...(conditions.length > 0 ? { filters: conditions.length === 1 ? conditions[0] : and(...conditions) } : {}),
             });
         });
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<EventEntity>>, busy: boolean } | null>(null);
 
-        watchFilterReload(filter.fingerprint, () => collection.value);
+        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
 
         const dateRange = computed<DateRangeValue>({
             get: () => ({
@@ -215,7 +223,7 @@ export default defineComponent({
             { value: EventRefType.IDENTITY_PROVIDER_ACCOUNT, label: translations.identityProviderAccount },
         ]);
 
-        const columns = computed<TableColumn<EventEntity>[]>(() => [
+        const columns = computed<TableColumn<EventEntity>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
@@ -251,7 +259,7 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ]);
+        ], EVENT_SORT_KEYS));
 
         const shortenId = (id: string) => (id.length > 8 ? `${id.slice(0, 8)}…` : id);
 
@@ -269,6 +277,7 @@ export default defineComponent({
             filterActive: filter.active,
             handleFailed,
             query,
+            sortState: sort.state,
             refOptions,
             scopeOptions,
             searchFields,
@@ -296,6 +305,8 @@ export default defineComponent({
             <template #body="props">
                 <VCTable
                     :data="props.data"
+                    v-model:sort="sortState"
+                    must-sort
                     :columns="columns"
                     :busy="props.busy"
                 >
