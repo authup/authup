@@ -47,6 +47,12 @@ export enum TranslatorTranslationVuecsKey {
     NO_MORE = 'noMore',
     NO_RESULTS_TITLE = 'noResultsTitle',
     NO_RESULTS_DESCRIPTION = 'noResultsDescription',
+    DATE_RANGE_FROM = 'dateRangeFrom',
+    DATE_RANGE_TO = 'dateRangeTo',
+    DATE_RANGE_PRESETS = 'dateRangePresets',
+    DATE_RANGE_LAST_7_DAYS = 'dateRangeLast7Days',
+    DATE_RANGE_THIS_MONTH = 'dateRangeThisMonth',
+    DATE_RANGE_THIS_YEAR = 'dateRangeThisYear',
 }
 
 export enum TranslatorTranslationClientKey {
