@@ -116,6 +116,7 @@ describe('src/domains/workflows/oauth2/token', () => {
         expectTypeOf<OAuth2TokenGrantParameters>().extract<{ grant_type: `${OAuth2TokenGrant.TOKEN_EXCHANGE}` }>()
             .toHaveProperty('cap')
             .toEqualTypeOf<string | string[]>();
+        // Upstream: tada5hi/hapic#1149 (toExtend until an extension can narrow audience to a clean string)
         expectTypeOf<OAuth2TokenGrantParameters>().extract<{ grant_type: `${OAuth2TokenGrant.TOKEN_EXCHANGE}` }>()
             .toHaveProperty('audience')
             .toExtend<string>();

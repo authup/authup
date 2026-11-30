@@ -162,9 +162,9 @@ Sort each runtime dependency of a published package by one question: **would a s
 
 Most non-framework dependencies are tada5hi's (`github.com/tada5hi/<name>`): `rapiq`, `vuecs`, `validup`, `ilingo`, `routup`, `hapic`, `ebec`, `typeorm-extension`, `smob`, `locter`.
 
-- **When authup work reveals a gap, bug or awkward API in one of these, open an upstream issue** (`gh issue create --repo tada5hi/<name>`) with the authup use case. Do not silently build an authup-side workaround. Precedents: tada5hi/rapiq#790, #800, #806, #811; tada5hi/vuecs#1591, #1601, #1689.
+- **When authup work reveals a gap, bug or awkward API in one of these, file it through the `upstream-fixes-track` skill**: the upstream issue (with the authup use case), an entry in the tracking issue #3934 and an `Upstream:` comment on the workaround, in ONE pass. Precedents: tada5hi/rapiq#790, #811; tada5hi/vuecs#1591, #1689.
 - **rapiq is experimental**: breaking changes are expected and welcome; authup is its driving consumer.
-- A deliberate authup-side fallback while an upstream issue is open is fine, but the issue must exist so the fallback has a removal trigger.
+- A deliberate fallback while the upstream issue is open is fine; its #3934 entry is the removal trigger.
 - When upstream code is consulted, update the matching file under `.agents/references/`.
 
 ## References
