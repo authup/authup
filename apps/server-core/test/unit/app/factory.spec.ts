@@ -134,12 +134,12 @@ describe('app/factory', () => {
 
             // the first sweep runs right after start; wait for it to land
             await vi.waitFor(async () => {
-                const body = await (await fetch(`${baseURL}/`)).json();
+                const body = await (await fetch(`${baseURL}/readyz`)).json();
 
                 expect(body.components[0].lastSuccessAt).not.toBeNull();
             }, { timeout: 10_000, interval: 50 });
 
-            const response = await fetch(`${baseURL}/`);
+            const response = await fetch(`${baseURL}/readyz`);
 
             expect(response.status).toEqual(200);
             expect(await response.json()).toMatchObject({
@@ -148,7 +148,7 @@ describe('app/factory', () => {
             });
 
             // wget --spider, the image healthcheck, sends HEAD
-            expect((await fetch(`${baseURL}/`, { method: 'HEAD' })).status).toEqual(200);
+            expect((await fetch(`${baseURL}/readyz`, { method: 'HEAD' })).status).toEqual(200);
 
             // nothing else is mounted
             expect((await fetch(`${baseURL}/users`)).status).toEqual(404);
