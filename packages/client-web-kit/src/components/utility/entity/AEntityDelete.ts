@@ -11,6 +11,7 @@ import type {
     VNodeArrayChildren,
 } from 'vue';
 import {
+    computed,
     defineComponent,
     getCurrentInstance,
     h,
@@ -79,17 +80,18 @@ const AEntityDelete = defineComponent({
             default: true,
         },
 
-        // Overrides of the confirmation dialog's wording, for a caller whose
-        // delete is not "delete this entity" (an assignment row).
+        // Overrides of the wording, for a caller whose delete is not "delete
+        // this entity" (an assignment row). `actionLabel` names the action
+        // on the button, its accessible name and the dialog's confirm button.
+        actionLabel: {
+            type: String,
+            default: undefined,
+        },
         promptTitle: {
             type: String,
             default: undefined,
         },
         promptDescription: {
-            type: String,
-            default: undefined,
-        },
-        promptConfirmLabel: {
             type: String,
             default: undefined,
         },
@@ -128,10 +130,11 @@ const AEntityDelete = defineComponent({
             }
         });
 
-        const translation = useTranslation({
+        const deleteLabel = useTranslation({
             namespace: TranslatorTranslationNamespace.ACTION,
             key: TranslatorTranslationActionKey.DELETE,
         });
+        const translation = computed(() => props.actionLabel ?? deleteLabel.value);
 
         // Imperative confirmation dialog, resolved ONLY when prompting is
         // enabled — so `<AEntityDelete :with-prompt="false">` never injects the
@@ -184,7 +187,7 @@ const AEntityDelete = defineComponent({
                 const confirmed = await confirmDialog({
                     title: props.promptTitle ?? promptTitle.value,
                     description: props.promptDescription ?? promptDescription.value,
-                    confirmLabel: props.promptConfirmLabel ?? translation.value,
+                    confirmLabel: translation.value,
                     cancelLabel: abortLabel.value,
                     tone: 'error',
                 });
