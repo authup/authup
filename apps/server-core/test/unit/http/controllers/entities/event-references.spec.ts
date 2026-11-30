@@ -172,13 +172,23 @@ describe('event (references)', () => {
         expect(foreign.data).toHaveLength(0);
     });
 
-    it('never answers a sort on the references relation with a server error', async () => {
-        const authorization = `Basic ${Buffer.from('admin:start123').toBase64()}`;
+    it('strips a sort on the references relation and keeps the default order', async () => {
+        const headers = { Authorization: `Basic ${Buffer.from('admin:start123').toBase64()}` };
+        const read = async (query: string) => {
+            const response = await httpRequest(suite, 'GET', `/events?${query}`, { headers });
 
-        for (const query of ['sort=references.refType', 'sort=references.refType&include=references']) {
-            const response = await httpRequest(suite, 'GET', `/events?${query}`, { headers: { Authorization: authorization } });
+            expect(response.status).toBe(200);
 
-            expect(response.status).toBeLessThan(500);
+            const body = await response.json() as { data: { id: string }[] };
+
+            return body.data.map((event) => event.id);
+        };
+
+        for (const include of ['', '&include=references']) {
+            const baseline = await read(include.slice(1));
+
+            expect(baseline.length).toBeGreaterThan(1);
+            expect(await read(`sort=references.refType${include}`)).toEqual(baseline);
         }
     });
 });
