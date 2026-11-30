@@ -5,34 +5,62 @@ import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
 import { VCTimeago } from '@vuecs/timeago';
+import type { FormOption } from '@vuecs/forms';
 import type { IdentityProvider } from '@authup/core-kit';
-import { PermissionName } from '@authup/core-kit';
-import { TranslatorTranslationAppKey, TranslatorTranslationFieldKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import { EntityType, IdentityProviderProtocol, PermissionName } from '@authup/core-kit';
+import {
+    TranslatorTranslationAppKey,
+    TranslatorTranslationCommonKey,
+    TranslatorTranslationFieldKey,
+    TranslatorTranslationNamespace,
+} from '@authup/i18n';
+import type { EntityListQueryInput, ListLoadFn } from '@authup/client-web-kit';
 import {
     AEntityDelete,
     AIdentityProviderIcon,
     AIdentityProviders,
     APagination,
-    ASearch,
-    ATitle,
     injectHTTPClient,
     injectStore,
+    useEntityNameSearch,
     usePermissionCheck,
     useTranslations,
 } from '@authup/client-web-kit';
 import { storeToRefs } from 'pinia';
 import type { TableColumn } from '@vuecs/table';
-import { computed, defineComponent } from 'vue';
+import { computed, defineComponent, ref } from 'vue';
+import FilterChoice from '../../../components/filter/FilterChoice.vue';
+import FilterField from '../../../components/filter/FilterField.vue';
+import FilterLayout from '../../../components/filter/FilterLayout.vue';
+import FilterRail from '../../../components/filter/FilterRail.vue';
+import FilterSearch from '../../../components/filter/FilterSearch.vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
+import {
+    buildFilterBooleanCondition,
+    buildFilterSearchCondition,
+    buildFilterValueCondition,
+    composeFilters,
+} from '../../../composables/filter-condition.ts';
+import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
+
+const FILTER_KEYS = [
+    'q',
+    'in',
+    'protocol',
+    'enabled',
+] as const;
 
 export default defineComponent({
     components: {
         EntityActivity,
-        ATitle,
         APagination,
-        ASearch,
         AIdentityProviderIcon,
+        FilterChoice,
+        FilterField,
+        FilterLayout,
+        FilterRail,
+        FilterSearch,
         AIdentityProviders,
         AEntityDelete,
         VCTimeago,
@@ -48,7 +76,32 @@ export default defineComponent({
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
 
-        const query = defineQuery<IdentityProvider>({ filters: { realmId: [realmManagementId.value ?? null, null] } });
+        const filter = useFilterQuery(FILTER_KEYS);
+        const searchEntityNames = useEntityNameSearch();
+
+        const query = computed(() => {
+            const values = filter.values.value;
+
+            return defineQuery<IdentityProvider>({
+                filters: composeFilters({ realmId: [realmManagementId.value ?? null, null] }, [
+                    buildFilterSearchCondition({
+                        type: EntityType.IDENTITY_PROVIDER,
+                        text: values.q,
+                        field: values.in,
+                        names: values.in ? [] : searchEntityNames(EntityType.IDENTITY_PROVIDER, values.q),
+                    }),
+                    buildFilterValueCondition('protocol', values.protocol),
+                    buildFilterBooleanCondition('enabled', values.enabled),
+                ]),
+            });
+        });
+
+        const collection = ref<{ load: ListLoadFn<EntityListQueryInput<IdentityProvider>>, busy: boolean } | null>(null);
+
+        watchFilterReload(filter.fingerprint, () => collection.value);
+
+        const protocolOptions : FormOption[] = Object.values(IdentityProviderProtocol)
+            .map((value) => ({ value, label: value }));
 
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.identityProvider.getStats(input);
@@ -67,6 +120,22 @@ export default defineComponent({
             },
             {
                 namespace: TranslatorTranslationNamespace.FIELD,
+                key: TranslatorTranslationFieldKey.DISPLAY_NAME,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.FIELD,
+                key: TranslatorTranslationFieldKey.ENABLED,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.COMMON,
+                key: TranslatorTranslationCommonKey.YES,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.FILTER_NO,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.FIELD,
                 key: TranslatorTranslationFieldKey.CREATED_AT,
             },
             {
@@ -77,6 +146,16 @@ export default defineComponent({
                 namespace: TranslatorTranslationNamespace.APP,
                 key: TranslatorTranslationAppKey.DETAILS,
             },
+        ]);
+
+        const searchFields = computed<FormOption[]>(() => [
+            { value: 'name', label: translations.name },
+            { value: 'displayName', label: translations.displayName },
+        ]);
+
+        const enabledOptions = computed<FormOption[]>(() => [
+            { value: 'true', label: translations.yes },
+            { value: 'false', label: translations.filterNo },
         ]);
 
         const columns = computed<TableColumn<IdentityProvider>[]>(() => [
@@ -112,7 +191,14 @@ export default defineComponent({
         ]);
 
         return {
+            collection,
             columns,
+            enabledOptions,
+            filter,
+            filterValues: filter.values,
+            filterActive: filter.active,
+            protocolOptions,
+            searchFields,
             hasEditPermission,
             hasDropPermission,
             handleDeleted,
@@ -125,71 +211,99 @@ export default defineComponent({
 });
 </script>
 <template>
-    <AIdentityProviders
-        :query="query"
-        @deleted="handleDeleted"
-    >
-        <template #header="props">
-            <EntityActivity
-                type="identityProvider"
-                :load="loadStats"
-            />
-            <ATitle />
-            <ASearch
-                :load="props.load"
-                :busy="props.busy"
-            />
-        </template>
-        <template #footer="props">
-            <APagination
-                :busy="props.busy"
-                :meta="props.meta"
-                :load="props.load"
-            />
-        </template>
-        <template #body="props">
-            <VCTable
-                :data="props.data"
-                :columns="columns"
-                :busy="props.busy"
+    <FilterLayout>
+        <AIdentityProviders
+            ref="collection"
+            :query="query"
+            @deleted="handleDeleted"
+        >
+            <template #header>
+                <EntityActivity
+                    type="identityProvider"
+                    :load="loadStats"
+                />
+            </template>
+            <template #footer="props">
+                <APagination
+                    :busy="props.busy"
+                    :meta="props.meta"
+                    :load="props.load"
+                />
+            </template>
+            <template #body="props">
+                <VCTable
+                    :data="props.data"
+                    :columns="columns"
+                    :busy="props.busy"
+                >
+                    <template #cell-name="{ row }">
+                        <span class="flex items-center gap-2">
+                            <AIdentityProviderIcon :entity="row" />
+                            {{ row.name }}
+                        </span>
+                    </template>
+                    <template #cell-createdAt="{ row }">
+                        <VCTimeago :datetime="row.createdAt" />
+                    </template>
+                    <template #cell-updatedAt="{ row }">
+                        <VCTimeago :datetime="row.updatedAt" />
+                    </template>
+                    <template #cell-options="{ row }">
+                        <VCButton
+                            :as="VCLink"
+                            :to="hasEditPermission ? `/identity-providers/${row.id}` : undefined"
+                            :aria-label="translations.details"
+                            :title="translations.details"
+                            size="sm"
+                            color="primary"
+                            variant="outline"
+                            class="me-1"
+                            :disabled="!hasEditPermission"
+                        >
+                            <template #leading>
+                                <VCIcon name="fa6-solid:bars" />
+                            </template>
+                        </VCButton>
+                        <AEntityDelete
+                            :entity-id="row.id"
+                            entity-type="identityProvider"
+                            :with-text="false"
+                            :disabled="!hasDropPermission"
+                            @deleted="props.deleted"
+                        />
+                    </template>
+                </VCTable>
+            </template>
+        </AIdentityProviders>
+        <template #filters>
+            <FilterRail
+                :active="filterActive"
+                @reset="filter.reset"
             >
-                <template #cell-name="{ row }">
-                    <span class="flex items-center gap-2">
-                        <AIdentityProviderIcon :entity="row" />
-                        {{ row.name }}
-                    </span>
-                </template>
-                <template #cell-createdAt="{ row }">
-                    <VCTimeago :datetime="row.createdAt" />
-                </template>
-                <template #cell-updatedAt="{ row }">
-                    <VCTimeago :datetime="row.updatedAt" />
-                </template>
-                <template #cell-options="{ row }">
-                    <VCButton
-                        :as="VCLink"
-                        :to="hasEditPermission ? `/identity-providers/${row.id}` : undefined"
-                        :aria-label="translations.details"
-                        :title="translations.details"
-                        size="sm"
-                        color="primary"
-                        variant="outline"
-                        class="me-1"
-                        :disabled="!hasEditPermission"
-                    >
-                        <template #leading>
-                            <VCIcon name="fa6-solid:bars" />
-                        </template>
-                    </VCButton>
-                    <AEntityDelete
-                        :entity-id="row.id"
-                        entity-type="identityProvider"
-                        :with-text="false"
-                        :disabled="!hasDropPermission"
-                        @deleted="props.deleted"
+                <FilterSearch
+                    :model-value="filterValues.q"
+                    :field="filterValues.in"
+                    :fields="searchFields"
+                    @update:model-value="filter.set({ q: $event })"
+                    @update:field="filter.set({ in: $event })"
+                />
+                <FilterField :label="translations.protocol">
+                    <FilterChoice
+                        :model-value="filterValues.protocol"
+                        :options="protocolOptions"
+                        :label="translations.protocol"
+                        @update:model-value="filter.set({ protocol: $event })"
                     />
-                </template>
-            </VCTable>
+                </FilterField>
+                <FilterField :label="translations.enabled">
+                    <FilterChoice
+                        :model-value="filterValues.enabled"
+                        :options="enabledOptions"
+                        :label="translations.enabled"
+                        @update:model-value="filter.set({ enabled: $event })"
+                    />
+                </FilterField>
+            </FilterRail>
         </template>
-    </AIdentityProviders>
+    </FilterLayout>
 </template>

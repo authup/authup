@@ -20,7 +20,6 @@ import type { EntityListQueryInput, ListLoadFn } from '@authup/client-web-kit';
 import {
     AEvents,
     APagination,
-    ATitle,
     injectStore,
     useEntityNameSearch,
     useEntityNameTranslator,
@@ -82,7 +81,6 @@ const FILTER_KEYS = [
 
 export default defineComponent({
     components: {
-        ATitle,
         APagination,
         AEvents,
         FilterChoice,
@@ -129,7 +127,7 @@ export default defineComponent({
 
             return defineQuery<EventEntity>({
                 sorts: { createdAt: 'DESC' },
-                ...(conditions.length > 0 ? { filters: and(...conditions) } : {}),
+                ...(conditions.length > 0 ? { filters: conditions.length === 1 ? conditions[0] : and(...conditions) } : {}),
             });
         });
 
@@ -308,9 +306,6 @@ export default defineComponent({
             :query="query"
             @failed="handleFailed"
         >
-            <template #header>
-                <ATitle />
-            </template>
             <template #footer="props">
                 <APagination
                     :busy="props.busy"

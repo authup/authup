@@ -29,10 +29,11 @@ export default defineComponent({
 <template>
     <aside
         :aria-label="translations.filters"
-        class="rounded-lg border border-border bg-bg-elevated"
+        class="rounded-md border border-border"
     >
-        <div class="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
-            <h2 class="m-0 text-sm font-semibold">
+        <!-- the same strip as the table's column header beside it -->
+        <div class="flex items-center justify-between gap-2 border-b border-border bg-bg-muted/30 px-3 py-2.5">
+            <h2 class="m-0 text-xs font-semibold uppercase tracking-wide text-fg-muted">
                 {{ translations.filters }}
             </h2>
             <VCButton
@@ -46,7 +47,8 @@ export default defineComponent({
                 {{ translations.filterReset }}
             </VCButton>
         </div>
-        <div class="flex flex-col gap-4 p-4">
+        <!-- one section per filter, ruled off like the table rows -->
+        <div class="flex flex-col divide-y divide-border [&>*]:px-3 [&>*]:py-3">
             <slot />
         </div>
     </aside>

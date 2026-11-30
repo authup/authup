@@ -96,9 +96,9 @@ describe('event names', () => {
             }),
         });
 
-        await wrapper.find('input[type="text"]').setValue('Failed sign-in');
+        await wrapper.find('input[type="search"]').setValue('Failed sign-in');
         await new Promise((resolve) => {
-            setTimeout(resolve, 250);
+            setTimeout(resolve, 350);
         });
         await flushPromises();
 

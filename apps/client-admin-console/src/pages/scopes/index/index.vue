@@ -12,30 +12,47 @@ import {
     AEntityDelete,
     APagination,
     AScopes,
-    ASearch,
-    ATitle,
     injectHTTPClient,
     injectStore,
+    useEntityNameSearch,
     useEntityNameTranslator,
     usePermissionCheck,
     useTranslations,
 } from '@authup/client-web-kit';
+import type { EntityListQueryInput, ListLoadFn } from '@authup/client-web-kit';
 import { storeToRefs } from 'pinia';
 import { VCButton } from '@vuecs/button';
+import type { FormOption } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
 import type { TableColumn } from '@vuecs/table';
-import { computed, defineComponent } from 'vue';
+import { computed, defineComponent, ref } from 'vue';
+import FilterChoice from '../../../components/filter/FilterChoice.vue';
+import FilterField from '../../../components/filter/FilterField.vue';
+import FilterLayout from '../../../components/filter/FilterLayout.vue';
+import FilterRail from '../../../components/filter/FilterRail.vue';
+import FilterSearch from '../../../components/filter/FilterSearch.vue';
+import {
+    buildFilterBooleanCondition,
+    buildFilterSearchCondition,
+    composeFilters,
+} from '../../../composables/filter-condition.ts';
+import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
+
+const FILTER_KEYS = ['q', 'in', 'builtIn'] as const;
 
 export default defineComponent({
     components: {
         EntityActivity,
-        ATitle,
         APagination,
-        ASearch,
         AScopes,
+        FilterChoice,
+        FilterField,
+        FilterLayout,
+        FilterRail,
+        FilterSearch,
         AEntityDelete,
         VCButton,
         VCIcon,
@@ -49,7 +66,28 @@ export default defineComponent({
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
 
-        const query = defineQuery<Scope>({ filters: { realmId: [realmManagementId.value ?? null, null] } });
+        const filter = useFilterQuery(FILTER_KEYS);
+        const searchEntityNames = useEntityNameSearch();
+
+        const query = computed(() => {
+            const values = filter.values.value;
+
+            return defineQuery<Scope>({
+                filters: composeFilters({ realmId: [realmManagementId.value ?? null, null] }, [
+                    buildFilterSearchCondition({
+                        type: EntityType.SCOPE,
+                        text: values.q,
+                        field: values.in,
+                        names: values.in ? [] : searchEntityNames(EntityType.SCOPE, values.q),
+                    }),
+                    buildFilterBooleanCondition('builtIn', values.builtIn),
+                ]),
+            });
+        });
+
+        const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Scope>>, busy: boolean } | null>(null);
+
+        watchFilterReload(filter.fingerprint, () => collection.value);
 
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.scope.getStats(input);
@@ -71,6 +109,18 @@ export default defineComponent({
             },
             {
                 namespace: TranslatorTranslationNamespace.FIELD,
+                key: TranslatorTranslationFieldKey.DISPLAY_NAME,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.FILTER_ORIGIN,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.FILTER_CUSTOM,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.FIELD,
                 key: TranslatorTranslationFieldKey.CREATED_AT,
             },
             {
@@ -81,6 +131,16 @@ export default defineComponent({
                 namespace: TranslatorTranslationNamespace.APP,
                 key: TranslatorTranslationAppKey.DETAILS,
             },
+        ]);
+
+        const searchFields = computed<FormOption[]>(() => [
+            { value: 'name', label: translations.name },
+            { value: 'displayName', label: translations.displayName },
+        ]);
+
+        const originOptions = computed<FormOption[]>(() => [
+            { value: 'true', label: translations.builtIn },
+            { value: 'false', label: translations.filterCustom },
         ]);
 
         const columns = computed<TableColumn<Scope>[]>(() => [
@@ -116,6 +176,12 @@ export default defineComponent({
         ]);
 
         return {
+            collection,
+            filter,
+            filterActive: filter.active,
+            filterValues: filter.values,
+            originOptions,
+            searchFields,
             columns,
             displayName,
             hasEditPermission,
@@ -130,78 +196,98 @@ export default defineComponent({
 });
 </script>
 <template>
-    <AScopes
-        :query="query"
-        @deleted="handleDeleted"
-    >
-        <template #header="props">
-            <EntityActivity
-                type="scope"
-                :load="loadStats"
-            />
-            <ATitle />
-            <ASearch
-                :load="props.load"
-                :busy="props.busy"
-            />
-        </template>
-        <template #footer="props">
-            <APagination
-                :busy="props.busy"
-                :meta="props.meta"
-                :load="props.load"
-            />
-        </template>
-        <template #body="props">
-            <VCTable
-                :data="props.data"
-                :columns="columns"
-                :busy="props.busy"
+    <FilterLayout>
+        <AScopes
+            ref="collection"
+            :query="query"
+            @deleted="handleDeleted"
+        >
+            <template #header>
+                <EntityActivity
+                    type="scope"
+                    :load="loadStats"
+                />
+            </template>
+            <template #footer="props">
+                <APagination
+                    :busy="props.busy"
+                    :meta="props.meta"
+                    :load="props.load"
+                />
+            </template>
+            <template #body="props">
+                <VCTable
+                    :data="props.data"
+                    :columns="columns"
+                    :busy="props.busy"
+                >
+                    <template #cell-name="{ row }">
+                        {{ displayName(row) }}
+                        <small
+                            v-if="displayName(row) !== row.name"
+                            class="block text-fg-muted"
+                        >{{ row.name }}</small>
+                    </template>
+                    <template #cell-builtIn="{ row }">
+                        <VCIcon
+                            :name="row.builtIn ? 'fa6-solid:check' : 'fa6-solid:xmark'"
+                            :class="row.builtIn ? 'text-success-600' : 'text-error-600'"
+                        />
+                    </template>
+                    <template #cell-createdAt="{ row }">
+                        <VCTimeago :datetime="row.createdAt" />
+                    </template>
+                    <template #cell-updatedAt="{ row }">
+                        <VCTimeago :datetime="row.updatedAt" />
+                    </template>
+                    <template #cell-options="{ row }">
+                        <VCButton
+                            :as="VCLink"
+                            :to="hasEditPermission ? `/scopes/${row.id}` : undefined"
+                            :aria-label="translations.details"
+                            :title="translations.details"
+                            size="sm"
+                            color="primary"
+                            variant="outline"
+                            class="me-1"
+                            :disabled="!hasEditPermission"
+                        >
+                            <template #leading>
+                                <VCIcon name="fa6-solid:bars" />
+                            </template>
+                        </VCButton>
+                        <AEntityDelete
+                            :entity-id="row.id"
+                            entity-type="scope"
+                            :with-text="false"
+                            :disabled="row.builtIn || !hasDropPermission"
+                            @deleted="props.deleted"
+                        />
+                    </template>
+                </VCTable>
+            </template>
+        </AScopes>
+        <template #filters>
+            <FilterRail
+                :active="filterActive"
+                @reset="filter.reset"
             >
-                <template #cell-name="{ row }">
-                    {{ displayName(row) }}
-                    <small
-                        v-if="displayName(row) !== row.name"
-                        class="block text-fg-muted"
-                    >{{ row.name }}</small>
-                </template>
-                <template #cell-builtIn="{ row }">
-                    <VCIcon
-                        :name="row.builtIn ? 'fa6-solid:check' : 'fa6-solid:xmark'"
-                        :class="row.builtIn ? 'text-success-600' : 'text-error-600'"
+                <FilterSearch
+                    :model-value="filterValues.q"
+                    :field="filterValues.in"
+                    :fields="searchFields"
+                    @update:model-value="filter.set({ q: $event })"
+                    @update:field="filter.set({ in: $event })"
+                />
+                <FilterField :label="translations.filterOrigin">
+                    <FilterChoice
+                        :model-value="filterValues.builtIn"
+                        :options="originOptions"
+                        :label="translations.filterOrigin"
+                        @update:model-value="filter.set({ builtIn: $event })"
                     />
-                </template>
-                <template #cell-createdAt="{ row }">
-                    <VCTimeago :datetime="row.createdAt" />
-                </template>
-                <template #cell-updatedAt="{ row }">
-                    <VCTimeago :datetime="row.updatedAt" />
-                </template>
-                <template #cell-options="{ row }">
-                    <VCButton
-                        :as="VCLink"
-                        :to="hasEditPermission ? `/scopes/${row.id}` : undefined"
-                        :aria-label="translations.details"
-                        :title="translations.details"
-                        size="sm"
-                        color="primary"
-                        variant="outline"
-                        class="me-1"
-                        :disabled="!hasEditPermission"
-                    >
-                        <template #leading>
-                            <VCIcon name="fa6-solid:bars" />
-                        </template>
-                    </VCButton>
-                    <AEntityDelete
-                        :entity-id="row.id"
-                        entity-type="scope"
-                        :with-text="false"
-                        :disabled="row.builtIn || !hasDropPermission"
-                        @deleted="props.deleted"
-                    />
-                </template>
-            </VCTable>
+                </FilterField>
+            </FilterRail>
         </template>
-    </AScopes>
+    </FilterLayout>
 </template>

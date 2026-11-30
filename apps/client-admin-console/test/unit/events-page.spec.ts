@@ -159,7 +159,7 @@ describe('src/pages/events/index/index.vue', () => {
     it('should keep the search when the range changes', async () => {
         const mounted = await mountEvents();
 
-        const search = mounted.wrapper.find('input[type="text"], input:not([type])');
+        const search = mounted.wrapper.find('input[type="search"]');
 
         await search.setValue('login');
         await settle();

@@ -1,36 +1,59 @@
 <script lang="ts">
+import { and, defineQuery } from '@rapiq/core';
+import type { FormOption } from '@vuecs/forms';
 import { VCTimeago } from '@vuecs/timeago';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
 import type { Realm } from '@authup/core-kit';
-import { PermissionName } from '@authup/core-kit';
+import { EntityType, PermissionName } from '@authup/core-kit';
 import {
     AEntityDelete,
     APagination,
     ARealms,
-    ASearch,
-    ATitle,
     injectHTTPClient,
     injectStore,
+    useEntityNameSearch,
     usePermissionCheck,
     useTranslations,
 } from '@authup/client-web-kit';
-import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import type { EntityListQueryInput, ListLoadFn } from '@authup/client-web-kit';
+import {
+    TranslatorTranslationAppKey,
+    TranslatorTranslationCommonKey,
+    TranslatorTranslationFieldKey,
+    TranslatorTranslationNamespace,
+} from '@authup/i18n';
 import { storeToRefs } from 'pinia';
 import type { TableColumn } from '@vuecs/table';
-import { defineComponent } from 'vue';
+import { computed, defineComponent, ref } from 'vue';
+import FilterChoice from '../../../components/filter/FilterChoice.vue';
+import FilterField from '../../../components/filter/FilterField.vue';
+import FilterLayout from '../../../components/filter/FilterLayout.vue';
+import FilterRail from '../../../components/filter/FilterRail.vue';
+import FilterSearch from '../../../components/filter/FilterSearch.vue';
+import {
+    buildFilterBooleanCondition,
+    buildFilterSearchCondition,
+    compactConditions,
+} from '../../../composables/filter-condition.ts';
+import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
+
+const FILTER_KEYS = ['q', 'in', 'builtIn'] as const;
 
 export default defineComponent({
     components: {
         EntityActivity,
-        ATitle,
         APagination,
-        ASearch,
         AEntityDelete,
         ARealms,
+        FilterChoice,
+        FilterField,
+        FilterLayout,
+        FilterRail,
+        FilterSearch,
         VCTimeago,
         VCButton,
         VCIcon,
@@ -43,6 +66,29 @@ export default defineComponent({
         const handleDeleted = (e: Realm) => {
             emit('deleted', e);
         };
+
+        const filter = useFilterQuery(FILTER_KEYS);
+        const searchEntityNames = useEntityNameSearch();
+
+        const query = computed(() => {
+            const values = filter.values.value;
+
+            const conditions = compactConditions([
+                buildFilterSearchCondition({
+                    type: EntityType.REALM,
+                    text: values.q,
+                    field: values.in,
+                    names: values.in ? [] : searchEntityNames(EntityType.REALM, values.q),
+                }),
+                buildFilterBooleanCondition('builtIn', values.builtIn),
+            ]);
+
+            return defineQuery<Realm>({ ...(conditions.length > 0 ? { filters: and(...conditions) } : {}) });
+        });
+
+        const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Realm>>, busy: boolean } | null>(null);
+
+        watchFilterReload(filter.fingerprint, () => collection.value);
 
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.realm.getStats(input);
@@ -59,6 +105,21 @@ export default defineComponent({
                 namespace: TranslatorTranslationNamespace.APP,
                 key: TranslatorTranslationAppKey.SET_MANAGEMENT_REALM,
             },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
+        ]);
+
+        const searchFields = computed<FormOption[]>(() => [
+            { value: 'name', label: translations.name },
+            { value: 'displayName', label: translations.displayName },
+        ]);
+
+        const originOptions = computed<FormOption[]>(() => [
+            { value: 'true', label: translations.builtIn },
+            { value: 'false', label: translations.filterCustom },
         ]);
 
         const columns: TableColumn<Realm>[] = [
@@ -88,6 +149,13 @@ export default defineComponent({
         ];
 
         return {
+            collection,
+            filter,
+            filterActive: filter.active,
+            filterValues: filter.values,
+            originOptions,
+            searchFields,
+            query,
             columns,
             loadStats,
             hasEditPermission,
@@ -102,78 +170,99 @@ export default defineComponent({
 });
 </script>
 <template>
-    <ARealms
-        @deleted="handleDeleted"
-    >
-        <template #header="props">
-            <EntityActivity
-                type="realm"
-                :load="loadStats"
-                :realm-scoped="false"
-            />
-            <ATitle />
-            <ASearch
-                :load="props.load"
-                :busy="props.busy"
-            />
-        </template>
-        <template #footer="props">
-            <APagination
-                :busy="props.busy"
-                :meta="props.meta"
-                :load="props.load"
-            />
-        </template>
-        <template #body="props">
-            <VCTable
-                :data="props.data"
-                :columns="columns"
-                :busy="props.busy"
+    <FilterLayout>
+        <ARealms
+            ref="collection"
+            :query="query"
+            @deleted="handleDeleted"
+        >
+            <template #header>
+                <EntityActivity
+                    type="realm"
+                    :load="loadStats"
+                    :realm-scoped="false"
+                />
+            </template>
+            <template #footer="props">
+                <APagination
+                    :busy="props.busy"
+                    :meta="props.meta"
+                    :load="props.load"
+                />
+            </template>
+            <template #body="props">
+                <VCTable
+                    :data="props.data"
+                    :columns="columns"
+                    :busy="props.busy"
+                >
+                    <template #cell-createdAt="{ row }">
+                        <VCTimeago :datetime="row.createdAt" />
+                    </template>
+                    <template #cell-updatedAt="{ row }">
+                        <VCTimeago :datetime="row.updatedAt" />
+                    </template>
+                    <template #cell-options="{ row }">
+                        <VCButton
+                            v-if="realmManagementId !== row.id"
+                            :aria-label="translations.setManagementRealm"
+                            :title="translations.setManagementRealm"
+                            size="sm"
+                            color="primary"
+                            class="me-1 border border-transparent"
+                            @click.prevent="setRealmManagement(row)"
+                        >
+                            <template #leading>
+                                <VCIcon name="fa6-solid:check" />
+                            </template>
+                        </VCButton>
+                        <VCButton
+                            :as="VCLink"
+                            :to="hasEditPermission ? `/realms/${row.id}` : undefined"
+                            :aria-label="translations.details"
+                            :title="translations.details"
+                            size="sm"
+                            color="primary"
+                            variant="outline"
+                            class="me-1"
+                            :disabled="!hasEditPermission"
+                        >
+                            <template #leading>
+                                <VCIcon name="fa6-solid:bars" />
+                            </template>
+                        </VCButton>
+                        <AEntityDelete
+                            :entity-id="row.id"
+                            entity-type="realm"
+                            :with-text="false"
+                            :disabled="row.builtIn || !hasDropPermission"
+                            @deleted="props.deleted"
+                        />
+                    </template>
+                </VCTable>
+            </template>
+        </ARealms>
+        <template #filters>
+            <FilterRail
+                :active="filterActive"
+                @reset="filter.reset"
             >
-                <template #cell-createdAt="{ row }">
-                    <VCTimeago :datetime="row.createdAt" />
-                </template>
-                <template #cell-updatedAt="{ row }">
-                    <VCTimeago :datetime="row.updatedAt" />
-                </template>
-                <template #cell-options="{ row }">
-                    <VCButton
-                        v-if="realmManagementId !== row.id"
-                        :aria-label="translations.setManagementRealm"
-                        :title="translations.setManagementRealm"
-                        size="sm"
-                        color="primary"
-                        class="me-1 border border-transparent"
-                        @click.prevent="setRealmManagement(row)"
-                    >
-                        <template #leading>
-                            <VCIcon name="fa6-solid:check" />
-                        </template>
-                    </VCButton>
-                    <VCButton
-                        :as="VCLink"
-                        :to="hasEditPermission ? `/realms/${row.id}` : undefined"
-                        :aria-label="translations.details"
-                        :title="translations.details"
-                        size="sm"
-                        color="primary"
-                        variant="outline"
-                        class="me-1"
-                        :disabled="!hasEditPermission"
-                    >
-                        <template #leading>
-                            <VCIcon name="fa6-solid:bars" />
-                        </template>
-                    </VCButton>
-                    <AEntityDelete
-                        :entity-id="row.id"
-                        entity-type="realm"
-                        :with-text="false"
-                        :disabled="row.builtIn || !hasDropPermission"
-                        @deleted="props.deleted"
+                <FilterSearch
+                    :model-value="filterValues.q"
+                    :field="filterValues.in"
+                    :fields="searchFields"
+                    @update:model-value="filter.set({ q: $event })"
+                    @update:field="filter.set({ in: $event })"
+                />
+                <FilterField :label="translations.filterOrigin">
+                    <FilterChoice
+                        :model-value="filterValues.builtIn"
+                        :options="originOptions"
+                        :label="translations.filterOrigin"
+                        @update:model-value="filter.set({ builtIn: $event })"
                     />
-                </template>
-            </VCTable>
+                </FilterField>
+            </FilterRail>
         </template>
-    </ARealms>
+    </FilterLayout>
 </template>

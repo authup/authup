@@ -12,7 +12,6 @@ import {
     APagination,
     APaths,
     ASearch,
-    ATitle,
     injectHTTPClient,
     injectStore,
     usePermissionCheck,
@@ -48,7 +47,6 @@ import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 export default defineComponent({
     components: {
         EntityActivity,
-        ATitle,
         APagination,
         APaths,
         ASearch,
@@ -258,7 +256,6 @@ export default defineComponent({
                 type="path"
                 :load="loadStats"
             />
-            <ATitle />
             <ASearch
                 :load="props.load"
                 :busy="props.busy"

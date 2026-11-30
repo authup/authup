@@ -3,7 +3,6 @@ import {
     AEntityDelete,
     APagination,
     ASearch,
-    ATitle,
     ATrustAnchors,
     injectHTTPClient,
     injectStore,
@@ -36,7 +35,6 @@ export default defineComponent({
         AEntityDelete,
         APagination,
         ASearch,
-        ATitle,
         ATrustAnchors,
         VCButton,
         VCIcon,
@@ -131,7 +129,6 @@ export default defineComponent({
                 type="trustAnchor"
                 :load="loadStats"
             />
-            <ATitle />
             <ASearch
                 :load="props.load"
                 :busy="props.busy"

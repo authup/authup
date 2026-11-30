@@ -1,5 +1,5 @@
 <script lang="ts">
-import { defineComponent } from 'vue';
+import { defineComponent, useId } from 'vue';
 
 export default defineComponent({
     props: {
@@ -8,13 +8,25 @@ export default defineComponent({
             required: true,
         },
     },
+    setup() {
+        return { labelId: useId() };
+    },
 });
 </script>
 <template>
-    <fieldset class="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-        <legend class="mb-1.5 p-0 text-xs font-medium text-fg-muted">
+    <!-- A group, not a fieldset: a fieldset's own border and padding would
+         override the rail's section rule. -->
+    <div
+        role="group"
+        :aria-labelledby="labelId"
+        class="flex min-w-0 flex-col gap-1.5"
+    >
+        <span
+            :id="labelId"
+            class="text-xs font-medium text-fg-muted"
+        >
             {{ label }}
-        </legend>
+        </span>
         <slot />
-    </fieldset>
+    </div>
 </template>
