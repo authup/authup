@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { TransportRequest } from 'hapic';
 import { MemoryTransport } from 'hapic';
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,23 +14,7 @@ import {
 } from '../../src/index.ts';
 
 function createStalledTransport() : MemoryTransport {
-    return new MemoryTransport({
-        fetch: (request: TransportRequest) => new Promise<never>((_resolve, reject) => {
-            const { signal } = request;
-
-            if (!signal) {
-                return;
-            }
-
-            if (signal.aborted) {
-                reject(signal.reason);
-
-                return;
-            }
-
-            signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-        }),
-    });
+    return new MemoryTransport({ fetch: () => new Promise<never>(() => {}) });
 }
 
 describe('client timeout', () => {
