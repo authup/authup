@@ -76,8 +76,9 @@ export default function clientWebTheme() {
              * (`text-align: center`), which is fine for the rare
              * unspecified case.
              */
-            // `aria-sort` is set on a sortable head cell only; the table offers
-            // no `sortable` theme variant to hang the cursor on.
+            // Upstream: tada5hi/vuecs#1799 (the cursor keyed on `aria-sort` until
+            // the head cell exposes a `sortable` theme variant). `aria-sort` is
+            // set on a sortable head cell only.
             tableHeadCell: { classes: { root: 'px-3 font-medium [&[aria-sort]]:cursor-pointer' } },
 
             /*
