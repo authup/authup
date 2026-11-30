@@ -38,10 +38,13 @@ import {
     compactConditions,
 } from '../../../composables/filter-condition.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 const FILTER_KEYS = ['q', 'in', 'builtIn'] as const;
+
+const REALM_SORT_KEYS = ['name', 'updatedAt', 'createdAt'];
 
 export default defineComponent({
     components: {
@@ -68,6 +71,11 @@ export default defineComponent({
         };
 
         const filter = useFilterQuery(FILTER_KEYS);
+        const sort = useTableSort({
+            allowed: REALM_SORT_KEYS,
+            fallback: [],
+            multiple: true,
+        });
         const searchEntityNames = useEntityNameSearch();
 
         const query = computed(() => {
@@ -83,12 +91,15 @@ export default defineComponent({
                 buildFilterBooleanCondition('builtIn', values.builtIn),
             ]);
 
-            return defineQuery<Realm>({ ...(conditions.length > 0 ? { filters: and(...conditions) } : {}) });
+            return defineQuery<Realm>({
+                sorts: sort.sorts.value,
+                ...(conditions.length > 0 ? { filters: and(...conditions) } : {}),
+            });
         });
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Realm>>, busy: boolean } | null>(null);
 
-        watchFilterReload(filter.fingerprint, () => collection.value);
+        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
 
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.realm.getStats(input);
@@ -122,7 +133,7 @@ export default defineComponent({
             { value: 'false', label: translations.filterCustom },
         ]);
 
-        const columns: TableColumn<Realm>[] = [
+        const columns: TableColumn<Realm>[] = withSortableColumns([
             {
                 key: 'name',
                 label: 'Name',
@@ -146,7 +157,7 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ];
+        ], REALM_SORT_KEYS);
 
         return {
             collection,
@@ -157,6 +168,7 @@ export default defineComponent({
             searchFields,
             query,
             columns,
+            sortState: sort.state,
             loadStats,
             hasEditPermission,
             hasDropPermission,
@@ -192,9 +204,12 @@ export default defineComponent({
             </template>
             <template #body="props">
                 <VCTable
+                    v-model:sort="sortState"
                     :data="props.data"
                     :columns="columns"
                     :busy="props.busy"
+                    must-sort
+                    multi-sort
                 >
                     <template #cell-createdAt="{ row }">
                         <VCTimeago :datetime="row.createdAt" />

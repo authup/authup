@@ -51,6 +51,7 @@ import {
 } from '../../../composables/filter-condition.ts';
 import { useClientFilterOptions } from '../../../composables/filter-options.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
 
 const FILTER_KEYS = [
     'kind',
@@ -59,6 +60,8 @@ const FILTER_KEYS = [
     'to',
     'expiring',
 ] as const;
+
+const SESSION_SORT_KEYS = ['seenAt', 'expiresAt'];
 
 /** How far ahead "expiring soon" looks. */
 const EXPIRING_SOON_WINDOW = 24 * 60 * 60 * 1000;
@@ -100,6 +103,10 @@ export default defineComponent({
         const { realmManagementId, sessionId } = storeToRefs(store);
 
         const filter = useFilterQuery(FILTER_KEYS);
+        const sort = useTableSort({
+            allowed: SESSION_SORT_KEYS,
+            fallback: [{ key: 'seenAt', direction: 'desc' }],
+        });
 
         // The expiry window is taken when the query is composed, so a reload
         // through a filter change moves it along.
@@ -114,13 +121,13 @@ export default defineComponent({
                     values.expiring === 'true' ? buildExpiringSoonCondition() : undefined,
                 ]),
                 relations: ['user', 'client'],
-                sorts: { seenAt: 'DESC' },
+                sorts: sort.sorts.value,
             });
         });
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Session>>, busy: boolean } | null>(null);
 
-        watchFilterReload(filter.fingerprint, () => collection.value);
+        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
 
         const dateRange = computed<DateRangeValue>({
             get: () => ({
@@ -187,7 +194,7 @@ export default defineComponent({
             { value: 'client', label: translations.client },
         ]);
 
-        const columns = computed<TableColumn<Session>[]>(() => [
+        const columns = computed<TableColumn<Session>[]>(() => withSortableColumns([
             {
                 key: 'subject',
                 label: translations.subject,
@@ -229,7 +236,7 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ]);
+        ], SESSION_SORT_KEYS));
 
         return {
             clientOptions,
@@ -243,6 +250,7 @@ export default defineComponent({
             loadStats,
             query,
             columns,
+            sortState: sort.state,
             handleFailed,
             hasDropPermission,
             hasUserReadPermission,
@@ -279,9 +287,11 @@ export default defineComponent({
             </template>
             <template #body="props">
                 <VCTable
+                    v-model:sort="sortState"
                     :data="props.data"
                     :columns="columns"
                     :busy="props.busy"
+                    must-sort
                 >
                     <template #cell-subject="{ row }">
                         <VCIcon

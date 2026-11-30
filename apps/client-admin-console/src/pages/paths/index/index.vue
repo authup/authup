@@ -43,6 +43,9 @@ import {
 } from '../../../composables/path-scope.ts';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
+
+const PATH_SORT_KEYS = ['path', 'createdAt'];
 
 export default defineComponent({
     components: {
@@ -70,12 +73,17 @@ export default defineComponent({
         // when the route names one. Without it the realm's whole tree is
         // listed.
         const route = useRoute();
+        const sort = useTableSort({
+            allowed: PATH_SORT_KEYS,
+            fallback: [{ key: 'path', direction: 'asc' }],
+            multiple: true,
+        });
         const query = computed(() => defineQuery<Path>({
             filters: buildPathCollectionFilters(
                 readPathScopeQuery(route.query[PATH_SCOPE_QUERY_KEY]),
                 realmManagementId.value ?? null,
             ),
-            sorts: ['path'],
+            sorts: sort.sorts.value,
         }));
 
         // The collection reads its base query on every load but does not
@@ -204,7 +212,7 @@ export default defineComponent({
             }
         };
 
-        const columns = computed<TableColumn<Path>[]>(() => [
+        const columns = computed<TableColumn<Path>[]>(() => withSortableColumns([
             {
                 key: 'path',
                 label: translations.path,
@@ -228,7 +236,7 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ]);
+        ], PATH_SORT_KEYS));
 
         return {
             collection,
@@ -239,6 +247,7 @@ export default defineComponent({
             handleDeleted,
             loadStats,
             query,
+            sortState: sort.state,
             translations,
             VCLink,
         };
@@ -270,9 +279,12 @@ export default defineComponent({
         </template>
         <template #body="props">
             <VCTable
+                v-model:sort="sortState"
                 :data="props.data"
                 :columns="columns"
                 :busy="props.busy"
+                must-sort
+                multi-sort
             >
                 <template #cell-displayName="{ row }">
                     {{ row.displayName ?? '' }}

@@ -44,6 +44,7 @@ import {
     composeFilters,
 } from '../../../composables/filter-condition.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
 
 const FILTER_KEYS = [
     'q',
@@ -51,6 +52,14 @@ const FILTER_KEYS = [
     'use',
     'type',
 ] as const;
+
+const KEY_SORT_KEYS = [
+    'name',
+    'use',
+    'status',
+    'priority',
+    'createdAt',
+];
 
 // VCTable deliberately stays globally registered — its generic component
 // signature is not assignable to the Options-API `components: {}` slot
@@ -80,12 +89,18 @@ export default defineComponent({
         const { realmManagementId } = storeToRefs(store);
 
         const filter = useFilterQuery(FILTER_KEYS);
+        const sort = useTableSort({
+            allowed: KEY_SORT_KEYS,
+            fallback: [],
+            multiple: true,
+        });
         const searchEntityNames = useEntityNameSearch();
 
         const query = computed(() => {
             const values = filter.values.value;
 
             return defineQuery<Key>({
+                sorts: sort.sorts.value,
                 filters: composeFilters({ realmId: [realmManagementId.value ?? null, null] }, [
                     buildFilterSearchCondition({
                         type: EntityType.KEY,
@@ -102,7 +117,7 @@ export default defineComponent({
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Key>>, busy: boolean } | null>(null);
 
-        watchFilterReload(filter.fingerprint, () => collection.value);
+        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
 
         const statusOptions : FormOption[] = Object.values(KeyStatus)
             .map((value) => ({ value, label: value }));
@@ -160,7 +175,7 @@ export default defineComponent({
             },
         ]);
 
-        const columns = computed<TableColumn<Key>[]>(() => [
+        const columns = computed<TableColumn<Key>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
@@ -196,7 +211,7 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ]);
+        ], KEY_SORT_KEYS));
 
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.key.getStats(input);
@@ -258,6 +273,7 @@ export default defineComponent({
             useOptions,
             loadStats,
             query,
+            sortState: sort.state,
             translations,
             VCLink,
         };
@@ -286,9 +302,12 @@ export default defineComponent({
             </template>
             <template #body="props">
                 <VCTable
+                    v-model:sort="sortState"
                     :data="props.data"
                     :columns="columns"
                     :busy="props.busy"
+                    must-sort
+                    multi-sort
                 >
                     <template #cell-createdAt="{ row }">
                         <VCTimeago :datetime="row.createdAt" />

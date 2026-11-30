@@ -38,10 +38,13 @@ import {
     composeFilters,
 } from '../../../composables/filter-condition.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 const FILTER_KEYS = ['q', 'in', 'builtIn'] as const;
+
+const SCOPE_SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
 export default defineComponent({
     components: {
@@ -67,6 +70,11 @@ export default defineComponent({
         const { realmManagementId } = storeToRefs(store);
 
         const filter = useFilterQuery(FILTER_KEYS);
+        const sort = useTableSort({
+            allowed: SCOPE_SORT_KEYS,
+            fallback: [],
+            multiple: true,
+        });
         const searchEntityNames = useEntityNameSearch();
 
         const query = computed(() => {
@@ -82,12 +90,13 @@ export default defineComponent({
                     }),
                     buildFilterBooleanCondition('builtIn', values.builtIn),
                 ]),
+                sorts: sort.sorts.value,
             });
         });
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Scope>>, busy: boolean } | null>(null);
 
-        watchFilterReload(filter.fingerprint, () => collection.value);
+        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
 
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.scope.getStats(input);
@@ -143,7 +152,7 @@ export default defineComponent({
             { value: 'false', label: translations.filterCustom },
         ]);
 
-        const columns = computed<TableColumn<Scope>[]>(() => [
+        const columns = computed<TableColumn<Scope>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
@@ -173,9 +182,10 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ]);
+        ], SCOPE_SORT_KEYS));
 
         return {
+            sortState: sort.state,
             collection,
             filter,
             filterActive: filter.active,
@@ -217,7 +227,10 @@ export default defineComponent({
             </template>
             <template #body="props">
                 <VCTable
+                    v-model:sort="sortState"
                     :data="props.data"
+                    must-sort
+                    multi-sort
                     :columns="columns"
                     :busy="props.busy"
                 >

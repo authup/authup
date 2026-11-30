@@ -41,6 +41,7 @@ import {
 } from '../../../composables/filter-condition.ts';
 import { useClientFilterOptions } from '../../../composables/filter-options.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
@@ -56,6 +57,8 @@ function buildOwnerCondition(value: string) : ICondition | undefined {
 
     return eq('clientId', value === OWNER_NONE ? null : value);
 }
+
+const ROLE_SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
 export default defineComponent({
     components: {
@@ -82,6 +85,11 @@ export default defineComponent({
         const { realmManagementId } = storeToRefs(store);
 
         const filter = useFilterQuery(FILTER_KEYS);
+        const sort = useTableSort({
+            allowed: ROLE_SORT_KEYS,
+            fallback: [],
+            multiple: true,
+        });
         const searchEntityNames = useEntityNameSearch();
 
         const query = computed(() => {
@@ -98,12 +106,13 @@ export default defineComponent({
                     buildFilterBooleanCondition('builtIn', values.builtIn),
                     buildOwnerCondition(values.owner),
                 ]),
+                sorts: sort.sorts.value,
             });
         });
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Role>>, busy: boolean } | null>(null);
 
-        watchFilterReload(filter.fingerprint, () => collection.value);
+        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
 
         const hasClientReadPermission = usePermissionCheck({ name: PermissionName.CLIENT_READ });
         const clientOptions = useClientFilterOptions({
@@ -179,7 +188,7 @@ export default defineComponent({
             ...clientOptions.value,
         ]);
 
-        const columns = computed<TableColumn<Role>[]>(() => [
+        const columns = computed<TableColumn<Role>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
@@ -215,9 +224,10 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ]);
+        ], ROLE_SORT_KEYS));
 
         return {
+            sortState: sort.state,
             collection,
             columns,
             filter,
@@ -259,7 +269,10 @@ export default defineComponent({
             </template>
             <template #body="props">
                 <VCTable
+                    v-model:sort="sortState"
                     :data="props.data"
+                    must-sort
+                    multi-sort
                     :columns="columns"
                     :busy="props.busy"
                 >

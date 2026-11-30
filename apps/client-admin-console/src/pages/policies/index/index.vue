@@ -45,6 +45,7 @@ import {
     composeFilters,
 } from '../../../composables/filter-condition.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 const FILTER_KEYS = [
@@ -54,6 +55,8 @@ const FILTER_KEYS = [
     'builtIn',
     'top',
 ] as const;
+
+const POLICY_SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
 export default defineComponent({
     components: {
@@ -82,6 +85,11 @@ export default defineComponent({
         const { realmManagementId } = storeToRefs(store);
 
         const filter = useFilterQuery(FILTER_KEYS);
+        const sort = useTableSort({
+            allowed: POLICY_SORT_KEYS,
+            fallback: [],
+            multiple: true,
+        });
         const searchEntityNames = useEntityNameSearch();
 
         const query = computed(() => {
@@ -99,12 +107,13 @@ export default defineComponent({
                     buildFilterBooleanCondition('builtIn', values.builtIn),
                     values.top === 'true' ? eq('parentId', null) : undefined,
                 ]),
+                sorts: sort.sorts.value,
             });
         });
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Policy>>, busy: boolean } | null>(null);
 
-        watchFilterReload(filter.fingerprint, () => collection.value);
+        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
 
         const topLevelOnly = computed<boolean>({
             get: () => filter.values.value.top === 'true',
@@ -144,7 +153,7 @@ export default defineComponent({
             { value: 'false', label: translations.filterCustom },
         ]);
 
-        const columns: TableColumn<Policy>[] = [
+        const columns: TableColumn<Policy>[] = withSortableColumns([
             {
                 key: 'name',
                 label: 'Name',
@@ -174,9 +183,10 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ];
+        ], POLICY_SORT_KEYS);
 
         return {
+            sortState: sort.state,
             collection,
             columns,
             displayName,
@@ -220,7 +230,10 @@ export default defineComponent({
             </template>
             <template #body="props">
                 <VCTable
+                    v-model:sort="sortState"
                     :data="props.data"
+                    must-sort
+                    multi-sort
                     :columns="columns"
                     :busy="props.busy"
                 >

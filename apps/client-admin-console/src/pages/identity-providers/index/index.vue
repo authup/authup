@@ -43,6 +43,7 @@ import {
     composeFilters,
 } from '../../../composables/filter-condition.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
 
 const FILTER_KEYS = [
     'q',
@@ -50,6 +51,8 @@ const FILTER_KEYS = [
     'protocol',
     'enabled',
 ] as const;
+
+const IDENTITY_PROVIDER_SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
 export default defineComponent({
     components: {
@@ -77,12 +80,18 @@ export default defineComponent({
         const { realmManagementId } = storeToRefs(store);
 
         const filter = useFilterQuery(FILTER_KEYS);
+        const sort = useTableSort({
+            allowed: IDENTITY_PROVIDER_SORT_KEYS,
+            fallback: [],
+            multiple: true,
+        });
         const searchEntityNames = useEntityNameSearch();
 
         const query = computed(() => {
             const values = filter.values.value;
 
             return defineQuery<IdentityProvider>({
+                sorts: sort.sorts.value,
                 filters: composeFilters({ realmId: [realmManagementId.value ?? null, null] }, [
                     buildFilterSearchCondition({
                         type: EntityType.IDENTITY_PROVIDER,
@@ -98,7 +107,7 @@ export default defineComponent({
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<IdentityProvider>>, busy: boolean } | null>(null);
 
-        watchFilterReload(filter.fingerprint, () => collection.value);
+        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
 
         const protocolOptions : FormOption[] = Object.values(IdentityProviderProtocol)
             .map((value) => ({ value, label: value }));
@@ -158,7 +167,7 @@ export default defineComponent({
             { value: 'false', label: translations.filterNo },
         ]);
 
-        const columns = computed<TableColumn<IdentityProvider>[]>(() => [
+        const columns = computed<TableColumn<IdentityProvider>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
@@ -188,7 +197,7 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ]);
+        ], IDENTITY_PROVIDER_SORT_KEYS));
 
         return {
             collection,
@@ -204,6 +213,7 @@ export default defineComponent({
             handleDeleted,
             loadStats,
             query,
+            sortState: sort.state,
             translations,
             VCLink,
         };
@@ -232,9 +242,12 @@ export default defineComponent({
             </template>
             <template #body="props">
                 <VCTable
+                    v-model:sort="sortState"
                     :data="props.data"
                     :columns="columns"
                     :busy="props.busy"
+                    must-sort
+                    multi-sort
                 >
                     <template #cell-name="{ row }">
                         <span class="flex items-center gap-2">

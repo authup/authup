@@ -50,6 +50,7 @@ import {
     composeFilters,
 } from '../../../composables/filter-condition.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
 import { PATH_SCOPE_QUERY_KEY, usePathScope } from '../../../composables/path-scope.ts';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
@@ -62,6 +63,8 @@ const FILTER_KEYS = [
     'from',
     'to',
 ] as const;
+
+const CLIENT_SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
 export default defineComponent({
     components: {
@@ -106,6 +109,11 @@ export default defineComponent({
         // `path` is written by the folder scope; naming it here lets Reset
         // clear the folder too and count it as an active filter.
         const filter = useFilterQuery(FILTER_KEYS, [PATH_SCOPE_QUERY_KEY]);
+        const sort = useTableSort({
+            allowed: CLIENT_SORT_KEYS,
+            fallback: [],
+            multiple: true,
+        });
         const searchEntityNames = useEntityNameSearch();
 
         const query = computed(() => {
@@ -127,6 +135,7 @@ export default defineComponent({
                     ...buildFilterDateConditions('createdAt', values.from, values.to),
                 ]),
                 relations: ['path'],
+                sorts: sort.sorts.value,
             });
         });
 
@@ -148,7 +157,7 @@ export default defineComponent({
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Client>>, busy: boolean } | null>(null);
 
         watchFilterReload(
-            () => [pathScope.filters.value, filter.fingerprint.value],
+            () => [pathScope.filters.value, filter.fingerprint.value, sort.fingerprint.value],
             () => collection.value,
             () => pathScope.pending.value,
         );
@@ -276,7 +285,7 @@ export default defineComponent({
             set: (value) => pathScope.select(value),
         });
 
-        const columns = computed<TableColumn<Client>[]>(() => [
+        const columns = computed<TableColumn<Client>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
@@ -324,7 +333,7 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ]);
+        ], CLIENT_SORT_KEYS));
 
         const authMethodLabel = (method: `${ClientAuthMethod}`) => {
             switch (method) {
@@ -338,6 +347,7 @@ export default defineComponent({
         };
 
         return {
+            sortState: sort.state,
             activeOptions,
             collection,
             columns,
@@ -429,7 +439,10 @@ export default defineComponent({
             </template>
             <template #body="props">
                 <VCTable
+                    v-model:sort="sortState"
                     :data="props.data"
+                    must-sort
+                    multi-sort
                     :columns="columns"
                     :busy="props.busy"
                 >
