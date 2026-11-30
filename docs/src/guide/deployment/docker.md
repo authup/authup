@@ -95,9 +95,7 @@ if you want the log files outside the container. The console transport writes
 to stdout regardless, so `docker compose logs` works without it.
 
 The container command is the CLI's own argument list (`start`, `start worker`,
-`migration run`, ...), and `start` is the image's default command. The former
-`server/core` prefix is deprecated: it is still accepted with a notice on
-stderr for the rest of the 1.0.0-beta line and is removed in v1.0.0.
+`migration run`, ...), and `start` is the image's default command.
 
 `PUBLIC_URL` is the address the browser reaches the container at, and the
 consoles derive the API address they hand the browser from it, so it must name

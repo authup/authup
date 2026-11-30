@@ -81,9 +81,6 @@ behind it. `/readyz` carries a JSON report of its sweeps:
 }
 ```
 
-`GET /` answers what `/readyz` answers. It is deprecated and will be removed
-in v1.0.0.
-
 `/readyz` is 200 while every sweep has completed a pass within the last five
 minutes, and 503 once one has not (five missed one-minute ticks, counted from
 startup until the first success). A sweep that keeps failing, for example

@@ -23,7 +23,6 @@ import type { WorkerHealthReport } from './types.ts';
  * - `/readyz` fails while a component is overdue or hung.
  * - `/livez` fails while a component is hung, which only a restart remedies.
  *   An overdue one (a database outage) is not helped by a restart.
- * - `/` answers what `/readyz` answers. Deprecated, removed in v1.0.0.
  *
  * Every other request answers 404. No routing, no authentication.
  *
@@ -57,7 +56,7 @@ export class WorkerHealthModule implements IModule {
             const liveness = path === HEALTH_LIVENESS_PATH;
 
             if (
-                (!liveness && path !== HEALTH_READINESS_PATH && path !== '/') ||
+                (!liveness && path !== HEALTH_READINESS_PATH) ||
                 (req.method !== 'GET' && req.method !== 'HEAD')
             ) {
                 res.statusCode = 404;

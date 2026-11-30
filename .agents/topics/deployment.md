@@ -106,8 +106,7 @@ the same ORIGIN, whichever process answers.
   5. `assertNoStrayPositionals(args, commands)`
      (`apps/server-core/src/cli/commands/config.ts`, default `{'start'}` for
      server-core's dev CLI) is called by authup's root with `{'dev'}`.
-- Container: `entrypoint.sh` strips an optional deprecated `server/core`
-  prefix (scheduled for removal in v1.0.0), `cd`s into `apps/server-core` (typeorm's
+- Container: `entrypoint.sh` `cd`s into `apps/server-core` (typeorm's
   cwd-relative driver lookup) and execs the CLI with `--configDirectory
   /etc/authup`. `WORKDIR /opt/authup`, `CMD ["start"]`, `HOST`/`PORT` are
   `ENV` defaults (so `-e PORT=` wins). No state directory: only
@@ -174,8 +173,8 @@ listener, no API.
   `node:http`. `/readyz` answers 503 while any component is overdue
   (`COMPONENT_OVERDUE_AFTER` 5 min without success, unless a pass is running
   and younger than `COMPONENT_HUNG_AFTER` 30 min); `/livez` only while one is
-  hung past that ceiling, the one state a restart remedies. `GET /` is a
-  deprecated alias of `/readyz`, removed in v1.0.0. Binds `core.worker.port`,
+  hung past that ceiling, the one state a restart remedies. Every other path
+  answers 404. Binds `core.worker.port`,
   which defaults to `core.port`.
 - Components are hubwire `defineScheduledComponent` (`noOverlap`). `stop()`
   does not wait for a running pass, so teardown awaits each `settled?.()`
