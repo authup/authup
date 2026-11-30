@@ -10,6 +10,7 @@ import {
     CreateDateColumn,
     Entity,
     Index,
+    OneToMany,
     PrimaryColumn,
 } from 'typeorm';
 import type {
@@ -24,6 +25,7 @@ import {
     serialize,
 } from '@authup/kit';
 import { dateToISOStringTransformer } from '../../helpers/index.ts';
+import { EventReferenceEntity } from '../event-reference/index.ts';
 
 // Append-only audit record. All references (actor, client, realm, ref) are
 // plain columns without FKs — a row must survive deletion of everything it
@@ -179,6 +181,9 @@ export class EventEntity implements Event {
         },
     })
     data: Record<string, any> | null;
+
+    @OneToMany(() => EventReferenceEntity, (reference) => reference.event, { cascade: ['insert'] })
+    references?: EventReferenceEntity[];
 
     @Index()
     @Column({ type: 'boolean', default: false })

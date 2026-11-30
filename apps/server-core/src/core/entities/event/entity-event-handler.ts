@@ -59,6 +59,7 @@ const ENTITY_REALM_KEY_MAP : Record<`${EntityType}`, string> = {
     // and the key is the one it would resolve through if that changed.
     [EntityType.SESSION_TOKEN]: 'sessionId',
     [EntityType.EVENT]: 'realmId',
+    [EntityType.EVENT_REFERENCE]: 'realmId',
     [EntityType.IDENTITY_PROVIDER]: 'realmId',
     [EntityType.IDENTITY_PROVIDER_ACCOUNT]: 'userRealmId',
     [EntityType.IDENTITY_PROVIDER_ATTRIBUTE]: 'realmId',

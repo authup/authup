@@ -13,6 +13,7 @@ export * from './client-scope/index.ts';
 export * from './client-token-exchange-capability/index.ts';
 export * from './consent/index.ts';
 export * from './event/index.ts';
+export * from './event-reference/index.ts';
 export * from './event-aggregate/index.ts';
 export * from './identity-provider/index.ts';
 export * from './identity-provider-account/index.ts';

@@ -13,6 +13,7 @@ export enum EntityType {
     CLIENT_TOKEN_EXCHANGE_CAPABILITY = 'clientTokenExchangeCapability',
     CONSENT = 'consent',
     EVENT = 'event',
+    EVENT_REFERENCE = 'eventReference',
     IDENTITY_PROVIDER = 'identityProvider',
     IDENTITY_PROVIDER_ACCOUNT = 'identityProviderAccount',
     IDENTITY_PROVIDER_ATTRIBUTE = 'identityProviderAttribute',
