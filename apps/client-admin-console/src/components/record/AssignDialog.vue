@@ -121,17 +121,22 @@ export default defineComponent({
 
             const current = generation;
 
+            const search = term.value ?
+                buildEntitySearchCondition(
+                    props.definition.target,
+                    term.value,
+                    searchEntityNames(props.definition.target, term.value),
+                ) :
+                undefined;
+
+            // composeFilters over an empty base yields an empty `and()`, which the server refuses.
+            const filters = props.definition.targetFilters ?
+                composeFilters(props.definition.targetFilters, [search]) :
+                search;
+
             try {
                 const response = await api.getMany({
-                    filters: composeFilters(props.definition.targetFilters ?? {}, [
-                        term.value ?
-                            buildEntitySearchCondition(
-                                props.definition.target,
-                                term.value,
-                                searchEntityNames(props.definition.target, term.value),
-                            ) :
-                            undefined,
-                    ]),
+                    filters,
                     sorts: ['name'],
                     pagination: { limit: PAGE_LIMIT },
                 });

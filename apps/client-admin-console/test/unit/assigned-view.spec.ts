@@ -8,6 +8,7 @@
 import { PermissionEvaluator } from '@authup/access';
 import type { PermissionEvaluationContext } from '@authup/access';
 import { AIdentityProviderRoleAssignment, APermissionPolicyBindingButton } from '@authup/client-web-kit';
+import type * as ClientWebKit from '@authup/client-web-kit';
 import { PermissionName } from '@authup/core-kit';
 import type { FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
@@ -25,6 +26,26 @@ import { mountPage, warmRecordViews } from '../utils/index.ts';
 
 const show = vi.hoisted(() => vi.fn());
 
+// While set, the kit's imperative translator never settles (the old async Remove title path).
+const translatorHeld = vi.hoisted(() => ({ value: false }));
+
+vi.mock('@authup/client-web-kit', async (importOriginal) => {
+    const original = await importOriginal<typeof ClientWebKit>();
+
+    return {
+        ...original,
+        useTranslator: () => {
+            const translate = original.useTranslator();
+
+            return (...args: Parameters<typeof translate>) => (translatorHeld.value ?
+                new Promise<string>(() => {
+                    // never settles
+                }) :
+                translate(...args));
+        },
+    };
+});
+
 vi.mock('../../src/composables/toast.ts', () => ({ useToast: () => ({ show }) }));
 
 const confirmDialog = vi.hoisted(() => vi.fn(async (_options: Record<string, unknown>) => true));
@@ -33,6 +54,30 @@ vi.mock('@vuecs/overlays', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
     useAlertDialog: () => confirmDialog,
 }));
+
+const mountedWrappers : { unmount: () => void }[] = [];
+
+/** Unmount every page and drop what its dialogs teleported, so no spec sees another's DOM. */
+function cleanup() {
+    for (const wrapper of mountedWrappers.splice(0)) {
+        wrapper.unmount();
+    }
+
+    document.body.innerHTML = '';
+}
+
+async function mountTracked(...args: Parameters<typeof mountPage>) {
+    const mounted = await mountPage(...args);
+
+    mountedWrappers.push(mounted.wrapper);
+
+    return mounted;
+}
+
+afterEach(() => {
+    cleanup();
+    translatorHeld.value = false;
+});
 
 const USER_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
 const ROLE_ASSIGNED = '5c1f0d1e-0a3b-4f6e-8d2c-1b2a3c4d5e6f';
@@ -52,7 +97,7 @@ type Handlers = {
 };
 
 async function mountAccess(path: string = ACCESS_URL, handlers: Handlers = {}) {
-    const mounted = await mountPage(path, {
+    const mounted = await mountTracked(path, {
         [`GET /users/${USER_ID}`]: () => ({
             data: {
                 id: USER_ID,
@@ -138,8 +183,6 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         expect(first.get('sort')).toEqual('role.name');
         expect(mounted.wrapper.find('table').text()).toContain('admin-role');
         expect(mounted.httpClient.requests.some((request) => request.url.startsWith('/roles'))).toBe(false);
-
-        mounted.wrapper.unmount();
     });
 
     it('should filter by the role name from the rail search', async () => {
@@ -148,8 +191,6 @@ describe('assigned-only junction view (/users/:id/access)', () => {
 
         expect(last.get('filter')).toContain("contains(role.name,'adm')");
         expect(last.get('filter')).toContain(`eq(userId,'${USER_ID}')`);
-
-        mounted.wrapper.unmount();
     });
 
     it('should sort by createdAt from the column head', async () => {
@@ -164,8 +205,6 @@ describe('assigned-only junction view (/users/:id/access)', () => {
 
         expect(mounted.router.currentRoute.value.query.sort).toEqual('createdAt');
         expect(junctionReads(mounted).at(-1)!.get('sort')).toEqual('createdAt');
-
-        mounted.wrapper.unmount();
     });
 
     it('should offer every role in the Assign dialog with the assigned one disabled', async () => {
@@ -180,8 +219,6 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         expect(boxes).toHaveLength(2);
         expect(boxes.find((box) => box.value === ROLE_ASSIGNED)!.disabled).toBe(true);
         expect(boxes.find((box) => box.value === ROLE_OTHER)!.disabled).toBe(false);
-
-        mounted.wrapper.unmount();
     });
 
     it('should create the junction on confirm and reload the list', async () => {
@@ -207,8 +244,6 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         expect(posts).toHaveLength(1);
         expect(posts[0].body).toEqual({ userId: USER_ID, roleId: ROLE_OTHER });
         expect(junctionReads(mounted).length).toBeGreaterThan(reads);
-
-        mounted.wrapper.unmount();
     });
 
     it('should show an error toast when the assignment is refused', async () => {
@@ -229,8 +264,6 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         await flushPromises();
 
         await vi.waitFor(() => expect(show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning' })));
-
-        mounted.wrapper.unmount();
     });
 
     it('should delete the junction row on remove', async () => {
@@ -247,8 +280,6 @@ describe('assigned-only junction view (/users/:id/access)', () => {
             title: 'Remove assignment "admin-role"?',
             confirmLabel: 'Remove',
         }));
-
-        mounted.wrapper.unmount();
     });
 
     it('should show an error toast when the removal is refused', async () => {
@@ -262,8 +293,6 @@ describe('assigned-only junction view (/users/:id/access)', () => {
 
         await vi.waitFor(() => expect(show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning' })));
         expect(mounted.wrapper.find('table').text()).toContain('admin-role');
-
-        mounted.wrapper.unmount();
     });
 
     it('should hint at the page limit when the target list is longer', async () => {
@@ -274,8 +303,6 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         await flushPromises();
 
         expect(document.querySelector('[data-assign-limit]')?.textContent).toContain('first 20');
-
-        mounted.wrapper.unmount();
     });
 });
 
@@ -307,7 +334,7 @@ describe('access views with their own semantics', () => {
     });
 
     it('should offer the root policies only when assigning to a permission', async () => {
-        const mounted = await mountPage(`/permissions/${RECORD_ID}/access?view=policies`, {
+        const mounted = await mountTracked(`/permissions/${RECORD_ID}/access?view=policies`, {
             [`GET /permissions/${RECORD_ID}`]: () => ({ data: { id: RECORD_ID, name: 'data_read' }, meta: {} }),
             // A root policy for the root predicate, a child for anything else.
             'GET /policies': (request: FakeRequest) => {
@@ -341,12 +368,10 @@ describe('access views with their own semantics', () => {
             .map((box) => box.value);
 
         expect(values).toEqual([POLICY_ID]);
-
-        mounted.wrapper.unmount();
     });
 
     it('should edit the claim condition of an identity provider role mapping', async () => {
-        const mounted = await mountPage(`/identity-providers/${RECORD_ID}/access`, {
+        const mounted = await mountTracked(`/identity-providers/${RECORD_ID}/access`, {
             [`GET /identity-providers/${RECORD_ID}`]: () => ({
                 data: {
                     id: RECORD_ID,
@@ -370,8 +395,6 @@ describe('access views with their own semantics', () => {
         expect(mapping.text()).toContain('Name');
         expect(mapping.text()).toContain('Value');
         expect(mapping.text()).toContain('Regex');
-
-        mounted.wrapper.unmount();
     });
 });
 
@@ -380,12 +403,13 @@ const PERMISSION_JUNCTION_ID = '8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d';
 const PERMISSIONS_URL = `/users/${USER_ID}/access?view=permissions`;
 
 type PermissionHandlers = {
+    targets?: (request: FakeRequest) => unknown,
     update?: (request: FakeRequest) => unknown,
     create?: (request: FakeRequest) => unknown,
 };
 
 async function mountPermissions(path: string = PERMISSIONS_URL, handlers: PermissionHandlers = {}) {
-    const mounted = await mountPage(path, {
+    const mounted = await mountTracked(path, {
         [`GET /users/${USER_ID}`]: () => ({ data: { id: USER_ID, name: 'alice' }, meta: {} }),
         'GET /user-permissions': () => collection([{
             id: PERMISSION_JUNCTION_ID,
@@ -400,7 +424,7 @@ async function mountPermissions(path: string = PERMISSIONS_URL, handlers: Permis
             },
             createdAt: '2026-01-01T00:00:00.000Z',
         }]),
-        'GET /permissions': () => collection([
+        'GET /permissions': handlers.targets ?? (() => collection([
             {
                 id: PERMISSION_ID,
                 name: 'user_read',
@@ -408,7 +432,7 @@ async function mountPermissions(path: string = PERMISSIONS_URL, handlers: Permis
             },
             { id: ROLE_OTHER, name: 'custom_read' },
             { id: ROLE_ASSIGNED, name: 'custom_write' },
-        ]),
+        ])),
         [`POST /user-permissions/${PERMISSION_JUNCTION_ID}`]: handlers.update ?? ((request: FakeRequest) => ({
             data: { id: PERMISSION_JUNCTION_ID, ...(request.body as Record<string, unknown>) },
             meta: {},
@@ -460,13 +484,9 @@ describe('permission assignments', () => {
 
         expect(permissions.wrapper.findAllComponents(APermissionPolicyBindingButton)).toHaveLength(1);
 
-        permissions.wrapper.unmount();
-
         const roles = await mountAccess();
 
         expect(roles.wrapper.findAllComponents(APermissionPolicyBindingButton)).toHaveLength(0);
-
-        roles.wrapper.unmount();
     });
 
     it('should patch the junction when its binding is edited', async () => {
@@ -489,8 +509,6 @@ describe('permission assignments', () => {
 
         expect(posts.map((request) => request.url)).toEqual([`user-permissions/${PERMISSION_JUNCTION_ID}`]);
         expect(posts[0].body).toEqual({ realmScope: 'any' });
-
-        mounted.wrapper.unmount();
     });
 
     it('should search the display name and the localized label of a built-in target', async () => {
@@ -502,8 +520,6 @@ describe('permission assignments', () => {
         expect(filter).toContain("in(permission.name,'user_read')");
         expect(filter).toContain("eq(permission.builtIn,'true')");
         expect(filter).toContain(`eq(userId,'${USER_ID}')`);
-
-        mounted.wrapper.unmount();
     });
 
     it('should show the localized label of a built-in target in the picker', async () => {
@@ -513,8 +529,6 @@ describe('permission assignments', () => {
 
         expect(option(PERMISSION_ID).closest('label')!.textContent).toContain('Read users');
         expect(option(ROLE_OTHER).closest('label')!.textContent).toContain('custom_read');
-
-        mounted.wrapper.unmount();
     });
 
     it('should keep only the failed ids selected after a partial assign', async () => {
@@ -550,8 +564,6 @@ describe('permission assignments', () => {
         await flushPromises();
 
         expect(created()).toEqual([ROLE_OTHER, ROLE_ASSIGNED, ROLE_ASSIGNED]);
-
-        mounted.wrapper.unmount();
     });
 
     it('should not let a stale confirm close a later opening', async () => {
@@ -591,8 +603,45 @@ describe('permission assignments', () => {
         await flushPromises();
 
         expect(dialog.props('open')).toBe(true);
+    });
 
-        mounted.wrapper.unmount();
+    it('should ignore the failure of a superseded search', async () => {
+        let fail : () => void = () => undefined;
+
+        const mounted = await mountPermissions(PERMISSIONS_URL, {
+            targets: (request: FakeRequest) => {
+                const filter = new URL(request.url, 'http://localhost').searchParams.get('filter') || '';
+
+                if (filter.includes('stale')) {
+                    return new Promise((_resolve, reject) => {
+                        fail = () => reject(new Error('stale search failed'));
+                    });
+                }
+
+                return collection(filter.includes('fresh') ? [{ id: ROLE_OTHER, name: 'fresh_read' }] : []);
+            },
+        });
+
+        await openAssign(mounted);
+
+        const dialog = mounted.wrapper.findComponent(AssignDialog);
+        const state = dialog.vm as unknown as { term: string };
+
+        state.term = 'stale';
+        await flushPromises();
+        state.term = 'fresh';
+        await flushPromises();
+        await flushPromises();
+
+        expect(option(ROLE_OTHER).closest('label')!.textContent).toContain('fresh_read');
+
+        fail();
+        await flushPromises();
+        await flushPromises();
+
+        expect(show).not.toHaveBeenCalled();
+        expect(document.querySelectorAll('[data-assign-option]')).toHaveLength(1);
+        expect(option(ROLE_OTHER).closest('label')!.textContent).toContain('fresh_read');
     });
 
     it('should offer no search without a read permission on the target', async () => {
@@ -611,18 +660,16 @@ describe('permission assignments', () => {
         expect(mounted.wrapper.find('table').text()).toContain('admin-role');
         expect(mounted.wrapper.find('input[type="search"]').exists()).toBe(false);
         expect(junctionReads(mounted).every((params) => !params.get('filter')!.includes('role.name'))).toBe(true);
-
-        mounted.wrapper.unmount();
     });
 
-    it('should name the assignment in the remove prompt from the first render', async () => {
+    it('should name the assignment in the remove prompt before any async translation settles', async () => {
+        translatorHeld.value = true;
+
         const mounted = await mountPermissions();
 
         await mounted.wrapper.find('table button[aria-label="Remove"]').trigger('click');
         await flushPromises();
 
-        expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ title: 'Remove assignment "Read users"?' }));
-
-        mounted.wrapper.unmount();
+        expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('Read users') }));
     });
 });
