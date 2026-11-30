@@ -33,6 +33,7 @@ import FilterLayout from '../../../components/filter/FilterLayout.vue';
 import FilterRail from '../../../components/filter/FilterRail.vue';
 import FilterSearch from '../../../components/filter/FilterSearch.vue';
 import {
+    FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
     buildFilterSearchCondition,
     compactConditions,
@@ -86,7 +87,8 @@ export default defineComponent({
                     type: EntityType.REALM,
                     text: values.q,
                     field: values.in,
-                    names: values.in ? [] : searchEntityNames(EntityType.REALM, values.q),
+                    fields: FILTER_NAME_SEARCH_FIELDS,
+                    names: searchEntityNames,
                 }),
                 buildFilterBooleanCondition('builtIn', values.builtIn),
             ]);

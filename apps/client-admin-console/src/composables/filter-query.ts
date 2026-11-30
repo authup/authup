@@ -6,18 +6,18 @@
  */
 
 import type { ObjectLiteral } from '@authup/kit';
-import type { ComputedRef, WatchSource, WritableComputedRef } from 'vue';
+import type { ComputedRef, WatchSource } from 'vue';
 import { computed, watch } from 'vue';
 import type { ReloadableCollection } from './path-scope.ts';
 import { reloadCollection } from './path-scope.ts';
-import type { LocationQuery, LocationQueryRaw, Router } from 'vue-router';
+import type { RouteQueryPatch } from './route-query.ts';
+import { writeRouteQuery } from './route-query.ts';
+import type { LocationQuery } from 'vue-router';
 import { useRoute, useRouter } from 'vue-router';
 
 export type FilterQuery<K extends string> = {
     /** The current value of every key, `''` when the route carries none. */
     values: ComputedRef<Record<K, string>>,
-    /** A two-way binding onto one key, for `v-model`. */
-    model: (key: K) => WritableComputedRef<string>,
     /** Write several keys in one navigation; `''` removes a key. */
     set: (patch: Partial<Record<K, string>>) => void,
     /** Remove every key, plus the `extra` keys the page owns elsewhere. */
@@ -49,13 +49,6 @@ export function watchFilterReload<T extends ObjectLiteral>(
     }, { flush: 'post' });
 }
 
-/**
- * The writes waiting for the next navigation, one batch per router: the
- * filters and the table sort are separate instances writing the same query,
- * and a batch per instance would let one navigation drop the other's key.
- */
-const pendingWrites = new WeakMap<Router, Record<string, string | undefined>>();
-
 export function readFilterQueryValue(value: LocationQuery[string] | undefined) : string {
     return typeof value === 'string' ? value : '';
 }
@@ -64,9 +57,8 @@ export function readFilterQueryValue(value: LocationQuery[string] | undefined) :
  * A collection page's filters, kept in the route query so a filtered view
  * survives a reload and can be shared as a link.
  *
- * Writes made in the same tick are merged into ONE navigation: two
- * `router.replace` calls would each spread the query they read, and the
- * second would drop the first one's key. `extra` names keys another
+ * Writes go through {@link writeRouteQuery}, so they cannot drop each
+ * other's keys. `extra` names keys another
  * composable writes (the folder scope's `path`): reset clears them too and
  * they count towards `active`, but this composable never reads them.
  */
@@ -77,36 +69,7 @@ export function useFilterQuery<K extends string>(
     const route = useRoute();
     const router = useRouter();
 
-    const flush = () => {
-        const patch = pendingWrites.get(router) ?? {};
-
-        pendingWrites.delete(router);
-
-        const query : LocationQueryRaw = { ...route.query };
-        const entries = Object.entries(patch);
-
-        for (const [key, value] of entries) {
-            if (value) {
-                query[key] = value;
-            } else {
-                delete query[key];
-            }
-        }
-
-        router.replace({ query });
-    };
-
-    const write = (patch: Record<string, string | undefined>) => {
-        let pending = pendingWrites.get(router);
-
-        if (!pending) {
-            pending = {};
-            pendingWrites.set(router, pending);
-            queueMicrotask(flush);
-        }
-
-        Object.assign(pending, patch);
-    };
+    const write = (patch: RouteQueryPatch) => writeRouteQuery(router, patch);
 
     const values = computed(() => {
         const output = {} as Record<K, string>;
@@ -119,11 +82,6 @@ export function useFilterQuery<K extends string>(
     });
 
     const set = (patch: Partial<Record<K, string>>) => write(patch);
-
-    const model = (key: K) => computed<string>({
-        get: () => values.value[key],
-        set: (value) => write({ [key]: value ?? '' }),
-    });
 
     const reset = () => {
         const patch : Record<string, string | undefined> = {};
@@ -144,7 +102,6 @@ export function useFilterQuery<K extends string>(
 
     return {
         values,
-        model,
         set,
         reset,
         active,

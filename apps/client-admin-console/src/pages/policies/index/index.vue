@@ -39,6 +39,7 @@ import FilterSearch from '../../../components/filter/FilterSearch.vue';
 import FilterSelect from '../../../components/filter/FilterSelect.vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import {
+    FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
     buildFilterSearchCondition,
     buildFilterValueCondition,
@@ -101,7 +102,8 @@ export default defineComponent({
                         type: EntityType.POLICY,
                         text: values.q,
                         field: values.in,
-                        names: values.in ? [] : searchEntityNames(EntityType.POLICY, values.q),
+                        fields: FILTER_NAME_SEARCH_FIELDS,
+                        names: searchEntityNames,
                     }),
                     buildFilterValueCondition('type', values.type),
                     buildFilterBooleanCondition('builtIn', values.builtIn),

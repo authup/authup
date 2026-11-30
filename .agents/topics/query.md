@@ -146,7 +146,8 @@ and decoding, adapters only execute.
   (each AND group needs a conjunct leading a declared index). The definition
   tables (user, client, role, permission, policy, scope, realm, identity
   provider, key, path, trust anchor) set `sorts: { indexed: false }` so the
-  admin tables can sort by several columns, which is cheap at their size.
+  admin tables can sort by several columns. Past the first key the database
+  sorts the filtered rows itself; accepted for an admin list with a page limit.
   Every other schema keeps `sorts: { indexed: true }` (the key sequence must
   be a leftmost prefix of one index): events and sessions grow unbounded.
   `assertSchemaMatchesEntity` fails the boot when a declared sequence is not

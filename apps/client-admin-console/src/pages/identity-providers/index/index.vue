@@ -37,6 +37,7 @@ import FilterSearch from '../../../components/filter/FilterSearch.vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 import {
+    FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
     buildFilterSearchCondition,
     buildFilterValueCondition,
@@ -97,7 +98,8 @@ export default defineComponent({
                         type: EntityType.IDENTITY_PROVIDER,
                         text: values.q,
                         field: values.in,
-                        names: values.in ? [] : searchEntityNames(EntityType.IDENTITY_PROVIDER, values.q),
+                        fields: FILTER_NAME_SEARCH_FIELDS,
+                        names: searchEntityNames,
                     }),
                     buildFilterValueCondition('protocol', values.protocol),
                     buildFilterBooleanCondition('enabled', values.enabled),

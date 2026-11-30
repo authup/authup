@@ -37,6 +37,7 @@ import FilterRail from '../../../components/filter/FilterRail.vue';
 import FilterSearch from '../../../components/filter/FilterSearch.vue';
 import FilterSelect from '../../../components/filter/FilterSelect.vue';
 import {
+    FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
     buildFilterSearchCondition,
     composeFilters,
@@ -121,7 +122,8 @@ export default defineComponent({
                         type: EntityType.PERMISSION,
                         text: values.q,
                         field: values.in,
-                        names: values.in ? [] : searchEntityNames(EntityType.PERMISSION, values.q),
+                        fields: FILTER_NAME_SEARCH_FIELDS,
+                        names: searchEntityNames,
                     }),
                     buildFilterBooleanCondition('builtIn', values.builtIn),
                     buildOwnerCondition(values.owner),

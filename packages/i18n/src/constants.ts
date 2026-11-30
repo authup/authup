@@ -429,7 +429,6 @@ export enum TranslatorTranslationAppKey {
     FILTER_REALM_CURRENT = 'filterRealmCurrent',
     FILTER_TOP_LEVEL = 'filterTopLevel',
     FILTER_EXPIRING_SOON = 'filterExpiringSoon',
-    FILTER_REQUEST_PATH = 'filterRequestPath',
 
     BACK_TO_APP = 'backToApp',
 }

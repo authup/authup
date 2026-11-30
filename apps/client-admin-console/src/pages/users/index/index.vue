@@ -42,6 +42,7 @@ import FilterLayout from '../../../components/filter/FilterLayout.vue';
 import FilterRail from '../../../components/filter/FilterRail.vue';
 import FilterSearch from '../../../components/filter/FilterSearch.vue';
 import {
+    FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
     buildFilterDateConditions,
     buildFilterSearchCondition,
@@ -125,7 +126,8 @@ export default defineComponent({
                         type: EntityType.USER,
                         text: values.q,
                         field: values.in,
-                        names: values.in ? [] : searchEntityNames(EntityType.USER, values.q),
+                        fields: FILTER_NAME_SEARCH_FIELDS,
+                        names: searchEntityNames,
                     }),
                     buildFilterBooleanCondition('active', values.active),
                     ...buildFilterDateConditions('createdAt', values.from, values.to),

@@ -162,7 +162,6 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.FILTER_REALM_CURRENT]: 'Este dominio',
     [TranslatorTranslationAppKey.FILTER_TOP_LEVEL]: 'Solo nivel superior',
     [TranslatorTranslationAppKey.FILTER_EXPIRING_SOON]: 'Caduca en 24 horas',
-    [TranslatorTranslationAppKey.FILTER_REQUEST_PATH]: 'Ruta de la solicitud',
 
     [TranslatorTranslationAppKey.BACK_TO_APP]: 'Volver a {{host}}',
 };

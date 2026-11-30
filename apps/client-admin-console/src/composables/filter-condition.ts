@@ -18,23 +18,31 @@ import {
 } from '@rapiq/core';
 import { fromDateInput } from '@vuecs/forms';
 
+/** The "Search in" fields of every entity whose default search covers both. */
+export const FILTER_NAME_SEARCH_FIELDS = ['name', 'displayName'] as const;
+
 /**
  * The condition a rail search contributes. No field means the collection's
- * default search (name, the entity's extra fields and matching catalog
- * labels, `names`); a field means a substring match on that field alone.
+ * default search (name, the entity's extra fields and the built-in names
+ * whose catalog label `names` matches); a field means a substring match on
+ * that field alone. A field the page does not offer, from a hand-edited or
+ * stale link, reads as no field: sent, the server would refuse the request.
  */
 export function buildFilterSearchCondition(input: {
     type: string,
     text: string,
     field: string,
-    names?: string[],
+    fields: readonly string[],
+    names?: (type: string, text: string) => string[],
 }) : ICondition | undefined {
     if (!input.text) {
         return undefined;
     }
 
-    if (!input.field) {
-        return buildEntitySearchCondition(input.type, input.text, input.names ?? []);
+    if (!input.fields.includes(input.field)) {
+        const names = input.names ? input.names(input.type, input.text) : [];
+
+        return buildEntitySearchCondition(input.type, input.text, names);
     }
 
     return contains(input.field, input.text);

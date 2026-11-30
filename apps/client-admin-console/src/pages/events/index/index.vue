@@ -57,6 +57,9 @@ import { useClientFilterOptions } from '../../../composables/filter-options.ts';
 import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
 import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
 
+/** The event fields a search may target alone: each leads an index. */
+const EVENT_SEARCH_FIELDS = ['actorName', 'requestIpAddress'];
+
 /** The event schema's sort allow-list, among the columns shown. */
 const EVENT_SORT_KEYS = ['createdAt'];
 
@@ -110,7 +113,8 @@ export default defineComponent({
                     type: EntityType.EVENT,
                     text: values.q,
                     field: values.in,
-                    names: values.in ? [] : searchEntityNames(EntityType.EVENT, values.q),
+                    fields: EVENT_SEARCH_FIELDS,
+                    names: searchEntityNames,
                 }),
                 ...buildFilterDateConditions('createdAt', values.from, values.to),
                 buildFilterValueCondition('scope', values.scope),
@@ -152,11 +156,9 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.REF },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.ACTOR },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.IP_ADDRESS },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.USER_AGENT },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.SCOPE },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_REQUEST_PATH },
             {
                 namespace: TranslatorTranslationNamespace.ENTITY, 
                 key: TranslatorTranslationEntityKey.EVENT, 
@@ -199,8 +201,6 @@ export default defineComponent({
         const searchFields = computed<FormOption[]>(() => [
             { value: 'actorName', label: translations.actor },
             { value: 'requestIpAddress', label: translations.ipAddress },
-            { value: 'requestUserAgent', label: translations.userAgent },
-            { value: 'requestPath', label: translations.filterRequestPath },
         ]);
 
         const scopeOptions : FormOption[] = Object.values(EventScope)
@@ -304,8 +304,8 @@ export default defineComponent({
             </template>
             <template #body="props">
                 <VCTable
-                    :data="props.data"
                     v-model:sort="sortState"
+                    :data="props.data"
                     must-sort
                     :columns="columns"
                     :busy="props.busy"

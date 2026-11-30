@@ -162,7 +162,6 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.FILTER_REALM_CURRENT]: 'This realm',
     [TranslatorTranslationAppKey.FILTER_TOP_LEVEL]: 'Top level only',
     [TranslatorTranslationAppKey.FILTER_EXPIRING_SOON]: 'Expires within 24 hours',
-    [TranslatorTranslationAppKey.FILTER_REQUEST_PATH]: 'Request path',
 
     [TranslatorTranslationAppKey.BACK_TO_APP]: 'Back to {{host}}',
 };

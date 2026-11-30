@@ -9,6 +9,7 @@ import type { FormOption } from '@vuecs/forms';
 import { VCFormInput } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import {
+    computed,
     defineComponent,
     onBeforeUnmount,
     ref,
@@ -56,11 +57,21 @@ export default defineComponent({
 
         const text = ref(props.modelValue);
 
-        // A reset or a back navigation changes the route under the input.
+        // A reset or a back navigation changes the route under the input. The
+        // route holds the trimmed term, so the comparison trims too: an echo
+        // of "john" must not eat the space just typed after it.
         watch(() => props.modelValue, (value) => {
-            if (value !== text.value) {
+            if (value !== text.value.trim()) {
                 text.value = value;
             }
+        });
+
+        // A field the page does not offer (a stale link) reads as the
+        // default, which is also what the query falls back to.
+        const selectedField = computed(() => {
+            const offered = props.fields.some((option) => option.value === props.field);
+
+            return offered ? props.field : '';
         });
 
         let timer : ReturnType<typeof setTimeout> | undefined;
@@ -73,6 +84,7 @@ export default defineComponent({
         onBeforeUnmount(() => clearTimeout(timer));
 
         return {
+            selectedField,
             text,
             translations,
             update,
@@ -91,7 +103,7 @@ export default defineComponent({
         />
         <FilterSelect
             v-if="fields.length > 0"
-            :model-value="field"
+            :model-value="selectedField"
             :options="fields"
             :label="translations.filterSearchIn"
             :any-label="defaultFieldLabel ?? translations.filterAllFields"
