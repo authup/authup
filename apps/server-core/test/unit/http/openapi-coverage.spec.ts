@@ -42,8 +42,10 @@ const MARKERS_WITHOUT_DESCRIBE = [
  * Registered schemas that legitimately serve no collection read. Empty is the
  * strongest state it can be in: every registered schema is reachable from the
  * document.
+ * `eventReference` is only the target of the `references` relation on events:
+ * no route lists it on its own.
  */
-const COLLECTION_COVERAGE_EXCLUSIONS : string[] = [];
+const COLLECTION_COVERAGE_EXCLUSIONS : string[] = ['eventReference'];
 
 /**
  * Routes the server answers but the document deliberately omits (`@DHidden`),

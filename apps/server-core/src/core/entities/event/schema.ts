@@ -73,7 +73,7 @@ export const eventSchema = defineSchema<Event>({
         indexed: true,
         validate: createTimestampFiltersGate(),
     },
-    relations: { allowed: [] },
+    relations: { allowed: ['references'] },
     sorts: { allowed: ['createdAt', 'id'], indexed: true },
     groups: {
         allowed: ['scope', 'name', 'refType'],
@@ -81,4 +81,5 @@ export const eventSchema = defineSchema<Event>({
     },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },
+    schemaMapping: { references: EntityType.EVENT_REFERENCE },
 });

@@ -1,0 +1,108 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import { Client as HTTPClient } from '@authup/core-http-kit';
+import { EntityType, EventName } from '@authup/core-kit';
+import {
+    afterAll,
+    beforeAll,
+    describe,
+    expect,
+    it,
+} from 'vitest';
+import { createTestApplication } from '../../../../app/index.ts';
+import { createFakeRealm, createFakeUser } from '../../../../utils/index.ts';
+
+describe('event (references)', () => {
+    const suite = createTestApplication();
+
+    let userId: string;
+    let roleId: string;
+    let userRoleId: string;
+
+    beforeAll(async () => {
+        await suite.setup();
+
+        const { data: user } = await suite.client.user.create(createFakeUser());
+        const { data: role } = await suite.client.role.create({ name: 'event-references-role' });
+        const { data: userRole } = await suite.client.userRole.create({ userId: user.id, roleId: role.id });
+
+        userId = user.id;
+        roleId = role.id;
+        userRoleId = userRole.id;
+    });
+
+    afterAll(async () => {
+        await suite.teardown();
+    });
+
+    function listBy(client: HTTPClient, refType: string, refId: string) {
+        return client.event.getMany({
+            filters: {
+                'references.refType': refType,
+                'references.refId': refId,
+            },
+        });
+    }
+
+    it('lists a role assignment under the user and the role', async () => {
+        for (const [refType, refId] of [[EntityType.USER, userId], [EntityType.ROLE, roleId]]) {
+            const { data } = await listBy(suite.client, refType, refId);
+
+            expect(data.some((event) => event.refType === EntityType.USER_ROLE &&
+                event.refId === userRoleId &&
+                event.name === EventName.CREATED)).toBe(true);
+        }
+    });
+
+    it('lists a removal too', async () => {
+        const { data: user } = await suite.client.user.create(createFakeUser());
+        const { data: userRole } = await suite.client.userRole.create({ userId: user.id, roleId });
+
+        await suite.client.userRole.delete(userRole.id);
+
+        const { data } = await listBy(suite.client, EntityType.USER, user.id);
+
+        expect(data.some((event) => event.refType === EntityType.USER_ROLE &&
+            event.refId === userRole.id &&
+            event.name === EventName.DELETED)).toBe(true);
+    });
+
+    it('needs both keys to match one reference', async () => {
+        const { data } = await listBy(suite.client, EntityType.ROLE, userId);
+
+        expect(data.filter((event) => event.refType === EntityType.USER_ROLE)).toHaveLength(0);
+    });
+
+    it('does not widen the read scope', async () => {
+        const { data: realmB } = await suite.client.realm.create(createFakeRealm());
+        const password = 'event-references-realm-admin-pw';
+        const { data: adminUser } = await suite.client.user.create(
+            createFakeUser({ realmId: realmB.id, password }),
+        );
+        const { data: adminRole } = await suite.client.role.getOne('realm_admin');
+
+        await suite.client.userRole.create({ userId: adminUser.id, roleId: adminRole.id });
+
+        const token = await suite.client.token.createWithPassword({
+            username: adminUser.name,
+            password,
+            realm_id: realmB.id,
+        });
+        const realmAdmin = new HTTPClient({ baseURL: suite.baseURL });
+
+        realmAdmin.setAuthorizationHeader({ type: 'Bearer', token: token.access_token });
+
+        const control = await listBy(suite.client, EntityType.USER, userId);
+
+        expect(control.data.length).toBeGreaterThan(0);
+
+        const { data } = await listBy(realmAdmin, EntityType.USER, userId);
+
+        expect(data).toHaveLength(0);
+    });
+});
