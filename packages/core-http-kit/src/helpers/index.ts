@@ -6,6 +6,7 @@
  */
 
 export * from './error-code.ts';
+export * from './error-transform.ts';
 export * from './header.ts';
 export * from './path.ts';
 export * from './query.ts';
