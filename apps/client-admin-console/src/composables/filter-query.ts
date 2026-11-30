@@ -10,7 +10,7 @@ import type { ComputedRef, WatchSource, WritableComputedRef } from 'vue';
 import { computed, watch } from 'vue';
 import type { ReloadableCollection } from './path-scope.ts';
 import { reloadCollection } from './path-scope.ts';
-import type { LocationQuery, LocationQueryRaw } from 'vue-router';
+import type { LocationQuery, LocationQueryRaw, Router } from 'vue-router';
 import { useRoute, useRouter } from 'vue-router';
 
 export type FilterQuery<K extends string> = {
@@ -49,6 +49,13 @@ export function watchFilterReload<T extends ObjectLiteral>(
     }, { flush: 'post' });
 }
 
+/**
+ * The writes waiting for the next navigation, one batch per router: the
+ * filters and the table sort are separate instances writing the same query,
+ * and a batch per instance would let one navigation drop the other's key.
+ */
+const pendingWrites = new WeakMap<Router, Record<string, string | undefined>>();
+
 export function readFilterQueryValue(value: LocationQuery[string] | undefined) : string {
     return typeof value === 'string' ? value : '';
 }
@@ -70,12 +77,10 @@ export function useFilterQuery<K extends string>(
     const route = useRoute();
     const router = useRouter();
 
-    let pending : Record<string, string | undefined> | null = null;
-
     const flush = () => {
-        const patch = pending ?? {};
+        const patch = pendingWrites.get(router) ?? {};
 
-        pending = null;
+        pendingWrites.delete(router);
 
         const query : LocationQueryRaw = { ...route.query };
         const entries = Object.entries(patch);
@@ -92,8 +97,11 @@ export function useFilterQuery<K extends string>(
     };
 
     const write = (patch: Record<string, string | undefined>) => {
+        let pending = pendingWrites.get(router);
+
         if (!pending) {
             pending = {};
+            pendingWrites.set(router, pending);
             queueMicrotask(flush);
         }
 
