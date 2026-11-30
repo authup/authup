@@ -9,12 +9,12 @@ either requires operator action or deliberately changes behavior.
 
 ### Events are findable per entity from the upgrade on
 
-An entity write, an MFA authenticator event and an identity provider account link or unlink now
-record every entity they concern (the written row and each row it points at, such as the user and
-the role of a user-role assignment), and `GET /events` filters on them with
-`filter[references.refType]` and `filter[references.refId]`. Sign-in and token events carry no references: they stay attributed through their actor and client.
-Events written before the upgrade carry no references either: they stay on the events page but do
-not appear in a per-entity activity view.
+Every event is findable under the entity it names, and an entity write also records each row it
+points at (such as the user and the role of a user-role assignment). `GET /events` filters on them
+with `filter[references.refType]` and `filter[references.refId]`. Sign-in and token events
+reference only their session or client; the user stays on the actor column. Events written before
+the upgrade carry no references: they stay on the events page but do not appear in a per-entity
+activity view.
 
 **Action required:** none.
 

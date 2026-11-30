@@ -40,8 +40,10 @@ export const EVENT_REFERENCE_KEYS : Partial<Record<`${EntityType}`, Record<strin
 };
 
 /**
- * Foreign keys no entity type references, on any entity: a realm's or a
- * folder's activity would be every event inside it.
+ * Foreign keys no entity type references, on any entity: a folder's activity
+ * would be every event inside it. Realm keys are not listed because the
+ * completeness spec skips realm targets; a realm's activity would likewise be
+ * every event in it.
  */
 export const EVENT_REFERENCE_EXCLUDED_KEYS = new Set<string>([
     'pathId',
