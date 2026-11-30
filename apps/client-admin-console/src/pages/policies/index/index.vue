@@ -115,7 +115,7 @@ export default defineComponent({
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Policy>>, busy: boolean } | null>(null);
 
-        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
+        watchFilterReload(query, () => collection.value);
 
         const topLevelOnly = computed<boolean>({
             get: () => filter.values.value.top === 'true',

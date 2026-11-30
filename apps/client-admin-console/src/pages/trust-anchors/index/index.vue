@@ -61,7 +61,7 @@ export default defineComponent({
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<TrustAnchor>>, busy: boolean } | null>(null);
 
-        watchFilterReload(sort.fingerprint, () => collection.value);
+        watchFilterReload(query, () => collection.value);
 
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.trustAnchor.getStats(input);

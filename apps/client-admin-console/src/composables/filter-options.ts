@@ -12,14 +12,17 @@ import type { FormOption } from '@vuecs/forms';
 import type { MaybeRefOrGetter, Ref } from 'vue';
 import { ref, toValue, watch } from 'vue';
 
-/** The client schema's `pagination.maxLimit`: one request, no paging. */
+/** The client schema's `pagination.maxLimit`: the size of one page. */
 export const FILTER_CLIENT_OPTIONS_LIMIT = 50;
+
+/** How many pages the options walk, the folder tree's ceiling: 500 clients. */
+export const FILTER_CLIENT_OPTIONS_PAGE_LIMIT = 10;
 
 /**
  * The clients a "client" filter offers: the realm's own and the global
- * ones, by name, one page of them. `enabled` gates the request on
- * `CLIENT_READ`, without which the list stays empty and the page hides the
- * field.
+ * ones, by name, walked page by page so a client past the first page can be
+ * picked. `enabled` gates the request on `CLIENT_READ`, without which the
+ * list stays empty and the page hides the field.
  */
 export function useClientFilterOptions(context: {
     realmId: MaybeRefOrGetter<string | null | undefined>,
@@ -40,17 +43,29 @@ export function useClientFilterOptions(context: {
         }
 
         try {
-            const response = await httpClient.client.getMany(defineQuery<Client>({
-                filters: { realmId: [toValue(context.realmId) ?? null, null] },
-                sorts: { name: 'ASC' },
-                pagination: { limit: FILTER_CLIENT_OPTIONS_LIMIT },
-            }));
+            const clients : Client[] = [];
 
-            if (current !== generation) {
-                return;
+            for (let page = 0; page < FILTER_CLIENT_OPTIONS_PAGE_LIMIT; page += 1) {
+                const response = await httpClient.client.getMany(defineQuery<Client>({
+                    filters: { realmId: [toValue(context.realmId) ?? null, null] },
+                    sorts: { name: 'ASC' },
+                    pagination: { limit: FILTER_CLIENT_OPTIONS_LIMIT, offset: page * FILTER_CLIENT_OPTIONS_LIMIT },
+                }));
+
+                if (current !== generation) {
+                    return;
+                }
+
+                clients.push(...response.data);
+
+                const total = response.meta?.total ?? clients.length;
+
+                if (response.data.length === 0 || clients.length >= total) {
+                    break;
+                }
             }
 
-            options.value = response.data.map((client) => ({
+            options.value = clients.map((client) => ({
                 value: client.id,
                 label: client.displayName || client.name,
             }));

@@ -13,8 +13,11 @@ export type RouteQueryPatch = Record<string, string | null | undefined>;
 /** The writes waiting for the next navigation, one batch per router. */
 const pendingPatches = new WeakMap<Router, RouteQueryPatch>();
 
-/** The query of the navigation this module requested and is still waiting on. */
-const requestedQueries = new WeakMap<Router, LocationQueryRaw>();
+/**
+ * The query of the navigation this module requested and is still waiting
+ * on, with the path it was requested for.
+ */
+const requestedQueries = new WeakMap<Router, { path: string, query: LocationQueryRaw }>();
 
 function flush(router: Router) {
     const patch = pendingPatches.get(router) ?? {};
@@ -23,8 +26,12 @@ function flush(router: Router) {
 
     // Build on the query still on its way, not on the current route: the
     // route only changes once a navigation passed its guards, and a write
-    // made in between would otherwise drop the earlier write's keys.
-    const query : LocationQueryRaw = { ...(requestedQueries.get(router) ?? router.currentRoute.value.query) };
+    // made in between would otherwise drop the earlier write's keys. Only
+    // for the same path: a pending write for a page the visitor has left
+    // since must not leak its keys into the page they are on.
+    const current = router.currentRoute.value;
+    const requested = requestedQueries.get(router);
+    const query : LocationQueryRaw = { ...(requested && requested.path === current.path ? requested.query : current.query) };
 
     for (const [key, value] of Object.entries(patch)) {
         if (value) {
@@ -34,10 +41,12 @@ function flush(router: Router) {
         }
     }
 
-    requestedQueries.set(router, query);
+    const entry = { path: current.path, query };
+
+    requestedQueries.set(router, entry);
 
     router.replace({ query }).finally(() => {
-        if (requestedQueries.get(router) === query) {
+        if (requestedQueries.get(router) === entry) {
             requestedQueries.delete(router);
         }
     });

@@ -98,7 +98,7 @@ export default defineComponent({
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Scope>>, busy: boolean } | null>(null);
 
-        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
+        watchFilterReload(query, () => collection.value);
 
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.scope.getStats(input);

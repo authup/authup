@@ -65,6 +65,35 @@ describe('src/composables/route-query.ts', () => {
         expect(router.currentRoute.value.query).toEqual({ sort: 'name', path: 'sales' });
     });
 
+    it('should not carry a pending write into another page', async () => {
+        const gate = Promise.withResolvers<void>();
+        let hold = false;
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [
+                { path: '/a', component: { template: '<div />' } },
+                { path: '/b', component: { template: '<div />' } },
+            ],
+        });
+
+        router.beforeEach(() => (hold ? gate.promise : undefined));
+        await router.push('/a');
+
+        hold = true;
+        writeRouteQuery(router, { sort: 'name' });
+        await flushMicrotasks();
+
+        hold = false;
+        await router.push('/b');
+        writeRouteQuery(router, { q: 'john' });
+        await flushMicrotasks();
+        gate.resolve();
+        await flushMicrotasks();
+
+        expect(router.currentRoute.value.path).toEqual('/b');
+        expect(router.currentRoute.value.query).toEqual({ q: 'john' });
+    });
+
     it('should remove a key written empty', async () => {
         const router = await createTestRouter();
 

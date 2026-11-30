@@ -35,8 +35,6 @@ export type TableSort = {
     state: WritableComputedRef<TableSortState>,
     /** The same order as rapiq sorts, for the page's query. */
     sorts: ComputedRef<Record<string, 'ASC' | 'DESC'>>,
-    /** One string per order, to watch for a reload. */
-    fingerprint: ComputedRef<string>,
 };
 
 /** `-createdAt,name` as sort descriptors, keeping allowed keys only, once each. */
@@ -101,7 +99,6 @@ export function useTableSort(options: TableSortOptions) : TableSort {
     return {
         state,
         sorts,
-        fingerprint: computed(() => serializeTableSort(state.value)),
     };
 }
 

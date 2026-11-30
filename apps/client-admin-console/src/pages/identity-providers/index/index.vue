@@ -109,7 +109,7 @@ export default defineComponent({
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<IdentityProvider>>, busy: boolean } | null>(null);
 
-        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
+        watchFilterReload(query, () => collection.value);
 
         const protocolOptions : FormOption[] = Object.values(IdentityProviderProtocol)
             .map((value) => ({ value, label: value }));

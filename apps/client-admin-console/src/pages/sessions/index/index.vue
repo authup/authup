@@ -127,7 +127,7 @@ export default defineComponent({
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Session>>, busy: boolean } | null>(null);
 
-        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
+        watchFilterReload(query, () => collection.value);
 
         const dateRange = computed<DateRangeValue>({
             get: () => ({

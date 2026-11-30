@@ -57,10 +57,24 @@ export default defineComponent({
 
         const text = ref(props.modelValue);
 
-        // A reset or a back navigation changes the route under the input. The
-        // route holds the trimmed term, so the comparison trims too: an echo
-        // of "john" must not eat the space just typed after it.
+        // The terms this input emitted whose route echo has not arrived yet.
+        // Every query navigation runs the async route guard, so the echo of
+        // "alice" can land while the visitor already typed "alice b": an echo
+        // of its own term must never overwrite the draft. Any other value
+        // (a reset, a back navigation, a link) is the route's, and wins.
+        const emitted : string[] = [];
+
         watch(() => props.modelValue, (value) => {
+            const index = emitted.indexOf(value);
+
+            if (index !== -1) {
+                emitted.splice(0, index + 1);
+
+                return;
+            }
+
+            emitted.length = 0;
+
             if (value !== text.value.trim()) {
                 text.value = value;
             }
@@ -78,7 +92,16 @@ export default defineComponent({
         const update = (value: string | null) => {
             text.value = value ?? '';
             clearTimeout(timer);
-            timer = setTimeout(() => emit('update:modelValue', text.value.trim()), FILTER_SEARCH_DEBOUNCE);
+            timer = setTimeout(() => {
+                const term = text.value.trim();
+
+                if (term === props.modelValue) {
+                    return;
+                }
+
+                emitted.push(term);
+                emit('update:modelValue', term);
+            }, FILTER_SEARCH_DEBOUNCE);
         };
 
         onBeforeUnmount(() => clearTimeout(timer));

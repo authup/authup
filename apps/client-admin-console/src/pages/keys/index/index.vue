@@ -118,7 +118,7 @@ export default defineComponent({
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Key>>, busy: boolean } | null>(null);
 
-        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
+        watchFilterReload(query, () => collection.value);
 
         const statusOptions : FormOption[] = Object.values(KeyStatus)
             .map((value) => ({ value, label: value }));

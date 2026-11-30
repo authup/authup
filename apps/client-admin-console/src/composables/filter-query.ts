@@ -24,8 +24,6 @@ export type FilterQuery<K extends string> = {
     reset: () => void,
     /** True when any key, `extra` included, is set. */
     active: ComputedRef<boolean>,
-    /** One string per filter state, to watch for a reload. */
-    fingerprint: ComputedRef<string>
 };
 
 /**
@@ -96,15 +94,10 @@ export function useFilterQuery<K extends string>(
     const active = computed(() => [...keys, ...extra]
         .some((key) => readFilterQueryValue(route.query[key]) !== ''));
 
-    const fingerprint = computed(() => keys
-        .map((key) => `${key}=${values.value[key]}`)
-        .join('&'));
-
     return {
         values,
         set,
         reset,
         active,
-        fingerprint,
     };
 }

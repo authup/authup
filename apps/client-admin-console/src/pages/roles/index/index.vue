@@ -114,7 +114,7 @@ export default defineComponent({
 
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Role>>, busy: boolean } | null>(null);
 
-        watchFilterReload(() => [filter.fingerprint.value, sort.fingerprint.value], () => collection.value);
+        watchFilterReload(query, () => collection.value);
 
         const hasClientReadPermission = usePermissionCheck({ name: PermissionName.CLIENT_READ });
         const clientOptions = useClientFilterOptions({

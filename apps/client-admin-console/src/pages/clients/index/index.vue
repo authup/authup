@@ -159,7 +159,7 @@ export default defineComponent({
         const collection = ref<{ load: ListLoadFn<EntityListQueryInput<Client>>, busy: boolean } | null>(null);
 
         watchFilterReload(
-            () => [pathScope.filters.value, filter.fingerprint.value, sort.fingerprint.value],
+            query,
             () => collection.value,
             () => pathScope.pending.value,
         );
