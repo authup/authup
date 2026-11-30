@@ -43,6 +43,18 @@ function readForm(request: TransportRequest) : URLSearchParams {
     return new URLSearchParams(typeof body === 'string' ? body : '');
 }
 
+function signToken(subject: string) : string {
+    const payload = btoa(JSON.stringify({ sub: subject })).replace(/=+$/, '');
+
+    return `e30.${payload}.signature`;
+}
+
+function readTokenSubject(token: string) : string | undefined {
+    const [, payload] = token.split('.');
+
+    return payload ? JSON.parse(atob(payload)).sub : undefined;
+}
+
 /**
  * One authorization server shared by every tab: it rotates refresh tokens
  * and refuses a consumed one, the way strict replay detection does.
@@ -83,7 +95,7 @@ function createServer() {
                 return respond(200, {
                     active: true,
                     exp: 9999999999,
-                    sub: 'user-1',
+                    sub: readTokenSubject(body.get('token') || '') || 'user-1',
                     sub_kind: 'user',
                     name: 'admin',
                     realm_id: 'realm-1',
@@ -357,6 +369,34 @@ describe('core/store (refresh across tabs)', () => {
 
         expect(a.store.refreshToken).toBeNull();
         expect(server.revoked).toContain('rt-2');
+    });
+
+    it('switches to the user another tab signed in as when it adopts that grant', async () => {
+        const server = createServer();
+        const jar = createJar(EXPIRED_SEED);
+
+        setLocks(createLocks(jar).locks);
+
+        const a = buildTab(server, jar, { hook: true });
+
+        await a.store.resolve();
+
+        expect(a.store.user?.id).toEqual('user-1');
+
+        // another tab signed out and signed in as someone else
+        const foreign = signToken('user-2');
+
+        jar.set(CookieName.REFRESH_TOKEN, 'rt-foreign');
+        jar.set(CookieName.ACCESS_TOKEN, foreign);
+        jar.set(CookieName.ACCESS_TOKEN_EXPIRE_DATE, new Date(Date.now() + 3_600_000).toISOString());
+
+        await a.hook().refresh();
+
+        expect(a.store.accessToken).toEqual(foreign);
+        expect(a.store.user?.id).toEqual('user-2');
+        expect(server.tokenRequests()).toHaveLength(1);
+        expect(server.revoked).not.toContain(foreign);
+        expect(server.revoked).not.toContain('rt-foreign');
     });
 
     it('refreshes unlocked when the lock api is missing', async () => {

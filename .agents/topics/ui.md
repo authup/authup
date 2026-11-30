@@ -201,8 +201,13 @@ presented twice, so a refresh must be the only one using its token.
   differs from its own (a tab that slept through another's rotation holds a
   consumed one). The generation is captured before the wait, so a logout
   while waiting presents nothing. A grant a logout or newer session overtook
-  is answered `applied: false` (and revoked when freshly exchanged); the hook
-  then only re-syncs its header.
+  is answered `applied: false` (and revoked when freshly exchanged). The hook
+  re-syncs its header and timer from the store after EVERY refresh, since a
+  logout can land between the store's write and the hook's own apply. A grant
+  whose access token names another subject than the held user (another tab
+  signed in as someone else) is committed with its introspection, never as a
+  bare token update, which would send that user's bearer under this user's
+  permissions.
 - **The wait is bounded** (`REFRESH_LOCK_WAIT_MS`, then unlocked): within one
   tab a refresh the holder's own `/token` 401 started cannot be told from a
   concurrent one, and Web Locks are not reentrant, so an unbounded wait

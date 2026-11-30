@@ -27,10 +27,6 @@ export function installHTTPClientAuthenticationHook(
 
     const { refreshToken } = storeToRefs(store);
 
-    // Whether the last acquisition wrote its grant to the store. A refresh
-    // is single-flight in the hook, so one slot is enough.
-    let refreshApplied = false;
-
     // Never the client the hook is attached to: a 401 from `/token` would
     // wait on the very refresh it belongs to. A client function answers a
     // new instance per call; one instance is rebuilt from its configuration
@@ -56,12 +52,10 @@ export function installHTTPClientAuthenticationHook(
             // (#3925). The store writes the grant itself, inside the lock,
             // and drops (and revokes) one a logout or a newer session
             // overtook while it was in flight.
-            const { response, applied } = await store.acquireTokenGrant(
+            const { response } = await store.acquireTokenGrant(
                 refreshToken.value,
                 (token) => buildClient().token.createWithRefreshToken({ refresh_token: token }),
             );
-
-            refreshApplied = applied;
 
             return response;
         },
@@ -77,13 +71,10 @@ export function installHTTPClientAuthenticationHook(
     const storeDispatcher = injectStoreDispatcher(app);
 
     hook.on(ClientAuthenticationHookEventName.REFRESH_FINISHED, () => {
-        if (refreshApplied) {
-            return;
-        }
-
-        // The store dropped the grant, but the hook already applied it to
-        // itself (header + timer): re-sync it from the store's current state
-        // so attached clients never keep the dropped session's bearer.
+        // The hook already applied the grant to itself (header + timer).
+        // Re-sync from the store, which owns the session: the store may have
+        // dropped the grant, or a logout may have landed after it wrote it,
+        // and attached clients must never keep a dropped session's bearer.
         handleAccessTokenEvent();
         handleAccessTokenExpireDateEvent();
     });

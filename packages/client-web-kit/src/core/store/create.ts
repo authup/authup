@@ -23,6 +23,7 @@ import type {
 } from '@authup/specs';
 import { REALM_MASTER_NAME } from '@authup/core-kit';
 import { CookieName } from '@authup/core-http-kit';
+import { base64URLDecode } from '@authup/kit';
 import { extractErrorContext } from '../error/index.ts';
 import { buildHTTPClient } from '../http-client/build.ts';
 import { isServerRuntime } from '../hydration/value.ts';
@@ -1106,6 +1107,32 @@ export function createStore(context: StoreCreateContext) {
     };
 
     /**
+     * Whether the grant's access token names another subject than the
+     * user this instance holds. An unreadable token is no evidence of one.
+     */
+    const isForeignGrant = (response: OAuth2TokenGrantResponse) : boolean => {
+        if (!user.value) {
+            return false;
+        }
+
+        const [, payload] = response.access_token.split('.');
+
+        if (!payload) {
+            return false;
+        }
+
+        let subject : unknown;
+
+        try {
+            subject = JSON.parse(base64URLDecode(payload)).sub;
+        } catch {
+            return false;
+        }
+
+        return typeof subject === 'string' && subject !== user.value.id;
+    };
+
+    /**
      * Turn a refresh token into a grant and apply it, holding the
      * origin-wide refresh lock (#3925). A token another tab already rotated
      * is adopted from the cookies instead of being presented again, which
@@ -1161,6 +1188,30 @@ export function createStore(context: StoreCreateContext) {
 
             if (generation !== tokenGeneration.value) {
                 return { response, applied: false };
+            }
+
+            // The cookies hold another user's session (another tab signed out
+            // and in again): follow it, but never as a bare token update,
+            // which would send that user's bearer under this user's identity
+            // and permissions. Its tokens belong to the other tab's live
+            // session, so a failed staging revokes nothing.
+            if (isForeignGrant(response)) {
+                const introspection = await fetchTokenIntrospection(response.access_token);
+                const authorization = await buildAuthorization(introspection, response.access_token);
+
+                const applied = commitSession({
+                    generation,
+                    token: response.access_token,
+                    grant: response,
+                    introspection,
+                    authorization,
+                });
+
+                if (applied) {
+                    lastAuthOrigin.value = StoreAuthOrigin.RESTORE;
+                }
+
+                return { response, applied };
             }
 
             applyTokenGrantResponse(response);
