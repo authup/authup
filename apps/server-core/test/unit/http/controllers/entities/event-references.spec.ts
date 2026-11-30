@@ -23,6 +23,11 @@ describe('event (references)', () => {
     let userId: string;
     let roleId: string;
     let userRoleId: string;
+    let realmAdminB: HTTPClient;
+    let userBId: string;
+    let selfUser: HTTPClient;
+    let selfUserId: string;
+    let otherUserId: string;
 
     beforeAll(async () => {
         await suite.setup();
@@ -34,6 +39,41 @@ describe('event (references)', () => {
         userId = user.id;
         roleId = role.id;
         userRoleId = userRole.id;
+
+        const { data: realmB } = await suite.client.realm.create(createFakeRealm());
+        const password = 'event-references-realm-admin-pw';
+        const { data: adminUser } = await suite.client.user.create(
+            createFakeUser({ realmId: realmB.id, password }),
+        );
+        const { data: adminRole } = await suite.client.role.getOne('realm_admin');
+
+        await suite.client.userRole.create({ userId: adminUser.id, roleId: adminRole.id });
+
+        const token = await suite.client.token.createWithPassword({
+            username: adminUser.name,
+            password,
+            realm_id: realmB.id,
+        });
+
+        realmAdminB = new HTTPClient({ baseURL: suite.baseURL });
+        realmAdminB.setAuthorizationHeader({ type: 'Bearer', token: token.access_token });
+
+        const { data: userB } = await suite.client.user.create(createFakeUser({ realmId: realmB.id }));
+
+        userBId = userB.id;
+
+        const selfPassword = 'event-references-self-pw';
+        const { data: self } = await suite.client.user.create(createFakeUser({ password: selfPassword }));
+        const { data: other } = await suite.client.user.create(createFakeUser());
+        const selfToken = await suite.client.token.createWithPassword({
+            username: self.name,
+            password: selfPassword,
+        });
+
+        selfUserId = self.id;
+        otherUserId = other.id;
+        selfUser = new HTTPClient({ baseURL: suite.baseURL });
+        selfUser.setAuthorizationHeader({ type: 'Bearer', token: selfToken.access_token });
     });
 
     afterAll(async () => {
@@ -79,30 +119,56 @@ describe('event (references)', () => {
     });
 
     it('does not widen the read scope', async () => {
-        const { data: realmB } = await suite.client.realm.create(createFakeRealm());
-        const password = 'event-references-realm-admin-pw';
-        const { data: adminUser } = await suite.client.user.create(
-            createFakeUser({ realmId: realmB.id, password }),
-        );
-        const { data: adminRole } = await suite.client.role.getOne('realm_admin');
-
-        await suite.client.userRole.create({ userId: adminUser.id, roleId: adminRole.id });
-
-        const token = await suite.client.token.createWithPassword({
-            username: adminUser.name,
-            password,
-            realm_id: realmB.id,
-        });
-        const realmAdmin = new HTTPClient({ baseURL: suite.baseURL });
-
-        realmAdmin.setAuthorizationHeader({ type: 'Bearer', token: token.access_token });
-
         const control = await listBy(suite.client, EntityType.USER, userId);
 
         expect(control.data.length).toBeGreaterThan(0);
 
-        const { data } = await listBy(realmAdmin, EntityType.USER, userId);
+        const { data } = await listBy(realmAdminB, EntityType.USER, userId);
 
         expect(data).toHaveLength(0);
+    });
+
+    it('lets a realm_admin list the events of a user of its own realm', async () => {
+        const { data } = await listBy(realmAdminB, EntityType.USER, userBId);
+
+        expect(data.some((event) => event.refType === EntityType.USER && event.refId === userBId)).toBe(true);
+    });
+
+    it('includes the references of each event without changing the count', async () => {
+        const filters = {
+            'references.refType': EntityType.USER,
+            'references.refId': userId,
+        };
+        const plain = await suite.client.event.getMany({ filters });
+        const included = await suite.client.event.getMany({ filters, relations: ['references'] });
+
+        expect(included.data.length).toEqual(plain.data.length);
+        expect(included.meta.total).toEqual(plain.meta.total);
+
+        const assignment = included.data.find((event) => event.refId === userRoleId);
+
+        expect(assignment).toBeDefined();
+        expect(assignment!.references).toEqual(expect.arrayContaining([
+            {
+                eventId: assignment!.id, 
+                refType: EntityType.USER, 
+                refId: userId, 
+            },
+            {
+                eventId: assignment!.id, 
+                refType: EntityType.ROLE, 
+                refId: roleId, 
+            },
+        ]));
+    });
+
+    it('limits a reader without EVENT_READ to its own events', async () => {
+        const own = await listBy(selfUser, EntityType.USER, selfUserId);
+
+        expect(own.data.every((event) => event.actorId === selfUserId)).toBe(true);
+
+        const foreign = await listBy(selfUser, EntityType.USER, otherUserId);
+
+        expect(foreign.data).toHaveLength(0);
     });
 });

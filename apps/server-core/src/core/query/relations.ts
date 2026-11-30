@@ -24,7 +24,8 @@ import type { QueryDecodeContext } from './types.ts';
  * (the anonymous login page lists providers; its schema field
  * allow-list is the safe-DTO layer) and `path` (a folder row carries
  * organizational metadata only and no authorization semantics, so a
- * reader of a user or client may see where it is filed).
+ * reader of a user or client may see where it is filed) and
+ * `eventReference` (an owned child row, visible exactly where its event is).
  */
 export const RELATION_TARGET_READ_GATES : Partial<Record<`${EntityType}`, PermissionName[]>> = {
     [EntityType.CLIENT]: [
