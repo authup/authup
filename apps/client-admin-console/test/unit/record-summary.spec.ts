@@ -11,13 +11,14 @@ import { PermissionName } from '@authup/core-kit';
 import { flushPromises } from '@vue/test-utils';
 import {
     afterEach,
+    beforeAll,
     beforeEach,
     describe,
     expect,
     it,
     vi,
 } from 'vitest';
-import { mountPage } from '../utils/index.ts';
+import { mountPage, warmRecordViews } from '../utils/index.ts';
 
 const show = vi.hoisted(() => vi.fn());
 
@@ -79,6 +80,8 @@ async function mountOverview(handlers: Record<string, () => unknown> = {}) {
 }
 
 describe('overview summary panels on /users/:id', () => {
+    beforeAll(warmRecordViews, 30_000);
+
     beforeEach(() => {
         show.mockClear();
     });
@@ -121,7 +124,7 @@ describe('overview summary panels on /users/:id', () => {
     });
 
     it('should render no panel for a view the actor may not see', async () => {
-        allow([]);
+        allow([PermissionName.USER_ROLE_READ]);
 
         const mounted = await mountOverview();
 
@@ -144,6 +147,20 @@ describe('overview summary panels on /users/:id', () => {
         mounted.wrapper.unmount();
     });
 
+    it('should load nothing and show no panel without the read permissions', async () => {
+        allow([]);
+
+        const mounted = await mountOverview();
+
+        const urls = mounted.httpClient.requests.map((request) => request.url);
+
+        expect(urls.some((url) => url.startsWith('user-roles') || url.startsWith('user-permissions'))).toBe(false);
+        expect(mounted.wrapper.find('[data-record-summary="roles"]').exists()).toBe(false);
+        expect(mounted.wrapper.find('[data-record-summary="permissions"]').exists()).toBe(false);
+
+        mounted.wrapper.unmount();
+    });
+
     it('should render the panel without items and raise no toast when the load fails', async () => {
         allow('all');
 
@@ -157,6 +174,7 @@ describe('overview summary panels on /users/:id', () => {
 
         expect(panel.exists()).toBe(true);
         expect(panel.findAll('li')).toHaveLength(0);
+        expect(panel.text()).not.toContain('(0)');
         expect(show).not.toHaveBeenCalled();
 
         mounted.wrapper.unmount();

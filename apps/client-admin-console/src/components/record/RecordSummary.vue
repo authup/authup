@@ -3,7 +3,12 @@ import { TranslatorTranslationActionKey, TranslatorTranslationNamespace } from '
 import { injectHTTPClient, useTranslation } from '@authup/client-web-kit';
 import { VCLink } from '@vuecs/link';
 import type { PropType } from 'vue';
-import { defineComponent, onMounted, ref } from 'vue';
+import {
+    computed,
+    defineComponent,
+    onMounted,
+    ref,
+} from 'vue';
 import type { RecordView, RecordViewSummary } from '../../config/layout/types.ts';
 
 export default defineComponent({
@@ -32,7 +37,7 @@ export default defineComponent({
         });
 
         const summary = ref<RecordViewSummary>({ total: 0, items: [] });
-        const loaded = ref(false);
+        const failed = ref(false);
 
         // Best-effort: a failed read leaves the panel empty and says nothing.
         onMounted(async () => {
@@ -41,19 +46,17 @@ export default defineComponent({
                     summary.value = await props.view.summary(client, props.entityId);
                 }
             } catch {
-                summary.value = { total: 0, items: [] };
-            } finally {
-                loaded.value = true;
+                failed.value = true;
             }
         });
 
-        const url = `${props.base}/${props.view.tab}?view=${encodeURIComponent(props.view.key)}`;
+        const url = computed(() => `${props.base}/${props.view.tab}?view=${encodeURIComponent(props.view.key)}`);
 
         return {
             title,
             viewAll,
             summary,
-            loaded,
+            failed,
             url,
         };
     },
@@ -71,7 +74,9 @@ export default defineComponent({
                 data-summary-all
                 class="normal-case"
             >
-                {{ viewAll }} ({{ summary.total }})
+                {{ viewAll }}<template v-if="!failed">
+                    ({{ summary.total }})
+                </template>
             </VCLink>
         </header>
         <ul class="divide-y divide-border">

@@ -11,13 +11,14 @@ import type { FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
 import {
     afterEach,
+    beforeAll,
     beforeEach,
     describe,
     expect,
     it,
     vi,
 } from 'vitest';
-import { mountPage } from '../utils/index.ts';
+import { mountPage, warmRecordViews } from '../utils/index.ts';
 
 const show = vi.hoisted(() => vi.fn());
 
@@ -96,7 +97,7 @@ async function mountAccess(path: string = ACCESS_URL, handlers: Handlers = {}) {
         }),
     });
 
-    await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true));
+    await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
     await flushPromises();
 
     return mounted;
@@ -112,6 +113,8 @@ function junctionReads(mounted: Mounted) {
 }
 
 describe('assigned-only junction view (/users/:id/access)', () => {
+    beforeAll(warmRecordViews, 30_000);
+
     beforeEach(() => {
         show.mockClear();
         confirmDialog.mockClear();

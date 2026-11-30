@@ -11,12 +11,13 @@ import { PermissionName } from '@authup/core-kit';
 import { flushPromises } from '@vue/test-utils';
 import {
     afterEach,
+    beforeAll,
     describe,
     expect,
     it,
     vi,
 } from 'vitest';
-import { mountPage } from '../utils/index.ts';
+import { mountPage, warmRecordViews } from '../utils/index.ts';
 
 const USER_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
 
@@ -71,6 +72,8 @@ function viewLabels(wrapper: Awaited<ReturnType<typeof mountUser>>['wrapper']) {
 }
 
 describe('record shell on /users/:id', () => {
+    beforeAll(warmRecordViews, 30_000);
+
     afterEach(() => {
         vi.restoreAllMocks();
     });
@@ -80,17 +83,17 @@ describe('record shell on /users/:id', () => {
 
         const { wrapper } = await mountUser(`/users/${USER_ID}`);
 
-        await vi.waitFor(() => expect(tabLabels(wrapper)).toEqual(['Overview', 'Access', 'Security']));
+        await vi.waitFor(() => expect(tabLabels(wrapper)).toEqual(['Overview', 'Access', 'Security']), { timeout: 10_000 });
 
         wrapper.unmount();
     });
 
     it('should drop the Security tab without the three security permissions', async () => {
-        allow([PermissionName.USER_UPDATE]);
+        allow([PermissionName.USER_UPDATE, PermissionName.USER_ROLE_READ]);
 
         const { wrapper, router } = await mountUser(`/users/${USER_ID}`);
 
-        await vi.waitFor(() => expect(tabLabels(wrapper)).toEqual(['Overview', 'Access']));
+        await vi.waitFor(() => expect(tabLabels(wrapper)).toEqual(['Overview', 'Access']), { timeout: 10_000 });
 
         await router.push(`/users/${USER_ID}/security`);
         await flushPromises();
@@ -105,7 +108,7 @@ describe('record shell on /users/:id', () => {
 
         const { wrapper } = await mountUser(`/users/${USER_ID}/access?view=permissions`);
 
-        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Permissions']));
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Permissions']), { timeout: 10_000 });
         expect(wrapper.find('[data-view="permissions"]').exists()).toBe(true);
 
         wrapper.unmount();
@@ -116,7 +119,7 @@ describe('record shell on /users/:id', () => {
 
         const { wrapper } = await mountUser(`/users/${USER_ID}/access?view=nope`);
 
-        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']));
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']), { timeout: 10_000 });
         expect(wrapper.find('[data-view="roles"]').exists()).toBe(true);
 
         wrapper.unmount();
@@ -127,7 +130,7 @@ describe('record shell on /users/:id', () => {
 
         const { wrapper } = await mountUser(`/users/${USER_ID}/security?view=authenticators`);
 
-        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Sessions']));
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Sessions']), { timeout: 10_000 });
 
         wrapper.unmount();
     });
@@ -159,7 +162,7 @@ describe('record shell on /users/:id', () => {
         await flushPromises();
 
         expect(router.currentRoute.value.query).toEqual({ q: 'foo', view: 'permissions' });
-        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Permissions']));
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Permissions']), { timeout: 10_000 });
 
         wrapper.unmount();
     });
@@ -169,14 +172,14 @@ describe('record shell on /users/:id', () => {
 
         const { wrapper, router } = await mountUser(`/users/${USER_ID}/access`);
 
-        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']));
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']), { timeout: 10_000 });
 
         await router.push(`/users/${USER_ID}/security`);
-        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Sessions']));
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Sessions']), { timeout: 10_000 });
         expect(viewLabels(wrapper)).toEqual(['Sessions', 'Authenticators', 'Connected accounts']);
 
         await router.push(`/users/${USER_ID}/access`);
-        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']));
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']), { timeout: 10_000 });
         expect(viewLabels(wrapper)).toEqual(['Roles', 'Permissions']);
 
         wrapper.unmount();

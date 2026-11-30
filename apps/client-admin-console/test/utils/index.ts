@@ -17,6 +17,7 @@ import { createPinia } from 'pinia';
 import { Suspense, defineComponent, h } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
+import { RecordViewSections } from '../../src/config/layout/record-views.ts';
 import { routes as appRoutes } from '../../src/router.ts';
 import type { MountPageOptions } from './types.ts';
 
@@ -79,4 +80,14 @@ export async function mountPage(
         router,
         httpClient,
     };
+}
+
+/**
+ * Import every lazy record view once, so the cold transform is paid in a
+ * hook with a generous timeout instead of inside a 1s `vi.waitFor`.
+ */
+export async function warmRecordViews() {
+    await Promise.all(Object.values(RecordViewSections)
+        .flat()
+        .map((view) => view?.component()));
 }
