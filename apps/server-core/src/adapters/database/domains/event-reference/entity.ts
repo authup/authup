@@ -12,7 +12,7 @@ import {
     ManyToOne,
     PrimaryColumn,
 } from 'typeorm';
-import type { EventReference } from '@authup/core-kit';
+import type { Event, EventReference } from '@authup/core-kit';
 import { EventEntity } from '../event/index.ts';
 
 // One row per entity an audit event touches. The event owns its references:
@@ -39,5 +39,5 @@ export class EventReferenceEntity implements EventReference {
 
     @ManyToOne(() => EventEntity, (event) => event.references, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'event_id' })
-    event: EventEntity;
+    event: Event;
 }
