@@ -5,14 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Nuxt } from '@nuxt/schema';
+import type { Nuxt, RuntimeConfigSchema } from '@nuxt/schema';
 import {
     describe,
     expect,
     it,
     vi,
 } from 'vitest';
-import { addServerHandler } from '@nuxt/kit';
+import { addServerHandler, updateRuntimeConfig } from '@nuxt/kit';
 import module from '../../src/module';
 
 vi.mock('@nuxt/kit', () => ({
@@ -23,6 +23,7 @@ vi.mock('@nuxt/kit', () => ({
     addRouteMiddleware: vi.fn(),
     addTemplate: vi.fn(() => ({ dst: '' })),
     createResolver: () => ({ resolve: (path: string) => path }),
+    updateRuntimeConfig: vi.fn(),
 }));
 
 type NuxtStub = {
@@ -45,34 +46,64 @@ function createNuxt(runtimeConfig: Record<string, unknown> = {}) : NuxtStub {
     };
 }
 
-describe('module', () => {
-    it('keeps serverApiURL out of the public runtime config', async () => {
-        const nuxt = createNuxt();
+type SchemaMap = Record<string, RuntimeConfigSchema<string | undefined>>;
 
+type RuntimeConfigUpdate = {
+    public: { authup: SchemaMap },
+    authup: SchemaMap,
+};
+
+function readUpdate() : RuntimeConfigUpdate {
+    const [update] = vi.mocked(updateRuntimeConfig).mock.lastCall ?? [];
+
+    return update as RuntimeConfigUpdate;
+}
+
+function readDefault(schema: RuntimeConfigSchema<string | undefined> | undefined) : unknown {
+    const result = schema?.['~standard'].validate(undefined);
+
+    if (!result || result instanceof Promise || result.issues) {
+        throw new Error('The schema accepts no missing value.');
+    }
+
+    return result.value;
+}
+
+describe('module', () => {
+    it('registers a schema per public option, serverApiURL only in the private namespace', async () => {
         await module(
             { apiURL: 'https://auth.example.com', serverApiURL: 'http://core:3000' },
-            nuxt as unknown as Nuxt,
+            createNuxt() as unknown as Nuxt,
         );
 
-        expect(nuxt.options.runtimeConfig.public.authup).toEqual({ apiURL: 'https://auth.example.com' });
-        expect(nuxt.options.runtimeConfig.authup).toEqual({ serverApiURL: 'http://core:3000' });
+        const update = readUpdate();
+
+        expect(Object.keys(update.public.authup).sort()).toEqual([
+            'apiURL',
+            'apiURLRuntimeKey',
+            'cookieDomain',
+            'cookieDomainRuntimeKey',
+            'cookiePrefix',
+            'homeRoute',
+            'loginRoute',
+        ]);
+        expect(Object.keys(update.authup)).toEqual(['serverApiURL']);
+
+        expect(readDefault(update.public.authup.apiURL)).toEqual('https://auth.example.com');
+        expect(readDefault(update.public.authup.cookiePrefix)).toBeUndefined();
+        expect(readDefault(update.authup.serverApiURL)).toEqual('http://core:3000');
     });
 
-    it('lets a private runtime config value win over the module option', async () => {
-        const nuxt = createNuxt({ authup: { serverApiURL: 'http://mine:3000' } });
+    it('defaults serverApiURL to empty without the option so the environment can fill it', async () => {
+        await module({ apiURL: 'https://auth.example.com' }, createNuxt() as unknown as Nuxt);
 
-        await module({ serverApiURL: 'http://core:3000' }, nuxt as unknown as Nuxt);
-
-        expect(nuxt.options.runtimeConfig.authup).toEqual({ serverApiURL: 'http://mine:3000' });
+        expect(readDefault(readUpdate().authup.serverApiURL)).toEqual('');
     });
 
-    it('declares the private key empty without serverApiURL so the environment can fill it', async () => {
-        const nuxt = createNuxt();
+    it('refuses a value of the host runtime config the schema rejects', async () => {
+        const nuxt = createNuxt({ public: { authup: { cookiePrefix: 'flame:' } } });
 
-        await module({ apiURL: 'https://auth.example.com' }, nuxt as unknown as Nuxt);
-
-        expect(nuxt.options.runtimeConfig.public.authup).toEqual({ apiURL: 'https://auth.example.com' });
-        expect(nuxt.options.runtimeConfig.authup).toEqual({ serverApiURL: '' });
+        await expect(module({}, nuxt as unknown as Nuxt)).rejects.toThrow('runtimeConfig.public.authup.cookiePrefix');
     });
 
     it('registers the server middleware that defers a render needing a refresh', async () => {

@@ -9,7 +9,6 @@ import type { HTTPClientInput } from '@authup/client-web-kit';
 import { API_URL_DEFAULT, Client, createRebasedTransport } from '@authup/core-http-kit';
 import type { RuntimeConfig } from 'nuxt/schema';
 import { getPathValue } from 'pathtrace';
-import type { RuntimeOptions } from '../types';
 
 export type HTTPClientOptions = {
     baseURL: string,
@@ -17,7 +16,7 @@ export type HTTPClientOptions = {
 };
 
 function readPublicApiURL(runtimeConfig: RuntimeConfig) : string {
-    const options = runtimeConfig.public.authup as RuntimeOptions;
+    const options = runtimeConfig.public.authup;
 
     let url: string | undefined;
 
@@ -37,7 +36,7 @@ function readPublicApiURL(runtimeConfig: RuntimeConfig) : string {
 }
 
 function readServerApiURL(runtimeConfig: RuntimeConfig) : string | undefined {
-    const options = runtimeConfig.public.authup as RuntimeOptions;
+    const options = runtimeConfig.public.authup;
 
     let url: string | undefined;
 
@@ -49,10 +48,10 @@ function readServerApiURL(runtimeConfig: RuntimeConfig) : string | undefined {
         }
     }
 
-    const serverOptions = runtimeConfig.authup as Pick<RuntimeOptions, 'serverApiURL'> | undefined;
+    const serverApiURL = runtimeConfig.authup?.serverApiURL;
 
-    if (serverOptions?.serverApiURL) {
-        url = serverOptions.serverApiURL;
+    if (serverApiURL) {
+        url = serverApiURL;
     }
 
     return url;

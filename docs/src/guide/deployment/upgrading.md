@@ -7,7 +7,16 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.77)
 
-Nothing yet.
+### `POST /logout` requires a JSON or urlencoded body
+
+The `end_session_endpoint` answers a `POST` only for `application/json` (the auth console's
+end-session call) and `application/x-www-form-urlencoded` (the OIDC `form_post` binding). A `POST`
+without a `Content-Type` or with any other media type is refused with `415`, and a malformed
+`Content-Type` with `400`, where it was forwarded to the auth console before. `GET /logout` is
+unchanged.
+
+**Action required:** none for a relying party following OIDC RP-Initiated Logout. A custom caller
+posting to `/logout` must send one of the two media types.
 
 ## v1.0.0-beta.77 (was: next release after v1.0.0-beta.76)
 

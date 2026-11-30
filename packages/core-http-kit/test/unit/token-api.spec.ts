@@ -8,8 +8,14 @@
 import { MemoryTransport } from 'hapic';
 import type { TransportRequest } from 'hapic';
 import { OAuth2TokenGrant } from '@authup/specs';
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    expectTypeOf,
+    it,
+} from 'vitest';
 import { Client } from '../../src/index.ts';
+import type { OAuth2TokenGrantParameters } from '../../src/index.ts';
 
 const TOKEN_RESPONSE = {
     access_token: 'access',
@@ -78,5 +84,78 @@ describe('src/domains/workflows/oauth2/token', () => {
             cap: 'storage:read storage:write',
             expires_in: '300',
         });
+    });
+
+    it('should send a token exchange through create with authup\'s extensions', async () => {
+        const transport = new MemoryTransport({ fetch: () => ({ body: TOKEN_RESPONSE }) });
+        const client = new Client({
+            baseURL: 'http://fake.test/',
+            transport,
+        });
+
+        await client.token.create({
+            grant_type: OAuth2TokenGrant.TOKEN_EXCHANGE,
+            subject_token: 'subject',
+            subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+            audience: 'storage',
+            cap: 'storage:read',
+        });
+
+        const [request] = transport.requests;
+
+        expect(readForm(request)).toEqual({
+            grant_type: OAuth2TokenGrant.TOKEN_EXCHANGE,
+            subject_token: 'subject',
+            subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+            audience: 'storage',
+            cap: 'storage:read',
+        });
+    });
+
+    it('should type a token exchange by what the server requires', () => {
+        expectTypeOf<OAuth2TokenGrantParameters>().extract<{ grant_type: `${OAuth2TokenGrant.TOKEN_EXCHANGE}` }>()
+            .toHaveProperty('cap')
+            .toEqualTypeOf<string | string[]>();
+        expectTypeOf<OAuth2TokenGrantParameters>().extract<{ grant_type: `${OAuth2TokenGrant.TOKEN_EXCHANGE}` }>()
+            .toHaveProperty('audience')
+            .toExtend<string>();
+
+        const subject = {
+            subject_token: 'subject',
+            subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+        };
+
+        // @ts-expect-error cap is required
+        const withoutCap : OAuth2TokenGrantParameters = {
+            grant_type: OAuth2TokenGrant.TOKEN_EXCHANGE,
+            ...subject,
+            audience: 'storage',
+        };
+
+        // @ts-expect-error audience is required
+        const withoutAudience : OAuth2TokenGrantParameters = {
+            grant_type: OAuth2TokenGrant.TOKEN_EXCHANGE,
+            ...subject,
+            cap: 'storage:read',
+        };
+
+        const withAudiences : OAuth2TokenGrantParameters = {
+            grant_type: OAuth2TokenGrant.TOKEN_EXCHANGE,
+            ...subject,
+            // @ts-expect-error the server takes one audience
+            audience: ['storage', 'billing'],
+            cap: 'storage:read',
+        };
+
+        // @ts-expect-error an actor_token needs its actor_token_type
+        const withoutActorType : OAuth2TokenGrantParameters = {
+            grant_type: OAuth2TokenGrant.TOKEN_EXCHANGE,
+            ...subject,
+            audience: 'storage',
+            cap: 'storage:read',
+            actor_token: 'actor',
+        };
+
+        expect([withoutCap, withoutAudience, withAudiences, withoutActorType]).toHaveLength(4);
     });
 });

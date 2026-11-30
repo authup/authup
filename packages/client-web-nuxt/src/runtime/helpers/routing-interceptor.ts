@@ -20,7 +20,7 @@ import type { Pinia } from 'pinia';
 import { BuiltInPolicyType, type IdentityPolicyData, definePolicyData } from '@authup/access';
 import type { NuxtApp } from '#app';
 import { RouteMetaKey } from '../constants';
-import type { RoutePermissionRequirement, RuntimeOptions } from '../types';
+import type { RoutePermissionRequirement } from '../types';
 
 /**
  * Base for resolving a post-login destination. Any origin works; it exists
@@ -41,7 +41,7 @@ export class RoutingInterceptor {
         this.store = injectStore(nuxtApp.$pinia as Pinia | undefined, nuxtApp.vueApp);
         this.storeRefs = storeToRefs(this.store);
 
-        const runtimeOptions = nuxtApp.$config.public.authup as RuntimeOptions;
+        const runtimeOptions = nuxtApp.$config.public.authup;
 
         this.homeRoute = runtimeOptions.homeRoute || '/';
         this.loginRoute = runtimeOptions.loginRoute || '/login';

@@ -6,8 +6,11 @@
  */
 
 import type { HookResult } from '@nuxt/schema';
-import type { MiddlewareHookPayload } from './runtime/types';
-import type { RuntimeOptions } from '~/src/runtime/types';
+import type {
+    MiddlewareHookPayload,
+    PublicRuntimeOptions,
+    ServerRuntimeOptions,
+} from './runtime/types';
 
 declare module '#app' {
     interface RuntimeNuxtHooks {
@@ -19,6 +22,11 @@ declare module '#app' {
 
 declare module '@nuxt/schema' {
     interface PublicRuntimeConfig {
-        authup: RuntimeOptions
+        authup: PublicRuntimeOptions
+    }
+
+    // Always declared by the module, empty when unset.
+    interface RuntimeConfig {
+        authup: Required<ServerRuntimeOptions>
     }
 }

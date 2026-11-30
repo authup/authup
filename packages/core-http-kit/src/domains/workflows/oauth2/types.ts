@@ -30,6 +30,7 @@ import type {
     TokenPasswordGrantParameters,
     TokenRefreshTokenGrantParameters,
     TokenRevokeParameters,
+    TokenTokenExchangeGrantParameters,
     TokenTokenExchangeParameters,
 } from '@hapic/oauth2';
 import type { AuthorizationHeader, Response } from 'hapic';
@@ -75,15 +76,24 @@ export type OAuth2TokenDeviceCodePollParameters = TokenDeviceCodePollParameters<
     realm_name?: string,
 }>;
 /**
- * The RFC 8693 token exchange request plus authup's required `cap` (the
+ * What authup's token exchange takes beyond RFC 8693: exactly one
+ * `audience` (required, the RFC allows several), the required `cap` (the
  * capabilities the exchanged token carries; a list is joined with spaces)
  * and an optional `expires_in` in seconds.
  */
-export type OAuth2TokenExchangeParameters = TokenTokenExchangeParameters<{
+export type OAuth2TokenExchangeExtensionParameters = {
+    audience: string,
     cap: string | string[],
     expires_in?: number,
-}>;
-export type OAuth2TokenGrantParameters = TokenGrantParameters | OAuth2TokenDeviceCodeGrantParameters;
+};
+/**
+ * The RFC 8693 token exchange request plus authup's extensions.
+ */
+export type OAuth2TokenExchangeParameters = TokenTokenExchangeParameters<OAuth2TokenExchangeExtensionParameters>;
+export type OAuth2TokenExchangeGrantParameters = TokenTokenExchangeGrantParameters<OAuth2TokenExchangeExtensionParameters>;
+export type OAuth2TokenGrantParameters = Exclude<TokenGrantParameters, TokenTokenExchangeGrantParameters> |
+    OAuth2TokenDeviceCodeGrantParameters |
+    OAuth2TokenExchangeGrantParameters;
 
 /**
  * The RFC 8628 device authorization request (§3.1) plus the same

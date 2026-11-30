@@ -48,7 +48,7 @@ import {
 } from '../domains/index.ts';
 import type { APIRequestOptions, OAuth2APIOptions } from '../domains/index.ts';
 import { buildRequestConfig } from '../domains/utils.ts';
-import { encodePathSegment } from '../helpers/index.ts';
+import { encodePathSegment, stripClientErrorRequest } from '../helpers/index.ts';
 import type { ClientOptions, IClient } from './type.ts';
 
 export class Client extends BaseClient implements IClient {
@@ -124,8 +124,16 @@ export class Client extends BaseClient implements IClient {
 
     public readonly userRole : UserRoleAPI;
 
+    /**
+     * Errors escape with the request reduced to method and url
+     * (`stripClientErrorRequest`). A caller's own `errorTransform` replaces
+     * it; `(error) => error` keeps the request whole.
+     */
     constructor(config: ClientOptions = {}) {
-        super(config);
+        super({
+            ...config,
+            errorTransform: config.errorTransform ?? stripClientErrorRequest,
+        });
 
         const options : OAuth2APIOptions = {
             authorizationEndpoint: 'authorize',

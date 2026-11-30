@@ -1,13 +1,21 @@
 <script lang="ts">
 
-import { defineQuery } from '@rapiq/core';
+import type { ICondition } from '@rapiq/core';
+import {
+    and,
+    defineQuery,
+    gte,
+    lte,
+} from '@rapiq/core';
 import type { Event as EventEntity } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
+    TranslatorTranslationVuecsKey,
 } from '@authup/i18n';
+import type { EntityListQueryInput, ListLoadFn } from '@authup/client-web-kit';
 import {
     AEvents,
     APagination,
@@ -17,10 +25,18 @@ import {
     useTranslations,
 } from '@authup/client-web-kit';
 import { VCButton } from '@vuecs/button';
+import { VCFormDateRange, createDateRangePresets, fromDateInput } from '@vuecs/forms';
+import type { DateRangeValue } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
 import type { TableColumn } from '@vuecs/table';
-import { computed, defineComponent } from 'vue';
+import {
+    computed,
+    defineComponent,
+    ref,
+    watch,
+} from 'vue';
+import { reloadCollection } from '../../../composables/path-scope.ts';
 
 export default defineComponent({
     components: {
@@ -29,6 +45,7 @@ export default defineComponent({
         ASearch,
         AEvents,
         VCButton,
+        VCFormDateRange,
         VCIcon,
     },
     emits: ['failed'],
@@ -37,7 +54,42 @@ export default defineComponent({
             emit('failed', e);
         };
 
-        const query = defineQuery<EventEntity>({ sorts: { createdAt: 'DESC' } });
+        // Calendar days of the browser's timezone. A cleared or invalid side
+        // adds no bound.
+        const dateRange = ref<DateRangeValue>({});
+
+        const bounds = computed(() => ({
+            from: fromDateInput(dateRange.value.from, 'start'),
+            to: fromDateInput(dateRange.value.to, 'end'),
+        }));
+
+        const query = computed(() => {
+            const conditions : ICondition[] = [];
+
+            if (bounds.value.from) {
+                conditions.push(gte<EventEntity>('createdAt', bounds.value.from));
+            }
+
+            if (bounds.value.to) {
+                conditions.push(lte<EventEntity>('createdAt', bounds.value.to));
+            }
+
+            return defineQuery<EventEntity>({
+                sorts: { createdAt: 'DESC' },
+                ...(conditions.length > 0 ? { filters: and(...conditions) } : {}),
+            });
+        });
+
+        // The range narrows the collection's BASE query, which the
+        // collection reads on every load but does not watch. POST flush:
+        // the collection reads the `query` PROP, updated only once this
+        // page re-rendered. The reload starts at the first page and keeps
+        // the search; a change that moves no bound reloads nothing.
+        const collection = ref<{ load: ListLoadFn<EntityListQueryInput<EventEntity>>, busy: boolean } | null>(null);
+
+        watch(() => `${bounds.value.from ?? ''}/${bounds.value.to ?? ''}`, () => {
+            reloadCollection(() => collection.value);
+        }, { flush: 'post' });
 
         const translateEntityName = useEntityNameTranslator();
         const eventLabel = (row: EventEntity) => translateEntityName(EntityType.EVENT, row);
@@ -67,7 +119,37 @@ export default defineComponent({
                 namespace: TranslatorTranslationNamespace.APP,
                 key: TranslatorTranslationAppKey.DETAILS,
             },
+            {
+                namespace: TranslatorTranslationNamespace.VUECS,
+                key: TranslatorTranslationVuecsKey.DATE_RANGE_FROM,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.VUECS,
+                key: TranslatorTranslationVuecsKey.DATE_RANGE_TO,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.VUECS,
+                key: TranslatorTranslationVuecsKey.DATE_RANGE_PRESETS,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.VUECS,
+                key: TranslatorTranslationVuecsKey.DATE_RANGE_LAST_7_DAYS,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.VUECS,
+                key: TranslatorTranslationVuecsKey.DATE_RANGE_THIS_MONTH,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.VUECS,
+                key: TranslatorTranslationVuecsKey.DATE_RANGE_THIS_YEAR,
+            },
         ]);
+
+        const dateRangePresets = computed(() => createDateRangePresets({
+            last7Days: translations.dateRangeLast7Days,
+            thisMonth: translations.dateRangeThisMonth,
+            thisYear: translations.dateRangeThisYear,
+        }));
 
         const columns = computed<TableColumn<EventEntity>[]>(() => [
             {
@@ -110,7 +192,10 @@ export default defineComponent({
         const shortenId = (id: string) => (id.length > 8 ? `${id.slice(0, 8)}…` : id);
 
         return {
+            collection,
             columns,
+            dateRange,
+            dateRangePresets,
             eventLabel,
             handleFailed,
             query,
@@ -123,6 +208,7 @@ export default defineComponent({
 </script>
 <template>
     <AEvents
+        ref="collection"
         :query="query"
         @failed="handleFailed"
     >
@@ -131,6 +217,14 @@ export default defineComponent({
             <ASearch
                 :load="props.load"
                 :busy="props.busy"
+            />
+            <VCFormDateRange
+                v-model="dateRange"
+                class="mb-3"
+                :presets="dateRangePresets"
+                :from-label="translations.dateRangeFrom"
+                :to-label="translations.dateRangeTo"
+                :presets-label="translations.dateRangePresets"
             />
         </template>
         <template #footer="props">

@@ -38,7 +38,7 @@
         "@authup/kit": "^1.0.0-beta.77",
         "@nuxt/kit": "^4.7.0",
         "pathtrace": "^2.2.3",
-        "smob": "^1.6.2"
+        "zod": "^4.6.7"
     },
     "devDependencies": {
         "@nuxt/module-builder": "^1.0.4",

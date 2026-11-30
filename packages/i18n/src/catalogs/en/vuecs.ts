@@ -12,4 +12,10 @@ export const TranslatorTranslationVuecsEnglish : NamespaceTranslations<`${Transl
     [TranslatorTranslationVuecsKey.NO_MORE]: 'No more {{name}} available',
     [TranslatorTranslationVuecsKey.NO_RESULTS_TITLE]: 'No results',
     [TranslatorTranslationVuecsKey.NO_RESULTS_DESCRIPTION]: 'Try adjusting your search or filters.',
+    [TranslatorTranslationVuecsKey.DATE_RANGE_FROM]: 'From',
+    [TranslatorTranslationVuecsKey.DATE_RANGE_TO]: 'To',
+    [TranslatorTranslationVuecsKey.DATE_RANGE_PRESETS]: 'Date range',
+    [TranslatorTranslationVuecsKey.DATE_RANGE_LAST_7_DAYS]: 'Last 7 days',
+    [TranslatorTranslationVuecsKey.DATE_RANGE_THIS_MONTH]: 'This month',
+    [TranslatorTranslationVuecsKey.DATE_RANGE_THIS_YEAR]: 'This year',
 };

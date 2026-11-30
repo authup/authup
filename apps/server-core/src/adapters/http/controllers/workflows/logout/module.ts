@@ -14,7 +14,7 @@ import {
 } from '@routup/decorators';
 import { URL } from 'node:url';
 import type { IAppEvent } from 'routup';
-import { getRequestHeader } from 'routup';
+import { assertRequestContentType } from 'routup';
 import type { IOAuth2EndSessionService, OAuth2EndSessionRequest } from '../../../../../core/index.ts';
 import { OAuth2EndSessionRequestValidator } from '../../../../../core/index.ts';
 import { readFromLocations } from '../../../request/index.ts';
@@ -64,22 +64,18 @@ export class LogoutController {
         // A JSON body is the console page asking us to end the session; a
         // form body is the OIDC form_post binding, i.e. a navigation. A
         // browser cannot navigate with a JSON body, so the two never blur.
-        if (this.isJSONRequest(event)) {
+        // Any other media type, or none, is refused (415, 400 when the
+        // header is malformed) rather than guessed at.
+        const mediaType = assertRequestContentType(event, [
+            'application/json',
+            'application/x-www-form-urlencoded',
+        ]);
+
+        if (mediaType === 'application/json') {
             return this.endSession(event);
         }
 
         return this.forward(event);
-    }
-
-    protected isJSONRequest(event: IAppEvent) : boolean {
-        const contentType = getRequestHeader(event, 'content-type');
-
-        // Media types are case-insensitive (RFC 9110), and the header
-        // routinely carries parameters (`; charset=UTF-8`). Reading it
-        // literally would send an `Application/JSON` caller down the
-        // navigation path and answer its XHR with a redirect.
-        return typeof contentType === 'string' &&
-            contentType.toLowerCase().includes('application/json');
     }
 
     protected async forward(event: IAppEvent): Promise<Response> {

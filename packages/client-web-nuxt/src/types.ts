@@ -5,6 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { z } from 'zod';
 import type { RuntimeOptions } from './runtime/types';
 
 export type ModuleOptions = RuntimeOptions;
+
+/**
+ * One schema per option: the `-?` makes an option without one a compile error.
+ */
+export type RuntimeOptionsSchemas<T> = {
+    [K in keyof T]-?: z.ZodType<string>
+};

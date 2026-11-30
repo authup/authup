@@ -8,7 +8,6 @@
 import { StoreDispatcherEventName, injectStoreDispatcher } from '@authup/client-web-kit';
 import { defineNuxtPlugin, useRouter, useRuntimeConfig } from '#imports';
 import { RouteMetaKey } from '../constants';
-import type { RuntimeOptions } from '../types';
 
 /**
  * Redirect an idle user to the login route when a background token refresh
@@ -25,7 +24,7 @@ export default defineNuxtPlugin({
         }
 
         const router = useRouter();
-        const runtimeOptions = useRuntimeConfig().public.authup as RuntimeOptions;
+        const runtimeOptions = useRuntimeConfig().public.authup;
         const loginRoute = runtimeOptions.loginRoute || '/login';
 
         const dispatcher = injectStoreDispatcher(ctx.vueApp);
