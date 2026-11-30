@@ -50,6 +50,11 @@ export type RecordViewSummary = {
 /** Which events an activity view lists: those about the record, or those it performed. */
 export type ActivityDirection = 'changes' | 'actions';
 
+/** What a summary loader may use beyond the client: the display name of an entity row. */
+export type RecordSummaryContext = {
+    translateEntityName: (type: string, entity: { name?: string, displayName?: string }) => string,
+};
+
 export type RecordView = {
     /** The `?view=` value, also the path of the retired child route. */
     key: string,
@@ -64,7 +69,7 @@ export type RecordView = {
     /** Titles the Overview panel when it differs from the view's own label. */
     summaryLabel?: NavigationItemTranslation,
     /** Feeds the Overview panel; a view without one gets no panel. */
-    summary?: (client: IClient, id: string) => Promise<RecordViewSummary>,
+    summary?: (client: IClient, id: string, context: RecordSummaryContext) => Promise<RecordViewSummary>,
 };
 
 /** The junction an assigned-only view lists: the owner's rows with the other side included. */

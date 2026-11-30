@@ -434,8 +434,8 @@ export enum TranslatorTranslationAppKey {
 
     BACK_TO_APP = 'backToApp',
 
-    ACTIVITY_CHANGES_USER = 'activityChangesUser',
-    ACTIVITY_ACTIONS_USER = 'activityActionsUser',
+    ACTIVITY_CHANGES = 'activityChanges',
+    ACTIVITY_ACTIONS = 'activityActions',
     ACTIVITY_RECENT = 'activityRecent',
 }
 

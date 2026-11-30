@@ -70,7 +70,7 @@ export default defineComponent({
                     [
                         ...buildFilterDateConditions('createdAt', values.from, values.to),
                         buildFilterValueCondition('name', values.event),
-                        buildFilterValueCondition('refType', values.ref),
+                        props.direction === 'actions' ? buildFilterValueCondition('refType', values.ref) : undefined,
                     ],
                 ),
             });
@@ -100,6 +100,7 @@ export default defineComponent({
             filter,
             filterActive: filter.active,
             filterValues: filter.values,
+            showRef: computed(() => props.direction === 'actions'),
             handleFailed,
             query,
             refOptions,
@@ -153,7 +154,10 @@ export default defineComponent({
                         @update:model-value="filter.set({ event: $event })"
                     />
                 </AFilterField>
-                <AFilterField :label="translations.ref">
+                <AFilterField
+                    v-if="showRef"
+                    :label="translations.ref"
+                >
                     <AFilterSelect
                         :model-value="filterValues.ref"
                         :options="refOptions"

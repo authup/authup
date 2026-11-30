@@ -167,7 +167,7 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
 
     [TranslatorTranslationAppKey.BACK_TO_APP]: 'Zurück zu {{host}}',
 
-    [TranslatorTranslationAppKey.ACTIVITY_CHANGES_USER]: 'Änderungen an diesem Benutzer',
-    [TranslatorTranslationAppKey.ACTIVITY_ACTIONS_USER]: 'Aktionen dieses Benutzers',
+    [TranslatorTranslationAppKey.ACTIVITY_CHANGES]: 'Änderungen',
+    [TranslatorTranslationAppKey.ACTIVITY_ACTIONS]: 'Durchgeführte Aktionen',
     [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Letzte Aktivität',
 };

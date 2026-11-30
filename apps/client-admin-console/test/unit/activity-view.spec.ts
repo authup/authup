@@ -141,6 +141,35 @@ describe('activity tab on /users/:id', () => {
         mounted.wrapper.unmount();
     });
 
+    it('should ignore the resource type filter and hide its field in changes mode', async () => {
+        allow('all');
+
+        const mounted = await mountActivity(`${ACTIVITY_URL}?ref=session`);
+
+        await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
+        await flushPromises();
+
+        expect(eventReads(mounted).pop()).not.toContain('refType,\'session\'');
+        // only the table header names it, the rail field is absent
+        expect(mounted.wrapper.text().split('Reference')).toHaveLength(2);
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should apply the resource type filter in actions mode', async () => {
+        allow('all');
+
+        const mounted = await mountActivity(`${ACTIVITY_URL}?view=actions&ref=session`);
+
+        await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
+        await flushPromises();
+
+        expect(eventReads(mounted).pop()).toContain('eq(refType,\'session\')');
+        expect(mounted.wrapper.text().split('Reference').length).toBeGreaterThan(2);
+
+        mounted.wrapper.unmount();
+    });
+
     it('should render no Activity tab without EVENT_READ', async () => {
         allow([PermissionName.USER_UPDATE]);
 

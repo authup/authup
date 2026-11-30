@@ -1,6 +1,6 @@
 <script lang="ts">
 import { TranslatorTranslationActionKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import { injectHTTPClient, useTranslation } from '@authup/client-web-kit';
+import { injectHTTPClient, useEntityNameTranslator, useTranslation } from '@authup/client-web-kit';
 import { VCLink } from '@vuecs/link';
 import type { PropType } from 'vue';
 import {
@@ -30,6 +30,7 @@ export default defineComponent({
     },
     setup(props) {
         const client = injectHTTPClient();
+        const translateEntityName = useEntityNameTranslator();
         const title = useTranslation(props.view.summaryLabel ?? props.view.label);
         const viewAll = useTranslation({
             namespace: TranslatorTranslationNamespace.ACTION,
@@ -43,7 +44,7 @@ export default defineComponent({
         onMounted(async () => {
             try {
                 if (props.view.summary) {
-                    summary.value = await props.view.summary(client, props.entityId);
+                    summary.value = await props.view.summary(client, props.entityId, { translateEntityName });
                 }
             } catch {
                 failed.value = true;

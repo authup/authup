@@ -93,7 +93,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             tab: 'activity',
             label: {
                 namespace: TranslatorTranslationNamespace.APP,
-                key: TranslatorTranslationAppKey.ACTIVITY_CHANGES_USER,
+                key: TranslatorTranslationAppKey.ACTIVITY_CHANGES,
             },
             permissions: [PermissionName.EVENT_READ],
             component: () => import('../../components/record/ActivityView.vue').then((m) => m.default),
@@ -109,7 +109,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             tab: 'activity',
             label: {
                 namespace: TranslatorTranslationNamespace.APP,
-                key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS_USER,
+                key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS,
             },
             permissions: [PermissionName.EVENT_READ],
             component: () => import('../../components/record/ActivityView.vue').then((m) => m.default),
