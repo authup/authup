@@ -5,9 +5,11 @@ import { ARoleForm, useTranslations } from '@authup/client-web-kit';
 import type { Role } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
+import RecordSummaries from '../../../components/record/RecordSummaries.vue';
+import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
-    components: { ARoleForm },
+    components: { ARoleForm, RecordSummaries },
     props: {
         entity: {
             type: Object as PropType<Role>,
@@ -35,19 +37,26 @@ export default defineComponent({
             handleUpdated,
             handleFailed,
             translationsDefault,
+            section: LayoutSection.ROLES,
         };
     },
 });
 </script>
 <template>
-    <div>
-        <h6 class="title">
-            {{ translationsDefault.general }}
-        </h6>
-        <ARoleForm
-            :entity="entity"
-            @update="handleUpdated"
-            @failed="handleFailed"
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="lg:col-span-2">
+            <h6 class="title">
+                {{ translationsDefault.general }}
+            </h6>
+            <ARoleForm
+                :entity="entity"
+                @update="handleUpdated"
+                @failed="handleFailed"
+            />
+        </div>
+        <RecordSummaries
+            :section="section"
+            :entity-id="entity.id"
         />
     </div>
 </template>

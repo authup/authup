@@ -1,14 +1,13 @@
 <script lang="ts">
 import {
     TranslatorTranslationAppKey,
-    TranslatorTranslationCommonKey,
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
     injectHTTPClient,
     useEntityNameTranslator,
-    useTranslations,
+    useTranslation,
     useTranslator,
 } from '@authup/client-web-kit';
 import type { Scope } from '@authup/core-kit';
@@ -18,6 +17,7 @@ import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
+import { useRecordTabs } from '../../composables/record-views.ts';
 import { buildRecordHeading } from '../../composables/record.ts';
 import { LayoutSection } from '../../config/layout/index.ts';
 import { useRoute, useRouter } from 'vue-router';
@@ -38,23 +38,16 @@ export default defineComponent({
         // below is awaited.
         const breadcrumbBase = useSectionBreadcrumb(LayoutSection.SCOPES);
 
-        const translationsDefault = useTranslations([
-            {
-                namespace: TranslatorTranslationNamespace.COMMON,
-                key: TranslatorTranslationCommonKey.GENERAL,
-            },
-            {
-                namespace: TranslatorTranslationNamespace.ENTITY,
-                key: TranslatorTranslationEntityKey.CLIENT,
-                count: 2,
-            },
-            {
-                namespace: TranslatorTranslationNamespace.ENTITY,
-                key: TranslatorTranslationEntityKey.SCOPE,
-                count: 1,
-            },
-        ]);
+        const entityLabel = useTranslation({
+            namespace: TranslatorTranslationNamespace.ENTITY,
+            key: TranslatorTranslationEntityKey.SCOPE,
+            count: 1,
+        });
 
+
+        // Resolves permissions through inject(): before the record fetch is awaited.
+        const entityId = ref<string>();
+        const items = useRecordTabs(LayoutSection.SCOPES, entityId);
 
         const translate = useTranslator();
         const translateEntityName = useEntityNameTranslator();
@@ -74,23 +67,7 @@ export default defineComponent({
             await router.replace({ path: '/scopes' });
         }
 
-        const items = computed(() => (entity.value ? [
-            {
-                name: '',
-                icon: 'fa6-solid:arrow-left',
-                url: '/scopes',
-            },
-            {
-                name: translationsDefault.general,
-                icon: 'fa6-solid:bars',
-                url: `/scopes/${entity.value.id}`,
-            },
-            {
-                name: translationsDefault.client,
-                icon: 'fa6-solid:ghost',
-                url: `/scopes/${entity.value.id}/clients`,
-            },
-        ] : []));
+        entityId.value = entity.value?.id;
 
         const heading = computed(() => buildRecordHeading(
             entity.value ?? {},
@@ -114,7 +91,7 @@ export default defineComponent({
                     body: await translate({
                         namespace: TranslatorTranslationNamespace.APP,
                         key: TranslatorTranslationAppKey.ENTITY_UPDATED,
-                        data: { entity: translationsDefault.scope },
+                        data: { entity: entityLabel.value },
                     }),
                 });
             }
@@ -155,7 +132,10 @@ export default defineComponent({
                 {{ heading.subTitle }}
             </p>
         </div>
-        <div class="mb-2">
+        <div
+            class="mb-2"
+            data-record-tabs
+        >
             <VCNavItems
                 :data="items"
                 variant="pills"

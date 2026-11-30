@@ -5,9 +5,11 @@ import { APermissionForm, useTranslations } from '@authup/client-web-kit';
 import type { Permission } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
+import RecordSummaries from '../../../components/record/RecordSummaries.vue';
+import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
-    components: { APermissionForm },
+    components: { APermissionForm, RecordSummaries },
     props: {
         entity: {
             type: Object as PropType<Permission>,
@@ -35,19 +37,26 @@ export default defineComponent({
             handleUpdated,
             handleFailed,
             translationsDefault,
+            section: LayoutSection.PERMISSIONS,
         };
     },
 });
 </script>
 <template>
-    <div>
-        <h6 class="title">
-            {{ translationsDefault.general }}
-        </h6>
-        <APermissionForm
-            :entity="entity"
-            @updated="handleUpdated"
-            @failed="handleFailed"
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="lg:col-span-2">
+            <h6 class="title">
+                {{ translationsDefault.general }}
+            </h6>
+            <APermissionForm
+                :entity="entity"
+                @updated="handleUpdated"
+                @failed="handleFailed"
+            />
+        </div>
+        <RecordSummaries
+            :section="section"
+            :entity-id="entity.id"
         />
     </div>
 </template>

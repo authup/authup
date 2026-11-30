@@ -1,15 +1,12 @@
 <script lang="ts">
 import {
     TranslatorTranslationAppKey,
-    TranslatorTranslationCommonKey,
     TranslatorTranslationEntityKey,
-    TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
     injectHTTPClient,
-    usePermissionCheck,
-    useTranslations,
+    useTranslation,
     useTranslator,
 } from '@authup/client-web-kit';
 import type { Client } from '@authup/core-kit';
@@ -18,9 +15,9 @@ import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
+import { useRecordTabs } from '../../composables/record-views.ts';
 import { buildRecordHeading } from '../../composables/record.ts';
 import { LayoutSection } from '../../config/layout/index.ts';
-import { TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS } from '../../config/permissions.ts';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, buildPathAncestors, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
 import { useErrorToast } from '../../composables/error.ts';
@@ -39,46 +36,16 @@ export default defineComponent({
         // below is awaited.
         const breadcrumbBase = useSectionBreadcrumb(LayoutSection.CLIENTS);
 
-        const hasTokenExchangeCapabilityAccess = usePermissionCheck({ name: TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS });
+        const entityLabel = useTranslation({
+            namespace: TranslatorTranslationNamespace.ENTITY,
+            key: TranslatorTranslationEntityKey.CLIENT,
+            count: 1,
+        });
 
-        const translationsDefault = useTranslations(
-            [
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.GENERAL,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.ENTITY,
-                    key: TranslatorTranslationEntityKey.CLIENT_TOKEN_EXCHANGE_CAPABILITY,
-                    count: 2,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.ENTITY,
-                    key: TranslatorTranslationEntityKey.SCOPE,
-                    count: 2,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.FIELD,
-                    key: TranslatorTranslationFieldKey.URL,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.ENTITY,
-                    key: TranslatorTranslationEntityKey.PERMISSION,
-                    count: 2,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.ENTITY,
-                    key: TranslatorTranslationEntityKey.ROLE,
-                    count: 2,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.ENTITY,
-                    key: TranslatorTranslationEntityKey.CLIENT,
-                    count: 1,
-                },
-            ],
-        );
 
+        // Resolves permissions through inject(): before the record fetch is awaited.
+        const entityId = ref<string>();
+        const items = useRecordTabs(LayoutSection.CLIENTS, entityId);
 
         const translate = useTranslator();
 
@@ -97,43 +64,7 @@ export default defineComponent({
             await router.replace({ path: '/clients' });
         }
 
-        const items = computed(() => (entity.value ? [
-            {
-                name: '',
-                icon: 'fa6-solid:arrow-left',
-                url: '/clients',
-            },
-            {
-                name: translationsDefault.general,
-                icon: 'fa6-solid:bars',
-                url: `/clients/${entity.value.id}`,
-            },
-            {
-                name: translationsDefault.scope,
-                icon: 'fa6-solid:meteor',
-                url: `/clients/${entity.value.id}/scopes`,
-            },
-            {
-                name: translationsDefault.url,
-                icon: 'fa6-solid:link',
-                url: `/clients/${entity.value.id}/url`,
-            },
-            {
-                name: translationsDefault.permission,
-                icon: 'fa6-solid:user-secret',
-                url: `/clients/${entity.value.id}/permissions`,
-            },
-            {
-                name: translationsDefault.role,
-                icon: 'fa6-solid:user-group',
-                url: `/clients/${entity.value.id}/roles`,
-            },
-            ...(hasTokenExchangeCapabilityAccess.value ? [{
-                name: translationsDefault.clientTokenExchangeCapability,
-                icon: 'fa6-solid:right-left',
-                url: `/clients/${entity.value.id}/token-exchange-capabilities`,
-            }] : []),
-        ] : []));
+        entityId.value = entity.value?.id;
 
         const heading = computed(() => buildRecordHeading(entity.value ?? {}));
 
@@ -155,7 +86,7 @@ export default defineComponent({
                     body: await translate({
                         namespace: TranslatorTranslationNamespace.APP,
                         key: TranslatorTranslationAppKey.ENTITY_UPDATED,
-                        data: { entity: translationsDefault.client },
+                        data: { entity: entityLabel.value },
                     }),
                 });
             }
@@ -196,7 +127,10 @@ export default defineComponent({
                 {{ heading.subTitle }}
             </p>
         </div>
-        <div class="mb-2">
+        <div
+            class="mb-2"
+            data-record-tabs
+        >
             <VCNavItems
                 :data="items"
                 variant="pills"

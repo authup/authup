@@ -11,6 +11,7 @@ import type { ObjectLiteral } from '@authup/kit';
 import { buildActivityFilters } from './activity.ts';
 import { JunctionDefinitions } from './junctions.ts';
 import { EntityType } from '@authup/core-kit';
+import type { EntityTypeMap } from '@authup/core-kit';
 import type {
     ActivityDirection,
     AssignedJunction,
@@ -38,7 +39,7 @@ export function buildJunctionSummary(junction: AssignedJunction) {
     const definition = JunctionDefinitions[junction];
 
     return async (client: IClient, id: string): Promise<RecordViewSummary> => {
-        const api = pickEntityAPI(client, junction);
+        const api = pickEntityAPI(client, definition.junction as keyof EntityTypeMap);
 
         if (!api?.getMany) {
             return { total: 0, items: [] };

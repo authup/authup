@@ -1,6 +1,6 @@
 <script lang="ts">
 import { defineQuery } from '@rapiq/core';
-import type { Session, User } from '@authup/core-kit';
+import type { Session } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import {
     TranslatorTranslationActionKey,
@@ -37,13 +37,19 @@ export default defineComponent({
     },
     props: {
         entity: {
-            type: Object as PropType<User>,
+            type: Object as PropType<{ id: string }>,
             required: true,
+        },
+        // The session column the record's id is matched against: a client's
+        // sessions are the ones started for it, across every user.
+        filterKey: {
+            type: String as PropType<'userId' | 'clientId'>,
+            default: 'userId',
         },
     },
     setup(props) {
         const query = computed(() => defineQuery<Session>({
-            filters: { userId: props.entity.id },
+            filters: { [props.filterKey]: props.entity.id },
             sorts: { seenAt: 'DESC' },
         }));
 
@@ -162,7 +168,7 @@ export default defineComponent({
     >
         <template #header="props">
             <div
-                v-if="hasDropPermission"
+                v-if="hasDropPermission && filterKey === 'userId'"
                 class="flex justify-end mb-2"
             >
                 <VCButton

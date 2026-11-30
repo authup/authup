@@ -84,5 +84,22 @@ export type JunctionDefinition = {
     deletePermission: PermissionName,
 };
 
-/** The junction types an assigned-only view supports. */
-export type AssignedJunction = `${EntityType.USER_ROLE}` | `${EntityType.USER_PERMISSION}`;
+/**
+ * The assigned-only views, by id: the junction type for the direction its
+ * owner comes first in, `:by<Owner>` for the reverse direction of a junction
+ * both sides list (a role's users, a scope's clients).
+ */
+export type AssignedJunction = `${EntityType.USER_ROLE}` |
+    `${EntityType.USER_PERMISSION}` |
+    `${EntityType.CLIENT_ROLE}` |
+    `${EntityType.CLIENT_PERMISSION}` |
+    `${EntityType.CLIENT_SCOPE}` |
+    `${EntityType.ROLE_PERMISSION}` |
+    `${EntityType.PERMISSION_POLICY}` |
+    `${EntityType.IDENTITY_PROVIDER_ROLE_MAPPING}` |
+    `${EntityType.USER_ROLE}:byRole` |
+    `${EntityType.CLIENT_ROLE}:byRole` |
+    `${EntityType.ROLE_PERMISSION}:byPermission` |
+    `${EntityType.USER_PERMISSION}:byPermission` |
+    `${EntityType.CLIENT_PERMISSION}:byPermission` |
+    `${EntityType.CLIENT_SCOPE}:byScope`;

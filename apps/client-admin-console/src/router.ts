@@ -10,7 +10,6 @@ import type { RouteRecordRaw, Router } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
 import type { RecordViewTab } from './config/layout/types.ts';
 import { LayoutKey, LayoutSection, RecordViewSections } from './config/layout/index.ts';
-import { TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS } from './config/permissions.ts';
 
 declare module 'vue-router' {
     interface RouteMeta {
@@ -119,15 +118,8 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.CLIENT_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/clients/[id]/index.vue') },
-            { path: 'permissions', component: () => import('./pages/clients/[id]/permissions.vue') },
-            { path: 'roles', component: () => import('./pages/clients/[id]/roles.vue') },
-            { path: 'scopes', component: () => import('./pages/clients/[id]/scopes.vue') },
-            { path: 'url', component: () => import('./pages/clients/[id]/url.vue') },
-            {
-                path: 'token-exchange-capabilities',
-                component: () => import('./pages/clients/[id]/token-exchange-capabilities.vue'),
-                meta: auth(TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS),
-            },
+            { path: 'url', redirect: (to) => ({ path: `/clients/${to.params.id}`, query: to.query }) },
+            ...recordTabRoutes(LayoutSection.CLIENTS, ['access', 'security', 'activity']),
         ],
     },
 
@@ -164,7 +156,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.IDENTITY_PROVIDER_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/identity-providers/[id]/index.vue') },
-            { path: 'roles', component: () => import('./pages/identity-providers/[id]/roles.vue') },
+            ...recordTabRoutes(LayoutSection.IDENTITY_PROVIDERS, ['access', 'activity']),
         ],
     },
 
@@ -231,10 +223,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.PERMISSION_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/permissions/[id]/index.vue') },
-            { path: 'clients', component: () => import('./pages/permissions/[id]/clients.vue') },
-            { path: 'policies', component: () => import('./pages/permissions/[id]/policies.vue') },
-            { path: 'roles', component: () => import('./pages/permissions/[id]/roles.vue') },
-            { path: 'users', component: () => import('./pages/permissions/[id]/users.vue') },
+            ...recordTabRoutes(LayoutSection.PERMISSIONS, ['access', 'activity']),
         ],
     },
 
@@ -306,9 +295,7 @@ export const routes : RouteRecordRaw[] = [
         ]),
         children: [
             { path: '', component: () => import('./pages/roles/[id]/index.vue') },
-            { path: 'clients', component: () => import('./pages/roles/[id]/clients.vue') },
-            { path: 'permissions', component: () => import('./pages/roles/[id]/permissions.vue') },
-            { path: 'users', component: () => import('./pages/roles/[id]/users.vue') },
+            ...recordTabRoutes(LayoutSection.ROLES, ['access', 'activity']),
         ],
     },
 
@@ -331,7 +318,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.SCOPE_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/scopes/[id]/index.vue') },
-            { path: 'clients', component: () => import('./pages/scopes/[id]/clients.vue') },
+            ...recordTabRoutes(LayoutSection.SCOPES, ['access', 'activity']),
         ],
     },
 

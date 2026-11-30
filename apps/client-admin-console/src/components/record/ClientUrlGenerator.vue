@@ -13,7 +13,7 @@ import { EntityType } from '@authup/core-kit';
 import { VCFormInput, VCFormSwitch } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
-import { injectAdminConsoleConfig } from '../../../di.ts';
+import { injectAdminConsoleConfig } from '../../di.ts';
 
 export default defineComponent({
     components: {
@@ -102,8 +102,10 @@ export default defineComponent({
 });
 </script>
 <template>
-    <div>
-        <h6>{{ translationsApp.urlGenerator }}</h6>
+    <div data-client-url>
+        <h6 class="title">
+            {{ translationsApp.urlGenerator }}
+        </h6>
         <div class="mb-1">
             {{ translationsApp.urlGeneratorHint }}
         </div>

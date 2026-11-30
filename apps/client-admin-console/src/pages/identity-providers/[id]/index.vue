@@ -4,9 +4,11 @@ import { AIdentityProviderForm } from '@authup/client-web-kit';
 import type { IdentityProvider } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
+import RecordSummaries from '../../../components/record/RecordSummaries.vue';
+import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
-    components: { AIdentityProviderForm },
+    components: { AIdentityProviderForm, RecordSummaries },
     props: {
         entity: {
             type: Object as PropType<IdentityProvider>,
@@ -26,15 +28,24 @@ export default defineComponent({
         return {
             handleUpdated,
             handleFailed,
+            section: LayoutSection.IDENTITY_PROVIDERS,
         };
     },
 });
 </script>
 <template>
-    <AIdentityProviderForm
-        :entity="entity"
-        :realm-id="entity.realmId"
-        @updated="handleUpdated"
-        @failed="handleFailed"
-    />
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="lg:col-span-2">
+            <AIdentityProviderForm
+                :entity="entity"
+                :realm-id="entity.realmId"
+                @updated="handleUpdated"
+                @failed="handleFailed"
+            />
+        </div>
+        <RecordSummaries
+            :section="section"
+            :entity-id="entity.id"
+        />
+    </div>
 </template>

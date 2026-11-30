@@ -4,16 +4,15 @@ import { TranslatorTranslationCommonKey, TranslatorTranslationFieldKey, Translat
 import { AUserForm, AUserPasswordForm, useTranslations } from '@authup/client-web-kit';
 import type { User } from '@authup/core-kit';
 import type { PropType } from 'vue';
-import { computed, defineComponent } from 'vue';
-import RecordSummary from '../../../components/record/RecordSummary.vue';
-import { useVisibleViews } from '../../../composables/record-views.ts';
+import { defineComponent } from 'vue';
+import RecordSummaries from '../../../components/record/RecordSummaries.vue';
 import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
     components: {
         AUserForm,
         AUserPasswordForm,
-        RecordSummary,
+        RecordSummaries,
     },
     props: {
         entity: {
@@ -34,10 +33,6 @@ export default defineComponent({
             },
         ]);
 
-        // Resolves permissions through inject(): synchronously, before any await.
-        const visible = useVisibleViews(LayoutSection.USERS);
-        const summaryViews = computed(() => visible.value.filter((view) => view.summary));
-
         const handleUpdated = (e: User) => {
             emit('updated', e);
         };
@@ -50,7 +45,7 @@ export default defineComponent({
             handleUpdated,
             handleFailed,
             translationsDefault,
-            summaryViews,
+            section: LayoutSection.USERS,
         };
     },
 });
@@ -79,17 +74,9 @@ export default defineComponent({
                 @failed="handleFailed"
             />
         </div>
-        <div
-            class="flex flex-col gap-4"
-            data-record-summaries
-        >
-            <RecordSummary
-                v-for="view in summaryViews"
-                :key="view.key"
-                :view="view"
-                :base="`/users/${entity.id}`"
-                :entity-id="entity.id"
-            />
-        </div>
+        <RecordSummaries
+            :section="section"
+            :entity-id="entity.id"
+        />
     </div>
 </template>
