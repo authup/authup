@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+// Upstream: tada5hi/vuecs#1801 (local copy until @vuecs/filters ships it)
+
 /** The in-control value of a filter's "any" option, `''` outside it. */
 export const FILTER_ANY_VALUE = '__any';
 

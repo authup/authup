@@ -28,8 +28,7 @@ import { storeToRefs } from 'pinia';
 import { computed, defineComponent, ref } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
-import { watchFilterReload } from '../../../composables/filter-query.ts';
-import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
+import { useTableSort, watchFilterReload, withSortableColumns } from '@authup/client-web-admin-kit';
 
 const TRUST_ANCHOR_SORT_KEYS = ['name', 'enabled', 'createdAt'];
 

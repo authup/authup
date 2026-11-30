@@ -41,21 +41,23 @@ import {
     defineComponent,
     ref,
 } from 'vue';
-import FilterChoice from '../../../components/filter/FilterChoice.vue';
-import FilterField from '../../../components/filter/FilterField.vue';
-import FilterLayout from '../../../components/filter/FilterLayout.vue';
-import FilterRail from '../../../components/filter/FilterRail.vue';
-import FilterSearch from '../../../components/filter/FilterSearch.vue';
-import FilterSelect from '../../../components/filter/FilterSelect.vue';
 import {
+    AFilterChoice,
+    AFilterField,
+    AFilterLayout,
+    AFilterRail,
+    AFilterSearch,
+    AFilterSelect,
     buildFilterDateConditions,
     buildFilterSearchCondition,
     buildFilterValueCondition,
     compactConditions,
-} from '../../../composables/filter-condition.ts';
-import { useClientFilterOptions } from '../../../composables/filter-options.ts';
-import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
-import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
+    useClientFilterOptions,
+    useFilterQuery,
+    useTableSort,
+    watchFilterReload,
+    withSortableColumns,
+} from '@authup/client-web-admin-kit';
 
 /** The event fields a search may target alone: each leads an index. */
 const EVENT_SEARCH_FIELDS = ['actorName', 'requestIpAddress'];
@@ -79,12 +81,12 @@ export default defineComponent({
     components: {
         APagination,
         AEvents,
-        FilterChoice,
-        FilterField,
-        FilterLayout,
-        FilterRail,
-        FilterSearch,
-        FilterSelect,
+        AFilterChoice,
+        AFilterField,
+        AFilterLayout,
+        AFilterRail,
+        AFilterSearch,
+        AFilterSelect,
         VCButton,
         VCFormDateRange,
         VCIcon,
@@ -289,7 +291,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <FilterLayout>
+    <AFilterLayout>
         <AEvents
             ref="collection"
             :query="query"
@@ -375,11 +377,11 @@ export default defineComponent({
             </template>
         </AEvents>
         <template #filters>
-            <FilterRail
+            <AFilterRail
                 :active="filterActive"
                 @reset="filter.reset"
             >
-                <FilterSearch
+                <AFilterSearch
                     :model-value="filterValues.q"
                     :field="filterValues.in"
                     :fields="searchFields"
@@ -387,7 +389,7 @@ export default defineComponent({
                     @update:model-value="filter.set({ q: $event })"
                     @update:field="filter.set({ in: $event })"
                 />
-                <FilterField :label="translations.createdAt">
+                <AFilterField :label="translations.createdAt">
                     <VCFormDateRange
                         v-model="dateRange"
                         :presets="dateRangePresets"
@@ -395,51 +397,51 @@ export default defineComponent({
                         :to-label="translations.dateRangeTo"
                         :presets-label="translations.dateRangePresets"
                     />
-                </FilterField>
-                <FilterField :label="translations.scope">
-                    <FilterChoice
+                </AFilterField>
+                <AFilterField :label="translations.scope">
+                    <AFilterChoice
                         :model-value="filterValues.scope"
                         :options="scopeOptions"
                         :label="translations.scope"
                         @update:model-value="filter.set({ scope: $event })"
                     />
-                </FilterField>
-                <FilterField :label="translations.event">
-                    <FilterSelect
+                </AFilterField>
+                <AFilterField :label="translations.event">
+                    <AFilterSelect
                         :model-value="filterValues.event"
                         :options="eventOptions"
                         :label="translations.event"
                         @update:model-value="filter.set({ event: $event })"
                     />
-                </FilterField>
-                <FilterField :label="translations.actor">
-                    <FilterChoice
+                </AFilterField>
+                <AFilterField :label="translations.actor">
+                    <AFilterChoice
                         :model-value="filterValues.actor"
                         :options="actorOptions"
                         :label="translations.actor"
                         @update:model-value="filter.set({ actor: $event })"
                     />
-                </FilterField>
-                <FilterField :label="translations.ref">
-                    <FilterSelect
+                </AFilterField>
+                <AFilterField :label="translations.ref">
+                    <AFilterSelect
                         :model-value="filterValues.ref"
                         :options="refOptions"
                         :label="translations.ref"
                         @update:model-value="filter.set({ ref: $event })"
                     />
-                </FilterField>
-                <FilterField
+                </AFilterField>
+                <AFilterField
                     v-if="clientOptions.length > 0"
                     :label="translations.client"
                 >
-                    <FilterSelect
+                    <AFilterSelect
                         :model-value="filterValues.client"
                         :options="clientOptions"
                         :label="translations.client"
                         @update:model-value="filter.set({ client: $event })"
                     />
-                </FilterField>
-            </FilterRail>
+                </AFilterField>
+            </AFilterRail>
         </template>
-    </FilterLayout>
+    </AFilterLayout>
 </template>

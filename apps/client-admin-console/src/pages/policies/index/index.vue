@@ -31,22 +31,24 @@ import {
 } from '@authup/i18n';
 import { storeToRefs } from 'pinia';
 import type { TableColumn } from '@vuecs/table';
-import FilterChoice from '../../../components/filter/FilterChoice.vue';
-import FilterField from '../../../components/filter/FilterField.vue';
-import FilterLayout from '../../../components/filter/FilterLayout.vue';
-import FilterRail from '../../../components/filter/FilterRail.vue';
-import FilterSearch from '../../../components/filter/FilterSearch.vue';
-import FilterSelect from '../../../components/filter/FilterSelect.vue';
-import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import {
+    AFilterChoice,
+    AFilterField,
+    AFilterLayout,
+    AFilterRail,
+    AFilterSearch,
+    AFilterSelect,
     FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
     buildFilterSearchCondition,
     buildFilterValueCondition,
     composeFilters,
-} from '../../../composables/filter-condition.ts';
-import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
-import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
+    useFilterQuery,
+    useTableSort,
+    watchFilterReload,
+    withSortableColumns,
+} from '@authup/client-web-admin-kit';
+import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 const FILTER_KEYS = [
@@ -65,12 +67,12 @@ export default defineComponent({
         APagination,
         AEntityDelete,
         APolicies,
-        FilterChoice,
-        FilterField,
-        FilterLayout,
-        FilterRail,
-        FilterSearch,
-        FilterSelect,
+        AFilterChoice,
+        AFilterField,
+        AFilterLayout,
+        AFilterRail,
+        AFilterSearch,
+        AFilterSelect,
         VCFormCheckbox,
         VCTimeago,
         VCButton,
@@ -211,7 +213,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <FilterLayout>
+    <AFilterLayout>
         <APolicies
             ref="collection"
             :query="query"
@@ -280,38 +282,38 @@ export default defineComponent({
             </template>
         </APolicies>
         <template #filters>
-            <FilterRail
+            <AFilterRail
                 :active="filterActive"
                 @reset="filter.reset"
             >
-                <FilterSearch
+                <AFilterSearch
                     :model-value="filterValues.q"
                     :field="filterValues.in"
                     :fields="searchFields"
                     @update:model-value="filter.set({ q: $event })"
                     @update:field="filter.set({ in: $event })"
                 />
-                <FilterField :label="translations.type">
-                    <FilterSelect
+                <AFilterField :label="translations.type">
+                    <AFilterSelect
                         :model-value="filterValues.type"
                         :options="typeOptions"
                         :label="translations.type"
                         @update:model-value="filter.set({ type: $event })"
                     />
-                </FilterField>
-                <FilterField :label="translations.filterOrigin">
-                    <FilterChoice
+                </AFilterField>
+                <AFilterField :label="translations.filterOrigin">
+                    <AFilterChoice
                         :model-value="filterValues.builtIn"
                         :options="originOptions"
                         :label="translations.filterOrigin"
                         @update:model-value="filter.set({ builtIn: $event })"
                     />
-                </FilterField>
+                </AFilterField>
                 <VCFormCheckbox
                     v-model="topLevelOnly"
                     :label-content="translations.filterTopLevel"
                 />
-            </FilterRail>
+            </AFilterRail>
         </template>
-    </FilterLayout>
+    </AFilterLayout>
 </template>

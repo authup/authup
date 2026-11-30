@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { parseTableSort, serializeTableSort, withSortableColumns } from '../../src/composables/table-sort.ts';
+import { parseTableSort, serializeTableSort, withSortableColumns } from '../../src/index.ts';
 
 describe('src/composables/table-sort.ts', () => {
     const allowed = ['name', 'createdAt', 'updatedAt'];

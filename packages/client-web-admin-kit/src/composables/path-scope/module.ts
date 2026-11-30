@@ -5,13 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EntityListQueryInput, ListLoadFn } from '@authup/client-web-kit';
 import { buildPathScopeCondition, injectHTTPClient } from '@authup/client-web-kit';
 import type { Path } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import type { ICondition } from '@rapiq/core';
 import { and, defineQuery, eq } from '@rapiq/core';
-import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue';
 import {
     computed,
     ref,
@@ -19,7 +17,14 @@ import {
     watch,
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { writeRouteQuery } from './route-query.ts';
+import { writeRouteQuery } from '../route-query/index.ts';
+import type {
+    PathScope,
+    PathScopeContext,
+    PathScopeFilters,
+    PathScopePage,
+    ReloadableCollection,
+} from './types.ts';
 
 /** The query parameter a folder-scoped collection page carries its folder in. */
 export const PATH_SCOPE_QUERY_KEY = 'path';
@@ -55,17 +60,6 @@ export const PATH_SCOPE_ID_LIMIT = 300;
  * `IN` filter's, and the pane builds no filter.
  */
 export const PATH_TREE_LIMIT = PATH_SCOPE_PAGE_LIMIT * PATH_SCOPE_LIMIT;
-
-/** The filter a folder scope contributes to a collection page's query. */
-export type PathScopeFilters = {
-    pathId?: string[]
-};
-
-/** One page of a folder lookup, as the collection response carries it. */
-export type PathScopePage = {
-    data: Path[],
-    meta?: { total?: number }
-};
 
 /**
  * Walk a folder lookup to completion, bounded by {@see PATH_SCOPE_PAGE_LIMIT}
@@ -118,12 +112,6 @@ export async function collectPathPages(
 
 /** How long to wait before looking at a busy collection again. */
 const RELOAD_POLL_INTERVAL = 50;
-
-/** The part of a collection's exposed surface a reload needs. */
-export type ReloadableCollection<T extends ObjectLiteral = ObjectLiteral> = {
-    load: ListLoadFn<EntityListQueryInput<T>>,
-    busy?: boolean
-};
 
 /**
  * Which reload is the current one. A newer scope supersedes an older one
@@ -182,67 +170,6 @@ export async function reloadCollection<T extends ObjectLiteral>(
         });
     }
 }
-
-export type PathScopeContext = {
-    /** The realm whose folders are offered and resolved. */
-    realmId?: MaybeRefOrGetter<string | undefined>,
-    /**
-     * Whether the actor may read folders at all. A page gates this on
-     * `PATH_READ`: without it there is no folder to scope by, so the scope
-     * reads as absent and no folder request is made.
-     */
-    enabled?: MaybeRefOrGetter<boolean>,
-    /**
-     * Whether `enabled` is the settled verdict rather than the permission
-     * check's fail-closed default. While it is not, a folder in the route
-     * reads as pending, so a deep link holds its first load instead of
-     * listing every row for one request (#3632).
-     */
-    settled?: MaybeRefOrGetter<boolean>
-};
-
-export type PathScope = {
-    /** The selected folder's full path, or null while the page is unscoped. */
-    path: ComputedRef<string | null>,
-    /** The realm's folders, the tree the control renders. */
-    options: Ref<Path[]>,
-    /**
-     * True when the realm holds more folders than {@see PATH_TREE_LIMIT}.
-     * The pane then shows a prefix of the tree, so the page has to say that
-     * a folder may be missing rather than let it read as absent.
-     */
-    optionsTruncated: Ref<boolean>,
-    /**
-     * True while the folder named by the route is being resolved, or while
-     * the permission check that decides whether it is resolved at all has
-     * not settled yet.
-     */
-    pending: ComputedRef<boolean>,
-    /**
-     * True when the folder lookup failed. The scope then lists nothing
-     * (fail-closed), so the page has to say why rather than let it read as
-     * an empty folder, and can offer {@see PathScope.retry}.
-     */
-    failed: Ref<boolean>,
-    /**
-     * True when the lookup answered but the named folder does not exist
-     * (renamed, moved or deleted since the link was made). It lists nothing
-     * as well, for the same reason.
-     */
-    missing: Ref<boolean>,
-    /** Repeat the folder lookup, the answer to a failed one. */
-    retry: () => void,
-    /**
-     * True when the subtree outgrew {@see PATH_SCOPE_PAGE_LIMIT} pages. The
-     * scope then narrows NOTHING, so a page that renders the list has to say
-     * why it is showing every row.
-     */
-    truncated: Ref<boolean>,
-    /** The `pathId` filter the page spreads into its own query. */
-    filters: ComputedRef<PathScopeFilters>,
-    /** Write the folder into the route, or clear it with `null`. */
-    select: (path: string | null) => void
-};
 
 /**
  * The `?path=` value. An absent, empty or repeated parameter reads as no

@@ -169,11 +169,11 @@ Deliberately NOT on the base: `transaction()` (user, client, path; path runs thr
 
 ### Service Pattern (Core Business Logic)
 
-Each entity has a service that encapsulates all business logic: permission checks, validation, realm defaulting, uniqueness checks, and entity persistence. Services are defined in `core/entities/{entity}/`.
+Each entity has a service holding all its business logic (see *Service responsibility* below), defined in `core/entities/{entity}/`.
 
 #### ActorContext
 
-Services receive an `ActorContext` instead of a raw HTTP request. This decouples business logic from HTTP:
+Services receive an `ActorContext` instead of a raw HTTP request:
 
 ```typescript
 // @authup/server-kit (packages/server-kit/src/core/actor/types.ts)
@@ -289,7 +289,6 @@ Service responsibility:
 - Uniqueness checks via `repository.checkUniqueness()`
 - Realm defaulting (realm-bound entities only), built-in entity protection, name-lock enforcement
 - Entity creation, merging, and persistence
-- Returns domain objects (no HTTP response formatting)
 
 **An UPDATE is evaluated against the stored row AND the updated row**
 (`AbstractEntityService.evaluateUpdate`, #3654). Evaluating only the updated
@@ -334,25 +333,7 @@ Non-entity workflows live under `core/identity/`:
 
 These services own their own validation (inline validators, not from `@authup/core-kit`), and accept `Record<string, any>` raw data.
 
-Workflow services receive options via their context type:
-
-```typescript
-export type RegistrationServiceOptions = {
-    registrationEnabled?: boolean,
-    emailVerificationEnabled?: boolean,
-    publicUrl?: string,
-    passwordMinLength?: number,
-};
-
-export type PasswordRecoveryServiceOptions = {
-    passwordRecoveryEnabled?: boolean,
-    emailVerificationEnabled?: boolean,
-    publicUrl?: string,
-    passwordMinLength?: number,
-};
-```
-
-Feature gates check these options before proceeding (e.g. `if (!this.options.registrationEnabled) throw ...`). Options are wired from app config in `app/modules/http/modules/controller.ts`.
+Workflow services receive their feature options (`RegistrationServiceOptions`, `PasswordRecoveryServiceOptions`: the `*Enabled` gates, `publicUrl`, `passwordMinLength`) via their context type, wired from app config in `app/modules/http/modules/controller.ts`. Feature gates check them before proceeding.
 
 **Password minimum length:** the config key `passwordMinLength` (ENV
 `PASSWORD_MIN_LENGTH`, default 10, max 512) drives every user-password write
@@ -506,15 +487,11 @@ export class RoleController {
 Controller conventions:
 - Return type is a literal annotation (`Promise<EntityRecordResponse<Role>>`, `Promise<EntityCollectionResponse<Role>>`). This lets `@trapi/swagger` extract the response schema from the method signature. Services still return bare domain entities. The controller owns the envelope. Excluded from the envelope (protocol/bespoke shapes, stay flat): the OAuth2/OIDC surface (`/token*`, `/authorize`, jwks + openid-configuration, `/userinfo`, `/logout`), the register/activate/password workflows, `/`, the authenticator-challenge surface, permission/policy `check`, the batch `POST /authorization/check` (a bare array), and session `deleteMany` (`{ count }`).
 - Body parameter type is the concrete payload type (`@DBody() data: RoleCreatePayload`): sourced from `@authup/core-http-kit`. Naming convention: `<Entity>CreatePayload` for POST, `<Entity>UpdatePayload` for POST `/:id`, `<Entity>SavePayload` for PUT `/:id`. Response shapes that genuinely diverge from the domain entity (e.g. `PolicyResponse`, `RegisterResponse`, `PasswordForgotResponse`) keep a named alias; trivial passthrough aliases are not introduced.
-- **No business logic**: no permission checks, no validation, no entity manipulation
-- Read the routup event via `@DContext() event: IAppEvent`
+- **No business logic**: no permission checks, no validation, no entity manipulation; delegate all work to `this.service.*()`
+- Read the event via `@DContext() event: IAppEvent`, the query via `useRequestQuery(event)` (`@routup/basic/query`), path params via `@DPath('id')` or `event.params.id`, and build the actor via `buildActorContext(event)`
 - Read the body via `@DBody() data: <RequestType>`. A body-taking entity controller carries class-level `@DConsumes` (json, urlencoded; 415 otherwise, #3916); browser-facing workflow controllers carry none
-- Read query via `useRequestQuery(event)` from `@routup/basic/query`
 - A method that decodes one additionally carries `@DQuerySchema(<EntityType>, 'collection' | 'record' | 'filters')` next to its `@DGet` (or its `@DDelete`, for the two bulk revokes). It is a build-time marker with no runtime effect, and it is what puts the endpoint's query parameters into the OpenAPI document; a `describeQuerySchema` call in an unmarked method fails the build. See *Query vocabulary discovery*.
-- Read path params via `@DPath('id') id: string` or `event.params.id`
-- Build actor via `buildActorContext(event)`
 - For realm-scoped writes (create / update / save) on controllers that are dual-mounted at `/realms/:realmId/<entity>`, call `applyRouteRealmIDToBody(event, data)` before delegating: route realm wins silently over body realm. For realm-scoped reads, pass `getRequestRealmID(event)` as the realm key argument. See *Realm Scoping Model → Nested Route Mounting*.
-- Delegate all work to `this.service.*()` methods
 - A method that always answers a non-200 status declares it with `@DStatus(201)` / `@DStatus(202)`, which also documents the return type under that status. Set `event.response.status` only when the status depends on the outcome (a `PUT` upsert answers `created ? 201 : 202`); the method's status wins at runtime, so it documents both with `@DStatus(201)` + `@DReturns<...>(202)`. Never use `sendCreated`/`sendAccepted` because they erase the typed return value that trapi extracts.
 
 Exceptions where controllers retain some logic:
@@ -526,16 +503,7 @@ No controller (or service) reaches for global singletons: cross-cutting services
 
 ### Wiring (Module Layer)
 
-Factory methods in `app/modules/http/modules/controller.ts` wire repositories, services, and controllers:
-
-```typescript
-createRoleController(container: IDIContainer) {
-    const dataSource = container.resolve<DataSource>(DatabaseInjectionKey.DataSource);
-    const repository = new RoleRepositoryAdapter(dataSource);
-    const service = new RoleService({ repository });
-    return new RoleController({ service });
-}
-```
+Factory methods in `app/modules/http/modules/controller.ts` (`createRoleController(container)`, ...) resolve the `DataSource` from the container and construct the repository adapter, the service and the controller.
 
 ### Cross-Cutting Services via DIP (no singletons)
 

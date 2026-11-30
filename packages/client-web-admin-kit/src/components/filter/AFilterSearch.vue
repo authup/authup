@@ -1,4 +1,5 @@
 <script lang="ts">
+// Upstream: tada5hi/vuecs#1801 (local copy until @vuecs/filters ships it)
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationCommonKey,
@@ -15,7 +16,7 @@ import {
     ref,
     watch,
 } from 'vue';
-import FilterSelect from './FilterSelect.vue';
+import AFilterSelect from './AFilterSelect.vue';
 import { FILTER_SEARCH_DEBOUNCE } from './constants.ts';
 
 /**
@@ -25,7 +26,7 @@ import { FILTER_SEARCH_DEBOUNCE } from './constants.ts';
  */
 export default defineComponent({
     components: {
-        FilterSelect,
+        AFilterSelect,
         VCFormInput,
     },
     props: {
@@ -131,7 +132,7 @@ export default defineComponent({
             :placeholder="translations.search"
             @update:model-value="update"
         />
-        <FilterSelect
+        <AFilterSelect
             v-if="fields.length > 0"
             :model-value="selectedField"
             :options="fields"

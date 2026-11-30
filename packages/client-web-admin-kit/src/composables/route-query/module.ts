@@ -5,10 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { LocationQueryRaw, Router } from 'vue-router';
+// Upstream: tada5hi/vuecs#1801 (local copy until @vuecs/filters ships it)
 
-/** A patch of query keys; `''`, `null` or `undefined` removes a key. */
-export type RouteQueryPatch = Record<string, string | null | undefined>;
+import type { LocationQueryRaw, Router } from 'vue-router';
+import type { RouteQueryPatch } from './types.ts';
 
 /** The writes waiting for the next navigation, one batch per router. */
 const pendingPatches = new WeakMap<Router, RouteQueryPatch>();

@@ -12,6 +12,8 @@
         "apps/server-core": {"component": "server-core"},
 
         "packages/access": {"component": "access"},
+        "packages/client-web-admin-kit": {"component": "client-web-admin-kit"},
+        "packages/client-web-admin-kit-theme": {"component": "client-web-admin-kit-theme"},
         "packages/client-web-kit": {"component": "client-web-kit"},
         "packages/client-web-kit-theme": {"component": "client-web-kit-theme"},
         "packages/client-web-nuxt": {"component": "client-web-nuxt"},
@@ -60,6 +62,8 @@
                 "server-core",
 
                 "access",
+                "client-web-admin-kit",
+                "client-web-admin-kit-theme",
                 "client-web-kit",
                 "client-web-kit-theme",
                 "client-web-nuxt",

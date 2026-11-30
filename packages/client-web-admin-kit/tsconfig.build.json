@@ -1,0 +1,21 @@
+{
+    "extends": "../../tsconfig.build.json",
+
+    "compilerOptions": {
+        "rootDir": "./src",
+        "outDir": "./dist",
+        "lib": [
+            "dom",
+            "ESNext"
+        ],
+        "strict": false
+    },
+    "exclude": [
+        "node_modules",
+        "dist"
+    ],
+    "include": [
+        "types/**/*.d.ts",
+        "src/**/*.ts"
+    ]
+}

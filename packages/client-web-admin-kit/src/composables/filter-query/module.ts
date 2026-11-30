@@ -5,26 +5,18 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+// Upstream: tada5hi/vuecs#1801 (local copy until @vuecs/filters ships it)
+
 import type { ObjectLiteral } from '@authup/kit';
-import type { ComputedRef, WatchSource } from 'vue';
+import type { WatchSource } from 'vue';
 import { computed, watch } from 'vue';
-import type { ReloadableCollection } from './path-scope.ts';
-import { reloadCollection } from './path-scope.ts';
-import type { RouteQueryPatch } from './route-query.ts';
-import { writeRouteQuery } from './route-query.ts';
+import type { ReloadableCollection } from '../path-scope/index.ts';
+import { reloadCollection } from '../path-scope/index.ts';
+import type { RouteQueryPatch } from '../route-query/index.ts';
+import { writeRouteQuery } from '../route-query/index.ts';
 import type { LocationQuery } from 'vue-router';
 import { useRoute, useRouter } from 'vue-router';
-
-export type FilterQuery<K extends string> = {
-    /** The current value of every key, `''` when the route carries none. */
-    values: ComputedRef<Record<K, string>>,
-    /** Write several keys in one navigation; `''` removes a key. */
-    set: (patch: Partial<Record<K, string>>) => void,
-    /** Remove every key, plus the `extra` keys the page owns elsewhere. */
-    reset: () => void,
-    /** True when any key, `extra` included, is set. */
-    active: ComputedRef<boolean>,
-};
+import type { FilterQuery } from './types.ts';
 
 /**
  * Reload a collection whenever its base query's filters change. The

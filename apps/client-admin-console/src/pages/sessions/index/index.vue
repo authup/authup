@@ -37,21 +37,23 @@ import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
 import { computed, defineComponent, ref } from 'vue';
-import FilterChoice from '../../../components/filter/FilterChoice.vue';
-import FilterField from '../../../components/filter/FilterField.vue';
-import FilterLayout from '../../../components/filter/FilterLayout.vue';
-import FilterRail from '../../../components/filter/FilterRail.vue';
-import FilterSelect from '../../../components/filter/FilterSelect.vue';
-import EntityActivity from '../../../components/stats/EntityActivity.vue';
-import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 import {
+    AFilterChoice,
+    AFilterField,
+    AFilterLayout,
+    AFilterRail,
+    AFilterSelect,
     buildFilterDateConditions,
     buildFilterValueCondition,
     composeFilters,
-} from '../../../composables/filter-condition.ts';
-import { useClientFilterOptions } from '../../../composables/filter-options.ts';
-import { useFilterQuery, watchFilterReload } from '../../../composables/filter-query.ts';
-import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
+    useClientFilterOptions,
+    useFilterQuery,
+    useTableSort,
+    watchFilterReload,
+    withSortableColumns,
+} from '@authup/client-web-admin-kit';
+import EntityActivity from '../../../components/stats/EntityActivity.vue';
+import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 const FILTER_KEYS = [
     'kind',
@@ -82,11 +84,11 @@ export default defineComponent({
         AEntityDelete,
         APagination,
         ASessions,
-        FilterChoice,
-        FilterField,
-        FilterLayout,
-        FilterRail,
-        FilterSelect,
+        AFilterChoice,
+        AFilterField,
+        AFilterLayout,
+        AFilterRail,
+        AFilterSelect,
         VCButton,
         VCFormCheckbox,
         VCFormDateRange,
@@ -264,7 +266,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <FilterLayout>
+    <AFilterLayout>
         <ASessions
             ref="collection"
             :query="query"
@@ -388,30 +390,30 @@ export default defineComponent({
             </template>
         </ASessions>
         <template #filters>
-            <FilterRail
+            <AFilterRail
                 :active="filterActive"
                 @reset="filter.reset"
             >
-                <FilterField :label="translations.subject">
-                    <FilterChoice
+                <AFilterField :label="translations.subject">
+                    <AFilterChoice
                         :model-value="filterValues.kind"
                         :options="subjectKindOptions"
                         :label="translations.subject"
                         @update:model-value="filter.set({ kind: $event })"
                     />
-                </FilterField>
-                <FilterField
+                </AFilterField>
+                <AFilterField
                     v-if="clientOptions.length > 0"
                     :label="translations.client"
                 >
-                    <FilterSelect
+                    <AFilterSelect
                         :model-value="filterValues.client"
                         :options="clientOptions"
                         :label="translations.client"
                         @update:model-value="filter.set({ client: $event })"
                     />
-                </FilterField>
-                <FilterField :label="translations.seenAt">
+                </AFilterField>
+                <AFilterField :label="translations.seenAt">
                     <VCFormDateRange
                         v-model="dateRange"
                         :presets="dateRangePresets"
@@ -419,12 +421,12 @@ export default defineComponent({
                         :to-label="translations.dateRangeTo"
                         :presets-label="translations.dateRangePresets"
                     />
-                </FilterField>
+                </AFilterField>
                 <VCFormCheckbox
                     v-model="expiringSoon"
                     :label-content="translations.filterExpiringSoon"
                 />
-            </FilterRail>
+            </AFilterRail>
         </template>
-    </FilterLayout>
+    </AFilterLayout>
 </template>
