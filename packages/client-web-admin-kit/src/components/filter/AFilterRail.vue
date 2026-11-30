@@ -1,4 +1,5 @@
 <script lang="ts">
+// Upstream: tada5hi/vuecs#1801 (local copy until @vuecs/filters ships it)
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { useTranslationsForNamespace } from '@authup/client-web-kit';
 import { VCButton } from '@vuecs/button';

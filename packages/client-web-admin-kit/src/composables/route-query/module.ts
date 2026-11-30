@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+// Upstream: tada5hi/vuecs#1801 (local copy until @vuecs/filters ships it)
+
 import type { LocationQueryRaw, Router } from 'vue-router';
 import type { RouteQueryPatch } from './types.ts';
 

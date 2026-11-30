@@ -1,4 +1,5 @@
 <script lang="ts">
+// Upstream: tada5hi/vuecs#1801 (local copy until @vuecs/filters ships it)
 import { defineComponent } from 'vue';
 
 export default defineComponent({});

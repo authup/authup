@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+// Upstream: tada5hi/vuecs#1801 (local sort helpers until @vuecs/table ships them)
+
 import type { ObjectLiteral } from '@authup/kit';
 import type { TableColumn, TableSortState } from '@vuecs/table';
 import { computed } from 'vue';
