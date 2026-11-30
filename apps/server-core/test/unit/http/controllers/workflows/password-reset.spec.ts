@@ -12,6 +12,7 @@ import {
     expect,
     it,
 } from 'vitest';
+import { EntityType, EventName } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
 import { MailInjectionKey } from '../../../../../src/app/index.ts';
 import { FakeMailClient } from '../../../core/helpers/index.ts';
@@ -52,6 +53,18 @@ describe('http/controller/password-reset', () => {
         });
 
         expect(grant.access_token).toBeDefined();
+
+        const { data: events } = await suite.client.event.getMany({
+            filters: {
+                'references.refType': EntityType.USER,
+                'references.refId': user.id,
+            },
+        });
+
+        expect(events.map((event) => event.name)).toEqual(expect.arrayContaining([
+            EventName.PASSWORD_RESET_REQUESTED,
+            EventName.PASSWORD_RESET_COMPLETED,
+        ]));
     });
     it('should refuse a mailed code once the password changed', async () => {
         const { data: user } = await suite.client.user.create(createFakeUser());

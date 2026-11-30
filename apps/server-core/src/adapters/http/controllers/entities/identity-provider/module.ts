@@ -879,6 +879,10 @@ export class IdentityProviderController {
             name: EventName.IDENTITY_PROVIDER_LINKED,
             refType: EventRefType.IDENTITY_PROVIDER_ACCOUNT,
             refId: account.id,
+            references: [
+                { refType: EntityType.USER, refId: account.userId },
+                { refType: EntityType.IDENTITY_PROVIDER, refId: provider.id },
+            ],
             realmId: account.userRealmId ?? provider.realmId ?? null,
             actorType: IdentityType.USER,
             actorId: account.userId,
