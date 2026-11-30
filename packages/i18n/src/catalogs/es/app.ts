@@ -99,6 +99,7 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.REMOVE_CONFIRM_DESCRIPTION]: '¿Seguro que quieres quitar esta asignación? Puedes volver a asignarla en cualquier momento.',
     [TranslatorTranslationAppKey.ASSIGNMENT_REMOVE_CONFIRM_TITLE]: '¿Quitar la asignación "{{name}}"?',
     [TranslatorTranslationAppKey.ASSIGN_LIMIT_HINT]: 'Se muestran los primeros {{limit}}. Afina la búsqueda para encontrar más.',
+    [TranslatorTranslationAppKey.ASSIGNED]: 'Asignado',
 
     [TranslatorTranslationAppKey.SESSION_REVOKE_OTHERS]: 'Cerrar sesión en otros dispositivos',
     [TranslatorTranslationAppKey.SESSION_REVOKE_OTHERS_CONFIRM_TITLE]: '¿Cerrar sesión en otros dispositivos?',

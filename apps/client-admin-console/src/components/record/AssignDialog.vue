@@ -76,6 +76,7 @@ export default defineComponent({
                 key: TranslatorTranslationAppKey.ASSIGN_LIMIT_HINT,
                 data: { limit: PAGE_LIMIT },
             },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ASSIGNED },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SEARCH },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.NO_RESULTS },
         ]);
@@ -190,7 +191,7 @@ export default defineComponent({
         const confirm = async () => {
             const api = junctionAPI();
 
-            if (!api?.create || busy.value) {
+            if (!api?.create || busy.value || withBinding.value) {
                 return;
             }
 
@@ -231,31 +232,35 @@ export default defineComponent({
             }
         };
 
-        // A permission junction can be created WITH its policy and realm scope,
-        // so the grant never exists unnarrowed. One template per option, kept
-        // stable across renders: the control resets its staged choice on a
-        // new template.
-        const bindingTemplates = computed<Record<string, Record<string, string>>>(() => {
-            const output : Record<string, Record<string, string>> = {};
+        // A permission junction is created WITH its policy and realm scope, so
+        // the grant never exists unnarrowed. The binding control is then the
+        // only create path: a second, plain create of the same option could
+        // race it and leave a grant without its policy.
+        const withBinding = computed(() => props.definition.rowAction === 'policyBinding');
 
-            if (props.definition.rowAction !== 'policyBinding') {
-                return output;
-            }
+        // One template per option id, kept across renders and reloads: the
+        // control resets its staged choice on a new template.
+        const templateCache = new Map<string, Record<string, string>>();
+        const bindingTemplate = (id: string) => {
+            let template = templateCache.get(id);
 
-            for (const option of options.value) {
-                output[option.id] = {
+            if (!template) {
+                template = {
                     [props.definition.ownerKey]: props.ownerId,
-                    [props.definition.targetKey]: option.id,
+                    [props.definition.targetKey]: id,
                 };
+                templateCache.set(id, template);
             }
 
-            return output;
-        });
+            return template;
+        };
 
         const handleBindingCreated = (id: string) => {
             assigned.value = [...assigned.value, id];
-            selected.value = selected.value.filter((item) => item !== id);
             emit('assigned');
+            // Supersedes an assignment read still in flight, which predates
+            // the create and would otherwise mark the option unassigned again.
+            load();
         };
 
         const handleBindingFailed = async (e: Error) => {
@@ -267,7 +272,7 @@ export default defineComponent({
 
         return {
             assigned,
-            bindingTemplates,
+            bindingTemplate,
             busy,
             handleBindingCreated,
             handleBindingFailed,
@@ -282,6 +287,7 @@ export default defineComponent({
             total,
             PAGE_LIMIT,
             translations,
+            withBinding,
         };
     },
 });
@@ -307,7 +313,35 @@ export default defineComponent({
                     v-for="option in options"
                     :key="option.id"
                 >
-                    <div class="flex items-center gap-2">
+                    <div
+                        v-if="withBinding"
+                        class="flex items-center gap-2 py-1"
+                    >
+                        <span class="grow">
+                            {{ optionLabel(option) }}
+                            <small
+                                v-if="optionLabel(option) !== option.name"
+                                class="block text-fg-muted"
+                            >{{ option.name }}</small>
+                        </span>
+                        <small
+                            v-if="assigned.includes(option.id)"
+                            data-assign-assigned
+                            class="text-fg-muted"
+                        >{{ translations.assigned }}</small>
+                        <APermissionPolicyBindingButton
+                            v-else
+                            data-assign-binding
+                            :entity-type="definition.junction"
+                            :entity="bindingTemplate(option.id)"
+                            @created="handleBindingCreated(option.id)"
+                            @failed="handleBindingFailed"
+                        />
+                    </div>
+                    <div
+                        v-else
+                        class="flex items-center gap-2"
+                    >
                         <label class="flex grow items-center gap-2 py-1">
                             <input
                                 type="checkbox"
@@ -325,14 +359,6 @@ export default defineComponent({
                                 >{{ option.name }}</small>
                             </span>
                         </label>
-                        <APermissionPolicyBindingButton
-                            v-if="bindingTemplates[option.id] && !assigned.includes(option.id)"
-                            data-assign-binding
-                            :entity-type="definition.junction"
-                            :entity="bindingTemplates[option.id]"
-                            @created="handleBindingCreated(option.id)"
-                            @failed="handleBindingFailed"
-                        />
                     </div>
                 </li>
                 <li v-if="options.length === 0">
@@ -355,6 +381,7 @@ export default defineComponent({
                     @click="close"
                 />
                 <VCButton
+                    v-if="!withBinding"
                     type="button"
                     data-assign-confirm
                     size="sm"

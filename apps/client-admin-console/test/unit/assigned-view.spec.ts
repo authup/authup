@@ -82,6 +82,7 @@ afterEach(() => {
 const USER_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
 const ROLE_ASSIGNED = '5c1f0d1e-0a3b-4f6e-8d2c-1b2a3c4d5e6f';
 const ROLE_OTHER = '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b';
+const ROLE_THIRD = '4d3c2b1a-0f9e-4d8c-8b7a-6f5e4d3c2b1a';
 const JUNCTION_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const ACCESS_URL = `/users/${USER_ID}/access`;
 
@@ -91,6 +92,7 @@ function allow() {
 }
 
 type Handlers = {
+    targets?: (request: FakeRequest) => unknown,
     create?: (request: FakeRequest) => unknown,
     remove?: (request: FakeRequest) => unknown,
     rolesTotal?: number,
@@ -120,7 +122,7 @@ async function mountAccess(path: string = ACCESS_URL, handlers: Handlers = {}) {
                 offset: 0,
             },
         }),
-        'GET /roles': () => ({
+        'GET /roles': handlers.targets ?? (() => ({
             data: [
                 { id: ROLE_ASSIGNED, name: 'admin-role' },
                 { id: ROLE_OTHER, name: 'editor-role' },
@@ -130,7 +132,7 @@ async function mountAccess(path: string = ACCESS_URL, handlers: Handlers = {}) {
                 limit: 20,
                 offset: 0,
             },
-        }),
+        })),
         'POST /user-roles': handlers.create ?? ((request: FakeRequest) => ({
             data: { ...(request.body as Record<string, unknown>), id: 'new-id' },
             meta: {},
@@ -404,6 +406,8 @@ const PERMISSIONS_URL = `/users/${USER_ID}/access?view=permissions`;
 
 type PermissionHandlers = {
     targets?: (request: FakeRequest) => unknown,
+    /** The dialog's assignment lookup (a read filtered by permission ids). */
+    assigned?: (request: FakeRequest) => unknown,
     update?: (request: FakeRequest) => unknown,
     create?: (request: FakeRequest) => unknown,
 };
@@ -411,19 +415,22 @@ type PermissionHandlers = {
 async function mountPermissions(path: string = PERMISSIONS_URL, handlers: PermissionHandlers = {}) {
     const mounted = await mountTracked(path, {
         [`GET /users/${USER_ID}`]: () => ({ data: { id: USER_ID, name: 'alice' }, meta: {} }),
-        'GET /user-permissions': () => collection([{
-            id: PERMISSION_JUNCTION_ID,
-            userId: USER_ID,
-            permissionId: PERMISSION_ID,
-            policyId: null,
-            realmScope: 'own',
-            permission: {
-                id: PERMISSION_ID,
-                name: 'user_read',
-                builtIn: true,
-            },
-            createdAt: '2026-01-01T00:00:00.000Z',
-        }]),
+        'GET /user-permissions': (request: FakeRequest) => (handlers.assigned &&
+            new URL(request.url, 'http://localhost').searchParams.get('filter')?.includes('permissionId') ?
+            handlers.assigned(request) :
+            collection([{
+                id: PERMISSION_JUNCTION_ID,
+                userId: USER_ID,
+                permissionId: PERMISSION_ID,
+                policyId: null,
+                realmScope: 'own',
+                permission: {
+                    id: PERMISSION_ID,
+                    name: 'user_read',
+                    builtIn: true,
+                },
+                createdAt: '2026-01-01T00:00:00.000Z',
+            }])),
         'GET /permissions': handlers.targets ?? (() => collection([
             {
                 id: PERMISSION_ID,
@@ -458,10 +465,40 @@ function readsOf(mounted: Mounted, pathname: string) {
         .map((request) => new URL(request.url, 'http://localhost').searchParams);
 }
 
+/** Opens an option's binding control in create mode and adds it with the defaults. */
+async function createThroughBinding(mounted: Mounted, targetId: string) {
+    const binding = mounted.wrapper.findAllComponents(APermissionPolicyBindingButton)
+        .find((component) => {
+            const entity = component.props('entity') as Record<string, string>;
+
+            return !entity.id && Object.values(entity).includes(targetId);
+        })!;
+
+    await binding.find('button').trigger('click');
+    await flushPromises();
+
+    Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+        .find((button) => button.textContent?.trim() === 'Add')!
+        .click();
+    await flushPromises();
+    await flushPromises();
+}
+
 async function openAssign(mounted: Mounted) {
     await mounted.wrapper.find('[data-assign-open]').trigger('click');
     await flushPromises();
     await flushPromises();
+}
+
+const THREE_ROLES = collection([
+    { id: ROLE_ASSIGNED, name: 'admin-role' },
+    { id: ROLE_OTHER, name: 'editor-role' },
+    { id: ROLE_THIRD, name: 'viewer-role' },
+]);
+
+function optionRow(text: string) {
+    return Array.from(document.querySelectorAll<HTMLElement>('li'))
+        .find((element) => element.textContent?.includes(text));
 }
 
 function option(id: string) {
@@ -554,7 +591,79 @@ describe('permission assignments', () => {
             realmScope: 'any',
             policyId: POLICY_ID,
         });
-        expect(option(ROLE_OTHER).disabled).toBe(true);
+    });
+
+    it('should create a permission junction through its binding control only', async () => {
+        const permissions = await mountPermissions();
+
+        await openAssign(permissions);
+
+        expect(document.querySelectorAll('[data-assign-option]')).toHaveLength(0);
+        expect(document.querySelector('[data-assign-confirm]')).toBeNull();
+        expect(optionRow('custom_read')!.querySelector('[data-assign-binding]')).not.toBeNull();
+        expect(optionRow('user_read')!.querySelector('[data-assign-assigned]')).not.toBeNull();
+
+        cleanup();
+
+        const roles = await mountAccess();
+
+        await openAssign(roles);
+
+        expect(document.querySelectorAll('[data-assign-option]')).toHaveLength(2);
+        expect(document.querySelector('[data-assign-confirm]')).not.toBeNull();
+        expect(document.querySelector('[data-assign-binding]')).toBeNull();
+    });
+
+    it('should keep a bound option assigned when an older assignment read resolves late', async () => {
+        const created = new Set<string>();
+        let hold = false;
+        let release : () => void = () => undefined;
+
+        const mounted = await mountPermissions(PERMISSIONS_URL, {
+            create: (request: FakeRequest) => {
+                const body = request.body as Record<string, string>;
+
+                created.add(body.permissionId);
+
+                return { data: { ...body, id: 'new-id' }, meta: {} };
+            },
+            assigned: () => {
+                // Answered as the server stood when the read started.
+                const rows = [PERMISSION_ID, ...created].map((permissionId) => ({
+                    id: permissionId,
+                    userId: USER_ID,
+                    permissionId,
+                }));
+
+                if (!hold) {
+                    return collection(rows);
+                }
+
+                hold = false;
+
+                return new Promise((resolve) => {
+                    release = () => resolve(collection(rows));
+                });
+            },
+        });
+
+        await openAssign(mounted);
+
+        // A search whose assignment read is still in flight when the binding is created.
+        hold = true;
+        (mounted.wrapper.findComponent(AssignDialog).vm as unknown as { term: string }).term = 'custom';
+        await flushPromises();
+
+        await createThroughBinding(mounted, ROLE_OTHER);
+
+        expect(optionRow('custom_read')!.querySelector('[data-assign-assigned]')).not.toBeNull();
+
+        release();
+        await flushPromises();
+        await flushPromises();
+
+        expect(optionRow('custom_read')!.querySelector('[data-assign-assigned]')).not.toBeNull();
+        expect(optionRow('custom_read')!.querySelector('[data-assign-binding]')).toBeNull();
     });
 
     it('should list a deep-linked search with a single request', async () => {
@@ -584,16 +693,17 @@ describe('permission assignments', () => {
 
         await openAssign(mounted);
 
-        expect(option(PERMISSION_ID).closest('label')!.textContent).toContain('Read users');
-        expect(option(ROLE_OTHER).closest('label')!.textContent).toContain('custom_read');
+        expect(optionRow('user_read')!.textContent).toContain('Read users');
+        expect(optionRow('custom_read')).toBeDefined();
     });
 
     it('should keep only the failed ids selected after a partial assign', async () => {
-        const mounted = await mountPermissions(PERMISSIONS_URL, {
+        const mounted = await mountAccess(ACCESS_URL, {
+            targets: () => THREE_ROLES,
             create: (request: FakeRequest) => {
                 const body = request.body as Record<string, string>;
 
-                if (body.permissionId === ROLE_ASSIGNED) {
+                if (body.roleId === ROLE_THIRD) {
                     throw new Error('refused');
                 }
 
@@ -603,7 +713,7 @@ describe('permission assignments', () => {
 
         await openAssign(mounted);
         option(ROLE_OTHER).click();
-        option(ROLE_ASSIGNED).click();
+        option(ROLE_THIRD).click();
         await flushPromises();
 
         document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
@@ -611,22 +721,23 @@ describe('permission assignments', () => {
         await flushPromises();
 
         const created = () => mounted.httpClient.requests
-            .filter((request) => request.method === 'POST' && request.url === 'user-permissions')
-            .map((request) => (request.body as Record<string, string>).permissionId);
+            .filter((request) => request.method === 'POST' && request.url === 'user-roles')
+            .map((request) => (request.body as Record<string, string>).roleId);
 
-        expect(created()).toEqual([ROLE_OTHER, ROLE_ASSIGNED]);
+        expect(created()).toEqual([ROLE_OTHER, ROLE_THIRD]);
 
         document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
         await flushPromises();
         await flushPromises();
 
-        expect(created()).toEqual([ROLE_OTHER, ROLE_ASSIGNED, ROLE_ASSIGNED]);
+        expect(created()).toEqual([ROLE_OTHER, ROLE_THIRD, ROLE_THIRD]);
     });
 
     it('should not let a stale confirm close a later opening', async () => {
         let release : () => void = () => undefined;
 
-        const mounted = await mountPermissions(PERMISSIONS_URL, {
+        const mounted = await mountAccess(ACCESS_URL, {
+            targets: () => THREE_ROLES,
             create: (request: FakeRequest) => new Promise((resolve) => {
                 release = () => resolve({ data: { ...(request.body as Record<string, unknown>), id: 'new-id' }, meta: {} });
             }),
@@ -650,7 +761,7 @@ describe('permission assignments', () => {
         expect(dialog.props('open')).toBe(true);
 
         // The new opening is not blocked by the pending request.
-        option(ROLE_ASSIGNED).click();
+        option(ROLE_THIRD).click();
         await flushPromises();
 
         expect(document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.disabled).toBe(false);
@@ -665,7 +776,7 @@ describe('permission assignments', () => {
     it('should ignore the failure of a superseded search', async () => {
         let fail : () => void = () => undefined;
 
-        const mounted = await mountPermissions(PERMISSIONS_URL, {
+        const mounted = await mountAccess(ACCESS_URL, {
             targets: (request: FakeRequest) => {
                 const filter = new URL(request.url, 'http://localhost').searchParams.get('filter') || '';
 

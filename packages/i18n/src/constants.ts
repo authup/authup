@@ -366,6 +366,7 @@ export enum TranslatorTranslationAppKey {
     REMOVE_CONFIRM_DESCRIPTION = 'removeConfirmDescription',
     ASSIGNMENT_REMOVE_CONFIRM_TITLE = 'assignmentRemoveConfirmTitle',
     ASSIGN_LIMIT_HINT = 'assignLimitHint',
+    ASSIGNED = 'assigned',
 
     SESSION_REVOKE_OTHERS = 'sessionRevokeOthers',
     SESSION_REVOKE_OTHERS_CONFIRM_TITLE = 'sessionRevokeOthersConfirmTitle',
