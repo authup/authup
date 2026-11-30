@@ -109,6 +109,15 @@ h5.title:before {
     margin-right: 4px;
 }
 
+/*
+ * A heading icon is a bare `<svg>`, which Tailwind's preflight makes a
+ * block: it would sit on its own line above the text.
+ */
+.title > svg {
+    display: inline-block;
+    vertical-align: -0.125em;
+}
+
 .title.no-border:before {
     content: none;
     width:0;
