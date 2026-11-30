@@ -8,9 +8,8 @@
 import { matchLocale } from '@authup/i18n';
 import { injectLocale } from '@ilingo/vue';
 import { useLocaleManager } from '@vuecs/locale';
-import type { App, ComputedRef } from 'vue';
-import { runInAppScope } from '../scope.ts';
-import { computed, watch } from 'vue';
+import type { ComputedRef } from 'vue';
+import { computed } from 'vue';
 
 function tryUseLocaleManager() {
     // useLocaleManager() throws when the app did not install @vuecs/locale's
@@ -58,34 +57,4 @@ export function useLocaleControl(): LocaleControl {
             }
         },
     };
-}
-
-/**
- * One-way bridge that keeps the ilingo locale (driving authup's catalogs) in
- * sync with vuecs's resolved locale (the source of truth). No-op when
- * vuecs-locale is not installed — there ilingo is the source directly.
- */
-export function syncTranslatorLocaleFromManager(app: App): void {
-    const manager = app.runWithContext(() => tryUseLocaleManager());
-
-    if (!manager) {
-        return;
-    }
-
-    // In the app's own scope, so the watcher stops when the app unmounts.
-    runInAppScope(app, () => {
-        const ilingo = injectLocale();
-
-        watch(
-            manager.resolved,
-            (value) => {
-                const mapped = matchLocale(value);
-
-                if (mapped && mapped !== ilingo.value) {
-                    ilingo.value = mapped;
-                }
-            },
-            { immediate: true },
-        );
-    });
 }

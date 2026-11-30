@@ -15,10 +15,9 @@ import {
     injectStore,
     install,
     runInAppScope,
-    syncTranslatorLocaleFromManager,
 } from '@authup/client-web-kit';
 import type { IClient } from '@authup/core-http-kit';
-import { matchLocale } from '@authup/i18n';
+import { DEFAULT_LOCALE, LOCALE_CODES } from '@authup/i18n';
 import { isObject } from '@authup/kit';
 import { createPinia } from 'pinia';
 import type { App } from 'vue';
@@ -27,6 +26,7 @@ import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router'
 
 import vuecs from '@vuecs/core';
 import { installLocale } from '@vuecs/locale';
+import { syncLocale } from '@ilingo/vuecs';
 import clientWebKitTheme from '@authup/client-web-kit-theme';
 import clientWebTheme from '@authup/client-web-theme';
 import installForms from '@vuecs/forms';
@@ -159,7 +159,9 @@ export function createApp(payload: HydrationPayload, options: CreateAppOptions =
     const localeSource = createCookieRef(LOCALE_COOKIE, payload?.config?.locale, LOCALE_UNSET);
     const localeHandles = installLocale(app, {
         source: localeSource,
-        navigatorLanguage: ref(typeof navigator !== 'undefined' ? navigator.language : undefined),
+        navigatorLanguage: ref(typeof navigator !== 'undefined' ? navigator.languages : undefined),
+        supported: LOCALE_CODES,
+        fallback: DEFAULT_LOCALE,
     });
 
     // Seeded like the locale, and in the browser the same ref App.vue's
@@ -188,7 +190,7 @@ export function createApp(payload: HydrationPayload, options: CreateAppOptions =
         baseURL: payload?.config?.baseURL,
         httpClient: options.httpClient,
         pinia,
-        translatorLocale: matchLocale(localeHandles.resolved.value),
+        translatorLocale: localeHandles.resolved.value,
         isServer: !isClient,
         // Scope the session cookies to the sub-path authup is served under.
         // On a shared origin (a host application at `/` embedding authup at
@@ -226,7 +228,7 @@ export function createApp(payload: HydrationPayload, options: CreateAppOptions =
     // One-way: ilingo (authup catalogs) follows vuecs's resolved locale — the
     // source of truth. The language switcher writes vuecs (`useLocaleControl`),
     // which updates the cookie-backed source above, so no reverse bridge.
-    syncTranslatorLocaleFromManager(app);
+    syncLocale(app);
 
     // `buildVuecsInstallOptions()` (shared with the other consoles: icon
     // preset + translator-wired submit-button defaults) calls

@@ -18,9 +18,8 @@ import {
     install,
     loadAuthorizationRequest,
     runInAppScope,
-    syncTranslatorLocaleFromManager,
 } from '@authup/client-web-kit';
-import { matchLocale } from '@authup/i18n';
+import { DEFAULT_LOCALE, LOCALE_CODES } from '@authup/i18n';
 import { omitRecord } from '@authup/kit';
 import { OAuth2ErrorCode } from '@authup/specs';
 import { createPinia } from 'pinia';
@@ -33,6 +32,7 @@ import { fr } from 'date-fns/locale/fr';
 
 import vuecs from '@vuecs/core';
 import { installLocale } from '@vuecs/locale';
+import { syncLocale } from '@ilingo/vuecs';
 import clientWebKitTheme from '@authup/client-web-kit-theme';
 import clientWebTheme from '@authup/client-web-theme';
 import installForms from '@vuecs/forms';
@@ -231,7 +231,9 @@ provideAccountConsoleConfig(config, app);
 const localeSource = createCookieRef(LOCALE_COOKIE, undefined, LOCALE_UNSET);
 const localeHandles = installLocale(app, {
     source: localeSource,
-    navigatorLanguage: ref(typeof navigator !== 'undefined' ? navigator.language : undefined),
+    navigatorLanguage: ref(typeof navigator !== 'undefined' ? navigator.languages : undefined),
+    supported: LOCALE_CODES,
+    fallback: DEFAULT_LOCALE,
 });
 
 // The same ref App.vue's `createColorMode()` gets (one per cookie name and
@@ -245,7 +247,7 @@ install(app, {
     baseURL: config.apiUrl,
     pinia,
     cookieSession: config.cookieSession,
-    translatorLocale: matchLocale(localeHandles.resolved.value),
+    translatorLocale: localeHandles.resolved.value,
     // Scope the session cookies to the sub-path authup is served under
     // (shared with the hosted auth pages — one session per deployment).
     // Root-scoped cookies collide with a same-origin host application that
@@ -259,7 +261,7 @@ install(app, {
 });
 
 // One-way: ilingo (authup catalogs) follows vuecs's resolved locale.
-syncTranslatorLocaleFromManager(app);
+syncLocale(app);
 
 // `buildVuecsInstallOptions()` calls `useTranslation`, which needs the app's
 // injection context and an effect scope the app stops on unmount.

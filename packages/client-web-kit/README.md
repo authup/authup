@@ -283,7 +283,7 @@ The second argument of `install(app, options)`:
 | `saveAuthorizationRequest`, `loadAuthorizationRequest`, `clearAuthorizationRequest` | functions | The pending authorization request in `sessionStorage` |
 | `createCookieRef`, `createColorMode`, `LOCALE_COOKIE`, `COLOR_MODE_COOKIE` | functions, constants | Cookie-backed preference refs |
 | `buildVuecsInstallOptions` | function | Icon preset and translated defaults for `app.use(vuecs, ...)` |
-| `useTranslation`, `useTranslator`, `useErrorTranslator`, `syncTranslatorLocaleFromManager` | composables, function | Translations from `@authup/i18n`, following `@vuecs/locale` |
+| `useTranslation`, `useTranslator`, `useErrorTranslator` | composables | Translations from `@authup/i18n`; an app makes them follow `@vuecs/locale` with `@ilingo/vuecs`'s `syncLocale(app)` |
 | `AUsers`, `AUser`, `AUserForm`, `ARoles`, `AClients`, `APolicies`, `ASessions`, ... | components | List, record and form components for every Authup entity |
 | `ALoginForm`, `AAuthorize`, `AMfaChallengeForm`, `ARegisterForm`, `ADeviceVerifyForm`, ... | components | The hosted workflow forms |
 | `AAuthApp`, `AAuthShell`, `AAccountShell`, `ALanguageSwitcherDropdown`, `AColorModeSwitcher`, `APagination`, `ASearch` | components | Shells and utilities |

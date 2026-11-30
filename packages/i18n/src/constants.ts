@@ -53,6 +53,11 @@ export enum TranslatorTranslationVuecsKey {
     DATE_RANGE_LAST_7_DAYS = 'dateRangeLast7Days',
     DATE_RANGE_THIS_MONTH = 'dateRangeThisMonth',
     DATE_RANGE_THIS_YEAR = 'dateRangeThisYear',
+    PAGINATION_FIRST = 'paginationFirst',
+    PAGINATION_PREVIOUS = 'paginationPrevious',
+    PAGINATION_NEXT = 'paginationNext',
+    PAGINATION_LAST = 'paginationLast',
+    PAGINATION_PAGE = 'paginationPage',
 }
 
 export enum TranslatorTranslationClientKey {

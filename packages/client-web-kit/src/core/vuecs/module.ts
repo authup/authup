@@ -8,6 +8,7 @@
 import fontAwesome from '@vuecs/icons-font-awesome';
 import { buildSubmitButtonDefaults } from '../form/index.ts';
 import { buildEmptyStateDefaults } from './empty-state.ts';
+import { buildPaginationDefaults } from './pagination.ts';
 import type { VuecsInstallOptions, VuecsInstallOptionsInput } from './types.ts';
 
 /**
@@ -37,6 +38,7 @@ export function buildVuecsInstallOptions(input: VuecsInstallOptionsInput = {}) :
         defaults: {
             submitButton: buildSubmitButtonDefaults(),
             emptyState: buildEmptyStateDefaults(),
+            pagination: buildPaginationDefaults(),
         },
     };
 }

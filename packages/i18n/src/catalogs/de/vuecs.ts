@@ -18,4 +18,9 @@ export const TranslatorTranslationVuecsGerman : NamespaceTranslations<`${Transla
     [TranslatorTranslationVuecsKey.DATE_RANGE_LAST_7_DAYS]: 'Letzte 7 Tage',
     [TranslatorTranslationVuecsKey.DATE_RANGE_THIS_MONTH]: 'Dieser Monat',
     [TranslatorTranslationVuecsKey.DATE_RANGE_THIS_YEAR]: 'Dieses Jahr',
+    [TranslatorTranslationVuecsKey.PAGINATION_FIRST]: 'Erste Seite',
+    [TranslatorTranslationVuecsKey.PAGINATION_PREVIOUS]: 'Vorherige Seite',
+    [TranslatorTranslationVuecsKey.PAGINATION_NEXT]: 'Nächste Seite',
+    [TranslatorTranslationVuecsKey.PAGINATION_LAST]: 'Letzte Seite',
+    [TranslatorTranslationVuecsKey.PAGINATION_PAGE]: 'Seite {{page}}',
 };

@@ -50,7 +50,7 @@
     "homepage": "https://github.com/authup/authup#readme",
     "dependencies": {
         "@authup/kit": "^1.0.0-beta.77",
-        "@validup/zod": "^2.0.3",
+        "@validup/zod": "^2.1.0",
         "envix": "^1.5.0",
         "validup": "^2.0.2",
         "zod": "^4.6.7"
