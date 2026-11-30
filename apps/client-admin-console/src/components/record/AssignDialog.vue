@@ -4,6 +4,7 @@ import { pickEntityAPI } from '@authup/core-http-kit';
 import type { EntityTypeMap } from '@authup/core-kit';
 import {
     TranslatorTranslationActionKey,
+    TranslatorTranslationAppKey,
     TranslatorTranslationCommonKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
@@ -55,10 +56,16 @@ export default defineComponent({
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.ASSIGN },
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.CLOSE },
+            {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.ASSIGN_LIMIT_HINT,
+                data: { limit: PAGE_LIMIT },
+            },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SEARCH },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.NO_RESULTS },
         ]);
 
+        const total = ref(0);
         const term = ref('');
         const options = ref<Option[]>([]);
         const assigned = ref<string[]>([]);
@@ -115,6 +122,8 @@ export default defineComponent({
 
                 options.value = rows;
                 assigned.value = ids;
+                total.value = response.meta.total;
+                selected.value = selected.value.filter((id) => !ids.includes(id));
             } catch (e) {
                 toast.show({ variant: 'danger', body: (e as Error).message });
             }
@@ -164,7 +173,7 @@ export default defineComponent({
             } catch (e) {
                 toast.show({ variant: 'danger', body: (e as Error).message });
                 emit('assigned');
-                load();
+                await load();
             } finally {
                 busy.value = false;
             }
@@ -180,6 +189,8 @@ export default defineComponent({
             selected,
             term,
             toggle,
+            total,
+            PAGE_LIMIT,
             translations,
         };
     },
@@ -222,6 +233,13 @@ export default defineComponent({
                     {{ translations.noResults }}
                 </li>
             </ul>
+            <p
+                v-if="total > PAGE_LIMIT"
+                data-assign-limit
+                class="mb-3"
+            >
+                {{ translations.assignLimitHint }}
+            </p>
             <div class="flex justify-end gap-2">
                 <VCButton
                     type="button"

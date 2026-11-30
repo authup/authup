@@ -97,6 +97,8 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
 
     [TranslatorTranslationAppKey.REMOVE_CONFIRM_TITLE]: 'Confirmer le retrait',
     [TranslatorTranslationAppKey.REMOVE_CONFIRM_DESCRIPTION]: 'Voulez-vous vraiment retirer cette attribution ? Vous pourrez la réattribuer à tout moment.',
+    [TranslatorTranslationAppKey.ASSIGNMENT_REMOVE_CONFIRM_TITLE]: 'Retirer l\'attribution « {{name}} » ?',
+    [TranslatorTranslationAppKey.ASSIGN_LIMIT_HINT]: 'Les {{limit}} premiers sont affichés. Affinez la recherche pour en trouver davantage.',
 
     [TranslatorTranslationAppKey.SESSION_REVOKE_OTHERS]: 'Déconnecter les autres appareils',
     [TranslatorTranslationAppKey.SESSION_REVOKE_OTHERS_CONFIRM_TITLE]: 'Déconnecter les autres appareils ?',

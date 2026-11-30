@@ -7,6 +7,7 @@ import {
     defineEntityCollectionManager,
     usePermissionCheck,
     useTranslations,
+    useTranslator,
 } from '@authup/client-web-kit';
 import {
     AFilterLayout,
@@ -22,6 +23,7 @@ import {
 import type { ObjectLiteral } from '@authup/kit';
 import {
     TranslatorTranslationActionKey,
+    TranslatorTranslationAppKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
@@ -30,8 +32,14 @@ import { VCButton } from '@vuecs/button';
 import { VCTimeago } from '@vuecs/timeago';
 import type { TableColumn } from '@vuecs/table';
 import type { PropType, SetupContext } from 'vue';
-import { computed, defineComponent, ref } from 'vue';
+import {
+    computed,
+    defineComponent,
+    ref,
+    watch,
+} from 'vue';
 import { JunctionDefinitions } from '../../config/layout/junctions.ts';
+import type { AssignedJunction } from '../../config/layout/types.ts';
 import AssignDialog from './AssignDialog.vue';
 
 type Row = ObjectLiteral & { id: string };
@@ -53,7 +61,7 @@ export default defineComponent({
             required: true,
         },
         junction: {
-            type: String,
+            type: String as PropType<AssignedJunction>,
             required: true,
         },
     },
@@ -103,6 +111,8 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.ASSIGN },
+            { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.REMOVE },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REMOVE_CONFIRM_DESCRIPTION },
         ]);
 
         const columns = computed<TableColumn<Row>[]>(() => withSortableColumns([
@@ -127,6 +137,28 @@ export default defineComponent({
 
         const assigning = ref(false);
 
+        // The prompt names the assignment, never the entity type: "Delete
+        // role?" would read as deleting the role itself.
+        const translate = useTranslator();
+        const removeTitles = ref<Record<string, string>>({});
+
+        watch(() => manager.data.value, async (rows) => {
+            const titles : Record<string, string> = {};
+
+            for (const row of rows as Row[]) {
+                const target = row[relation] as { name?: string, displayName?: string } | undefined;
+
+
+                titles[row.id] = await translate({
+                    namespace: TranslatorTranslationNamespace.APP,
+                    key: TranslatorTranslationAppKey.ASSIGNMENT_REMOVE_CONFIRM_TITLE,
+                    data: { name: target?.displayName || target?.name || '' },
+                });
+            }
+
+            removeTitles.value = titles;
+        }, { immediate: true });
+
         const handleAssigned = () => {
             manager.load();
         };
@@ -142,6 +174,7 @@ export default defineComponent({
             manager,
             nameCell: `cell-${nameKey}`,
             relation,
+            removeTitles,
             searchValue: computed(() => filter.values.value[searchKey]),
             searchKey,
             sortState: sort.state,
@@ -180,6 +213,9 @@ export default defineComponent({
                     :entity-id="row.id"
                     :entity-type="definition.junction"
                     :with-text="false"
+                    :prompt-title="removeTitles[row.id]"
+                    :prompt-description="translations.removeConfirmDescription"
+                    :prompt-confirm-label="translations.remove"
                     :disabled="!hasDeletePermission"
                     @deleted="manager.handleDeleted"
                 />

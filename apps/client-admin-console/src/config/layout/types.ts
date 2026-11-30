@@ -64,3 +64,6 @@ export type JunctionDefinition = {
     createPermission: PermissionName,
     deletePermission: PermissionName,
 };
+
+/** The junction types an assigned-only view supports. */
+export type AssignedJunction = `${EntityType.USER_ROLE}` | `${EntityType.USER_PERMISSION}`;

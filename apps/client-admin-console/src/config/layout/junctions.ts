@@ -6,10 +6,10 @@
  */
 
 import { EntityType, PermissionName } from '@authup/core-kit';
-import type { JunctionDefinition } from './types.ts';
+import type { AssignedJunction, JunctionDefinition } from './types.ts';
 
 /** The assigned-only views, by junction type. */
-export const JunctionDefinitions: Record<string, JunctionDefinition> = {
+export const JunctionDefinitions: Record<AssignedJunction, JunctionDefinition> = {
     [EntityType.USER_ROLE]: {
         junction: EntityType.USER_ROLE,
         ownerKey: 'userId',

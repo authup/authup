@@ -79,6 +79,21 @@ const AEntityDelete = defineComponent({
             default: true,
         },
 
+        // Overrides of the confirmation dialog's wording, for a caller whose
+        // delete is not "delete this entity" (an assignment row).
+        promptTitle: {
+            type: String,
+            default: undefined,
+        },
+        promptDescription: {
+            type: String,
+            default: undefined,
+        },
+        promptConfirmLabel: {
+            type: String,
+            default: undefined,
+        },
+
         hint: {
             type: String,
             default: undefined,
@@ -167,9 +182,9 @@ const AEntityDelete = defineComponent({
 
             if (confirmDialog && props.withPrompt) {
                 const confirmed = await confirmDialog({
-                    title: promptTitle.value,
-                    description: promptDescription.value,
-                    confirmLabel: translation.value,
+                    title: props.promptTitle ?? promptTitle.value,
+                    description: props.promptDescription ?? promptDescription.value,
+                    confirmLabel: props.promptConfirmLabel ?? translation.value,
                     cancelLabel: abortLabel.value,
                     tone: 'error',
                 });

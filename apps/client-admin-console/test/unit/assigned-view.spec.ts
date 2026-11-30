@@ -22,9 +22,12 @@ import { mountPage } from '../utils/index.ts';
 const show = vi.hoisted(() => vi.fn());
 
 vi.mock('../../src/composables/toast.ts', () => ({ useToast: () => ({ show }) }));
+
+const confirmDialog = vi.hoisted(() => vi.fn(async (_options: Record<string, unknown>) => true));
+
 vi.mock('@vuecs/overlays', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
-    useAlertDialog: () => async () => true,
+    useAlertDialog: () => confirmDialog,
 }));
 
 const USER_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
@@ -40,6 +43,7 @@ function allow() {
 
 type Handlers = {
     create?: (request: FakeRequest) => unknown,
+    rolesTotal?: number,
 };
 
 async function mountAccess(path: string = ACCESS_URL, handlers: Handlers = {}) {
@@ -72,7 +76,7 @@ async function mountAccess(path: string = ACCESS_URL, handlers: Handlers = {}) {
                 { id: ROLE_OTHER, name: 'editor-role' },
             ],
             meta: {
-                total: 2,
+                total: handlers.rolesTotal ?? 2,
                 limit: 20,
                 offset: 0,
             },
@@ -110,6 +114,7 @@ function junctionReads(mounted: Mounted) {
 describe('assigned-only junction view (/users/:id/access)', () => {
     beforeEach(() => {
         show.mockClear();
+        confirmDialog.mockClear();
         allow();
     });
 
@@ -231,6 +236,22 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         const deletes = mounted.httpClient.requests.filter((request) => request.method === 'DELETE');
 
         expect(deletes.map((request) => request.url)).toEqual([`user-roles/${JUNCTION_ID}`]);
+        expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'Remove assignment "admin-role"?',
+            confirmLabel: 'Remove',
+        }));
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should hint at the page limit when the target list is longer', async () => {
+        const mounted = await mountAccess(ACCESS_URL, { rolesTotal: 45 });
+
+        await mounted.wrapper.find('[data-assign-open]').trigger('click');
+        await flushPromises();
+        await flushPromises();
+
+        expect(document.querySelector('[data-assign-limit]')?.textContent).toContain('first 20');
 
         mounted.wrapper.unmount();
     });
