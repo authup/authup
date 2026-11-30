@@ -8,7 +8,6 @@
 import { OAuth2TokenGrant } from '@authup/specs';
 import type { OAuth2TokenGrantResponse } from '@authup/specs';
 import { TokenAPI } from '@hapic/oauth2';
-import type { TokenGrantParameters } from '@hapic/oauth2';
 import type {
     IOAuth2TokenAPI,
     OAuth2TokenDeviceCodeGrantParameters,
@@ -42,6 +41,6 @@ export class OAuth2TokenAPI extends TokenAPI implements IOAuth2TokenAPI {
         parameters: OAuth2TokenGrantParameters,
         options?: OAuth2TokenRequestOptions,
     ) : Promise<OAuth2TokenGrantResponse> {
-        return super.create(parameters as TokenGrantParameters, options);
+        return super.create(parameters, options);
     }
 }
