@@ -41,7 +41,7 @@ export const trustAnchorSchema = defineSchema<TrustAnchor>({
         validate: createTimestampFiltersGate(),
     },
     relations: { allowed: ['realm'], validate: createRelationsReadGate(schemaMapping) },
-    sorts: { allowed: ['id', 'name', 'enabled', 'createdAt', 'updatedAt'], indexed: true },
+    sorts: { allowed: ['id', 'name', 'enabled', 'createdAt', 'updatedAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },

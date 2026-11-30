@@ -45,7 +45,7 @@ export const identityProviderSchema = defineSchema<IdentityProvider>({
         validate: createTimestampFiltersGate(),
     },
     relations: { allowed: ['realm'], validate: createRelationsReadGate(schemaMapping) },
-    sorts: { allowed: ['id', 'createdAt', 'updatedAt'], indexed: true },
+    sorts: { allowed: ['id', 'name', 'createdAt', 'updatedAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },

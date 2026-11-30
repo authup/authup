@@ -143,7 +143,7 @@ export const clientSchema = defineSchema<Client>({
         validate: createTimestampFiltersGate(),
     },
     relations: { allowed: ['realm', 'accessPolicy', 'path'], validate: createRelationsReadGate(schemaMapping) },
-    sorts: { allowed: ['id', 'createdAt', 'updatedAt'], indexed: true },
+    sorts: { allowed: ['id', 'name', 'createdAt', 'updatedAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },

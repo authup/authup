@@ -51,7 +51,7 @@ export const pathSchema = defineSchema<Path>({
         validate: createTimestampFiltersGate(),
     },
     relations: { allowed: ['realm', 'parent'], validate: createRelationsReadGate(schemaMapping) },
-    sorts: { allowed: ['id', 'path', 'createdAt', 'updatedAt'], indexed: true },
+    sorts: { allowed: ['id', 'path', 'createdAt', 'updatedAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },

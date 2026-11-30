@@ -143,10 +143,14 @@ and decoding, adapters only execute.
 **Indexed filters and sorts**
 
 - Every schema declares `indexes` and opts into `filters: { indexed: true }`
-  (each AND group needs a conjunct leading a declared index) and
-  `sorts: { indexed: true }` (the key sequence must be a leftmost prefix of
-  one index). `assertSchemaMatchesEntity` fails the boot when a declared
-  sequence is not a prefix of a real PK/unique/index.
+  (each AND group needs a conjunct leading a declared index). The definition
+  tables (user, client, role, permission, policy, scope, realm, identity
+  provider, key, path, trust anchor) set `sorts: { indexed: false }` so the
+  admin tables can sort by several columns, which is cheap at their size.
+  Every other schema keeps `sorts: { indexed: true }` (the key sequence must
+  be a leftmost prefix of one index): events and sessions grow unbounded.
+  `assertSchemaMatchesEntity` fails the boot when a declared sequence is not
+  a prefix of a real PK/unique/index.
 - **Invariant: every allowed filter and sort key leads a declared index**, so
   enforcement never rejects what the allow-lists permit. Adding a key to an
   allow-list therefore requires a backing entity index and its generated

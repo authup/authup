@@ -21,6 +21,7 @@ import { FakePermissionEvaluator } from '@authup/server-test-kit';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { clientSchema } from '../../../../src/core/entities/client/schema.ts';
+import { eventSchema } from '../../../../src/core/entities/event/schema.ts';
 import { clientPermissionSchema } from '../../../../src/core/entities/client-permission/schema.ts';
 import { roleSchema } from '../../../../src/core/entities/role/schema.ts';
 import { userRoleSchema } from '../../../../src/core/entities/user-role/schema.ts';
@@ -569,13 +570,31 @@ describe('core/query', () => {
             expect(parsed.sorts.value).toHaveLength(1);
         });
 
-        it('should drop a multi-key sort no declared composite serves', async () => {
+        it('should drop a multi-key sort no declared composite serves on an unbounded table', async () => {
+            const parsed = await decodeQuery(
+                { sort: '-createdAt,id' },
+                { schema: eventSchema },
+            );
+
+            expect(parsed.sorts.value).toHaveLength(0);
+        });
+
+        it('should keep a multi-key sort on a definition table', async () => {
             const parsed = await decodeQuery(
                 { sort: '-createdAt,name' },
                 { schema: roleSchema },
             );
 
-            expect(parsed.sorts.value).toHaveLength(0);
+            expect(parsed.sorts.value.map((sort) => sort.name)).toEqual(['createdAt', 'name']);
+        });
+
+        it('should sort clients by name', async () => {
+            const parsed = await decodeQuery(
+                { sort: 'name,-createdAt' },
+                { schema: clientSchema },
+            );
+
+            expect(parsed.sorts.value.map((sort) => sort.name)).toEqual(['name', 'createdAt']);
         });
 
         it('should describe the declared indexes', () => {
@@ -583,7 +602,8 @@ describe('core/query', () => {
 
             expect(description.indexes).toContainEqual(['name', 'clientId', 'realmId']);
             expect(description.filters!.indexed).toEqual('anchor');
-            expect(description.sorts!.indexed).toBe(true);
+            expect(description.sorts!.indexed).toBe(false);
+            expect(eventSchema.describe().sorts!.indexed).toBe(true);
         });
     });
 });

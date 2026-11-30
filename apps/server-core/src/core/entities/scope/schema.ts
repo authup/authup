@@ -43,7 +43,7 @@ export const scopeSchema = defineSchema<Scope>({
         validate: createTimestampFiltersGate(),
     },
     relations: { allowed: ['realm'], validate: createRelationsReadGate(schemaMapping) },
-    sorts: { allowed: ['id', 'name', 'updatedAt', 'createdAt'], indexed: true },
+    sorts: { allowed: ['id', 'name', 'updatedAt', 'createdAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },
