@@ -179,6 +179,31 @@ describe('src/pages/events/index/index.vue', () => {
         expect(mounted.router.currentRoute.value.query.q).toEqual('alice b');
     });
 
+    it('should send a cleared search while an older term is still navigating', async () => {
+        const mounted = await mountEvents();
+        const gate = Promise.withResolvers<void>();
+        let hold = false;
+
+        mounted.router.beforeEach(() => (hold ? gate.promise : undefined));
+
+        const search = mounted.wrapper.find('input[type="search"]');
+
+        hold = true;
+        await search.setValue('alice');
+        await vi.advanceTimersByTimeAsync(400);
+
+        // cleared while the navigation carrying `alice` still waits in the guard
+        await search.setValue('');
+        await vi.advanceTimersByTimeAsync(400);
+        hold = false;
+        gate.resolve();
+        await settle();
+
+        expect((search.element as HTMLInputElement).value).toEqual('');
+        expect(mounted.router.currentRoute.value.query.q).toBeUndefined();
+        expect(lastQuery(mounted)).not.toContain('alice');
+    });
+
     it('should keep the search when the range changes', async () => {
         const mounted = await mountEvents();
 

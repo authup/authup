@@ -95,7 +95,14 @@ export default defineComponent({
             timer = setTimeout(() => {
                 const term = text.value.trim();
 
-                if (term === props.modelValue) {
+                // Compared with the newest term still on its way, not only with
+                // the route: clearing the input while "alice" navigates must
+                // still send the clear.
+                const latest = emitted.length > 0 ?
+                    emitted[emitted.length - 1] :
+                    props.modelValue;
+
+                if (term === latest) {
                     return;
                 }
 
