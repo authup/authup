@@ -149,5 +149,19 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: 'Cette action supprime {{paths}} sous-dossiers et retire {{users}} utilisateurs et {{clients}} clients de leur dossier. Aucun utilisateur ni client n\'est supprimé. Cette action est irréversible.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Les sous-dossiers de ce dossier sont supprimés et tous les utilisateurs et clients qui y sont classés en sont retirés. Les nombres n\'ont pas pu être lus. Cette action est irréversible.',
 
+    [TranslatorTranslationAppKey.FILTERS]: 'Filtres',
+    [TranslatorTranslationAppKey.FILTER_RESET]: 'Réinitialiser',
+    [TranslatorTranslationAppKey.FILTER_SEARCH_IN]: 'Rechercher dans',
+    [TranslatorTranslationAppKey.FILTER_ALL_FIELDS]: 'Tous les champs',
+    [TranslatorTranslationAppKey.FILTER_ANY]: 'Tous',
+    [TranslatorTranslationAppKey.FILTER_NO]: 'Non',
+    [TranslatorTranslationAppKey.FILTER_CUSTOM]: 'Personnalisé',
+    [TranslatorTranslationAppKey.FILTER_ORIGIN]: 'Origine',
+    [TranslatorTranslationAppKey.FILTER_OWNER]: 'Propriétaire',
+    [TranslatorTranslationAppKey.FILTER_OWNER_NONE]: 'Aucun client',
+    [TranslatorTranslationAppKey.FILTER_REALM_CURRENT]: 'Ce domaine',
+    [TranslatorTranslationAppKey.FILTER_TOP_LEVEL]: 'Niveau supérieur uniquement',
+    [TranslatorTranslationAppKey.FILTER_EXPIRING_SOON]: 'Expire dans les 24 heures',
+
     [TranslatorTranslationAppKey.BACK_TO_APP]: 'Retour vers {{host}}',
 };

@@ -112,12 +112,17 @@ An `include` narrows the joined relation to its own default projection, so
 `sort=name` ascends, `sort=-name` descends, and several keys are comma
 separated.
 
-A multi-key sort is honoured only when the key sequence is a **leftmost prefix
-of one of the entity's declared indexes**. It is otherwise dropped whole, and
-the rows come back unordered rather than as an error. `sort=name,-createdAt` on
-roles is exactly that case: both keys sort individually, no index leads with
-both, so neither applies. The reference prints each entity's index prefixes for
-this reason.
+On the definition entities (users, clients, roles, permissions, policies,
+scopes, realms, identity providers, keys, paths and trust anchors) any sequence
+of allowed keys applies, so `sort=name,-createdAt` on roles orders by name, then
+newest first.
+
+On every other entity (events, sessions, session tokens, the junctions and
+attribute tables) a multi-key sort is honoured only when the key sequence is a
+**leftmost prefix of one of the entity's declared indexes**. It is otherwise
+dropped whole, and the rows come back unordered rather than as an error:
+`sort=-createdAt,id` on events is that case. The reference prints each entity's
+index prefixes for this reason.
 
 ## include
 

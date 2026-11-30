@@ -19,6 +19,7 @@ import {
     watch,
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { writeRouteQuery } from './route-query.ts';
 
 /** The query parameter a folder-scoped collection page carries its folder in. */
 export const PATH_SCOPE_QUERY_KEY = 'path';
@@ -494,15 +495,7 @@ export function usePathScope(context: PathScopeContext = {}) : PathScope {
     }, { immediate: true });
 
     const select = (value: string | null) => {
-        const query = { ...route.query };
-
-        if (value) {
-            query[PATH_SCOPE_QUERY_KEY] = value;
-        } else {
-            delete query[PATH_SCOPE_QUERY_KEY];
-        }
-
-        router.replace({ query });
+        writeRouteQuery(router, { [PATH_SCOPE_QUERY_KEY]: value });
     };
 
     return {

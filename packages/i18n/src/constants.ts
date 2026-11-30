@@ -416,6 +416,20 @@ export enum TranslatorTranslationAppKey {
     PATH_DELETE_CONFIRM_DESCRIPTION = 'pathDeleteConfirmDescription',
     PATH_DELETE_CONFIRM_UNKNOWN = 'pathDeleteConfirmUnknown',
 
+    FILTERS = 'filters',
+    FILTER_RESET = 'filterReset',
+    FILTER_SEARCH_IN = 'filterSearchIn',
+    FILTER_ALL_FIELDS = 'filterAllFields',
+    FILTER_ANY = 'filterAny',
+    FILTER_NO = 'filterNo',
+    FILTER_CUSTOM = 'filterCustom',
+    FILTER_ORIGIN = 'filterOrigin',
+    FILTER_OWNER = 'filterOwner',
+    FILTER_OWNER_NONE = 'filterOwnerNone',
+    FILTER_REALM_CURRENT = 'filterRealmCurrent',
+    FILTER_TOP_LEVEL = 'filterTopLevel',
+    FILTER_EXPIRING_SOON = 'filterExpiringSoon',
+
     BACK_TO_APP = 'backToApp',
 }
 

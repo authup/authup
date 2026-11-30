@@ -149,5 +149,19 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: 'Dies löscht {{paths}} Unterordner und hebt die Zuordnung von {{users}} Benutzern und {{clients}} Clients auf. Kein Benutzer und kein Client wird gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Die Unterordner dieses Ordners werden gelöscht und die Zuordnung aller darin abgelegten Benutzer und Clients wird aufgehoben. Die Anzahl konnte nicht gelesen werden. Diese Aktion kann nicht rückgängig gemacht werden.',
 
+    [TranslatorTranslationAppKey.FILTERS]: 'Filter',
+    [TranslatorTranslationAppKey.FILTER_RESET]: 'Zurücksetzen',
+    [TranslatorTranslationAppKey.FILTER_SEARCH_IN]: 'Suchen in',
+    [TranslatorTranslationAppKey.FILTER_ALL_FIELDS]: 'Alle Felder',
+    [TranslatorTranslationAppKey.FILTER_ANY]: 'Beliebig',
+    [TranslatorTranslationAppKey.FILTER_NO]: 'Nein',
+    [TranslatorTranslationAppKey.FILTER_CUSTOM]: 'Eigene',
+    [TranslatorTranslationAppKey.FILTER_ORIGIN]: 'Herkunft',
+    [TranslatorTranslationAppKey.FILTER_OWNER]: 'Besitzer',
+    [TranslatorTranslationAppKey.FILTER_OWNER_NONE]: 'Kein Client',
+    [TranslatorTranslationAppKey.FILTER_REALM_CURRENT]: 'Diese Organisation',
+    [TranslatorTranslationAppKey.FILTER_TOP_LEVEL]: 'Nur oberste Ebene',
+    [TranslatorTranslationAppKey.FILTER_EXPIRING_SOON]: 'Läuft innerhalb von 24 Stunden ab',
+
     [TranslatorTranslationAppKey.BACK_TO_APP]: 'Zurück zu {{host}}',
 };

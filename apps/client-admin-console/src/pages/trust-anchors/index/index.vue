@@ -1,9 +1,9 @@
 <script lang="ts">
+import type { EntityListQueryInput, ListLoadFn } from '@authup/client-web-kit';
 import {
     AEntityDelete,
     APagination,
     ASearch,
-    ATitle,
     ATrustAnchors,
     injectHTTPClient,
     injectStore,
@@ -25,9 +25,13 @@ import { VCLink } from '@vuecs/link';
 import type { TableColumn } from '@vuecs/table';
 import { VCTimeago } from '@vuecs/timeago';
 import { storeToRefs } from 'pinia';
-import { computed, defineComponent } from 'vue';
+import { computed, defineComponent, ref } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
+import { watchFilterReload } from '../../../composables/filter-query.ts';
+import { useTableSort, withSortableColumns } from '../../../composables/table-sort.ts';
+
+const TRUST_ANCHOR_SORT_KEYS = ['name', 'enabled', 'createdAt'];
 
 // VCTable deliberately stays globally registered; see structure.md → Table usage.
 export default defineComponent({
@@ -36,7 +40,6 @@ export default defineComponent({
         AEntityDelete,
         APagination,
         ASearch,
-        ATitle,
         ATrustAnchors,
         VCButton,
         VCIcon,
@@ -46,7 +49,19 @@ export default defineComponent({
     setup(_props, { emit }) {
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
-        const query = defineQuery<TrustAnchor>({ filters: { realmId: [realmManagementId.value ?? null, null] } });
+        const sort = useTableSort({
+            allowed: TRUST_ANCHOR_SORT_KEYS,
+            fallback: [],
+            multiple: true,
+        });
+        const query = computed(() => defineQuery<TrustAnchor>({
+            filters: { realmId: [realmManagementId.value ?? null, null] },
+            sorts: sort.sorts.value,
+        }));
+
+        const collection = ref<{ load: ListLoadFn<EntityListQueryInput<TrustAnchor>>, busy: boolean } | null>(null);
+
+        watchFilterReload(query, () => collection.value);
 
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.trustAnchor.getStats(input);
@@ -80,7 +95,7 @@ export default defineComponent({
             },
         ]);
 
-        const columns = computed<TableColumn<TrustAnchor>[]>(() => [
+        const columns = computed<TableColumn<TrustAnchor>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
@@ -104,9 +119,10 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ]);
+        ], TRUST_ANCHOR_SORT_KEYS));
 
         return {
+            collection,
             columns,
             handleDeleted: (entity: TrustAnchor) => emit('deleted', entity),
             handleFailed: (e: Error) => emit('failed', e),
@@ -114,6 +130,7 @@ export default defineComponent({
             hasEditPermission,
             loadStats,
             query,
+            sortState: sort.state,
             translations,
             VCLink,
         };
@@ -123,6 +140,7 @@ export default defineComponent({
 
 <template>
     <ATrustAnchors
+        ref="collection"
         :query="query"
         @deleted="handleDeleted"
     >
@@ -131,7 +149,6 @@ export default defineComponent({
                 type="trustAnchor"
                 :load="loadStats"
             />
-            <ATitle />
             <ASearch
                 :load="props.load"
                 :busy="props.busy"
@@ -146,9 +163,12 @@ export default defineComponent({
         </template>
         <template #body="props">
             <VCTable
+                v-model:sort="sortState"
                 :data="props.data"
                 :columns="columns"
                 :busy="props.busy"
+                must-sort
+                multi-sort
             >
                 <template #cell-enabled="{ row }">
                     <span :class="row.enabled ? 'text-success' : 'text-muted'">

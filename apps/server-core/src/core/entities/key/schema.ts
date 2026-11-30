@@ -68,7 +68,7 @@ export const keySchema = defineSchema<Key>({
             'createdAt',
             'updatedAt',
         ],
-        indexed: true,
+        indexed: false,
     },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },

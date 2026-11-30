@@ -149,5 +149,19 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: 'This deletes {{paths}} subfolders and unfiles {{users}} users and {{clients}} clients. No user and no client is deleted. This action cannot be undone.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'The subfolders below this folder are deleted and every user and client filed under them is unfiled. The counts could not be read. This action cannot be undone.',
 
+    [TranslatorTranslationAppKey.FILTERS]: 'Filters',
+    [TranslatorTranslationAppKey.FILTER_RESET]: 'Reset',
+    [TranslatorTranslationAppKey.FILTER_SEARCH_IN]: 'Search in',
+    [TranslatorTranslationAppKey.FILTER_ALL_FIELDS]: 'All fields',
+    [TranslatorTranslationAppKey.FILTER_ANY]: 'Any',
+    [TranslatorTranslationAppKey.FILTER_NO]: 'No',
+    [TranslatorTranslationAppKey.FILTER_CUSTOM]: 'Custom',
+    [TranslatorTranslationAppKey.FILTER_ORIGIN]: 'Origin',
+    [TranslatorTranslationAppKey.FILTER_OWNER]: 'Owner',
+    [TranslatorTranslationAppKey.FILTER_OWNER_NONE]: 'No client',
+    [TranslatorTranslationAppKey.FILTER_REALM_CURRENT]: 'This realm',
+    [TranslatorTranslationAppKey.FILTER_TOP_LEVEL]: 'Top level only',
+    [TranslatorTranslationAppKey.FILTER_EXPIRING_SOON]: 'Expires within 24 hours',
+
     [TranslatorTranslationAppKey.BACK_TO_APP]: 'Back to {{host}}',
 };
