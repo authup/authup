@@ -26,7 +26,6 @@ import {
     useRuntimeConfig,
 } from '#imports';
 import { buildHTTPClientOptions } from '../helpers/http-client';
-import type { RuntimeOptions } from '../types';
 
 /**
  * The cookie attributes `@vuecs/nuxt` writes its two preference cookies
@@ -82,7 +81,7 @@ function buildPreferences(runtimeConfig: RuntimeConfig) {
 }
 
 function buildCookieOptions(runtimeConfig: RuntimeConfig) : CookieOptions {
-    const options = runtimeConfig.public.authup as RuntimeOptions;
+    const options = runtimeConfig.public.authup;
 
     let domain : string | undefined;
 
@@ -112,7 +111,7 @@ function buildCookieOptions(runtimeConfig: RuntimeConfig) : CookieOptions {
 }
 
 function buildCookieName(runtimeConfig: RuntimeConfig) : (key: string) => string {
-    const options = runtimeConfig.public.authup as RuntimeOptions;
+    const options = runtimeConfig.public.authup;
 
     if (!options.cookiePrefix) {
         return (key) => key;

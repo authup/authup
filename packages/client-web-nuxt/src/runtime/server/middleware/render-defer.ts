@@ -7,7 +7,6 @@
 
 import { defineHandler, getCookie, useRuntimeConfig } from 'nuxt/server';
 import { shouldDeferRender } from '../../helpers/render-defer';
-import type { RuntimeOptions } from '../../types';
 
 /**
  * Render a request client-only when only a token refresh could serve its
@@ -15,7 +14,7 @@ import type { RuntimeOptions } from '../../types';
  * cookie the browser holds stays the one it will present.
  */
 export default defineHandler((event) => {
-    const options = useRuntimeConfig().public.authup as RuntimeOptions | undefined;
+    const options = useRuntimeConfig().public.authup;
     const prefix = options?.cookiePrefix || '';
 
     if (!shouldDeferRender((name) => getCookie(event, `${prefix}${name}`))) {

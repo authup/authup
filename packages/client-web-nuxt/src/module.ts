@@ -13,10 +13,16 @@ import {
     createResolver,
     defineNuxtModule,
     installModule,
+    updateRuntimeConfig,
 } from '@nuxt/kit';
-import { merge } from 'smob';
 import './declare';
 import { fileURLToPath } from 'node:url';
+import {
+    PUBLIC_RUNTIME_OPTIONS_SCHEMAS,
+    SERVER_RUNTIME_OPTIONS_SCHEMAS,
+    assertRuntimeOptions,
+    buildRuntimeConfigSchemas,
+} from './schema';
 import type { ModuleOptions } from './types';
 
 export default defineNuxtModule<ModuleOptions>({
@@ -34,29 +40,28 @@ export default defineNuxtModule<ModuleOptions>({
 
         const resolver = createResolver(import.meta.url);
 
-        // Spread rather than enumerate: `ModuleOptions` IS `RuntimeOptions`, so a
-        // hand-written list can only ever fall behind the type. `serverApiURL`
-        // already had, and the plugin read a value that never reached it. It is
-        // the one server-only key and is split off into the private namespace:
-        // the public one is serialized into every rendered page.
-        const { serverApiURL, ...runtimeOptions } = options;
+        // `serverApiURL` is the one server-only key and goes to the private
+        // namespace: the public one is serialized into every rendered page.
+        // Every key carries a schema (Nuxt >= 4.7), so an environment override
+        // reaches it even when unset (NUXT_AUTHUP_SERVER_API_URL included) and
+        // is never parsed into an object, array or number. A value or schema
+        // the host set at the same path wins over the module option.
+        const { serverApiURL, ...publicOptions } = options;
 
-        nuxt.options.runtimeConfig.public = nuxt.options.runtimeConfig.public || {};
+        await updateRuntimeConfig({
+            public: { authup: buildRuntimeConfigSchemas(PUBLIC_RUNTIME_OPTIONS_SCHEMAS, publicOptions) },
+            authup: buildRuntimeConfigSchemas(SERVER_RUNTIME_OPTIONS_SCHEMAS, { serverApiURL: serverApiURL ?? '' }),
+        });
 
-        if (nuxt.options.runtimeConfig.public.authup) {
-            nuxt.options.runtimeConfig.public.authup = merge(
-                nuxt.options.runtimeConfig.public.authup,
-                runtimeOptions,
-            );
-        } else {
-            nuxt.options.runtimeConfig.public.authup = runtimeOptions;
-        }
-
-        // Declared even when unset: Nuxt applies NUXT_AUTHUP_SERVER_API_URL only
-        // to a key the runtime config already carries.
-        nuxt.options.runtimeConfig.authup = merge(
-            (nuxt.options.runtimeConfig.authup || {}) as Record<string, unknown>,
-            { serverApiURL: serverApiURL ?? '' },
+        assertRuntimeOptions(
+            'runtimeConfig.public.authup',
+            PUBLIC_RUNTIME_OPTIONS_SCHEMAS,
+            nuxt.options.runtimeConfig.public?.authup,
+        );
+        assertRuntimeOptions(
+            'runtimeConfig.authup',
+            SERVER_RUNTIME_OPTIONS_SCHEMAS,
+            nuxt.options.runtimeConfig.authup,
         );
 
         nuxt.options.alias['#authup/nuxt'] = resolver.resolve('./runtime/exports');

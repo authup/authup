@@ -68,6 +68,16 @@ export type RuntimeOptions = {
 };
 
 /**
+ * The options in the public `runtimeConfig.public.authup`.
+ */
+export type PublicRuntimeOptions = Omit<RuntimeOptions, 'serverApiURL'>;
+
+/**
+ * The options in the private `runtimeConfig.authup`.
+ */
+export type ServerRuntimeOptions = Pick<RuntimeOptions, 'serverApiURL'>;
+
+/**
  * One entry of the `requirePermissions` route meta. A bare name is the
  * global definition; the object form names a definition owned by a realm
  * and/or a client.
