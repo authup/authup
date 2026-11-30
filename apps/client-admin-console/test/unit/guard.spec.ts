@@ -367,11 +367,11 @@ describe('src/guard', () => {
         });
     });
 
-    // The real guard over the real route meta, so a gate that narrows to READ
-    // or stops being one-of fails here.
-    describe('the token exchange capability route', () => {
+    // The real guard over the real route meta: the capabilities are a view of
+    // the client's security tab, which the parent route's update gate frames.
+    describe('the client security tab route', () => {
         const route = createRouter({ history: createMemoryHistory(), routes })
-            .resolve('/clients/client-1/token-exchange-capabilities') as unknown as RouteLocationNormalized;
+            .resolve('/clients/client-1/security') as unknown as RouteLocationNormalized;
 
         function createHolderGuard(held: string[]) {
             return createGuard({
@@ -393,12 +393,6 @@ describe('src/guard', () => {
             const { guard } = createHolderGuard(['client_update', 'client_token_exchange_capability_update']);
 
             await expect(guard(route, createRoute({ path: '/clients' }))).resolves.toBeUndefined();
-        });
-
-        it('should refuse a holder of none of the permissions', async () => {
-            const { guard } = createHolderGuard(['client_update']);
-
-            await expect(guard(route, createRoute({ path: '/clients' }))).resolves.toMatchObject({ path: '/clients' });
         });
 
         it('should refuse a holder without the update permission of the parent route', async () => {

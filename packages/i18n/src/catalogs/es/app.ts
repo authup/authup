@@ -97,6 +97,9 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
 
     [TranslatorTranslationAppKey.REMOVE_CONFIRM_TITLE]: 'Confirmar eliminación',
     [TranslatorTranslationAppKey.REMOVE_CONFIRM_DESCRIPTION]: '¿Seguro que quieres quitar esta asignación? Puedes volver a asignarla en cualquier momento.',
+    [TranslatorTranslationAppKey.ASSIGNMENT_REMOVE_CONFIRM_TITLE]: '¿Quitar la asignación "{{name}}"?',
+    [TranslatorTranslationAppKey.ASSIGN_LIMIT_HINT]: 'Se muestran los primeros {{limit}}. Afina la búsqueda para encontrar más.',
+    [TranslatorTranslationAppKey.ASSIGNED]: 'Asignado',
 
     [TranslatorTranslationAppKey.SESSION_REVOKE_OTHERS]: 'Cerrar sesión en otros dispositivos',
     [TranslatorTranslationAppKey.SESSION_REVOKE_OTHERS_CONFIRM_TITLE]: '¿Cerrar sesión en otros dispositivos?',
@@ -164,4 +167,8 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.FILTER_EXPIRING_SOON]: 'Caduca en 24 horas',
 
     [TranslatorTranslationAppKey.BACK_TO_APP]: 'Volver a {{host}}',
+
+    [TranslatorTranslationAppKey.ACTIVITY_CHANGES]: 'Cambios',
+    [TranslatorTranslationAppKey.ACTIVITY_ACTIONS]: 'Acciones realizadas',
+    [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Actividad reciente',
 };

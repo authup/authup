@@ -4,17 +4,12 @@ import { and, defineQuery } from '@rapiq/core';
 import type { Event as EventEntity } from '@authup/core-kit';
 import {
     EntityType,
-    EventName,
-    EventRefType,
     EventScope,
     PermissionName,
 } from '@authup/core-kit';
 import {
-    TranslatorTranslationAppKey,
-    TranslatorTranslationEntityKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
-    TranslatorTranslationVuecsKey,
 } from '@authup/i18n';
 import type { EntityListQueryInput, ListLoadFn } from '@authup/client-web-kit';
 import {
@@ -22,20 +17,12 @@ import {
     APagination,
     injectStore,
     useEntityNameSearch,
-    useEntityNameTranslator,
     usePermissionCheck,
     useTranslations,
 } from '@authup/client-web-kit';
 import { storeToRefs } from 'pinia';
-import { VCButton } from '@vuecs/button';
-import {
-    VCFormDateRange,
-    createDateRangePresets,
-} from '@vuecs/forms';
-import type { DateRangeValue, FormOption } from '@vuecs/forms';
-import { VCIcon } from '@vuecs/icon';
-import { VCLink } from '@vuecs/link';
-import type { TableColumn } from '@vuecs/table';
+import { VCFormDateRange } from '@vuecs/forms';
+import type { FormOption } from '@vuecs/forms';
 import {
     computed,
     defineComponent,
@@ -56,14 +43,12 @@ import {
     useFilterQuery,
     useTableSort,
     watchFilterReload,
-    withSortableColumns,
 } from '@authup/client-web-admin-kit';
+import EventTable from '../../../components/event/EventTable.vue';
+import { EVENT_SORT_KEYS, useEventRail } from '../../../composables/event-list.ts';
 
 /** The event fields a search may target alone: each leads an index. */
 const EVENT_SEARCH_FIELDS = ['actorName', 'requestIpAddress'];
-
-/** The event schema's sort allow-list, among the columns shown. */
-const EVENT_SORT_KEYS = ['createdAt'];
 
 const FILTER_KEYS = [
     'q',
@@ -87,9 +72,8 @@ export default defineComponent({
         AFilterRail,
         AFilterSearch,
         AFilterSelect,
-        VCButton,
+        EventTable,
         VCFormDateRange,
-        VCIcon,
     },
     emits: ['failed'],
     setup(_props, { emit }) {
@@ -136,16 +120,13 @@ export default defineComponent({
 
         watchFilterReload(query, () => collection.value);
 
-        const dateRange = computed<DateRangeValue>({
-            get: () => ({
-                from: filter.values.value.from || undefined,
-                to: filter.values.value.to || undefined,
-            }),
-            set: (value) => filter.set({ from: value.from ?? '', to: value.to ?? '' }),
-        });
-
-        const translateEntityName = useEntityNameTranslator();
-        const eventLabel = (row: Pick<EventEntity, 'name'>) => translateEntityName(EntityType.EVENT, row as EventEntity);
+        const {
+            dateRange,
+            dateRangePresets,
+            eventOptions,
+            refOptions,
+            translations: railTranslations,
+        } = useEventRail(filter);
 
         const hasClientReadPermission = usePermissionCheck({ name: PermissionName.CLIENT_READ });
         const clientOptions = useClientFilterOptions({
@@ -153,126 +134,33 @@ export default defineComponent({
             enabled: hasClientReadPermission,
         });
 
-        const translations = useTranslations([
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.REF },
+        const pageTranslations = useTranslations([
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.ACTOR },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.IP_ADDRESS },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.SCOPE },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
-            {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.EVENT, 
-                count: 1, 
-            },
-            {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.CLIENT, 
-                count: 1, 
-            },
-            {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.USER, 
-                count: 1, 
-            },
-            {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.SESSION, 
-                count: 1, 
-            },
-            {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.IDENTITY_PROVIDER_ACCOUNT, 
-                count: 1, 
-            },
-            { namespace: TranslatorTranslationNamespace.VUECS, key: TranslatorTranslationVuecsKey.DATE_RANGE_FROM },
-            { namespace: TranslatorTranslationNamespace.VUECS, key: TranslatorTranslationVuecsKey.DATE_RANGE_TO },
-            { namespace: TranslatorTranslationNamespace.VUECS, key: TranslatorTranslationVuecsKey.DATE_RANGE_PRESETS },
-            { namespace: TranslatorTranslationNamespace.VUECS, key: TranslatorTranslationVuecsKey.DATE_RANGE_LAST_7_DAYS },
-            { namespace: TranslatorTranslationNamespace.VUECS, key: TranslatorTranslationVuecsKey.DATE_RANGE_THIS_MONTH },
-            { namespace: TranslatorTranslationNamespace.VUECS, key: TranslatorTranslationVuecsKey.DATE_RANGE_THIS_YEAR },
         ]);
 
-        const dateRangePresets = computed(() => createDateRangePresets({
-            last7Days: translations.dateRangeLast7Days,
-            thisMonth: translations.dateRangeThisMonth,
-            thisYear: translations.dateRangeThisYear,
-        }));
+        const translations = computed(() => ({ ...railTranslations, ...pageTranslations }));
 
         const searchFields = computed<FormOption[]>(() => [
-            { value: 'actorName', label: translations.actor },
-            { value: 'requestIpAddress', label: translations.ipAddress },
+            { value: 'actorName', label: pageTranslations.actor },
+            { value: 'requestIpAddress', label: pageTranslations.ipAddress },
         ]);
 
         const scopeOptions : FormOption[] = Object.values(EventScope)
             .map((value) => ({ value, label: value }));
 
-        const eventOptions = computed<FormOption[]>(() => Object.values(EventName)
-            .map((value) => ({ value, label: eventLabel({ name: value }) }))
-            .sort((a, b) => a.label.localeCompare(b.label)));
-
         const actorOptions = computed<FormOption[]>(() => [
-            { value: 'user', label: translations.user },
-            { value: 'client', label: translations.client },
+            { value: 'user', label: railTranslations.user },
+            { value: 'client', label: railTranslations.client },
         ]);
-
-        const refOptions = computed<FormOption[]>(() => [
-            { value: EventRefType.SESSION, label: translations.session },
-            { value: EventRefType.USER, label: translations.user },
-            { value: EventRefType.CLIENT, label: translations.client },
-            { value: EventRefType.USER_AUTHENTICATOR, label: EventRefType.USER_AUTHENTICATOR },
-            { value: EventRefType.IDENTITY_PROVIDER_ACCOUNT, label: translations.identityProviderAccount },
-        ]);
-
-        const columns = computed<TableColumn<EventEntity>[]>(() => withSortableColumns([
-            {
-                key: 'name',
-                label: translations.name,
-                headerClass: 'text-left',
-                cellClass: 'text-left',
-            },
-            {
-                key: 'ref',
-                label: translations.ref,
-                headerClass: 'text-left',
-                cellClass: 'text-left',
-            },
-            {
-                key: 'actor',
-                label: translations.actor,
-                headerClass: 'text-left',
-                cellClass: 'text-left',
-            },
-            {
-                key: 'requestIpAddress',
-                label: translations.ipAddress,
-                headerClass: 'text-left',
-                cellClass: 'text-left',
-            },
-            {
-                key: 'createdAt',
-                label: translations.createdAt,
-                headerClass: 'text-center',
-                cellClass: 'text-center',
-            },
-            {
-                key: 'options',
-                label: '',
-                cellClass: 'text-center',
-            },
-        ], EVENT_SORT_KEYS));
-
-        const shortenId = (id: string) => (id.length > 8 ? `${id.slice(0, 8)}…` : id);
 
         return {
             actorOptions,
             clientOptions,
             collection,
-            columns,
             dateRange,
             dateRangePresets,
-            eventLabel,
             eventOptions,
             filter,
             filterValues: filter.values,
@@ -283,9 +171,7 @@ export default defineComponent({
             refOptions,
             scopeOptions,
             searchFields,
-            shortenId,
             translations,
-            VCLink,
         };
     },
 });
@@ -305,75 +191,11 @@ export default defineComponent({
                 />
             </template>
             <template #body="props">
-                <VCTable
+                <EventTable
                     v-model:sort="sortState"
                     :data="props.data"
-                    must-sort
-                    :columns="columns"
                     :busy="props.busy"
-                >
-                    <template #cell-name="{ row }">
-                        <div class="leading-tight">
-                            {{ eventLabel(row) }}
-                            <div class="text-xs text-fg-muted">
-                                {{ row.scope }}.{{ row.name }}
-                            </div>
-                        </div>
-                    </template>
-                    <template #cell-ref="{ row }">
-                        <div
-                            v-if="row.refType"
-                            class="leading-tight"
-                        >
-                            {{ row.refType }}
-                            <div
-                                v-if="row.refId"
-                                class="text-xs text-fg-muted font-mono"
-                                :title="row.refId"
-                            >
-                                {{ shortenId(row.refId) }}
-                            </div>
-                        </div>
-                        <span v-else>&ndash;</span>
-                    </template>
-                    <template #cell-actor="{ row }">
-                        <div
-                            v-if="row.actorName || row.actorId"
-                            class="leading-tight"
-                        >
-                            {{ row.actorName ?? row.actorId }}
-                            <div
-                                v-if="row.actorType"
-                                class="text-xs text-fg-muted"
-                            >
-                                {{ row.actorType }}
-                            </div>
-                        </div>
-                        <span v-else>&ndash;</span>
-                    </template>
-                    <template #cell-requestIpAddress="{ row }">
-                        <span v-if="row.requestIpAddress">{{ row.requestIpAddress }}</span>
-                        <span v-else>&ndash;</span>
-                    </template>
-                    <template #cell-createdAt="{ row }">
-                        <VCTimeago :datetime="row.createdAt" />
-                    </template>
-                    <template #cell-options="{ row }">
-                        <VCButton
-                            :as="VCLink"
-                            :to="'/events/'+ row.id"
-                            :aria-label="translations.details"
-                            :title="translations.details"
-                            size="sm"
-                            color="primary"
-                            variant="outline"
-                        >
-                            <template #leading>
-                                <VCIcon name="fa6-solid:bars" />
-                            </template>
-                        </VCButton>
-                    </template>
-                </VCTable>
+                />
             </template>
         </AEvents>
         <template #filters>

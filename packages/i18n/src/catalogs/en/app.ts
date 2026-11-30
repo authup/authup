@@ -97,6 +97,9 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
 
     [TranslatorTranslationAppKey.REMOVE_CONFIRM_TITLE]: 'Confirm removal',
     [TranslatorTranslationAppKey.REMOVE_CONFIRM_DESCRIPTION]: 'Are you sure you want to remove this assignment? You can re-assign it at any time.',
+    [TranslatorTranslationAppKey.ASSIGNMENT_REMOVE_CONFIRM_TITLE]: 'Remove assignment "{{name}}"?',
+    [TranslatorTranslationAppKey.ASSIGN_LIMIT_HINT]: 'Showing the first {{limit}}. Refine the search to find more.',
+    [TranslatorTranslationAppKey.ASSIGNED]: 'Assigned',
 
     [TranslatorTranslationAppKey.SESSION_REVOKE_OTHERS]: 'Log out other devices',
     [TranslatorTranslationAppKey.SESSION_REVOKE_OTHERS_CONFIRM_TITLE]: 'Log out other devices?',
@@ -164,4 +167,8 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.FILTER_EXPIRING_SOON]: 'Expires within 24 hours',
 
     [TranslatorTranslationAppKey.BACK_TO_APP]: 'Back to {{host}}',
+
+    [TranslatorTranslationAppKey.ACTIVITY_CHANGES]: 'Changes',
+    [TranslatorTranslationAppKey.ACTIVITY_ACTIONS]: 'Actions performed',
+    [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Recent activity',
 };

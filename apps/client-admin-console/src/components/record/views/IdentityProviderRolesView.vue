@@ -1,24 +1,27 @@
 <script lang="ts">
-
 import { AIdentityProviderRoleAssignments, APagination, ASearch } from '@authup/client-web-kit';
-import type { IdentityProvider } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 
+/**
+ * The role mappings of an identity provider. Not the generic assigned view:
+ * a mapping carries a claim condition (`name`, `value`, `valueIsRegex`),
+ * and a mapping without one grants its role to every federated user.
+ */
 export default defineComponent({
     components: {
-        ASearch,
-        APagination,
         AIdentityProviderRoleAssignments,
+        APagination,
+        ASearch,
     },
     props: {
         entity: {
-            type: Object as PropType<IdentityProvider>,
+            type: Object as PropType<{ id: string }>,
             required: true,
         },
     },
-    emits: ['updated', 'failed'],
-    setup(props, { emit }) {
+    emits: ['failed'],
+    setup(_props, { emit }) {
         const handleFailed = (e: Error) => {
             emit('failed', e);
         };

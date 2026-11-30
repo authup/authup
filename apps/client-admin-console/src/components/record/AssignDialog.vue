@@ -1,0 +1,396 @@
+<script lang="ts">
+import {
+    APermissionPolicyBindingButton,
+    buildEntitySearchCondition,
+    injectHTTPClient,
+    useEntityNameSearch,
+    useEntityNameTranslator,
+    useTranslations,
+} from '@authup/client-web-kit';
+import { composeFilters } from '@authup/client-web-admin-kit';
+import { pickEntityAPI } from '@authup/core-http-kit';
+import type { EntityTypeMap } from '@authup/core-kit';
+import {
+    TranslatorTranslationActionKey,
+    TranslatorTranslationAppKey,
+    TranslatorTranslationCommonKey,
+    TranslatorTranslationNamespace,
+} from '@authup/i18n';
+import { VCButton } from '@vuecs/button';
+import { VCFormInput } from '@vuecs/forms';
+import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
+import type { PropType } from 'vue';
+import {
+    computed,
+    defineComponent,
+    ref,
+    watch,
+} from 'vue';
+import { useErrorToast } from '../../composables/error.ts';
+import type { JunctionDefinition } from '../../config/layout/types.ts';
+
+type Option = {
+    id: string,
+    name: string,
+    displayName?: string | null,
+    builtIn?: boolean | null,
+};
+
+const PAGE_LIMIT = 20;
+
+export default defineComponent({
+    components: {
+        APermissionPolicyBindingButton,
+        VCButton,
+        VCFormInput,
+        VCModal,
+        VCModalContent,
+        VCModalTitle,
+    },
+    props: {
+        open: {
+            type: Boolean,
+            default: false,
+        },
+        definition: {
+            type: Object as PropType<JunctionDefinition>,
+            required: true,
+        },
+        ownerId: {
+            type: String,
+            required: true,
+        },
+    },
+    emits: ['update:open', 'assigned'],
+    setup(props, { emit }) {
+        const client = injectHTTPClient();
+        const errorToast = useErrorToast();
+        const translateEntityName = useEntityNameTranslator();
+        const searchEntityNames = useEntityNameSearch();
+
+        const translations = useTranslations([
+            { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.ASSIGN },
+            { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.CLOSE },
+            {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.ASSIGN_LIMIT_HINT,
+                data: { limit: PAGE_LIMIT },
+            },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ASSIGNED },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SEARCH },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.NO_RESULTS },
+        ]);
+
+        const total = ref(0);
+        const term = ref('');
+        const options = ref<Option[]>([]);
+        const assigned = ref<string[]>([]);
+        const selected = ref<string[]>([]);
+        const busy = ref(false);
+
+        let generation = 0;
+        // Bumped per opening, so a confirm outliving its opening leaves a later one alone.
+        let opening = 0;
+
+        const targetAPI = () => pickEntityAPI(client, props.definition.target as keyof EntityTypeMap);
+        const junctionAPI = () => pickEntityAPI(client, props.definition.junction as keyof EntityTypeMap);
+
+        const loadAssigned = async (ids: string[]) => {
+            const api = junctionAPI();
+
+            if (!api?.getMany || ids.length === 0) {
+                return [];
+            }
+
+            const response = await api.getMany({
+                filters: {
+                    [props.definition.ownerKey]: props.ownerId,
+                    [props.definition.targetKey]: ids,
+                },
+                pagination: { limit: ids.length },
+            });
+
+            return (response.data as Record<string, string>[]).map((row) => row[props.definition.targetKey]);
+        };
+
+        const load = async () => {
+            const api = targetAPI();
+
+            if (!api?.getMany) {
+                return;
+            }
+
+            generation += 1;
+
+            const current = generation;
+
+            const search = term.value ?
+                buildEntitySearchCondition(
+                    props.definition.target,
+                    term.value,
+                    searchEntityNames(props.definition.target, term.value),
+                ) :
+                undefined;
+
+            // composeFilters over an empty base yields an empty `and()`, which the server refuses.
+            const filters = props.definition.targetFilters ?
+                composeFilters(props.definition.targetFilters, [search]) :
+                search;
+
+            try {
+                const response = await api.getMany({
+                    filters,
+                    sorts: ['name'],
+                    pagination: { limit: PAGE_LIMIT },
+                });
+
+                const rows = response.data as Option[];
+                const ids = await loadAssigned(rows.map((row) => row.id));
+
+                if (current !== generation) {
+                    return;
+                }
+
+                options.value = rows;
+                assigned.value = ids;
+                total.value = response.meta.total;
+                selected.value = selected.value.filter((id) => !ids.includes(id));
+            } catch (e) {
+                if (current !== generation) {
+                    return;
+                }
+
+                await errorToast.show(e);
+            }
+        };
+
+        const close = () => {
+            emit('update:open', false);
+        };
+
+        watch(() => props.open, (open) => {
+            if (!open) {
+                return;
+            }
+
+            opening += 1;
+            busy.value = false;
+            term.value = '';
+            selected.value = [];
+            load();
+        }, { immediate: true });
+
+        watch(term, () => load());
+
+        const toggle = (id: string, checked: boolean) => {
+            selected.value = checked ?
+                [...selected.value, id] :
+                selected.value.filter((item) => item !== id);
+        };
+
+        const confirm = async () => {
+            const api = junctionAPI();
+
+            if (!api?.create || busy.value || withBinding.value) {
+                return;
+            }
+
+            const started = opening;
+            const isCurrent = () => started === opening;
+
+            busy.value = true;
+
+            try {
+                for (const id of [...selected.value]) {
+                    await api.create({
+                        [props.definition.ownerKey]: props.ownerId,
+                        [props.definition.targetKey]: id,
+                    });
+
+                    // A retry replays only the failed and unattempted ids.
+                    if (isCurrent()) {
+                        selected.value = selected.value.filter((item) => item !== id);
+                    }
+                }
+
+                emit('assigned');
+
+                if (isCurrent()) {
+                    close();
+                }
+            } catch (e) {
+                await errorToast.show(e);
+                emit('assigned');
+
+                if (isCurrent()) {
+                    await load();
+                }
+            } finally {
+                if (isCurrent()) {
+                    busy.value = false;
+                }
+            }
+        };
+
+        // A permission junction is created WITH its policy and realm scope, so
+        // the grant never exists unnarrowed. The binding control is then the
+        // only create path: a second, plain create of the same option could
+        // race it and leave a grant without its policy.
+        const withBinding = computed(() => props.definition.rowAction === 'policyBinding');
+
+        // One template per option id, kept across renders and reloads: the
+        // control resets its staged choice on a new template.
+        const templateCache = new Map<string, Record<string, string>>();
+        const bindingTemplate = (id: string) => {
+            let template = templateCache.get(id);
+
+            if (!template) {
+                template = {
+                    [props.definition.ownerKey]: props.ownerId,
+                    [props.definition.targetKey]: id,
+                };
+                templateCache.set(id, template);
+            }
+
+            return template;
+        };
+
+        const handleBindingCreated = (id: string) => {
+            assigned.value = [...assigned.value, id];
+            emit('assigned');
+            // Supersedes an assignment read still in flight, which predates
+            // the create and would otherwise mark the option unassigned again.
+            load();
+        };
+
+        const handleBindingFailed = async (e: Error) => {
+            await errorToast.show(e);
+        };
+
+        // The whole row, `builtIn` included: a built-in row shows its catalog label.
+        const optionLabel = (option: Option) => translateEntityName(props.definition.target, option);
+
+        return {
+            assigned,
+            bindingTemplate,
+            busy,
+            handleBindingCreated,
+            handleBindingFailed,
+            canConfirm: computed(() => selected.value.length > 0 && !busy.value),
+            close,
+            confirm,
+            optionLabel,
+            options,
+            selected,
+            term,
+            toggle,
+            total,
+            PAGE_LIMIT,
+            translations,
+            withBinding,
+        };
+    },
+});
+</script>
+<template>
+    <VCModal
+        :open="open"
+        @update:open="$emit('update:open', $event)"
+    >
+        <VCModalContent>
+            <VCModalTitle class="mb-3">
+                {{ translations.assign }}
+            </VCModalTitle>
+            <VCFormInput
+                v-model="term"
+                type="search"
+                class="mb-3"
+                :aria-label="translations.search"
+                :placeholder="translations.search"
+            />
+            <ul class="mb-3 max-h-80 overflow-y-auto">
+                <li
+                    v-for="option in options"
+                    :key="option.id"
+                >
+                    <div
+                        v-if="withBinding"
+                        class="flex items-center gap-2 py-1"
+                    >
+                        <span class="grow">
+                            {{ optionLabel(option) }}
+                            <small
+                                v-if="optionLabel(option) !== option.name"
+                                class="block text-fg-muted"
+                            >{{ option.name }}</small>
+                        </span>
+                        <small
+                            v-if="assigned.includes(option.id)"
+                            data-assign-assigned
+                            class="text-fg-muted"
+                        >{{ translations.assigned }}</small>
+                        <APermissionPolicyBindingButton
+                            v-else
+                            data-assign-binding
+                            :entity-type="definition.junction"
+                            :entity="bindingTemplate(option.id)"
+                            @created="handleBindingCreated(option.id)"
+                            @failed="handleBindingFailed"
+                        />
+                    </div>
+                    <div
+                        v-else
+                        class="flex items-center gap-2"
+                    >
+                        <label class="flex grow items-center gap-2 py-1">
+                            <input
+                                type="checkbox"
+                                data-assign-option
+                                :value="option.id"
+                                :disabled="assigned.includes(option.id)"
+                                :checked="assigned.includes(option.id) || selected.includes(option.id)"
+                                @change="toggle(option.id, ($event.target as HTMLInputElement).checked)"
+                            >
+                            <span>
+                                {{ optionLabel(option) }}
+                                <small
+                                    v-if="optionLabel(option) !== option.name"
+                                    class="block text-fg-muted"
+                                >{{ option.name }}</small>
+                            </span>
+                        </label>
+                    </div>
+                </li>
+                <li v-if="options.length === 0">
+                    {{ translations.noResults }}
+                </li>
+            </ul>
+            <p
+                v-if="total > PAGE_LIMIT"
+                data-assign-limit
+                class="mb-3"
+            >
+                {{ translations.assignLimitHint }}
+            </p>
+            <div class="flex justify-end gap-2">
+                <VCButton
+                    type="button"
+                    size="sm"
+                    color="neutral"
+                    :label="translations.close"
+                    @click="close"
+                />
+                <VCButton
+                    v-if="!withBinding"
+                    type="button"
+                    data-assign-confirm
+                    size="sm"
+                    color="primary"
+                    :disabled="!canConfirm"
+                    :label="translations.assign"
+                    @click="confirm"
+                />
+            </div>
+        </VCModalContent>
+    </VCModal>
+</template>

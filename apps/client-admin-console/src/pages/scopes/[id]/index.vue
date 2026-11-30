@@ -5,9 +5,11 @@ import { AScopeForm, useTranslations } from '@authup/client-web-kit';
 import type { Scope } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
+import RecordSummaries from '../../../components/record/RecordSummaries.vue';
+import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
-    components: { AScopeForm },
+    components: { AScopeForm, RecordSummaries },
     props: {
         entity: {
             type: Object as PropType<Scope>,
@@ -35,19 +37,26 @@ export default defineComponent({
             handleUpdated,
             handleFailed,
             translationsDefault,
+            section: LayoutSection.SCOPES,
         };
     },
 });
 </script>
 <template>
-    <div>
-        <h6 class="title">
-            {{ translationsDefault.general }}
-        </h6>
-        <AScopeForm
-            :entity="entity"
-            @updated="handleUpdated"
-            @failed="handleFailed"
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="lg:col-span-2">
+            <h6 class="title">
+                {{ translationsDefault.general }}
+            </h6>
+            <AScopeForm
+                :entity="entity"
+                @updated="handleUpdated"
+                @failed="handleFailed"
+            />
+        </div>
+        <RecordSummaries
+            :section="section"
+            :entity-id="entity.id"
         />
     </div>
 </template>

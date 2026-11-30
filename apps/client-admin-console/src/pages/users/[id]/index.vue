@@ -5,11 +5,14 @@ import { AUserForm, AUserPasswordForm, useTranslations } from '@authup/client-we
 import type { User } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
+import RecordSummaries from '../../../components/record/RecordSummaries.vue';
+import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
     components: {
         AUserForm,
         AUserPasswordForm,
+        RecordSummaries,
     },
     props: {
         entity: {
@@ -42,13 +45,14 @@ export default defineComponent({
             handleUpdated,
             handleFailed,
             translationsDefault,
+            section: LayoutSection.USERS,
         };
     },
 });
 </script>
 <template>
-    <div class="flex flex-wrap -mx-2">
-        <div class="w-7/12 px-2">
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="lg:col-span-2">
             <h6 class="title">
                 {{ translationsDefault.general }}
             </h6>
@@ -59,9 +63,8 @@ export default defineComponent({
                 @updated="handleUpdated"
                 @failed="handleFailed"
             />
-        </div>
-        <div class="w-5/12 px-2">
-            <h6 class="title">
+
+            <h6 class="title mt-4">
                 {{ translationsDefault.password }}
             </h6>
 
@@ -71,5 +74,9 @@ export default defineComponent({
                 @failed="handleFailed"
             />
         </div>
+        <RecordSummaries
+            :section="section"
+            :entity-id="entity.id"
+        />
     </div>
 </template>

@@ -31,4 +31,6 @@ export const TranslatorTranslationActionSpanish : NamespaceTranslations<`${Trans
     [TranslatorTranslationActionKey.RETRY]: 'Reintentar',
     [TranslatorTranslationActionKey.COPY]: 'Copiar',
     [TranslatorTranslationActionKey.COPIED]: 'Copiado',
+    [TranslatorTranslationActionKey.ASSIGN]: 'Asignar',
+    [TranslatorTranslationActionKey.VIEW_ALL]: 'Ver todo',
 };

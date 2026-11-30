@@ -364,6 +364,9 @@ export enum TranslatorTranslationAppKey {
 
     REMOVE_CONFIRM_TITLE = 'removeConfirmTitle',
     REMOVE_CONFIRM_DESCRIPTION = 'removeConfirmDescription',
+    ASSIGNMENT_REMOVE_CONFIRM_TITLE = 'assignmentRemoveConfirmTitle',
+    ASSIGN_LIMIT_HINT = 'assignLimitHint',
+    ASSIGNED = 'assigned',
 
     SESSION_REVOKE_OTHERS = 'sessionRevokeOthers',
     SESSION_REVOKE_OTHERS_CONFIRM_TITLE = 'sessionRevokeOthersConfirmTitle',
@@ -431,6 +434,10 @@ export enum TranslatorTranslationAppKey {
     FILTER_EXPIRING_SOON = 'filterExpiringSoon',
 
     BACK_TO_APP = 'backToApp',
+
+    ACTIVITY_CHANGES = 'activityChanges',
+    ACTIVITY_ACTIONS = 'activityActions',
+    ACTIVITY_RECENT = 'activityRecent',
 }
 
 /**
@@ -602,6 +609,8 @@ export enum TranslatorTranslationActionKey {
     RETRY = 'retry',
     COPY = 'copy',
     COPIED = 'copied',
+    ASSIGN = 'assign',
+    VIEW_ALL = 'viewAll',
 }
 
 /**
@@ -631,6 +640,8 @@ export enum TranslatorTranslationCommonKey {
     INVERTED = 'inverted',
     CONFIDENTIAL = 'confidential',
     BASIC = 'basic',
+    ACCESS = 'access',
+    ACTIVITY = 'activity',
     SECURITY = 'security',
     CONNECTION = 'connection',
     ENDPOINTS = 'endpoints',

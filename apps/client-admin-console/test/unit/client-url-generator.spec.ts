@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { AdminConsoleConfig } from '../../src/config.ts';
 import { provideAdminConsoleConfig } from '../../src/di.ts';
-import UrlPage from '../../src/pages/clients/[id]/url.vue';
+import UrlGenerator from '../../src/components/record/ClientUrlGenerator.vue';
 import { mountPage } from '../utils/index.ts';
 
 const CLIENT_ID = '3f5a1c2e-7d4b-4e8a-9c0f-1a2b3c4d5e6f';
@@ -68,11 +68,11 @@ const Host = defineComponent({
 
         provideAdminConsoleConfig(config);
 
-        return () => h(UrlPage, { entity: client });
+        return () => h(UrlGenerator, { entity: client });
     },
 });
 
-describe('src/pages/clients/[id]/url.vue', () => {
+describe('src/components/record/ClientUrlGenerator.vue', () => {
     it('should label a built-in scope with its localized name and keep the raw name beside it', async () => {
         const scopes = [
             {
