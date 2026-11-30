@@ -183,4 +183,41 @@ describe('core/http-client/authentication-hook', () => {
         expect(revoked).toContain('at-stale');
         expect(revoked).toContain('rt-stale');
     });
+
+    it('re-syncs onto the store when a logout lands after the store applied the grant', async () => {
+        const {
+            store,
+            hook,
+            httpClient,
+        } = buildApp({
+            'POST /token': () => ({
+                access_token: 'at-2',
+                token_type: 'Bearer',
+                expires_in: 3600,
+                refresh_token: 'rt-2',
+            }),
+        });
+
+        store.accessToken = 'at-1';
+        store.refreshToken = 'rt-1';
+
+        hook.attach(httpClient);
+
+        // the store wrote the grant, then a logout tore the session down
+        // before the hook applied the same grant to itself
+        const acquire = store.acquireTokenGrant;
+
+        store.acquireTokenGrant = async (...args) => {
+            const acquisition = await acquire(...args);
+
+            await store.logout();
+
+            return acquisition;
+        };
+
+        await hook.refresh();
+
+        expect(store.accessToken).toBeNull();
+        expect(httpClient.getAuthorizationHeader()).toBeUndefined();
+    });
 });
