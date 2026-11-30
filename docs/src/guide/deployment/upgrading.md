@@ -7,6 +7,15 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.77)
 
+### Events are findable per entity from the upgrade on
+
+An event now records every entity it concerns (the written row and each row it points at, such as
+the user and the role of a user-role assignment), and `GET /events` filters on them with
+`filter[references.refType]` and `filter[references.refId]`. Events written before the upgrade carry
+no such references: they stay on the events page but do not appear in a per-entity activity view.
+
+**Action required:** none.
+
 ### `POST /logout` requires a JSON or urlencoded body
 
 The `end_session_endpoint` answers a `POST` only for `application/json` (the auth console's

@@ -16,6 +16,9 @@ import { describe, expect, it } from 'vitest';
 import { queryCodec, schemas } from '../../../../src/core/query/module.ts';
 import { decodeQuery } from '../../../../src/core/query/index.ts';
 
+// Schemas reached only through a relation of another schema: no sort, no own collection.
+const INCLUDE_ONLY = new Set(['eventReference']);
+
 /**
  * The invariant the index declarations rest on: every allowed filter key
  * and every allowed sort key must LEAD a declared index.
@@ -41,6 +44,11 @@ describe('core/query (indexed invariant)', () => {
             const leading = new Set((description.indexes || []).map((index: string[]) => index[0]));
 
             for (const key of description.filters?.allowed || []) {
+                // refId alone is refused through the relation: see the pair spec below
+                if (key === 'refId' && INCLUDE_ONLY.has(description.name as string)) {
+                    continue;
+                }
+
                 if (!leading.has(key)) {
                     offenders.push(`${description.name}.${key}`);
                 }
@@ -119,7 +127,26 @@ describe('core/query (indexed invariant)', () => {
      * Asserted per schema rather than per endpoint: a per-endpoint case
      * would leave the next schema that forgets the block unguarded.
      */
-    it.each(schemas.map((schema) => [schema.describe().name as string, schema] as const))(
+    it('should refuse refId alone on an event reference and admit the pair', async () => {
+        const id = '01a22cf1-34c1-7969-9457-32a19fe0cc41';
+
+        await expect(decodeQuery({ filter: { 'references.refId': id } }, { schema: 'event' })).rejects.toBeDefined();
+        await expect(decodeQuery({ filter: { 'references.refType': 'user', 'references.refId': id } }, { schema: 'event' })).resolves.toBeDefined();
+    });
+
+    it('should not decode a sort on an include-only relation', async () => {
+        for (const sort of ['references.refType', 'references.refId']) {
+            for (const extra of [{}, { include: 'references' }]) {
+                const parsed = await decodeQuery({ sort, ...extra }, { schema: 'event' }).catch(() => null);
+
+                expect(JSON.stringify(parsed?.sorts ?? null)).not.toContain('references');
+            }
+        }
+    });
+
+    it.each(schemas
+        .filter((schema) => !INCLUDE_ONLY.has(schema.describe().name as string))
+        .map((schema) => [schema.describe().name as string, schema] as const))(
         'should strip an unknown sort key for %s',
         async (_name, schema) => {
             const description = schema.describe();

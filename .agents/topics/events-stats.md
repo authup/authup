@@ -175,6 +175,9 @@ central PII write boundary.
     identity-provider attribute subscriber nulls `value` on the realtime bus.
   - Realm attribution is the owner realm (`realmId`, a junction's owner key,
     `userRealmId`, or a realm's own `id`).
+  - An event references the written row and each mapped foreign key
+    (`EVENT_REFERENCE_KEYS`); a new junction type must be added there (the
+    completeness spec enforces it).
 - **The audit row rides the write's own transaction (#3539).** Subscriber
   hooks run inside TypeORM's persist transaction; a save through the
   DataSource there takes a SECOND pooled connection and ten concurrent writes

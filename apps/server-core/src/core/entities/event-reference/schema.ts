@@ -21,4 +21,5 @@ export const eventReferenceSchema = defineSchema<EventReference>({
         indexed: true,
         arrays: [],
     },
+    sorts: { allowed: [] },
 });

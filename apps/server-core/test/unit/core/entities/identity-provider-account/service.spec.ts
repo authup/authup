@@ -7,7 +7,12 @@
 
 import { randomUUID } from 'node:crypto';
 import type { User } from '@authup/core-kit';
-import { EventName, EventRefType, IdentityType } from '@authup/core-kit';
+import { 
+    EntityType, 
+    EventName, 
+    EventRefType, 
+    IdentityType, 
+} from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
 import {
     beforeEach,
@@ -289,6 +294,10 @@ describe('IdentityProviderAccountService', () => {
                 sessionId: requestSessionId,
                 data: { providerId },
             });
+            expect(call.references).toEqual([
+                { refType: EntityType.USER, refId: userId },
+                { refType: EntityType.IDENTITY_PROVIDER, refId: providerId },
+            ]);
         });
 
         it('fails not-found on a realm-mismatched nested delete', async () => {

@@ -32,7 +32,12 @@ describe('core/query (timestamp filters)', () => {
     it('should admit createdAt on every schema', () => {
         const names = new Set(PAIRS.filter(([, key]) => key === 'createdAt').map(([name]) => name));
 
-        expect(names.size).toEqual(schemas.length);
+        const without = schemas
+            .map((schema) => schema.describe().name as string)
+            .filter((name) => !names.has(name));
+
+        // the include-only event reference carries no timestamps
+        expect(without).toEqual(['eventReference']);
     });
 
     it.each(PAIRS)('should accept a range on %s.%s', async (schema, key) => {

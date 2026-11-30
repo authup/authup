@@ -71,11 +71,11 @@ describe('src/http/controllers/workflows/schema/*.ts', () => {
         }
     });
 
-    it('should map every registered schema but the owner-scoped user authenticator', () => {
+    it('should map every registered schema but the owner-scoped user authenticator and the include-only event reference', () => {
         const mapped = Object.values(SCHEMA_COLLECTIONS).sort();
         const registered = describeQuerySchemas()
             .map((entry) => entry.name)
-            .filter((name) => name !== EntityType.USER_AUTHENTICATOR)
+            .filter((name) => name !== EntityType.USER_AUTHENTICATOR && name !== EntityType.EVENT_REFERENCE)
             .sort();
 
         expect(mapped).toEqual(registered);

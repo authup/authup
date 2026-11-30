@@ -15,7 +15,7 @@ import {
     it,
 } from 'vitest';
 import { createTestApplication } from '../../../../app/index.ts';
-import { createFakeRealm, createFakeUser } from '../../../../utils/index.ts';
+import { createFakeRealm, createFakeUser, httpRequest } from '../../../../utils/index.ts';
 
 describe('event (references)', () => {
     const suite = createTestApplication();
@@ -170,5 +170,15 @@ describe('event (references)', () => {
         const foreign = await listBy(selfUser, EntityType.USER, otherUserId);
 
         expect(foreign.data).toHaveLength(0);
+    });
+
+    it('never answers a sort on the references relation with a server error', async () => {
+        const authorization = `Basic ${Buffer.from('admin:start123').toBase64()}`;
+
+        for (const query of ['sort=references.refType', 'sort=references.refType&include=references']) {
+            const response = await httpRequest(suite, 'GET', `/events?${query}`, { headers: { Authorization: authorization } });
+
+            expect(response.status).toBeLessThan(500);
+        }
     });
 });
