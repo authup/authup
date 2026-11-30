@@ -392,7 +392,7 @@ export const routes : RouteRecordRaw[] = [
         ]),
         children: [
             { path: '', component: () => import('./pages/users/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.USERS, ['access', 'security']),
+            ...recordTabRoutes(LayoutSection.USERS, ['access', 'security', 'activity']),
         ],
     },
 

@@ -47,6 +47,9 @@ export type RecordViewSummary = {
     items: { id: string, label: string }[],
 };
 
+/** Which events an activity view lists: those about the record, or those it performed. */
+export type ActivityDirection = 'changes' | 'actions';
+
 export type RecordView = {
     /** The `?view=` value, also the path of the retired child route. */
     key: string,
@@ -58,6 +61,8 @@ export type RecordView = {
     component: () => Promise<Component>,
     /** Extra props for the component, next to `entity`. */
     props?: Record<string, unknown>,
+    /** Titles the Overview panel when it differs from the view's own label. */
+    summaryLabel?: NavigationItemTranslation,
     /** Feeds the Overview panel; a view without one gets no panel. */
     summary?: (client: IClient, id: string) => Promise<RecordViewSummary>,
 };

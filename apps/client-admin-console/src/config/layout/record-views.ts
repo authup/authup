@@ -13,6 +13,7 @@ import {
 import { EntityType, PermissionName } from '@authup/core-kit';
 import { LayoutSection } from './sections.ts';
 import {
+    buildActivitySummary,
     buildJunctionSummary,
     summarizeUserAuthenticators,
     summarizeUserIdentityProviderAccounts,
@@ -86,6 +87,33 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             permissions: [PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ],
             component: () => import('../../pages/users/[id]/identity-provider-accounts.vue').then((m) => m.default),
             summary: summarizeUserIdentityProviderAccounts,
+        },
+        {
+            key: 'changes',
+            tab: 'activity',
+            label: {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.ACTIVITY_CHANGES_USER,
+            },
+            permissions: [PermissionName.EVENT_READ],
+            component: () => import('../../components/record/ActivityView.vue').then((m) => m.default),
+            props: { entityType: EntityType.USER, direction: 'changes' },
+            summaryLabel: {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.ACTIVITY_RECENT,
+            },
+            summary: buildActivitySummary(EntityType.USER),
+        },
+        {
+            key: 'actions',
+            tab: 'activity',
+            label: {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS_USER,
+            },
+            permissions: [PermissionName.EVENT_READ],
+            component: () => import('../../components/record/ActivityView.vue').then((m) => m.default),
+            props: { entityType: EntityType.USER, direction: 'actions' },
         },
     ],
 };

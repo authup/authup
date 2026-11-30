@@ -1,0 +1,167 @@
+<script lang="ts">
+import { defineQuery } from '@rapiq/core';
+import type { Event as EventEntity } from '@authup/core-kit';
+import { EntityType } from '@authup/core-kit';
+import type { EntityListQueryInput, ListLoadFn } from '@authup/client-web-kit';
+import { AEvents, APagination } from '@authup/client-web-kit';
+import {
+    AFilterField,
+    AFilterLayout,
+    AFilterRail,
+    AFilterSelect,
+    buildFilterDateConditions,
+    buildFilterValueCondition,
+    composeFilters,
+    useFilterQuery,
+    useTableSort,
+    watchFilterReload,
+} from '@authup/client-web-admin-kit';
+import { VCFormDateRange } from '@vuecs/forms';
+import type { PropType } from 'vue';
+import { computed, defineComponent, ref } from 'vue';
+import EventTable from '../event/EventTable.vue';
+import { buildActivityFilters } from '../../config/layout/activity.ts';
+import type { ActivityDirection } from '../../config/layout/types.ts';
+import { EVENT_SORT_KEYS, useEventRail } from '../../composables/event-list.ts';
+
+const FILTER_KEYS = ['from', 'to', 'event', 'ref'] as const;
+
+export default defineComponent({
+    components: {
+        AEvents,
+        AFilterField,
+        AFilterLayout,
+        AFilterRail,
+        AFilterSelect,
+        APagination,
+        EventTable,
+        VCFormDateRange,
+    },
+    props: {
+        entity: {
+            type: Object as PropType<{ id: string }>,
+            required: true,
+        },
+        /** The `EntityType` value of the record: what events reference, or who acts. */
+        entityType: {
+            type: String as PropType<`${EntityType}`>,
+            required: true,
+        },
+        direction: {
+            type: String as PropType<ActivityDirection>,
+            default: 'changes',
+        },
+    },
+    emits: ['failed'],
+    setup(props, { emit }) {
+        const filter = useFilterQuery(FILTER_KEYS);
+        const sort = useTableSort({
+            allowed: EVENT_SORT_KEYS,
+            fallback: [{ key: 'createdAt', direction: 'desc' }],
+        });
+
+        const query = computed(() => {
+            const values = filter.values.value;
+
+            return defineQuery<EventEntity>({
+                sorts: sort.sorts.value,
+                filters: composeFilters(
+                    buildActivityFilters(props.direction, props.entityType, props.entity.id),
+                    [
+                        ...buildFilterDateConditions('createdAt', values.from, values.to),
+                        buildFilterValueCondition('name', values.event),
+                        buildFilterValueCondition('refType', values.ref),
+                    ],
+                ),
+            });
+        });
+
+        const collection = ref<{ load: ListLoadFn<EntityListQueryInput<EventEntity>>, busy: boolean } | null>(null);
+
+        watchFilterReload(query, () => collection.value);
+
+        const {
+            dateRange,
+            dateRangePresets,
+            eventOptions,
+            refOptions,
+            translations,
+        } = useEventRail(filter);
+
+        const handleFailed = (e: Error) => {
+            emit('failed', e);
+        };
+
+        return {
+            collection,
+            dateRange,
+            dateRangePresets,
+            eventOptions,
+            filter,
+            filterActive: filter.active,
+            filterValues: filter.values,
+            handleFailed,
+            query,
+            refOptions,
+            sortState: sort.state,
+            translations,
+        };
+    },
+});
+</script>
+<template>
+    <AFilterLayout>
+        <AEvents
+            ref="collection"
+            :query="query"
+            @failed="handleFailed"
+        >
+            <template #footer="props">
+                <APagination
+                    :busy="props.busy"
+                    :meta="props.meta"
+                    :load="props.load"
+                />
+            </template>
+            <template #body="props">
+                <EventTable
+                    v-model:sort="sortState"
+                    :data="props.data"
+                    :busy="props.busy"
+                />
+            </template>
+        </AEvents>
+        <template #filters>
+            <AFilterRail
+                :active="filterActive"
+                @reset="filter.reset"
+            >
+                <AFilterField :label="translations.createdAt">
+                    <VCFormDateRange
+                        v-model="dateRange"
+                        :presets="dateRangePresets"
+                        :from-label="translations.dateRangeFrom"
+                        :to-label="translations.dateRangeTo"
+                        :presets-label="translations.dateRangePresets"
+                    />
+                </AFilterField>
+                <AFilterField :label="translations.event">
+                    <AFilterSelect
+                        :model-value="filterValues.event"
+                        :options="eventOptions"
+                        :label="translations.event"
+                        @update:model-value="filter.set({ event: $event })"
+                    />
+                </AFilterField>
+                <AFilterField :label="translations.ref">
+                    <AFilterSelect
+                        :model-value="filterValues.ref"
+                        :options="refOptions"
+                        :label="translations.ref"
+                        @update:model-value="filter.set({ ref: $event })"
+                    />
+                </AFilterField>
+            </AFilterRail>
+        </template>
+    </AFilterLayout>
+</template>

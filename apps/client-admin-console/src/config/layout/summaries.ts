@@ -8,8 +8,9 @@
 import { pickEntityAPI } from '@authup/core-http-kit';
 import type { IClient } from '@authup/core-http-kit';
 import type { ObjectLiteral } from '@authup/kit';
+import { buildActivityFilters } from './activity.ts';
 import { JunctionDefinitions } from './junctions.ts';
-import type { AssignedJunction, RecordViewSummary } from './types.ts';
+import type { ActivityDirection, AssignedJunction, RecordViewSummary } from './types.ts';
 
 /** The rows an Overview panel lists. */
 export const RECORD_SUMMARY_LIMIT = 5;
@@ -73,4 +74,17 @@ export async function summarizeUserIdentityProviderAccounts(client: IClient, id:
     });
 
     return toSummary(response, (row) => row.providerUserName || row.providerUserEmail || row.id);
+}
+
+/** The newest events of a record's activity, through the same filter its tab uses. */
+export function buildActivitySummary(entityType: string, direction: ActivityDirection = 'changes') {
+    return async (client: IClient, id: string): Promise<RecordViewSummary> => {
+        const response = await client.event.getMany({
+            filters: buildActivityFilters(direction, entityType, id),
+            sorts: ['-createdAt'],
+            pagination: { limit: RECORD_SUMMARY_LIMIT },
+        });
+
+        return toSummary(response, (row) => `${row.scope}.${row.name}`);
+    };
 }

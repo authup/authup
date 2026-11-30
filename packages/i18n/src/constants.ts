@@ -433,6 +433,10 @@ export enum TranslatorTranslationAppKey {
     FILTER_EXPIRING_SOON = 'filterExpiringSoon',
 
     BACK_TO_APP = 'backToApp',
+
+    ACTIVITY_CHANGES_USER = 'activityChangesUser',
+    ACTIVITY_ACTIONS_USER = 'activityActionsUser',
+    ACTIVITY_RECENT = 'activityRecent',
 }
 
 /**

@@ -83,7 +83,7 @@ describe('record shell on /users/:id', () => {
 
         const { wrapper } = await mountUser(`/users/${USER_ID}`);
 
-        await vi.waitFor(() => expect(tabLabels(wrapper)).toEqual(['Overview', 'Access', 'Security']), { timeout: 10_000 });
+        await vi.waitFor(() => expect(tabLabels(wrapper)).toEqual(['Overview', 'Access', 'Security', 'Activity']), { timeout: 10_000 });
 
         wrapper.unmount();
     });

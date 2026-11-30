@@ -166,4 +166,8 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.FILTER_EXPIRING_SOON]: 'Expire dans les 24 heures',
 
     [TranslatorTranslationAppKey.BACK_TO_APP]: 'Retour vers {{host}}',
+
+    [TranslatorTranslationAppKey.ACTIVITY_CHANGES_USER]: 'Modifications de cet utilisateur',
+    [TranslatorTranslationAppKey.ACTIVITY_ACTIONS_USER]: 'Actions de cet utilisateur',
+    [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Activité récente',
 };

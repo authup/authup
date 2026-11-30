@@ -30,7 +30,7 @@ export default defineComponent({
     },
     setup(props) {
         const client = injectHTTPClient();
-        const title = useTranslation(props.view.label);
+        const title = useTranslation(props.view.summaryLabel ?? props.view.label);
         const viewAll = useTranslation({
             namespace: TranslatorTranslationNamespace.ACTION,
             key: TranslatorTranslationActionKey.VIEW_ALL,
