@@ -323,6 +323,38 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         expect(mounted.wrapper.find('table').text()).toContain('admin-role');
     });
 
+    it('should stay on the current page when the next page fails to load', async () => {
+        const mounted = await mountAccess(ACCESS_URL, {
+            rolesTotal: 45,
+            targets: (request: FakeRequest) => {
+                if (new URL(request.url, 'http://localhost').searchParams.get('page[offset]') === '20') {
+                    throw new Error('page two failed');
+                }
+
+                return {
+                    data: [{ id: ROLE_OTHER, name: 'editor-role' }],
+                    meta: {
+                        total: 45,
+                        limit: 20,
+                        offset: 0,
+                    },
+                };
+            },
+        });
+
+        await mounted.wrapper.find('[data-assign-open]').trigger('click');
+        await flushPromises();
+        await flushPromises();
+
+        Array.from(document.querySelectorAll<HTMLElement>('[data-assign-pagination] button'))
+            .find((element) => element.textContent?.trim() === '2')!
+            .click();
+        await flushPromises();
+        await flushPromises();
+
+        expect(document.querySelector<HTMLElement>('[data-assign-pagination] [aria-current="page"]')?.textContent?.trim()).toEqual('1');
+    });
+
     it('should page the targets when the list is longer than one page', async () => {
         const mounted = await mountAccess(ACCESS_URL, { rolesTotal: 45 });
 

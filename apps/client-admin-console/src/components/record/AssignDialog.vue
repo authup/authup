@@ -114,7 +114,8 @@ export default defineComponent({
             return (response.data as Record<string, string>[]).map((row) => row[props.definition.targetKey]);
         };
 
-        const load = async () => {
+        /** Load a page; the shown page moves only once its rows arrived. */
+        const load = async (nextOffset = 0) => {
             const api = targetAPI();
 
             if (!api?.getMany) {
@@ -139,7 +140,7 @@ export default defineComponent({
                 const response = await api.getMany({
                     filters,
                     sorts: ['name'],
-                    pagination: { limit: PAGE_LIMIT, offset: offset.value },
+                    pagination: { limit: PAGE_LIMIT, offset: nextOffset },
                 });
 
                 const rows = response.data as Option[];
@@ -152,6 +153,7 @@ export default defineComponent({
                 options.value = rows;
                 assigned.value = ids;
                 total.value = response.meta.total;
+                offset.value = nextOffset;
                 selected.value = selected.value.filter((id) => !ids.includes(id));
             } catch (e) {
                 if (current !== generation) {
@@ -174,25 +176,18 @@ export default defineComponent({
             opening += 1;
             busy.value = false;
             term.value = '';
-            offset.value = 0;
             selected.value = [];
             load();
         }, { immediate: true });
 
-        watch(term, () => {
-            offset.value = 0;
-            load();
-        });
+        watch(term, () => load());
 
         const paginationMeta = computed(() => ({
             total: total.value,
             pagination: { limit: PAGE_LIMIT, offset: offset.value },
         }));
 
-        const loadPage = (data?: { pagination?: { offset?: number } }) => {
-            offset.value = data?.pagination?.offset ?? 0;
-            load();
-        };
+        const loadPage = (data?: { pagination?: { offset?: number } }) => load(data?.pagination?.offset ?? 0);
 
         const toggle = (id: string, checked: boolean) => {
             selected.value = checked ?
