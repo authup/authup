@@ -56,7 +56,7 @@
     "@vuecs/button": "^1.5.0",
     "@vuecs/core": "^3.7.0",
     "@vuecs/design": "^1.2.2",
-    "@vuecs/navigation": "^4.5.2",
+    "@vuecs/navigation": "^4.6.0",
     "@vuecs/table": "^1.7.0",
     "@vuecs/theme-tailwind": "^6.9.0",
     "tailwindcss": "^4.3.5"

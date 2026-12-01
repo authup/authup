@@ -415,4 +415,85 @@ describe('defineEntityCollectionManager (data source)', () => {
 
         expect(listeners).toEqual({});
     });
+
+    // A full page keeps its rows: the new one is counted, not appended past
+    // the limit.
+    it('a socket insert on a full page counts the row without holding it', async () => {
+        let manager : EntityCollectionManager<Role> | undefined;
+        const listeners : Record<string, SocketListener> = {};
+        const socket = {
+            emit: () => undefined,
+            on: (event: string, listener: SocketListener) => {
+                listeners[event] = listener;
+            },
+            off: () => undefined,
+        };
+
+        const Collection = createCollection((value) => {
+            manager = value;
+        });
+        const Host = defineComponent({
+            setup() {
+                provide(SocketClientSymbol, { connect: async () => socket });
+
+                return () => h(Collection);
+            },
+        });
+
+        mountKitComponent(Host, {}, { 'GET /roles': () => respond(rangeOfRoles(0, 10)) });
+        await flushPromises();
+
+        listeners[buildEventFullName('role', EntityDefaultEventName.CREATED)]({
+            data: { id: 'role-new', name: 'new' },
+            meta: { roomName: buildEntityChannelName('role') },
+        });
+
+        expect(manager?.data.value).toHaveLength(10);
+        expect(manager?.data.value.some((row) => row.id === 'role-new')).toBe(false);
+        expect(manager?.total.value).toEqual(11);
+    });
+
+    // The event cannot say whether the row matches the list's filters, so a
+    // filtered list asks the server again instead of inserting it.
+    it('a socket insert into a filtered list reloads instead of inserting', async () => {
+        let manager : EntityCollectionManager<Role> | undefined;
+        let requests = 0;
+        const listeners : Record<string, SocketListener> = {};
+        const socket = {
+            emit: () => undefined,
+            on: (event: string, listener: SocketListener) => {
+                listeners[event] = listener;
+            },
+            off: () => undefined,
+        };
+
+        const Collection = createCollection((value) => {
+            manager = value;
+        });
+        const Host = defineComponent({
+            setup() {
+                provide(SocketClientSymbol, { connect: async () => socket });
+
+                return () => h(Collection, { query: { filters: { name: 'admin' } } });
+            },
+        });
+
+        mountKitComponent(Host, {}, {
+            'GET /roles': () => {
+                requests += 1;
+
+                return respond([{ id: 'role-1', name: 'admin' }]);
+            },
+        });
+        await flushPromises();
+
+        listeners[buildEventFullName('role', EntityDefaultEventName.CREATED)]({
+            data: { id: 'role-2', name: 'member' },
+            meta: { roomName: buildEntityChannelName('role') },
+        });
+        await flushPromises();
+
+        expect(requests).toEqual(2);
+        expect(manager?.data.value.map((row) => row.id)).toEqual(['role-1']);
+    });
 });

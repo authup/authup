@@ -9,4 +9,4 @@ import type { CoreOptions } from '@vuecs/core';
 
 export type VuecsInstallOptionsInput = Pick<CoreOptions, 'themes'>;
 
-export type VuecsInstallOptions = Pick<CoreOptions, 'themes' | 'icons' | 'defaults'>;
+export type VuecsInstallOptions = Pick<CoreOptions, 'themes' | 'icons' | 'defaults' | 'config'>;
