@@ -61,8 +61,8 @@
         "@authup/server-config-kit": "^1.0.0-beta.77",
         "@authup/server-console-kit": "^1.0.0-beta.77",
         "@authup/specs": "^1.0.0-beta.77",
-        "@routup/assets": "^6.1.0",
-        "@routup/basic": "^3.1.0",
+        "@routup/assets": "^6.2.0",
+        "@routup/basic": "^3.2.0",
         "locter": "^4.3.0",
         "orkos": "^1.1.1",
         "routup": "^6.5.1",
@@ -70,7 +70,7 @@
         "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@types/node": "^26.6.7",
+        "@types/node": "^26.6.11",
         "cross-env": "^10.1.0",
         "vitest": "^5.1.1"
     },
