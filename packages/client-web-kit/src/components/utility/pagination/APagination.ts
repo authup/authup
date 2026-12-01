@@ -44,6 +44,8 @@ export const APagination = defineComponent({
                     // on page 1, Next / Last on the last page) instead of
                     // rendering them disabled.
                     hideDisabled: true,
+                    // a navigation landmark, named by the `label` default
+                    as: 'nav',
                     // VCPagination emits `load` with `{ page, offset, limit }`
                     // (NOT `update:page`). Only pagination travels — the
                     // collection manager retains filter/sort state itself.

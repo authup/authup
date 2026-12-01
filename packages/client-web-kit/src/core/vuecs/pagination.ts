@@ -24,6 +24,10 @@ export function buildPaginationDefaults(): ComponentDefaultValues<PaginationDefa
     const translate = useTranslateSync();
 
     return {
+        label: useTranslation({
+            namespace: TranslatorTranslationNamespace.VUECS,
+            key: TranslatorTranslationVuecsKey.PAGINATION_LABEL,
+        }),
         firstLabel: useTranslation({
             namespace: TranslatorTranslationNamespace.VUECS,
             key: TranslatorTranslationVuecsKey.PAGINATION_FIRST,

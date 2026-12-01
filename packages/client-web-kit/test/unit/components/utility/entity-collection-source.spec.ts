@@ -415,4 +415,41 @@ describe('defineEntityCollectionManager (data source)', () => {
 
         expect(listeners).toEqual({});
     });
+
+    // A full page keeps its rows: the new one is counted, not appended past
+    // the limit.
+    it('a socket insert on a full page counts the row without holding it', async () => {
+        let manager : EntityCollectionManager<Role> | undefined;
+        const listeners : Record<string, SocketListener> = {};
+        const socket = {
+            emit: () => undefined,
+            on: (event: string, listener: SocketListener) => {
+                listeners[event] = listener;
+            },
+            off: () => undefined,
+        };
+
+        const Collection = createCollection((value) => {
+            manager = value;
+        });
+        const Host = defineComponent({
+            setup() {
+                provide(SocketClientSymbol, { connect: async () => socket });
+
+                return () => h(Collection);
+            },
+        });
+
+        mountKitComponent(Host, {}, { 'GET /roles': () => respond(rangeOfRoles(0, 10)) });
+        await flushPromises();
+
+        listeners[buildEventFullName('role', EntityDefaultEventName.CREATED)]({
+            data: { id: 'role-new', name: 'new' },
+            meta: { roomName: buildEntityChannelName('role') },
+        });
+
+        expect(manager?.data.value).toHaveLength(10);
+        expect(manager?.data.value.some((row) => row.id === 'role-new')).toBe(false);
+        expect(manager?.total.value).toEqual(11);
+    });
 });

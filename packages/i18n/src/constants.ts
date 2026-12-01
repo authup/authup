@@ -58,6 +58,9 @@ export enum TranslatorTranslationVuecsKey {
     PAGINATION_NEXT = 'paginationNext',
     PAGINATION_LAST = 'paginationLast',
     PAGINATION_PAGE = 'paginationPage',
+    PAGINATION_LABEL = 'paginationLabel',
+    TOAST_LABEL = 'toastLabel',
+    TOAST_VIEWPORT_LABEL = 'toastViewportLabel',
 }
 
 export enum TranslatorTranslationClientKey {

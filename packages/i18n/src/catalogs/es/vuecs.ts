@@ -23,4 +23,7 @@ export const TranslatorTranslationVuecsSpanish : NamespaceTranslations<`${Transl
     [TranslatorTranslationVuecsKey.PAGINATION_NEXT]: 'Página siguiente',
     [TranslatorTranslationVuecsKey.PAGINATION_LAST]: 'Última página',
     [TranslatorTranslationVuecsKey.PAGINATION_PAGE]: 'Página {{page}}',
+    [TranslatorTranslationVuecsKey.PAGINATION_LABEL]: 'Paginación',
+    [TranslatorTranslationVuecsKey.TOAST_LABEL]: 'Notificación',
+    [TranslatorTranslationVuecsKey.TOAST_VIEWPORT_LABEL]: 'Notificaciones ({{hotkey}})',
 };

@@ -449,6 +449,18 @@ function create<
         dedupCreated: true,
         mergeOnUpdated: true,
         filterDeleted: true,
+        // Evaluated when the insert runs, so a create buffered behind a load
+        // sees the sort and page of that load. The newest-first first page
+        // takes a new row on top (its tail drops off); any other page holds it
+        // only while it has room. A row not held still counts toward `total`.
+        insertPosition: (_entity, current) => (
+            current.query &&
+            isQuerySortedDescByDate(current.query.sorts) &&
+            current.pagination?.offset === 0 ?
+                'start' :
+                'end'
+        ),
+        capacity: (current) => current.pagination?.limit,
     });
 
     const {
@@ -902,14 +914,7 @@ function create<
         };
 
         socketContext.onCreated = (entity) => {
-            const { query } = source.meta;
-            const isSorted = query &&
-                isQuerySortedDescByDate(query.sorts) &&
-                meta.value?.pagination?.offset === 0;
-
-            if (isSorted || total.value < (meta.value?.pagination?.limit ?? 0)) {
-                created(entity);
-            }
+            created(entity);
         };
         socketContext.onDeleted = (entity: RECORD) => {
             deleted(entity);
