@@ -58,6 +58,8 @@ function session(overrides: Record<string, unknown> = {}) {
     };
 }
 
+let tokenExpiresAt : string | undefined;
+
 async function mountSession(path = `/sessions/${SESSION_ID}`, overrides: Record<string, unknown> = {}) {
     const mounted = await mountPage(path, {
         [`GET /sessions/${SESSION_ID}`]: () => ({ data: session(overrides), meta: {} }),
@@ -69,6 +71,7 @@ async function mountSession(path = `/sessions/${SESSION_ID}`, overrides: Record<
                 kind: 'refresh',
                 sessionId: SESSION_ID,
                 createdAt: '2026-01-01T00:00:00.000Z',
+                expiresAt: tokenExpiresAt,
             }],
             meta: {
                 total: 1,
@@ -92,6 +95,8 @@ describe('session page', () => {
     });
 
     afterEach(() => {
+        vi.useRealTimers();
+        tokenExpiresAt = undefined;
         vi.restoreAllMocks();
         document.body.innerHTML = '';
     });
@@ -202,6 +207,45 @@ describe('session page', () => {
         expect(read).toContain(`or(and(eq(references.refType,'session'),eq(references.refId,'${SESSION_ID}')),eq(sessionId,'${SESSION_ID}'))`);
 
         mounted.wrapper.unmount();
+    });
+
+    it('should flip the session badge to Expired once expiresAt passes', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+
+        const { wrapper } = await mountSession(undefined, { expiresAt: new Date(Date.now() + 10_000).toISOString() });
+
+        await vi.waitFor(() => expect(wrapper.find('[data-session-status]').exists()).toBe(true), { timeout: 10_000 });
+        expect(wrapper.find('[data-session-status]').text()).toEqual('Active');
+
+        const later = Date.now() + 30_000;
+
+        vi.spyOn(Date, 'now').mockReturnValue(later);
+        vi.advanceTimersByTime(30_000);
+        await flushPromises();
+
+        expect(wrapper.find('[data-session-status]').text()).toEqual('Expired');
+
+        wrapper.unmount();
+    });
+
+    it('should flip a token badge to Expired once its expiresAt passes', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        tokenExpiresAt = new Date(Date.now() + 10_000).toISOString();
+
+        const { wrapper } = await mountSession(`/sessions/${SESSION_ID}/security`);
+
+        await vi.waitFor(() => expect(wrapper.find('[data-token-status]').exists()).toBe(true), { timeout: 10_000 });
+        expect(wrapper.find('[data-token-status]').text()).toEqual('Active');
+
+        const later = Date.now() + 30_000;
+
+        vi.spyOn(Date, 'now').mockReturnValue(later);
+        vi.advanceTimersByTime(30_000);
+        await flushPromises();
+
+        expect(wrapper.find('[data-token-status]').text()).toEqual('Expired');
+
+        wrapper.unmount();
     });
 });
 

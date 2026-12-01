@@ -6,6 +6,7 @@
  */
 
 export * from './is-editing.ts';
+export * from './now.ts';
 export * from './on-change.ts';
 export * from './updated-at.ts';
 export * from './use-permission-check.ts';
