@@ -47,8 +47,9 @@ export function useErrorTranslator(): (error: unknown) => Promise<string> {
             }
         }
 
-        if (ctx.code === ErrorCode.BAD_REQUEST && ctx.message) {
-            return ctx.message;
+        // only a message the server put in the body, never the transport's own
+        if (ctx.code === ErrorCode.BAD_REQUEST && typeof ctx.data?.message === 'string' && ctx.data.message) {
+            return ctx.data.message;
         }
 
         if (ctx.code) {

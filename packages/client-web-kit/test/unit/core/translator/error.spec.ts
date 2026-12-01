@@ -60,4 +60,15 @@ describe('useErrorTranslator', () => {
 
         expect(wrapper.text()).toEqual('The request could not be processed.');
     });
+
+    it('should not show the transport message of a bad request without a body message', async () => {
+        const { wrapper } = mountTranslator({
+            message: 'Request failed with status code 400',
+            response: { status: 400, data: { code: ErrorCode.BAD_REQUEST } },
+        });
+
+        await flushPromises();
+
+        expect(wrapper.text()).toEqual('The request could not be processed.');
+    });
 });
