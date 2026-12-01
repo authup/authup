@@ -46,6 +46,35 @@
         grid-column: 1 / -1;
     }
 
+    .a-form-switch-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid var(--vc-color-border);
+    }
+
+    .a-form-switch-row:last-child {
+        border-bottom: 0;
+    }
+
+    .a-form-switch-row + :not(.a-form-switch-row) {
+        margin-top: 1rem;
+    }
+
+    .a-form-switch-row-label {
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .a-form-switch-row-hint {
+        display: block;
+        font-size: 0.75rem;
+        color: var(--vc-color-fg-muted);
+    }
+
     @media (min-width: 768px) {
         .a-form-section {
             grid-template-columns: 13rem minmax(0, 1fr);

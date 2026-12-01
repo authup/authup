@@ -37,10 +37,11 @@ import {
     useId,
     watch,
 } from 'vue';
-import { VCFormGroup, VCFormInput, VCFormSwitch } from '@vuecs/forms';
+import { VCFormGroup, VCFormInput } from '@vuecs/forms';
 import {
     AFormSection,
     AFormSubmit,
+    AFormSwitchRow,
     ANameInput,
     AToggleButton,
     defineEntityManager,
@@ -60,6 +61,7 @@ type UserFormState = Pick<User, 'active' | 'name' | 'nameLocked' | 'displayName'
 export default defineComponent({
     components: {
         AFormSection,
+        AFormSwitchRow,
         AFormPathPicker,
         ARealms,
         AFormSubmit,
@@ -67,7 +69,6 @@ export default defineComponent({
         AToggleButton,
         VCFormGroup,
         VCFormInput,
-        VCFormSwitch,
 
         IFieldValidation,
     },
@@ -395,49 +396,25 @@ export default defineComponent({
                 :title="translationsSection.formSectionStatus"
                 :description="translationsSection.formSectionStatusHint"
             >
-                <div
+                <AFormSwitchRow
+                    v-model="form.active"
                     data-user-status="active"
-                    class="a-form-section-full flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
-                >
-                    <div>
-                        <span class="block text-sm font-semibold">{{ translationsDefault.active }}</span>
-                        <span class="block text-xs text-fg-muted">{{ translationsSection.userStatusActiveHint }}</span>
-                    </div>
-                    <VCFormSwitch
-                        v-model="form.active"
-                        :label="false"
-                        :aria-label="translationsDefault.active"
-                    />
-                </div>
-                <div
+                    :label="translationsDefault.active"
+                    :hint="translationsSection.userStatusActiveHint"
+                />
+                <AFormSwitchRow
                     v-if="$props.entity"
+                    v-model="form.nameLocked"
                     data-user-status="nameLocked"
-                    class="a-form-section-full flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
-                >
-                    <div>
-                        <span class="block text-sm font-semibold">{{ translationsSection.userStatusNameLocked }}</span>
-                        <span class="block text-xs text-fg-muted">{{ translationsSection.userStatusNameLockedHint }}</span>
-                    </div>
-                    <VCFormSwitch
-                        v-model="form.nameLocked"
-                        :label="false"
-                        :aria-label="translationsSection.userStatusNameLocked"
-                    />
-                </div>
-                <div
+                    :label="translationsSection.userStatusNameLocked"
+                    :hint="translationsSection.userStatusNameLockedHint"
+                />
+                <AFormSwitchRow
+                    v-model="form.emailVerified"
                     data-user-status="emailVerified"
-                    class="a-form-section-full flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
-                >
-                    <div>
-                        <span class="block text-sm font-semibold">{{ translationsDefault.emailVerified }}</span>
-                        <span class="block text-xs text-fg-muted">{{ translationsSection.userStatusEmailVerifiedHint }}</span>
-                    </div>
-                    <VCFormSwitch
-                        v-model="form.emailVerified"
-                        :label="false"
-                        :aria-label="translationsDefault.emailVerified"
-                    />
-                </div>
+                    :label="translationsDefault.emailVerified"
+                    :hint="translationsSection.userStatusEmailVerifiedHint"
+                />
             </AFormSection>
 
             <slot name="sections" />

@@ -10,6 +10,7 @@ import {
 } from 'vue';
 import { useValidup } from '@validup/vue';
 import {
+    TranslatorTranslationAppKey,
     TranslatorTranslationEntityKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
@@ -27,23 +28,21 @@ import { ValidatorGroup, generateName } from '@authup/kit';
 import type { Policy } from '@authup/core-kit';
 import { PolicyValidator } from '@authup/core-kit';
 import type { FormOption } from '@vuecs/forms';
-import {
-    VCFormGroup,
-    VCFormInput,
-    VCFormSwitch,
-    VCFormTextarea,
-} from '@vuecs/forms';
+import { VCFormGroup, VCFormInput, VCFormTextarea } from '@vuecs/forms';
 import { BuiltInPolicyType } from '@authup/access';
 import { AFormRealmPicker } from '../realm/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { ANameInput } from '../../utility/index.ts';
+import {
+    AFormSwitchRow,
+    ANameInput,
+} from '../../utility/index.ts';
 
 export default defineComponent({
     components: {
+        AFormSwitchRow,
         ANameInput,
         AFormRealmPicker,
         VCFormInput,
-        VCFormSwitch,
         VCFormGroup,
         VCFormTextarea,
 
@@ -143,6 +142,10 @@ export default defineComponent({
             });
         };
 
+        const translationsHint = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.POLICY_INVERT_HINT },
+        ]);
+
         const translationsDefault = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.FIELD,
@@ -168,6 +171,7 @@ export default defineComponent({
         ]);
 
         return {
+            translationsHint,
             isEditing,
             realmId,
             handleUpdated,
@@ -228,24 +232,13 @@ export default defineComponent({
                     </VCFormGroup>
                 </IFieldValidation>
             </div>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.invert"
-            >
-                <VCFormGroup :validation="value">
-                    <VCFormSwitch
-                        v-model="v.fields.invert.$model.value"
-                        :label="true"
-                        @change="handleUpdated"
-                    >
-                        <template #label="iProps">
-                            <label :for="iProps.id">
-                                {{ translationsDefault.invert }}
-                            </label>
-                        </template>
-                    </VCFormSwitch>
-                </VCFormGroup>
-            </IFieldValidation>
+            <AFormSwitchRow
+                class="md:col-span-2"
+                :model-value="v.fields.invert.$model.value"
+                :label="translationsDefault.invert"
+                :hint="translationsHint.policyInvertHint"
+                @update:model-value="(next: boolean) => { v.fields.invert.$model.value = next; handleUpdated(); }"
+            />
         </div>
         <div
             v-if="!realmId && !isEditing"

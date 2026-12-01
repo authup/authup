@@ -16,11 +16,7 @@ import {
 import { ValidatorGroup, generateName } from '@authup/kit';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { useValidup } from '@validup/vue';
-import {
-    VCFormGroup,
-    VCFormSwitch,
-    VCFormTextarea,
-} from '@vuecs/forms';
+import { VCFormGroup, VCFormTextarea } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import {
     computed,
@@ -41,6 +37,7 @@ import { assignFormProperties } from '../../../core/index.ts';
 import {
     AFormSection,
     AFormSubmit,
+    AFormSwitchRow,
     ANameInput,
     defineEntityManager,
     defineEntityVEmitOptions,
@@ -49,13 +46,13 @@ import { AFormRealmPicker } from '../realm/index.ts';
 
 export default defineComponent({
     components: {
+        AFormSwitchRow,
         AFormSection,
         AFormSubmit,
         ANameInput,
         AFormRealmPicker,
         IFieldValidation,
         VCFormGroup,
-        VCFormSwitch,
         VCFormTextarea,
     },
     props: {
@@ -156,6 +153,10 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
         ]);
 
+        const translationsHint = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.TRUST_ANCHOR_ENABLED_HINT },
+        ]);
+
         const translationsDefault = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.FIELD,
@@ -177,6 +178,7 @@ export default defineComponent({
         ]);
 
         return {
+            translationsHint,
             translationsSection,
             busy,
             isEditing,
@@ -216,18 +218,11 @@ export default defineComponent({
                     </VCFormGroup>
                 </IFieldValidation>
 
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.enabled"
-                >
-                    <VCFormGroup :validation="value">
-                        <VCFormSwitch
-                            v-model="v.fields.enabled.$model.value"
-                            :label="true"
-                            :label-content="translationsDefault.enabled"
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
+                <AFormSwitchRow
+                    v-model="v.fields.enabled.$model.value"
+                    :label="translationsDefault.enabled"
+                    :hint="translationsHint.trustAnchorEnabledHint"
+                />
 
                 <template v-if="!isEditing">
                     <IFieldValidation

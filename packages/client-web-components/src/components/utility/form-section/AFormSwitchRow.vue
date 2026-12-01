@@ -1,0 +1,55 @@
+<!--
+  - Copyright (c) 2026.
+  - Author Peter Placzek (tada5hi)
+  - For the full copyright and license information,
+  - view the LICENSE file that was distributed with this source code.
+  -->
+<script lang="ts">
+import { VCFormSwitch } from '@vuecs/forms';
+import { defineComponent } from 'vue';
+
+/**
+ * One on/off setting of a form section: its name and what it does on the
+ * left, the switch on the right. Spans both columns of the section.
+ */
+export default defineComponent({
+    components: { VCFormSwitch },
+    props: {
+        modelValue: {
+            type: Boolean,
+            default: false,
+        },
+        label: {
+            type: String,
+            required: true,
+        },
+        hint: {
+            type: String,
+            default: undefined,
+        },
+        disabled: {
+            type: Boolean,
+            default: false,
+        },
+    },
+    emits: ['update:modelValue'],
+});
+</script>
+<template>
+    <div class="a-form-section-full a-form-switch-row">
+        <div>
+            <span class="a-form-switch-row-label">{{ label }}</span>
+            <span
+                v-if="hint"
+                class="a-form-switch-row-hint"
+            >{{ hint }}</span>
+        </div>
+        <VCFormSwitch
+            :model-value="modelValue"
+            :label="false"
+            :disabled="disabled"
+            :aria-label="label"
+            @update:model-value="(value: boolean | null) => $emit('update:modelValue', !!value)"
+        />
+    </div>
+</template>

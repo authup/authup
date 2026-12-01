@@ -61,6 +61,7 @@ import {
     AFormInputList,
     AFormSection,
     AFormSubmit,
+    AFormSwitchRow,
     ANameInput,
     ASecretInput,
     defineEntityManager,
@@ -70,6 +71,7 @@ import { IFieldValidation } from '@ilingo/validup-vue';
 
 export default defineComponent({
     components: {
+        AFormSwitchRow,
         AClientSecretRotate,
         AFormSection,
         AFormSubmit,
@@ -284,6 +286,11 @@ export default defineComponent({
             ],
         );
 
+        const translationsHint = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.CLIENT_ACTIVE_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.CLIENT_HASH_SECRET_HINT },
+        ]);
+
         const translationsDefault = useTranslations(
             [
                 {
@@ -425,6 +432,7 @@ export default defineComponent({
             ''));
 
         return {
+            translationsHint,
             translationsApp,
             translationsDefault,
             translationsClient,
@@ -579,93 +587,11 @@ export default defineComponent({
                     </template>
                 </VCFormGroup>
             </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.active"
-            >
-                <VCFormGroup :validation="value">
-                    <VCFormSwitch
-                        v-model="v.fields.active.$model.value"
-                        :label="true"
-                        :label-content="translationsClient.isActive"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-        </AFormSection>
-        <AFormSection
-            :title="translationsApp.formSectionUrls"
-            :description="translationsApp.formSectionUrlsHint"
-        >
-            <AFormInputList
-                class="mb-3"
-                :names="redirectUris"
-                @changed="(value) => {
-                    if (value.length === 0) {
-                        v.fields.redirectUri.$model.value = '';
-                        return;
-                    }
-                    v.fields.redirectUri.$model.value = value.join(',');
-                }"
-            >
-                <template #label>
-                    {{ translationsDefault.redirectUris }}
-                </template>
-                <template #hint>
-                    {{ translationsClient.redirectURIHint }}
-                </template>
-            </AFormInputList>
-            <AFormInputList
-                class="mb-3"
-                :names="postLogoutRedirectUris"
-                @changed="(value) => {
-                    if (value.length === 0) {
-                        v.fields.postLogoutRedirectUri.$model.value = null;
-                        return;
-                    }
-                    v.fields.postLogoutRedirectUri.$model.value = value.join(',');
-                }"
-            >
-                <template #label>
-                    {{ translationsDefault.postLogoutRedirectUris }}
-                </template>
-                <template #hint>
-                    {{ translationsClient.postLogoutRedirectURIHint }}
-                </template>
-            </AFormInputList>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.baseUrl"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.baseUrl }}
-                    </template>
-                    <VCFormInput
-                        :model-value="v.fields.baseUrl.$model.value ?? ''"
-                        @update:model-value="(next: string) => { v.fields.baseUrl.$model.value = next; }"
-                    />
-                    <template #hint>
-                        {{ translationsClient.baseUrlHint }}
-                    </template>
-                </VCFormGroup>
-            </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.backchannelLogoutUri"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.backchannelLogoutUri }}
-                    </template>
-                    <VCFormInput
-                        :model-value="v.fields.backchannelLogoutUri.$model.value ?? ''"
-                        @update:model-value="(next: string) => { v.fields.backchannelLogoutUri.$model.value = next; }"
-                    />
-                    <template #hint>
-                        {{ translationsClient.backchannelLogoutURIHint }}
-                    </template>
-                </VCFormGroup>
-            </IFieldValidation>
+            <AFormSwitchRow
+                v-model="v.fields.active.$model.value"
+                :label="translationsClient.isActive"
+                :hint="translationsHint.clientActiveHint"
+            />
         </AFormSection>
         <AFormSection
             :title="translationsApp.formSectionAuthentication"
@@ -757,18 +683,11 @@ export default defineComponent({
                 </template>
             </div>
             <template v-if="isSecretAuthentication && !isEditing">
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.secretHashed"
-                >
-                    <VCFormGroup :validation="value">
-                        <VCFormSwitch
-                            v-model="v.fields.secretHashed.$model.value"
-                            :label="true"
-                            :label-content="translationsClient.hashSecret"
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
+                <AFormSwitchRow
+                    v-model="v.fields.secretHashed.$model.value"
+                    :label="translationsClient.hashSecret"
+                    :hint="translationsHint.clientHashSecretHint"
+                />
             </template>
             <div class="a-form-section-full">
                 <IFieldValidation
@@ -797,6 +716,81 @@ export default defineComponent({
                     </VCFormGroup>
                 </IFieldValidation>
             </div>
+        </AFormSection>
+        <AFormSection
+            :title="translationsApp.formSectionUrls"
+            :description="translationsApp.formSectionUrlsHint"
+        >
+            <AFormInputList
+                class="mb-3"
+                :names="redirectUris"
+                @changed="(value) => {
+                    if (value.length === 0) {
+                        v.fields.redirectUri.$model.value = '';
+                        return;
+                    }
+                    v.fields.redirectUri.$model.value = value.join(',');
+                }"
+            >
+                <template #label>
+                    {{ translationsDefault.redirectUris }}
+                </template>
+                <template #hint>
+                    {{ translationsClient.redirectURIHint }}
+                </template>
+            </AFormInputList>
+            <AFormInputList
+                class="mb-3"
+                :names="postLogoutRedirectUris"
+                @changed="(value) => {
+                    if (value.length === 0) {
+                        v.fields.postLogoutRedirectUri.$model.value = null;
+                        return;
+                    }
+                    v.fields.postLogoutRedirectUri.$model.value = value.join(',');
+                }"
+            >
+                <template #label>
+                    {{ translationsDefault.postLogoutRedirectUris }}
+                </template>
+                <template #hint>
+                    {{ translationsClient.postLogoutRedirectURIHint }}
+                </template>
+            </AFormInputList>
+            <IFieldValidation
+                v-slot="{ value }"
+                :field="v.fields.baseUrl"
+            >
+                <VCFormGroup :validation="value">
+                    <template #label>
+                        {{ translationsDefault.baseUrl }}
+                    </template>
+                    <VCFormInput
+                        :model-value="v.fields.baseUrl.$model.value ?? ''"
+                        @update:model-value="(next: string) => { v.fields.baseUrl.$model.value = next; }"
+                    />
+                    <template #hint>
+                        {{ translationsClient.baseUrlHint }}
+                    </template>
+                </VCFormGroup>
+            </IFieldValidation>
+            <IFieldValidation
+                v-slot="{ value }"
+                :field="v.fields.backchannelLogoutUri"
+            >
+                <VCFormGroup :validation="value">
+                    <template #label>
+                        {{ translationsDefault.backchannelLogoutUri }}
+                    </template>
+                    <VCFormInput
+                        :model-value="v.fields.backchannelLogoutUri.$model.value ?? ''"
+                        @update:model-value="(next: string) => { v.fields.backchannelLogoutUri.$model.value = next; }"
+                    />
+                    <template #hint>
+                        {{ translationsClient.backchannelLogoutURIHint }}
+                    </template>
+                </VCFormGroup>
+            </IFieldValidation>
         </AFormSection>
         <AFormSection
             :title="translationsApp.formSectionAccess"

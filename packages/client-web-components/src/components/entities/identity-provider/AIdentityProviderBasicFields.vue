@@ -8,7 +8,7 @@
 import type { IdentityProvider } from '@authup/core-kit';
 import { IdentityProviderValidator } from '@authup/core-kit';
 import { ValidatorGroup, generateName } from '@authup/kit';
-import { TranslatorTranslationFieldKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import { TranslatorTranslationAppKey, TranslatorTranslationFieldKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import {
     onChange,
     useIsEditing,
@@ -24,16 +24,16 @@ import {
     reactive,
     useId,
 } from 'vue';
-import { VCFormGroup, VCFormInput, VCFormSwitch } from '@vuecs/forms';
+import { VCFormGroup, VCFormInput } from '@vuecs/forms';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { ANameInput } from '../../utility/index.ts';
+import { AFormSwitchRow, ANameInput } from '../../utility/index.ts';
 
 export default defineComponent({
     components: {
+        AFormSwitchRow,
         ANameInput,
         VCFormGroup,
         VCFormInput,
-        VCFormSwitch,
 
         IFieldValidation,
     },
@@ -90,6 +90,10 @@ export default defineComponent({
 
         assign(props.entity);
 
+        const translationsHint = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.IDENTITY_PROVIDER_ENABLED_HINT },
+        ]);
+
         const translationsDefault = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.FIELD,
@@ -116,6 +120,7 @@ export default defineComponent({
         };
 
         return {
+            translationsHint,
             v,
             translationsDefault,
             onNameUpdate,
@@ -158,13 +163,11 @@ export default defineComponent({
             </VCFormGroup>
         </IFieldValidation>
 
-        <div class="mt-3">
-            <VCFormSwitch
-                :model-value="v.fields.enabled.$model.value"
-                :label="true"
-                :label-content="translationsDefault.enabled"
-                @update:model-value="onEnabledChange"
-            />
-        </div>
+        <AFormSwitchRow
+            :model-value="v.fields.enabled.$model.value"
+            :label="translationsDefault.enabled"
+            :hint="translationsHint.identityProviderEnabledHint"
+            @update:model-value="onEnabledChange"
+        />
     </div>
 </template>
