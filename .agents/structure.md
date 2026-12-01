@@ -164,7 +164,7 @@ Layer 4:
   server-adapter-web       → server-adapter-kit (errors, core-http-kit, server-kit, specs devDep-only)
 
 Application libraries:
-  client-web-kit    → access, kit, core-kit, core-http-kit, core-realtime-kit, i18n, specs
+  client-web-kit    → access, errors, kit, core-kit, core-http-kit, core-realtime-kit, i18n, specs
   client-web-nuxt   → access, kit, core-http-kit, client-web-kit
   client-web-components → access, client-web-kit, core-http-kit, core-kit, errors, i18n, kit, specs
 

@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { ErrorCode } from '@authup/errors';
 import { TranslatorTranslationNamespace } from '@authup/i18n';
 import { injectIlingo, injectLocale } from '@ilingo/vue';
 import { translateIssues } from '@ilingo/validup';
@@ -20,9 +21,12 @@ import { extractErrorContext } from '../error/index.ts';
  *    via `@ilingo/validup`'s `translateIssues` (the same machinery that
  *    renders inline form-field errors), so the toast is both localized and
  *    field-specific instead of a generic "bad request" line.
- * 2. **Top-level `code`** — resolved against the `authupError` namespace
+ * 2. **A generic `bad_request` with a server message** — the message, which
+ *    names what was wrong ("The certificate chain could not be parsed.")
+ *    where the code's translation only says the request failed.
+ * 3. **Top-level `code`** — resolved against the `authupError` namespace
  *    (e.g. `permission_denied`, `entity_conflict`).
- * 3. **Raw server message** — last resort for non-HTTP / uncoded errors.
+ * 4. **Raw server message** — last resort for non-HTTP / uncoded errors.
  */
 export function useErrorTranslator(): (error: unknown) => Promise<string> {
     const ilingo = injectIlingo();
@@ -41,6 +45,10 @@ export function useErrorTranslator(): (error: unknown) => Promise<string> {
             if (joined) {
                 return joined;
             }
+        }
+
+        if (ctx.code === ErrorCode.BAD_REQUEST && ctx.message) {
+            return ctx.message;
         }
 
         if (ctx.code) {
