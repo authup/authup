@@ -7,13 +7,12 @@
 
 import { AuthupError } from '@authup/errors';
 import type { Logger } from '@authup/server-kit';
-import type { DataSource, Migration, QueryRunner } from 'typeorm';
+import type { DataSource, QueryRunner } from 'typeorm';
 import {
     isMigrationPlanEmpty,
     planDatabaseMigrations,
     runDatabaseMigrations,
     synchronizeDatabaseSchema,
-    undoDatabaseMigration,
     withDatabaseLock,
 } from 'typeorm-extension';
 import { DATABASE_LOCK_OPTIONS, MIGRATION_DATABASE_LOCK } from './constants.ts';
@@ -55,29 +54,6 @@ function hasConfiguredMigrations(dataSource: DataSource): boolean {
 }
 
 /**
- * The pending migrations, planned and run on the given connection, in the
- * data source's transaction mode. The runner takes no lock of its own with a
- * given connection: the caller holds the migration lock.
- */
-export async function runPendingMigrations(
-    dataSource: DataSource,
-    queryRunner: QueryRunner,
-): Promise<Migration[]> {
-    return runDatabaseMigrations(dataSource, { queryRunner });
-}
-
-/**
- * Revert the newest executed migration on the given connection, in one
- * transaction whatever the data source's mode.
- */
-export async function revertLastMigration(
-    dataSource: DataSource,
-    queryRunner: QueryRunner,
-): Promise<void> {
-    await undoDatabaseMigration(dataSource, { queryRunner });
-}
-
-/**
  * typeorm-extension's `synchronizeDatabaseSchema` on the given connection:
  * the pending migrations where any are configured, a schema synchronize
  * otherwise. The synchronize branch (sqlite only, where the lock is a
@@ -88,7 +64,7 @@ export async function migrateDatabaseSchema(
     queryRunner: QueryRunner,
 ): Promise<void> {
     if (hasConfiguredMigrations(dataSource)) {
-        await runPendingMigrations(dataSource, queryRunner);
+        await runDatabaseMigrations(dataSource, { queryRunner });
 
         return;
     }
