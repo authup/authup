@@ -14,6 +14,7 @@ import {
 import { APagination, buildEntitySearchCondition } from '@authup/client-web-components';
 import type { Permission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
+import { ErrorCode } from '@authup/errors';
 import {
     TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
@@ -88,12 +89,41 @@ export default defineComponent({
         const busy = ref(false);
         const total = ref(0);
         const offset = ref(0);
+        // The owning client of a client-owned permission, by name: two
+        // clients may each own a permission of the same name.
+        const owners = ref<Record<string, string>>({});
 
         let generation = 0;
+        // Bumped per opening, so a check outliving its opening leaves a later one alone.
+        let opening = 0;
 
         const label = (permission: Permission) => translateEntityName(EntityType.PERMISSION, permission);
 
-        const load = async () => {
+        const loadOwners = async (rows: Permission[]) => {
+            const ids = [...new Set(rows.map((row) => row.clientId).filter((id): id is string => !!id))]
+                .filter((id) => !(id in owners.value));
+
+            if (ids.length === 0) {
+                return;
+            }
+
+            try {
+                const response = await client.client.getMany({
+                    filters: { id: ids },
+                    pagination: { limit: ids.length },
+                });
+
+                owners.value = {
+                    ...owners.value,
+                    ...Object.fromEntries(response.data.map((entry) => [entry.id, entry.displayName || entry.name])),
+                };
+            } catch {
+                // an owner name is a hint: without it the row shows the permission alone
+            }
+        };
+
+        /** Load a page; the shown page moves only once its rows arrived. */
+        const load = async (nextOffset = 0) => {
             generation += 1;
 
             const current = generation;
@@ -110,12 +140,14 @@ export default defineComponent({
                         } :
                         {}),
                     sorts: ['name'],
-                    pagination: { limit: PAGE_LIMIT, offset: offset.value },
+                    pagination: { limit: PAGE_LIMIT, offset: nextOffset },
                 });
 
                 if (current === generation) {
                     options.value = response.data;
                     total.value = response.meta.total;
+                    offset.value = nextOffset;
+                    await loadOwners(response.data);
                 }
             } catch (e) {
                 if (current === generation) {
@@ -125,16 +157,33 @@ export default defineComponent({
         };
 
         const check = async (permission: Permission) => {
+            const current = opening;
+
             busy.value = true;
 
             try {
                 const response = await client.permission.check(permission.id, { identity: { type: props.subject, id: props.subjectId } });
 
-                results.value = { ...results.value, [permission.id]: response.status === 'success' };
+                if (current !== opening) {
+                    return;
+                }
+
+                if (response.status === 'success') {
+                    results.value = { ...results.value, [permission.id]: true };
+                } else if (response.data?.code === ErrorCode.PERMISSION_DENIED) {
+                    results.value = { ...results.value, [permission.id]: false };
+                } else {
+                    // not found, or a policy that could not be evaluated: no verdict
+                    await errorToast.show(response.data);
+                }
             } catch (e) {
-                await errorToast.show(e);
+                if (current === opening) {
+                    await errorToast.show(e);
+                }
             } finally {
-                busy.value = false;
+                if (current === opening) {
+                    busy.value = false;
+                }
             }
         };
 
@@ -143,15 +192,14 @@ export default defineComponent({
                 return;
             }
 
+            opening += 1;
+            busy.value = false;
             term.value = '';
-            offset.value = 0;
             results.value = {};
             load();
         }, { immediate: true });
 
         watch(term, () => {
-            offset.value = 0;
-
             if (props.open) {
                 load();
             }
@@ -162,10 +210,7 @@ export default defineComponent({
             pagination: { limit: PAGE_LIMIT, offset: offset.value },
         }));
 
-        const loadPage = (data?: { pagination?: { offset?: number } }) => {
-            offset.value = data?.pagination?.offset ?? 0;
-            load();
-        };
+        const loadPage = (data?: { pagination?: { offset?: number } }) => load(data?.pagination?.offset ?? 0);
 
         return {
             busy,
@@ -174,6 +219,7 @@ export default defineComponent({
             label,
             loadPage,
             options,
+            owners,
             paginationMeta,
             total,
             PAGE_LIMIT,
@@ -218,9 +264,14 @@ export default defineComponent({
                         <span class="grow">
                             {{ label(option) }}
                             <small
-                                v-if="label(option) !== option.name"
+                                v-if="label(option) !== option.name || (option.clientId && owners[option.clientId])"
                                 class="block text-fg-muted"
-                            >{{ option.name }}</small>
+                            >
+                                <template v-if="label(option) !== option.name">{{ option.name }}</template>
+                                <template v-if="option.clientId && owners[option.clientId]">
+                                    · {{ owners[option.clientId] }}
+                                </template>
+                            </small>
                         </span>
                         <VCIcon
                             v-if="option.id in results"

@@ -141,7 +141,16 @@ export default defineComponent({
 
         const hasCreatePermission = usePermissionCheck({ name: definition.createPermission });
         const hasDeletePermission = usePermissionCheck({ name: definition.deletePermission });
-        const hasCheckPermission = usePermissionCheck({ name: PermissionName.PERMISSION_CHECK });
+        // the dialog lists permissions, which the server filters by these grants
+        const hasCheckGrant = usePermissionCheck({ name: PermissionName.PERMISSION_CHECK });
+        const hasPermissionRead = usePermissionCheck({
+            name: [
+                PermissionName.PERMISSION_READ,
+                PermissionName.PERMISSION_UPDATE,
+                PermissionName.PERMISSION_DELETE,
+            ],
+        });
+        const hasCheckPermission = computed(() => hasCheckGrant.value && hasPermissionRead.value);
         const checking = ref(false);
 
         const translations = useTranslations([
