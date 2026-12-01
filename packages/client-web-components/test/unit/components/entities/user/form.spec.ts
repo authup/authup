@@ -10,11 +10,12 @@ import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { FakeClient, FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises, mount } from '@vue/test-utils';
 import vuecs from '@vuecs/core';
+import { install as installForms } from '@vuecs/forms';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import AUserForm from '../../../../../src/components/entities/user/AUserForm.vue';
 import { AFormPathPicker } from '../../../../../src/components/entities/path/index.ts';
-import { AFormSubmit } from '../../../../../src/components/utility/index.ts';
+import { AFormSubmit, AFormSwitchRow } from '../../../../../src/components/utility/index.ts';
 import { install } from '@authup/client-web-kit';
 import type { Options } from '@authup/client-web-kit';
 
@@ -249,5 +250,28 @@ describe('AUserForm status', () => {
 
         expect(html.indexOf('extra-section')).toBeGreaterThan(-1);
         expect(html.indexOf('extra-section')).toBeLessThan(html.lastIndexOf('<button'));
+    });
+});
+
+describe('AFormSwitchRow', () => {
+    it('should describe the switch by its hint', () => {
+        const wrapper = mount(AFormSwitchRow, {
+            props: { label: 'Hash secret', hint: 'Cannot be read again later.' },
+            global: { plugins: [[vuecs, {}], installForms] },
+        });
+
+        const describedBy = wrapper.find('[role="switch"]').attributes('aria-describedby');
+
+        expect(describedBy).toBeTruthy();
+        expect(wrapper.find(`#${describedBy}`).text()).toEqual('Cannot be read again later.');
+    });
+
+    it('should not point at a hint it does not render', () => {
+        const wrapper = mount(AFormSwitchRow, {
+            props: { label: 'Active' },
+            global: { plugins: [[vuecs, {}], installForms] },
+        });
+
+        expect(wrapper.find('[role="switch"]').attributes('aria-describedby')).toBeUndefined();
     });
 });
