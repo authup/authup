@@ -70,6 +70,21 @@ function assignedView(
     };
 }
 
+/** The permissions a user or client holds, read-only, with their sources. */
+function effectiveView(subject: 'user' | 'client'): RecordView {
+    return {
+        key: 'effective',
+        tab: 'access',
+        label: {
+            namespace: TranslatorTranslationNamespace.APP,
+            key: TranslatorTranslationAppKey.EFFECTIVE_PERMISSIONS,
+        },
+        permissions: [PermissionName.PERMISSION_CHECK],
+        component: () => import('../../components/record/views/EffectivePermissionsView.vue').then((m) => m.default),
+        props: { subject },
+    };
+}
+
 /** The changes view and its Overview panel of a section's entity type. */
 function changesView(entityType: EntityType): RecordView {
     return {
@@ -153,6 +168,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
     [LayoutSection.USERS]: [
         assignedView('roles', 'ROLE', USER_ROLE_JUNCTION, USER_ROLE_PERMISSIONS),
         assignedView('permissions', 'PERMISSION', USER_PERMISSION_JUNCTION, USER_PERMISSION_PERMISSIONS),
+        effectiveView('user'),
         {
             key: 'sessions',
             tab: 'security',
@@ -186,6 +202,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
     [LayoutSection.CLIENTS]: [
         assignedView('roles', 'ROLE', CLIENT_ROLE_JUNCTION, CLIENT_ROLE_PERMISSIONS),
         assignedView('permissions', 'PERMISSION', CLIENT_PERMISSION_JUNCTION, CLIENT_PERMISSION_PERMISSIONS),
+        effectiveView('client'),
         assignedView('scopes', 'SCOPE', CLIENT_SCOPE_JUNCTION, CLIENT_SCOPE_PERMISSIONS),
         {
             key: 'token-exchange-capabilities',

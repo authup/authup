@@ -37,7 +37,7 @@ const SECTIONS : Section[] = [
         section: 'clients',
         tabs: ['Overview', 'Access', 'Security', 'Activity'],
         views: {
-            access: ['Roles', 'Permissions', 'Scopes'],
+            access: ['Roles', 'Permissions', 'Effective', 'Scopes'],
             security: ['Token exchange capabilities', 'Sessions'],
             activity: ['Changes', 'Actions performed'],
         },

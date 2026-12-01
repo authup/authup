@@ -170,5 +170,8 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
 
     [TranslatorTranslationAppKey.ACTIVITY_CHANGES]: 'Changes',
     [TranslatorTranslationAppKey.ACTIVITY_ACTIONS]: 'Actions performed',
+    [TranslatorTranslationAppKey.EFFECTIVE_PERMISSIONS]: 'Effective',
+    [TranslatorTranslationAppKey.PERMISSION_SOURCES]: 'Sources',
+    [TranslatorTranslationAppKey.PERMISSION_SOURCE_DIRECT]: 'Direct',
     [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Recent activity',
 };

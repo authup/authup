@@ -218,6 +218,7 @@ describe('record shell on /users/:id', () => {
         expect(viewLinks(wrapper)).toEqual([
             `/users/${USER_ID}/access/roles`,
             `/users/${USER_ID}/access/permissions`,
+            `/users/${USER_ID}/access/effective`,
         ]);
 
         wrapper.unmount();
@@ -315,7 +316,7 @@ describe('record shell on /users/:id', () => {
 
         await router.push(`/users/${USER_ID}/access`);
         await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']), { timeout: 10_000 });
-        expect(viewLabels(wrapper)).toEqual(['Roles', 'Permissions']);
+        expect(viewLabels(wrapper)).toEqual(['Roles', 'Permissions', 'Effective']);
 
         wrapper.unmount();
     });
