@@ -7,6 +7,19 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.77)
 
+### Integer environment variables must be plain integers
+
+An integer variable (`PORT`, `TOKEN_ACCESS_MAX_AGE`, `RATE_LIMIT_*`, `PASSWORD_MIN_LENGTH`,
+`EVENT_LOG_*`, ...) accepts plain decimal notation only. A value such as `1h`, `3000x`, `0x10` or
+`1e3` stops the boot with an error naming the variable, where it was cut to its numeric prefix
+before (`TOKEN_ACCESS_MAX_AGE=1h` meant one second). The `DB_*` variables follow the same rule,
+except that an invalid one counts as unset and does not fall back to its `TYPEORM_*` alias. A
+`DB_LOGGING` list naming an unknown level is ignored as a whole. Boolean variables now accept any
+case (`TRUE`, `False`).
+
+**Action required:** replace any non-decimal value with a plain integer of the unit the variable
+documents (seconds for the token ages).
+
 ### Events are findable per entity from the upgrade on
 
 Every event is findable under the entity it names, and an entity write also records each row it

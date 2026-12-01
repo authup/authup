@@ -23,7 +23,12 @@
 import { spawn } from 'node:child_process';
 import process from 'node:process';
 import { DataSource } from 'typeorm';
-import { createDatabase, dropDatabase } from 'typeorm-extension';
+import {
+    createDatabase,
+    dropDatabase,
+    runDatabaseMigrations,
+    undoDatabaseMigration,
+} from 'typeorm-extension';
 import {
     ClientEntity,
     ConsentEntity,
@@ -325,7 +330,7 @@ console.log(`[${dialect}] populated: ${JSON.stringify(before)}`);
 check('every asserted table holds rows', TABLES.every((table) => before[table] > 0), true);
 check('no drift after the full chain', await drift(), 0);
 
-await dataSource.undoLastMigration({ transaction: options.migrationsTransactionMode });
+await undoDatabaseMigration(dataSource, { transaction: options.migrationsTransactionMode, lock: false });
 check('row counts unchanged after revert', await snapshot(), before);
 
 /**
@@ -352,7 +357,7 @@ const withoutDroppedColumns = (snapshotValues) => Object.fromEntries(
 
 check('column values unchanged after revert', withoutDroppedColumns(valuesAfterRevert), withoutAddedColumns(valuesBefore));
 
-await dataSource.runMigrations({ transaction: options.migrationsTransactionMode });
+await runDatabaseMigrations(dataSource, { transaction: options.migrationsTransactionMode, lock: false });
 check('row counts unchanged after re-run', await snapshot(), before);
 
 const valuesAfterRerun = await values();

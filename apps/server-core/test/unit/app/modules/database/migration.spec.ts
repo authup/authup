@@ -6,54 +6,78 @@
  */
 
 import { AuthupError } from '@authup/errors';
-import type { DataSource } from 'typeorm';
+import type { MigrationInterface } from 'typeorm';
+import { DataSource } from 'typeorm';
 import {
+    afterEach,
+    beforeEach,
     describe,
     expect,
     it,
-    vi,
 } from 'vitest';
 import { assertNoPendingMigrations } from '../../../../../src/app/modules/database/migration.ts';
 
-const createDataSource = (
-    options: Record<string, any>,
-    showMigrations: () => Promise<boolean>,
-) : DataSource => ({
-    options,
-    showMigrations,
-}) as unknown as DataSource;
+class ProbeMigration1700000000000 implements MigrationInterface {
+    name = 'ProbeMigration1700000000000';
+
+    async up(): Promise<void> {
+        // nothing to apply
+    }
+
+    async down(): Promise<void> {
+        // nothing to revert
+    }
+}
 
 describe('app/modules/database/migration', () => {
-    it('should throw when migrations are pending', async () => {
-        const showMigrations = vi.fn().mockResolvedValue(true);
-        const dataSource = createDataSource({ migrations: ['migration-a'] }, showMigrations);
+    let dataSource: DataSource;
 
+    beforeEach(async () => {
+        dataSource = new DataSource({
+            type: 'better-sqlite3',
+            database: ':memory:',
+            migrations: [ProbeMigration1700000000000],
+        });
+        await dataSource.initialize();
+    });
+
+    afterEach(async () => {
+        await dataSource.destroy();
+    });
+
+    it('should throw when migrations are pending', async () => {
         await expect(assertNoPendingMigrations(dataSource)).rejects.toThrow(AuthupError);
         await expect(assertNoPendingMigrations(dataSource)).rejects.toThrow(/migration/);
     });
 
+    it('should write nothing while verifying', async () => {
+        await expect(assertNoPendingMigrations(dataSource)).rejects.toThrow(AuthupError);
+
+        const queryRunner = dataSource.createQueryRunner();
+
+        try {
+            await expect(queryRunner.hasTable('migrations')).resolves.toEqual(false);
+        } finally {
+            await queryRunner.release();
+        }
+    });
+
     it('should resolve when no migrations are pending', async () => {
-        const showMigrations = vi.fn().mockResolvedValue(false);
-        const dataSource = createDataSource({ migrations: ['migration-a'] }, showMigrations);
+        await dataSource.runMigrations();
 
         await expect(assertNoPendingMigrations(dataSource)).resolves.toEqual(true);
-        expect(showMigrations).toHaveBeenCalledTimes(1);
     });
 
     it('should report a migration-less data source for the synchronize path', async () => {
         // the sqlite shape: the options carry no migrations at all, so
         // nothing can be pending and the caller still has to create the
         // schema. The predicate is the options, never a dialect compare.
-        const showMigrations = vi.fn().mockResolvedValue(true);
-
-        const variants: any[] = [undefined, [], {}];
+        const variants: unknown[] = [undefined, [], {}];
 
         for (const migrations of variants) {
-            const dataSource = createDataSource({ migrations }, showMigrations);
+            const source = { options: { migrations } } as unknown as DataSource;
 
-            await expect(assertNoPendingMigrations(dataSource)).resolves.toEqual(false);
+            await expect(assertNoPendingMigrations(source)).resolves.toEqual(false);
         }
-
-        expect(showMigrations).not.toHaveBeenCalled();
     });
 });

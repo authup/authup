@@ -14,11 +14,13 @@ import {
     createDatabase,
     dropDatabase,
     generateMigration,
+    runDatabaseMigrations,
     transformFilePath,
+    undoDatabaseMigration,
 } from 'typeorm-extension';
 import { DataSource, type DataSourceOptions } from 'typeorm';
 import { DataSourceOptionsBuilder } from '../../adapters/database/index.ts';
-import { revertLastMigration, runPendingMigrations, withMigrationLock } from '../../app/modules/database/index.ts';
+import { withMigrationLock } from '../../app/modules/database/index.ts';
 import type { ConfigReadFsOptions } from '@authup/server-config';
 import type { Config } from '../../app/index.ts';
 import {
@@ -66,12 +68,12 @@ export async function executeMigrationOperation(
             return;
         }
         case MigrationOperation.RUN: {
-            await withMigrationLock(dataSource, (queryRunner) => runPendingMigrations(dataSource, queryRunner));
+            await withMigrationLock(dataSource, (queryRunner) => runDatabaseMigrations(dataSource, { queryRunner }));
 
             return;
         }
         case MigrationOperation.REVERT: {
-            await withMigrationLock(dataSource, (queryRunner) => revertLastMigration(dataSource, queryRunner));
+            await withMigrationLock(dataSource, (queryRunner) => undoDatabaseMigration(dataSource, { queryRunner }));
 
             return;
         }
@@ -80,18 +82,6 @@ export async function executeMigrationOperation(
             throw new Error(`The migration operation "${operation}" cannot run against a data source.`);
         }
     }
-}
-
-/**
- * The postgres generator qualifies some statements with `"public".`, while
- * the objects they name are created through the `search_path`. Qualified,
- * they miss a deployment in another schema (`DB_SCHEMA`), so the generated
- * file loses the qualifier before anyone reads it (#3849).
- *
- * Upstream: tada5hi/typeorm-extension#1517
- */
-export function removePublicSchemaQualifier(content: string): string {
-    return content.replaceAll('"public".', '');
 }
 
 async function runMigrationOperation(
@@ -204,21 +194,23 @@ async function generateMigrations(): Promise<void> {
 
             await dataSource.runMigrations();
 
-            // Previewed and written here, so the postgres file is stripped
-            // before it lands. No content means nothing changed: no file.
+            // Unqualified, the postgres statements resolve through the
+            // search_path, so they reach a deployment in another schema
+            // (`DB_SCHEMA`, #3849). No content means nothing changed: no file.
             const { content } = await generateMigration({
                 dataSource,
                 name: 'Default',
                 timestamp,
                 prettify: true,
                 preview: true,
+                schemaQualified: false,
             });
 
             if (content) {
                 await fs.mkdir(directoryPath, { recursive: true });
                 await fs.writeFile(
                     path.join(directoryPath, `${timestamp}-Default.ts`),
-                    dataSourceOptions.type === 'postgres' ? removePublicSchemaQualifier(content) : content,
+                    content,
                 );
             }
         } finally {

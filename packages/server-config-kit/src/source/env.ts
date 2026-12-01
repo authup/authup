@@ -24,8 +24,8 @@ const BOOLEAN_FALSE_VALUES = new Set(['false', 'f', '0', 'no', 'n', 'off']);
 export const readEnvString : SchemaEnvReader = (raw) => (raw || undefined);
 
 /**
- * Lenient boolean: only true/t/1 and false/f/0 are recognized, anything
- * else is silently skipped.
+ * Lenient boolean: only true/t/1 and false/f/0 (any case) are recognized,
+ * anything else is silently skipped.
  */
 export const readEnvBool : SchemaEnvReader = (raw) => toBool(raw);
 
@@ -53,20 +53,30 @@ export const readEnvBoolStrict : SchemaEnvReader = (raw, name) => {
     throw new Error(`The environment variable ${name} must be a boolean value (received "${raw}").`);
 };
 
-export const readEnvInt : SchemaEnvReader = (raw) => toInt(raw);
-
 /**
- * A comma-separated list; an empty list is skipped.
+ * A plain decimal integer. A set value that is not one (`1h`, `3000x`,
+ * `0x10`, `1e3`) FAILS LOUD naming the variable rather than being cut to its
+ * numeric prefix: `TOKEN_ACCESS_MAX_AGE=1h` must not mean one second. The
+ * value stays out of the message. Returns `undefined` when the var is blank.
  */
-export const readEnvArray : SchemaEnvReader = (raw) => {
-    const value = toArray(raw);
-
-    if (value && value.length > 0) {
-        return value;
+export const readEnvInt : SchemaEnvReader = (raw, name) => {
+    if (raw.trim().length === 0) {
+        return undefined;
     }
 
-    return undefined;
+    const value = toInt(raw, { strict: true });
+
+    if (typeof value === 'undefined') {
+        throw new Error(`The environment variable ${name} must be an integer.`);
+    }
+
+    return value;
 };
+
+/**
+ * A comma-separated list of trimmed entries; an empty list is skipped.
+ */
+export const readEnvArray : SchemaEnvReader = (raw) => toArray(raw, { min: 1 });
 
 /**
  * A boolean word switches the service on or off, anything else is a

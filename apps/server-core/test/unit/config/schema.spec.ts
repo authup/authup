@@ -203,8 +203,9 @@ describe('src/app/modules/config/constants.ts', () => {
             expect(readEnv('permissions', '')).toBeUndefined();
         });
 
-        it('should read an integer and skip a non-numeric value', () => {
-            expect(readEnv('port', 'abc')).toBeUndefined();
+        it('should read an integer and refuse a non-numeric value', () => {
+            expect(() => readEnv('port', 'abc')).toThrow(/PORT/);
+            expect(readEnv('port', '')).toBeUndefined();
             expect(readEnv('port', '3001')).toEqual(3001);
         });
 
