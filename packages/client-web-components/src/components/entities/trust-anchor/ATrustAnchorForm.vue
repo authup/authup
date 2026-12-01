@@ -8,6 +8,7 @@
 import type { TrustAnchor } from '@authup/core-kit';
 import { EntityType, TrustAnchorValidator } from '@authup/core-kit';
 import {
+    TranslatorTranslationAppKey,
     TranslatorTranslationEntityKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
@@ -15,11 +16,7 @@ import {
 import { ValidatorGroup, generateName } from '@authup/kit';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { useValidup } from '@validup/vue';
-import {
-    VCFormGroup,
-    VCFormSwitch,
-    VCFormTextarea,
-} from '@vuecs/forms';
+import { VCFormGroup, VCFormTextarea } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import {
     computed,
@@ -38,7 +35,9 @@ import {
 } from '@authup/client-web-kit';
 import { assignFormProperties } from '../../../core/index.ts';
 import {
+    AFormSection,
     AFormSubmit,
+    AFormSwitchRow,
     ANameInput,
     defineEntityManager,
     defineEntityVEmitOptions,
@@ -47,12 +46,13 @@ import { AFormRealmPicker } from '../realm/index.ts';
 
 export default defineComponent({
     components: {
+        AFormSwitchRow,
+        AFormSection,
         AFormSubmit,
         ANameInput,
         AFormRealmPicker,
         IFieldValidation,
         VCFormGroup,
-        VCFormSwitch,
         VCFormTextarea,
     },
     props: {
@@ -148,6 +148,17 @@ export default defineComponent({
             }
         };
 
+        const translationsSection = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_CERTIFICATE },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_CERTIFICATE_HINT },
+        ]);
+
+        const translationsHint = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.TRUST_ANCHOR_ENABLED_HINT },
+        ]);
+
         const translationsDefault = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.FIELD,
@@ -169,6 +180,8 @@ export default defineComponent({
         ]);
 
         return {
+            translationsHint,
+            translationsSection,
             busy,
             isEditing,
             realmLock,
@@ -191,49 +204,23 @@ export default defineComponent({
             :disabled="busy"
             class="m-0 min-w-0 border-0 p-0"
         >
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.name"
+            <AFormSection
+                :title="translationsSection.formSectionGeneral"
+                :description="translationsSection.formSectionGeneralHint"
             >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.name }}
-                    </template>
-                    <ANameInput v-model="v.fields.name.$model.value" />
-                </VCFormGroup>
-            </IFieldValidation>
-
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.enabled"
-            >
-                <VCFormGroup :validation="value">
-                    <VCFormSwitch
-                        v-model="v.fields.enabled.$model.value"
-                        :label="true"
-                        :label-content="translationsDefault.enabled"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-
-            <template v-if="!isEditing">
                 <IFieldValidation
                     v-slot="{ value }"
-                    :field="v.fields.certificate"
+                    :field="v.fields.name"
                 >
                     <VCFormGroup :validation="value">
                         <template #label>
-                            {{ translationsDefault.certificate }}
+                            {{ translationsDefault.name }}
                         </template>
-                        <VCFormTextarea
-                            :model-value="v.fields.certificate.$model.value"
-                            :rows="12"
-                            @update:model-value="(next: string) => { v.fields.certificate.$model.value = next; }"
-                        />
+                        <ANameInput v-model="v.fields.name.$model.value" />
                     </VCFormGroup>
                 </IFieldValidation>
 
-                <template v-if="!realmLock">
+                <template v-if="!isEditing && !realmLock">
                     <IFieldValidation
                         v-slot="{ value }"
                         :field="v.fields.realmId"
@@ -251,8 +238,37 @@ export default defineComponent({
                         </VCFormGroup>
                     </IFieldValidation>
                 </template>
-            </template>
 
+                <AFormSwitchRow
+                    v-model="v.fields.enabled.$model.value"
+                    :label="translationsDefault.enabled"
+                    :hint="translationsHint.trustAnchorEnabledHint"
+                />
+            </AFormSection>
+            <AFormSection
+                v-if="!isEditing"
+                :title="translationsSection.formSectionCertificate"
+                :description="translationsSection.formSectionCertificateHint"
+            >
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.certificate"
+                >
+                    <VCFormGroup
+                        :validation="value"
+                        class="a-form-section-full"
+                    >
+                        <template #label>
+                            {{ translationsDefault.certificate }}
+                        </template>
+                        <VCFormTextarea
+                            :model-value="v.fields.certificate.$model.value"
+                            :rows="12"
+                            @update:model-value="(next: string) => { v.fields.certificate.$model.value = next; }"
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
+            </AFormSection>
             <AFormSubmit
                 :is-busy="busy"
                 :is-editing="isEditing"

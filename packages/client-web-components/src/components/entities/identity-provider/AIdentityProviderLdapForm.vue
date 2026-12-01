@@ -8,6 +8,7 @@
 import type { IdentityProvider } from '@authup/core-kit';
 import { EntityType, IdentityProviderProtocol } from '@authup/core-kit';
 import {
+    TranslatorTranslationAppKey,
     TranslatorTranslationCommonKey,
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
@@ -24,6 +25,7 @@ import {
 } from 'vue';
 import { extractValidupResultsFromChild, useIsEditing, useTranslations  } from '@authup/client-web-kit';
 import {
+    AFormSection,
     AFormSubmit,
     defineEntityManager,
     defineEntityVEmitOptions,
@@ -38,6 +40,7 @@ import { AIdentityProviderProtocol } from './AIdentityProviderProtocol.ts';
 
 export default defineComponent({
     components: {
+        AFormSection,
         VCIcon,
         AFormSubmit,
         AIdentityProviderBasicFields,
@@ -102,6 +105,21 @@ export default defineComponent({
             }
         };
 
+        const translationsSection = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_SECURITY },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_SECURITY_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_CONNECTION },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_CONNECTION_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_USERS },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_USERS_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GROUPS },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GROUPS_HINT },
+        ]);
+
         const translations = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.COMMON,
@@ -127,6 +145,7 @@ export default defineComponent({
         ]);
 
         return {
+            translationsSection,
             data: manager.data,
             busy,
             isEditing,
@@ -168,44 +187,57 @@ export default defineComponent({
                 </template>
             </AIdentityProviderProtocol>
 
-            <div class="flex flex-wrap -mx-2">
-                <div class="flex-1 basis-0 px-2">
-                    <h6>
-                        <VCIcon name="fa6-solid:wrench" /> {{ translations.basic }}
-                    </h6>
+            <AFormSection
+                :title="translationsSection.formSectionGeneral"
+                :description="translationsSection.formSectionGeneralHint"
+            >
+                <div class="a-form-section-full">
                     <AIdentityProviderBasicFields :entity="data" />
+                </div>
+            </AFormSection>
+            <AFormSection
+                :title="translationsSection.formSectionEnrollment"
+                :description="translationsSection.formSectionEnrollmentHint"
+            >
+                <div class="a-form-section-full">
                     <AIdentityProviderEnrollmentFields
                         :entity="data"
                         :realm-id="realmId"
                     />
                 </div>
-                <div class="flex-1 basis-0 px-2">
-                    <h6>
-                        <VCIcon name="fa6-solid:lock" /> {{ translations.security }}
-                    </h6>
+            </AFormSection>
+            <AFormSection
+                :title="translationsSection.formSectionSecurity"
+                :description="translationsSection.formSectionSecurityHint"
+            >
+                <div class="a-form-section-full">
                     <AIdentityProviderLdapCredentialsFields :entity="data" />
                 </div>
-            </div>
-
-            <h6>
-                <VCIcon name="fa6-solid:vihara" /> {{ translations.connection }}
-            </h6>
-            <AIdentityProviderLdapConnectionFields :entity="data" />
-
-            <div class="flex flex-wrap -mx-2">
-                <div class="flex-1 basis-0 px-2">
-                    <h6>
-                        <VCIcon name="fa6-solid:user" /> {{ translations.user }}
-                    </h6>
+            </AFormSection>
+            <AFormSection
+                :title="translationsSection.formSectionConnection"
+                :description="translationsSection.formSectionConnectionHint"
+            >
+                <div class="a-form-section-full">
+                    <AIdentityProviderLdapConnectionFields :entity="data" />
+                </div>
+            </AFormSection>
+            <AFormSection
+                :title="translationsSection.formSectionUsers"
+                :description="translationsSection.formSectionUsersHint"
+            >
+                <div class="a-form-section-full">
                     <AIdentityProviderLdapUserFields :entity="data" />
                 </div>
-                <div class="flex-1 basis-0 px-2">
-                    <h6>
-                        <VCIcon name="fa6-solid:masks-theater" /> {{ translations.group }}
-                    </h6>
+            </AFormSection>
+            <AFormSection
+                :title="translationsSection.formSectionGroups"
+                :description="translationsSection.formSectionGroupsHint"
+            >
+                <div class="a-form-section-full">
                     <AIdentityProviderLdapGroupFields :entity="data" />
                 </div>
-            </div>
+            </AFormSection>
 
             <AFormSubmit
                 :is-busy="busy"

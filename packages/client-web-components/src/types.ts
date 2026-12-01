@@ -10,13 +10,7 @@ import type {
     AClient,
     AClientForm,
     AClientMatchPolicyForm,
-    AClientPermissionAssignment,
-    AClientPermissionAssignments,
-    AClientRoleAssignment,
-    AClientRoleAssignments,
     AClientScope,
-    AClientScopeAssignment,
-    AClientScopeAssignments,
     AClientScopes,
     AClientTokenExchangeCapabilities,
     AClientTokenExchangeCapabilityForm,
@@ -35,9 +29,6 @@ import type {
     AIdentityProviderRoleAssignments,
     AIdentityProviders,
     APermission,
-    APermissionClientAssignments,
-    APermissionRoleAssignments,
-    APermissionUserAssignments,
     APermissions,
     APolicies,
     APolicy,
@@ -48,24 +39,15 @@ import type {
     ARealmMatchPolicyForm,
     ARealms,
     ARole,
-    ARoleClientAssignments,
     ARoleForm,
-    ARolePermissionAssignment,
-    ARolePermissionAssignments,
-    ARoleUserAssignments,
     ARoles,
     AScope,
-    AScopeClientAssignments,
     AScopeForm,
     AScopes,
     ATimePolicyForm,
     AUser,
     AUserForm,
     AUserPasswordForm,
-    AUserPermissionAssignment,
-    AUserPermissionAssignments,
-    AUserRoleAssignment,
-    AUserRoleAssignments,
     AUsers,
 } from './components/index.ts';
 
@@ -80,16 +62,8 @@ declare module 'vue' {
         AClients: typeof AClients;
         AClientForm: typeof AClientForm;
 
-        AClientPermissionAssignment: typeof AClientPermissionAssignment;
-        AClientPermissionAssignments: typeof AClientPermissionAssignments;
-
-        AClientRoleAssignment: typeof AClientRoleAssignment;
-        AClientRoleAssignments: typeof AClientRoleAssignments;
-
         AClientScope: typeof AClientScope;
         AClientScopes: typeof AClientScopes;
-        AClientScopeAssignment: typeof AClientScopeAssignment;
-        AClientScopeAssignments: typeof AClientScopeAssignments;
 
         AClientTokenExchangeCapabilities: typeof AClientTokenExchangeCapabilities;
         AClientTokenExchangeCapabilityForm: typeof AClientTokenExchangeCapabilityForm;
@@ -108,10 +82,6 @@ declare module 'vue' {
 
         APermission: typeof APermission;
         APermissions: typeof APermissions;
-
-        APermissionClientAssignments: typeof APermissionClientAssignments;
-        APermissionRoleAssignments: typeof APermissionRoleAssignments;
-        APermissionUserAssignments: typeof APermissionUserAssignments;
 
         APolicy: typeof APolicy;
         APolicies: typeof APolicies;
@@ -133,27 +103,14 @@ declare module 'vue' {
         ARoles: typeof ARoles;
         ARoleForm: typeof ARoleForm;
 
-        ARolePermissionAssignment: typeof ARolePermissionAssignment;
-        ARolePermissionAssignments: typeof ARolePermissionAssignments;
-
-        ARoleClientAssignments: typeof ARoleClientAssignments;
-        ARoleUserAssignments: typeof ARoleUserAssignments;
-
         AScope: typeof AScope;
         AScopes: typeof AScopes;
         AScopeForm: typeof AScopeForm;
-
-        AScopeClientAssignments: typeof AScopeClientAssignments;
 
         AUser: typeof AUser;
         AUsers: typeof AUsers;
         AUserForm: typeof AUserForm;
         AUserPasswordForm: typeof AUserPasswordForm;
 
-        AUserPermissionAssignment: typeof AUserPermissionAssignment;
-        AUserPermissionAssignments: typeof AUserPermissionAssignments;
-
-        AUserRoleAssignment: typeof AUserRoleAssignment;
-        AUserRoleAssignments: typeof AUserRoleAssignments;
     }
 }

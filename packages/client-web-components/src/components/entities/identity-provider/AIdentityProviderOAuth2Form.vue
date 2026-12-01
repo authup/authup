@@ -21,6 +21,7 @@ import type {
 } from '@authup/core-kit';
 import { EntityType, IdentityProviderProtocol, buildIdentityProviderAuthorizeCallbackPath } from '@authup/core-kit';
 import {
+    TranslatorTranslationAppKey,
     TranslatorTranslationCommonKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
@@ -35,6 +36,7 @@ import {
     useTranslations,
 } from '@authup/client-web-kit';
 import {
+    AFormSection,
     AFormSubmit,
     defineEntityManager,
     defineEntityVEmitOptions,
@@ -48,6 +50,7 @@ import { AIdentityProviderProtocol } from './AIdentityProviderProtocol.ts';
 
 export default defineComponent({
     components: {
+        AFormSection,
         AFormSubmit,
         AIdentityProviderBasicFields,
         AIdentityProviderEnrollmentFields,
@@ -191,6 +194,17 @@ export default defineComponent({
 
         const oidcEnabled = computed(() => protocolEff.value === IdentityProviderProtocol.OIDC);
 
+        const translationsSection = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_SECURITY },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_SECURITY_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_ENDPOINTS },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_ENDPOINTS_HINT },
+        ]);
+
         const translations = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.COMMON,
@@ -215,6 +229,7 @@ export default defineComponent({
         ]);
 
         return {
+            translationsSection,
             translations,
             data: manager.data,
             busy: manager.busy,
@@ -278,52 +293,59 @@ export default defineComponent({
                 </AIdentityProviderProtocol>
             </template>
 
-            <template v-if="isEditing">
-                <h6>
-                    <VCIcon name="fa6-solid:circle-info" /> {{ translations.details }}
-                </h6>
-                <VCFormGroup>
-                    <template #label>
-                        {{ translations.redirectUrl }}
-                    </template>
-                    <VCFormInput
-                        :model-value="redirectUri"
-                        :disabled="true"
-                    />
-                </VCFormGroup>
-            </template>
-
-            <div class="flex flex-wrap -mx-2">
-                <div class="flex-1 basis-0 px-2">
-                    <h6>
-                        <VCIcon name="fa6-solid:wrench" /> {{ translations.basic }}
-                    </h6>
+            <AFormSection
+                :title="translationsSection.formSectionGeneral"
+                :description="translationsSection.formSectionGeneralHint"
+            >
+                <template v-if="isEditing">
+                    <VCFormGroup class="a-form-section-full">
+                        <template #label>
+                            {{ translations.redirectUrl }}
+                        </template>
+                        <VCFormInput
+                            :model-value="redirectUri"
+                            :disabled="true"
+                        />
+                    </VCFormGroup>
+                </template>
+                <div class="a-form-section-full">
                     <AIdentityProviderBasicFields
                         ref="basicFieldsRef"
                         :entity="data"
                     />
+                </div>
+            </AFormSection>
+            <AFormSection
+                :title="translationsSection.formSectionEnrollment"
+                :description="translationsSection.formSectionEnrollmentHint"
+            >
+                <div class="a-form-section-full">
                     <AIdentityProviderEnrollmentFields
                         :entity="data"
                         :realm-id="realmId"
                     />
                 </div>
-                <div class="flex-1 basis-0 px-2">
-                    <h6>
-                        <VCIcon name="fa6-solid:lock" /> {{ translations.security }}
-                    </h6>
+            </AFormSection>
+            <AFormSection
+                :title="translationsSection.formSectionSecurity"
+                :description="translationsSection.formSectionSecurityHint"
+            >
+                <div class="a-form-section-full">
                     <AIdentityProviderOAuth2ClientFields :entity="data" />
                 </div>
-            </div>
-
-            <template v-if="!presetEff">
-                <h6>
-                    <VCIcon name="fa6-solid:vihara" /> {{ translations.endpoints }}
-                </h6>
-                <AIdentityProviderOAuth2EndpointFields
-                    :entity="data"
-                    :discovery="oidcEnabled"
-                />
-            </template>
+            </AFormSection>
+            <AFormSection
+                v-if="!presetEff"
+                :title="translationsSection.formSectionEndpoints"
+                :description="translationsSection.formSectionEndpointsHint"
+            >
+                <div class="a-form-section-full">
+                    <AIdentityProviderOAuth2EndpointFields
+                        :entity="data"
+                        :discovery="oidcEnabled"
+                    />
+                </div>
+            </AFormSection>
 
             <AFormSubmit
                 :is-busy="busy"

@@ -11,7 +11,7 @@ import type { Policy } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { BuiltInPolicyType } from '@authup/access';
 import {
-    TranslatorTranslationCommonKey,
+    TranslatorTranslationAppKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
@@ -20,7 +20,7 @@ import {
     useIsEditing,
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
-import { AFormSubmit, defineEntityManager } from '../../utility/index.ts';
+import { AFormSection, AFormSubmit, defineEntityManager } from '../../utility/index.ts';
 import APolicyBasicForm from './APolicyBasicForm.vue';
 import APolicyTypePicker from './APolicyTypePicker.vue';
 import AAttributeNamesPolicyForm from './attribute-names/AAttributeNamesPolicyForm.vue';
@@ -33,6 +33,7 @@ import AIdentityPolicyForm from './identity/AIdentityPolicyForm.vue';
 
 export default defineComponent({
     components: {
+        AFormSection,
         AFormSubmit,
         APolicyTypePicker,
         APolicyBasicForm,
@@ -122,10 +123,13 @@ export default defineComponent({
             }
         };
 
-        const translations = useTranslationsForNamespace(
-            TranslatorTranslationNamespace.COMMON,
+        const translationsSection = useTranslationsForNamespace(
+            TranslatorTranslationNamespace.APP,
             [
-                { key: TranslatorTranslationCommonKey.GENERAL },
+                { key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL },
+                { key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
+                { key: TranslatorTranslationAppKey.FORM_SECTION_CONFIGURATION },
+                { key: TranslatorTranslationAppKey.FORM_SECTION_CONFIGURATION_HINT },
             ],
         );
 
@@ -137,7 +141,7 @@ export default defineComponent({
             isEditing,
             isInvalid: isInvalidComputed,
             submit,
-            translations,
+            translationsSection,
         };
     },
 });
@@ -153,26 +157,37 @@ export default defineComponent({
             would be overwritten.
         -->
         <div class="flex flex-col">
-            <h6>{{ translations.general }}</h6>
-            <APolicyBasicForm
-                :entity="data"
-                :type="typeComputed"
-            />
+            <AFormSection
+                :title="translationsSection.formSectionGeneral"
+                :description="translationsSection.formSectionGeneralHint"
+            >
+                <APolicyBasicForm
+                    class="a-form-section-full"
+                    :entity="data"
+                    :type="typeComputed"
+                />
+            </AFormSection>
 
-            <template v-if="typeComputed">
-                <slot
-                    name="default"
-                    :entity="entity"
-                >
-                    <template v-if="typeComputed in typeComponents">
-                        <component
-                            :is="typeComponents[typeComputed]"
-                            :entity="entity"
-                            :busy="busy"
-                        />
-                    </template>
-                </slot>
-            </template>
+            <AFormSection
+                v-if="typeComputed && (typeComputed in typeComponents || $slots.default)"
+                :title="translationsSection.formSectionConfiguration"
+                :description="translationsSection.formSectionConfigurationHint"
+            >
+                <div class="a-form-section-full">
+                    <slot
+                        name="default"
+                        :entity="entity"
+                    >
+                        <template v-if="typeComputed in typeComponents">
+                            <component
+                                :is="typeComponents[typeComputed]"
+                                :entity="entity"
+                                :busy="busy"
+                            />
+                        </template>
+                    </slot>
+                </div>
+            </AFormSection>
 
             <div>
                 <AFormSubmit

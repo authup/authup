@@ -45,6 +45,11 @@ export type RecordViewTab = Exclude<RecordTab, 'overview'>;
 export type RecordViewSummary = {
     total: number,
     items: { id: string, label: string }[],
+    /**
+     * The newest row and when it happened, for a summary whose rows repeat
+     * (events): the card shows it instead of the item list.
+     */
+    latest?: { label: string, at: string },
 };
 
 /** Which events an activity view lists: those about the record, or those it performed. */

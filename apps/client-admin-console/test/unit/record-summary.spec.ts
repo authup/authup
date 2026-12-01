@@ -105,9 +105,8 @@ describe('overview summary panels on /users/:id', () => {
 
         const panel = mounted.wrapper.find('[data-record-summary="roles"]');
 
-        expect(panel.text()).toContain('(7)');
-        expect(panel.findAll('li')).toHaveLength(5);
-        expect(panel.text()).toContain('role-a');
+        expect(panel.find('[data-count-total]').text()).toEqual('7');
+        expect(panel.find('[data-count-subtitle]').text()).toContain('role-a');
 
         mounted.wrapper.unmount();
     });
@@ -120,6 +119,8 @@ describe('overview summary panels on /users/:id', () => {
         const link = mounted.wrapper.find('[data-record-summary="roles"] a[data-summary-all]');
 
         expect(link.attributes('href')).toEqual(`/users/${USER_ID}/access/roles`);
+        // the accessible name is the visible content, count included
+        expect(link.attributes('aria-label')).toBeUndefined();
 
         mounted.wrapper.unmount();
     });
@@ -174,8 +175,8 @@ describe('overview summary panels on /users/:id', () => {
         const panel = mounted.wrapper.find('[data-record-summary="roles"]');
 
         expect(panel.exists()).toBe(true);
-        expect(panel.findAll('li')).toHaveLength(0);
-        expect(panel.text()).not.toContain('(0)');
+        expect(panel.find('[data-count-subtitle]').exists()).toBe(false);
+        expect(panel.find('[data-count-total]').text()).not.toEqual('0');
         expect(show).not.toHaveBeenCalled();
 
         mounted.wrapper.unmount();

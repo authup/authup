@@ -36,7 +36,7 @@ function allow(names: string[] | 'all') {
     });
 }
 
-async function mountActivity(path: string = ACTIVITY_URL) {
+async function mountActivity(path: string = ACTIVITY_URL, events?: Record<string, unknown>[]) {
     const mounted = await mountPage(path, {
         [`GET /users/${USER_ID}`]: () => ({
             data: {
@@ -47,7 +47,7 @@ async function mountActivity(path: string = ACTIVITY_URL) {
             meta: {},
         }),
         'GET /events': () => ({
-            data: [{
+            data: events ?? [{
                 id: 'e1',
                 name: 'update',
                 scope: 'user',
@@ -56,7 +56,7 @@ async function mountActivity(path: string = ACTIVITY_URL) {
                 createdAt: '2026-01-01T00:00:00.000Z',
             }],
             meta: {
-                total: 1,
+                total: events ? events.length : 1,
                 limit: 10,
                 offset: 0,
             },
@@ -246,6 +246,35 @@ describe('activity tab on /users/:id', () => {
 
         expect(panel.text()).toContain('Recent activity');
         expect(panel.find('a[data-summary-all]').attributes('href')).toEqual(`/users/${USER_ID}/activity/changes`);
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should name only the newest event and when it happened on the activity card', async () => {
+        allow('all');
+
+        const event = (id: string, createdAt: string) => ({
+            id,
+            name: 'update',
+            scope: 'user',
+            refType: 'user',
+            refId: USER_ID,
+            createdAt,
+        });
+
+        const mounted = await mountActivity(`/users/${USER_ID}`, [
+            event('e2', '2026-01-02T00:00:00.000Z'),
+            event('e1', '2026-01-01T00:00:00.000Z'),
+        ]);
+
+        const panel = () => mounted.wrapper.find('[data-record-summary="changes"]');
+
+        await vi.waitFor(() => expect(panel().find('[data-count-timestamp]').exists()).toBe(true), { timeout: 10_000 });
+
+        const subtitle = panel().find('[data-count-subtitle]').text();
+
+        expect(subtitle).not.toContain(',');
+        expect(panel().find('[data-count-total]').text()).toEqual('2');
 
         mounted.wrapper.unmount();
     });

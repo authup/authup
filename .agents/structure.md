@@ -164,7 +164,7 @@ Layer 4:
   server-adapter-web       → server-adapter-kit (errors, core-http-kit, server-kit, specs devDep-only)
 
 Application libraries:
-  client-web-kit    → access, kit, core-kit, core-http-kit, core-realtime-kit, i18n, specs
+  client-web-kit    → access, errors, kit, core-kit, core-http-kit, core-realtime-kit, i18n, specs
   client-web-nuxt   → access, kit, core-http-kit, client-web-kit
   client-web-components → access, client-web-kit, core-http-kit, core-kit, errors, i18n, kit, specs
 
@@ -173,7 +173,7 @@ Apps:
                       only: the artifact is the static dist/)
   client-auth-console → client-web-components, client-web-kit, kit, core-kit, i18n (build-time) + core-http-kit (RUNTIME:
                       src/contract.ts re-exposes IClient)
-  client-admin-console → access, client-web-components, client-web-kit, kit, core-kit, core-http-kit, i18n, specs (build-time;
+  client-admin-console → access, client-web-components, client-web-kit, errors, kit, core-kit, core-http-kit, i18n, specs (build-time;
                       NOT client-web-nuxt, which stays the integration for downstream apps)
   server-core       → access, i18n, kit, core-kit, core-http-kit, errors, server-config,
                       server-config-kit, server-console-kit, server-kit, specs (+ ilingo)

@@ -15,6 +15,7 @@ import vuecs from '@vuecs/core';
 import { VCFormRadioGroup, install as installForms } from '@vuecs/forms';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
+import { AFormInputList } from '../../../../../src/components/utility/form-input-list/index.ts';
 import AClientForm from '../../../../../src/components/entities/client/AClientForm.vue';
 import { AFormSubmit } from '../../../../../src/components/utility/index.ts';
 import { install } from '@authup/client-web-kit';
@@ -293,7 +294,7 @@ describe('AClientForm post-logout redirect uris', () => {
     // The list is keyed by label, so target it by index: redirect URIs first,
     // post-logout second.
     const findList = (wrapper: ReturnType<typeof mountForm>['wrapper']) => wrapper
-        .findAllComponents({ name: 'AFormInputList' })[1]!;
+        .findAllComponents(AFormInputList)[1]!;
 
     it('hydrates from the comma-separated column, independently of redirectUri', async () => {
         const entity = createEntity();
@@ -309,7 +310,7 @@ describe('AClientForm post-logout redirect uris', () => {
             'https://alt.example.com/**',
         ]);
         // the login redirect list must not pick the post-logout value up
-        expect(wrapper.findAllComponents({ name: 'AFormInputList' })[0]!.props('names'))
+        expect(wrapper.findAllComponents(AFormInputList)[0]!.props('names'))
             .toEqual(['https://app.example.com/cb']);
     });
 

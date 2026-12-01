@@ -37,9 +37,11 @@ import {
     useId,
     watch,
 } from 'vue';
-import { VCFormGroup, VCFormInput, VCFormSwitch } from '@vuecs/forms';
+import { VCFormGroup, VCFormInput } from '@vuecs/forms';
 import {
+    AFormSection,
     AFormSubmit,
+    AFormSwitchRow,
     ANameInput,
     AToggleButton,
     defineEntityManager,
@@ -58,6 +60,8 @@ type UserFormState = Pick<User, 'active' | 'name' | 'nameLocked' | 'displayName'
 
 export default defineComponent({
     components: {
+        AFormSection,
+        AFormSwitchRow,
         AFormPathPicker,
         ARealms,
         AFormSubmit,
@@ -65,7 +69,6 @@ export default defineComponent({
         AToggleButton,
         VCFormGroup,
         VCFormInput,
-        VCFormSwitch,
 
         IFieldValidation,
     },
@@ -214,15 +217,22 @@ export default defineComponent({
             }
         };
 
+        const translationsSection = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_STATUS },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_STATUS_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_STATUS_ACTIVE_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_STATUS_EMAIL_VERIFIED_HINT },
+        ]);
+
         const translationsDefault = useTranslations(
             [
                 {
                     namespace: TranslatorTranslationNamespace.COMMON,
                     key: TranslatorTranslationCommonKey.ACTIVE,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.INACTIVE,
                 },
                 {
                     namespace: TranslatorTranslationNamespace.FIELD,
@@ -234,19 +244,7 @@ export default defineComponent({
                 },
                 {
                     namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.LOCKED,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.NOT_LOCKED,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
                     key: TranslatorTranslationCommonKey.EMAIL_VERIFIED,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.EMAIL_NOT_VERIFIED,
                 },
                 {
                     namespace: TranslatorTranslationNamespace.FIELD,
@@ -271,6 +269,7 @@ export default defineComponent({
         );
 
         return {
+            translationsSection,
             busy,
             form,
             v,
@@ -299,143 +298,88 @@ export default defineComponent({
             :disabled="busy"
             class="m-0 min-w-0 border-0 p-0"
         >
-            <div :class="showRealmPicker ? 'grid grid-cols-1 md:grid-cols-2 gap-2' : ''">
-                <div>
-                    <IFieldValidation
-                        v-slot="{ value }"
-                        :field="v.fields.name"
-                    >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translationsDefault.name }}
-                            </template>
-                            <ANameInput
-                                :model-value="v.fields.name.$model.value"
-                                :disabled="form.nameLocked"
-                                @update:model-value="onNameChange"
-                            />
-                        </VCFormGroup>
-                    </IFieldValidation>
-
-                    <IFieldValidation
-                        v-slot="{ value }"
-                        :field="v.fields.displayName"
-                    >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translationsDefault.displayName }}
-                            </template>
-                            <VCFormInput
-                                :model-value="v.fields.displayName.$model.value ?? ''"
-                                @update:model-value="(next: string) => { v.fields.displayName.$model.value = next; }"
-                            />
-                        </VCFormGroup>
-                    </IFieldValidation>
-
-                    <IFieldValidation
-                        v-slot="{ value }"
-                        :field="v.fields.email"
-                    >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translationsDefault.email }}
-                            </template>
-                            <VCFormInput
-                                v-model="v.fields.email.$model.value"
-                                type="email"
-                                placeholder="...@..."
-                            />
-                        </VCFormGroup>
-                    </IFieldValidation>
-
-                    <template v-if="$props.canManage">
-                        <!-- folders are realm bound, so the picker waits for a realm -->
-                        <template v-if="resolvedRealmId">
-                            <IFieldValidation
-                                v-slot="{ value }"
-                                :field="v.fields.pathId"
-                            >
-                                <VCFormGroup :validation="value">
-                                    <template #label>
-                                        {{ translationsDefault.path }}
-                                    </template>
-                                    <template #default>
-                                        <AFormPathPicker
-                                            :value="v.fields.pathId.$model.value ?? ''"
-                                            :query="pathQuery"
-                                            @change="(input: string[]) => {
-                                                v.fields.pathId.$model.value = input.length > 0 ? input[0] ?? null : null;
-                                            }"
-                                        />
-                                    </template>
-                                    <template #hint>
-                                        {{ translationsApp.pathHint }}
-                                    </template>
-                                </VCFormGroup>
-                            </IFieldValidation>
+            <AFormSection
+                :title="translationsSection.formSectionGeneral"
+                :description="translationsSection.formSectionGeneralHint"
+            >
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.name"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translationsDefault.name }}
                         </template>
+                        <ANameInput
+                            :model-value="v.fields.name.$model.value"
+                            :disabled="form.nameLocked"
+                            @update:model-value="onNameChange"
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
 
-                        <div class="flex flex-wrap -mx-2">
-                            <div class="flex-1 basis-0 px-2">
-                                <VCFormSwitch
-                                    v-model="form.active"
-                                    :label="true"
-                                >
-                                    <template #label="{ id, class: labelClass }">
-                                        <label
-                                            :for="id"
-                                            :class="[labelClass, form.active ? 'text-success-600' : 'text-error-600']"
-                                        >
-                                            {{ form.active ? translationsDefault.active : translationsDefault.inactive }}
-                                        </label>
-                                    </template>
-                                </VCFormSwitch>
-                            </div>
-                            <div
-                                v-if="$props.entity"
-                                class="flex-1 basis-0 px-2"
-                            >
-                                <VCFormSwitch
-                                    v-model="form.nameLocked"
-                                    :label="true"
-                                >
-                                    <template #label="{ id, class: labelClass }">
-                                        <label
-                                            :for="id"
-                                            :class="[labelClass, form.nameLocked ? 'text-success-600' : 'text-warning-600']"
-                                        >
-                                            {{ form.nameLocked ? translationsDefault.locked : translationsDefault.notLocked }}
-                                        </label>
-                                    </template>
-                                </VCFormSwitch>
-                            </div>
-                            <div class="flex-1 basis-0 px-2">
-                                <VCFormSwitch
-                                    v-model="form.emailVerified"
-                                    :label="true"
-                                >
-                                    <template #label="{ id, class: labelClass }">
-                                        <label
-                                            :for="id"
-                                            :class="[labelClass, form.emailVerified ? 'text-success-600' : 'text-warning-600']"
-                                        >
-                                            {{ form.emailVerified ? translationsDefault.emailVerified : translationsDefault.emailNotVerified }}
-                                        </label>
-                                    </template>
-                                </VCFormSwitch>
-                            </div>
-                        </div>
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.displayName"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translationsDefault.displayName }}
+                        </template>
+                        <VCFormInput
+                            :model-value="v.fields.displayName.$model.value ?? ''"
+                            @update:model-value="(next: string) => { v.fields.displayName.$model.value = next; }"
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
+
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.email"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translationsDefault.email }}
+                        </template>
+                        <VCFormInput
+                            v-model="v.fields.email.$model.value"
+                            type="email"
+                            placeholder="...@..."
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
+
+                <template v-if="$props.canManage">
+                    <!-- folders are realm bound, so the picker waits for a realm -->
+                    <template v-if="resolvedRealmId">
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.pathId"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translationsDefault.path }}
+                                </template>
+                                <template #default>
+                                    <AFormPathPicker
+                                        :value="v.fields.pathId.$model.value ?? ''"
+                                        :query="pathQuery"
+                                        @change="(input: string[]) => {
+                                            v.fields.pathId.$model.value = input.length > 0 ? input[0] ?? null : null;
+                                        }"
+                                    />
+                                </template>
+                                <template #hint>
+                                    {{ translationsApp.pathHint }}
+                                </template>
+                            </VCFormGroup>
+                        </IFieldValidation>
                     </template>
-
-                    <AFormSubmit
-                        :is-busy="busy"
-                        :is-editing="isEditing"
-                        :is-invalid="v.$invalid.value"
-                        @submit="submit"
-                    />
-                </div>
-
-                <div v-if="showRealmPicker">
+                </template>
+                <div
+                    v-if="showRealmPicker"
+                    class="a-form-section-full"
+                >
                     <ARealms>
                         <template #itemActions="pickerProps">
                             <AToggleButton
@@ -446,7 +390,41 @@ export default defineComponent({
                         </template>
                     </ARealms>
                 </div>
-            </div>
+            </AFormSection>
+            <AFormSection
+                v-if="$props.canManage"
+                :title="translationsSection.formSectionStatus"
+                :description="translationsSection.formSectionStatusHint"
+            >
+                <AFormSwitchRow
+                    v-model="form.active"
+                    data-user-status="active"
+                    :label="translationsDefault.active"
+                    :hint="translationsSection.userStatusActiveHint"
+                />
+                <AFormSwitchRow
+                    v-if="$props.entity"
+                    v-model="form.nameLocked"
+                    data-user-status="nameLocked"
+                    :label="translationsSection.userStatusNameLocked"
+                    :hint="translationsSection.userStatusNameLockedHint"
+                />
+                <AFormSwitchRow
+                    v-model="form.emailVerified"
+                    data-user-status="emailVerified"
+                    :label="translationsDefault.emailVerified"
+                    :hint="translationsSection.userStatusEmailVerifiedHint"
+                />
+            </AFormSection>
+
+            <slot name="sections" />
+
+            <AFormSubmit
+                :is-busy="busy"
+                :is-editing="isEditing"
+                :is-invalid="v.$invalid.value"
+                @submit="submit"
+            />
         </fieldset>
     </form>
 </template>

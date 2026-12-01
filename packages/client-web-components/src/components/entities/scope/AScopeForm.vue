@@ -8,7 +8,12 @@
 import { EntityType, ScopeValidator } from '@authup/core-kit';
 import { ValidatorGroup, generateName } from '@authup/kit';
 import { useValidup } from '@validup/vue';
-import { TranslatorTranslationEntityKey, TranslatorTranslationFieldKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import {
+    TranslatorTranslationAppKey,
+    TranslatorTranslationEntityKey,
+    TranslatorTranslationFieldKey,
+    TranslatorTranslationNamespace,
+} from '@authup/i18n';
 import {
     injectStore,
     storeToRefs,
@@ -28,6 +33,7 @@ import {
 import type { Scope } from '@authup/core-kit';
 import { VCFormGroup, VCFormInput, VCFormTextarea } from '@vuecs/forms';
 import {
+    AFormSection,
     AFormSubmit,
     ANameInput,
     defineEntityManager,
@@ -38,6 +44,7 @@ import { IFieldValidation } from '@ilingo/validup-vue';
 
 export default defineComponent({
     components: {
+        AFormSection,
         ANameInput,
         AFormRealmPicker,
         AFormSubmit,
@@ -155,6 +162,11 @@ export default defineComponent({
             });
         };
 
+        const translationsSection = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
+        ]);
+
         const translationsDefault = useTranslations(
             [
                 {
@@ -178,6 +190,7 @@ export default defineComponent({
         );
 
         return {
+            translationsSection,
             busy: manager.busy,
             v,
             isEditing,
@@ -202,71 +215,77 @@ export default defineComponent({
             :disabled="busy"
             class="m-0 min-w-0 border-0 p-0"
         >
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.name"
+            <AFormSection
+                :title="translationsSection.formSectionGeneral"
+                :description="translationsSection.formSectionGeneralHint"
             >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.name }}
-                    </template>
-                    <ANameInput
-                        v-model="v.fields.name.$model.value"
-                        :disabled="isNameFixed"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.displayName"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.displayName }}
-                    </template>
-                    <VCFormInput
-                        :model-value="v.fields.displayName.$model.value ?? ''"
-                        @update:model-value="(next: string) => { v.fields.displayName.$model.value = next; }"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.description"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.description }}
-                    </template>
-                    <VCFormTextarea
-                        :model-value="v.fields.description.$model.value ?? ''"
-                        :rows="7"
-                        @update:model-value="(next: string) => { v.fields.description.$model.value = next; }"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-
-            <template v-if="!realmLock && !isNameFixed && !isEditing">
                 <IFieldValidation
                     v-slot="{ value }"
-                    :field="v.fields.realmId"
+                    :field="v.fields.name"
                 >
                     <VCFormGroup :validation="value">
                         <template #label>
-                            {{ translationsDefault.realm }}
+                            {{ translationsDefault.name }}
                         </template>
-                        <AFormRealmPicker
-                            :value="v.fields.realmId.$model.value"
-                            @change="(input: string[]) => {
-                                v.fields.realmId.$model.value = input.length > 0 ? input[0] ?? '' : '';
-                            }"
+                        <ANameInput
+                            v-model="v.fields.name.$model.value"
+                            :disabled="isNameFixed"
                         />
                     </VCFormGroup>
                 </IFieldValidation>
-            </template>
 
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.displayName"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translationsDefault.displayName }}
+                        </template>
+                        <VCFormInput
+                            :model-value="v.fields.displayName.$model.value ?? ''"
+                            @update:model-value="(next: string) => { v.fields.displayName.$model.value = next; }"
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
+
+                <div class="a-form-section-full">
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.description"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsDefault.description }}
+                            </template>
+                            <VCFormTextarea
+                                :model-value="v.fields.description.$model.value ?? ''"
+                                :rows="7"
+                                @update:model-value="(next: string) => { v.fields.description.$model.value = next; }"
+                            />
+                        </VCFormGroup>
+                    </IFieldValidation>
+                </div>
+
+                <template v-if="!realmLock && !isNameFixed && !isEditing">
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.realmId"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsDefault.realm }}
+                            </template>
+                            <AFormRealmPicker
+                                :value="v.fields.realmId.$model.value"
+                                @change="(input: string[]) => {
+                                    v.fields.realmId.$model.value = input.length > 0 ? input[0] ?? '' : '';
+                                }"
+                            />
+                        </VCFormGroup>
+                    </IFieldValidation>
+                </template>
+            </AFormSection>
             <AFormSubmit
                 :is-busy="busy"
                 :is-editing="isEditing"

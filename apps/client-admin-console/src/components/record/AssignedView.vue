@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { EntityCollectionVSlots } from '@authup/client-web-components';
 import type { EntityTypeMap } from '@authup/core-kit';
+import { PermissionName } from '@authup/core-kit';
 import {
     useEntityNameSearch,
     useEntityNameTranslator,
@@ -40,6 +41,7 @@ import {
 } from 'vue';
 import type { JunctionDefinition, JunctionEntityType } from '../../config/layout/types.ts';
 import AssignDialog from './AssignDialog.vue';
+import PermissionCheckDialog from './PermissionCheckDialog.vue';
 import { buildRelatedSearchCondition } from './search.ts';
 
 type Row = ObjectLiteral & { id: string };
@@ -60,6 +62,7 @@ export default defineComponent({
         AEntityDelete,
         APermissionPolicyBindingButton,
         AssignDialog,
+        PermissionCheckDialog,
         VCButton,
         VCFilterSearch,
         VCTimeago,
@@ -72,6 +75,14 @@ export default defineComponent({
         definition: {
             type: Object as PropType<JunctionDefinition>,
             required: true,
+        },
+        /**
+         * The identity type of the record, on an identity's permissions view:
+         * offers checking one permission for it.
+         */
+        checkSubject: {
+            type: String as PropType<'user' | 'client'>,
+            default: undefined,
         },
     },
     emits: defineEntityCollectionVEmitOptions<JunctionRecord>(),
@@ -130,6 +141,17 @@ export default defineComponent({
 
         const hasCreatePermission = usePermissionCheck({ name: definition.createPermission });
         const hasDeletePermission = usePermissionCheck({ name: definition.deletePermission });
+        // the dialog lists permissions, which the server filters by these grants
+        const hasCheckGrant = usePermissionCheck({ name: PermissionName.PERMISSION_CHECK });
+        const hasPermissionRead = usePermissionCheck({
+            name: [
+                PermissionName.PERMISSION_READ,
+                PermissionName.PERMISSION_UPDATE,
+                PermissionName.PERMISSION_DELETE,
+            ],
+        });
+        const hasCheckPermission = computed(() => hasCheckGrant.value && hasPermissionRead.value);
+        const checking = ref(false);
 
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
@@ -137,6 +159,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.ASSIGN },
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.REMOVE },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REMOVE_CONFIRM_DESCRIPTION },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK },
         ]);
 
         const columns = computed<TableColumn<Row>[]>(() => withSortableColumns([
@@ -193,6 +216,8 @@ export default defineComponent({
 
         return {
             assigning,
+            checking,
+            hasCheckPermission,
             canSearch,
             collection,
             columns,
@@ -225,7 +250,16 @@ export default defineComponent({
         @failed="handleFailed"
     >
         <template #header="{ load }">
-            <div class="mb-3 flex justify-end">
+            <div class="mb-3 flex justify-end gap-2">
+                <VCButton
+                    v-if="checkSubject && hasCheckPermission"
+                    data-check-open
+                    size="sm"
+                    color="neutral"
+                    variant="outline"
+                    :label="translations.permissionCheck"
+                    @click="checking = true"
+                />
                 <VCButton
                     v-if="hasCreatePermission"
                     data-assign-open
@@ -240,6 +274,12 @@ export default defineComponent({
                 :definition="definition"
                 :owner-id="entity.id"
                 @assigned="load()"
+            />
+            <PermissionCheckDialog
+                v-if="checkSubject"
+                v-model:open="checking"
+                :subject="checkSubject"
+                :subject-id="entity.id"
             />
         </template>
         <template #[nameCell]="{ row }">

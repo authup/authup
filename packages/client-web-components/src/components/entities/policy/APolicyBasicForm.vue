@@ -10,6 +10,7 @@ import {
 } from 'vue';
 import { useValidup } from '@validup/vue';
 import {
+    TranslatorTranslationAppKey,
     TranslatorTranslationEntityKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
@@ -27,23 +28,21 @@ import { ValidatorGroup, generateName } from '@authup/kit';
 import type { Policy } from '@authup/core-kit';
 import { PolicyValidator } from '@authup/core-kit';
 import type { FormOption } from '@vuecs/forms';
-import {
-    VCFormGroup,
-    VCFormInput,
-    VCFormSwitch,
-    VCFormTextarea,
-} from '@vuecs/forms';
+import { VCFormGroup, VCFormInput, VCFormTextarea } from '@vuecs/forms';
 import { BuiltInPolicyType } from '@authup/access';
 import { AFormRealmPicker } from '../realm/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { ANameInput } from '../../utility/index.ts';
+import {
+    AFormSwitchRow,
+    ANameInput,
+} from '../../utility/index.ts';
 
 export default defineComponent({
     components: {
+        AFormSwitchRow,
         ANameInput,
         AFormRealmPicker,
         VCFormInput,
-        VCFormSwitch,
         VCFormGroup,
         VCFormTextarea,
 
@@ -143,6 +142,10 @@ export default defineComponent({
             });
         };
 
+        const translationsHint = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.POLICY_INVERT_HINT },
+        ]);
+
         const translationsDefault = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.FIELD,
@@ -168,6 +171,7 @@ export default defineComponent({
         ]);
 
         return {
+            translationsHint,
             isEditing,
             realmId,
             handleUpdated,
@@ -179,8 +183,8 @@ export default defineComponent({
 });
 </script>
 <template>
-    <div class="flex flex-wrap -mx-2">
-        <div class="flex-1 basis-0 px-2">
+    <div class="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+        <div class="contents">
             <IFieldValidation
                 v-slot="{ value }"
                 :field="v.fields.name"
@@ -210,44 +214,35 @@ export default defineComponent({
                     />
                 </VCFormGroup>
             </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.description"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.description }}
-                    </template>
-                    <VCFormTextarea
-                        :model-value="v.fields.description.$model.value ?? ''"
-                        rows="4"
-                        @update:model-value="(next: string) => { v.fields.description.$model.value = next; }"
-                        @change="handleUpdated"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.invert"
-            >
-                <VCFormGroup :validation="value">
-                    <VCFormSwitch
-                        v-model="v.fields.invert.$model.value"
-                        :label="true"
-                        @change="handleUpdated"
-                    >
-                        <template #label="iProps">
-                            <label :for="iProps.id">
-                                {{ translationsDefault.invert }}
-                            </label>
+            <div class="md:col-span-2">
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.description"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translationsDefault.description }}
                         </template>
-                    </VCFormSwitch>
-                </VCFormGroup>
-            </IFieldValidation>
+                        <VCFormTextarea
+                            :model-value="v.fields.description.$model.value ?? ''"
+                            rows="4"
+                            @update:model-value="(next: string) => { v.fields.description.$model.value = next; }"
+                            @change="handleUpdated"
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
+            </div>
+            <AFormSwitchRow
+                class="md:col-span-2"
+                :model-value="v.fields.invert.$model.value"
+                :label="translationsDefault.invert"
+                :hint="translationsHint.policyInvertHint"
+                @update:model-value="(next: boolean) => { v.fields.invert.$model.value = next; handleUpdated(); }"
+            />
         </div>
         <div
             v-if="!realmId && !isEditing"
-            class="flex-1 basis-0 px-2"
+            class="contents"
         >
             <IFieldValidation
                 v-slot="{ value }"

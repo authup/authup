@@ -6,8 +6,6 @@
  */
 
 export * from './client/index.ts';
-export * from './client-permission/index.ts';
-export * from './client-role/index.ts';
 export * from './client-scope/index.ts';
 export * from './client-token-exchange-capability/index.ts';
 export * from './consent/index.ts';
@@ -19,22 +17,12 @@ export * from './key/index.ts';
 export * from './path/index.ts';
 export * from './policy/index.ts';
 export * from './permission/index.ts';
-export * from './permission-client/index.ts';
 export * from './permission-policy-binding/index.ts';
-export * from './permission-policy/index.ts';
-export * from './permission-role/index.ts';
-export * from './permission-user/index.ts';
 export * from './realm/index.ts';
 export * from './role/index.ts';
-export * from './role-client/index.ts';
-export * from './role-permission/index.ts';
-export * from './user-permission/index.ts';
-export * from './role-user/index.ts';
 export * from './scope/index.ts';
-export * from './scope-client/index.ts';
 export * from './session/index.ts';
 export * from './session-token/index.ts';
 export * from './trust-anchor/index.ts';
 export * from './user/index.ts';
 export * from './user-authenticator/index.ts';
-export * from './user-role/index.ts';

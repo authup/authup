@@ -10,6 +10,7 @@ export * from './form-input-list/index.ts';
 export * from './pagination/index.ts';
 export * from './entity/index.ts';
 export * from './title/index.ts';
+export * from './form-section/index.ts';
 export * from './search/index.ts';
 export * from './toggle-button/index.ts';
 export * from './ALanguageSwitcherDropdown.ts';

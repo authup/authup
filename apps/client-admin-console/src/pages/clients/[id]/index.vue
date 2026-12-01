@@ -4,14 +4,12 @@ import type { Client } from '@authup/core-kit';
 import { AClientForm } from '@authup/client-web-components';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
-import ClientUrlGenerator from '../../../components/record/ClientUrlGenerator.vue';
 import RecordSummaries from '../../../components/record/RecordSummaries.vue';
 import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
     components: {
         AClientForm,
-        ClientUrlGenerator,
         RecordSummaries,
     },
     props: {
@@ -39,21 +37,16 @@ export default defineComponent({
 });
 </script>
 <template>
-    <div class="grid gap-6 lg:grid-cols-3">
-        <div class="lg:col-span-2">
-            <AClientForm
-                :entity="entity"
-                :realm-id="entity.realmId"
-                @updated="handleUpdated"
-                @failed="handleFailed"
-            />
-            <div class="mt-6">
-                <ClientUrlGenerator :entity="entity" />
-            </div>
-        </div>
+    <div class="flex flex-col gap-6">
         <RecordSummaries
             :section="section"
             :entity-id="entity.id"
+        />
+        <AClientForm
+            :entity="entity"
+            :realm-id="entity.realmId"
+            @updated="handleUpdated"
+            @failed="handleFailed"
         />
     </div>
 </template>

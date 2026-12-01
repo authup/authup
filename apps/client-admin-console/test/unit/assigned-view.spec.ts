@@ -224,11 +224,29 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         await flushPromises();
         await flushPromises();
 
-        const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-assign-option]'));
+        const boxes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-assign-option]'));
 
         expect(boxes).toHaveLength(2);
-        expect(boxes.find((box) => box.value === ROLE_ASSIGNED)!.disabled).toBe(true);
-        expect(boxes.find((box) => box.value === ROLE_OTHER)!.disabled).toBe(false);
+        expect(boxes.find((box) => box.dataset.assignOption === ROLE_ASSIGNED)!.disabled).toBe(true);
+        expect(boxes.find((box) => box.dataset.assignOption === ROLE_OTHER)!.disabled).toBe(false);
+        expect(boxes.every((box) => box.getAttribute('role') === 'switch')).toBe(true);
+        expect(boxes.find((box) => box.dataset.assignOption === ROLE_OTHER)!.closest('label')!.className).toContain('cursor-pointer');
+    });
+
+    it('should select a target by clicking its text', async () => {
+        const mounted = await mountAccess();
+
+        await mounted.wrapper.find('[data-assign-open]').trigger('click');
+        await flushPromises();
+        await flushPromises();
+
+        const box = document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(ROLE_OTHER)}"]`)!;
+
+        box.closest('label')!.querySelector('span')!.click();
+        await flushPromises();
+
+        expect(box.getAttribute('aria-checked')).toEqual('true');
+        expect(document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.disabled).toBe(false);
     });
 
     it('should create the junction on confirm and reload the list', async () => {
@@ -238,7 +256,7 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         await flushPromises();
         await flushPromises();
 
-        const box = document.querySelector<HTMLInputElement>(`[data-assign-option][value="${CSS.escape(ROLE_OTHER)}"]`)!;
+        const box = document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(ROLE_OTHER)}"]`)!;
 
         box.click();
         await flushPromises();
@@ -267,7 +285,7 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         await flushPromises();
         await flushPromises();
 
-        document.querySelector<HTMLInputElement>(`[data-assign-option][value="${CSS.escape(ROLE_OTHER)}"]`)!.click();
+        document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(ROLE_OTHER)}"]`)!.click();
         await flushPromises();
         document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
         await flushPromises();
@@ -305,14 +323,59 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         expect(mounted.wrapper.find('table').text()).toContain('admin-role');
     });
 
-    it('should hint at the page limit when the target list is longer', async () => {
+    it('should stay on the current page when the next page fails to load', async () => {
+        const mounted = await mountAccess(ACCESS_URL, {
+            rolesTotal: 45,
+            targets: (request: FakeRequest) => {
+                if (new URL(request.url, 'http://localhost').searchParams.get('page[offset]') === '20') {
+                    throw new Error('page two failed');
+                }
+
+                return {
+                    data: [{ id: ROLE_OTHER, name: 'editor-role' }],
+                    meta: {
+                        total: 45,
+                        limit: 20,
+                        offset: 0,
+                    },
+                };
+            },
+        });
+
+        await mounted.wrapper.find('[data-assign-open]').trigger('click');
+        await flushPromises();
+        await flushPromises();
+
+        Array.from(document.querySelectorAll<HTMLElement>('[data-assign-pagination] button'))
+            .find((element) => element.textContent?.trim() === '2')!
+            .click();
+        await flushPromises();
+        await flushPromises();
+
+        expect(document.querySelector<HTMLElement>('[data-assign-pagination] [aria-current="page"]')?.textContent?.trim()).toEqual('1');
+    });
+
+    it('should page the targets when the list is longer than one page', async () => {
         const mounted = await mountAccess(ACCESS_URL, { rolesTotal: 45 });
 
         await mounted.wrapper.find('[data-assign-open]').trigger('click');
         await flushPromises();
         await flushPromises();
 
-        expect(document.querySelector('[data-assign-limit]')?.textContent).toContain('first 20');
+        const page = Array.from(document.querySelectorAll<HTMLElement>('[data-assign-pagination] button'))
+            .find((element) => element.textContent?.trim() === '2');
+
+        expect(page).toBeDefined();
+
+        page!.click();
+        await flushPromises();
+        await flushPromises();
+
+        const reads = mounted.httpClient.requests
+            .filter((request) => request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === '/roles')
+            .map((request) => new URL(request.url, 'http://localhost').searchParams.get('page[offset]'));
+
+        expect(reads.at(-1)).toEqual('20');
     });
 });
 
@@ -374,8 +437,8 @@ describe('access views with their own semantics', () => {
 
         await vi.waitFor(() => expect(document.querySelectorAll('[data-assign-option]')).toHaveLength(1));
 
-        const values = Array.from(document.querySelectorAll<HTMLInputElement>('[data-assign-option]'))
-            .map((box) => box.value);
+        const values = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-assign-option]'))
+            .map((box) => box.dataset.assignOption);
 
         expect(values).toEqual([POLICY_ID]);
     });
@@ -510,7 +573,7 @@ function optionRow(text: string) {
 }
 
 function option(id: string) {
-    return document.querySelector<HTMLInputElement>(`[data-assign-option][value="${CSS.escape(id)}"]`)!;
+    return document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(id)}"]`)!;
 }
 
 describe('permission assignments', () => {

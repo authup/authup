@@ -10,7 +10,6 @@ import type { Policy } from '@authup/core-kit';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { APermissionPolicyBindingButton } from '../../../../../src/components/entities/permission-policy-binding/index.ts';
-import APermissionPolicyAssignments from '../../../../../src/components/entities/permission-policy/APermissionPolicyAssignments.vue';
 import APolicySummary from '../../../../../src/components/entities/policy/APolicySummary.vue';
 import { mountKitComponent } from '../../../../utils/index.ts';
 
@@ -73,54 +72,6 @@ describe('APolicySummary', () => {
         });
 
         expect(rowValue(wrapper, 'Display name')).toEqual('Baseline');
-    });
-});
-
-describe('APermissionPolicyAssignments', () => {
-    it('renders the label over the raw name for a built-in policy, the display name or raw name otherwise', async () => {
-        const policies = [
-            buildPolicy({
-                id: '1',
-                name: SystemPolicyName.DEFAULT,
-                builtIn: true,
-            }),
-            buildPolicy({ id: '2', name: 'reports' }),
-            buildPolicy({
-                id: '3',
-                name: 'audit',
-                displayName: 'Audit window',
-            }),
-        ];
-
-        const { wrapper } = mountKitComponent(APermissionPolicyAssignments, { entityId: 'permission-1' }, {
-            'GET /policies': () => ({
-                data: policies,
-                meta: {
-                    total: policies.length,
-                    limit: 10,
-                    offset: 0,
-                },
-            }),
-            'GET /permission-policies': () => ({
-                data: [],
-                meta: {
-                    total: 0,
-                    limit: 10,
-                    offset: 0,
-                },
-            }),
-        });
-
-        await flushPromises();
-
-        const items = wrapper.findAll('li');
-
-        expect(items).toHaveLength(3);
-        expect(items[0].find('div').text()).toEqual(`Default policy ${SystemPolicyName.DEFAULT}`);
-        expect(items[0].find('small').text()).toEqual(SystemPolicyName.DEFAULT);
-        expect(items[1].find('div').text()).toEqual('reports');
-        expect(items[1].find('div').find('small').exists()).toBe(false);
-        expect(items[2].find('div').text()).toEqual('Audit window audit');
     });
 });
 

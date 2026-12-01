@@ -16,6 +16,7 @@ import {
 import { RealmScope } from '@authup/access';
 import { Client } from '@authup/core-http-kit';
 import { PermissionName } from '@authup/core-kit';
+import { ErrorCode } from '@authup/errors';
 import { createNanoID } from '@authup/kit';
 import { PermissionEntity } from '../../../../../../src/index.ts';
 import { createTestApplication } from '../../../../../app/index.ts';
@@ -49,6 +50,7 @@ describe('http/controllers/entities/permission/checker', () => {
 
         expect(response).toBeDefined();
         expect(response.status).toEqual('error');
+        expect(response.data?.code).not.toEqual(ErrorCode.PERMISSION_EVALUATION_FAILED);
         expect(response.data).toBeDefined();
         expect(typeof response.data!.message).toBe('string');
     });
@@ -106,6 +108,9 @@ describe('http/controllers/entities/permission/checker', () => {
         const missing = await suite.client.permission.check(PermissionName.USER_UPDATE, { identity: { type: 'user', id: subject.id } });
 
         expect(missing.status).toEqual('error');
+        // a permission the subject does not hold is an evaluation that failed,
+        // the code the admin console reads as Denied
+        expect(missing.data?.code).toEqual(ErrorCode.PERMISSION_EVALUATION_FAILED);
 
         await expectClientError(
             () => suite.client.permission.check(PermissionName.USER_READ, { identity: { type: 'user', id: randomUUID() } }),

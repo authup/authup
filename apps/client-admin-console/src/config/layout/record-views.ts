@@ -58,6 +58,7 @@ function assignedView(
     label: EntityKeyName,
     definition: JunctionDefinition,
     permissions: PermissionName[],
+    checkSubject?: 'user' | 'client',
 ): RecordView {
     return {
         key,
@@ -65,7 +66,7 @@ function assignedView(
         label: entityLabel(label),
         permissions,
         component: () => import('../../components/record/AssignedView.vue').then((m) => m.default),
-        props: { definition },
+        props: { definition, ...(checkSubject ? { checkSubject } : {}) },
         summary: buildJunctionSummary(definition),
     };
 }
@@ -152,7 +153,7 @@ const IDENTITY_PROVIDER_ROLE_PERMISSIONS = [
 export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = {
     [LayoutSection.USERS]: [
         assignedView('roles', 'ROLE', USER_ROLE_JUNCTION, USER_ROLE_PERMISSIONS),
-        assignedView('permissions', 'PERMISSION', USER_PERMISSION_JUNCTION, USER_PERMISSION_PERMISSIONS),
+        assignedView('permissions', 'PERMISSION', USER_PERMISSION_JUNCTION, USER_PERMISSION_PERMISSIONS, 'user'),
         {
             key: 'sessions',
             tab: 'security',
@@ -185,7 +186,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
     ],
     [LayoutSection.CLIENTS]: [
         assignedView('roles', 'ROLE', CLIENT_ROLE_JUNCTION, CLIENT_ROLE_PERMISSIONS),
-        assignedView('permissions', 'PERMISSION', CLIENT_PERMISSION_JUNCTION, CLIENT_PERMISSION_PERMISSIONS),
+        assignedView('permissions', 'PERMISSION', CLIENT_PERMISSION_JUNCTION, CLIENT_PERMISSION_PERMISSIONS, 'client'),
         assignedView('scopes', 'SCOPE', CLIENT_SCOPE_JUNCTION, CLIENT_SCOPE_PERMISSIONS),
         {
             key: 'token-exchange-capabilities',
@@ -201,6 +202,16 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             permissions: [PermissionName.SESSION_READ],
             component: () => import('../../components/record/views/SessionsView.vue').then((m) => m.default),
             props: { filterKey: 'clientId' },
+        },
+        {
+            key: 'url',
+            tab: 'security',
+            label: {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.URL_GENERATOR,
+            },
+            permissions: [PermissionName.CLIENT_SCOPE_READ],
+            component: () => import('../../components/record/ClientUrlGenerator.vue').then((m) => m.default),
         },
         changesView(EntityType.CLIENT),
         actionsView(EntityType.CLIENT),

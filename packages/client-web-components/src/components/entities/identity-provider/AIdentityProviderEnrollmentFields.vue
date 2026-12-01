@@ -12,7 +12,7 @@ import { ValidatorGroup } from '@authup/kit';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { defineQuery } from '@rapiq/core';
 import { useValidup } from '@validup/vue';
-import { VCFormGroup, VCFormSwitch } from '@vuecs/forms';
+import { VCFormGroup } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import { computed, defineComponent, reactive } from 'vue';
 import {
@@ -24,12 +24,14 @@ import {
 import { assignFormProperties } from '../../../core/index.ts';
 import AFormPolicyPicker from '../policy/AFormPolicyPicker.vue';
 
+import { AFormSwitchRow } from '../../utility/index.ts';
+
 export default defineComponent({
     components: {
+        AFormSwitchRow,
         AFormPolicyPicker,
         IFieldValidation,
         VCFormGroup,
-        VCFormSwitch,
     },
     props: {
         entity: { type: Object as PropType<Partial<IdentityProvider>> },
@@ -144,22 +146,12 @@ export default defineComponent({
 
 <template>
     <div>
-        <IFieldValidation
-            v-slot="{ value }"
-            :field="enabledField"
-        >
-            <VCFormGroup :validation="value">
-                <VCFormSwitch
-                    :model-value="enabledField.$model.value"
-                    :label="true"
-                    :label-content="translations.enrollmentEnabled"
-                    @update:model-value="onEnabledChange"
-                />
-                <template #hint>
-                    {{ translations.enrollmentEnabledHint }}
-                </template>
-            </VCFormGroup>
-        </IFieldValidation>
+        <AFormSwitchRow
+            :model-value="enabledField.$model.value ?? false"
+            :label="translations.enrollmentEnabled"
+            :hint="translations.enrollmentEnabledHint"
+            @update:model-value="onEnabledChange"
+        />
         <IFieldValidation
             v-slot="{ value }"
             :field="policyField"

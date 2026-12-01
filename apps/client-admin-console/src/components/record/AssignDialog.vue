@@ -5,7 +5,12 @@ import {
     useEntityNameTranslator,
     useTranslations,
 } from '@authup/client-web-kit';
-import { APermissionPolicyBindingButton, buildEntitySearchCondition, composeFilters  } from '@authup/client-web-components';
+import {
+    APagination,
+    APermissionPolicyBindingButton,
+    buildEntitySearchCondition,
+    composeFilters,
+} from '@authup/client-web-components';
 import { pickEntityAPI } from '@authup/core-http-kit';
 import type { EntityTypeMap } from '@authup/core-kit';
 import {
@@ -15,7 +20,7 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { VCButton } from '@vuecs/button';
-import { VCFormInput } from '@vuecs/forms';
+import { VCFormInput, VCFormSwitch } from '@vuecs/forms';
 import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
 import type { PropType } from 'vue';
 import {
@@ -38,9 +43,11 @@ const PAGE_LIMIT = 20;
 
 export default defineComponent({
     components: {
+        APagination,
         APermissionPolicyBindingButton,
         VCButton,
         VCFormInput,
+        VCFormSwitch,
         VCModal,
         VCModalContent,
         VCModalTitle,
@@ -69,17 +76,13 @@ export default defineComponent({
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.ASSIGN },
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.CLOSE },
-            {
-                namespace: TranslatorTranslationNamespace.APP,
-                key: TranslatorTranslationAppKey.ASSIGN_LIMIT_HINT,
-                data: { limit: PAGE_LIMIT },
-            },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ASSIGNED },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SEARCH },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.NO_RESULTS },
         ]);
 
         const total = ref(0);
+        const offset = ref(0);
         const term = ref('');
         const options = ref<Option[]>([]);
         const assigned = ref<string[]>([]);
@@ -111,7 +114,8 @@ export default defineComponent({
             return (response.data as Record<string, string>[]).map((row) => row[props.definition.targetKey]);
         };
 
-        const load = async () => {
+        /** Load a page; the shown page moves only once its rows arrived. */
+        const load = async (nextOffset = 0) => {
             const api = targetAPI();
 
             if (!api?.getMany) {
@@ -136,7 +140,7 @@ export default defineComponent({
                 const response = await api.getMany({
                     filters,
                     sorts: ['name'],
-                    pagination: { limit: PAGE_LIMIT },
+                    pagination: { limit: PAGE_LIMIT, offset: nextOffset },
                 });
 
                 const rows = response.data as Option[];
@@ -149,6 +153,7 @@ export default defineComponent({
                 options.value = rows;
                 assigned.value = ids;
                 total.value = response.meta.total;
+                offset.value = nextOffset;
                 selected.value = selected.value.filter((id) => !ids.includes(id));
             } catch (e) {
                 if (current !== generation) {
@@ -176,6 +181,13 @@ export default defineComponent({
         }, { immediate: true });
 
         watch(term, () => load());
+
+        const paginationMeta = computed(() => ({
+            total: total.value,
+            pagination: { limit: PAGE_LIMIT, offset: offset.value },
+        }));
+
+        const loadPage = (data?: { pagination?: { offset?: number } }) => load(data?.pagination?.offset ?? 0);
 
         const toggle = (id: string, checked: boolean) => {
             selected.value = checked ?
@@ -279,6 +291,8 @@ export default defineComponent({
             selected,
             term,
             toggle,
+            loadPage,
+            paginationMeta,
             total,
             PAGE_LIMIT,
             translations,
@@ -303,7 +317,7 @@ export default defineComponent({
                 :aria-label="translations.search"
                 :placeholder="translations.search"
             />
-            <ul class="mb-3 max-h-80 overflow-y-auto">
+            <ul class="mb-3 max-h-80 overflow-y-auto pe-3">
                 <li
                     v-for="option in options"
                     :key="option.id"
@@ -337,15 +351,17 @@ export default defineComponent({
                         v-else
                         class="flex items-center gap-2"
                     >
-                        <label class="flex grow items-center gap-2 py-1">
-                            <input
-                                type="checkbox"
-                                data-assign-option
-                                :value="option.id"
+                        <label
+                            class="flex grow items-center gap-2 py-1"
+                            :class="assigned.includes(option.id) ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
+                        >
+                            <VCFormSwitch
+                                :data-assign-option="option.id"
+                                :label="false"
                                 :disabled="assigned.includes(option.id)"
-                                :checked="assigned.includes(option.id) || selected.includes(option.id)"
-                                @change="toggle(option.id, ($event.target as HTMLInputElement).checked)"
-                            >
+                                :model-value="assigned.includes(option.id) || selected.includes(option.id)"
+                                @update:model-value="toggle(option.id, !!$event)"
+                            />
                             <span>
                                 {{ optionLabel(option) }}
                                 <small
@@ -360,13 +376,13 @@ export default defineComponent({
                     {{ translations.noResults }}
                 </li>
             </ul>
-            <p
+            <APagination
                 v-if="total > PAGE_LIMIT"
-                data-assign-limit
                 class="mb-3"
-            >
-                {{ translations.assignLimitHint }}
-            </p>
+                data-assign-pagination
+                :meta="paginationMeta"
+                :load="loadPage"
+            />
             <div class="flex justify-end gap-2">
                 <VCButton
                     type="button"
