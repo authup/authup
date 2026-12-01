@@ -14,13 +14,12 @@
     .a-form-section {
         display: grid;
         gap: 1rem 2rem;
-        padding: 1.5rem 0;
+        padding: 2rem 0;
         border-top: 1px solid var(--vc-color-border);
     }
 
     .a-form-section:first-child {
         border-top: 0;
-        padding-top: 0;
     }
 
     .a-form-section-title {
