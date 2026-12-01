@@ -5,7 +5,7 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import type { EffectivePermission, Permission } from '@authup/core-kit';
+import type { Client, EffectivePermission, Permission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,
@@ -16,6 +16,7 @@ import {
 } from '@authup/i18n';
 import { injectHTTPClient, useEntityNameTranslator, useTranslations } from '@authup/client-web-kit';
 import { APagination } from '@authup/client-web-components';
+import { defineQuery } from '@rapiq/core';
 import { VCFormInput } from '@vuecs/forms';
 import { VCLink } from '@vuecs/link';
 import type { TableColumn } from '@vuecs/table';
@@ -56,6 +57,33 @@ export default defineComponent({
         const translateEntityName = useEntityNameTranslator();
 
         const items = ref<EffectivePermission[]>([]);
+        const clientNames = ref<Record<string, string>>({});
+
+        // The owning clients of the listed permissions, by name: one read for
+        // all of them, best effort (a reader without CLIENT_READ sees the id).
+        const loadClientNames = async (rows: EffectivePermission[]) => {
+            const ids = [...new Set(rows
+                .map((row) => row.permission.clientId)
+                .filter((id): id is string => !!id))];
+
+            if (ids.length === 0) {
+                clientNames.value = {};
+
+                return;
+            }
+
+            try {
+                const response = await httpClient.client.getMany(defineQuery<Client>({
+                    filters: { id: ids },
+                    pagination: { limit: ids.length },
+                }));
+
+                clientNames.value = Object.fromEntries(response.data
+                    .map((client) => [client.id, client.displayName || client.name]));
+            } catch {
+                clientNames.value = {};
+            }
+        };
         const busy = ref(false);
         const term = ref('');
         const offset = ref(0);
@@ -68,6 +96,7 @@ export default defineComponent({
                 const response = await api.getEffectivePermissions(props.entity.id);
 
                 items.value = response.data;
+                await loadClientNames(response.data);
             } catch (e) {
                 items.value = [];
                 emit('failed', e);
@@ -158,6 +187,7 @@ export default defineComponent({
 
         return {
             busy,
+            clientNames,
             columns,
             load: (data?: { pagination?: { offset?: number } }) => {
                 offset.value = data?.pagination?.offset ?? 0;
@@ -210,7 +240,15 @@ export default defineComponent({
                 </span>
             </template>
             <template #cell-client="{ row }">
-                {{ row.permission.clientId ?? '-' }}
+                <VCLink
+                    v-if="row.permission.clientId"
+                    :to="`/clients/${row.permission.clientId}`"
+                >
+                    {{ clientNames[row.permission.clientId] ?? row.permission.clientId }}
+                </VCLink>
+                <template v-else>
+                    -
+                </template>
             </template>
             <template #cell-realmScope="{ row }">
                 {{ scopeLabels[row.realmScope] ?? row.realmScope }}
