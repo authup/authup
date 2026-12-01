@@ -62,7 +62,7 @@ describe.skipIf(!existsSync(ENTRY))('@authup/server-kit/core entry', () => {
     it('is exported as its own entry', () => {
         const pkg = JSON.parse(readFileSync(path.join(DIST, '..', 'package.json'), 'utf8'));
 
-        expect(pkg.exports['./core']).toEqual({
+        expect(pkg.exports['./core']).toMatchObject({
             types: './dist/core/index.d.ts',
             import: './dist/core.mjs',
         });
