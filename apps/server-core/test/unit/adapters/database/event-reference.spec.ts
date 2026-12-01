@@ -54,6 +54,7 @@ describe('adapters/database/domains/event-reference', () => {
 
         expect(rows.map((r) => `${r.refType}:${r.refId}`).sort())
             .toEqual([`role:${roleId}`, `user:${userId}`].sort());
+        expect(new Set(rows.map((r) => r.id)).size).toEqual(2);
     });
 
     it('should persist the references through the caller\'s transaction', async () => {

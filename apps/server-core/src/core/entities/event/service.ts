@@ -327,7 +327,7 @@ export class EventService extends AbstractEntityService implements IEventService
     }
 }
 
-function buildReferences(eventId: string, input: EventRecordInput): EventReference[] {
+function buildReferences(eventId: string, input: EventRecordInput): Omit<EventReference, 'id'>[] {
     const candidates : { refType: string, refId: string }[] = [...(input.references ?? [])];
 
     if (input.refType && input.refId) {
@@ -335,7 +335,7 @@ function buildReferences(eventId: string, input: EventRecordInput): EventReferen
     }
 
     const seen = new Set<string>();
-    const references : EventReference[] = [];
+    const references : Omit<EventReference, 'id'>[] = [];
 
     for (const candidate of candidates) {
         const refType = truncate(candidate.refType, 64);

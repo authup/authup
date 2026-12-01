@@ -14,7 +14,7 @@ export const eventReferenceSchema = defineSchema<EventReference>({
     indexes: [
         ['refId', 'refType'],
     ],
-    fields: { default: ['eventId', 'refType', 'refId'] },
+    fields: { default: ['id', 'eventId', 'refType', 'refId'] },
     filters: {
         allowed: ['refType', 'refId'],
         indexed: true,
