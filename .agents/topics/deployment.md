@@ -269,6 +269,10 @@ may change.
   entry's CSS as `<style data-vite-dev-id>` so the page is not unstyled until
   hydration and HMR replaces rather than duplicates it); server-core runs from
   TS via the `authup-source` export condition (workspace only).
+- Every server-side workspace server-core or a console service imports
+  declares that condition too. One without it is read from its `dist/`, and
+  a dist older than the source boots against stale code: a constant added
+  since the last build reads `undefined` (rapiq refused an unnamed schema).
 - The condition name must stay private to this repo. A public name like
   `development` is set by vite/vitest by default, and Node does not fall back
   when the matched target (`src/`, not published) is missing, breaking every
