@@ -82,18 +82,6 @@ export async function executeMigrationOperation(
     }
 }
 
-/**
- * The postgres generator qualifies some statements with `"public".`, while
- * the objects they name are created through the `search_path`. Qualified,
- * they miss a deployment in another schema (`DB_SCHEMA`), so the generated
- * file loses the qualifier before anyone reads it (#3849).
- *
- * Upstream: tada5hi/typeorm-extension#1517
- */
-export function removePublicSchemaQualifier(content: string): string {
-    return content.replaceAll('"public".', '');
-}
-
 async function runMigrationOperation(
     container: IContainer,
     operation: MigrationOperation,
@@ -204,21 +192,23 @@ async function generateMigrations(): Promise<void> {
 
             await dataSource.runMigrations();
 
-            // Previewed and written here, so the postgres file is stripped
-            // before it lands. No content means nothing changed: no file.
+            // Unqualified, the postgres statements resolve through the
+            // search_path, so they reach a deployment in another schema
+            // (`DB_SCHEMA`, #3849). No content means nothing changed: no file.
             const { content } = await generateMigration({
                 dataSource,
                 name: 'Default',
                 timestamp,
                 prettify: true,
                 preview: true,
+                schemaQualified: false,
             });
 
             if (content) {
                 await fs.mkdir(directoryPath, { recursive: true });
                 await fs.writeFile(
                     path.join(directoryPath, `${timestamp}-Default.ts`),
-                    dataSourceOptions.type === 'postgres' ? removePublicSchemaQualifier(content) : content,
+                    content,
                 );
             }
         } finally {

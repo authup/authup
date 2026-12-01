@@ -8,8 +8,14 @@
 import { AuthupError } from '@authup/errors';
 import type { Logger } from '@authup/server-kit';
 import type { DataSource, Migration, QueryRunner } from 'typeorm';
-import { MigrationExecutor } from 'typeorm';
-import { synchronizeDatabaseSchema, withDatabaseLock } from 'typeorm-extension';
+import {
+    isMigrationPlanEmpty,
+    planDatabaseMigrations,
+    runDatabaseMigrations,
+    synchronizeDatabaseSchema,
+    undoDatabaseMigration,
+    withDatabaseLock,
+} from 'typeorm-extension';
 import { DATABASE_LOCK_OPTIONS, MIGRATION_DATABASE_LOCK } from './constants.ts';
 
 /**
@@ -49,33 +55,26 @@ function hasConfiguredMigrations(dataSource: DataSource): boolean {
 }
 
 /**
- * `DataSource.runMigrations()` on the given connection, with the same
- * transaction mode.
+ * The pending migrations, planned and run on the given connection, in the
+ * data source's transaction mode. The runner takes no lock of its own with a
+ * given connection: the caller holds the migration lock.
  */
 export async function runPendingMigrations(
     dataSource: DataSource,
     queryRunner: QueryRunner,
 ): Promise<Migration[]> {
-    const executor = new MigrationExecutor(dataSource, queryRunner);
-
-    executor.transaction = dataSource.options.migrationsTransactionMode ?? 'all';
-
-    return executor.executePendingMigrations();
+    return runDatabaseMigrations(dataSource, { queryRunner });
 }
 
 /**
- * `DataSource.undoLastMigration()` on the given connection, which reverts in
- * one transaction whatever the data source's mode.
+ * Revert the newest executed migration on the given connection, in one
+ * transaction whatever the data source's mode.
  */
 export async function revertLastMigration(
     dataSource: DataSource,
     queryRunner: QueryRunner,
 ): Promise<void> {
-    const executor = new MigrationExecutor(dataSource, queryRunner);
-
-    executor.transaction = 'all';
-
-    await executor.undoLastMigration();
+    await undoDatabaseMigration(dataSource, { queryRunner });
 }
 
 /**
@@ -115,10 +114,10 @@ export async function assertNoPendingMigrations(dataSource: DataSource) : Promis
         return false;
     }
 
-    // typeorm: true means pending migrations exist.
-    const pending = await dataSource.showMigrations();
+    // read-only: planning writes nothing, not even the migrations table.
+    const plan = await planDatabaseMigrations(dataSource);
 
-    if (pending) {
+    if (!isMigrationPlanEmpty(plan)) {
         throw new AuthupError('The database has pending migrations, and this process applies no schema changes. Run the migration CLI command (authup migration run) and start again.');
     }
 
