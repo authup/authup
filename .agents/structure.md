@@ -29,7 +29,7 @@ It follows hexagonal architecture principles, separating core business logic, ad
 | Name | Type | Description |
 |------|------|-------------|
 | [access](../packages/access) | Library | Permission and policy evaluation. Record helpers (`evaluateRecord`, `evaluateRecordOneOf`, `reachesRecord*`, `evaluateRecordUpdate`) take a required `realm` (`undefined` throws, `false` = no realm, #3871) plus optional `realmId` / `clientId` naming the definition's owner (absent = global, #3769); `hasUnboundedReach` reports an `any` grant with no narrowing policy. `createAuthorizationEvaluator` builds an evaluator from the `GET /authorization` catalog plus introspected grants, as `buildAuthorizationSnapshot` (storable) then `createAuthorizationSnapshotEvaluator` (#3817); `isPermissionPolicyBinding` guards a binding; `createAuthorizationCheckEvaluator` from `POST /authorization/check` verdicts. `projectAuthorizationPolicy` is the one wire projection of a policy tree, over an open validator registry (#3635). See topics/authorization.md and topics/realms.md -> *Realm reach*. |
-| [client-web-admin-kit](../packages/client-web-admin-kit) | Library | Embeddable admin data views over `client-web-kit`: the filter rail components (`AFilter*`) and the route-backed filter, sort and folder-scope composables. `writeRouteQuery` is the ONE writer of a page's query per router: a second writer spreading `route.query` drops keys (#3939). Styles in `client-web-admin-kit-theme`. See #3942. |
+| [client-web-admin-kit](../packages/client-web-admin-kit) | Library | Embeddable admin data views over `@vuecs/filters`: `A<Entity>DataView` on `AEntityDataView`. Filters, sort and folder share ONE store (`provideDataViewStore`: the console's route query, else memory): a second route writer spreading `route.query` drops keys (#3939). See #3942. |
 | [client-web-admin-kit-theme](../packages/client-web-admin-kit-theme) | Library | Add-on stylesheet for the admin kit (`@source` hops, raw CSS). Imported AFTER the main theme and never `@import`s tailwind or the kit theme, which would duplicate every layer. |
 | [client-web-kit](../packages/client-web-kit) | Library | Vue components, composables and the pinia auth store for any web client. Entity components include the folder tree (`APaths`, `AFormPathPicker`, `APathTree`, ...). Hosted-page forms live under `src/components/workflows/` (one folder per flow); `apps/client-auth-console` pages are thin wrappers. Store contract below. |
 | [client-web-kit-theme](../packages/client-web-kit-theme) | Library | Kit-level vuecs theme over `@vuecs/theme-tailwind`, and the owner of ALL kit component CSS (the kit ships zero `<style>` blocks). Rules below. |
@@ -167,7 +167,7 @@ Layer 4:
 Application libraries:
   client-web-kit    → access, kit, core-kit, core-http-kit, core-realtime-kit, errors, i18n, specs
   client-web-nuxt   → access, kit, core-http-kit, client-web-kit
-  client-web-admin-kit → client-web-kit, core-kit, i18n, kit
+  client-web-admin-kit → access, client-web-kit, core-http-kit, core-kit, i18n, kit, specs
 
 Apps:
   client-account-console → client-web-kit, kit, core-kit, core-http-kit, i18n, specs (build-time
