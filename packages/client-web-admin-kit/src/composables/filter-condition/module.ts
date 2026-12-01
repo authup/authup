@@ -123,16 +123,23 @@ export function compactConditions(conditions: (ICondition | undefined)[]) : ICon
 /**
  * A page's own filters (realm, folder scope) AND the rail's conditions. The
  * page's part stays an object while the rail adds nothing, so an unfiltered
- * page sends exactly the query it sent before the rail existed.
+ * page sends exactly the query it sent before the rail existed. An empty
+ * part is left out rather than sent as an empty `and()`, which the server
+ * refuses: nothing at all is `undefined`, one condition alone is itself.
  */
 export function composeFilters(
-    base: FiltersBuildInput<ObjectLiteral>,
+    base: FiltersBuildInput<ObjectLiteral> | undefined,
     conditions: (ICondition | undefined)[],
-) : FiltersBuildInput<ObjectLiteral> | ICondition {
+) : FiltersBuildInput<ObjectLiteral> | ICondition | undefined {
     const list = compactConditions(conditions);
+    const hasBase = !!base && Object.values(base).some((value) => typeof value !== 'undefined');
 
     if (list.length === 0) {
-        return base;
+        return hasBase ? base : undefined;
+    }
+
+    if (!hasBase) {
+        return list.length === 1 ? list[0] : and(...list);
     }
 
     return and(defineFilters(base), ...list);
