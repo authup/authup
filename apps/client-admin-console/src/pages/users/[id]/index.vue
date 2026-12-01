@@ -1,8 +1,8 @@
 <script lang="ts">
 
-import { TranslatorTranslationCommonKey, TranslatorTranslationFieldKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { useTranslations } from '@authup/client-web-kit';
-import { AUserForm, AUserPasswordForm } from '@authup/client-web-components';
+import { AFormSection, AUserForm, AUserPasswordForm } from '@authup/client-web-components';
 import type { User } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
@@ -11,6 +11,7 @@ import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
     components: {
+        AFormSection,
         AUserForm,
         AUserPasswordForm,
         RecordSummaries,
@@ -23,15 +24,9 @@ export default defineComponent({
     },
     emits: ['updated', 'failed'],
     async setup(props, { emit }) {
-        const translationsDefault = useTranslations([
-            {
-                namespace: TranslatorTranslationNamespace.COMMON,
-                key: TranslatorTranslationCommonKey.GENERAL,
-            },
-            {
-                namespace: TranslatorTranslationNamespace.FIELD,
-                key: TranslatorTranslationFieldKey.PASSWORD,
-            },
+        const translationsApp = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_PASSWORD },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_PASSWORD_HINT },
         ]);
 
         const handleUpdated = (e: User) => {
@@ -45,39 +40,34 @@ export default defineComponent({
         return {
             handleUpdated,
             handleFailed,
-            translationsDefault,
+            translationsApp,
             section: LayoutSection.USERS,
         };
     },
 });
 </script>
 <template>
-    <div class="grid gap-6 lg:grid-cols-3">
-        <div class="lg:col-span-2">
-            <h6 class="title">
-                {{ translationsDefault.general }}
-            </h6>
-
-            <AUserForm
-                :entity="entity"
-                :realm-id="entity.realmId"
-                @updated="handleUpdated"
-                @failed="handleFailed"
-            />
-
-            <h6 class="title mt-4">
-                {{ translationsDefault.password }}
-            </h6>
-
-            <AUserPasswordForm
-                :id="entity.id"
-                @updated="handleUpdated"
-                @failed="handleFailed"
-            />
-        </div>
+    <div class="flex flex-col gap-6">
         <RecordSummaries
             :section="section"
             :entity-id="entity.id"
         />
+        <AUserForm
+            :entity="entity"
+            :realm-id="entity.realmId"
+            @updated="handleUpdated"
+            @failed="handleFailed"
+        />
+        <AFormSection
+            :title="translationsApp.formSectionPassword"
+            :description="translationsApp.formSectionPasswordHint"
+        >
+            <AUserPasswordForm
+                :id="entity.id"
+                class="a-form-section-full"
+                @updated="handleUpdated"
+                @failed="handleFailed"
+            />
+        </AFormSection>
     </div>
 </template>

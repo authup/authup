@@ -6,7 +6,7 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { useTranslations } from '@authup/client-web-kit';
-import { ARealmForm } from '@authup/client-web-components';
+import { AFormSection, ARealmForm } from '@authup/client-web-components';
 import type { RealmEndpoints } from '@authup/core-http-kit';
 import type { Realm } from '@authup/core-kit';
 import { VCButton } from '@vuecs/button';
@@ -16,6 +16,7 @@ import { defineComponent, ref, watch } from 'vue';
 
 export default defineComponent({
     components: {
+        AFormSection,
         ARealmForm,
         VCButton,
         VCIcon,
@@ -32,6 +33,10 @@ export default defineComponent({
     },
     emits: ['updated', 'failed'],
     setup(props, { emit }) {
+        const translationsApp = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_REALM_ENDPOINTS_HINT },
+        ]);
+
         const translationsDefault = useTranslations(
             [
                 {
@@ -93,6 +98,7 @@ export default defineComponent({
         };
 
         return {
+            translationsApp,
             copied,
             copy,
             handleUpdated,
@@ -104,77 +110,78 @@ export default defineComponent({
 </script>
 <template>
     <div>
-        <h6 class="title">
-            {{ translationsDefault.general }}
-        </h6>
         <ARealmForm
             :entity="entity"
             @updated="handleUpdated"
             @failed="handleFailed"
         />
-        <h6 class="title mt-4">
-            {{ translationsDefault.endpoints }}
-        </h6>
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border py-1 text-sm">
-            <span class="text-fg-muted">{{ translationsDefault.issuer }}</span>
-            <div class="flex items-center gap-2">
-                <span class="text-right break-all font-mono">{{ endpoints.issuer }}</span>
-                <VCButton
-                    size="xs"
-                    color="neutral"
-                    variant="outline"
-                    :label="copied === 'issuer' ? translationsDefault.copied : translationsDefault.copy"
-                    @click="copy('issuer')"
-                >
-                    <template #leading>
-                        <VCIcon :name="copied === 'issuer' ? 'fa6-solid:check' : 'fa6-solid:copy'" />
-                    </template>
-                </VCButton>
+        <AFormSection
+            :title="translationsDefault.endpoints"
+            :description="translationsApp.formSectionRealmEndpointsHint"
+        >
+            <div class="a-form-section-full">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border py-1 text-sm">
+                    <span class="text-fg-muted">{{ translationsDefault.issuer }}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-right break-all font-mono">{{ endpoints.issuer }}</span>
+                        <VCButton
+                            size="xs"
+                            color="neutral"
+                            variant="outline"
+                            :label="copied === 'issuer' ? translationsDefault.copied : translationsDefault.copy"
+                            @click="copy('issuer')"
+                        >
+                            <template #leading>
+                                <VCIcon :name="copied === 'issuer' ? 'fa6-solid:check' : 'fa6-solid:copy'" />
+                            </template>
+                        </VCButton>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border py-1 text-sm">
+                    <span class="text-fg-muted">{{ translationsDefault.openidConfigurationUrl }}</span>
+                    <div class="flex items-center gap-2">
+                        <a
+                            :href="endpoints.openidConfiguration"
+                            target="_blank"
+                            rel="noopener"
+                            class="text-right break-all font-mono"
+                        >{{ endpoints.openidConfiguration }}</a>
+                        <VCButton
+                            size="xs"
+                            color="neutral"
+                            variant="outline"
+                            :label="copied === 'openidConfiguration' ? translationsDefault.copied : translationsDefault.copy"
+                            @click="copy('openidConfiguration')"
+                        >
+                            <template #leading>
+                                <VCIcon :name="copied === 'openidConfiguration' ? 'fa6-solid:check' : 'fa6-solid:copy'" />
+                            </template>
+                        </VCButton>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 py-1 text-sm">
+                    <span class="text-fg-muted">{{ translationsDefault.jwksUrl }}</span>
+                    <div class="flex items-center gap-2">
+                        <a
+                            :href="endpoints.jwks"
+                            target="_blank"
+                            rel="noopener"
+                            class="text-right break-all font-mono"
+                        >{{ endpoints.jwks }}</a>
+                        <VCButton
+                            size="xs"
+                            color="neutral"
+                            variant="outline"
+                            :label="copied === 'jwks' ? translationsDefault.copied : translationsDefault.copy"
+                            @click="copy('jwks')"
+                        >
+                            <template #leading>
+                                <VCIcon :name="copied === 'jwks' ? 'fa6-solid:check' : 'fa6-solid:copy'" />
+                            </template>
+                        </VCButton>
+                    </div>
+                </div>
             </div>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border py-1 text-sm">
-            <span class="text-fg-muted">{{ translationsDefault.openidConfigurationUrl }}</span>
-            <div class="flex items-center gap-2">
-                <a
-                    :href="endpoints.openidConfiguration"
-                    target="_blank"
-                    rel="noopener"
-                    class="text-right break-all font-mono"
-                >{{ endpoints.openidConfiguration }}</a>
-                <VCButton
-                    size="xs"
-                    color="neutral"
-                    variant="outline"
-                    :label="copied === 'openidConfiguration' ? translationsDefault.copied : translationsDefault.copy"
-                    @click="copy('openidConfiguration')"
-                >
-                    <template #leading>
-                        <VCIcon :name="copied === 'openidConfiguration' ? 'fa6-solid:check' : 'fa6-solid:copy'" />
-                    </template>
-                </VCButton>
-            </div>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 py-1 text-sm">
-            <span class="text-fg-muted">{{ translationsDefault.jwksUrl }}</span>
-            <div class="flex items-center gap-2">
-                <a
-                    :href="endpoints.jwks"
-                    target="_blank"
-                    rel="noopener"
-                    class="text-right break-all font-mono"
-                >{{ endpoints.jwks }}</a>
-                <VCButton
-                    size="xs"
-                    color="neutral"
-                    variant="outline"
-                    :label="copied === 'jwks' ? translationsDefault.copied : translationsDefault.copy"
-                    @click="copy('jwks')"
-                >
-                    <template #leading>
-                        <VCIcon :name="copied === 'jwks' ? 'fa6-solid:check' : 'fa6-solid:copy'" />
-                    </template>
-                </VCButton>
-            </div>
-        </div>
+        </AFormSection>
     </div>
 </template>

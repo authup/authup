@@ -71,6 +71,7 @@
    ------------------------------------------------------------------ */
 @import "./styles/tokens.css";
 @import "./styles/picker.css";
+@import "./styles/form-section.css";
 @import "./styles/account.css";
 @import "./styles/auth.css";
 @import "./styles/realm.css";

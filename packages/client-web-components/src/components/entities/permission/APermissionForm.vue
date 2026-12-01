@@ -10,6 +10,7 @@ import { EntityType, PermissionValidator } from '@authup/core-kit';
 import { DecisionStrategy, ValidatorGroup, generateName } from '@authup/kit';
 import { useValidup } from '@validup/vue';
 import {
+    TranslatorTranslationAppKey,
     TranslatorTranslationClientKey,
     TranslatorTranslationEntityKey,
     TranslatorTranslationFieldKey,
@@ -41,6 +42,7 @@ import {
     VCFormTextarea,
 } from '@vuecs/forms';
 import {
+    AFormSection,
     AFormSubmit,
     ANameInput,
     defineEntityManager,
@@ -52,6 +54,7 @@ import { IFieldValidation } from '@ilingo/validup-vue';
 
 export default defineComponent({
     components: {
+        AFormSection,
         ANameInput,
         AFormRealmPicker,
         AFormSubmit,
@@ -156,6 +159,13 @@ export default defineComponent({
             }
         };
 
+        const translationsSection = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_EVALUATION },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_EVALUATION_HINT },
+        ]);
+
         const translationsDefault = useTranslations(
             [
                 {
@@ -207,6 +217,7 @@ export default defineComponent({
         });
 
         return {
+            translationsSection,
             busy,
             v,
             isEditing,
@@ -234,97 +245,107 @@ export default defineComponent({
             :disabled="busy"
             class="m-0 min-w-0 border-0 p-0"
         >
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.name"
+            <AFormSection
+                :title="translationsSection.formSectionGeneral"
+                :description="translationsSection.formSectionGeneralHint"
             >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.name }}
-                    </template>
-                    <ANameInput
-                        v-model="v.fields.name.$model.value"
-                        :disabled="isBuiltIn"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.displayName"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.displayName }}
-                    </template>
-                    <VCFormInput
-                        :model-value="v.fields.displayName.$model.value ?? ''"
-                        @update:model-value="(next: string) => { v.fields.displayName.$model.value = next; }"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.description"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.description }}
-                    </template>
-                    <VCFormTextarea
-                        :model-value="v.fields.description.$model.value ?? ''"
-                        :rows="4"
-                        @update:model-value="(next: string) => { v.fields.description.$model.value = next; }"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.decisionStrategy"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.decisionStrategy }}
-                    </template>
-                    <VCFormSelect
-                        v-model="v.fields.decisionStrategy.$model.value"
-                        :disabled="busy"
-                        :options="decisionStrategyOptions"
-                        :placeholder="translationsClient.optionNoneUnanimous"
-                    />
-                    <VCAlert
-                        color="info"
-                        variant="soft"
-                        size="sm"
-                        class="mt-1 mb-0"
-                    >
-                        {{ decisionStrategyHint }}
-                    </VCAlert>
-                </VCFormGroup>
-            </IFieldValidation>
-
-            <template v-if="!realmId && !isEditing">
                 <IFieldValidation
                     v-slot="{ value }"
-                    :field="v.fields.realmId"
+                    :field="v.fields.name"
                 >
                     <VCFormGroup :validation="value">
                         <template #label>
-                            {{ translationsDefault.realm }}
+                            {{ translationsDefault.name }}
                         </template>
-                        <AFormRealmPicker
-                            :value="v.fields.realmId.$model.value"
-                            :multiple="false"
-                            @change="(input: string[]) => {
-                                v.fields.realmId.$model.value = input.length > 0 ? input[0] ?? '' : '';
-                            }"
+                        <ANameInput
+                            v-model="v.fields.name.$model.value"
+                            :disabled="isBuiltIn"
                         />
                     </VCFormGroup>
                 </IFieldValidation>
-            </template>
 
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.displayName"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translationsDefault.displayName }}
+                        </template>
+                        <VCFormInput
+                            :model-value="v.fields.displayName.$model.value ?? ''"
+                            @update:model-value="(next: string) => { v.fields.displayName.$model.value = next; }"
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
+
+                <div class="a-form-section-full">
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.description"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsDefault.description }}
+                            </template>
+                            <VCFormTextarea
+                                :model-value="v.fields.description.$model.value ?? ''"
+                                :rows="4"
+                                @update:model-value="(next: string) => { v.fields.description.$model.value = next; }"
+                            />
+                        </VCFormGroup>
+                    </IFieldValidation>
+                </div>
+
+                <template v-if="!realmId && !isEditing">
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.realmId"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsDefault.realm }}
+                            </template>
+                            <AFormRealmPicker
+                                :value="v.fields.realmId.$model.value"
+                                :multiple="false"
+                                @change="(input: string[]) => {
+                                    v.fields.realmId.$model.value = input.length > 0 ? input[0] ?? '' : '';
+                                }"
+                            />
+                        </VCFormGroup>
+                    </IFieldValidation>
+                </template>
+            </AFormSection>
+            <AFormSection
+                :title="translationsSection.formSectionEvaluation"
+                :description="translationsSection.formSectionEvaluationHint"
+            >
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.decisionStrategy"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translationsDefault.decisionStrategy }}
+                        </template>
+                        <VCFormSelect
+                            v-model="v.fields.decisionStrategy.$model.value"
+                            :disabled="busy"
+                            :options="decisionStrategyOptions"
+                            :placeholder="translationsClient.optionNoneUnanimous"
+                        />
+                        <VCAlert
+                            color="info"
+                            variant="soft"
+                            size="sm"
+                            class="mt-1 mb-0"
+                        >
+                            {{ decisionStrategyHint }}
+                        </VCAlert>
+                    </VCFormGroup>
+                </IFieldValidation>
+            </AFormSection>
             <AFormSubmit
                 :is-busy="busy"
                 :is-editing="isEditing"

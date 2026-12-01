@@ -179,8 +179,8 @@ export default defineComponent({
 });
 </script>
 <template>
-    <div class="flex flex-wrap -mx-2">
-        <div class="flex-1 basis-0 px-2">
+    <div class="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+        <div class="contents">
             <IFieldValidation
                 v-slot="{ value }"
                 :field="v.fields.name"
@@ -210,22 +210,24 @@ export default defineComponent({
                     />
                 </VCFormGroup>
             </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.description"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.description }}
-                    </template>
-                    <VCFormTextarea
-                        :model-value="v.fields.description.$model.value ?? ''"
-                        rows="4"
-                        @update:model-value="(next: string) => { v.fields.description.$model.value = next; }"
-                        @change="handleUpdated"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
+            <div class="md:col-span-2">
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.description"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translationsDefault.description }}
+                        </template>
+                        <VCFormTextarea
+                            :model-value="v.fields.description.$model.value ?? ''"
+                            rows="4"
+                            @update:model-value="(next: string) => { v.fields.description.$model.value = next; }"
+                            @change="handleUpdated"
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
+            </div>
             <IFieldValidation
                 v-slot="{ value }"
                 :field="v.fields.invert"
@@ -247,7 +249,7 @@ export default defineComponent({
         </div>
         <div
             v-if="!realmId && !isEditing"
-            class="flex-1 basis-0 px-2"
+            class="contents"
         >
             <IFieldValidation
                 v-slot="{ value }"

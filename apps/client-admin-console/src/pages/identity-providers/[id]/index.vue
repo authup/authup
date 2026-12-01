@@ -34,18 +34,16 @@ export default defineComponent({
 });
 </script>
 <template>
-    <div class="grid gap-6 lg:grid-cols-3">
-        <div class="lg:col-span-2">
-            <AIdentityProviderForm
-                :entity="entity"
-                :realm-id="entity.realmId"
-                @updated="handleUpdated"
-                @failed="handleFailed"
-            />
-        </div>
+    <div class="flex flex-col gap-6">
         <RecordSummaries
             :section="section"
             :entity-id="entity.id"
+        />
+        <AIdentityProviderForm
+            :entity="entity"
+            :realm-id="entity.realmId"
+            @updated="handleUpdated"
+            @failed="handleFailed"
         />
     </div>
 </template>
