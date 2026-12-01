@@ -9,7 +9,7 @@ import { RecordViewSections } from '../../config/layout/record-views.ts';
 import type { LayoutSection } from '../../config/layout/sections.ts';
 import type { RecordViewTab } from '../../config/layout/types.ts';
 
-/** The view switch of one record tab: a link per view the actor may see. */
+/** The view switch of one record tab: a link per view the actor may see, none for a single view. */
 export default defineComponent({
     components: { VCButton },
     props: {
@@ -53,7 +53,7 @@ export default defineComponent({
 </script>
 <template>
     <nav
-        v-if="items.length > 0"
+        v-if="items.length > 1"
         class="flex flex-wrap gap-2 mb-3"
         data-record-views
     >

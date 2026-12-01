@@ -24,8 +24,8 @@ type Mounted = Awaited<ReturnType<typeof mountPage>>;
 const FROM = '2026-01-05';
 const TO = '2026-01-12';
 
-function mountEvents(total = 0) {
-    return mountPage('/events', {
+function mountEvents(total = 0, path = '/events') {
+    return mountPage(path, {
         // echoes the window the way the API does, so the collection keeps it
         'GET /events': (request: { url: string }) => {
             const { searchParams } = new URL(request.url, 'http://fake.test');
@@ -88,6 +88,18 @@ describe('src/pages/events/index/index.vue', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it('should apply the reference type and actor filters together, with no activity filter', async () => {
+        const mounted = await mountEvents(0, '/events?ref=session&actor=user');
+
+        await settle();
+
+        const query = lastQuery(mounted);
+
+        expect(query).toContain("eq(refType,'session')");
+        expect(query).toContain("eq(actorType,'user')");
+        expect(mounted.wrapper.text()).not.toContain('Actions performed');
     });
 
     it('should bound createdAt by the chosen calendar days', async () => {

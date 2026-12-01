@@ -7,4 +7,5 @@
 
 export { AEvents } from './AEvents.ts';
 export { default as AEventDataView } from './AEventDataView.vue';
+export * from './subject.ts';
 export * from './types.ts';

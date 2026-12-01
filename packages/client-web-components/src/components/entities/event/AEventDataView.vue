@@ -17,6 +17,7 @@ import {
 import { AEvents } from './AEvents.ts';
 import {
     TranslatorTranslationAppKey,
+    TranslatorTranslationCommonKey,
     TranslatorTranslationEntityKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
@@ -51,11 +52,13 @@ import {
 import { useClientFilterOptions, useUserFilterOptions } from '../../../composables/filter-options/index.ts';
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
 import { useDateRangeFilter } from '../../data-view/date-range.ts';
-import type { EventDataViewField } from './types.ts';
+import { buildEventSubjectCondition } from './subject.ts';
+import type { EventDataViewField, EventInvolvement, EventSubject } from './types.ts';
 
 const FIELD_KEYS = {
     search: ['q', 'in'],
     date: ['from', 'to'],
+    involvement: ['involvement'],
     scope: ['scope'],
     event: ['event'],
     actor: ['actor'],
@@ -93,6 +96,15 @@ export default defineComponent({
             type: Object as PropType<ICondition>,
             default: undefined,
         },
+        /**
+         * The record whose activity the view lists. Without the `involvement`
+         * field it lists the events referencing the record; with it, also the
+         * events the record performed, narrowed by that field.
+         */
+        subject: {
+            type: Object as PropType<EventSubject>,
+            default: undefined,
+        },
         /** The details link of a row; without it the row has none. */
         recordTo: {
             type: Function as PropType<(row: EventEntity) => string>,
@@ -126,7 +138,9 @@ export default defineComponent({
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
 
-        const fields = new Set<EventDataViewField>(props.fields);
+        // The involvement field narrows a subject's activity: without a
+        // subject (the events collection) there is nothing to narrow.
+        const fields = new Set<EventDataViewField>(props.fields.filter((field) => field !== 'involvement' || !!props.subject));
         const shows = Object.fromEntries(FIELDS.map((field) => [field, fields.has(field)])) as Record<EventDataViewField, boolean>;
         const keys = FIELDS
             .filter((field) => shows[field])
@@ -139,13 +153,35 @@ export default defineComponent({
 
         const searchEntityNames = useEntityNameSearch();
 
+        const involvement = computed<EventInvolvement | undefined>(() => {
+            const value = view.filter.values.value.involvement;
+
+            return shows.involvement && (value === 'changes' || value === 'actions') ? value : undefined;
+        });
+
+        // The subject performed its actions itself, so who performed them is
+        // no filter there; a reference type narrows the actions only, since
+        // every change references the subject.
+        const actorApplies = computed(() => shows.actor && involvement.value !== 'actions');
+        const refApplies = computed(() => shows.ref && (!shows.involvement || involvement.value === 'actions'));
+
         // The performer narrows by id, so it only applies once the actor type
         // names the kind of identity it is.
         const performerType = computed<'user' | 'client' | undefined>(() => {
             const { actor } = view.filter.values.value;
 
-            return shows.performer && (actor === 'user' || actor === 'client') ? actor : undefined;
+            return shows.performer && actorApplies.value && (actor === 'user' || actor === 'client') ? actor : undefined;
         });
+
+        const setInvolvement = (value: string | undefined) => {
+            view.filter.set(value === 'actions' ?
+                {
+                    involvement: value,
+                    actor: undefined,
+                    performer: undefined,
+                } :
+                { involvement: value, ref: undefined });
+        };
 
 
         const query = computed(() => {
@@ -153,6 +189,9 @@ export default defineComponent({
 
             const conditions = compactConditions([
                 props.filter,
+                props.subject ?
+                    buildEventSubjectCondition(props.subject, shows.involvement ? involvement.value : 'changes') :
+                    undefined,
                 props.realmScoped ?
                     inArray('realmId', [realmManagementId.value ?? null, null]) :
                     undefined,
@@ -168,9 +207,9 @@ export default defineComponent({
                 ...(shows.date ? buildFilterDateConditions('createdAt', values.from, values.to) : []),
                 shows.scope ? buildFilterValueCondition('scope', values.scope) : undefined,
                 shows.event ? buildFilterValueCondition('name', values.event) : undefined,
-                shows.actor ? buildFilterValueCondition('actorType', values.actor) : undefined,
+                actorApplies.value ? buildFilterValueCondition('actorType', values.actor) : undefined,
                 performerType.value ? buildFilterValueCondition('actorId', values.performer) : undefined,
-                shows.ref ? buildFilterValueCondition('refType', values.ref) : undefined,
+                refApplies.value ? buildFilterValueCondition('refType', values.ref) : undefined,
                 shows.client ? buildFilterValueCondition('clientId', values.client) : undefined,
             ]);
 
@@ -210,6 +249,9 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.SCOPE },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ACTIVITY_CHANGES },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.ACTIVITY },
             {
                 namespace: TranslatorTranslationNamespace.ENTITY,
                 key: TranslatorTranslationEntityKey.EVENT,
@@ -248,6 +290,11 @@ export default defineComponent({
         const eventOptions = computed<FormOption[]>(() => Object.values(EventName)
             .map((value) => ({ value, label: eventLabel({ name: value }) }))
             .sort((a, b) => a.label.localeCompare(b.label)));
+
+        const involvementOptions = computed<FormOption[]>(() => [
+            { value: 'changes', label: translations.activityChanges },
+            { value: 'actions', label: translations.activityActions },
+        ]);
 
         const actorOptions = computed<FormOption[]>(() => [
             { value: 'user', label: translations.user },
@@ -305,7 +352,11 @@ export default defineComponent({
         return {
             AEvents,
             VCLink,
+            actorApplies,
             actorOptions,
+            involvementOptions,
+            refApplies,
+            setInvolvement,
             clientOptions,
             columns,
             date,
@@ -331,7 +382,7 @@ export default defineComponent({
 <template>
     <AEntityDataView
         :view="view"
-        :realtime="!filter"
+        :realtime="!filter && !subject"
         :component="AEvents"
         :query="query"
         :columns="columns"
@@ -426,6 +477,17 @@ export default defineComponent({
                 />
             </VCFilterField>
             <VCFilterField
+                v-if="shows.involvement"
+                :label="translations.activity"
+            >
+                <VCFilterChoice
+                    :model-value="values.involvement"
+                    :options="involvementOptions"
+                    :label="translations.activity"
+                    @update:model-value="setInvolvement"
+                />
+            </VCFilterField>
+            <VCFilterField
                 v-if="shows.scope"
                 :label="translations.scope"
             >
@@ -448,7 +510,7 @@ export default defineComponent({
                 />
             </VCFilterField>
             <VCFilterField
-                v-if="shows.actor"
+                v-if="actorApplies"
                 :label="translations.actor"
             >
                 <VCFilterChoice
@@ -470,7 +532,7 @@ export default defineComponent({
                 />
             </VCFilterField>
             <VCFilterField
-                v-if="shows.ref"
+                v-if="refApplies"
                 :label="translations.ref"
             >
                 <VCFilterSelect
