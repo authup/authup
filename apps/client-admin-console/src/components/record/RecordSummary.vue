@@ -1,5 +1,4 @@
 <script lang="ts">
-import { TranslatorTranslationActionKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { injectHTTPClient, useEntityNameTranslator, useTranslation } from '@authup/client-web-kit';
 import type { PropType } from 'vue';
 import {
@@ -32,13 +31,9 @@ export default defineComponent({
         const client = injectHTTPClient();
         const translateEntityName = useEntityNameTranslator();
         const title = useTranslation(props.view.summaryLabel ?? props.view.label);
-        const viewAll = useTranslation({
-            namespace: TranslatorTranslationNamespace.ACTION,
-            key: TranslatorTranslationActionKey.VIEW_ALL,
-        });
 
         const summary = ref<RecordViewSummary>({ total: 0, items: [] });
-        // The total is shown once read: a "(0)" before the load would be a claim.
+        // The total is shown once read: a 0 before the load would be a claim.
         const loaded = ref(false);
 
         // Best-effort: a failed read leaves the panel empty and says nothing.
@@ -57,7 +52,6 @@ export default defineComponent({
 
         return {
             title,
-            viewAll,
             summary,
             loaded,
             url,
@@ -74,7 +68,6 @@ export default defineComponent({
             :to="url"
             data-summary-all
             :label="title"
-            :aria-label="`${title}: ${viewAll}`"
             :total="loaded ? summary.total : undefined"
             :subtitle="summary.latest ? summary.latest.label : (summary.items.map((item) => item.label).join(', ') || undefined)"
             :timestamp="summary.latest?.at"

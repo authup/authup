@@ -14,6 +14,7 @@ import {
 } from '@authup/i18n';
 import {
     injectHTTPClient,
+    injectStore,
     usePermissionCheckState,
     useTranslation,
     useTranslations,
@@ -24,6 +25,7 @@ import {
     gt,
     gte,
 } from '@rapiq/core';
+import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
 import {
     computed,
@@ -42,11 +44,37 @@ type Count = {
 type CountDefinition = {
     key: string,
     permission: PermissionName,
+    /** The list the count opens, with the filters it counted under. */
     to: string,
     load: (client: IClient, realmId: string) => Promise<Count>,
 };
 
-const WEEK = 7 * 24 * 60 * 60 * 1000;
+/**
+ * Local midnight seven days ago, as the events page's date filter reads its
+ * `from` input: the count and the list it links to share the boundary.
+ */
+function weekStart() : { input: string, iso: string } {
+    const date = new Date();
+
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - 7);
+
+    const pad = (value: number) => String(value).padStart(2, '0');
+
+    return {
+        input: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+        iso: date.toISOString(),
+    };
+}
+
+/** A breakdown is optional: a failed one drops the subtitle, never the total. */
+async function optional(load: () => Promise<number>) : Promise<number | undefined> {
+    try {
+        return await load();
+    } catch {
+        return undefined;
+    }
+}
 
 /** A collection's total under a filter: one row is enough, `meta.total` holds the count. */
 async function totalOf(
@@ -66,7 +94,7 @@ const DEFINITIONS : CountDefinition[] = [
         load: async (client, realmId) => {
             const [total, inactive] = await Promise.all([
                 totalOf((q) => client.user.getMany(q), { realmId }),
-                totalOf((q) => client.user.getMany(q), { realmId, active: false }),
+                optional(() => totalOf((q) => client.user.getMany(q), { realmId, active: false })),
             ]);
 
             return { total, detail: inactive };
@@ -116,12 +144,12 @@ const DEFINITIONS : CountDefinition[] = [
     {
         key: 'sign-ins',
         permission: PermissionName.EVENT_READ,
-        to: '/events',
+        to: `/events?event=${EventName.LOGIN}&from=${weekStart().input}`,
         load: async (client, realmId) => {
-            const since = gte('createdAt', new Date(Date.now() - WEEK).toISOString());
+            const since = gte('createdAt', weekStart().iso);
             const [total, failed] = await Promise.all([
                 totalOf((q) => client.event.getMany(q), and(eq('realmId', realmId), eq('name', EventName.LOGIN), since)),
-                totalOf((q) => client.event.getMany(q), and(eq('realmId', realmId), eq('name', EventName.LOGIN_FAILED), since)),
+                optional(() => totalOf((q) => client.event.getMany(q), and(eq('realmId', realmId), eq('name', EventName.LOGIN_FAILED), since))),
             ]);
 
             return { total, detail: failed };
@@ -147,15 +175,22 @@ export default defineComponent({
         const checks = Object.fromEntries(DEFINITIONS
             .map((definition) => [definition.key, usePermissionCheckState({ name: definition.permission })]));
 
+        const store = injectStore();
+        const { realmManagementId } = storeToRefs(store);
+
         const counts = reactive<Record<string, Count | undefined>>({});
+        // at most one request per count while it is unset
+        const loading = new Set<string>();
 
         const visible = computed(() => DEFINITIONS.filter((definition) => checks[definition.key]!.allowed.value));
 
         watch([visible, () => props.realmId], ([definitions]) => {
             for (const definition of definitions) {
-                if (counts[definition.key]) {
+                if (counts[definition.key] || loading.has(definition.key)) {
                     continue;
                 }
+
+                loading.add(definition.key);
 
                 definition.load(client, props.realmId)
                     .then((count) => {
@@ -163,6 +198,9 @@ export default defineComponent({
                     })
                     .catch(() => {
                         // a count is decoration: a failed one stays a dash
+                    })
+                    .finally(() => {
+                        loading.delete(definition.key);
                     });
             }
         }, { immediate: true });
@@ -239,7 +277,8 @@ export default defineComponent({
 
             return {
                 key: definition.key,
-                to: definition.to,
+                // the lists show the managed realm: link only when it is the counted one
+                to: props.realmId === realmManagementId.value ? definition.to : undefined,
                 label: labels.value[definition.key] ?? definition.key,
                 total: count?.total,
                 subtitle,

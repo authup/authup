@@ -119,6 +119,8 @@ describe('overview summary panels on /users/:id', () => {
         const link = mounted.wrapper.find('[data-record-summary="roles"] a[data-summary-all]');
 
         expect(link.attributes('href')).toEqual(`/users/${USER_ID}/access/roles`);
+        // the accessible name is the visible content, count included
+        expect(link.attributes('aria-label')).toBeUndefined();
 
         mounted.wrapper.unmount();
     });

@@ -25,9 +25,10 @@ export default defineComponent({
             type: String,
             default: undefined,
         },
+        /** Without it the card is not a link. */
         to: {
             type: String,
-            required: true,
+            default: undefined,
         },
         /** When the subtitle happened, shown after it as a relative time. */
         timestamp: {
@@ -42,7 +43,8 @@ export default defineComponent({
 });
 </script>
 <template>
-    <VCLink
+    <component
+        :is="to ? 'VCLink' : 'div'"
         :to="to"
         :aria-label="ariaLabel"
         class="flex h-full flex-col gap-1 rounded-lg border border-border bg-bg-elevated px-4 py-3 text-fg
@@ -66,5 +68,5 @@ export default defineComponent({
                 />
             </template>
         </span>
-    </VCLink>
+    </component>
 </template>

@@ -7,8 +7,10 @@
 
 import { PermissionEvaluator } from '@authup/access';
 import type { PermissionEvaluationContext } from '@authup/access';
+import { injectStore } from '@authup/client-web-kit';
 import { PermissionName } from '@authup/core-kit';
 import type { FakeRequest } from '@authup/core-http-kit/testing';
+import { flushPromises } from '@vue/test-utils';
 import {
     afterEach,
     describe,
@@ -53,7 +55,7 @@ function totals(map: Record<string, number>) {
     };
 }
 
-async function mountRealm() {
+async function mountRealm(users: (request: FakeRequest) => unknown = totals({ active: 3, realmId: 24 })) {
     const mounted = await mountPage(`/realms/${REALM_ID}`, {
         [`GET /realms/${REALM_ID}`]: () => ({
             data: { id: REALM_ID, name: 'master' },
@@ -65,7 +67,7 @@ async function mountRealm() {
                 },
             },
         }),
-        'GET /users': totals({ active: 3, realmId: 24 }),
+        'GET /users': users,
         'GET /clients': totals({ realmId: 5 }),
         'GET /sessions': totals({ expiresAt: 17 }),
         'GET /events': totals({ loginFailed: 4, login: 143 }),
@@ -122,6 +124,66 @@ describe('realm overview counts', () => {
         await vi.waitFor(() => expect(card(wrapper, 'users').exists()).toBe(true), { timeout: 10_000 });
         expect(card(wrapper, 'clients').exists()).toBe(false);
         expect(card(wrapper, 'sign-ins').exists()).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it('should link a count to its list only for the managed realm, with the counted filters', async () => {
+        allow('all');
+
+        const { wrapper } = await mountRealm();
+
+        await vi.waitFor(() => expect(card(wrapper, 'users').find('[data-count-total]').text()).toEqual('24'), { timeout: 10_000 });
+        expect(card(wrapper, 'users').find('a').exists()).toBe(false);
+
+        injectStore(undefined, wrapper.vm.$.appContext.app).setRealmManagement({ id: REALM_ID, name: 'master' });
+        await flushPromises();
+
+        await vi.waitFor(() => expect(card(wrapper, 'users').find('a').exists()).toBe(true), { timeout: 10_000 });
+        expect(card(wrapper, 'users').find('a').attributes('href')).toEqual('/users');
+
+        const signIns = card(wrapper, 'sign-ins').find('a').attributes('href') ?? '';
+
+        expect(signIns.startsWith('/events?')).toBe(true);
+        expect(signIns).toContain('event=login');
+        expect(signIns).toContain('from=');
+
+        wrapper.unmount();
+    });
+
+    it('should keep a total when only its breakdown fails', async () => {
+        allow('all');
+
+        const { wrapper } = await mountRealm((request: FakeRequest) => {
+            if (filterOf(request).includes('active')) {
+                throw new Error('breakdown failed');
+            }
+
+            return {
+                data: [],
+                meta: {
+                    total: 24, 
+                    limit: 1, 
+                    offset: 0, 
+                }, 
+            };
+        });
+
+        await vi.waitFor(() => expect(card(wrapper, 'users').find('[data-count-total]').text()).toEqual('24'), { timeout: 10_000 });
+        expect(card(wrapper, 'users').find('[data-count-subtitle]').exists()).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it('should request each count once while the permission checks settle', async () => {
+        allow('all');
+
+        const { wrapper, httpClient } = await mountRealm();
+
+        await vi.waitFor(() => expect(card(wrapper, 'users').find('[data-count-total]').text()).toEqual('24'), { timeout: 10_000 });
+        await flushPromises();
+
+        expect(httpClient.requests.filter((request) => request.url.startsWith('users')).length).toEqual(2);
 
         wrapper.unmount();
     });
