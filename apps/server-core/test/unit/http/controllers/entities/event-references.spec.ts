@@ -156,16 +156,16 @@ describe('event (references)', () => {
 
         expect(assignment).toBeDefined();
         expect(assignment!.references).toEqual(expect.arrayContaining([
-            {
+            expect.objectContaining({
                 eventId: assignment!.id,
                 refType: EntityType.USER,
                 refId: userId,
-            },
-            {
+            }),
+            expect.objectContaining({
                 eventId: assignment!.id,
                 refType: EntityType.ROLE,
                 refId: roleId,
-            },
+            }),
         ]));
     });
 

@@ -18,10 +18,12 @@ export class EventReferences1796052599507 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
             CREATE TABLE "auth_event_references" (
+                "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "event_id" uuid NOT NULL,
                 "ref_type" character varying(64) NOT NULL,
                 "ref_id" character varying(64) NOT NULL,
-                CONSTRAINT "PK_3be51fd37d8d261a110c94ad03c" PRIMARY KEY ("event_id", "ref_type", "ref_id")
+                CONSTRAINT "UQ_3be51fd37d8d261a110c94ad03c" UNIQUE ("event_id", "ref_type", "ref_id"),
+                CONSTRAINT "PK_63a0008527a4964f7552dd88b9d" PRIMARY KEY ("id")
             )
         `);
         await queryRunner.query(`

@@ -6,31 +6,37 @@
  */
 
 import {
+    Column,
     Entity,
     Index,
     JoinColumn,
     ManyToOne,
-    PrimaryColumn,
+    PrimaryGeneratedColumn,
+    Unique,
 } from 'typeorm';
 import type { Event, EventReference } from '@authup/core-kit';
 import { EventEntity } from '../event/index.ts';
 
 // One row per entity an audit event touches. The event owns its references:
 // the retention sweep of auth_events cascades here. No subscriber.
+@Unique(['eventId', 'refType', 'refId'])
 @Index(['refId', 'refType'])
 @Entity({ name: 'auth_event_references' })
 export class EventReferenceEntity implements EventReference {
-    @PrimaryColumn({ name: 'event_id', type: 'uuid' })
+    @PrimaryGeneratedColumn('uuid')
+    id: string;
+
+    @Column({ name: 'event_id', type: 'uuid' })
     eventId: string;
 
-    @PrimaryColumn({
+    @Column({
         name: 'ref_type',
         type: 'varchar',
         length: 64,
     })
     refType: string;
 
-    @PrimaryColumn({
+    @Column({
         name: 'ref_id',
         type: 'varchar',
         length: 64,

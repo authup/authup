@@ -18,11 +18,13 @@ export class EventReferences1796052599507 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
             CREATE TABLE \`auth_event_references\` (
+                \`id\` varchar(36) NOT NULL,
                 \`event_id\` varchar(255) NOT NULL,
                 \`ref_type\` varchar(64) NOT NULL,
                 \`ref_id\` varchar(64) NOT NULL,
                 INDEX \`IDX_3f74659a146527708556f50744\` (\`ref_id\`, \`ref_type\`),
-                PRIMARY KEY (\`event_id\`, \`ref_type\`, \`ref_id\`)
+                UNIQUE INDEX \`IDX_3be51fd37d8d261a110c94ad03\` (\`event_id\`, \`ref_type\`, \`ref_id\`),
+                PRIMARY KEY (\`id\`)
             ) ENGINE = InnoDB
         `);
         await queryRunner.query(`
@@ -34,6 +36,9 @@ export class EventReferences1796052599507 implements MigrationInterface {
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
             ALTER TABLE \`auth_event_references\` DROP FOREIGN KEY \`FK_212f7deafc36ffcf2e4deffdf0e\`
+        `);
+        await queryRunner.query(`
+            DROP INDEX \`IDX_3be51fd37d8d261a110c94ad03\` ON \`auth_event_references\`
         `);
         await queryRunner.query(`
             DROP INDEX \`IDX_3f74659a146527708556f50744\` ON \`auth_event_references\`

@@ -63,7 +63,7 @@ export type EventSaveOptions = {
 };
 
 export type EventCreateInput = Omit<Partial<Event>, 'references'> & {
-    references?: Omit<EventReference, 'eventId'>[],
+    references?: Omit<EventReference, 'id' | 'eventId'>[],
 };
 
 export interface IEventRepository {

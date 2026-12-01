@@ -6,6 +6,7 @@
  */
 
 export type EventReference = {
+    id: string,
     eventId: string,
     refType: string,
     refId: string,
