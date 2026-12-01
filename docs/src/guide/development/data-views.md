@@ -20,12 +20,15 @@ npm install @authup/client-web-admin-kit @authup/client-web-admin-kit-theme @vue
 ```
 
 Add the translated labels of the filter components to the `defaults` you pass
-to `@vuecs/core`, inside the app's scope:
+to `@vuecs/core`, inside the app's scope, and install the table (rendered
+through its global registration) and the overlays (the delete prompt):
 
 ```typescript
 import { buildFilterDefaults } from '@authup/client-web-admin-kit';
 import { runInAppScope } from '@authup/client-web-kit';
 import vuecs from '@vuecs/core';
+import installOverlays from '@vuecs/overlays';
+import installTable from '@vuecs/table';
 
 app.use(vuecs, {
     // ...
@@ -33,7 +36,13 @@ app.use(vuecs, {
         ...runInAppScope(app, () => buildFilterDefaults()),
     },
 });
+app.use(installOverlays);
+app.use(installTable);
 ```
+
+Mount `<VCAlertDialogProvider />` (from `@vuecs/overlays`) once in your
+layout, or pass `read-only` to every view: the delete action asks for
+confirmation through it.
 
 Import the stylesheet after your main theme:
 
@@ -79,13 +88,13 @@ the removed entity.
 <script lang="ts">
 import { AEventDataView } from '@authup/client-web-admin-kit';
 import { eq } from '@rapiq/core';
-import { defineComponent } from 'vue';
+import { computed, defineComponent } from 'vue';
 
 export default defineComponent({
     components: { AEventDataView },
     props: { robotId: { type: String, required: true } },
     setup(props) {
-        return { filter: eq('actorId', props.robotId) };
+        return { filter: computed(() => eq('actorId', props.robotId)) };
     },
 });
 </script>
