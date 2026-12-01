@@ -12,7 +12,7 @@ import {
     useTranslator,
 } from '@authup/client-web-kit';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
-import { AKeys } from '../../entities/key/AKeys.ts';
+import { AKeys } from './AKeys.ts';
 import {
     TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
@@ -40,12 +40,13 @@ import {
     buildFilterValueCondition,
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
 
 const FILTER_KEYS = ['q', 'status', 'use', 'type'] as const;
 
 const SORT_KEYS = ['name', 'use', 'status', 'priority', 'createdAt'];
 
+/** The AKeys list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,

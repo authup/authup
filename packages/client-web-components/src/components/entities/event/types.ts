@@ -6,4 +6,4 @@
  */
 
 /** A filter field of the event data view's panel. */
-export type EventDataViewField = 'search' | 'date' | 'scope' | 'event' | 'actor' | 'ref' | 'client';
+export type EventDataViewField = 'search' | 'date' | 'scope' | 'event' | 'actor' | 'performer' | 'ref' | 'client';

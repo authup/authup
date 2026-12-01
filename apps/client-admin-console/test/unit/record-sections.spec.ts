@@ -138,7 +138,7 @@ describe('record shell on every section', () => {
 
             const { wrapper } = await mountSection(section, `/${tab}`);
 
-            await vi.waitFor(() => expect(wrapper.findAll('[data-record-views] button').map((el) => el.text())).toEqual(labels), { timeout: 10_000 });
+            await vi.waitFor(() => expect(wrapper.findAll('[data-record-views] a').map((el) => el.text())).toEqual(labels), { timeout: 10_000 });
 
             wrapper.unmount();
         });
@@ -204,7 +204,7 @@ describe('record shell on every section', () => {
         allow();
 
         const requests : string[] = [];
-        const { wrapper } = await mountPage(`/clients/${ID}/security?view=sessions`, {
+        const { wrapper } = await mountPage(`/clients/${ID}/security/sessions`, {
             [`GET /clients/${ID}`]: () => ({
                 data: { id: ID, name: 'hub' },
                 meta: {},
@@ -258,8 +258,7 @@ describe('record shell on every section', () => {
 
         const { wrapper, router } = await mountSection(section, `/${old}`);
 
-        expect(router.currentRoute.value.path).toEqual(`/${section}/${ID}/${tab}`);
-        expect(router.currentRoute.value.query.view).toEqual(view);
+        expect(router.currentRoute.value.path).toEqual(`/${section}/${ID}/${tab}/${view}`);
         wrapper.unmount();
     });
 

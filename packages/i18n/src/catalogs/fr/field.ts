@@ -84,6 +84,7 @@ export const TranslatorTranslationFieldFrench : NamespaceTranslations<`${Transla
     [TranslatorTranslationFieldKey.REDIRECT_URL]: 'URL de redirection',
     [TranslatorTranslationFieldKey.ACCESS_POLICY]: 'Politique d\'accès',
     [TranslatorTranslationFieldKey.ACTOR]: 'Acteur',
+    [TranslatorTranslationFieldKey.PERFORMED_BY]: 'Effectué par',
     [TranslatorTranslationFieldKey.REF]: 'Référence',
     [TranslatorTranslationFieldKey.PARENT]: 'Parent',
     [TranslatorTranslationFieldKey.PATH]: 'Chemin',

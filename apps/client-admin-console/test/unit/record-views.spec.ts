@@ -7,6 +7,7 @@
 
 import { PermissionEvaluator } from '@authup/access';
 import type { PermissionEvaluationContext } from '@authup/access';
+import { injectStore } from '@authup/client-web-kit';
 import { PermissionName } from '@authup/core-kit';
 import { flushPromises } from '@vue/test-utils';
 import {
@@ -64,11 +65,19 @@ function tabLabels(wrapper: Awaited<ReturnType<typeof mountUser>>['wrapper']) {
 }
 
 function pressed(wrapper: Awaited<ReturnType<typeof mountUser>>['wrapper']) {
-    return wrapper.findAll('[data-record-views] button[aria-pressed="true"]').map((el) => el.text());
+    return wrapper.findAll('[data-record-views] a[aria-current="page"]').map((el) => el.text());
 }
 
 function viewLabels(wrapper: Awaited<ReturnType<typeof mountUser>>['wrapper']) {
-    return wrapper.findAll('[data-record-views] button').map((el) => el.text());
+    return wrapper.findAll('[data-record-views] a').map((el) => el.text());
+}
+
+function crumbs(wrapper: Awaited<ReturnType<typeof mountUser>>['wrapper']) {
+    return wrapper.findAll('.vc-breadcrumb-item').map((el) => el.text().trim()).filter((text) => text.length > 0);
+}
+
+function viewLinks(wrapper: Awaited<ReturnType<typeof mountUser>>['wrapper']) {
+    return wrapper.findAll('[data-record-views] a').map((el) => el.attributes('href'));
 }
 
 describe('record shell on /users/:id', () => {
@@ -121,7 +130,7 @@ describe('record shell on /users/:id', () => {
             }
         });
 
-        const mounted = await mountUser(`/users/${USER_ID}/access?view=permissions`);
+        const mounted = await mountUser(`/users/${USER_ID}/access/permissions`);
 
         expect(mounted.wrapper.find('[data-view]').exists()).toBe(false);
         expect(mounted.httpClient.requests.some((request) => request.url.startsWith('user-roles'))).toBe(false);
@@ -133,10 +142,10 @@ describe('record shell on /users/:id', () => {
         mounted.wrapper.unmount();
     });
 
-    it('should render the view named by ?view=', async () => {
+    it('should render the view named by the path', async () => {
         allow('all');
 
-        const { wrapper } = await mountUser(`/users/${USER_ID}/access?view=permissions`);
+        const { wrapper } = await mountUser(`/users/${USER_ID}/access/permissions`);
 
         await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Permissions']), { timeout: 10_000 });
         expect(wrapper.find('[data-view="permissions"]').exists()).toBe(true);
@@ -144,55 +153,151 @@ describe('record shell on /users/:id', () => {
         wrapper.unmount();
     });
 
-    it('should fall back to the first view for an unknown key', async () => {
+    it('should redirect a bare tab to its first visible view', async () => {
         allow('all');
 
-        const { wrapper } = await mountUser(`/users/${USER_ID}/access?view=nope`);
+        const { wrapper, router } = await mountUser(`/users/${USER_ID}/access`);
 
-        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']), { timeout: 10_000 });
-        expect(wrapper.find('[data-view="roles"]').exists()).toBe(true);
+        await vi.waitFor(() => expect(router.currentRoute.value.path).toEqual(`/users/${USER_ID}/access/roles`), { timeout: 10_000 });
 
         wrapper.unmount();
     });
 
-    it('should fall back to the first visible view for a view the actor may not see', async () => {
-        allow([PermissionName.SESSION_READ]);
+    it('should redirect ?view= to the view path', async () => {
+        allow('all');
 
-        const { wrapper } = await mountUser(`/users/${USER_ID}/security?view=authenticators`);
+        const { wrapper, router } = await mountUser(`/users/${USER_ID}/access?view=permissions&page=2`);
 
-        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Sessions']), { timeout: 10_000 });
+        await vi.waitFor(() => expect(router.currentRoute.value.path).toEqual(`/users/${USER_ID}/access/permissions`), { timeout: 10_000 });
+        expect(router.currentRoute.value.query).toEqual({ page: '2' });
 
         wrapper.unmount();
     });
 
-    it('should redirect the old child routes onto the tab and view', async () => {
+    it('should redirect the retired child paths onto the tab and view', async () => {
         allow('all');
 
-        const roles = await mountUser(`/users/${USER_ID}/roles`);
+        const roles = await mountUser(`/users/${USER_ID}/permissions`);
 
-        expect(roles.router.currentRoute.value.path).toEqual(`/users/${USER_ID}/access`);
-        expect(roles.router.currentRoute.value.query.view).toEqual('roles');
+        expect(roles.router.currentRoute.value.path).toEqual(`/users/${USER_ID}/access/permissions`);
         roles.wrapper.unmount();
 
-        const sessions = await mountUser(`/users/${USER_ID}/sessions`);
+        const sessions = await mountUser(`/users/${USER_ID}/sessions?page=2`);
 
-        expect(sessions.router.currentRoute.value.path).toEqual(`/users/${USER_ID}/security`);
-        expect(sessions.router.currentRoute.value.query.view).toEqual('sessions');
+        expect(sessions.router.currentRoute.value.path).toEqual(`/users/${USER_ID}/security/sessions`);
+        expect(sessions.router.currentRoute.value.query).toEqual({ page: '2' });
         sessions.wrapper.unmount();
     });
 
-    it('should write ?view= and keep the other query keys on select', async () => {
+    it('should send a hidden view to the first visible one', async () => {
+        allow([PermissionName.USER_UPDATE, PermissionName.USER_AUTHENTICATOR_READ]);
+
+        const { wrapper, router } = await mountUser(`/users/${USER_ID}/security/sessions`);
+
+        await vi.waitFor(() => expect(router.currentRoute.value.path).toEqual(`/users/${USER_ID}/security/authenticators`), { timeout: 10_000 });
+
+        wrapper.unmount();
+    });
+
+    it('should send an unknown view to the catch-all', async () => {
         allow('all');
 
-        const { wrapper, router } = await mountUser(`/users/${USER_ID}/access?q=foo`);
+        const { wrapper, router } = await mountUser(`/users/${USER_ID}/access/nope`);
 
-        const button = wrapper.findAll('[data-record-views] button').find((el) => el.text() === 'Permissions');
+        expect(router.currentRoute.value.path).toEqual('/');
 
-        await button!.trigger('click');
+        wrapper.unmount();
+    });
+
+    it('should link the switch to the view paths', async () => {
+        allow('all');
+
+        const { wrapper } = await mountUser(`/users/${USER_ID}/access/roles`);
+
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']), { timeout: 10_000 });
+        expect(viewLinks(wrapper)).toEqual([
+            `/users/${USER_ID}/access/roles`,
+            `/users/${USER_ID}/access/permissions`,
+        ]);
+
+        wrapper.unmount();
+    });
+
+    it('should start a switched view with a clean query', async () => {
+        allow('all');
+
+        const { wrapper, router } = await mountUser(`/users/${USER_ID}/access/roles?page=3`);
+
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']), { timeout: 10_000 });
+
+        const link = wrapper.findAll('[data-record-views] a').find((el) => el.text() === 'Permissions');
+
+        await link!.trigger('click');
         await flushPromises();
 
-        expect(router.currentRoute.value.query).toEqual({ q: 'foo', view: 'permissions' });
-        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Permissions']), { timeout: 10_000 });
+        expect(router.currentRoute.value.path).toEqual(`/users/${USER_ID}/access/permissions`);
+        expect(router.currentRoute.value.query).toEqual({});
+
+        wrapper.unmount();
+    });
+
+    it('should keep the open view mounted when the verdicts are re-evaluated', async () => {
+        allow('all');
+
+        const { wrapper } = await mountUser(`/users/${USER_ID}/access/roles`);
+
+        await vi.waitFor(() => expect(wrapper.find('[data-view="roles"]').exists()).toBe(true), { timeout: 10_000 });
+
+        const before = wrapper.find('[data-view="roles"]').element;
+
+        const store = injectStore(undefined, wrapper.vm.$.appContext.app);
+
+        store.permissionRevision += 1;
+
+        await flushPromises();
+        await flushPromises();
+
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']), { timeout: 10_000 });
+        expect(wrapper.find('[data-view="roles"]').element).toBe(before);
+
+        wrapper.unmount();
+    });
+
+    it('should name the open view in the breadcrumb', async () => {
+        allow('all');
+
+        const { wrapper } = await mountUser(`/users/${USER_ID}/security/authenticators`);
+
+        await vi.waitFor(() => expect(crumbs(wrapper).slice(-2)).toEqual(['Security', 'Authenticators']), { timeout: 10_000 });
+
+        wrapper.unmount();
+    });
+
+    it('should render the view a switch link opens', async () => {
+        allow('all');
+
+        const { wrapper } = await mountUser(`/users/${USER_ID}/access/roles`);
+
+        await vi.waitFor(() => expect(wrapper.find('[data-view="roles"]').exists()).toBe(true), { timeout: 10_000 });
+
+        const link = wrapper.findAll('[data-record-views] a').find((el) => el.text() === 'Permissions');
+
+        await link!.trigger('click');
+
+        await vi.waitFor(() => expect(wrapper.find('[data-view="permissions"]').exists()).toBe(true), { timeout: 10_000 });
+        expect(wrapper.find('[data-view="roles"]').exists()).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it('should mark the tab of the open view active', async () => {
+        allow('all');
+
+        const { wrapper } = await mountUser(`/users/${USER_ID}/security/authenticators`);
+
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Authenticators']), { timeout: 10_000 });
+        expect(wrapper.findAll('[data-record-tabs] [data-active]').map((el) => el.text().trim())).toContain('Security');
+        expect(wrapper.findAll('[data-record-tabs] [data-active]').map((el) => el.text().trim())).not.toContain('Overview');
 
         wrapper.unmount();
     });

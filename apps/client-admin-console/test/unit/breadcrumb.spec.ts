@@ -63,6 +63,38 @@ describe('src/composables/breadcrumb', () => {
         ]);
     });
 
+    it('should link the tab crumb and name the open view after it', () => {
+        const items = buildEntityBreadcrumb({
+            base,
+            entity: { label: 'alice', url: '/users/1' },
+            path: '/users/1/access/roles',
+            tabs: [
+                { name: 'Overview', url: '/users/1' },
+                { name: 'Access', url: '/users/1/access' },
+            ],
+            view: { label: 'Roles', url: '/users/1/access/roles' },
+        });
+
+        expect(items.slice(-2)).toEqual([
+            { label: 'Access', to: '/users/1/access' },
+            { label: 'Roles' },
+        ]);
+    });
+
+    it('should keep the tab crumb last without an open view', () => {
+        const items = buildEntityBreadcrumb({
+            base,
+            entity: { label: 'alice', url: '/users/1' },
+            path: '/users/1/access',
+            tabs: [
+                { name: 'Overview', url: '/users/1' },
+                { name: 'Access', url: '/users/1/access' },
+            ],
+        });
+
+        expect(items.at(-1)).toEqual({ label: 'Access' });
+    });
+
     it('should keep the tab crumb last', () => {
         const items = buildEntityBreadcrumb({
             base,

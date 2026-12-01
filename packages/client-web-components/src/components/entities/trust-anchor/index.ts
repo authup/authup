@@ -9,3 +9,4 @@ export * from './ATrustAnchor.ts';
 export * from './ATrustAnchors.ts';
 
 export { default as ATrustAnchorForm } from './ATrustAnchorForm.vue';
+export { default as ATrustAnchorDataView } from './ATrustAnchorDataView.vue';

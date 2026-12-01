@@ -11,3 +11,4 @@ export { default as ARealmPicker } from './ARealmPicker.vue';
 export { AFormRealmPicker } from './AFormRealmPicker.ts';
 export { ARealms } from './ARealms.ts';
 export * from './types.ts';
+export { default as ARealmDataView } from './ARealmDataView.vue';

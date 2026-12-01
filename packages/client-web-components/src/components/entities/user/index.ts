@@ -9,3 +9,4 @@ export { AUser } from './AUser.ts';
 export { default as AUserForm } from './AUserForm.vue';
 export { AUsers } from './AUsers.ts';
 export { default as AUserPasswordForm } from './AUserPasswordForm.vue';
+export { default as AUserDataView } from './AUserDataView.vue';

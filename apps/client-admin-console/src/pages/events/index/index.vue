@@ -17,6 +17,7 @@ export default defineComponent({
 <template>
     <AEventDataView
         :record-to="recordTo"
+        realm-scoped
         @failed="handleFailed"
     />
 </template>

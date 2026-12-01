@@ -150,7 +150,15 @@ export type EntityBreadcrumbContext = {
      * only when it is a real sibling tab: the back arrow (no label) and the tab
      * that IS the record route are skipped, since neither adds a level.
      */
-    tabs?: NavigationItem[]
+    tabs?: NavigationItem[],
+    /**
+     * The record view the route opens inside the tab. When set, the tab crumb
+     * links to the tab and the view becomes the last crumb.
+     */
+    view?: {
+        label: string,
+        url: string
+    }
 };
 
 /**
@@ -182,12 +190,29 @@ export function buildEntityBreadcrumb(ctx: EntityBreadcrumbContext) : Breadcrumb
     const path = normalizePath(ctx.path);
     const entityURL = normalizePath(ctx.entity.url);
 
-    const tab = ctx.tabs.find((entry) => !!entry.name &&
-        !!entry.url &&
-        normalizePath(entry.url) !== entityURL &&
-        normalizePath(entry.url) === path);
+    const tab = ctx.tabs.find((entry) => {
+        if (!entry.name || !entry.url) {
+            return false;
+        }
 
-    if (tab) {
+        const url = normalizePath(entry.url);
+
+        return url !== entityURL &&
+            (url === path || path.startsWith(`${url}/`));
+    });
+
+    if (!tab) {
+        return items;
+    }
+
+    if (ctx.view) {
+        items.push({
+            label: tab.name, 
+            icon: tab.icon, 
+            to: tab.url, 
+        });
+        items.push({ label: ctx.view.label });
+    } else {
         items.push({ label: tab.name, icon: tab.icon });
     }
 

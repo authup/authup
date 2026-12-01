@@ -29,11 +29,18 @@ const show = vi.hoisted(() => vi.fn());
 // While set, the kit's imperative translator never settles (the old async Remove title path).
 const translatorHeld = vi.hoisted(() => ({ value: false }));
 
+// While set, a reactive translation stays unresolved (empty), as on a first render.
+const translationHeld = vi.hoisted(() => ({ value: false }));
+
 vi.mock('@authup/client-web-kit', async (importOriginal) => {
     const original = await importOriginal<typeof ClientWebKit>();
+    const { ref } = await import('vue');
 
     return {
         ...original,
+        useTranslation: (...args: Parameters<typeof original.useTranslation>) => (translationHeld.value ?
+            ref('') :
+            original.useTranslation(...args)),
         useTranslator: () => {
             const translate = original.useTranslator();
 
@@ -77,6 +84,7 @@ async function mountTracked(...args: Parameters<typeof mountPage>) {
 afterEach(() => {
     cleanup();
     translatorHeld.value = false;
+    translationHeld.value = false;
 });
 
 const USER_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
@@ -336,7 +344,7 @@ describe('access views with their own semantics', () => {
     });
 
     it('should offer the root policies only when assigning to a permission', async () => {
-        const mounted = await mountTracked(`/permissions/${RECORD_ID}/access?view=policies`, {
+        const mounted = await mountTracked(`/permissions/${RECORD_ID}/access/policies`, {
             [`GET /permissions/${RECORD_ID}`]: () => ({ data: { id: RECORD_ID, name: 'data_read' }, meta: {} }),
             // A root policy for the root predicate, a child for anything else.
             'GET /policies': (request: FakeRequest) => {
@@ -402,7 +410,7 @@ describe('access views with their own semantics', () => {
 
 const PERMISSION_ID = '1f2e3d4c-5b6a-4987-8a7b-6c5d4e3f2a1b';
 const PERMISSION_JUNCTION_ID = '8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d';
-const PERMISSIONS_URL = `/users/${USER_ID}/access?view=permissions`;
+const PERMISSIONS_URL = `/users/${USER_ID}/access/permissions`;
 
 type PermissionHandlers = {
     targets?: (request: FakeRequest) => unknown,
@@ -678,7 +686,7 @@ describe('permission assignments', () => {
     });
 
     it('should search the display name and the localized label of a built-in target', async () => {
-        const mounted = await mountPermissions(`${PERMISSIONS_URL}&permissionQ=${encodeURIComponent('Read users')}`);
+        const mounted = await mountPermissions(`${PERMISSIONS_URL}?permissionQ=${encodeURIComponent('Read users')}`);
         const filter = readsOf(mounted, '/user-permissions').at(-1)!.get('filter')!;
 
         expect(filter).toContain("contains(permission.name,'Read users')");
@@ -840,5 +848,16 @@ describe('permission assignments', () => {
         await flushPromises();
 
         expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('Read users') }));
+    });
+
+    it('should name the row in the remove prompt while its title is still translating', async () => {
+        translationHeld.value = true;
+
+        const mounted = await mountAccess();
+
+        await mounted.wrapper.find('table button[aria-label="Remove"]').trigger('click');
+        await flushPromises();
+
+        expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('admin-role') }));
     });
 });

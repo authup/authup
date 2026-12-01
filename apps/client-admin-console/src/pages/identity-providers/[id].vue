@@ -12,7 +12,7 @@ import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
-import { useRecordTabs } from '../../composables/record-views.ts';
+import { useRecordTabs, useRecordViewCrumb } from '../../composables/record-views.ts';
 import { buildRecordHeading } from '../../composables/record.ts';
 import { LayoutSection } from '../../config/layout/index.ts';
 import { useRoute, useRouter } from 'vue-router';
@@ -43,6 +43,7 @@ export default defineComponent({
         // Resolves permissions through inject(): before the record fetch is awaited.
         const entityId = ref<string>();
         const items = useRecordTabs(LayoutSection.IDENTITY_PROVIDERS, entityId);
+        const viewCrumb = useRecordViewCrumb(LayoutSection.IDENTITY_PROVIDERS, entityId);
 
         const translate = useTranslator();
 
@@ -73,6 +74,7 @@ export default defineComponent({
             },
             path: route.path,
             tabs: items.value,
+            view: viewCrumb.value,
         }));
 
         const handleUpdated = async (e: IdentityProvider) => {

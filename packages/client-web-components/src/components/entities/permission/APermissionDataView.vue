@@ -9,7 +9,7 @@ import {
     useTranslations,
 } from '@authup/client-web-kit';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
-import { APermissions } from '../../entities/permission/APermissions.ts';
+import { APermissions } from './APermissions.ts';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationCommonKey,
@@ -49,12 +49,13 @@ import {
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
 import { useClientFilterOptions } from '../../../composables/filter-options/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
 
 const FILTER_KEYS = ['q', 'in', 'builtIn', 'owner', 'realm'] as const;
 
 const SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
+/** The APermissions list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,

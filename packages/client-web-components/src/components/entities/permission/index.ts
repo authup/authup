@@ -9,3 +9,4 @@ export { APermission } from './APermission.ts';
 export { APermissionCheck } from './APermissionCheck.ts';
 export { default as APermissionForm } from './APermissionForm.vue';
 export { APermissions } from './APermissions.ts';
+export { default as APermissionDataView } from './APermissionDataView.vue';

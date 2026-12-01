@@ -14,7 +14,7 @@ import {
     usePermissionCheck,
     useTranslations,
 } from '@authup/client-web-kit';
-import { AEvents } from '../../entities/event/AEvents.ts';
+import { AEvents } from './AEvents.ts';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationEntityKey,
@@ -22,7 +22,7 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import type { ICondition } from '@rapiq/core';
-import { and, defineQuery } from '@rapiq/core';
+import { and, defineQuery, inArray } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import {
@@ -48,9 +48,9 @@ import {
     buildFilterValueCondition,
     compactConditions,
 } from '../../../composables/filter-condition/index.ts';
-import { useClientFilterOptions } from '../../../composables/filter-options/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
-import { useDateRangeFilter } from './date-range.ts';
+import { useClientFilterOptions, useUserFilterOptions } from '../../../composables/filter-options/index.ts';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
+import { useDateRangeFilter } from '../../data-view/date-range.ts';
 import type { EventDataViewField } from './types.ts';
 
 const FIELD_KEYS = {
@@ -59,6 +59,7 @@ const FIELD_KEYS = {
     scope: ['scope'],
     event: ['event'],
     actor: ['actor'],
+    performer: ['performer'],
     ref: ['ref'],
     client: ['client'],
 } as const satisfies Record<EventDataViewField, readonly string[]>;
@@ -73,6 +74,7 @@ const SEARCH_FIELDS = ['actorName', 'requestIpAddress'];
 /** The event schema's sort allow-list, among the columns shown. */
 const SORT_KEYS = ['createdAt'];
 
+/** The AEvents list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,
@@ -109,6 +111,15 @@ export default defineComponent({
             type: String as PropType<FilterLayoutPlacement>,
             default: 'right',
         },
+        /**
+         * Narrow the list to the managed realm and global events, like every
+         * other collection page. Off by default, since an embedded view is
+         * usually pinned to one subject by `filter` already.
+         */
+        realmScoped: {
+            type: Boolean,
+            default: false,
+        },
     },
     emits: ['failed'],
     setup(props, { emit }) {
@@ -128,11 +139,23 @@ export default defineComponent({
 
         const searchEntityNames = useEntityNameSearch();
 
+        // The performer narrows by id, so it only applies once the actor type
+        // names the kind of identity it is.
+        const performerType = computed<'user' | 'client' | undefined>(() => {
+            const { actor } = view.filter.values.value;
+
+            return shows.performer && (actor === 'user' || actor === 'client') ? actor : undefined;
+        });
+
+
         const query = computed(() => {
             const values = view.filter.values.value;
 
             const conditions = compactConditions([
                 props.filter,
+                props.realmScoped ?
+                    inArray('realmId', [realmManagementId.value ?? null, null]) :
+                    undefined,
                 shows.search ?
                     buildFilterSearchCondition({
                         type: EntityType.EVENT,
@@ -146,6 +169,7 @@ export default defineComponent({
                 shows.scope ? buildFilterValueCondition('scope', values.scope) : undefined,
                 shows.event ? buildFilterValueCondition('name', values.event) : undefined,
                 shows.actor ? buildFilterValueCondition('actorType', values.actor) : undefined,
+                performerType.value ? buildFilterValueCondition('actorId', values.performer) : undefined,
                 shows.ref ? buildFilterValueCondition('refType', values.ref) : undefined,
                 shows.client ? buildFilterValueCondition('clientId', values.client) : undefined,
             ]);
@@ -161,8 +185,18 @@ export default defineComponent({
         const canReadClients = usePermissionCheck({ name: PermissionName.CLIENT_READ });
         const clientOptions = useClientFilterOptions({
             realmId: realmManagementId,
-            enabled: () => shows.client && canReadClients.value,
+            enabled: () => (shows.client || performerType.value === 'client') && canReadClients.value,
         });
+
+        const canReadUsers = usePermissionCheck({ name: PermissionName.USER_READ });
+        const userOptions = useUserFilterOptions({
+            realmId: realmManagementId,
+            enabled: () => performerType.value === 'user' && canReadUsers.value,
+        });
+
+        const performerOptions = computed<FormOption[]>(() => (performerType.value === 'user' ?
+            userOptions.value :
+            clientOptions.value));
 
         const translateEntityName = useEntityNameTranslator();
         const eventLabel = (row: Pick<EventEntity, 'name'>) => translateEntityName(EntityType.EVENT, row as EventEntity);
@@ -171,6 +205,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.REF },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.ACTOR },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.PERFORMED_BY },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.IP_ADDRESS },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.SCOPE },
@@ -277,6 +312,8 @@ export default defineComponent({
             eventLabel,
             eventOptions,
             handleFailed: (e: Error) => emit('failed', e),
+            performerOptions,
+            performerType,
             query,
             refOptions,
             scopeOptions,
@@ -418,7 +455,18 @@ export default defineComponent({
                     :model-value="values.actor"
                     :options="actorOptions"
                     :label="translations.actor"
-                    @update:model-value="set({ actor: $event })"
+                    @update:model-value="set({ actor: $event, performer: undefined })"
+                />
+            </VCFilterField>
+            <VCFilterField
+                v-if="performerType && (performerOptions.length > 0 || values.performer)"
+                :label="translations.performedBy"
+            >
+                <VCFilterSelect
+                    :model-value="values.performer"
+                    :options="performerOptions"
+                    :label="translations.performedBy"
+                    @update:model-value="set({ performer: $event })"
                 />
             </VCFilterField>
             <VCFilterField

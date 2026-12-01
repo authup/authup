@@ -38,7 +38,7 @@ export type NavigationTranslate = (input: NavigationItemTranslation) => Promise<
 /** The tabs a record detail page may carry, in render order after Overview. */
 export type RecordTab = 'overview' | 'access' | 'security' | 'activity';
 
-/** The tabs that hold `?view=` switched views (everything but Overview). */
+/** The tabs that hold record views (everything but Overview). */
 export type RecordViewTab = Exclude<RecordTab, 'overview'>;
 
 /** What an Overview panel shows of a view: the total and its first rows. */
@@ -56,7 +56,7 @@ export type RecordSummaryContext = {
 };
 
 export type RecordView = {
-    /** The `?view=` value, also the path of the retired child route. */
+    /** The path segment of the view's route under its tab. */
     key: string,
     tab: RecordViewTab,
     label: NavigationItemTranslation,

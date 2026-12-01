@@ -1,18 +1,17 @@
 <script lang="ts">
-import type { Client } from '@authup/core-kit';
-import { ClientAuthMethod, EntityType, PermissionName } from '@authup/core-kit';
+import type { Scope } from '@authup/core-kit';
+import { EntityType, PermissionName } from '@authup/core-kit';
 import {
     injectStore,
     useEntityNameSearch,
+    useEntityNameTranslator,
     usePermissionCheck,
-    usePermissionCheckState,
     useTranslations,
 } from '@authup/client-web-kit';
-import { AClients } from '../../entities/client/AClients.ts';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
+import { AScopes } from './AScopes.ts';
 import {
     TranslatorTranslationAppKey,
-    TranslatorTranslationClientKey,
     TranslatorTranslationCommonKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
@@ -22,7 +21,6 @@ import { defineQuery } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import { VCFilterChoice, VCFilterField, VCFilterSearch } from '@vuecs/filters';
-import { VCFormDateRange } from '@vuecs/forms';
 import type { FormOption } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
@@ -36,28 +34,24 @@ import { useEntityDataView } from '../../../composables/data-view/index.ts';
 import {
     FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
-    buildFilterDateConditions,
     buildFilterSearchCondition,
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
-import APathScopeFilter from '../APathScopeFilter.vue';
-import { useDateRangeFilter } from './date-range.ts';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
 
-const FILTER_KEYS = ['q', 'in', 'active', 'builtIn', 'from', 'to'] as const;
+const FILTER_KEYS = ['q', 'in', 'builtIn'] as const;
 
 const SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
+/** The AScopes list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,
         AEntityDelete,
-        APathScopeFilter,
         VCButton,
         VCFilterChoice,
         VCFilterField,
         VCFilterSearch,
-        VCFormDateRange,
         VCIcon,
         VCTimeago,
     },
@@ -69,7 +63,7 @@ export default defineComponent({
         },
         /** The details link of a row; without it the row has none. */
         recordTo: {
-            type: Function as PropType<(row: Client) => string>,
+            type: Function as PropType<(row: Scope) => string>,
             default: undefined,
         },
         /** Hide the delete action, whatever the actor may do. */
@@ -87,20 +81,9 @@ export default defineComponent({
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
 
-        // The folder COLUMN is ungated: the `path` relation is deliberately
-        // ungated server-side (a folder row is organizational metadata, so a
-        // reader of the row may see where it is filed). What PATH_READ gates
-        // is the folder tree and the request behind it.
-        const pathRead = usePermissionCheckState({ name: PermissionName.PATH_READ });
-
         const view = useEntityDataView({
             filters: FILTER_KEYS,
             sort: { allowed: SORT_KEYS, multiple: true },
-            pathScope: {
-                realmId: realmManagementId,
-                enabled: pathRead.allowed,
-                settled: pathRead.settled,
-            },
         });
 
         const searchEntityNames = useEntityNameSearch();
@@ -108,49 +91,36 @@ export default defineComponent({
         const query = computed(() => {
             const values = view.filter.values.value;
 
-            return defineQuery<Client>({
-                filters: composeFilters({
-                    realmId: [realmManagementId.value ?? null, null],
-                    ...view.pathScope?.filters.value,
-                }, [
+            return defineQuery<Scope>({
+                filters: composeFilters({ realmId: [realmManagementId.value ?? null, null] }, [
                     props.filter,
                     buildFilterSearchCondition({
-                        type: EntityType.CLIENT,
+                        type: EntityType.SCOPE,
                         text: values.q,
                         field: values.in,
                         fields: FILTER_NAME_SEARCH_FIELDS,
                         names: searchEntityNames,
                     }),
-                    buildFilterBooleanCondition('active', values.active),
                     buildFilterBooleanCondition('builtIn', values.builtIn),
-                    ...buildFilterDateConditions('createdAt', values.from, values.to),
                 ]),
-                relations: ['path'],
                 sorts: view.sorts.value,
             });
         });
 
-        const date = useDateRangeFilter(view.filter);
+        const canUpdate = usePermissionCheck({ name: PermissionName.SCOPE_UPDATE });
+        const canDelete = usePermissionCheck({ name: PermissionName.SCOPE_DELETE });
 
-        const canUpdate = usePermissionCheck({ name: PermissionName.CLIENT_UPDATE });
-        const canDelete = usePermissionCheck({ name: PermissionName.CLIENT_DELETE });
+        const translateEntityName = useEntityNameTranslator();
+        const displayName = (row: Scope) => translateEntityName(EntityType.SCOPE, row);
 
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.PATH },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.STATUS },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.UPDATED_AT },
-            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.ACTIVE },
-            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.INACTIVE },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
-            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.AUTH_METHOD },
-            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.AUTH_METHOD_NONE },
-            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.AUTH_METHOD_SECRET },
-            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.AUTH_METHOD_TLS },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
         ]);
 
@@ -159,51 +129,17 @@ export default defineComponent({
             { value: 'displayName', label: translations.displayName },
         ]);
 
-        const activeOptions = computed<FormOption[]>(() => [
-            { value: 'true', label: translations.active },
-            { value: 'false', label: translations.inactive },
-        ]);
-
         const originOptions = computed<FormOption[]>(() => [
             { value: 'true', label: translations.builtIn },
             { value: 'false', label: translations.filterCustom },
         ]);
 
-        const authMethodLabel = (method: `${ClientAuthMethod}`) => {
-            switch (method) {
-                case ClientAuthMethod.SECRET:
-                    return translations.authMethodSecret;
-                case ClientAuthMethod.TLS:
-                    return translations.authMethodTls;
-                default:
-                    return translations.authMethodNone;
-            }
-        };
-
-        const columns = computed<TableColumn<Client>[]>(() => withSortableColumns([
+        const columns = computed<TableColumn<Scope>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
                 headerClass: 'text-left',
                 cellClass: 'text-left',
-            },
-            {
-                key: 'path',
-                label: translations.path,
-                headerClass: 'text-left',
-                cellClass: 'text-left',
-            },
-            {
-                key: 'active',
-                label: translations.active,
-                headerClass: 'text-center',
-                cellClass: 'text-center',
-            },
-            {
-                key: 'authMethod',
-                label: translations.authMethod,
-                headerClass: 'text-center',
-                cellClass: 'text-center',
             },
             {
                 key: 'builtIn',
@@ -231,22 +167,19 @@ export default defineComponent({
         ], SORT_KEYS));
 
         return {
-            AClients,
+            AScopes,
             VCLink,
-            activeOptions,
-            authMethodLabel,
             canDelete,
             canUpdate,
             columns,
-            date,
-            handleDeleted: (entity: Client) => emit('deleted', entity),
-            pathRead: pathRead.allowed,
+            displayName,
+            handleDeleted: (entity: Scope) => emit('deleted', entity),
             originOptions,
             query,
             searchFields,
+            set: view.filter.set,
             translations,
             values: view.filter.values,
-            set: view.filter.set,
             view,
         };
     },
@@ -256,7 +189,7 @@ export default defineComponent({
     <AEntityDataView
         :view="view"
         :realtime="!filter"
-        :component="AClients"
+        :component="AScopes"
         :query="query"
         :columns="columns"
         :placement="placement"
@@ -265,17 +198,12 @@ export default defineComponent({
         <template #header>
             <slot name="header" />
         </template>
-        <template #cell-path="{ row }">
-            {{ row.path?.path ?? '' }}
-        </template>
-        <template #cell-active="{ row }">
-            <VCIcon
-                :name="row.active ? 'fa6-solid:check' : 'fa6-solid:xmark'"
-                :class="row.active ? 'text-success-600' : 'text-error-600'"
-            />
-        </template>
-        <template #cell-authMethod="{ row }">
-            {{ authMethodLabel(row.authMethod) }}
+        <template #cell-name="{ row }">
+            {{ displayName(row) }}
+            <small
+                v-if="displayName(row) !== row.name"
+                class="block text-fg-muted"
+            >{{ row.name }}</small>
         </template>
         <template #cell-builtIn="{ row }">
             <VCIcon
@@ -309,9 +237,9 @@ export default defineComponent({
             <AEntityDelete
                 v-if="!readOnly"
                 :entity-id="row.id"
-                entity-type="client"
+                entity-type="scope"
                 :with-text="false"
-                :disabled="!canDelete"
+                :disabled="row.builtIn || !canDelete"
                 @deleted="deleted"
             />
         </template>
@@ -323,33 +251,12 @@ export default defineComponent({
                 @update:model-value="set({ q: $event })"
                 @update:field="set({ in: $event })"
             />
-            <APathScopeFilter
-                v-if="pathRead && view.pathScope"
-                :scope="view.pathScope"
-            />
-            <VCFilterField :label="translations.status">
-                <VCFilterChoice
-                    :model-value="values.active"
-                    :options="activeOptions"
-                    :label="translations.status"
-                    @update:model-value="set({ active: $event })"
-                />
-            </VCFilterField>
             <VCFilterField :label="translations.filterOrigin">
                 <VCFilterChoice
                     :model-value="values.builtIn"
                     :options="originOptions"
                     :label="translations.filterOrigin"
                     @update:model-value="set({ builtIn: $event })"
-                />
-            </VCFilterField>
-            <VCFilterField :label="translations.createdAt">
-                <VCFormDateRange
-                    v-model="date.range.value"
-                    :presets="date.presets.value"
-                    :from-label="date.labels.from"
-                    :to-label="date.labels.to"
-                    :presets-label="date.labels.presets"
                 />
             </VCFilterField>
         </template>
