@@ -100,3 +100,19 @@ export function buildActivitySummary(entityType: string) {
             summary;
     };
 }
+
+/** The tokens issued within a session: how many, and the newest. */
+export async function summarizeSessionTokens(client: IClient, id: string): Promise<RecordViewSummary> {
+    const response = await client.sessionToken.getMany({
+        filters: { sessionId: id },
+        sorts: ['-createdAt'],
+        pagination: { limit: RECORD_SUMMARY_LIMIT },
+    });
+
+    const summary = toSummary(response, (row) => row.kind);
+    const [newest] = response.data;
+
+    return newest ?
+        { ...summary, latest: { label: newest.kind, at: newest.createdAt } } :
+        summary;
+}

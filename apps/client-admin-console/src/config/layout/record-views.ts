@@ -32,6 +32,7 @@ import { LayoutSection } from './sections.ts';
 import {
     buildActivitySummary,
     buildJunctionSummary,
+    summarizeSessionTokens,
     summarizeUserAuthenticators,
     summarizeUserIdentityProviderAccounts,
     summarizeUserSessions,
@@ -224,5 +225,16 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             summary: buildJunctionSummary(IDENTITY_PROVIDER_ROLE_MAPPING_JUNCTION),
         },
         activityView(EntityType.IDENTITY_PROVIDER),
+    ],
+    [LayoutSection.SESSIONS]: [
+        {
+            key: 'tokens',
+            tab: 'security',
+            label: entityLabel('SESSION_TOKEN'),
+            permissions: [PermissionName.SESSION_READ],
+            component: () => import('../../components/record/views/SessionTokensView.vue').then((m) => m.default),
+            summary: summarizeSessionTokens,
+        },
+        activityView(EntityType.SESSION),
     ],
 };

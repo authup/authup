@@ -11,9 +11,9 @@ import type { EventInvolvement, EventSubject } from './types.ts';
 
 /**
  * The events involving a subject: those referencing it ("changes"), those it
- * performed ("actions"), or either when no involvement is named. Only a
- * subject that can act (a user or a client) performs events; for any other
- * pass `changes`.
+ * performed ("actions"), or either when no involvement is named. A user or a
+ * client performs events as their actor, a session as the session they ran
+ * in; for any other subject pass `changes`.
  */
 export function buildEventSubjectCondition(subject: EventSubject, involvement?: EventInvolvement) : ICondition {
     const changes = and(eq('references.refType', subject.type), eq('references.refId', subject.id));
@@ -22,7 +22,9 @@ export function buildEventSubjectCondition(subject: EventSubject, involvement?: 
         return changes;
     }
 
-    const actions = and(eq('actorType', subject.type), eq('actorId', subject.id));
+    const actions = subject.type === 'session' ?
+        eq('sessionId', subject.id) :
+        and(eq('actorType', subject.type), eq('actorId', subject.id));
 
     if (involvement === 'actions') {
         return actions;

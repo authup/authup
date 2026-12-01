@@ -373,8 +373,12 @@ export const routes : RouteRecordRaw[] = [
     },
     {
         path: '/sessions/:id',
-        component: () => import('./pages/sessions/[id]/index.vue'),
+        component: () => import('./pages/sessions/[id].vue'),
         meta: auth([PermissionName.SESSION_READ]),
+        children: [
+            { path: '', component: () => import('./pages/sessions/[id]/index.vue') },
+            ...recordTabRoutes(LayoutSection.SESSIONS),
+        ],
     },
 
     {
