@@ -203,6 +203,16 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             component: () => import('../../components/record/views/SessionsView.vue').then((m) => m.default),
             props: { filterKey: 'clientId' },
         },
+        {
+            key: 'url',
+            tab: 'security',
+            label: {
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.URL_GENERATOR,
+            },
+            permissions: [PermissionName.CLIENT_SCOPE_READ],
+            component: () => import('../../components/record/ClientUrlGenerator.vue').then((m) => m.default),
+        },
         changesView(EntityType.CLIENT),
         actionsView(EntityType.CLIENT),
     ],

@@ -160,7 +160,6 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.CLIENT_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/clients/[id]/index.vue') },
-            { path: 'url', redirect: (to) => ({ path: `/clients/${to.params.id}`, query: to.query }) },
             ...recordTabRoutes(LayoutSection.CLIENTS),
         ],
     },

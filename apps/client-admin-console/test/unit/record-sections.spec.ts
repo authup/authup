@@ -38,7 +38,7 @@ const SECTIONS : Section[] = [
         tabs: ['Overview', 'Access', 'Security', 'Activity'],
         views: {
             access: ['Roles', 'Permissions', 'Scopes'],
-            security: ['Token exchange capabilities', 'Sessions'],
+            security: ['Token exchange capabilities', 'Sessions', 'URL Generator'],
             activity: ['Changes', 'Actions performed'],
         },
     },
@@ -262,22 +262,27 @@ describe('record shell on every section', () => {
         wrapper.unmount();
     });
 
-    it('should redirect the client url route onto its overview', async () => {
+    it('should redirect the client url route onto its security view', async () => {
         allow();
 
         const { wrapper, router } = await mountSection('clients', '/url');
 
-        expect(router.currentRoute.value.path).toEqual(`/clients/${ID}`);
+        expect(router.currentRoute.value.path).toEqual(`/clients/${ID}/security/url`);
         wrapper.unmount();
     });
 
-    it('should show the url generator on the client overview', async () => {
+    it('should show the url generator on the security tab, not the overview', async () => {
         allow();
 
-        const { wrapper } = await mountSection('clients', '');
+        const view = await mountSection('clients', '/security/url');
 
-        await vi.waitFor(() => expect(wrapper.find('[data-client-url]').exists()).toBe(true), { timeout: 10_000 });
+        await vi.waitFor(() => expect(view.wrapper.find('[data-client-url]').exists()).toBe(true), { timeout: 10_000 });
+        view.wrapper.unmount();
 
-        wrapper.unmount();
+        const overview = await mountSection('clients', '');
+
+        await vi.waitFor(() => expect(overview.wrapper.find('[data-record-summaries]').exists()).toBe(true), { timeout: 10_000 });
+        expect(overview.wrapper.find('[data-client-url]').exists()).toBe(false);
+        overview.wrapper.unmount();
     });
 });

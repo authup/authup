@@ -99,10 +99,7 @@ export default defineComponent({
 </script>
 <template>
     <div data-client-url>
-        <h6 class="title">
-            {{ translationsApp.urlGenerator }}
-        </h6>
-        <div class="mb-1">
+        <div class="mb-3 text-sm text-fg-muted">
             {{ translationsApp.urlGeneratorHint }}
         </div>
         <AClientScopes
