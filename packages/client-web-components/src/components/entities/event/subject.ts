@@ -10,15 +10,22 @@ import { and, eq, or } from '@rapiq/core';
 import type { EventInvolvement, EventSubject } from './types.ts';
 
 /**
+ * Whether a subject performs events: a user or a client as their actor, a
+ * session as the session they ran in. Any other subject only has changes.
+ */
+export function isEventSubjectActing(type: string) : boolean {
+    return type === 'user' || type === 'client' || type === 'session';
+}
+
+/**
  * The events involving a subject: those referencing it ("changes"), those it
- * performed ("actions"), or either when no involvement is named. A user or a
- * client performs events as their actor, a session as the session they ran
- * in; for any other subject pass `changes`.
+ * performed ("actions"), or either when no involvement is named. A subject that
+ * does not act (see {@link isEventSubjectActing}) only has changes.
  */
 export function buildEventSubjectCondition(subject: EventSubject, involvement?: EventInvolvement) : ICondition {
     const changes = and(eq('references.refType', subject.type), eq('references.refId', subject.id));
 
-    if (involvement === 'changes') {
+    if (involvement === 'changes' || !isEventSubjectActing(subject.type)) {
         return changes;
     }
 

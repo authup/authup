@@ -2,14 +2,14 @@
 import type { Event as EventEntity } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import type { EventDataViewField } from '@authup/client-web-components';
-import { AEventDataView } from '@authup/client-web-components';
+import { AEventDataView, isEventSubjectActing } from '@authup/client-web-components';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
-import { isActingEntityType } from '../../config/layout/activity.ts';
 
 /**
- * A record's activity: the events about it and, for a user or a client, the
- * events it performed, told apart by the panel's activity filter.
+ * A record's activity: the events about it and, for a record that acts (a
+ * user, a client, a session), the events it performed, told apart by the
+ * panel's activity filter.
  */
 export default defineComponent({
     components: { AEventDataView },
@@ -26,7 +26,7 @@ export default defineComponent({
     },
     emits: ['failed'],
     setup(props, { emit }) {
-        const fields : EventDataViewField[] = isActingEntityType(props.entityType) ?
+        const fields : EventDataViewField[] = isEventSubjectActing(props.entityType) ?
             ['date', 'involvement', 'event', 'actor', 'performer', 'ref'] :
             ['date', 'event', 'actor', 'performer'];
 

@@ -9,7 +9,6 @@ import { pickEntityAPI } from '@authup/core-http-kit';
 import type { IClient } from '@authup/core-http-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import { buildEventSubjectCondition } from '@authup/client-web-components';
-import { isActingEntityType } from './activity.ts';
 import { EntityType } from '@authup/core-kit';
 import type {
     JunctionDefinition,
@@ -84,10 +83,7 @@ export async function summarizeUserIdentityProviderAccounts(client: IClient, id:
 export function buildActivitySummary(entityType: string) {
     return async (client: IClient, id: string, context: RecordSummaryContext): Promise<RecordViewSummary> => {
         const response = await client.event.getMany({
-            filters: buildEventSubjectCondition(
-                { type: entityType, id },
-                isActingEntityType(entityType) ? undefined : 'changes',
-            ),
+            filters: buildEventSubjectCondition({ type: entityType, id }),
             sorts: ['-createdAt'],
             pagination: { limit: RECORD_SUMMARY_LIMIT },
         });
