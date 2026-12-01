@@ -54,8 +54,8 @@ const AEntityDelete = defineComponent({
             default: true,
         },
         elementType: {
-            type: String as PropType<`${ElementType}`>,
-            default: ElementType.BUTTON,
+            type: String as PropType<'button' | 'link' | 'dropDownItem'>,
+            default: 'button',
         },
 
         entityId: {
