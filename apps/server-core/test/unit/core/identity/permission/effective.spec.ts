@@ -191,6 +191,23 @@ describe('core/identity/permission/effective', () => {
         expect(some.map((row) => row.permission.name)).toEqual(['p_read']);
     });
 
+    it('should show only the sources and reach the actor\'s own token carries', async () => {
+        const { service } = createService([
+            { permission: P, realmScope: 'own' },
+            {
+                permission: P, 
+                realmScope: 'any', 
+                role: R1, 
+            },
+        ]);
+
+        const rows = await service.getFor({ type: 'user', id: ACTOR_ID }, actorFor(ACTOR_ID, [{ permission: P, realmScope: 'own' }]));
+
+        expect(rows).toHaveLength(1);
+        expect(rows[0].sources).toEqual([{ type: 'direct' }]);
+        expect(rows[0].realmScope).toEqual('own');
+    });
+
     it('should require PERMISSION_CHECK for another identity', async () => {
         const { service, provider } = createService([{ permission: P, realmScope: 'own' }]);
 

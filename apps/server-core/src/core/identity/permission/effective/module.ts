@@ -6,7 +6,7 @@
  */
 
 import type { PermissionPolicyBinding } from '@authup/access';
-import { maxRealmScope } from '@authup/access';
+import { maxRealmScope, normalizeRealmScope } from '@authup/access';
 import type { EffectivePermission, EffectivePermissionSource, Permission } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
 import { authorizeCheckFor } from '../checker/data.ts';
@@ -22,6 +22,20 @@ function bindingKey(binding: PermissionPolicyBinding) : string {
     }
 
     return [permission.name, permission.realmId ?? '', permission.clientId ?? ''].join('|');
+}
+
+/**
+ * One grant: its permission, realm reach and policies. The actor's own read
+ * matches grants by it, so a source or reach its token does not carry (a
+ * role owned by another client, #3597) never shows.
+ */
+function grantKey(binding: PermissionPolicyBinding) : string {
+    const policies = (binding.policies ?? [])
+        .map((policy) => (policy as { id?: string }).id ?? '')
+        .sort()
+        .join(',');
+
+    return [bindingKey(binding), normalizeRealmScope(binding.realmScope), policies].join('#');
 }
 
 /**
@@ -49,9 +63,9 @@ export class EffectivePermissionService implements IEffectivePermissionService {
         let bindings = await this.ctx.identityPermissionProvider.getSourcedFor(subject);
 
         if (isOwn) {
-            const held = new Set((actor.grants ? await actor.grants() : []).map(bindingKey));
+            const held = new Set((actor.grants ? await actor.grants() : []).map(grantKey));
 
-            bindings = bindings.filter((binding) => held.has(bindingKey(binding)));
+            bindings = bindings.filter((binding) => held.has(grantKey(binding)));
         }
 
         return this.group(bindings);
