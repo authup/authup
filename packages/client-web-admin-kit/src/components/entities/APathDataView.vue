@@ -251,6 +251,7 @@ export default defineComponent({
 <template>
     <AEntityDataView
         :view="view"
+        :realtime="!filter"
         :component="APaths"
         :query="query"
         :columns="columns"

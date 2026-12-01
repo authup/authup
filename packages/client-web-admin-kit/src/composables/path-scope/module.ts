@@ -115,7 +115,8 @@ const RELOAD_POLL_INTERVAL = 50;
  * A reloader for ONE collection: reload it whenever its BASE query changed.
  * Each view owns its own, so a reload of one view never supersedes the
  * pending reload of another; within a view a newer query supersedes an
- * older one still waiting, so a stale folder never lands.
+ * older one still waiting, so a stale folder never lands. `hold` abandons a
+ * waiting reload while the view must not load (a folder still resolving).
  *
  * The collection reads that query on every load but does not watch the
  * prop, so a page that narrows its own query has to ask for the reload.
@@ -135,6 +136,7 @@ const RELOAD_POLL_INTERVAL = 50;
  */
 export function createCollectionReloader<T extends ObjectLiteral>(
     get: () => ReloadableCollection<T> | null,
+    hold: () => boolean = () => false,
 ) : () => Promise<void> {
     let current = 0;
 
@@ -150,7 +152,10 @@ export function createCollectionReloader<T extends ObjectLiteral>(
 
             const collection = get();
 
-            if (!collection) {
+            // No collection: the page is gone. A hold: a folder started
+            // resolving while this reload waited, so its query would list the
+            // unscoped rows, and the settled scope asks for a reload of its own.
+            if (!collection || hold()) {
                 return;
             }
 

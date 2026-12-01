@@ -44,6 +44,12 @@ export function defineEntityCollectionVProps<T>() {
             type: Boolean,
             default: true,
         },
+        // Live socket updates. Off for a list whose query the socket events
+        // cannot be checked against: an insert would ignore its filters.
+        realtime: {
+            type: Boolean,
+            default: true,
+        },
         loading: {
             type: [Boolean, Object] as PropType<boolean | ListLoadingOptions<T>>,
             default: true,

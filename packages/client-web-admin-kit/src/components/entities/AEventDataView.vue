@@ -96,7 +96,11 @@ export default defineComponent({
             type: Function as PropType<(row: EventEntity) => string>,
             default: undefined,
         },
-        /** The panel's fields; a field left out is neither shown nor read. */
+        /**
+         * The panel's fields; a field left out is neither shown nor read.
+         * Read once: they shape the view's filter state, so a change needs a
+         * remount (`:key`).
+         */
         fields: {
             type: Array as PropType<EventDataViewField[]>,
             default: () => FIELDS,
@@ -290,6 +294,7 @@ export default defineComponent({
 <template>
     <AEntityDataView
         :view="view"
+        :realtime="!filter"
         :component="AEvents"
         :query="query"
         :columns="columns"

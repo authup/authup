@@ -209,6 +209,7 @@ export default defineComponent({
 <template>
     <AEntityDataView
         :view="view"
+        :realtime="!filter"
         :component="APolicies"
         :query="query"
         :columns="columns"

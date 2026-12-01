@@ -150,6 +150,7 @@ export default defineComponent({
 <template>
     <AEntityDataView
         :view="view"
+        :realtime="!filter"
         :component="ATrustAnchors"
         :query="query"
         :columns="columns"

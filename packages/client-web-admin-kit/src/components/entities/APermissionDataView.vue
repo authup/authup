@@ -234,6 +234,7 @@ export default defineComponent({
 <template>
     <AEntityDataView
         :view="view"
+        :realtime="!filter"
         :component="APermissions"
         :query="query"
         :columns="columns"

@@ -187,6 +187,7 @@ export default defineComponent({
 <template>
     <AEntityDataView
         :view="view"
+        :realtime="!filter"
         :component="AScopes"
         :query="query"
         :columns="columns"

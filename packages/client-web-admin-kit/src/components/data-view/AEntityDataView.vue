@@ -55,11 +55,22 @@ export default defineComponent({
             type: String as PropType<FilterLayoutPlacement>,
             default: 'right',
         },
+        /**
+         * Live socket inserts and updates. A view with a locked filter turns
+         * them off, since a socket event is not checked against its query.
+         */
+        realtime: {
+            type: Boolean,
+            default: true,
+        },
     },
     emits: ['deleted', 'failed'],
     setup(props, { emit, slots }) {
         const collection = ref<ReloadableCollection | null>(null);
-        const reload = createCollectionReloader(() => collection.value);
+        const reload = createCollectionReloader(
+            () => collection.value,
+            () => props.view.pending.value,
+        );
 
         // The collection reads its `query` prop on every load but does not
         // watch it, so a changed filter, sort or folder asks for the reload.
@@ -110,6 +121,7 @@ export default defineComponent({
             :body="{tag: 'div'}"
             :footer="true"
             :load-on-setup="!pending"
+            :realtime="realtime"
             @deleted="handleDeleted"
             @failed="handleFailed"
         >

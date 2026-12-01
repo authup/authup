@@ -118,6 +118,8 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.UPDATED_AT },
         ]);
 
         const searchFields = computed<FormOption[]>(() => [
@@ -130,22 +132,22 @@ export default defineComponent({
             { value: 'false', label: translations.filterCustom },
         ]);
 
-        const columns : TableColumn<Realm>[] = withSortableColumns([
+        const columns = computed<TableColumn<Realm>[]>(() => withSortableColumns([
             {
                 key: 'name',
-                label: 'Name',
+                label: translations.name,
                 headerClass: 'text-left',
                 cellClass: 'text-left',
             },
             {
                 key: 'updatedAt',
-                label: 'Updated At',
+                label: translations.updatedAt,
                 headerClass: 'text-center',
                 cellClass: 'text-center',
             },
             {
                 key: 'createdAt',
-                label: 'Created At',
+                label: translations.createdAt,
                 headerClass: 'text-center',
                 cellClass: 'text-center',
             },
@@ -154,7 +156,7 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ], SORT_KEYS);
+        ], SORT_KEYS));
 
         return {
             ARealms,
@@ -179,6 +181,7 @@ export default defineComponent({
 <template>
     <AEntityDataView
         :view="view"
+        :realtime="!filter"
         :component="ARealms"
         :query="query"
         :columns="columns"
