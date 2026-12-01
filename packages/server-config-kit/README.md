@@ -170,10 +170,10 @@ const document = buildSchemaJSONSchema(SCHEMA, { title: 'my-service' });
 |---|---|
 | `readEnvString` | The string; an empty string is skipped |
 | `readEnvRaw` | The untrimmed string; skipped when blank |
-| `readEnvInt` | An integer through `envix` |
+| `readEnvInt` | A plain decimal integer; any other non-blank value throws naming the variable |
 | `readEnvBool` | Lenient boolean through `envix`; an unrecognized value is skipped |
 | `readEnvBoolStrict` | Accepts `true t 1 yes y on` and `false f 0 no n off`, case-insensitive; any other non-blank value throws naming the variable |
-| `readEnvArray` | A comma-separated list; an empty list is skipped |
+| `readEnvArray` | A comma-separated list of trimmed entries; an empty list is skipped |
 | `readEnvBoolOrString` | A boolean word as a boolean, anything else as a string (a connection URL) |
 
 ## API

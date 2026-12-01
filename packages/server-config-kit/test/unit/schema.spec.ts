@@ -21,6 +21,7 @@ import {
     findUnknownSchemaPaths,
     mergeSchemaData,
     mountSchema,
+    readEnvArray,
     readEnvBoolOrString,
     readEnvInt,
     readEnvString,
@@ -399,6 +400,39 @@ describe('readEnvBoolOrString', () => {
 
     it('should pass a connection string through', () => {
         expect(readEnvBoolOrString('redis://127.0.0.1', 'REDIS')).toEqual('redis://127.0.0.1');
+    });
+});
+
+describe('readEnvInt', () => {
+    it('should skip a blank value', () => {
+        expect(readEnvInt('', 'PORT')).toBeUndefined();
+        expect(readEnvInt('  ', 'PORT')).toBeUndefined();
+    });
+
+    it('should read a decimal integer', () => {
+        expect(readEnvInt('3000', 'PORT')).toEqual(3000);
+        expect(readEnvInt(' 0 ', 'PORT')).toEqual(0);
+    });
+
+    it('should refuse a value that is not a plain integer, naming the variable', () => {
+        for (const raw of ['1h', '3000x', '0x10', '1e3', '1.5', 'abc']) {
+            expect(() => readEnvInt(raw, 'TOKEN_ACCESS_MAX_AGE')).toThrow(/TOKEN_ACCESS_MAX_AGE/);
+        }
+    });
+
+    it('should not echo the value', () => {
+        expect(() => readEnvInt('s3cret', 'PORT')).not.toThrow(/s3cret/);
+    });
+});
+
+describe('readEnvArray', () => {
+    it('should skip a list without entries', () => {
+        expect(readEnvArray('', 'CORS')).toBeUndefined();
+        expect(readEnvArray(' , ,', 'CORS')).toBeUndefined();
+    });
+
+    it('should trim the entries and drop the empty ones', () => {
+        expect(readEnvArray('a, b,,c ', 'CORS')).toEqual(['a', 'b', 'c']);
     });
 });
 
