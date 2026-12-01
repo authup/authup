@@ -10,6 +10,7 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 import {
     buildAuthorizeURL,
@@ -44,7 +45,8 @@ const CALLBACK = 'https://auth.example.com/console/admin/clients/test/callback';
 
 describe('client sign-in test helpers', () => {
     afterEach(() => {
-        sessionStorage.clear();
+        localStorage.clear();
+        vi.restoreAllMocks();
     });
 
     it('derives the S256 challenge from the verifier', async () => {
@@ -139,7 +141,7 @@ describe('client sign-in test helpers', () => {
             verifier: 'v1',
             redirectUri: CALLBACK,
             scopes: ['openid'],
-            createdAt: 1,
+            createdAt: Date.now(),
         };
 
         saveAttempt(attempt);
@@ -148,5 +150,40 @@ describe('client sign-in test helpers', () => {
 
         deleteAttempt('s1');
         expect(readAttempt('s1')).toBeUndefined();
+    });
+
+    it('hands an attempt to another tab of the console', () => {
+        saveAttempt({
+            clientId: 'c1',
+            state: 's1',
+            nonce: 'n1',
+            verifier: 'v1',
+            redirectUri: CALLBACK,
+            scopes: [],
+            createdAt: Date.now(),
+        });
+
+        // a tab opened with noopener starts with an empty session storage
+        sessionStorage.clear();
+
+        expect(readAttempt('s1')?.verifier).toEqual('v1');
+    });
+
+    it('forgets an attempt older than ten minutes', () => {
+        const now = Date.now();
+        saveAttempt({
+            clientId: 'c1',
+            state: 's1',
+            nonce: 'n1',
+            verifier: 'v1',
+            redirectUri: CALLBACK,
+            scopes: [],
+            createdAt: now,
+        });
+
+        vi.spyOn(Date, 'now').mockReturnValue(now + (10 * 60 * 1000) + 1);
+
+        expect(readAttempt('s1')).toBeUndefined();
+        expect(localStorage.length).toEqual(0);
     });
 });

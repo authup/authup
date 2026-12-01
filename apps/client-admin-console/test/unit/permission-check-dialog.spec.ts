@@ -483,6 +483,25 @@ describe('permission check dialog', () => {
         wrapper.unmount();
     });
 
+    it('should drop the verdicts once the policy data changes', async () => {
+        allow('all');
+
+        const { wrapper } = await mountPermissions();
+
+        await openCheck(wrapper);
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
+
+        await typeInto('[data-check-data-input]', JSON.stringify({ attributes: { a: 1 } }));
+        await runCheck(GRANTED_ID);
+        await vi.waitFor(() => expect(rowIcon(GRANTED_ID)?.getAttribute('data-check-icon')).toEqual('granted'), { timeout: 10_000 });
+
+        await typeInto('[data-check-data-input]', JSON.stringify({ attributes: { a: 2 } }));
+
+        expect(rowIcon(GRANTED_ID)).toBeNull();
+
+        wrapper.unmount();
+    });
+
     it.each(['{nope', '[1]', '1', 'null'])('should block the check on policy data that is not a JSON object (%s)', async (text) => {
         allow('all');
 

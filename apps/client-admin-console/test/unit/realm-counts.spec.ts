@@ -245,6 +245,51 @@ describe('realm overview counts', () => {
         wrapper.unmount();
     });
 
+    it('should keep the newer count when a realm is visited again', async () => {
+        allow('all');
+
+        const realmId = ref(REALM_ID);
+        const Host = defineComponent({ render: () => h(RealmCounts, { realmId: realmId.value }) });
+
+        let releaseFirst : (() => void) | undefined;
+        let firstVisit = true;
+
+        const { wrapper } = await mountPage('/', {
+            'POST /authorization/check': checkAnswer,
+            'GET /clients': (request) => {
+                const answer = totals({ [OTHER_REALM_ID]: 8, realmId: 5 })(request);
+
+                if (firstVisit && filterOf(request).includes(REALM_ID)) {
+                    firstVisit = false;
+
+                    // the first visit's count arrives last, with an outdated total
+                    return new Promise((resolve) => {
+                        releaseFirst = () => resolve({ ...answer, meta: { ...answer.meta, total: 99 } });
+                    });
+                }
+
+                return answer;
+            },
+            '*': totals({}),
+        }, [{ path: '/', component: Host }]);
+
+        await vi.waitFor(() => expect(releaseFirst).toBeDefined(), { timeout: 10_000 });
+
+        realmId.value = OTHER_REALM_ID;
+        await flushPromises();
+        realmId.value = REALM_ID;
+        await flushPromises();
+
+        await vi.waitFor(() => expect(card(wrapper, 'clients').find('[data-count-total]').text()).toEqual('5'), { timeout: 10_000 });
+
+        releaseFirst!();
+        await flushPromises();
+
+        expect(card(wrapper, 'clients').find('[data-count-total]').text()).toEqual('5');
+
+        wrapper.unmount();
+    });
+
     it('should re-check and recount when the realm changes', async () => {
         allow('all');
 

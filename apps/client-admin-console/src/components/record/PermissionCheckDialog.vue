@@ -144,7 +144,7 @@ export default defineComponent({
         const owners = ref<Record<string, string>>({});
 
         let generation = 0;
-        // Bumped per opening, so a check outliving its opening leaves a later one alone.
+        // Bumped per opening and per policy-data edit, so a check outliving its input leaves a later one alone.
         let opening = 0;
 
         const label = (permission: Permission) => translateEntityName(EntityType.PERMISSION, permission);
@@ -280,6 +280,13 @@ export default defineComponent({
             results.value = {};
             load();
         }, { immediate: true });
+
+        // a verdict belongs to the data it was checked with
+        watch(data, () => {
+            opening += 1;
+            busy.value = false;
+            results.value = {};
+        });
 
         watch(term, (value) => {
             if (value !== queried && props.open) {

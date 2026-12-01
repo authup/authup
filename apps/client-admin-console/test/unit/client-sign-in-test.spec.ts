@@ -135,13 +135,13 @@ function attemptFor(state: string) {
         verifier: 'v1',
         redirectUri: callbackURI(),
         scopes: ['openid'],
-        createdAt: 1,
+        createdAt: Date.now(),
     };
 }
 
 describe('src/components/record/ClientSignInTest.vue', () => {
     afterEach(() => {
-        sessionStorage.clear();
+        localStorage.clear();
         vi.restoreAllMocks();
     });
 
@@ -295,6 +295,22 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         expect(wrapper.find('[data-client-test-nonce-mismatch]').exists()).toBe(true);
         expect(readAttempt('s1')).toBeUndefined();
         expect(wrapper.find('[data-client-test-exchange]').exists()).toBe(false);
+    });
+
+    it('keeps the code exchange after a client credentials run', async () => {
+        saveAttempt(attemptFor('s1'));
+        saveResult('s1', { code: 'c1' });
+
+        const { wrapper } = await mountTest(buildClient({ authMethod: 'client_secret_basic' as Client['authMethod'], redirectUri: callbackURI() }), {
+            'POST /token': () => ({ access_token: buildToken({ sub: 'c1' }), token_type: 'Bearer' }),
+        }, '/?test=s1');
+
+        await wrapper.find('[data-client-test-secret]').setValue('secret');
+        await wrapper.find('[data-client-test-client-credentials]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('[data-client-test-token="access_token"]').exists()).toBe(true);
+        expect(wrapper.find('[data-client-test-exchange]').exists()).toBe(true);
     });
 
     it('keeps the attempt when the exchange is refused', async () => {

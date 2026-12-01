@@ -197,8 +197,15 @@ export default defineComponent({
         const counts = reactive<Record<string, Count | undefined>>({});
         // at most one request per count while it is unset, per counted realm
         let loading = new Set<string>();
+        // bumped per realm change: a realm visited again must not take a
+        // response from its earlier visit
+        let generation = 0;
 
         watch(() => props.realmId, (realmId) => {
+            generation += 1;
+
+            const current = generation;
+
             readable.value = new Set();
             loading = new Set();
 
@@ -207,7 +214,7 @@ export default defineComponent({
             }
 
             checkReadable(client, realmId).then((names) => {
-                if (realmId === props.realmId) {
+                if (current === generation) {
                     readable.value = names;
                 }
             });
@@ -217,6 +224,7 @@ export default defineComponent({
 
         watch(visible, (definitions) => {
             const { realmId } = props;
+            const current = generation;
             const pending = loading;
 
             for (const definition of definitions) {
@@ -228,7 +236,7 @@ export default defineComponent({
 
                 definition.load(client, realmId)
                     .then((count) => {
-                        if (realmId === props.realmId) {
+                        if (current === generation) {
                             counts[definition.key] = count;
                         }
                     })

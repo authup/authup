@@ -50,6 +50,17 @@ function mountView(props: Record<string, unknown> = {}) {
 
         urls.push(url);
 
+        if (url.includes('nobody-matches-this')) {
+            return {
+                data: [],
+                meta: {
+                    total: 0,
+                    limit: 50,
+                    offset: 0,
+                },
+            };
+        }
+
         if (url.includes('carol')) {
             return {
                 data: [{
@@ -224,10 +235,11 @@ describe('AEventDataView', () => {
         const input = await vi.waitFor(() => wrapper.get('input[type="search"][data-performer-search]'));
 
         await input.setValue('nobody-matches-this');
-        await new Promise((resolve) => {
-            setTimeout(resolve, 300);
-        });
-        await flushPromises();
+
+        const select = () => wrapper.findAllComponents(VCFilterSelect)
+            .find((component) => component.props('label') === 'Performed by')!;
+
+        await vi.waitFor(() => expect(select().props('options')).toEqual([]));
 
         expect(wrapper.text()).toContain('Performed by');
     });

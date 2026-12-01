@@ -8,32 +8,90 @@
 import { isObject } from '@authup/kit';
 import type { ClientTestAttempt, ClientTestCallbackResult } from './types.ts';
 
-const ATTEMPT_PREFIX = 'authup:client-test:attempt:';
-const RESULT_PREFIX = 'authup:client-test:result:';
+const PREFIX = 'authup:client-test:';
+const ATTEMPT_PREFIX = `${PREFIX}attempt:`;
+const RESULT_PREFIX = `${PREFIX}result:`;
 
-function read(key: string) : unknown {
+/** How long a started run stays redeemable: long enough to sign in. */
+export const CLIENT_TEST_ATTEMPT_TTL = 10 * 60 * 1000;
+
+type Entry = {
+    expiresAt: number,
+    value: unknown,
+};
+
+// local storage, not session storage: the authorization request may run in
+// a tab opened with noopener, which starts with a session storage of its own
+function storage() : Storage | undefined {
     try {
-        const raw = sessionStorage.getItem(key);
-
-        return raw ? JSON.parse(raw) : undefined;
+        return localStorage;
     } catch {
         return undefined;
     }
 }
 
-function write(key: string, value: unknown) : void {
-    try {
-        sessionStorage.setItem(key, JSON.stringify(value));
-    } catch {
-        // storage blocked: the run cannot be resumed, the callback says so
-    }
+function isEntry(value: unknown) : value is Entry {
+    return isObject(value) && typeof value.expiresAt === 'number';
 }
 
 function remove(key: string) : void {
     try {
-        sessionStorage.removeItem(key);
+        storage()?.removeItem(key);
     } catch {
         // nothing stored
+    }
+}
+
+function read(key: string) : unknown {
+    try {
+        const raw = storage()?.getItem(key);
+        const entry : unknown = raw ? JSON.parse(raw) : undefined;
+
+        if (!isEntry(entry)) {
+            return undefined;
+        }
+
+        if (entry.expiresAt <= Date.now()) {
+            remove(key);
+
+            return undefined;
+        }
+
+        return entry.value;
+    } catch {
+        return undefined;
+    }
+}
+
+/** Drop every run nobody finished, so no verifier outlives its window. */
+function prune() : void {
+    const target = storage();
+    if (!target) {
+        return;
+    }
+
+    const keys : string[] = [];
+
+    for (let i = 0; i < target.length; i++) {
+        const key = target.key(i);
+
+        if (key && key.startsWith(PREFIX)) {
+            keys.push(key);
+        }
+    }
+
+    keys.forEach((key) => read(key));
+}
+
+function write(key: string, value: unknown) : void {
+    prune();
+
+    try {
+        const entry : Entry = { expiresAt: Date.now() + CLIENT_TEST_ATTEMPT_TTL, value };
+
+        storage()?.setItem(key, JSON.stringify(entry));
+    } catch {
+        // storage blocked: the run cannot be resumed, the callback says so
     }
 }
 

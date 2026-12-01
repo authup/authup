@@ -72,6 +72,8 @@ export default defineComponent({
         const tokens = ref<TokenSet>();
         const output = ref<{ label: string, value: unknown }>();
         const revoked = ref(false);
+        // the code is single-use; another grant's tokens leave it unspent
+        const exchanged = ref(false);
 
         const credentials = () => ({
             client_id: props.entity.id,
@@ -103,6 +105,7 @@ export default defineComponent({
                 code_verifier: props.attempt.verifier,
             }) as TokenSet;
 
+            exchanged.value = true;
             revoked.value = false;
             output.value = undefined;
 
@@ -222,6 +225,7 @@ export default defineComponent({
             decoded,
             error,
             exchange,
+            exchanged,
             format,
             formatJSON,
             introspect,
@@ -293,7 +297,7 @@ export default defineComponent({
 
         <div class="flex flex-wrap gap-2">
             <VCButton
-                v-if="attempt && result?.code && !tokens"
+                v-if="attempt && result?.code && !exchanged"
                 color="primary"
                 :disabled="busy"
                 data-client-test-exchange
