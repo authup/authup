@@ -311,49 +311,6 @@ export default defineComponent({
             </p>
         </div>
         <AFormSection
-            v-if="changes.length > 0"
-            :title="translations.activityChanges"
-            :description="translations.eventSectionChangesHint"
-        >
-            <div
-                class="a-form-section-full overflow-x-auto"
-                data-event-changes
-            >
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="text-left text-xs text-fg-muted">
-                            <th class="py-1 pe-4 font-semibold">
-                                {{ translations.eventChangeField }}
-                            </th>
-                            <th class="py-1 pe-4 font-semibold">
-                                {{ translations.eventChangeBefore }}
-                            </th>
-                            <th class="py-1 font-semibold">
-                                {{ translations.eventChangeAfter }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="change in changes"
-                            :key="change.field"
-                            class="border-t border-border align-top"
-                        >
-                            <td class="py-1.5 pe-4 font-mono">
-                                {{ change.field }}
-                            </td>
-                            <td class="py-1.5 pe-4 font-mono text-error-600 [overflow-wrap:anywhere]">
-                                {{ change.previous }}
-                            </td>
-                            <td class="py-1.5 font-mono text-success-600 [overflow-wrap:anywhere]">
-                                {{ change.next }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </AFormSection>
-        <AFormSection
             v-if="references.length > 0"
             :title="translations.eventSectionReferences"
             :description="translations.eventSectionReferencesHint"
@@ -497,6 +454,49 @@ export default defineComponent({
                     </dd>
                 </div>
             </dl>
+        </AFormSection>
+        <AFormSection
+            v-if="changes.length > 0"
+            :title="translations.activityChanges"
+            :description="translations.eventSectionChangesHint"
+        >
+            <div
+                class="a-form-section-full overflow-x-auto"
+                data-event-changes
+            >
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs text-fg-muted">
+                            <th class="py-1 pe-4 font-semibold">
+                                {{ translations.eventChangeField }}
+                            </th>
+                            <th class="py-1 pe-4 font-semibold">
+                                {{ translations.eventChangeBefore }}
+                            </th>
+                            <th class="py-1 font-semibold">
+                                {{ translations.eventChangeAfter }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="change in changes"
+                            :key="change.field"
+                            class="border-t border-border align-top"
+                        >
+                            <td class="py-1.5 pe-4 font-mono">
+                                {{ change.field }}
+                            </td>
+                            <td class="py-1.5 pe-4 font-mono text-error-600 [overflow-wrap:anywhere]">
+                                {{ change.previous }}
+                            </td>
+                            <td class="py-1.5 font-mono text-success-600 [overflow-wrap:anywhere]">
+                                {{ change.next }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </AFormSection>
         <details
             v-if="dataFormatted"
