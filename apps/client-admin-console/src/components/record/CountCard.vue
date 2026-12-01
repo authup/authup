@@ -1,0 +1,56 @@
+<!--
+  - Copyright (c) 2026.
+  - Author Peter Placzek (tada5hi)
+  - For the full copyright and license information,
+  - view the LICENSE file that was distributed with this source code.
+  -->
+<script lang="ts">
+import { VCLink } from '@vuecs/link';
+import { defineComponent } from 'vue';
+
+/** One count on an overview page: a label, the number and a short line, linking to the list behind it. */
+export default defineComponent({
+    components: { VCLink },
+    props: {
+        label: {
+            type: String,
+            required: true,
+        },
+        total: {
+            type: Number,
+            default: undefined,
+        },
+        subtitle: {
+            type: String,
+            default: undefined,
+        },
+        to: {
+            type: String,
+            required: true,
+        },
+        ariaLabel: {
+            type: String,
+            default: undefined,
+        },
+    },
+});
+</script>
+<template>
+    <VCLink
+        :to="to"
+        :aria-label="ariaLabel"
+        class="flex h-full flex-col gap-1 rounded-lg border border-border bg-bg-elevated px-4 py-3 text-fg
+            no-underline transition-colors hover:border-primary-500"
+    >
+        <span class="text-xs uppercase tracking-wide text-fg-muted">{{ label }}</span>
+        <span
+            class="text-2xl font-bold"
+            data-count-total
+        >{{ typeof total === 'number' ? total : '–' }}</span>
+        <span
+            v-if="subtitle"
+            class="truncate text-xs text-fg-muted"
+            data-count-subtitle
+        >{{ subtitle }}</span>
+    </VCLink>
+</template>

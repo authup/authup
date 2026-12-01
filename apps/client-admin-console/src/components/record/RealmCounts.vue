@@ -1,0 +1,272 @@
+<!--
+  - Copyright (c) 2026.
+  - Author Peter Placzek (tada5hi)
+  - For the full copyright and license information,
+  - view the LICENSE file that was distributed with this source code.
+  -->
+<script lang="ts">
+import type { IClient } from '@authup/core-http-kit';
+import { EventName, PermissionName } from '@authup/core-kit';
+import {
+    TranslatorTranslationAppKey,
+    TranslatorTranslationEntityKey,
+    TranslatorTranslationNamespace,
+} from '@authup/i18n';
+import {
+    injectHTTPClient,
+    usePermissionCheckState,
+    useTranslation,
+    useTranslations,
+} from '@authup/client-web-kit';
+import {
+    and,
+    eq,
+    gt,
+    gte,
+} from '@rapiq/core';
+import type { PropType } from 'vue';
+import {
+    computed,
+    defineComponent,
+    reactive,
+    watch,
+} from 'vue';
+import CountCard from './CountCard.vue';
+
+type Count = {
+    total: number,
+    /** A second count shown under the total, e.g. the inactive users. */
+    detail?: number,
+};
+
+type CountDefinition = {
+    key: string,
+    permission: PermissionName,
+    to: string,
+    load: (client: IClient, realmId: string) => Promise<Count>,
+};
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+/** A collection's total under a filter: one row is enough, `meta.total` holds the count. */
+async function totalOf(
+    load: (query: Record<string, unknown>) => Promise<{ meta: { total: number } }>,
+    filters: unknown,
+) : Promise<number> {
+    const response = await load({ filters, pagination: { limit: 1 } });
+
+    return response.meta.total;
+}
+
+const DEFINITIONS : CountDefinition[] = [
+    {
+        key: 'users',
+        permission: PermissionName.USER_READ,
+        to: '/users',
+        load: async (client, realmId) => {
+            const [total, inactive] = await Promise.all([
+                totalOf((q) => client.user.getMany(q), { realmId }),
+                totalOf((q) => client.user.getMany(q), { realmId, active: false }),
+            ]);
+
+            return { total, detail: inactive };
+        },
+    },
+    {
+        key: 'clients',
+        permission: PermissionName.CLIENT_READ,
+        to: '/clients',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.client.getMany(q), { realmId }) }),
+    },
+    {
+        key: 'roles',
+        permission: PermissionName.ROLE_READ,
+        to: '/roles',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.role.getMany(q), { realmId }) }),
+    },
+    {
+        key: 'permissions',
+        permission: PermissionName.PERMISSION_READ,
+        to: '/permissions',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.permission.getMany(q), { realmId }) }),
+    },
+    {
+        key: 'identity-providers',
+        permission: PermissionName.IDENTITY_PROVIDER_READ,
+        to: '/identity-providers',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.identityProvider.getMany(q), { realmId }) }),
+    },
+    {
+        key: 'sessions',
+        permission: PermissionName.SESSION_READ,
+        to: '/sessions',
+        load: async (client, realmId) => ({
+            total: await totalOf(
+                (q) => client.session.getMany(q),
+                and(eq('realmId', realmId), gt('expiresAt', new Date().toISOString())),
+            ),
+        }),
+    },
+    {
+        key: 'keys',
+        permission: PermissionName.KEY_READ,
+        to: '/keys',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.key.getMany(q), { realmId }) }),
+    },
+    {
+        key: 'sign-ins',
+        permission: PermissionName.EVENT_READ,
+        to: '/events',
+        load: async (client, realmId) => {
+            const since = gte('createdAt', new Date(Date.now() - WEEK).toISOString());
+            const [total, failed] = await Promise.all([
+                totalOf((q) => client.event.getMany(q), and(eq('realmId', realmId), eq('name', EventName.LOGIN), since)),
+                totalOf((q) => client.event.getMany(q), and(eq('realmId', realmId), eq('name', EventName.LOGIN_FAILED), since)),
+            ]);
+
+            return { total, detail: failed };
+        },
+    },
+];
+
+/**
+ * The counts of a realm's Overview: how much the realm holds, each card
+ * shown only when the actor may read that collection.
+ */
+export default defineComponent({
+    components: { CountCard },
+    props: {
+        realmId: {
+            type: String as PropType<string>,
+            required: true,
+        },
+    },
+    setup(props) {
+        const client = injectHTTPClient();
+
+        const checks = Object.fromEntries(DEFINITIONS
+            .map((definition) => [definition.key, usePermissionCheckState({ name: definition.permission })]));
+
+        const counts = reactive<Record<string, Count | undefined>>({});
+
+        const visible = computed(() => DEFINITIONS.filter((definition) => checks[definition.key]!.allowed.value));
+
+        watch([visible, () => props.realmId], ([definitions]) => {
+            for (const definition of definitions) {
+                if (counts[definition.key]) {
+                    continue;
+                }
+
+                definition.load(client, props.realmId)
+                    .then((count) => {
+                        counts[definition.key] = count;
+                    })
+                    .catch(() => {
+                        // a count is decoration: a failed one stays a dash
+                    });
+            }
+        }, { immediate: true });
+
+        const translations = useTranslations([
+            {
+                namespace: TranslatorTranslationNamespace.ENTITY, 
+                key: TranslatorTranslationEntityKey.USER, 
+                count: 2, 
+            },
+            {
+                namespace: TranslatorTranslationNamespace.ENTITY, 
+                key: TranslatorTranslationEntityKey.CLIENT, 
+                count: 2, 
+            },
+            {
+                namespace: TranslatorTranslationNamespace.ENTITY, 
+                key: TranslatorTranslationEntityKey.ROLE, 
+                count: 2, 
+            },
+            {
+                namespace: TranslatorTranslationNamespace.ENTITY, 
+                key: TranslatorTranslationEntityKey.PERMISSION, 
+                count: 2, 
+            },
+            {
+                namespace: TranslatorTranslationNamespace.ENTITY, 
+                key: TranslatorTranslationEntityKey.IDENTITY_PROVIDER, 
+                count: 2, 
+            },
+            {
+                namespace: TranslatorTranslationNamespace.ENTITY, 
+                key: TranslatorTranslationEntityKey.KEY, 
+                count: 2, 
+            },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_COUNT_ACTIVE_SESSIONS },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_COUNT_SIGN_INS },
+        ]);
+
+        const inactive = useTranslation({
+            namespace: TranslatorTranslationNamespace.APP,
+            key: TranslatorTranslationAppKey.REALM_COUNT_INACTIVE,
+            data: { total: computed(() => counts.users?.detail ?? 0) },
+        });
+
+        const failed = useTranslation({
+            namespace: TranslatorTranslationNamespace.APP,
+            key: TranslatorTranslationAppKey.REALM_COUNT_FAILED,
+            data: { total: computed(() => counts['sign-ins']?.detail ?? 0) },
+        });
+
+        const labels = computed<Record<string, string>>(() => ({
+            users: translations.user,
+            clients: translations.client,
+            roles: translations.role,
+            permissions: translations.permission,
+            'identity-providers': translations.identityProvider,
+            sessions: translations.realmCountActiveSessions,
+            keys: translations.key,
+            'sign-ins': translations.realmCountSignIns,
+        }));
+
+        const cards = computed(() => visible.value.map((definition) => {
+            const count = counts[definition.key];
+            let subtitle : string | undefined;
+
+            if (definition.key === 'users' && count?.detail) {
+                subtitle = inactive.value;
+            }
+
+            if (definition.key === 'sign-ins' && count?.detail) {
+                subtitle = failed.value;
+            }
+
+            return {
+                key: definition.key,
+                to: definition.to,
+                label: labels.value[definition.key] ?? definition.key,
+                total: count?.total,
+                subtitle,
+            };
+        }));
+
+        return { cards };
+    },
+});
+</script>
+<template>
+    <div
+        class="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-4"
+        data-realm-counts
+    >
+        <div
+            v-for="card in cards"
+            :key="card.key"
+            :data-realm-count="card.key"
+            class="min-w-0"
+        >
+            <CountCard
+                :label="card.label"
+                :total="card.total"
+                :subtitle="card.subtitle"
+                :to="card.to"
+            />
+        </div>
+    </div>
+</template>

@@ -1,7 +1,6 @@
 <script lang="ts">
 import { TranslatorTranslationActionKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { injectHTTPClient, useEntityNameTranslator, useTranslation } from '@authup/client-web-kit';
-import { VCLink } from '@vuecs/link';
 import type { PropType } from 'vue';
 import {
     computed,
@@ -10,9 +9,10 @@ import {
     ref,
 } from 'vue';
 import type { RecordView, RecordViewSummary } from '../../config/layout/types.ts';
+import CountCard from './CountCard.vue';
 
 export default defineComponent({
-    components: { VCLink },
+    components: { CountCard },
     props: {
         view: {
             type: Object as PropType<RecordView>,
@@ -70,23 +70,13 @@ export default defineComponent({
         :data-record-summary="view.key"
         class="min-w-0"
     >
-        <VCLink
+        <CountCard
             :to="url"
             data-summary-all
+            :label="title"
             :aria-label="`${title}: ${viewAll}`"
-            class="flex h-full flex-col gap-1 rounded-lg border border-border bg-bg-elevated px-4 py-3 text-fg
-                no-underline transition-colors hover:border-primary-500"
-        >
-            <span class="text-xs uppercase tracking-wide text-fg-muted">{{ title }}</span>
-            <span
-                class="text-2xl font-bold"
-                data-summary-total
-            >{{ loaded ? summary.total : '–' }}</span>
-            <span
-                v-if="summary.items.length > 0"
-                class="truncate text-xs text-fg-muted"
-                data-summary-items
-            >{{ summary.items.map((item) => item.label).join(', ') }}</span>
-        </VCLink>
+            :total="loaded ? summary.total : undefined"
+            :subtitle="summary.items.map((item) => item.label).join(', ') || undefined"
+        />
     </section>
 </template>
