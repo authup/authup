@@ -245,6 +245,7 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         expect(wrapper.find('[data-client-test-token="access_token"]').text()).toContain('u1');
         expect(wrapper.find('[data-client-test-nonce-mismatch]').exists()).toBe(true);
         expect(readAttempt('s1')).toBeUndefined();
+        expect(wrapper.find('[data-client-test-exchange]').exists()).toBe(false);
     });
 
     it('keeps the attempt when the exchange is refused', async () => {

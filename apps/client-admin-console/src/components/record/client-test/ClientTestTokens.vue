@@ -293,7 +293,7 @@ export default defineComponent({
 
         <div class="flex flex-wrap gap-2">
             <VCButton
-                v-if="attempt && result?.code"
+                v-if="attempt && result?.code && !tokens"
                 color="primary"
                 :disabled="busy"
                 data-client-test-exchange
