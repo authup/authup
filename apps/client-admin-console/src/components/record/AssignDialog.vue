@@ -132,10 +132,7 @@ export default defineComponent({
                 ) :
                 undefined;
 
-            // composeFilters over an empty base yields an empty `and()`, which the server refuses.
-            const filters = props.definition.targetFilters ?
-                composeFilters(props.definition.targetFilters, [search]) :
-                search;
+            const filters = composeFilters(props.definition.targetFilters, [search]);
 
             try {
                 const response = await api.getMany({
