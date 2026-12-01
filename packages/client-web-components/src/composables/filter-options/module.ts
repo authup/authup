@@ -118,27 +118,6 @@ export function useClientFilterOptions(context: FilterOptionsContext) : Ref<Form
     });
 }
 
-/**
- * The users a "performed by" filter offers: the realm's own, by name.
- * `enabled` gates the request on `USER_READ`.
- */
-export function useUserFilterOptions(context: FilterOptionsContext) : Ref<FormOption[]> {
-    const httpClient = injectHTTPClient();
-
-    return useFilterOptions(context, async (realmId, offset) => {
-        const response = await httpClient.user.getMany(defineQuery<User>({
-            ...(realmId ? { filters: { realmId } } : {}),
-            sorts: { name: 'ASC' },
-            pagination: { limit: FILTER_CLIENT_OPTIONS_LIMIT, offset },
-        }));
-
-        return {
-            data: response.data.map((user) => ({ value: user.id, label: user.displayName || user.name })),
-            total: response.meta?.total,
-        };
-    });
-}
-
 /** The matches one performer search offers: the user and client schemas' `pagination.maxLimit`. */
 export const PERFORMER_SEARCH_LIMIT = 50;
 

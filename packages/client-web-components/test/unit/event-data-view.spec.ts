@@ -12,7 +12,7 @@ import vuecs from '@vuecs/core';
 import installOverlays from '@vuecs/overlays';
 import installTable from '@vuecs/table';
 import { flushPromises, mount } from '@vue/test-utils';
-import { createMemoryFilterStore } from '@vuecs/filters';
+import { VCFilterSelect, createMemoryFilterStore } from '@vuecs/filters';
 import { createPinia } from 'pinia';
 import {
     afterEach,
@@ -27,6 +27,8 @@ const noop = () => undefined;
 
 const REALM_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
 const USER_ID = '1c6d9f4e-2e3b-4d7c-8f80-9b0c1d2e3f40';
+const FOREIGN_REALM_ID = '4e8f1a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b';
+const FOREIGN_USER_ID = '3e8f1b6a-4a5d-4f9e-8ba2-1d2e3f405162';
 
 function mountView(props: Record<string, unknown> = {}) {
     const urls : string[] = [];
@@ -44,14 +46,31 @@ function mountView(props: Record<string, unknown> = {}) {
         };
     };
     const users = (request: { url: string }) => {
-        urls.push(decodeURIComponent(request.url));
+        const url = decodeURIComponent(request.url);
+
+        urls.push(url);
+
+        if (url.includes('carol')) {
+            return {
+                data: [{
+                    id: FOREIGN_USER_ID,
+                    name: 'carol',
+                    realmId: FOREIGN_REALM_ID,
+                }],
+                meta: {
+                    total: 1,
+                    limit: 50,
+                    offset: 0,
+                },
+            };
+        }
 
         return {
             data: [
                 {
-                    id: USER_ID, 
-                    name: 'alice', 
-                    displayName: 'Alice', 
+                    id: USER_ID,
+                    name: 'alice',
+                    displayName: 'Alice',
                 },
                 { id: '2d7e0a5f-3f4c-4e8d-9a91-0c1d2e3f4051', name: 'bob' },
             ],
@@ -64,10 +83,17 @@ function mountView(props: Record<string, unknown> = {}) {
     };
     const httpClient = createFakeClient({
         handlers: {
-            'GET /events': collection, 
-            'GET /users': users, 
-            '*': collection, 
-        }, 
+            'GET /events': collection,
+            'GET /users': users,
+            'GET /users/:id': () => {
+                throw new Error('not found');
+            },
+            'GET /realms': () => ({
+                data: [{ id: FOREIGN_REALM_ID, name: 'foreign' }],
+                meta: { total: 1 },
+            }),
+            '*': collection,
+        },
     });
     const store = createMemoryFilterStore();
 
@@ -144,9 +170,9 @@ describe('AEventDataView', () => {
         vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
 
         const {
-            wrapper, 
-            store, 
-            userURLs, 
+            wrapper,
+            store,
+            userURLs,
         } = mountView();
 
         store.set({ actor: 'user' });
@@ -154,7 +180,76 @@ describe('AEventDataView', () => {
 
         await vi.waitFor(() => expect(wrapper.text()).toContain('Performed by'));
         expect(userURLs()).toHaveLength(1);
-        expect(userURLs()[0]).toContain(`realmId,'${REALM_ID}'`);
+        expect(userURLs()[0]).not.toContain('realmId');
+    });
+
+    it('should offer a performer from another realm and filter by its id', async () => {
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
+
+        const {
+            wrapper,
+            store,
+            eventURLs,
+        } = mountView();
+
+        store.set({ actor: 'user' });
+        await flushPromises();
+
+        const input = await vi.waitFor(() => wrapper.get('input[type="search"][data-performer-search]'));
+
+        await input.setValue('carol');
+
+        const select = () => wrapper.findAllComponents(VCFilterSelect)
+            .find((component) => component.props('label') === 'Performed by')!;
+
+        await vi.waitFor(() => expect(select().props('options')).toEqual([
+            { value: FOREIGN_USER_ID, label: 'carol (foreign)' },
+        ]));
+
+        select().vm.$emit('update:modelValue', FOREIGN_USER_ID);
+        await flushPromises();
+
+        expect(store.values.value.performer).toEqual(FOREIGN_USER_ID);
+        await vi.waitFor(() => expect(eventURLs().at(-1)!).toContain(`eq(actorId,'${FOREIGN_USER_ID}')`));
+    });
+
+    it('should show the performer field even when no user matches', async () => {
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
+
+        const { wrapper, store } = mountView();
+
+        store.set({ actor: 'user' });
+        await flushPromises();
+
+        const input = await vi.waitFor(() => wrapper.get('input[type="search"][data-performer-search]'));
+
+        await input.setValue('nobody-matches-this');
+        await new Promise((resolve) => {
+            setTimeout(resolve, 300);
+        });
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Performed by');
+    });
+
+    it('should clear the performer search when the actor type changes', async () => {
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
+
+        const { wrapper, store } = mountView();
+
+        store.set({ actor: 'user' });
+        await flushPromises();
+
+        const input = await vi.waitFor(() => wrapper.get('input[type="search"][data-performer-search]'));
+
+        await input.setValue('carol');
+
+        store.set({ actor: 'client' });
+        await flushPromises();
+
+        const next = await vi.waitFor(() => wrapper.get<HTMLInputElement>('input[type="search"][data-performer-search]'));
+
+        expect(next.element.value).toEqual('');
     });
 
     it('should filter by actorId', async () => {

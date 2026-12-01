@@ -32,7 +32,7 @@ import {
     VCFilterSearch,
     VCFilterSelect,
 } from '@vuecs/filters';
-import { VCFormDateRange } from '@vuecs/forms';
+import { VCFormDateRange, VCFormInput } from '@vuecs/forms';
 import type { FormOption } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
@@ -41,7 +41,12 @@ import type { TableColumn } from '@vuecs/table';
 import { withSortableColumns } from '@vuecs/table';
 import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
-import { computed, defineComponent } from 'vue';
+import {
+    computed,
+    defineComponent,
+    ref,
+    watch,
+} from 'vue';
 import { useEntityDataView } from '../../../composables/data-view/index.ts';
 import {
     buildFilterDateConditions,
@@ -49,7 +54,7 @@ import {
     buildFilterValueCondition,
     compactConditions,
 } from '../../../composables/filter-condition/index.ts';
-import { useClientFilterOptions, useUserFilterOptions } from '../../../composables/filter-options/index.ts';
+import { useClientFilterOptions, usePerformerSearchOptions } from '../../../composables/filter-options/index.ts';
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
 import { useDateRangeFilter } from '../../data-view/date-range.ts';
 import { buildEventSubjectCondition } from './subject.ts';
@@ -87,6 +92,7 @@ export default defineComponent({
         VCFilterSearch,
         VCFilterSelect,
         VCFormDateRange,
+        VCFormInput,
         VCIcon,
         VCTimeago,
     },
@@ -224,18 +230,30 @@ export default defineComponent({
         const canReadClients = usePermissionCheck({ name: PermissionName.CLIENT_READ });
         const clientOptions = useClientFilterOptions({
             realmId: realmManagementId,
-            enabled: () => (shows.client || performerType.value === 'client') && canReadClients.value,
+            enabled: () => shows.client && canReadClients.value,
         });
 
         const canReadUsers = usePermissionCheck({ name: PermissionName.USER_READ });
-        const userOptions = useUserFilterOptions({
-            realmId: realmManagementId,
-            enabled: () => performerType.value === 'user' && canReadUsers.value,
+        const canReadPerformers = computed(() => (performerType.value === 'user' ?
+            canReadUsers.value :
+            canReadClients.value));
+
+        const performerTerm = ref('');
+
+        watch(performerType, () => {
+            performerTerm.value = '';
         });
 
-        const performerOptions = computed<FormOption[]>(() => (performerType.value === 'user' ?
-            userOptions.value :
-            clientOptions.value));
+        const setPerformerTerm = (value: string | null | undefined) => {
+            performerTerm.value = value ?? '';
+        };
+
+        const { options: performerOptions } = usePerformerSearchOptions({
+            type: performerType,
+            term: performerTerm,
+            selected: () => view.filter.values.value.performer || undefined,
+            enabled: canReadPerformers,
+        });
 
         const translateEntityName = useEntityNameTranslator();
         const eventLabel = (row: Pick<EventEntity, 'name'>) => translateEntityName(EntityType.EVENT, row as EventEntity);
@@ -252,6 +270,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ACTIVITY_CHANGES },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.ACTIVITY },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SEARCH },
             {
                 namespace: TranslatorTranslationNamespace.ENTITY,
                 key: TranslatorTranslationEntityKey.EVENT,
@@ -363,8 +382,11 @@ export default defineComponent({
             eventLabel,
             eventOptions,
             handleFailed: (e: Error) => emit('failed', e),
+            canReadPerformers,
             performerOptions,
+            performerTerm,
             performerType,
+            setPerformerTerm,
             query,
             refOptions,
             scopeOptions,
@@ -520,10 +542,20 @@ export default defineComponent({
                     @update:model-value="set({ actor: $event, performer: undefined })"
                 />
             </VCFilterField>
+            <!-- Upstream: tada5hi/vuecs#1821 (search input plus select until VCFormSelectSearch has a remote mode) -->
             <VCFilterField
-                v-if="performerType && (performerOptions.length > 0 || values.performer)"
+                v-if="performerType && (canReadPerformers || values.performer)"
                 :label="translations.performedBy"
             >
+                <VCFormInput
+                    v-if="canReadPerformers"
+                    :model-value="performerTerm"
+                    type="search"
+                    :placeholder="translations.search"
+                    :aria-label="translations.search"
+                    data-performer-search
+                    @update:model-value="setPerformerTerm"
+                />
                 <VCFilterSelect
                     :model-value="values.performer"
                     :options="performerOptions"
