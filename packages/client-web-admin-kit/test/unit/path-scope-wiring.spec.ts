@@ -8,7 +8,7 @@
 import { HTTPClientSymbol } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import { flushPromises, mount } from '@vue/test-utils';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createMemoryFilterStore } from '@vuecs/filters';
 import { defineComponent, h, ref } from 'vue';
 import { describe, expect, it } from 'vitest';
 import type { PathScope } from '../../src/index.ts';
@@ -40,8 +40,8 @@ const PATHS = [
 ];
 
 /**
- * Mount `usePathScope` the way a collection page does: behind a real router
- * carrying `?path=`, and behind a permission check that starts fail-closed
+ * Mount `usePathScope` the way a collection page does: over a store
+ * carrying `path`, and behind a permission check that starts fail-closed
  * and settles one tick later, which is what an actual page hands it.
  */
 type MountOptions = {
@@ -78,12 +78,7 @@ async function mountScope(path: string, withRealm: boolean | MountOptions = true
         },
     });
 
-    const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [{ path: '/users', component: { render: () => null } }],
-    });
-
-    await router.push(`/users?path=${encodeURIComponent(path)}`);
+    const store = createMemoryFilterStore(path ? { path } : {});
 
     const enabled = ref<boolean>(false);
     const settled = ref<boolean>(false);
@@ -93,6 +88,7 @@ async function mountScope(path: string, withRealm: boolean | MountOptions = true
     const component = defineComponent({
         setup() {
             scope = usePathScope({
+                store,
                 realmId: realm,
                 enabled,
                 settled,
@@ -102,12 +98,7 @@ async function mountScope(path: string, withRealm: boolean | MountOptions = true
         },
     });
 
-    mount(component, {
-        global: {
-            plugins: [router],
-            provide: { [HTTPClientSymbol]: httpClient },
-        },
-    });
+    mount(component, { global: { provide: { [HTTPClientSymbol]: httpClient } } });
 
     await flushPromises();
 
@@ -286,28 +277,16 @@ describe('src/composables/path-scope -> usePathScope', () => {
             },
         });
 
-        const router = createRouter({
-            history: createMemoryHistory(),
-            routes: [{ path: '/users', component: { render: () => null } }],
-        });
-
-        await router.push('/users');
-
         const realm = ref<string>(REALM_ID);
         let scope : PathScope | undefined;
 
         mount(defineComponent({
             setup() {
-                scope = usePathScope({ realmId: realm });
+                scope = usePathScope({ store: createMemoryFilterStore(), realmId: realm });
 
                 return () => h('div');
             },
-        }), {
-            global: {
-                plugins: [router],
-                provide: { [HTTPClientSymbol]: httpClient },
-            },
-        });
+        }), { global: { provide: { [HTTPClientSymbol]: httpClient } } });
 
         await flushPromises();
 

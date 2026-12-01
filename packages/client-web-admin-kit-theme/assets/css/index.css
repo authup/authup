@@ -8,6 +8,12 @@
  */
 
 /*
+ * The filter layout and the drawer toggle position themselves through the
+ * stylesheet of `@vuecs/filters`; the colors come from the main theme.
+ */
+@import "@vuecs/filters/style.css" layer(components);
+
+/*
  * `../../../client-web-admin-kit` is layout-agnostic: it hits the sibling
  * workspace package from `packages/client-web-admin-kit-theme/assets/css`
  * and the sibling installed package from `node_modules/@authup/...`.

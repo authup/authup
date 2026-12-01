@@ -88,6 +88,34 @@ export function buildFilterValueCondition(field: string, value: string) : ICondi
     return value ? eq(field, value) : undefined;
 }
 
+/** The owner filter's value for a definition no client owns. */
+export const FILTER_OWNER_NONE = 'none';
+
+/** The owning client from the route, {@link FILTER_OWNER_NONE} as no owner. */
+export function buildFilterOwnerCondition(value: string) : ICondition | undefined {
+    if (!value) {
+        return undefined;
+    }
+
+    return eq('clientId', value === FILTER_OWNER_NONE ? null : value);
+}
+
+/** The realm filter's values: global definitions, or the managed realm's own. */
+export const FILTER_REALM_GLOBAL = 'global';
+export const FILTER_REALM_CURRENT = 'current';
+
+export function buildFilterRealmCondition(value: string, realmId: string | null) : ICondition | undefined {
+    if (value === FILTER_REALM_GLOBAL) {
+        return eq('realmId', null);
+    }
+
+    if (value === FILTER_REALM_CURRENT) {
+        return eq('realmId', realmId);
+    }
+
+    return undefined;
+}
+
 export function compactConditions(conditions: (ICondition | undefined)[]) : ICondition[] {
     return conditions.filter((condition): condition is ICondition => !!condition);
 }

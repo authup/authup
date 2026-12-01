@@ -17,8 +17,8 @@ import {
     buildPathCollectionFilters,
     buildPathScopeFilters,
     collectPathPages,
+    createCollectionReloader,
     readPathScopeQuery,
-    reloadCollection,
 } from '../../src/index.ts';
 
 const SALES_ID = '1f9b2c6d-8a4e-4c1b-9f2a-6d3e5c7b8a90';
@@ -255,11 +255,11 @@ function createCollection(options: { busyRounds?: number } = {}) {
     return collection;
 }
 
-describe('src/composables/path-scope -> reloadCollection', () => {
+describe('src/composables/path-scope -> createCollectionReloader', () => {
     it('should ask an idle collection exactly once', async () => {
         const collection = createCollection();
 
-        await reloadCollection(() => collection);
+        await createCollectionReloader(() => collection)();
 
         expect(collection.calls).toBe(1);
     });
@@ -271,7 +271,7 @@ describe('src/composables/path-scope -> reloadCollection', () => {
     it('should wait for a busy collection and then ask exactly once', async () => {
         const collection = createCollection({ busyRounds: 2 });
 
-        await reloadCollection(() => collection);
+        await createCollectionReloader(() => collection)();
 
         expect(collection.calls).toBe(1);
     });
@@ -283,7 +283,7 @@ describe('src/composables/path-scope -> reloadCollection', () => {
         const collection = createCollection({ busyRounds: 10 });
         let mounted = true;
 
-        const reload = reloadCollection(() => (mounted ? collection : null));
+        const reload = createCollectionReloader(() => (mounted ? collection : null))();
 
         mounted = false;
 
@@ -296,19 +296,29 @@ describe('src/composables/path-scope -> reloadCollection', () => {
     // wait must abandon, or the list reloads twice and the stale one could
     // be the request that lands.
     it('should let a newer reload supersede one that is still waiting', async () => {
+        const collection = createCollection({ busyRounds: 4 });
+        const reload = createCollectionReloader(() => collection);
+
+        await Promise.all([reload(), reload()]);
+
+        expect(collection.calls).toBe(1);
+    });
+
+    // Two views on one screen: a reload of one must not abandon the other's.
+    it('should not let one view supersede the reload of another', async () => {
         const first = createCollection({ busyRounds: 4 });
         const second = createCollection();
 
-        const stale = reloadCollection(() => first);
-        const current = reloadCollection(() => second);
+        await Promise.all([
+            createCollectionReloader(() => first)(),
+            createCollectionReloader(() => second)(),
+        ]);
 
-        await Promise.all([stale, current]);
-
-        expect(first.calls).toBe(0);
+        expect(first.calls).toBe(1);
         expect(second.calls).toBe(1);
     });
 
     it('should do nothing without a collection', async () => {
-        await expect(reloadCollection(() => null)).resolves.toBeUndefined();
+        await expect(createCollectionReloader(() => null)()).resolves.toBeUndefined();
     });
 });

@@ -5,15 +5,18 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { provideDataViewStore } from '@authup/client-web-admin-kit';
 import { install } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import vuecs from '@vuecs/core';
+import { createRouteFilterStore } from '@vuecs/filters/router';
 import installNavigation from '@vuecs/navigation';
 import installOverlays from '@vuecs/overlays';
 import installTable from '@vuecs/table';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
+import type { App } from 'vue';
 import { Suspense, defineComponent, h } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
@@ -71,6 +74,8 @@ export async function mountPage(
             plugins: [
                 pinia,
                 router,
+                // the data views keep their state in the route query, as main.ts wires it
+                { install: (app: App) => provideDataViewStore(createRouteFilterStore(router), app) },
                 [vuecs, {}],
                 installOverlays,
                 installNavigation,

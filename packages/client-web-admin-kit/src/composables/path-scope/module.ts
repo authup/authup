@@ -16,8 +16,6 @@ import {
     toValue,
     watch,
 } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { writeRouteQuery } from '../route-query/index.ts';
 import type {
     PathScope,
     PathScopeContext,
@@ -114,14 +112,10 @@ export async function collectPathPages(
 const RELOAD_POLL_INTERVAL = 50;
 
 /**
- * Which reload is the current one. A newer scope supersedes an older one
- * that is still waiting, so a stale folder can never be the query that
- * lands.
- */
-let reloadGeneration = 0;
-
-/**
- * Reload a collection whose BASE query changed.
+ * A reloader for ONE collection: reload it whenever its BASE query changed.
+ * Each view owns its own, so a reload of one view never supersedes the
+ * pending reload of another; within a view a newer query supersedes an
+ * older one still waiting, so a stale folder never lands.
  *
  * The collection reads that query on every load but does not watch the
  * prop, so a page that narrows its own query has to ask for the reload.
@@ -139,36 +133,40 @@ let reloadGeneration = 0;
  * that is busy becomes idle, and an unmounted page hands back no collection
  * at all.
  */
-export async function reloadCollection<T extends ObjectLiteral>(
+export function createCollectionReloader<T extends ObjectLiteral>(
     get: () => ReloadableCollection<T> | null,
-) : Promise<void> {
-    reloadGeneration += 1;
+) : () => Promise<void> {
+    let current = 0;
 
-    const generation = reloadGeneration;
+    return async () => {
+        current += 1;
 
-    for (;;) {
-        if (generation !== reloadGeneration) {
-            return;
+        const generation = current;
+
+        for (;;) {
+            if (generation !== current) {
+                return;
+            }
+
+            const collection = get();
+
+            if (!collection) {
+                return;
+            }
+
+            if (!collection.busy) {
+                // Back to the first page: the narrowed set is shorter, so the
+                // retained offset would ask for rows past its end.
+                await collection.load({ pagination: { offset: 0 } });
+
+                return;
+            }
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, RELOAD_POLL_INTERVAL);
+            });
         }
-
-        const collection = get();
-
-        if (!collection) {
-            return;
-        }
-
-        if (!collection.busy) {
-            // Back to the first page: the narrowed set is shorter, so the
-            // retained offset would ask for rows past its end.
-            await collection.load({ pagination: { offset: 0 } });
-
-            return;
-        }
-
-        await new Promise((resolve) => {
-            setTimeout(resolve, RELOAD_POLL_INTERVAL);
-        });
-    }
+    };
 }
 
 /**
@@ -243,7 +241,8 @@ export function buildPathCollectionFilters(
 
 /**
  * The folder a collection page is scoped to, read from and written to the
- * route so the selection survives a reload and can be shared as a link.
+ * view's store (the route query in the admin console), so the selection
+ * survives a reload and can be shared as a link.
  *
  * A scope is the folder AND everything below it, so it resolves through a
  * prefix lookup into the id list the page filters by. The lookup is one
@@ -251,9 +250,8 @@ export function buildPathCollectionFilters(
  * {@see PathScope.filters} changes, since the collection reads its base
  * query per load but does not watch the prop.
  */
-export function usePathScope(context: PathScopeContext = {}) : PathScope {
-    const route = useRoute();
-    const router = useRouter();
+export function usePathScope(context: PathScopeContext) : PathScope {
+    const { store } = context;
     const httpClient = injectHTTPClient();
 
     const enabled = () => toValue(context.enabled ?? true);
@@ -262,7 +260,7 @@ export function usePathScope(context: PathScopeContext = {}) : PathScope {
     // ignored rather than resolved, so the page lists everything it would
     // have listed anyway and asks for no folder.
     const path = computed(() => (enabled() ?
-        readPathScopeQuery(route.query[PATH_SCOPE_QUERY_KEY]) :
+        readPathScopeQuery(store.values.value[PATH_SCOPE_QUERY_KEY]) :
         null));
     const paths = ref<Path[]>([]);
     const options = ref<Path[]>([]);
@@ -280,7 +278,7 @@ export function usePathScope(context: PathScopeContext = {}) : PathScope {
     // negative clears it, and the page then lists what it always would.
     const pending = computed(() => resolving.value || (
         !settled() &&
-        readPathScopeQuery(route.query[PATH_SCOPE_QUERY_KEY]) !== null
+        readPathScopeQuery(store.values.value[PATH_SCOPE_QUERY_KEY]) !== null
     ));
 
     // Two rapid selections leave two lookups in flight, and the slower one
@@ -422,7 +420,7 @@ export function usePathScope(context: PathScopeContext = {}) : PathScope {
     }, { immediate: true });
 
     const select = (value: string | null) => {
-        writeRouteQuery(router, { [PATH_SCOPE_QUERY_KEY]: value });
+        store.set({ [PATH_SCOPE_QUERY_KEY]: value });
     };
 
     return {

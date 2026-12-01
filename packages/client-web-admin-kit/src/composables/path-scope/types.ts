@@ -8,6 +8,7 @@
 import type { EntityListQueryInput, ListLoadFn } from '@authup/client-web-kit';
 import type { Path } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
+import type { FilterStore } from '@vuecs/filters';
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue';
 
 /** The filter a folder scope contributes to a collection page's query. */
@@ -28,6 +29,8 @@ export type ReloadableCollection<T extends ObjectLiteral = ObjectLiteral> = {
 };
 
 export type PathScopeContext = {
+    /** Where the folder is kept (`?path=` in the admin console). */
+    store: FilterStore,
     /** The realm whose folders are offered and resolved. */
     realmId?: MaybeRefOrGetter<string | undefined>,
     /**
@@ -84,6 +87,6 @@ export type PathScope = {
     truncated: Ref<boolean>,
     /** The `pathId` filter the page spreads into its own query. */
     filters: ComputedRef<PathScopeFilters>,
-    /** Write the folder into the route, or clear it with `null`. */
+    /** Write the folder into the store, or clear it with `null`. */
     select: (path: string | null) => void
 };

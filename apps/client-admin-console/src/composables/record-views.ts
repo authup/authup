@@ -6,11 +6,10 @@
  */
 
 import { usePermissionCheckState, useTranslations } from '@authup/client-web-kit';
-import { writeRouteQuery } from '@authup/client-web-admin-kit';
+import { injectDataViewStore } from '@authup/client-web-admin-kit';
 import { TranslatorTranslationCommonKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import type { MaybeRefOrGetter, Ref } from 'vue';
 import { computed, toValue } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
 import { RECORD_VIEW_TABS, RecordViewSections } from '../config/layout/record-views.ts';
 import type { LayoutSection } from '../config/layout/sections.ts';
 import type { RecordView, RecordViewTab } from '../config/layout/types.ts';
@@ -69,8 +68,9 @@ export function useRecordTabs(section: LayoutSection, entityId: Ref<string | und
  * actor turns out to see is never replaced by a fallback that already loaded.
  */
 export function useRecordView(section: LayoutSection, tab: MaybeRefOrGetter<RecordViewTab>) {
-    const route = useRoute();
-    const router = useRouter();
+    // The views' store is the one writer of the route query: a second
+    // writer spreading `route.query` would drop their keys (#3939).
+    const store = injectDataViewStore();
     const { views: visible, settled } = useVisibleViews(section);
     const views = computed(() => visible.value.filter((view) => view.tab === toValue(tab)));
 
@@ -79,13 +79,13 @@ export function useRecordView(section: LayoutSection, tab: MaybeRefOrGetter<Reco
             return undefined;
         }
 
-        const key = route.query.view;
+        const key = store.values.value.view;
 
         return views.value.find((view) => view.key === key) ?? views.value[0];
     });
 
     const select = (key: string) => {
-        writeRouteQuery(router, { view: key });
+        store.set({ view: key });
     };
 
     return {

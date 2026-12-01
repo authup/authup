@@ -5,35 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { PATH_SCOPE_LIMIT, collectPathPages } from '@authup/client-web-admin-kit';
 import { buildPathScopeCondition } from '@authup/client-web-kit';
 import type { Client, Path, User } from '@authup/core-kit';
 import type { IClient } from '@authup/core-http-kit';
 import { and, defineQuery, eq } from '@rapiq/core';
-
-/**
- * What deleting a folder takes with it.
- *
- * A folder delete is never refused on occupancy: the `parentId` cascade
- * removes the subtree and the `pathId` SET NULL unfiles every occupant in the
- * same statement, so the console is the only place the operator learns how
- * much that is. `subtree` is the reading the confirmation is built from; when
- * a count could not be read the dialog says so rather than naming a number it
- * does not have.
- */
-export type PathDeleteImpact = {
-    /** Folders below the one being deleted, the folder itself excluded. */
-    paths: number,
-    /** Users filed anywhere in the subtree, unfiled by the delete. */
-    users: number,
-    /** Clients filed anywhere in the subtree, unfiled by the delete. */
-    clients: number,
-    /**
-     * False when the subtree outgrew the page ceiling or a count read was
-     * refused: the numbers above are then meaningless and must not be shown.
-     */
-    resolved: boolean
-};
+import { PATH_SCOPE_LIMIT, collectPathPages } from '../path-scope/index.ts';
+import type { PathDeleteImpact } from './types.ts';
 
 /**
  * Every folder of the subtree, the folder itself included, as the ids the

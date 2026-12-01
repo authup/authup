@@ -30,7 +30,9 @@ import { de } from 'date-fns/locale/de';
 import { es } from 'date-fns/locale/es';
 import { fr } from 'date-fns/locale/fr';
 
+import { buildFilterDefaults, provideDataViewStore } from '@authup/client-web-admin-kit';
 import vuecs from '@vuecs/core';
+import { createRouteFilterStore } from '@vuecs/filters/router';
 import { installLocale } from '@vuecs/locale';
 import { syncLocale } from '@ilingo/vuecs';
 import clientWebKitTheme from '@authup/client-web-kit-theme';
@@ -71,6 +73,10 @@ app.use(pinia);
 const router = createAdminConsoleRouter(config.basePath);
 
 app.use(router);
+
+// Every data view keeps its filters, sort and folder in the route query, so
+// a filtered list survives a reload and can be shared as a link.
+provideDataViewStore(createRouteFilterStore(router), app);
 
 provideAdminConsoleConfig(config, app);
 
@@ -128,6 +134,7 @@ app.use(vuecs, {
     ...vuecsOptions,
     defaults: {
         ...vuecsOptions.defaults,
+        ...runInAppScope(app, () => buildFilterDefaults()),
         // The breadcrumb `<nav>` landmark's accessible name. `@vuecs/navigation`
         // pins it to the English literal "Breadcrumb" and no page passes
         // `:label`, so without this a screen reader announces it in English
