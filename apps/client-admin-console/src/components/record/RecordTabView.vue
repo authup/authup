@@ -85,7 +85,7 @@ export default defineComponent({
 <template>
     <div v-if="current">
         <div
-            class="inline-flex mb-3"
+            class="flex flex-wrap gap-2 mb-3"
             role="group"
             data-record-views
         >
