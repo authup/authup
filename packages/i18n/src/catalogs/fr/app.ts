@@ -80,6 +80,7 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.CLIENT_TEST_COVERED_HINT]: 'Une URI de redirection existante accepte déjà le callback de la console : {{pattern}}',
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'Les URI de redirection d\'un client intégré ne sont pas modifiées ici.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Démarrer la connexion',
+    [TranslatorTranslationAppKey.CLIENT_TEST_RUN_HINT]: 'Un test utilise le callback de la console : activez le test et choisissez-le comme URL de redirection.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'Ouvrir dans un nouvel onglet',
     [TranslatorTranslationAppKey.CLIENT_TEST_AUTHORIZE_URL]: 'URL d\'autorisation',
     [TranslatorTranslationAppKey.CLIENT_TEST_OPTIONS]: 'Options',

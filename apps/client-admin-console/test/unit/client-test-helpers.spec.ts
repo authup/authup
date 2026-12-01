@@ -16,6 +16,7 @@ import {
     createPKCE,
     decodeJWT,
     deleteAttempt,
+    filterLiteralRedirectURIs,
     findCoveringPattern,
     joinRedirectURIs,
     readAttempt,
@@ -82,6 +83,25 @@ describe('client sign-in test helpers', () => {
             prompt: 'login',
             max_age: '0',
         });
+    });
+
+    it('builds a plain link without state, nonce or PKCE', () => {
+        const url = new URL(buildAuthorizeURL({
+            apiUrl: 'https://auth.example.com/',
+            clientId: 'c1',
+            redirectUri: 'https://app.example.com/cb',
+            scopes: [],
+        }));
+
+        expect(Object.fromEntries(url.searchParams)).toEqual({
+            client_id: 'c1',
+            response_type: 'code',
+            redirect_uri: 'https://app.example.com/cb',
+        });
+    });
+
+    it('keeps only literal redirect URIs', () => {
+        expect(filterLiteralRedirectURIs(['https://a.example.com/**', 'https://b.example.com/cb'])).toEqual(['https://b.example.com/cb']);
     });
 
     it('adds and removes only the callback, keeping the other entries in order', () => {

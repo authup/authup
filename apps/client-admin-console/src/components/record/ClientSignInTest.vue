@@ -1,6 +1,12 @@
 <script lang="ts">
 import { defineQuery } from '@rapiq/core';
-import { TranslatorTranslationAppKey, TranslatorTranslationEntityKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import {
+    TranslatorTranslationActionKey,
+    TranslatorTranslationAppKey,
+    TranslatorTranslationEntityKey,
+    TranslatorTranslationFieldKey,
+    TranslatorTranslationNamespace,
+} from '@authup/i18n';
 import {
     injectHTTPClient,
     useEntityNameTranslator,
@@ -33,8 +39,10 @@ import { useErrorToast } from '../../composables/error.ts';
 import {
     CLIENT_TEST_CALLBACK_PATH,
     buildAuthorizeURL,
+    copyToClipboard,
     createPKCE,
     createRandomString,
+    filterLiteralRedirectURIs,
     findCoveringPattern,
     joinRedirectURIs,
     openAuthorizeURL,
@@ -86,6 +94,9 @@ export default defineComponent({
                 key: TranslatorTranslationEntityKey.SCOPE,
                 count: 2,
             },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.REDIRECT_URL },
+            { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.COPY },
+            { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.COPIED },
         ]);
 
         const translations = useTranslationsForNamespace(TranslatorTranslationNamespace.APP, [
@@ -94,6 +105,7 @@ export default defineComponent({
             { key: TranslatorTranslationAppKey.CLIENT_TEST_ENABLE_HINT },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_RUN },
+            { key: TranslatorTranslationAppKey.CLIENT_TEST_RUN_HINT },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_AUTHORIZE_URL },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_OPTIONS },
@@ -135,6 +147,11 @@ export default defineComponent({
                 const response = await client.client.update(props.entity.id, { redirectUri: joinRedirectURIs(next) });
 
                 redirectURIs.value = splitRedirectURIs(response.data.redirectUri);
+
+                if (value) {
+                    redirectUri.value = callbackURI;
+                }
+
                 emit('updated', response.data);
             } catch (e) {
                 await errorToast.show(e);
@@ -170,18 +187,71 @@ export default defineComponent({
             { value: 'select_account', label: 'select_account' },
         ];
 
+        // the registered URIs a link may name, and the console callback once
+        // it is accepted: the one a test run uses
+        const redirectOptions = computed<FormOption[]>(() => {
+            const entries = filterLiteralRedirectURIs(redirectURIs.value)
+                .filter((entry) => entry !== callbackURI)
+                .map((entry) => ({ value: entry, label: entry }));
+
+            return canRun.value ?
+                [{ value: callbackURI, label: callbackURI }, ...entries] :
+                entries;
+        });
+
+        const redirectUri = ref('');
+
+        watch(redirectOptions, (entries) => {
+            const values = entries.map((entry) => String(entry.value));
+            const kept = values.includes(redirectUri.value);
+
+            if (!kept) {
+                redirectUri.value = values[0] ?? '';
+            }
+        }, { immediate: true });
+
+        const isCallback = computed(() => redirectUri.value === callbackURI);
+
+        const buildRequest = () => {
+            const maxAge = Number.parseInt(options.maxAge, 10);
+
+            return {
+                apiUrl: config.apiUrl,
+                clientId: props.entity.id,
+                redirectUri: redirectUri.value || undefined,
+                scopes: scopes.value,
+                prompt: options.prompt || undefined,
+                uiLocales: options.uiLocales || undefined,
+                loginHint: options.loginHint || undefined,
+                maxAge: Number.isNaN(maxAge) ? undefined : maxAge,
+                acrValues: options.acrValues || undefined,
+            };
+        };
+
+        // a plain link to hand to another system, which adds its own state
+        // and PKCE; a test run adds them itself
+        const authorizeURL = computed(() => buildAuthorizeURL(buildRequest()));
+
+        const copied = ref(false);
+
+        const copy = async () => {
+            copied.value = await copyToClipboard(authorizeURL.value);
+        };
+
+        watch(authorizeURL, () => {
+            copied.value = false;
+        });
+
         const newTab = ref(true);
-        const authorizeURL = ref<string>();
 
         const run = async () => {
-            if (!canRun.value) {
+            if (!canRun.value || !isCallback.value) {
                 return;
             }
 
             const pkce = await createPKCE();
             const state = createRandomString(16);
             const nonce = createRandomString(16);
-            const maxAge = Number.parseInt(options.maxAge, 10);
 
             saveAttempt({
                 clientId: props.entity.id,
@@ -193,22 +263,13 @@ export default defineComponent({
                 createdAt: Date.now(),
             });
 
-            authorizeURL.value = buildAuthorizeURL({
-                apiUrl: config.apiUrl,
-                clientId: props.entity.id,
+            openAuthorizeURL(buildAuthorizeURL({
+                ...buildRequest(),
                 redirectUri: callbackURI,
-                scopes: scopes.value,
                 state,
                 nonce,
                 challenge: pkce.challenge,
-                prompt: options.prompt || undefined,
-                uiLocales: options.uiLocales || undefined,
-                loginHint: options.loginHint || undefined,
-                maxAge: Number.isNaN(maxAge) ? undefined : maxAge,
-                acrValues: options.acrValues || undefined,
-            });
-
-            openAuthorizeURL(authorizeURL.value, newTab.value);
+            }), newTab.value);
         };
 
         const testState = computed(() => (typeof route.query.test === 'string' ? route.query.test : undefined));
@@ -222,11 +283,16 @@ export default defineComponent({
             callbackURI,
             canRun,
             coveredHint,
+            copied,
+            copy,
             coveringPattern,
             enabled,
+            isCallback,
             newTab,
             options,
             promptOptions,
+            redirectOptions,
+            redirectUri,
             result,
             run,
             scopeLabel,
@@ -349,10 +415,43 @@ export default defineComponent({
             </div>
         </details>
 
+        <VCFormGroup v-if="redirectOptions.length > 0">
+            <template #label>
+                {{ translationsEntity.redirectUrl }}
+            </template>
+            <div data-client-test-redirect-uri>
+                <VCFormSelect
+                    v-model="redirectUri"
+                    :options="redirectOptions"
+                />
+            </div>
+        </VCFormGroup>
+
+        <VCFormGroup>
+            <template #label>
+                {{ translations.clientTestAuthorizeUrl }}
+            </template>
+            <div class="flex gap-2">
+                <VCFormInput
+                    class="grow font-mono"
+                    :model-value="authorizeURL"
+                    :readonly="true"
+                    data-client-test-authorize-url
+                />
+                <VCButton
+                    variant="outline"
+                    data-client-test-copy
+                    @click="copy"
+                >
+                    {{ copied ? translationsEntity.copied : translationsEntity.copy }}
+                </VCButton>
+            </div>
+        </VCFormGroup>
+
         <div class="flex flex-wrap items-center gap-3">
             <VCButton
                 color="primary"
-                :disabled="!canRun"
+                :disabled="!canRun || !isCallback"
                 data-client-test-run
                 @click="run"
             >
@@ -367,17 +466,11 @@ export default defineComponent({
                 </template>
             </VCFormSwitch>
         </div>
-
-        <VCFormGroup v-if="authorizeURL">
-            <template #label>
-                {{ translations.clientTestAuthorizeUrl }}
-            </template>
-            <VCFormInput
-                :model-value="authorizeURL"
-                :readonly="true"
-                data-client-test-authorize-url
-            />
-        </VCFormGroup>
+        <small
+            v-if="!isCallback"
+            class="text-fg-muted"
+            data-client-test-run-hint
+        >{{ translations.clientTestRunHint }}</small>
 
         <p
             v-if="unknownState"

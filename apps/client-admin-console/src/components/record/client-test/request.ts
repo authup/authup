@@ -16,18 +16,23 @@ export function buildAuthorizeURL(input: ClientTestAuthorizeInput) : string {
 
     url.searchParams.set('client_id', input.clientId);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('redirect_uri', input.redirectUri);
+
+    if (input.redirectUri) {
+        url.searchParams.set('redirect_uri', input.redirectUri);
+    }
 
     if (input.scopes.length > 0) {
         url.searchParams.set('scope', input.scopes.join(' '));
     }
 
-    url.searchParams.set('state', input.state);
-    url.searchParams.set('nonce', input.nonce);
-    url.searchParams.set('code_challenge', input.challenge);
-    url.searchParams.set('code_challenge_method', 'S256');
+    if (input.challenge) {
+        url.searchParams.set('code_challenge', input.challenge);
+        url.searchParams.set('code_challenge_method', 'S256');
+    }
 
     const optional : [string, string | number | undefined][] = [
+        ['state', input.state],
+        ['nonce', input.nonce],
         ['prompt', input.prompt],
         ['ui_locales', input.uiLocales],
         ['login_hint', input.loginHint],

@@ -9,7 +9,7 @@ import type { Client } from '@authup/core-kit';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import type { VueWrapper } from '@vue/test-utils';
 import { flushPromises } from '@vue/test-utils';
-import { VCFormSwitch } from '@vuecs/forms';
+import { VCFormSelect, VCFormSwitch } from '@vuecs/forms';
 import {
     afterEach,
     describe,
@@ -108,6 +108,13 @@ function toggleSwitch(wrapper: VueWrapper, value: boolean) {
     wrapper.find('[data-client-test-enable]').findComponent(VCFormSwitch).vm.$emit('update:modelValue', value);
 }
 
+function readAuthorizeURL(wrapper: VueWrapper) : URL {
+    const { element } = wrapper.find('[data-client-test-authorize-url]');
+    const input = element instanceof HTMLInputElement ? element : element.querySelector('input');
+
+    return new URL(input?.value ?? '');
+}
+
 const callbackURI = () => new URL(CLIENT_TEST_CALLBACK_PATH, window.location.origin).href;
 
 async function mountTest(entity: Client, handlers: FakeHandlerMap = {}, path = '/') {
@@ -196,6 +203,48 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         expect(url.searchParams.get('redirect_uri')).toEqual(callbackURI());
         expect(url.searchParams.get('nonce')).toBeTruthy();
         expect(readAttempt(state)?.nonce).toEqual(url.searchParams.get('nonce'));
+    });
+
+    it('builds a live link for a registered redirect URI, without state or PKCE', async () => {
+        const { wrapper } = await mountTest(buildClient({ redirectUri: 'https://app.example.com/**,https://app.example.com/cb' }));
+
+        const options = (wrapper.find('[data-client-test-redirect-uri]').findComponent(VCFormSelect).props('options') as { value: string }[]).map((entry) => entry.value);
+
+        expect(options).toEqual(['https://app.example.com/cb']);
+
+        const url = readAuthorizeURL(wrapper);
+
+        expect(url.searchParams.get('redirect_uri')).toEqual('https://app.example.com/cb');
+        expect(url.searchParams.has('state')).toBe(false);
+        expect(url.searchParams.has('code_challenge')).toBe(false);
+        expect(wrapper.find('[data-client-test-run]').attributes('disabled')).toBeDefined();
+        expect(wrapper.find('[data-client-test-run-hint]').exists()).toBe(true);
+    });
+
+    it('picks the callback once testing is enabled', async () => {
+        const { wrapper } = await mountTest(buildClient(), { 'POST /clients/:id': (req) => ({ data: buildClient(req.body as Partial<Client>), meta: {} }) });
+
+        toggleSwitch(wrapper, true);
+        await flushPromises();
+
+        expect(readAuthorizeURL(wrapper).searchParams.get('redirect_uri')).toEqual(callbackURI());
+        expect(wrapper.find('[data-client-test-run-hint]').exists()).toBe(false);
+    });
+
+    it('copies the live link', async () => {
+        const writeText = vi.fn(async () => undefined);
+
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+
+        const { wrapper } = await mountTest(buildClient());
+
+        await wrapper.find('[data-client-test-copy]').trigger('click');
+        await flushPromises();
+
+        expect(writeText).toHaveBeenCalledWith(expect.stringContaining('redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb'));
+        expect(wrapper.find('[data-client-test-copy]').text()).toEqual('Copied');
+
+        vi.unstubAllGlobals();
     });
 
     it('refuses a callback for an unknown state', async () => {

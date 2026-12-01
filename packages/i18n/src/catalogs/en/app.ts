@@ -80,6 +80,7 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.CLIENT_TEST_COVERED_HINT]: 'An existing redirect URI already accepts the console callback: {{pattern}}',
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'The redirect URIs of a built-in client are not changed here.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Start sign-in',
+    [TranslatorTranslationAppKey.CLIENT_TEST_RUN_HINT]: 'A test run uses the console callback: enable testing and pick it as the redirect URL.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'Open in a new tab',
     [TranslatorTranslationAppKey.CLIENT_TEST_AUTHORIZE_URL]: 'Authorize URL',
     [TranslatorTranslationAppKey.CLIENT_TEST_OPTIONS]: 'Options',

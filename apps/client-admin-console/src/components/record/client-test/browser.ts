@@ -19,3 +19,13 @@ export function openAuthorizeURL(url: string, newTab: boolean) : void {
 
     window.location.assign(url);
 }
+
+export async function copyToClipboard(value: string) : Promise<boolean> {
+    try {
+        await navigator.clipboard.writeText(value);
+
+        return true;
+    } catch {
+        return false;
+    }
+}

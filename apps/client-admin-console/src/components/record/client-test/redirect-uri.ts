@@ -39,3 +39,8 @@ export function findCoveringPattern(list: string[], uri: string) : string | unde
 
     return list.find((entry) => isSimpleURLMatch(uri, entry));
 }
+
+/** The entries a request may name verbatim: a pattern is no redirect URI. */
+export function filterLiteralRedirectURIs(list: string[]) : string[] {
+    return list.filter((entry) => !entry.includes('*'));
+}

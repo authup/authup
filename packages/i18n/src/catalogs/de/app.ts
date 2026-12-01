@@ -80,6 +80,7 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.CLIENT_TEST_COVERED_HINT]: 'Eine vorhandene Weiterleitungs-URI akzeptiert den Konsolen-Callback bereits: {{pattern}}',
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'Die Weiterleitungs-URIs eines eingebauten Clients werden hier nicht geändert.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Anmeldung starten',
+    [TranslatorTranslationAppKey.CLIENT_TEST_RUN_HINT]: 'Ein Testlauf nutzt den Konsolen-Callback: aktiviere das Testen und wähle ihn als Weiterleitungs-URL.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'In neuem Tab öffnen',
     [TranslatorTranslationAppKey.CLIENT_TEST_AUTHORIZE_URL]: 'Autorisierungs-URL',
     [TranslatorTranslationAppKey.CLIENT_TEST_OPTIONS]: 'Optionen',
