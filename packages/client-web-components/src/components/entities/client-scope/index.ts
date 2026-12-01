@@ -7,5 +7,3 @@
 
 export { AClientScope } from './AClientScope.ts';
 export { AClientScopes } from './AClientScopes.ts';
-export { default as AClientScopeAssignments } from './AClientScopeAssignments.vue';
-export { default as AClientScopeAssignment } from './AClientScopeAssignment.vue';

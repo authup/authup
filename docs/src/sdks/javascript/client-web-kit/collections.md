@@ -14,19 +14,10 @@ The package contains a **list** component for the following resources:
 - **Users**
 
 `Assignment`
-- **ClientPermissionAssignments**
-- **ClientRoleAssignments**
-- **ClientScopeAssignments**
 - **IdentityProviderRoleAssignments**
-- **PermissionClientAssignments**
-- **PermissionRoleAssignments**
-- **PermissionUserAssignments**
-- **RoleClientAssignments**
-- **RolePermissionAssignments**
-- **RoleUserAssignments**
-- **ScopeClientAssignments**
-- **UserPermissionAssignments**
-- **UserRoleAssignments**
+
+The other junctions (a user's roles, a role's permissions, ...) are listed with the entity
+data views (`A<Entity>DataView`), filtered by the junction's owner.
 
 ## Usage
 
