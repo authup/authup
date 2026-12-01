@@ -37,6 +37,12 @@ import { useErrorToast } from '../../composables/error.ts';
 const PAGE_LIMIT = 20;
 
 /**
+ * The codes of an evaluation that ran and refused: a permission the subject
+ * does not hold fails its binding policy (`permission_evaluation_failed`).
+ */
+const DENIAL_CODES : unknown[] = [ErrorCode.PERMISSION_EVALUATION_FAILED, ErrorCode.PERMISSION_DENIED];
+
+/**
  * Whether the user or client a record shows holds one permission, answered
  * by `POST /permissions/:id/check` for that identity. The permission is
  * named by id, so a realm- or client-owned row is evaluated as itself.
@@ -170,10 +176,11 @@ export default defineComponent({
 
                 if (response.status === 'success') {
                     results.value = { ...results.value, [permission.id]: true };
-                } else if (response.data?.code === ErrorCode.PERMISSION_DENIED) {
+                } else if (DENIAL_CODES.includes(response.data?.code)) {
                     results.value = { ...results.value, [permission.id]: false };
                 } else {
-                    // not found, or a policy that could not be evaluated: no verdict
+                    // the check itself failed (an unknown permission, a refused
+                    // subject): no verdict, say why
                     await errorToast.show(response.data);
                 }
             } catch (e) {

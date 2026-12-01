@@ -73,14 +73,14 @@ async function mountPermissions(path = `/users/${USER_ID}/access/permissions`, t
             return {
                 data: [
                     {
-                        id: GRANTED_ID, 
-                        name: 'user_read', 
-                        clientId: OWNER_CLIENT_ID, 
+                        id: GRANTED_ID,
+                        name: 'user_read',
+                        clientId: OWNER_CLIENT_ID,
                     },
                     {
-                        id: DENIED_ID, 
-                        name: 'custom_write', 
-                        realmId: null, 
+                        id: DENIED_ID,
+                        name: 'custom_write',
+                        realmId: null,
                     },
                     { id: MISSING_ID, name: 'gone_read' },
                 ],
@@ -93,9 +93,9 @@ async function mountPermissions(path = `/users/${USER_ID}/access/permissions`, t
         },
         'GET /clients': () => ({
             data: [{
-                id: OWNER_CLIENT_ID, 
-                name: 'reports', 
-                displayName: 'Reports', 
+                id: OWNER_CLIENT_ID,
+                name: 'reports',
+                displayName: 'Reports',
             }],
             meta: {
                 total: 1,
@@ -114,11 +114,11 @@ async function mountPermissions(path = `/users/${USER_ID}/access/permissions`, t
         },
         [`POST /permissions/${DENIED_ID}/check`]: () => ({
             status: 'error',
-            data: { code: 'permission_denied', message: 'The policy realm_match denied the evaluation.' },
+            data: { code: 'permission_evaluation_failed', message: 'The evaluation of permission custom_write failed.' },
         }),
         [`POST /permissions/${MISSING_ID}/check`]: () => ({
             status: 'error',
-            data: { code: 'permission_not_found', message: 'The permission gone_read was not found.' },
+            data: { code: 'entity_not_found', message: 'The entity was not found.' },
         }),
         '*': EMPTY,
     });
