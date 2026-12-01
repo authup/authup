@@ -913,7 +913,21 @@ function create<
             ...(isObject(context.socket) ? context.socket : {}),
         };
 
+        // A socket event carries the row, not whether it matches the list's
+        // filters, so a filtered list asks the server again instead of
+        // inserting it unchecked (#3955). A list whose `processEvent` checks
+        // the event against its own scope has vouched for the row.
+        const vouched = typeof socketContext.processEvent === 'function';
+
         socketContext.onCreated = (entity) => {
+            const { query } = source.meta;
+
+            if (!vouched && query && serializeFilters(query) !== serializeFilters(new Query())) {
+                load();
+
+                return;
+            }
+
             created(entity);
         };
         socketContext.onDeleted = (entity: RECORD) => {
