@@ -94,6 +94,17 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
+ * Upstream: tada5hi/vuecs#1818 (local until @vuecs/design ships it)
+ * The native parts of a control (the date input's calendar icon, the
+ * search input's clear button, scrollbars) follow `color-scheme`, not the
+ * `.dark` class, so without this they stay drawn for a light page.
+ */
+@layer base {
+    :root { color-scheme: light; }
+    .dark { color-scheme: dark; }
+}
+
+/*
  * `@source` declarations for what this theme is responsible for:
  *
  *   - this package's own src (for class strings declared inside
