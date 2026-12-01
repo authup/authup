@@ -221,6 +221,10 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_STATUS },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_STATUS_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_STATUS_ACTIVE_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_STATUS_EMAIL_VERIFIED_HINT },
         ]);
 
         const translationsDefault = useTranslations(
@@ -228,10 +232,6 @@ export default defineComponent({
                 {
                     namespace: TranslatorTranslationNamespace.COMMON,
                     key: TranslatorTranslationCommonKey.ACTIVE,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.INACTIVE,
                 },
                 {
                     namespace: TranslatorTranslationNamespace.FIELD,
@@ -243,19 +243,7 @@ export default defineComponent({
                 },
                 {
                     namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.LOCKED,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.NOT_LOCKED,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
                     key: TranslatorTranslationCommonKey.EMAIL_VERIFIED,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.EMAIL_NOT_VERIFIED,
                 },
                 {
                     namespace: TranslatorTranslationNamespace.FIELD,
@@ -407,48 +395,52 @@ export default defineComponent({
                 :title="translationsSection.formSectionStatus"
                 :description="translationsSection.formSectionStatusHint"
             >
-                <VCFormSwitch
-                    v-model="form.active"
-                    :label="true"
+                <div
+                    data-user-status="active"
+                    class="a-form-section-full flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
                 >
-                    <template #label="{ id, class: labelClass }">
-                        <label
-                            :for="id"
-                            :class="[labelClass, form.active ? 'text-success-600' : 'text-error-600']"
-                        >
-                            {{ form.active ? translationsDefault.active : translationsDefault.inactive }}
-                        </label>
-                    </template>
-                </VCFormSwitch>
-                <template v-if="$props.entity">
+                    <div>
+                        <span class="block text-sm font-semibold">{{ translationsDefault.active }}</span>
+                        <span class="block text-xs text-fg-muted">{{ translationsSection.userStatusActiveHint }}</span>
+                    </div>
+                    <VCFormSwitch
+                        v-model="form.active"
+                        :label="false"
+                        :aria-label="translationsDefault.active"
+                    />
+                </div>
+                <div
+                    v-if="$props.entity"
+                    data-user-status="nameLocked"
+                    class="a-form-section-full flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
+                >
+                    <div>
+                        <span class="block text-sm font-semibold">{{ translationsSection.userStatusNameLocked }}</span>
+                        <span class="block text-xs text-fg-muted">{{ translationsSection.userStatusNameLockedHint }}</span>
+                    </div>
                     <VCFormSwitch
                         v-model="form.nameLocked"
-                        :label="true"
-                    >
-                        <template #label="{ id, class: labelClass }">
-                            <label
-                                :for="id"
-                                :class="[labelClass, form.nameLocked ? 'text-success-600' : 'text-warning-600']"
-                            >
-                                {{ form.nameLocked ? translationsDefault.locked : translationsDefault.notLocked }}
-                            </label>
-                        </template>
-                    </VCFormSwitch>
-                </template>
-                <VCFormSwitch
-                    v-model="form.emailVerified"
-                    :label="true"
+                        :label="false"
+                        :aria-label="translationsSection.userStatusNameLocked"
+                    />
+                </div>
+                <div
+                    data-user-status="emailVerified"
+                    class="a-form-section-full flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
                 >
-                    <template #label="{ id, class: labelClass }">
-                        <label
-                            :for="id"
-                            :class="[labelClass, form.emailVerified ? 'text-success-600' : 'text-warning-600']"
-                        >
-                            {{ form.emailVerified ? translationsDefault.emailVerified : translationsDefault.emailNotVerified }}
-                        </label>
-                    </template>
-                </VCFormSwitch>
+                    <div>
+                        <span class="block text-sm font-semibold">{{ translationsDefault.emailVerified }}</span>
+                        <span class="block text-xs text-fg-muted">{{ translationsSection.userStatusEmailVerifiedHint }}</span>
+                    </div>
+                    <VCFormSwitch
+                        v-model="form.emailVerified"
+                        :label="false"
+                        :aria-label="translationsDefault.emailVerified"
+                    />
+                </div>
             </AFormSection>
+
+            <slot name="sections" />
 
             <AFormSubmit
                 :is-busy="busy"

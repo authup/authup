@@ -59,7 +59,7 @@ function createEntity() : User {
     };
 }
 
-function mountForm(entity: User | undefined, canManage: boolean) {
+function mountForm(entity: User | undefined, canManage: boolean, slots: Record<string, string> = {}) {
     const pinia = createPinia();
     const httpClient = createFakeClient({
         handlers: {
@@ -97,6 +97,7 @@ function mountForm(entity: User | undefined, canManage: boolean) {
             entity,
             canManage,
         },
+        slots,
         global: {
             components: { VCIcon: { render: () => null } },
             stubs: {
@@ -221,5 +222,32 @@ describe('AUserForm folder picker', () => {
         expect(findPathRequests(httpClient)).toHaveLength(0);
 
         wrapper.unmount();
+    });
+});
+
+describe('AUserForm status', () => {
+    it('lists each status switch as a row with what it does', async () => {
+        const { wrapper } = mountForm(createEntity(), true);
+
+        await flushPromises();
+
+        const rows = wrapper.findAll('[data-user-status]');
+
+        expect(rows.map((row) => row.attributes('data-user-status'))).toEqual(['active', 'nameLocked', 'emailVerified']);
+        expect(rows[0]!.text()).toContain('Active');
+        expect(rows[0]!.text()).toContain('cannot sign in');
+        expect(rows[1]!.text()).toContain('Name locked');
+        expect(rows[2]!.text()).toContain('Email verified');
+    });
+
+    it('renders extra sections before the submit button', async () => {
+        const { wrapper } = mountForm(createEntity(), true, { sections: '<section class="extra-section" />' });
+
+        await flushPromises();
+
+        const html = wrapper.html();
+
+        expect(html.indexOf('extra-section')).toBeGreaterThan(-1);
+        expect(html.indexOf('extra-section')).toBeLessThan(html.lastIndexOf('<button'));
     });
 });

@@ -5,7 +5,9 @@ import { useTranslations } from '@authup/client-web-kit';
 import { AFormSection, AUserForm, AUserPasswordForm } from '@authup/client-web-components';
 import type { User } from '@authup/core-kit';
 import type { PropType } from 'vue';
-import { defineComponent } from 'vue';
+import { VCButton } from '@vuecs/button';
+import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
+import { defineComponent, ref } from 'vue';
 import RecordSummaries from '../../../components/record/RecordSummaries.vue';
 import { LayoutSection } from '../../../config/layout/index.ts';
 
@@ -15,6 +17,10 @@ export default defineComponent({
         AUserForm,
         AUserPasswordForm,
         RecordSummaries,
+        VCButton,
+        VCModal,
+        VCModalContent,
+        VCModalTitle,
     },
     props: {
         entity: {
@@ -27,7 +33,11 @@ export default defineComponent({
         const translationsApp = useTranslations([
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_PASSWORD },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_PASSWORD_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_PASSWORD_CHANGE },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_PASSWORD_CHANGE_HINT },
         ]);
+
+        const passwordOpen = ref(false);
 
         const handleUpdated = (e: User) => {
             emit('updated', e);
@@ -37,8 +47,15 @@ export default defineComponent({
             emit('failed', e);
         };
 
+        const handlePasswordUpdated = (e: User) => {
+            passwordOpen.value = false;
+            emit('updated', e);
+        };
+
         return {
+            handlePasswordUpdated,
             handleUpdated,
+            passwordOpen,
             handleFailed,
             translationsApp,
             section: LayoutSection.USERS,
@@ -57,17 +74,39 @@ export default defineComponent({
             :realm-id="entity.realmId"
             @updated="handleUpdated"
             @failed="handleFailed"
-        />
-        <AFormSection
-            :title="translationsApp.formSectionPassword"
-            :description="translationsApp.formSectionPasswordHint"
         >
-            <AUserPasswordForm
-                :id="entity.id"
-                class="a-form-section-full"
-                @updated="handleUpdated"
-                @failed="handleFailed"
-            />
-        </AFormSection>
+            <template #sections>
+                <AFormSection
+                    :title="translationsApp.formSectionPassword"
+                    :description="translationsApp.formSectionPasswordHint"
+                >
+                    <div class="a-form-section-full flex items-center justify-between gap-4 py-3">
+                        <span class="text-xs text-fg-muted">{{ translationsApp.userPasswordChangeHint }}</span>
+                        <VCButton
+                            type="button"
+                            size="sm"
+                            color="neutral"
+                            variant="outline"
+                            data-password-open
+                            :label="translationsApp.userPasswordChange"
+                            @click="passwordOpen = true"
+                        />
+                    </div>
+                </AFormSection>
+            </template>
+        </AUserForm>
+        <!-- teleported out of the user form, so the two forms never nest -->
+        <VCModal v-model:open="passwordOpen">
+            <VCModalContent>
+                <VCModalTitle class="mb-3">
+                    {{ translationsApp.formSectionPassword }}
+                </VCModalTitle>
+                <AUserPasswordForm
+                    :id="entity.id"
+                    @updated="handlePasswordUpdated"
+                    @failed="handleFailed"
+                />
+            </VCModalContent>
+        </VCModal>
     </div>
 </template>
