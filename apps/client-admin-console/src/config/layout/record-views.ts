@@ -186,14 +186,14 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             props: { filterKey: 'clientId' },
         },
         {
-            key: 'sign-in-test',
+            key: 'url',
             tab: 'security',
             label: {
                 namespace: TranslatorTranslationNamespace.APP,
-                key: TranslatorTranslationAppKey.CLIENT_TEST,
+                key: TranslatorTranslationAppKey.URL_GENERATOR,
             },
             permissions: [PermissionName.CLIENT_SCOPE_READ],
-            component: () => import('../../components/record/ClientSignInTest.vue').then((m) => m.default),
+            component: () => import('../../components/record/ClientUrlGenerator.vue').then((m) => m.default),
         },
         activityView(EntityType.CLIENT),
     ],

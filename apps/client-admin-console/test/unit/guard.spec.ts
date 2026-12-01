@@ -6,12 +6,7 @@
  */
 
 import type { Store } from '@authup/client-web-kit';
-import {
-    StoreAuthStatus,
-    loadAuthorizationRequest,
-    saveAuthorizationRequest,
-    saveLoginRedirect,
-} from '@authup/client-web-kit';
+import { StoreAuthStatus, saveAuthorizationRequest, saveLoginRedirect } from '@authup/client-web-kit';
 import type { RouteLocationNormalized } from 'vue-router';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { ref } from 'vue';
@@ -23,7 +18,6 @@ import {
     vi,
 } from 'vitest';
 import { LayoutKey } from '../../src/config/layout/index.ts';
-import { CLIENT_TEST_CALLBACK_PATH } from '../../src/components/record/client-test/index.ts';
 import { createRoutingGuard } from '../../src/guard.ts';
 import { ADMIN_LOGIN_REDIRECT_STORAGE_KEY, LOGIN_REDIRECT_OPTIONS } from '../../src/redirect.ts';
 import { routes } from '../../src/router.ts';
@@ -245,27 +239,6 @@ describe('src/guard', () => {
             // single use either way, and the params are stripped so a reload
             // cannot replay the code
             expect(result).toMatchObject({ path: '/login/callback', query: {} });
-        });
-
-        it('should leave a client sign-in test code to its callback page', async () => {
-            const { guard, store } = createGuard();
-
-            saveAuthorizationRequest({
-                state: 'login-state',
-                code_verifier: 'the-verifier',
-                redirect_uri: 'http://console.test/console/admin/login/callback',
-                client_id: 'admin-console',
-                realm_id: 'realm-1',
-            });
-
-            const result = await guard(
-                createRoute({ path: CLIENT_TEST_CALLBACK_PATH, query: { code: 'test-code', state: 'test-state' } }),
-                createRoute({ path: '/' }),
-            );
-
-            expect(store.exchangeAuthorizationCode).not.toHaveBeenCalled();
-            expect(loadAuthorizationRequest()?.state).toEqual('login-state');
-            expect(result).not.toMatchObject({ query: {} });
         });
 
         it('should drop a code when no request was saved', async () => {

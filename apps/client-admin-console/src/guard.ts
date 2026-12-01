@@ -18,7 +18,6 @@ import {
 } from '@authup/client-web-kit';
 import { hasOwnProperty, omitRecord } from '@authup/kit';
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router';
-import { CLIENT_TEST_CALLBACK_PATH } from './components/record/client-test/request.ts';
 import type { AdminConsoleConfig } from './config.ts';
 import { LayoutKey } from './config/layout/index.ts';
 import { LOGIN_REDIRECT_OPTIONS } from './redirect.ts';
@@ -135,10 +134,7 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
         // no code ever lands on a client route and nothing here has a PKCE
         // verifier to present. The branch stays for a standalone host on a
         // foreign origin, where the cookie can never be presented.
-        // A client sign-in test's code belongs to its own callback page.
-        const code = !ctx.config.cookieSession &&
-            to.path !== CLIENT_TEST_CALLBACK_PATH &&
-            typeof to.query.code === 'string' ?
+        const code = !ctx.config.cookieSession && typeof to.query.code === 'string' ?
             to.query.code :
             undefined;
 

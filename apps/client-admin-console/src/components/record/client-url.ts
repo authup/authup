@@ -6,12 +6,24 @@
  */
 
 import { buildURL } from '@authup/kit';
-import type { ClientTestAuthorizeInput } from './types.ts';
 
-/** The console route the authorization server sends a test's result to. */
-export const CLIENT_TEST_CALLBACK_PATH = '/clients/test/callback';
+export type ClientAuthorizeURLInput = {
+    apiUrl: string,
+    clientId: string,
+    redirectUri?: string,
+    scopes: string[],
+    prompt?: string,
+    uiLocales?: string,
+    loginHint?: string,
+    maxAge?: number,
+    acrValues?: string,
+};
 
-export function buildAuthorizeURL(input: ClientTestAuthorizeInput) : string {
+/**
+ * A plain authorize link for another system to use: that system adds its
+ * own state, nonce and PKCE challenge.
+ */
+export function buildClientAuthorizeURL(input: ClientAuthorizeURLInput) : string {
     const url = buildURL(input.apiUrl, 'authorize');
 
     url.searchParams.set('client_id', input.clientId);
@@ -25,14 +37,7 @@ export function buildAuthorizeURL(input: ClientTestAuthorizeInput) : string {
         url.searchParams.set('scope', input.scopes.join(' '));
     }
 
-    if (input.challenge) {
-        url.searchParams.set('code_challenge', input.challenge);
-        url.searchParams.set('code_challenge_method', 'S256');
-    }
-
     const optional : [string, string | number | undefined][] = [
-        ['state', input.state],
-        ['nonce', input.nonce],
         ['prompt', input.prompt],
         ['ui_locales', input.uiLocales],
         ['login_hint', input.loginHint],
@@ -47,4 +52,28 @@ export function buildAuthorizeURL(input: ClientTestAuthorizeInput) : string {
     }
 
     return url.href;
+}
+
+/**
+ * The redirect URIs a request may name verbatim, from the client's one
+ * comma-joined column: a pattern is no redirect URI.
+ */
+export function readClientRedirectURIs(value: string | null | undefined) : string[] {
+    if (!value) {
+        return [];
+    }
+
+    return value
+        .split(',')
+        .filter((entry) => entry.length > 0 && !entry.includes('*'));
+}
+
+export async function copyToClipboard(value: string) : Promise<boolean> {
+    try {
+        await navigator.clipboard.writeText(value);
+
+        return true;
+    } catch {
+        return false;
+    }
 }

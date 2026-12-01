@@ -155,11 +155,6 @@ export const routes : RouteRecordRaw[] = [
         ],
     },
     {
-        path: '/clients/test/callback',
-        component: () => import('./pages/clients/test/callback.vue'),
-        meta: auth(),
-    },
-    {
         path: '/clients/:id',
         component: () => import('./pages/clients/[id].vue'),
         meta: auth([PermissionName.CLIENT_UPDATE]),
