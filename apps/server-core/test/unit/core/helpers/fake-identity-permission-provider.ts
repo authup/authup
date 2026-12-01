@@ -16,6 +16,7 @@ import type {
     ResolveJunctionGrantResult,
     ResolveJunctionPolicyOptions,
     ResolveManagerGrantResult,
+    SourcedPermissionBinding,
     SupersetActor,
 } from '../../../../src/core/identity/permission/types.ts';
 
@@ -54,6 +55,12 @@ export class FakeIdentityPermissionProvider implements IIdentityPermissionProvid
     public getForCalls: IdentityPermissionSubject[] = [];
 
     public getForTokenCalls: IdentityToken[] = [];
+
+    async getSourcedFor(identity: IdentityPermissionSubject): Promise<SourcedPermissionBinding[]> {
+        this.getForCalls.push(identity);
+
+        return this.bindings;
+    }
 
     async getFor(identity: IdentityPermissionSubject): Promise<PermissionPolicyBinding[]> {
         this.getForCalls.push(identity);

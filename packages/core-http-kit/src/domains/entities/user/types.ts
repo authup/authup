@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { EffectivePermissionsResponse } from '../permission/types.ts';
 import type { IEntitySchemaAPI, IEntityStatsAPI } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityRecordResponse, IEntityAPI } from '../../types-base.ts';
 
@@ -57,6 +58,7 @@ export type PasswordResetResponse = {
 export interface IUserAPI extends IEntityAPI<User, UserCreatePayload, UserUpdatePayload>,
     IEntitySchemaAPI, IEntityStatsAPI<User> {
     createOrUpdate(idOrName: string, data: UserSavePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<User>>;
+    getEffectivePermissions(id: User['id'], options?: APIRequestOptions) : Promise<EffectivePermissionsResponse>;
     activate(token: string, options?: APIRequestOptions) : Promise<ActivateResponse>;
     register(data: RegisterPayload, options?: APIRequestOptions) : Promise<RegisterResponse>;
     passwordForgot(data: PasswordForgotPayload, options?: APIRequestOptions) : Promise<PasswordForgotResponse>;

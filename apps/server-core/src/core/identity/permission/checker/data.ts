@@ -90,7 +90,7 @@ function isOwnIdentity(identity: unknown, own: IdentityPolicyData | undefined) :
  * which subjects exist. The subject is named by UUID, since names repeat
  * across realms.
  */
-async function authorizeCheckFor(
+export async function authorizeCheckFor(
     identity: unknown,
     own: IdentityPolicyData | undefined,
     actor: ActorContext,

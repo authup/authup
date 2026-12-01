@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { EffectivePermissionsResponse } from '../permission/types.ts';
 import type { EntityQueryInput } from '../../../helpers/index.ts';
 import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { Client } from '@authup/core-kit';
@@ -93,6 +94,15 @@ export class ClientAPI extends BaseAPI implements IClientAPI {
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<Client>> {
         const response = await this.client.put(`clients/${encodePathSegment(idOrName)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
+
+        return response.data;
+    }
+
+    async getEffectivePermissions(
+        id: Client['id'],
+        options?: APIRequestOptions,
+    ): Promise<EffectivePermissionsResponse> {
+        const response = await this.client.get(`clients/${encodePathSegment(id)}/permissions/@effective`, buildRequestConfig(options));
 
         return response.data;
     }

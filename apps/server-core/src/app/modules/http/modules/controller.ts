@@ -148,6 +148,7 @@ import {
     ConsentService,
     CredentialsAuthenticator,
     EVENT_AGGREGATE_COLUMNS,
+    EffectivePermissionService,
     type EntityStatsDefinition,
     EntityStatsService,
     IdentityProviderAccountService,
@@ -748,12 +749,20 @@ export class HTTPControllerModule {
 
         return new ClientController({
             service,
+            effectivePermissionService: this.createEffectivePermissionService(container),
             repository,
             statsService: this.createStatsService(container, ClientEntity, {
                 type: EntityType.CLIENT,
                 schema: clientSchema,
                 scope: (query, actor) => service.scopeRead(query, actor),
             }),
+        });
+    }
+
+    private createEffectivePermissionService(container: IContainer): EffectivePermissionService {
+        return new EffectivePermissionService({
+            identityResolver: container.resolve(IdentityInjectionKey.Resolver),
+            identityPermissionProvider: container.resolve(IdentityInjectionKey.PermissionProvider),
         });
     }
 
@@ -1308,6 +1317,7 @@ export class HTTPControllerModule {
 
         return new UserController({
             service,
+            effectivePermissionService: this.createEffectivePermissionService(container),
             statsService: this.createStatsService(container, UserEntity, {
                 type: EntityType.USER,
                 schema: userSchema,

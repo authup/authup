@@ -9,6 +9,7 @@ import type { DecisionStrategy } from '@authup/kit';
 import type { Client } from '../client/index.ts';
 import type { Policy } from '../policy/index.ts';
 import type { Realm } from '../realm/index.ts';
+import type { Role } from '../role/index.ts';
 import type { RealmScopeValue } from './constants.ts';
 
 export interface PermissionRelation {
@@ -62,3 +63,24 @@ export interface Permission {
 
     updatedAt: string;
 }
+
+/**
+ * Where an identity's effective permission comes from: held directly, or
+ * through one of its roles.
+ */
+export type EffectivePermissionSource = {
+    type: 'direct'
+} | {
+    type: 'role',
+    role: Pick<Role, 'id' | 'name' | 'displayName' | 'realmId' | 'clientId'>
+};
+
+/**
+ * One permission an identity holds, with every source it holds it through
+ * and the widest realm reach among them.
+ */
+export type EffectivePermission = {
+    permission: Permission,
+    sources: EffectivePermissionSource[],
+    realmScope: RealmScopeValue
+};

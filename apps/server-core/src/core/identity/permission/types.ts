@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Policy } from '@authup/core-kit';
+import type { Policy, Role } from '@authup/core-kit';
 import type {
     BasePermission,
     IdentityPolicyData,
@@ -93,8 +93,21 @@ export type IdentityPermissionSubject = Pick<IdentityPolicyData, 'type' | 'id'>;
  */
 export type SupersetActor = Pick<ActorContext, 'permissionEvaluator'>;
 
+/**
+ * A grant of an identity tagged with the role it is held through; a grant
+ * held directly carries no role.
+ */
+export type SourcedPermissionBinding = PermissionPolicyBinding & {
+    role?: Role,
+};
+
 export interface IIdentityPermissionProvider {
     getFor(identity: IdentityPermissionSubject): Promise<PermissionPolicyBinding[]>;
+    /**
+     * The grants `getFor` answers for a user or client (no client
+     * narrowing), each tagged with the role it is held through.
+     */
+    getSourcedFor(identity: IdentityPermissionSubject): Promise<SourcedPermissionBinding[]>;
     getForToken(token: IdentityToken): Promise<PermissionPolicyBinding[]>;
     /**
      * Whether `parent` covers every grant in `child`. A caller passes the

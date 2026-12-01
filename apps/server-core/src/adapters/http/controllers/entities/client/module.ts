@@ -32,11 +32,17 @@ import type {
     ClientSecretRotatePayload,
     ClientSecretRotateResponse,
     ClientUpdatePayload,
+    EffectivePermissionsResponse,
     EntityCollectionResponse,
     EntityRecordResponse,
     EntityStatsResponse,
 } from '@authup/core-http-kit';
-import type { IClientRepository, IClientService, IEntityStatsService  } from '../../../../../core/index.ts';
+import type {
+    IClientRepository,
+    IClientService,
+    IEffectivePermissionService,
+    IEntityStatsService,
+} from '../../../../../core/index.ts';
 import {
     OAuth2ScopeAttributesResolver,
     RECORD_QUERY_PARAMETERS,
@@ -56,6 +62,7 @@ import {
 import { serveEntityStats } from '../stats.ts';
 
 export type ClientControllerContext = {
+    effectivePermissionService: IEffectivePermissionService,
     statsService: IEntityStatsService,
     service: IClientService,
     repository: IClientRepository,
@@ -71,7 +78,10 @@ export class ClientController {
 
     protected statsService: IEntityStatsService;
 
+    protected effectivePermissionService: IEffectivePermissionService;
+
     constructor(ctx: ClientControllerContext) {
+        this.effectivePermissionService = ctx.effectivePermissionService;
         this.statsService = ctx.statsService;
         this.service = ctx.service;
         this.repository = ctx.repository;
@@ -111,6 +121,27 @@ export class ClientController {
                 schema: describeQuerySchema(clientSchema),
             },
         };
+    }
+
+    @DGet('/:id/permissions/@effective', [ForceLoggedInMiddleware])
+    async getEffectivePermissions(
+        @DPath('id') id: string,
+        @DContext() event: IAppEvent,
+    ): Promise<EffectivePermissionsResponse> {
+        const actor = buildActorContext(event);
+        let subjectId = id;
+
+        if (
+            isSelfToken(subjectId) &&
+            actor.identity &&
+            actor.identity.type === 'client'
+        ) {
+            subjectId = actor.identity.data.id;
+        }
+
+        const data = await this.effectivePermissionService.getFor({ type: 'client', id: subjectId }, actor);
+
+        return { data, meta: { total: data.length } };
     }
 
     @DQuerySchema(EntityType.CLIENT, 'record')

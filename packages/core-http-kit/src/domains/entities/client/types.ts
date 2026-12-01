@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { EffectivePermissionsResponse } from '../permission/types.ts';
 import type { IEntitySchemaAPI, IEntityStatsAPI } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityRecordResponse, IEntityAPI } from '../../types-base.ts';
 
@@ -50,6 +51,7 @@ export type ClientSecretRotateResponse = EntityRecordResponse<Client, ClientSecr
 export interface IClientAPI extends IEntityAPI<Client, ClientCreatePayload, ClientUpdatePayload>,
     IEntitySchemaAPI, IEntityStatsAPI<Client> {
     createOrUpdate(idOrName: string, data: ClientSavePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<Client>>;
+    getEffectivePermissions(id: Client['id'], options?: APIRequestOptions) : Promise<EffectivePermissionsResponse>;
 
     rotateSecret(id: Client['id'], data?: ClientSecretRotatePayload, options?: APIRequestOptions) : Promise<ClientSecretRotateResponse>;
 }

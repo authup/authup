@@ -22,6 +22,7 @@ import {
 import type { IAppEvent } from 'routup';
 import { useRequestQuery } from '@routup/basic/query';
 import type {
+    EffectivePermissionsResponse,
     EntityCollectionResponse,
     EntityRecordResponse,
     EntityStatsResponse,
@@ -31,7 +32,7 @@ import type {
 } from '@authup/core-http-kit';
 import type { User } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
-import type { IEntityStatsService, IUserService  } from '../../../../../core/index.ts';
+import type { IEffectivePermissionService, IEntityStatsService, IUserService } from '../../../../../core/index.ts';
 import {
     RECORD_QUERY_PARAMETERS,
     STATS_QUERY_PARAMETERS,
@@ -49,6 +50,7 @@ import { isSelfToken } from '../../../../../utils/index.ts';
 import { serveEntityStats } from '../stats.ts';
 
 export type UserControllerContext = {
+    effectivePermissionService: IEffectivePermissionService,
     statsService: IEntityStatsService,
     service: IUserService,
 };
@@ -61,7 +63,10 @@ export class UserController {
 
     protected statsService: IEntityStatsService;
 
+    protected effectivePermissionService: IEffectivePermissionService;
+
     constructor(ctx: UserControllerContext) {
+        this.effectivePermissionService = ctx.effectivePermissionService;
         this.statsService = ctx.statsService;
         this.service = ctx.service;
     }
@@ -100,6 +105,27 @@ export class UserController {
                 schema: describeQuerySchema(userSchema),
             },
         };
+    }
+
+    @DGet('/:id/permissions/@effective', [ForceLoggedInMiddleware])
+    async getEffectivePermissions(
+        @DPath('id') id: string,
+        @DContext() event: IAppEvent,
+    ): Promise<EffectivePermissionsResponse> {
+        const actor = buildActorContext(event);
+        let subjectId = id;
+
+        if (
+            isSelfToken(subjectId) &&
+            actor.identity &&
+            actor.identity.type === 'user'
+        ) {
+            subjectId = actor.identity.data.id;
+        }
+
+        const data = await this.effectivePermissionService.getFor({ type: 'user', id: subjectId }, actor);
+
+        return { data, meta: { total: data.length } };
     }
 
     @DQuerySchema(EntityType.USER, 'record')

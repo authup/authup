@@ -35,6 +35,7 @@ import type {
     ResolveJunctionGrantResult,
     ResolveJunctionPolicyOptions,
     ResolveManagerGrantResult,
+    SourcedPermissionBinding,
     SupersetActor,
 } from './types.ts';
 
@@ -264,6 +265,42 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
         );
 
         return bindings.filter((binding) => applies(binding.permission.clientId));
+    }
+
+    async getSourcedFor(identity: IdentityPermissionSubject) : Promise<SourcedPermissionBinding[]> {
+        let direct : Promise<PermissionPolicyBinding[]>;
+
+        switch (identity.type) {
+            case 'client': {
+                direct = this.clientRepository.getBoundPermissions(identity.id);
+
+                break;
+            }
+            case 'user': {
+                direct = this.userRepository.getBoundPermissions(identity.id);
+
+                break;
+            }
+            default: {
+                return [];
+            }
+        }
+
+        const [bindings, roles] = await Promise.all([
+            direct,
+            this.roleProvider.getRolesFor({ type: identity.type, id: identity.id }),
+        ]);
+
+        const roleBindings = await Promise.all(roles.map(async (role) => {
+            const items = await this.roleRepository.getBoundPermissions(role);
+
+            return items.map((item) : SourcedPermissionBinding => ({ ...item, role }));
+        }));
+
+        return [
+            ...bindings,
+            ...roleBindings.flat(),
+        ];
     }
 
     async getForClient(identity: IdentityPermissionSubject) : Promise<PermissionPolicyBinding[]> {

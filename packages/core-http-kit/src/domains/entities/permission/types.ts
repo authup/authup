@@ -8,7 +8,17 @@
 import type { IEntitySchemaAPI, IEntityStatsAPI } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityRecordResponse, IEntityAPI } from '../../types-base.ts';
 
-import type { Permission } from '@authup/core-kit';
+import type { EffectivePermission, Permission } from '@authup/core-kit';
+
+/**
+ * The permissions a user or client holds, one row per permission with the
+ * sources it is held through. The whole list: it is bounded by the
+ * identity's grants, so it carries no paging.
+ */
+export type EffectivePermissionsResponse = {
+    data: EffectivePermission[],
+    meta: { total: number },
+};
 
 export type PermissionAPICheckResponse = {
     status: 'success' | 'error',
