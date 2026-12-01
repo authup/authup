@@ -62,8 +62,6 @@ declare module 'vue' {
         AClients: typeof AClients;
         AClientForm: typeof AClientForm;
 
-
-
         AClientScope: typeof AClientScope;
         AClientScopes: typeof AClientScopes;
 
@@ -85,7 +83,6 @@ declare module 'vue' {
         APermission: typeof APermission;
         APermissions: typeof APermissions;
 
-
         APolicy: typeof APolicy;
         APolicies: typeof APolicies;
         APolicyTypePicker: typeof APolicyTypePicker;
@@ -106,18 +103,14 @@ declare module 'vue' {
         ARoles: typeof ARoles;
         ARoleForm: typeof ARoleForm;
 
-
-
         AScope: typeof AScope;
         AScopes: typeof AScopes;
         AScopeForm: typeof AScopeForm;
-
 
         AUser: typeof AUser;
         AUsers: typeof AUsers;
         AUserForm: typeof AUserForm;
         AUserPasswordForm: typeof AUserPasswordForm;
-
 
     }
 }

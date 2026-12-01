@@ -43,10 +43,6 @@ export default defineComponent({
             [
                 {
                     namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.GENERAL,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
                     key: TranslatorTranslationCommonKey.ENDPOINTS,
                 },
                 {

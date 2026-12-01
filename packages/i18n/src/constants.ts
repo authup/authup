@@ -472,7 +472,6 @@ export enum TranslatorTranslationAppKey {
     FORM_SECTION_ENROLLMENT = 'formSectionEnrollment',
     FORM_SECTION_ENROLLMENT_HINT = 'formSectionEnrollmentHint',
     FORM_SECTION_REALM_ENDPOINTS_HINT = 'formSectionRealmEndpointsHint',
-    REALM_COUNT_ACTIVE_SESSIONS = 'realmCountActiveSessions',
     REALM_COUNT_SIGN_INS = 'realmCountSignIns',
     REALM_COUNT_INACTIVE = 'realmCountInactive',
     REALM_COUNT_FAILED = 'realmCountFailed',

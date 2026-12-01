@@ -169,7 +169,7 @@ export default defineComponent({
             </AFormSection>
 
             <AFormSection
-                v-if="typeComputed"
+                v-if="typeComputed && (typeComputed in typeComponents || $slots.default)"
                 :title="translationsSection.formSectionConfiguration"
                 :description="translationsSection.formSectionConfigurationHint"
             >

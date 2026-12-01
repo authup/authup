@@ -43,7 +43,6 @@ export default defineComponent({
         const translationsApp = useTranslationsForNamespace(
             TranslatorTranslationNamespace.APP,
             [
-                { key: TranslatorTranslationAppKey.URL_GENERATOR },
                 { key: TranslatorTranslationAppKey.URL_GENERATOR_HINT },
                 { key: TranslatorTranslationAppKey.REDIRECT_URL },
                 { key: TranslatorTranslationAppKey.GENERATED_URL },
