@@ -8,10 +8,10 @@
 import { pickEntityAPI } from '@authup/core-http-kit';
 import type { IClient } from '@authup/core-http-kit';
 import type { ObjectLiteral } from '@authup/kit';
-import { buildActivityFilters } from './activity.ts';
+import { buildEventSubjectCondition } from '@authup/client-web-components';
+import { isActingEntityType } from './activity.ts';
 import { EntityType } from '@authup/core-kit';
 import type {
-    ActivityDirection,
     JunctionDefinition,
     RecordSummaryContext,
     RecordViewSummary,
@@ -80,11 +80,14 @@ export async function summarizeUserIdentityProviderAccounts(client: IClient, id:
     return toSummary(response, (row) => row.providerUserName || row.providerUserEmail || row.id);
 }
 
-/** The newest events of a record's activity, through the same filter its tab uses. */
-export function buildActivitySummary(entityType: string, direction: ActivityDirection = 'changes') {
+/** The newest events of a record's activity, through the same filter its tab opens with. */
+export function buildActivitySummary(entityType: string) {
     return async (client: IClient, id: string, context: RecordSummaryContext): Promise<RecordViewSummary> => {
         const response = await client.event.getMany({
-            filters: buildActivityFilters(direction, entityType, id),
+            filters: buildEventSubjectCondition(
+                { type: entityType, id },
+                isActingEntityType(entityType) ? undefined : 'changes',
+            ),
             sorts: ['-createdAt'],
             pagination: { limit: RECORD_SUMMARY_LIMIT },
         });

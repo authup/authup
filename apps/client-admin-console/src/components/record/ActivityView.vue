@@ -3,18 +3,14 @@ import type { Event as EventEntity } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import type { EventDataViewField } from '@authup/client-web-components';
 import { AEventDataView } from '@authup/client-web-components';
-import { defineFilters } from '@rapiq/core';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
-import { buildActivityFilters } from '../../config/layout/activity.ts';
-import type { ActivityDirection } from '../../config/layout/types.ts';
+import { isActingEntityType } from '../../config/layout/activity.ts';
 
-// The ref filter narrows the actions only: in changes mode a stray ?ref is no filter.
-const FIELDS : Record<ActivityDirection, EventDataViewField[]> = {
-    changes: ['date', 'event', 'actor', 'performer'],
-    actions: ['date', 'event', 'ref'],
-};
-
+/**
+ * A record's activity: the events about it and, for a user or a client, the
+ * events it performed, told apart by the panel's activity filter.
+ */
 export default defineComponent({
     components: { AEventDataView },
     props: {
@@ -27,18 +23,16 @@ export default defineComponent({
             type: String as PropType<`${EntityType}`>,
             required: true,
         },
-        direction: {
-            type: String as PropType<ActivityDirection>,
-            default: 'changes',
-        },
     },
     emits: ['failed'],
     setup(props, { emit }) {
-        const filter = computed(() => defineFilters(buildActivityFilters(props.direction, props.entityType, props.entity.id)));
+        const fields : EventDataViewField[] = isActingEntityType(props.entityType) ?
+            ['date', 'involvement', 'event', 'actor', 'performer', 'ref'] :
+            ['date', 'event', 'actor', 'performer'];
 
         return {
-            fields: FIELDS[props.direction],
-            filter,
+            fields,
+            subject: computed(() => ({ type: props.entityType, id: props.entity.id })),
             handleFailed: (e: Error) => emit('failed', e),
             recordTo: (row: EventEntity) => `/events/${row.id}`,
         };
@@ -47,7 +41,7 @@ export default defineComponent({
 </script>
 <template>
     <AEventDataView
-        :filter="filter"
+        :subject="subject"
         :fields="fields"
         :record-to="recordTo"
         @failed="handleFailed"

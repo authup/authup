@@ -6,4 +6,13 @@
  */
 
 /** A filter field of the event data view's panel. */
-export type EventDataViewField = 'search' | 'date' | 'scope' | 'event' | 'actor' | 'performer' | 'ref' | 'client';
+export type EventDataViewField = 'search' | 'date' | 'involvement' | 'scope' | 'event' | 'actor' | 'performer' | 'ref' | 'client';
+
+/** How an event involves a subject: it references the subject, or the subject performed it. */
+export type EventInvolvement = 'changes' | 'actions';
+
+/** The record whose activity a view lists. */
+export type EventSubject = {
+    type: string,
+    id: string,
+};

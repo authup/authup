@@ -39,7 +39,7 @@ const SECTIONS : Section[] = [
         views: {
             access: ['Roles', 'Permissions', 'Scopes'],
             security: ['Token exchange capabilities', 'Sessions', 'URL Generator'],
-            activity: ['Changes', 'Actions performed'],
+            activity: [],
         },
     },
     {
@@ -47,7 +47,7 @@ const SECTIONS : Section[] = [
         tabs: ['Overview', 'Access', 'Activity'],
         views: {
             access: ['Permissions', 'Users', 'Clients'],
-            activity: ['Changes'],
+            activity: [],
         },
     },
     {
@@ -55,23 +55,23 @@ const SECTIONS : Section[] = [
         tabs: ['Overview', 'Access', 'Activity'],
         views: {
             access: ['Policies', 'Roles', 'Users', 'Clients'],
-            activity: ['Changes'],
+            activity: [],
         },
     },
     {
         section: 'scopes',
         tabs: ['Overview', 'Access', 'Activity'],
         views: {
-            access: ['Clients'],
-            activity: ['Changes'],
+            access: [],
+            activity: [],
         },
     },
     {
         section: 'identity-providers',
         tabs: ['Overview', 'Access', 'Activity'],
         views: {
-            access: ['Roles'],
-            activity: ['Changes'],
+            access: [],
+            activity: [],
         },
     },
 ];

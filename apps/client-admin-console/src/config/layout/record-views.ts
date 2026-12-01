@@ -71,38 +71,20 @@ function assignedView(
     };
 }
 
-/** The changes view and its Overview panel of a section's entity type. */
-function changesView(entityType: EntityType): RecordView {
+/** The activity view and its Overview panel of a section's entity type. */
+function activityView(entityType: EntityType): RecordView {
     return {
-        key: 'changes',
+        key: 'events',
         tab: 'activity',
-        label: {
-            namespace: TranslatorTranslationNamespace.APP,
-            key: TranslatorTranslationAppKey.ACTIVITY_CHANGES,
-        },
+        label: entityLabel('EVENT'),
         permissions: [PermissionName.EVENT_READ],
         component: () => import('../../components/record/ActivityView.vue').then((m) => m.default),
-        props: { entityType, direction: 'changes' },
+        props: { entityType },
         summaryLabel: {
             namespace: TranslatorTranslationNamespace.APP,
             key: TranslatorTranslationAppKey.ACTIVITY_RECENT,
         },
         summary: buildActivitySummary(entityType),
-    };
-}
-
-/** The events a section's record performed itself. */
-function actionsView(entityType: EntityType): RecordView {
-    return {
-        key: 'actions',
-        tab: 'activity',
-        label: {
-            namespace: TranslatorTranslationNamespace.APP,
-            key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS,
-        },
-        permissions: [PermissionName.EVENT_READ],
-        component: () => import('../../components/record/ActivityView.vue').then((m) => m.default),
-        props: { entityType, direction: 'actions' },
     };
 }
 
@@ -181,8 +163,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             component: () => import('../../components/record/views/UserIdentityProviderAccountsView.vue').then((m) => m.default),
             summary: summarizeUserIdentityProviderAccounts,
         },
-        changesView(EntityType.USER),
-        actionsView(EntityType.USER),
+        activityView(EntityType.USER),
     ],
     [LayoutSection.CLIENTS]: [
         assignedView('roles', 'ROLE', CLIENT_ROLE_JUNCTION, CLIENT_ROLE_PERMISSIONS),
@@ -213,25 +194,24 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             permissions: [PermissionName.CLIENT_SCOPE_READ],
             component: () => import('../../components/record/ClientUrlGenerator.vue').then((m) => m.default),
         },
-        changesView(EntityType.CLIENT),
-        actionsView(EntityType.CLIENT),
+        activityView(EntityType.CLIENT),
     ],
     [LayoutSection.ROLES]: [
         assignedView('permissions', 'PERMISSION', ROLE_PERMISSION_JUNCTION, ROLE_PERMISSION_PERMISSIONS),
         assignedView('users', 'USER', ROLE_USER_JUNCTION, USER_ROLE_PERMISSIONS),
         assignedView('clients', 'CLIENT', ROLE_CLIENT_JUNCTION, CLIENT_ROLE_PERMISSIONS),
-        changesView(EntityType.ROLE),
+        activityView(EntityType.ROLE),
     ],
     [LayoutSection.PERMISSIONS]: [
         assignedView('policies', 'POLICY', PERMISSION_POLICY_JUNCTION, PERMISSION_POLICY_PERMISSIONS),
         assignedView('roles', 'ROLE', PERMISSION_ROLE_JUNCTION, ROLE_PERMISSION_PERMISSIONS),
         assignedView('users', 'USER', PERMISSION_USER_JUNCTION, USER_PERMISSION_PERMISSIONS),
         assignedView('clients', 'CLIENT', PERMISSION_CLIENT_JUNCTION, CLIENT_PERMISSION_PERMISSIONS),
-        changesView(EntityType.PERMISSION),
+        activityView(EntityType.PERMISSION),
     ],
     [LayoutSection.SCOPES]: [
         assignedView('clients', 'CLIENT', SCOPE_CLIENT_JUNCTION, CLIENT_SCOPE_PERMISSIONS),
-        changesView(EntityType.SCOPE),
+        activityView(EntityType.SCOPE),
     ],
     [LayoutSection.IDENTITY_PROVIDERS]: [
         {
@@ -243,6 +223,6 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             component: () => import('../../components/record/views/IdentityProviderRolesView.vue').then((m) => m.default),
             summary: buildJunctionSummary(IDENTITY_PROVIDER_ROLE_MAPPING_JUNCTION),
         },
-        changesView(EntityType.IDENTITY_PROVIDER),
+        activityView(EntityType.IDENTITY_PROVIDER),
     ],
 };

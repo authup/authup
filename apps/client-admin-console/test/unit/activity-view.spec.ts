@@ -90,7 +90,7 @@ describe('activity tab on /users/:id', () => {
         vi.restoreAllMocks();
     });
 
-    it('should list the events referencing the user, newest first', async () => {
+    it('should list the events about the user and those it performed, newest first', async () => {
         allow('all');
 
         const mounted = await mountActivity();
@@ -100,10 +100,10 @@ describe('activity tab on /users/:id', () => {
 
         const read = eventReads(mounted).pop() as string;
 
-        expect(read).toContain("eq(references.refType,'user')");
-        expect(read).toContain(`eq(references.refId,'${USER_ID}')`);
+        expect(read).toContain(`or(and(eq(references.refType,'user'),eq(references.refId,'${USER_ID}')),and(eq(actorType,'user'),eq(actorId,'${USER_ID}')))`);
         expect(read).toContain('sort=-createdAt');
         expect(mounted.wrapper.find('a[href="/events/e1"]').exists()).toBe(true);
+        expect(mounted.wrapper.find('[data-record-views]').exists()).toBe(false);
 
         mounted.wrapper.unmount();
     });
@@ -121,37 +121,43 @@ describe('activity tab on /users/:id', () => {
         mounted.wrapper.unmount();
     });
 
+    it('should list only the changes to the user under the changes filter', async () => {
+        allow('all');
+
+        const mounted = await mountActivity(`${ACTIVITY_URL}?involvement=changes`);
+
+        await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
+        await flushPromises();
+
+        const read = eventReads(mounted).pop() as string;
+
+        expect(read).toContain(`eq(references.refId,'${USER_ID}')`);
+        expect(read).not.toContain('actorType');
+
+        mounted.wrapper.unmount();
+    });
+
     it('should narrow the changes by who performed them', async () => {
         allow('all');
 
-        const mounted = await mountActivity(`${ACTIVITY_URL}/changes?actor=user&performer=${USER_ID}`);
+        const mounted = await mountActivity(`${ACTIVITY_URL}?involvement=changes&actor=user&performer=${USER_ID}`);
 
         await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
         await flushPromises();
 
-        expect(eventReads(mounted).pop() as string).toContain(`eq(actorId,'${USER_ID}')`);
+        const read = eventReads(mounted).pop() as string;
+
+        expect(read).toContain(`eq(references.refId,'${USER_ID}')`);
+        expect(read).toContain(`eq(actorId,'${USER_ID}')`);
 
         mounted.wrapper.unmount();
     });
 
-    it('should ignore the performer in actions mode', async () => {
+    it('should list only what the user performed under the actions filter, ignoring a performer', async () => {
         allow('all');
 
         const other = '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a';
-        const mounted = await mountActivity(`${ACTIVITY_URL}/actions?actor=user&performer=${other}`);
-
-        await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
-        await flushPromises();
-
-        expect(eventReads(mounted).pop() as string).not.toContain(other);
-
-        mounted.wrapper.unmount();
-    });
-
-    it('should list the events the user performed in actions mode', async () => {
-        allow('all');
-
-        const mounted = await mountActivity(`${ACTIVITY_URL}/actions`);
+        const mounted = await mountActivity(`${ACTIVITY_URL}?involvement=actions&actor=client&performer=${other}`);
 
         await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
         await flushPromises();
@@ -161,11 +167,13 @@ describe('activity tab on /users/:id', () => {
         expect(read).toContain("eq(actorType,'user')");
         expect(read).toContain(`eq(actorId,'${USER_ID}')`);
         expect(read).not.toContain('references.');
+        expect(read).not.toContain(other);
+        expect(read).not.toContain("'client'");
 
         mounted.wrapper.unmount();
     });
 
-    it('should compose the event rail filter with the base filter', async () => {
+    it('should compose the event rail filter with the subject filter', async () => {
         allow('all');
 
         const mounted = await mountActivity(`${ACTIVITY_URL}?event=update`);
@@ -181,33 +189,61 @@ describe('activity tab on /users/:id', () => {
         mounted.wrapper.unmount();
     });
 
-    it('should ignore the resource type filter and hide its field in changes mode', async () => {
+    it('should ignore the reference type filter and hide its field unless listing actions', async () => {
         allow('all');
 
-        const mounted = await mountActivity(`${ACTIVITY_URL}?ref=session`);
+        for (const query of ['ref=session', 'involvement=changes&ref=session']) {
+            const mounted = await mountActivity(`${ACTIVITY_URL}?${query}`);
 
-        await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
-        await flushPromises();
+            await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
+            await flushPromises();
 
-        expect(eventReads(mounted).pop()).not.toContain('refType,\'session\'');
-        // only the table header names it, the rail field is absent
-        expect(mounted.wrapper.text().split('Reference')).toHaveLength(2);
-        // and a stray ?ref is no active filter there
-        expect(mounted.wrapper.find('[data-action="reset"]').attributes('disabled')).toBeDefined();
+            expect(eventReads(mounted).pop()).not.toContain('refType,\'session\'');
+            // only the table header names it, the rail field is absent
+            expect(mounted.wrapper.text().split('Reference')).toHaveLength(2);
 
-        mounted.wrapper.unmount();
+            mounted.wrapper.unmount();
+        }
     });
 
-    it('should apply the resource type filter in actions mode', async () => {
+    it('should apply the reference type filter when listing actions', async () => {
         allow('all');
 
-        const mounted = await mountActivity(`${ACTIVITY_URL}/actions?ref=session`);
+        const mounted = await mountActivity(`${ACTIVITY_URL}?involvement=actions&ref=session`);
 
         await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
         await flushPromises();
 
         expect(eventReads(mounted).pop()).toContain('eq(refType,\'session\')');
         expect(mounted.wrapper.text().split('Reference').length).toBeGreaterThan(2);
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should list only the changes of a record that cannot act, without the activity filter', async () => {
+        allow('all');
+
+        const ROLE_ID = '5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d';
+        const mounted = await mountPage(`/roles/${ROLE_ID}/activity?involvement=actions`, {
+            [`GET /roles/${ROLE_ID}`]: () => ({ data: { id: ROLE_ID, name: 'admin' }, meta: {} }),
+            '*': () => ({
+                data: [],
+                meta: {
+                    total: 0,
+                    limit: 10,
+                    offset: 0,
+                },
+            }),
+        });
+
+        await vi.waitFor(() => expect(eventReads(mounted).length).toBeGreaterThan(0), { timeout: 10_000 });
+        await flushPromises();
+
+        const read = eventReads(mounted).pop() as string;
+
+        expect(read).toContain(`eq(references.refId,'${ROLE_ID}')`);
+        expect(read).not.toContain('actorId');
+        expect(mounted.wrapper.text()).not.toContain('Actions performed');
 
         mounted.wrapper.unmount();
     });
@@ -233,19 +269,20 @@ describe('activity tab on /users/:id', () => {
 
         const mounted = await mountActivity(`/users/${USER_ID}`);
 
-        await vi.waitFor(() => expect(mounted.wrapper.find('[data-record-summary="changes"]').exists()).toBe(true), { timeout: 10_000 });
+        await vi.waitFor(() => expect(mounted.wrapper.find('[data-record-summary="events"]').exists()).toBe(true), { timeout: 10_000 });
         await flushPromises();
 
         const read = eventReads(mounted)[0];
 
         expect(read).toContain("eq(references.refType,'user')");
+        expect(read).toContain(`eq(actorId,'${USER_ID}')`);
         expect(read).toContain('sort=-createdAt');
         expect(read).toMatch(/limit\]?=5/);
 
-        const panel = mounted.wrapper.find('[data-record-summary="changes"]');
+        const panel = mounted.wrapper.find('[data-record-summary="events"]');
 
         expect(panel.text()).toContain('Recent activity');
-        expect(panel.find('a[data-summary-all]').attributes('href')).toEqual(`/users/${USER_ID}/activity/changes`);
+        expect(panel.find('a[data-summary-all]').attributes('href')).toEqual(`/users/${USER_ID}/activity/events`);
 
         mounted.wrapper.unmount();
     });
@@ -267,7 +304,7 @@ describe('activity tab on /users/:id', () => {
             event('e1', '2026-01-01T00:00:00.000Z'),
         ]);
 
-        const panel = () => mounted.wrapper.find('[data-record-summary="changes"]');
+        const panel = () => mounted.wrapper.find('[data-record-summary="events"]');
 
         await vi.waitFor(() => expect(panel().find('[data-count-timestamp]').exists()).toBe(true), { timeout: 10_000 });
 
