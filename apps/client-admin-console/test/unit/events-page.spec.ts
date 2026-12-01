@@ -100,7 +100,7 @@ describe('src/pages/events/index/index.vue', () => {
 
         const query = lastQuery(mounted);
 
-        expect(query).toContain(`and(${gteBound(FROM)},${lteBound(TO)})`);
+        expect(query).toContain(`and(in(realmId,null,null),${gteBound(FROM)},${lteBound(TO)})`);
         expect(query).toContain('sort=-createdAt');
     });
 

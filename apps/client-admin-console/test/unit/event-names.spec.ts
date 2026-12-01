@@ -107,7 +107,7 @@ describe('event names', () => {
             .filter((url) => url.pathname === '/events')
             .map((url) => url.searchParams.get('filter'));
 
-        expect(filters.at(-1)).toEqual(`or(contains(name,'Failed sign-in'),in(name,'${EventName.LOGIN_FAILED}'))`);
+        expect(filters.at(-1)).toEqual(`and(in(realmId,null,null),or(contains(name,'Failed sign-in'),in(name,'${EventName.LOGIN_FAILED}')))`);
     });
 
     it('should lead the /events/:id heading with the localized name and keep the raw name under it', async () => {

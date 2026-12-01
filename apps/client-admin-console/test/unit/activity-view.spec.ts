@@ -108,6 +108,19 @@ describe('activity tab on /users/:id', () => {
         mounted.wrapper.unmount();
     });
 
+    it('should not scope record activity by realm', async () => {
+        allow('all');
+
+        const mounted = await mountActivity();
+
+        await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
+        await flushPromises();
+
+        expect(eventReads(mounted).pop() as string).not.toContain('realmId');
+
+        mounted.wrapper.unmount();
+    });
+
     it('should list the events the user performed in actions mode', async () => {
         allow('all');
 

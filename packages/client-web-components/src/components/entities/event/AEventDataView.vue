@@ -22,7 +22,7 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import type { ICondition } from '@rapiq/core';
-import { and, defineQuery } from '@rapiq/core';
+import { and, defineQuery, inArray } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import {
@@ -110,6 +110,15 @@ export default defineComponent({
             type: String as PropType<FilterLayoutPlacement>,
             default: 'right',
         },
+        /**
+         * Narrow the list to the managed realm and global events, like every
+         * other collection; off where something else pins the events, such
+         * as one record's activity.
+         */
+        realmScoped: {
+            type: Boolean,
+            default: true,
+        },
     },
     emits: ['failed'],
     setup(props, { emit }) {
@@ -134,6 +143,9 @@ export default defineComponent({
 
             const conditions = compactConditions([
                 props.filter,
+                props.realmScoped ?
+                    inArray('realmId', [realmManagementId.value ?? null, null]) :
+                    undefined,
                 shows.search ?
                     buildFilterSearchCondition({
                         type: EntityType.EVENT,
