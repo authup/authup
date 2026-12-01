@@ -12,7 +12,9 @@ import { defineQuery } from '@rapiq/core';
 import type { TableColumn } from '@vuecs/table';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
+import { useRecordLink } from '../../../composables/record-link.ts';
 import { describeUserAgent } from '../../../composables/user-agent.ts';
+import { LayoutSection } from '../../../config/layout/index.ts';
 
 type TokenStatus = 'active' | 'consumed' | 'revoked' | 'expired';
 
@@ -52,6 +54,8 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.SESSION_TOKEN_STATUS_REVOKED },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.SESSION_TOKEN_STATUS_EXPIRED },
         ]);
+
+        const recordLink = useRecordLink([LayoutSection.CLIENTS]);
 
         const statusOf = (row: SessionToken) : TokenStatus => {
             if (row.revokedAt) {
@@ -122,6 +126,7 @@ export default defineComponent({
         ]);
 
         return {
+            clientTo: (row: SessionToken) => recordLink(LayoutSection.CLIENTS, row.clientId),
             columns,
             describeUserAgent,
             handleFailed: (e: Error) => emit('failed', e),
@@ -157,12 +162,12 @@ export default defineComponent({
                 </template>
                 <template #cell-client="{ row }">
                     <RouterLink
-                        v-if="row.clientId"
-                        :to="`/clients/${row.clientId}`"
+                        v-if="clientTo(row)"
+                        :to="clientTo(row)!"
                     >
                         {{ row.client?.name ?? row.clientId }}
                     </RouterLink>
-                    <span v-else>&ndash;</span>
+                    <span v-else>{{ row.client?.name ?? row.clientId ?? '–' }}</span>
                 </template>
                 <template #cell-ipAddress="{ row }">
                     <span class="font-mono">{{ row.ipAddress ?? '–' }}</span>

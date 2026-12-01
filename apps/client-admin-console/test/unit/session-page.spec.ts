@@ -6,6 +6,7 @@
  */
 
 import { PermissionEvaluator } from '@authup/access';
+import { PermissionName } from '@authup/core-kit';
 import { flushPromises } from '@vue/test-utils';
 import {
     afterEach,
@@ -133,6 +134,28 @@ describe('session page', () => {
         wrapper.unmount();
     });
 
+    it('should name, not link, an application the viewer may not open', async () => {
+        vi.restoreAllMocks();
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockImplementation(async (ctx) => {
+            const names = Array.isArray(ctx.name) ? ctx.name : [ctx.name];
+
+            if (names.includes(PermissionName.CLIENT_UPDATE)) {
+                throw new Error('denied');
+            }
+        });
+
+        const { wrapper } = await mountSession();
+
+        await vi.waitFor(() => expect(wrapper.find(`[data-session-subject] a[href="/users/${USER_ID}"]`).exists()).toBe(true), { timeout: 10_000 });
+
+        const subject = wrapper.find('[data-session-subject]');
+
+        expect(subject.find(`a[href="/clients/${CLIENT_ID}"]`).exists()).toBe(false);
+        expect(subject.text()).toContain('admin-console');
+
+        wrapper.unmount();
+    });
+
     it('should show the raw user agent of a client it does not recognize', async () => {
         const { wrapper } = await mountSession(undefined, { userAgent: 'curl/8.7.1' });
 
@@ -176,8 +199,7 @@ describe('session page', () => {
             .filter((request) => request.url.startsWith('events'))
             .pop()!.url);
 
-        expect(read).toContain(`eq(references.refId,'${SESSION_ID}')`);
-        expect(read).toContain(`eq(sessionId,'${SESSION_ID}')`);
+        expect(read).toContain(`or(and(eq(references.refType,'session'),eq(references.refId,'${SESSION_ID}')),eq(sessionId,'${SESSION_ID}'))`);
 
         mounted.wrapper.unmount();
     });

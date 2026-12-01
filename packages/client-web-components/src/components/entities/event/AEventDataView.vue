@@ -138,7 +138,9 @@ export default defineComponent({
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
 
-        const fields = new Set<EventDataViewField>(props.fields);
+        // The involvement field narrows a subject's activity: without a
+        // subject (the events collection) there is nothing to narrow.
+        const fields = new Set<EventDataViewField>(props.fields.filter((field) => field !== 'involvement' || !!props.subject));
         const shows = Object.fromEntries(FIELDS.map((field) => [field, fields.has(field)])) as Record<EventDataViewField, boolean>;
         const keys = FIELDS
             .filter((field) => shows[field])

@@ -70,8 +70,10 @@ export default defineComponent({
         // collection; the template renders nothing until then (`v-if`).
         let entity : Ref<Session | null> = ref(null);
 
+        const id = route.params.id as string;
+
         try {
-            const { data } = await httpClient.session.getOne(route.params.id as string);
+            const { data } = await httpClient.session.getOne(id);
 
             // The subject and the application are read on their own, so a
             // missing read permission (or a deleted row) costs only the name.
@@ -90,7 +92,10 @@ export default defineComponent({
                 client,
             });
         } catch {
-            await router.replace({ path: '/sessions' });
+            // only while the visitor is still on this session
+            if (route.params.id === id) {
+                await router.replace({ path: '/sessions' });
+            }
         }
 
         entityId.value = entity.value?.id;

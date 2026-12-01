@@ -12,6 +12,7 @@ import { AFormSection } from '@authup/client-web-components';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import RecordSummaries from '../../../components/record/RecordSummaries.vue';
+import { useRecordLink } from '../../../composables/record-link.ts';
 import { describeUserAgent } from '../../../composables/user-agent.ts';
 import { LayoutSection } from '../../../config/layout/index.ts';
 
@@ -65,20 +66,23 @@ export default defineComponent({
             }
         });
 
+        const recordLink = useRecordLink([LayoutSection.USERS, LayoutSection.CLIENTS]);
+
         // A client session's subject is the client itself; a user's links
         // to the user, and the application it started for is its own row.
+        // A record the viewer may not open is named, not linked.
         const subject = computed(() => {
             const { entity } = props;
 
             if (entity.subKind === 'client') {
-                return { name: entity.client?.name ?? entity.sub, to: `/clients/${entity.sub}` };
+                return { name: entity.client?.name ?? entity.sub, to: recordLink(LayoutSection.CLIENTS, entity.sub) };
             }
 
-            return { name: entity.user?.name ?? entity.sub, to: entity.userId ? `/users/${entity.userId}` : undefined };
+            return { name: entity.user?.name ?? entity.sub, to: recordLink(LayoutSection.USERS, entity.userId) };
         });
 
         const application = computed(() => (props.entity.subKind !== 'client' && props.entity.clientId ?
-            { name: props.entity.client?.name ?? props.entity.clientId, to: `/clients/${props.entity.clientId}` } :
+            { name: props.entity.client?.name ?? props.entity.clientId, to: recordLink(LayoutSection.CLIENTS, props.entity.clientId) } :
             undefined));
 
         return {
@@ -127,9 +131,13 @@ export default defineComponent({
                     <div v-if="application">
                         <dt>{{ translations.application }}</dt>
                         <dd>
-                            <RouterLink :to="application.to">
+                            <RouterLink
+                                v-if="application.to"
+                                :to="application.to"
+                            >
                                 {{ application.name }}
                             </RouterLink>
+                            <span v-else>{{ application.name }}</span>
                         </dd>
                     </div>
                 </dl>

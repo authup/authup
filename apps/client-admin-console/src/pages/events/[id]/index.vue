@@ -22,6 +22,7 @@ import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../../composables/breadcrumb.ts';
+import { useRecordLink } from '../../../composables/record-link.ts';
 import { describeUserAgent } from '../../../composables/user-agent.ts';
 import { LayoutSection } from '../../../config/layout/index.ts';
 
@@ -157,9 +158,15 @@ export default defineComponent({
         // collection; the template renders nothing until then (`v-if`).
         let entity : Ref<EventEntity | null> = ref(null);
         const names = ref<Record<string, string>>({});
+        // records whose read was refused: named by id, not linked
+        const unreadable = ref<Record<string, true>>({});
+
+        // Resolves permissions through inject(): before the first await.
+        const recordLink = useRecordLink([...new Set(Object.values(RECORD_SECTIONS))] as LayoutSection[]);
+
+        const id = route.params.id as string;
 
         try {
-            const id = route.params.id as string;
             const [record, listed] = await Promise.all([
                 httpClient.event.getOne(id),
                 // the record read includes no relation; the list read does
@@ -174,7 +181,10 @@ export default defineComponent({
 
             entity = ref({ ...record.data, references: listed?.data[0]?.references ?? [] });
         } catch {
-            await router.replace({ path: '/events' });
+            // only while the visitor is still on this event
+            if (route.params.id === id) {
+                await router.replace({ path: '/events' });
+            }
         }
 
         const references = computed<Reference[]>(() => {
@@ -205,20 +215,21 @@ export default defineComponent({
                 })
                 .map((row) => {
                     const section = RECORD_SECTIONS[row.refType];
+                    const key = `${row.refType}:${row.refId}`;
 
                     return {
                         type: row.refType,
                         id: row.refId,
                         label: ENTITY_LABEL_KEYS.has(row.refType) ? entityLabels[row.refType] ?? row.refType : row.refType,
-                        name: names.value[`${row.refType}:${row.refId}`],
-                        to: section ? `/${section}/${row.refId}` : undefined,
+                        name: names.value[key],
+                        to: section && !unreadable.value[key] ? recordLink(section, row.refId) : undefined,
                     };
                 });
         });
 
-        // Name each linked record; one the actor may not read keeps its id.
+        // Name each record with a page; one the actor may not read keeps its id, unlinked.
         await Promise.all(references.value
-            .filter((reference) => reference.to && reference.type !== EntityType.SESSION)
+            .filter((reference) => RECORD_SECTIONS[reference.type] && reference.type !== EntityType.SESSION)
             .map(async (reference) => {
                 const api = pickEntityAPI(httpClient, reference.type as ClientEntityAPIKey);
 
@@ -236,6 +247,7 @@ export default defineComponent({
                     }
                 } catch {
                     // missing permission or a deleted record: the id stands in
+                    unreadable.value = { ...unreadable.value, [`${reference.type}:${reference.id}`]: true };
                 }
             }));
 
@@ -261,8 +273,11 @@ export default defineComponent({
 
             const section = RECORD_SECTIONS[value.actorType];
 
-            return section ? `/${section}/${value.actorId}` : undefined;
+            return section ? recordLink(section, value.actorId) : undefined;
         });
+
+        const sessionTo = computed(() => recordLink(LayoutSection.SESSIONS, entity.value?.sessionId));
+        const clientTo = computed(() => recordLink(LayoutSection.CLIENTS, entity.value?.clientId));
 
         const breadcrumbItems = computed(() => buildEntityBreadcrumb({
             base: breadcrumbBase.value,
@@ -280,6 +295,8 @@ export default defineComponent({
         return {
             actorTo,
             breadcrumbItems,
+            clientTo,
+            sessionTo,
             changes,
             dataFormatted,
             device: computed(() => describeUserAgent(entity.value?.requestUserAgent)),
@@ -400,26 +417,32 @@ export default defineComponent({
                     <dt>{{ translations.session }}</dt>
                     <dd>
                         <RouterLink
-                            v-if="entity.sessionId"
-                            :to="`/sessions/${entity.sessionId}`"
+                            v-if="sessionTo"
+                            :to="sessionTo"
                             class="font-mono"
                         >
                             {{ entity.sessionId }}
                         </RouterLink>
-                        <span v-else>&ndash;</span>
+                        <span
+                            v-else
+                            class="font-mono"
+                        >{{ entity.sessionId ?? '–' }}</span>
                     </dd>
                 </div>
                 <div>
                     <dt>{{ translations.application }}</dt>
                     <dd>
                         <RouterLink
-                            v-if="entity.clientId"
-                            :to="`/clients/${entity.clientId}`"
+                            v-if="clientTo"
+                            :to="clientTo"
                             class="font-mono"
                         >
                             {{ entity.clientId }}
                         </RouterLink>
-                        <span v-else>&ndash;</span>
+                        <span
+                            v-else
+                            class="font-mono"
+                        >{{ entity.clientId ?? '–' }}</span>
                     </dd>
                 </div>
             </dl>

@@ -118,14 +118,15 @@ describe('event page', () => {
         wrapper.unmount();
     });
 
-    it('should keep the id of a referenced record the actor may not read', async () => {
+    it('should show the id, unlinked, of a referenced record the actor may not read', async () => {
         const { wrapper } = await mountEvent(() => {
             throw new Error('forbidden');
         });
 
-        await vi.waitFor(() => expect(wrapper.find(`[data-event-references] a[href="/users/${USER_ID}"]`).exists()).toBe(true), { timeout: 10_000 });
+        await vi.waitFor(() => expect(wrapper.findAll('[data-event-references] li')).toHaveLength(2), { timeout: 10_000 });
 
-        expect(wrapper.find(`[data-event-references] a[href="/users/${USER_ID}"]`).text()).toEqual(USER_ID);
+        expect(wrapper.find(`[data-event-references] a[href="/users/${USER_ID}"]`).exists()).toBe(false);
+        expect(wrapper.find('[data-event-references]').text()).toContain(USER_ID);
 
         wrapper.unmount();
     });
