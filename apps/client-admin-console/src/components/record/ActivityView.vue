@@ -49,7 +49,6 @@ export default defineComponent({
     <AEventDataView
         :filter="filter"
         :fields="fields"
-        :realm-scoped="false"
         :record-to="recordTo"
         @failed="handleFailed"
     />

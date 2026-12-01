@@ -113,12 +113,12 @@ export default defineComponent({
         },
         /**
          * Narrow the list to the managed realm and global events, like every
-         * other collection; off where something else pins the events, such
-         * as one record's activity.
+         * other collection page. Off by default, since an embedded view is
+         * usually pinned to one subject by `filter` already.
          */
         realmScoped: {
             type: Boolean,
-            default: true,
+            default: false,
         },
     },
     emits: ['failed'],

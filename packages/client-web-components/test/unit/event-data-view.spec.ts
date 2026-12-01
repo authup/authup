@@ -113,22 +113,22 @@ describe('AEventDataView', () => {
         vi.restoreAllMocks();
     });
 
-    it('should filter events by the managed realm and global', async () => {
+    it('should not scope by realm by default', async () => {
         const { eventURLs } = mountView();
+
+        await flushPromises();
+
+        expect(eventURLs().at(-1)!).not.toContain('realmId');
+    });
+
+    it('should filter events by the managed realm and global when realm scoped', async () => {
+        const { eventURLs } = mountView({ realmScoped: true });
 
         await flushPromises();
 
         const url = eventURLs().at(-1)!;
 
         expect(url).toContain(`in(realmId,'${REALM_ID}',null)`);
-    });
-
-    it('should not scope by realm when realmScoped is false', async () => {
-        const { eventURLs } = mountView({ realmScoped: false });
-
-        await flushPromises();
-
-        expect(eventURLs().at(-1)!).not.toContain('realmId');
     });
 
     it('should hide the performer filter without an actor type', async () => {

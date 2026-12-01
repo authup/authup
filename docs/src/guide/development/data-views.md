@@ -80,6 +80,9 @@ Every entity view accepts:
 | `readOnly` | Hides every write (delete), whatever the user may do. |
 | `placement` | Where the filter panel goes: `right` (default), `left`, `drawer` or `none`. |
 
+`AEventDataView` also takes `realmScoped` (default `false`): narrow the list to
+the managed realm and global events, as the admin console's events page does.
+
 The `header` slot renders above the table, and the view emits `deleted` with
 the removed entity.
 
