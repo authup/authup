@@ -45,7 +45,7 @@ function allow(names: string[] | 'all') {
     });
 }
 
-async function mountPermissions(path = `/users/${USER_ID}/access/permissions`) {
+async function mountPermissions(path = `/users/${USER_ID}/access/permissions`, total = 2) {
     const mounted = await mountPage(path, {
         [`GET /users/${USER_ID}`]: () => ({ data: { id: USER_ID, name: 'alice' }, meta: {} }),
         [`GET /clients/${CLIENT_ID}`]: () => ({ data: { id: CLIENT_ID, name: 'portal' }, meta: {} }),
@@ -55,7 +55,7 @@ async function mountPermissions(path = `/users/${USER_ID}/access/permissions`) {
                 { id: DENIED_ID, name: 'custom_write' },
             ],
             meta: {
-                total: 2,
+                total,
                 limit: 20,
                 offset: 0,
             },
@@ -169,6 +169,32 @@ describe('permission check dialog', () => {
         await flushPromises();
 
         await vi.waitFor(() => expect(checkBodies(httpClient.requests, GRANTED_ID)).toEqual([{ identity: { type: 'client', id: CLIENT_ID } }]), { timeout: 10_000 });
+
+        wrapper.unmount();
+    });
+
+    it('should page the permissions when the list is longer than one page', async () => {
+        allow('all');
+
+        const { wrapper, httpClient } = await mountPermissions(`/users/${USER_ID}/access/permissions`, 45);
+
+        await openCheck(wrapper);
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
+
+        const page = Array.from(document.querySelectorAll<HTMLElement>('[data-check-pagination] button'))
+            .find((element) => element.textContent?.trim() === '2');
+
+        expect(page).toBeDefined();
+
+        page!.click();
+        await flushPromises();
+        await flushPromises();
+
+        const reads = httpClient.requests
+            .filter((request) => request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === '/permissions')
+            .map((request) => new URL(request.url, 'http://localhost').searchParams.get('page[offset]'));
+
+        expect(reads.at(-1)).toEqual('20');
 
         wrapper.unmount();
     });

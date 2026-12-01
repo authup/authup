@@ -11,7 +11,7 @@ import {
     useEntityNameTranslator,
     useTranslations,
 } from '@authup/client-web-kit';
-import { buildEntitySearchCondition } from '@authup/client-web-components';
+import { APagination, buildEntitySearchCondition } from '@authup/client-web-components';
 import type { Permission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import {
@@ -26,6 +26,7 @@ import { VCIcon } from '@vuecs/icon';
 import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
 import type { PropType } from 'vue';
 import {
+    computed,
     defineComponent,
     ref,
     watch,
@@ -41,6 +42,7 @@ const PAGE_LIMIT = 20;
  */
 export default defineComponent({
     components: {
+        APagination,
         VCButton,
         VCFormInput,
         VCIcon,
@@ -84,6 +86,8 @@ export default defineComponent({
         // The verdict per checked permission id, shown in its row.
         const results = ref<Record<string, boolean>>({});
         const busy = ref(false);
+        const total = ref(0);
+        const offset = ref(0);
 
         let generation = 0;
 
@@ -106,11 +110,12 @@ export default defineComponent({
                         } :
                         {}),
                     sorts: ['name'],
-                    pagination: { limit: PAGE_LIMIT },
+                    pagination: { limit: PAGE_LIMIT, offset: offset.value },
                 });
 
                 if (current === generation) {
                     options.value = response.data;
+                    total.value = response.meta.total;
                 }
             } catch (e) {
                 if (current === generation) {
@@ -139,22 +144,39 @@ export default defineComponent({
             }
 
             term.value = '';
+            offset.value = 0;
             results.value = {};
             load();
         }, { immediate: true });
 
         watch(term, () => {
+            offset.value = 0;
+
             if (props.open) {
                 load();
             }
         });
+
+        const paginationMeta = computed(() => ({
+            total: total.value,
+            pagination: { limit: PAGE_LIMIT, offset: offset.value },
+        }));
+
+        const loadPage = (data?: { pagination?: { offset?: number } }) => {
+            offset.value = data?.pagination?.offset ?? 0;
+            load();
+        };
 
         return {
             busy,
             check,
             close: () => emit('update:open', false),
             label,
+            loadPage,
             options,
+            paginationMeta,
+            total,
+            PAGE_LIMIT,
             results,
             term,
             translations,
@@ -181,7 +203,7 @@ export default defineComponent({
                 :aria-label="translations.search"
                 :placeholder="translations.search"
             />
-            <ul class="mb-3 max-h-80 overflow-y-auto">
+            <ul class="mb-3 max-h-80 overflow-y-auto pe-3">
                 <li
                     v-for="option in options"
                     :key="option.id"
@@ -217,6 +239,13 @@ export default defineComponent({
                     {{ translations.noResults }}
                 </li>
             </ul>
+            <APagination
+                v-if="total > PAGE_LIMIT"
+                class="mb-3"
+                data-check-pagination
+                :meta="paginationMeta"
+                :load="loadPage"
+            />
             <div class="flex justify-end">
                 <VCButton
                     size="sm"

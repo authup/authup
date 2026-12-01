@@ -305,14 +305,27 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         expect(mounted.wrapper.find('table').text()).toContain('admin-role');
     });
 
-    it('should hint at the page limit when the target list is longer', async () => {
+    it('should page the targets when the list is longer than one page', async () => {
         const mounted = await mountAccess(ACCESS_URL, { rolesTotal: 45 });
 
         await mounted.wrapper.find('[data-assign-open]').trigger('click');
         await flushPromises();
         await flushPromises();
 
-        expect(document.querySelector('[data-assign-limit]')?.textContent).toContain('first 20');
+        const page = Array.from(document.querySelectorAll<HTMLElement>('[data-assign-pagination] button'))
+            .find((element) => element.textContent?.trim() === '2');
+
+        expect(page).toBeDefined();
+
+        page!.click();
+        await flushPromises();
+        await flushPromises();
+
+        const reads = mounted.httpClient.requests
+            .filter((request) => request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === '/roles')
+            .map((request) => new URL(request.url, 'http://localhost').searchParams.get('page[offset]'));
+
+        expect(reads.at(-1)).toEqual('20');
     });
 });
 
