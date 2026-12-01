@@ -211,7 +211,7 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED_HINT]: 'L’utilisateur ne peut pas modifier son propre nom.',
     [TranslatorTranslationAppKey.USER_STATUS_EMAIL_VERIFIED_HINT]: 'L’adresse a été confirmée par un lien envoyé par e-mail.',
     [TranslatorTranslationAppKey.USER_PASSWORD_CHANGE]: 'Changer le mot de passe…',
-    [TranslatorTranslationAppKey.USER_PASSWORD_CHANGE_HINT]: 'Le modifier met fin à toutes les sessions du compte.',
+    [TranslatorTranslationAppKey.USER_PASSWORD_CHANGE_HINT]: 'Le modifier met fin aux sessions du compte, sauf à celle qui effectue la modification.',
     [TranslatorTranslationAppKey.POLICY_INVERT_HINT]: 'Accorde quand la politique ne correspond pas et refuse quand elle correspond.',
     [TranslatorTranslationAppKey.CLIENT_ACTIVE_HINT]: 'Un client inactif ne peut pas demander de jetons et ses sessions prennent fin.',
     [TranslatorTranslationAppKey.CLIENT_HASH_SECRET_HINT]: 'Seul un hachage est stocké, le secret ne peut plus être relu ensuite.',

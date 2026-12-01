@@ -6,7 +6,7 @@
   -->
 <script lang="ts">
 import { VCFormSwitch } from '@vuecs/forms';
-import { defineComponent } from 'vue';
+import { defineComponent, useId } from 'vue';
 
 /**
  * One on/off setting of a form section: its name and what it does on the
@@ -33,6 +33,10 @@ export default defineComponent({
         },
     },
     emits: ['update:modelValue'],
+    setup() {
+        // SSR-stable, so the reference survives hydration
+        return { hintId: `a-form-switch-row-hint-${useId()}` };
+    },
 });
 </script>
 <template>
@@ -41,6 +45,7 @@ export default defineComponent({
             <span class="a-form-switch-row-label">{{ label }}</span>
             <span
                 v-if="hint"
+                :id="hintId"
                 class="a-form-switch-row-hint"
             >{{ hint }}</span>
         </div>
@@ -49,6 +54,7 @@ export default defineComponent({
             :label="false"
             :disabled="disabled"
             :aria-label="label"
+            :aria-describedby="hint ? hintId : undefined"
             @update:model-value="(value: boolean | null) => $emit('update:modelValue', !!value)"
         />
     </div>

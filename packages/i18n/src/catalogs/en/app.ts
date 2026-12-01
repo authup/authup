@@ -211,7 +211,7 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED_HINT]: 'The user cannot change their own name.',
     [TranslatorTranslationAppKey.USER_STATUS_EMAIL_VERIFIED_HINT]: 'The address was confirmed through a mail link.',
     [TranslatorTranslationAppKey.USER_PASSWORD_CHANGE]: 'Change password…',
-    [TranslatorTranslationAppKey.USER_PASSWORD_CHANGE_HINT]: 'Changing it ends every session of the account.',
+    [TranslatorTranslationAppKey.USER_PASSWORD_CHANGE_HINT]: 'Changing it ends the account’s sessions, except the one making the change.',
     [TranslatorTranslationAppKey.POLICY_INVERT_HINT]: 'Grants when the policy does not match, and refuses when it does.',
     [TranslatorTranslationAppKey.CLIENT_ACTIVE_HINT]: 'An inactive client cannot request tokens, and its sessions end.',
     [TranslatorTranslationAppKey.CLIENT_HASH_SECRET_HINT]: 'Only a hash is stored, so the secret cannot be read again later.',

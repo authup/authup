@@ -211,7 +211,7 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED_HINT]: 'El usuario no puede cambiar su propio nombre.',
     [TranslatorTranslationAppKey.USER_STATUS_EMAIL_VERIFIED_HINT]: 'La dirección se confirmó mediante un enlace enviado por correo.',
     [TranslatorTranslationAppKey.USER_PASSWORD_CHANGE]: 'Cambiar contraseña…',
-    [TranslatorTranslationAppKey.USER_PASSWORD_CHANGE_HINT]: 'Cambiarla termina todas las sesiones de la cuenta.',
+    [TranslatorTranslationAppKey.USER_PASSWORD_CHANGE_HINT]: 'Cambiarla termina las sesiones de la cuenta, salvo la que hace el cambio.',
     [TranslatorTranslationAppKey.POLICY_INVERT_HINT]: 'Concede cuando la política no coincide y deniega cuando coincide.',
     [TranslatorTranslationAppKey.CLIENT_ACTIVE_HINT]: 'Un cliente inactivo no puede solicitar tokens y sus sesiones terminan.',
     [TranslatorTranslationAppKey.CLIENT_HASH_SECRET_HINT]: 'Solo se guarda un hash, por lo que el secreto no se puede volver a leer.',
