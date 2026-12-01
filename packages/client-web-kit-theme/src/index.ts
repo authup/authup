@@ -43,22 +43,6 @@ export default function clientWebKitTheme() {
             // by default, so a raw `'mb-3'` would drop `flex flex-col gap-1`
             // and the form-group children render inline.
             formGroup: { classes: { root: extend('mb-3') } },
-            // theme-tailwind's segmented radio face carries no cursor and no
-            // disabled cue; a disabled segment looked selectable.
-            // Upstream: tada5hi/vuecs#1792
-            formRadio: { classes: { segment: extend('cursor-pointer disabled:cursor-not-allowed disabled:opacity-60') } },
-            // Upstream: tada5hi/vuecs#1797
-            // theme-tailwind styles only the labels and presets; the layout
-            // lives in `@vuecs/forms/style.css`, whose rules for the other
-            // form elements this theme does not load.
-            formDateRange: {
-                classes: {
-                    root: extend('flex flex-col gap-2'),
-                    fields: extend('flex flex-wrap gap-3'),
-                    field: extend('flex min-w-0 flex-[1_1_10rem] flex-col gap-1'),
-                    presets: extend('flex flex-wrap gap-1.5'),
-                },
-            },
         },
     });
 }

@@ -30,7 +30,9 @@ import { de } from 'date-fns/locale/de';
 import { es } from 'date-fns/locale/es';
 import { fr } from 'date-fns/locale/fr';
 
+import { buildFilterDefaults, provideDataViewStore } from '@authup/client-web-admin-kit';
 import vuecs from '@vuecs/core';
+import { createRouteFilterStore } from '@vuecs/filters/router';
 import { installLocale } from '@vuecs/locale';
 import { syncLocale } from '@ilingo/vuecs';
 import clientWebKitTheme from '@authup/client-web-kit-theme';
@@ -71,6 +73,31 @@ app.use(pinia);
 const router = createAdminConsoleRouter(config.basePath);
 
 app.use(router);
+
+// Every data view keeps its filters, sort and folder in the route query, so
+// a filtered list survives a reload and can be shared as a link.
+// Upstream: tada5hi/vuecs#1819 (local guard until the route store ships it)
+// A write landing while a navigation to another page is pending (a search
+// debounce firing after a click) would replace the outgoing route and cancel
+// the navigation, so it is dropped: the page it was for is being left.
+const routeFilterStore = createRouteFilterStore(router);
+let leavingPage = false;
+
+router.beforeEach((to, from) => {
+    leavingPage = to.path !== from.path;
+});
+router.afterEach(() => {
+    leavingPage = false;
+});
+
+provideDataViewStore({
+    values: routeFilterStore.values,
+    set: (patch) => {
+        if (!leavingPage) {
+            routeFilterStore.set(patch);
+        }
+    },
+}, app);
 
 provideAdminConsoleConfig(config, app);
 
@@ -128,6 +155,7 @@ app.use(vuecs, {
     ...vuecsOptions,
     defaults: {
         ...vuecsOptions.defaults,
+        ...runInAppScope(app, () => buildFilterDefaults()),
         // The breadcrumb `<nav>` landmark's accessible name. `@vuecs/navigation`
         // pins it to the English literal "Breadcrumb" and no page passes
         // `:label`, so without this a screen reader announces it in English

@@ -5,5 +5,4 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-/** A patch of query keys; `''`, `null` or `undefined` removes a key. */
-export type RouteQueryPatch = Record<string, string | null | undefined>;
+export * from './module.ts';

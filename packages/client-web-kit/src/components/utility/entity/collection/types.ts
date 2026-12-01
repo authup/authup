@@ -107,6 +107,7 @@ export type EntityCollectionVProps<T> = {
     realmId?: string,
     query?: EntityListQueryInput<Entity<T>>,
     loadOnSetup?: boolean,
+    realtime?: boolean,
 } & EntityCollectionRenderOptions<T>;
 
 export type EntityCollectionManager<T extends Record<string, any>> = {

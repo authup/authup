@@ -890,9 +890,11 @@ function create<
     }
 
     if (
-        typeof context.socket !== 'boolean' ||
-        typeof context.socket === 'undefined' ||
-        context.socket
+        context.props.realtime !== false && (
+            typeof context.socket !== 'boolean' ||
+            typeof context.socket === 'undefined' ||
+            context.socket
+        )
     ) {
         const socketContext : EntitySocketManagerCreateContext<TYPE, RECORD> = {
             type: context.type,

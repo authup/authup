@@ -388,4 +388,31 @@ describe('defineEntityCollectionManager (data source)', () => {
         expect(manager?.total.value).toEqual(2);
         expect(manager?.meta.value.total).toEqual(2);
     });
+
+    // A view with a locked filter cannot check a socket insert against it,
+    // so it turns realtime off and must not subscribe at all.
+    it('subscribes to no socket events with realtime off', async () => {
+        const listeners : Record<string, SocketListener> = {};
+        const socket = {
+            emit: () => undefined,
+            on: (event: string, listener: SocketListener) => {
+                listeners[event] = listener;
+            },
+            off: () => undefined,
+        };
+
+        const Collection = createCollection(() => undefined);
+        const Host = defineComponent({
+            setup() {
+                provide(SocketClientSymbol, { connect: async () => socket });
+
+                return () => h(Collection, { realtime: false });
+            },
+        });
+
+        mountKitComponent(Host, {}, { 'GET /roles': () => respond([{ id: 'role-1', name: 'admin' }]) });
+        await flushPromises();
+
+        expect(listeners).toEqual({});
+    });
 });

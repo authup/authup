@@ -423,6 +423,10 @@ export default defineConfig({
                             link: '/guide/development/event-feed',
                         },
                         {
+                            text: 'Embedding Data Views',
+                            link: '/guide/development/data-views',
+                        },
+                        {
                             text: 'Projects (Showcases)',
                             link: '/guide/development/projects', 
                         },

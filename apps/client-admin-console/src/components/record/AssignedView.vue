@@ -1,12 +1,12 @@
 <script lang="ts">
-import type { EntityListQueryInput } from '@authup/client-web-kit';
+import type { EntityCollectionVSlots } from '@authup/client-web-kit';
 import type { EntityTypeMap } from '@authup/core-kit';
 import {
     AEntityDelete,
-    APagination,
     APermissionPolicyBindingButton,
     defineEntityCollectionManager,
     defineEntityCollectionVEmitOptions,
+    defineEntityCollectionVProps,
     useEntityNameSearch,
     useEntityNameTranslator,
     usePermissionCheck,
@@ -14,16 +14,7 @@ import {
     useTranslation,
     useTranslations,
 } from '@authup/client-web-kit';
-import {
-    AFilterLayout,
-    AFilterRail,
-    AFilterSearch,
-    composeFilters,
-    useFilterQuery,
-    useTableSort,
-    watchFilterReload,
-    withSortableColumns,
-} from '@authup/client-web-admin-kit';
+import { AEntityDataView, composeFilters, useEntityDataView } from '@authup/client-web-admin-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import {
     TranslatorTranslationActionKey,
@@ -33,9 +24,11 @@ import {
 } from '@authup/i18n';
 import { defineQuery } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
+import { VCFilterSearch } from '@vuecs/filters';
 import { VCTimeago } from '@vuecs/timeago';
 import type { TableColumn } from '@vuecs/table';
-import type { PropType } from 'vue';
+import { withSortableColumns } from '@vuecs/table';
+import type { PropType, SlotsType } from 'vue';
 import {
     computed,
     defineComponent,
@@ -59,14 +52,12 @@ type JunctionRecord = EntityTypeMap[JunctionEntityType];
 
 export default defineComponent({
     components: {
+        AEntityDataView,
         AEntityDelete,
         APermissionPolicyBindingButton,
-        AFilterLayout,
-        AFilterRail,
-        AFilterSearch,
-        APagination,
         AssignDialog,
         VCButton,
+        VCFilterSearch,
         VCTimeago,
     },
     props: {
@@ -88,10 +79,9 @@ export default defineComponent({
 
         // One key per view, so the two views of a tab never share a search.
         const searchKey = `${relation}Q`;
-        const filter = useFilterQuery([searchKey]);
-        const sort = useTableSort({
-            allowed: sortKeys,
-            fallback: [{ key: nameKey, direction: 'asc' }],
+        const view = useEntityDataView({
+            filters: [searchKey],
+            sort: { allowed: sortKeys, fallback: [{ key: nameKey, direction: 'asc' }] },
         });
 
         // The server strips a dotted key on a target the reader may not list,
@@ -104,7 +94,7 @@ export default defineComponent({
         const searchEntityNames = useEntityNameSearch();
 
         const query = computed(() => {
-            const text = searchDenied.value ? undefined : filter.values.value[searchKey];
+            const text = searchDenied.value ? undefined : view.filter.values.value[searchKey];
 
             return defineQuery<ObjectLiteral>({
                 filters: composeFilters({ [definition.ownerKey]: props.entity.id }, [
@@ -113,25 +103,26 @@ export default defineComponent({
                         undefined,
                 ]),
                 relations: [relation],
-                sorts: sort.sorts.value,
+                sorts: view.sorts.value,
             });
         });
 
-        const manager = defineEntityCollectionManager({
-            type: definition.junction,
-            props: {},
-            setup: ctx,
-            query: () => query.value as EntityListQueryInput<JunctionRecord>,
-            // The channel carries the rows of every owner.
-            socket: { processEvent: (event) => (event.data as ObjectLiteral)[definition.ownerKey] === props.entity.id },
+        const collection = defineComponent({
+            props: defineEntityCollectionVProps<JunctionRecord>(),
+            emits: defineEntityCollectionVEmitOptions<JunctionRecord>(),
+            slots: Object as SlotsType<EntityCollectionVSlots<JunctionRecord>>,
+            setup(collectionProps, collectionCtx) {
+                const { render } = defineEntityCollectionManager({
+                    type: definition.junction,
+                    props: collectionProps,
+                    setup: collectionCtx,
+                    // The channel carries the rows of every owner.
+                    socket: { processEvent: (event) => (event.data as ObjectLiteral)[definition.ownerKey] === props.entity.id },
+                });
+
+                return () => render();
+            },
         });
-
-        const collection = computed(() => ({
-            load: manager.load,
-            busy: manager.busy.value,
-        }));
-
-        watchFilterReload(query, () => collection.value);
 
         const hasCreatePermission = usePermissionCheck({ name: definition.createPermission });
         const hasDeletePermission = usePermissionCheck({ name: definition.deletePermission });
@@ -196,106 +187,95 @@ export default defineComponent({
             return label;
         };
 
-        const handleAssigned = () => {
-            manager.load();
-        };
-
         return {
             assigning,
             canSearch,
+            collection,
             columns,
-            filter,
-            handleAssigned,
+            handleDeleted: (entity: JunctionRecord) => ctx.emit('deleted', entity),
+            handleFailed: (error: Error) => ctx.emit('failed', error),
             hasCreatePermission,
             hasDeletePermission,
-            manager,
             nameCell: `cell-${nameKey}`,
+            query,
             relation,
             removeTitle,
-            searchValue: computed(() => filter.values.value[searchKey]),
+            searchValue: computed(() => view.filter.values.value[searchKey]),
             searchKey,
-            sortState: sort.state,
+            set: view.filter.set,
             targetLabel,
             translations,
+            view,
         };
     },
 });
 </script>
 <template>
-    <AFilterLayout>
-        <div class="mb-3 flex justify-end">
-            <VCButton
-                v-if="hasCreatePermission"
-                data-assign-open
-                size="sm"
-                color="primary"
-                :label="translations.assign"
-                @click="assigning = true"
-            />
-        </div>
-        <VCTable
-            v-model:sort="sortState"
-            :data="manager.data.value"
-            must-sort
-            :columns="columns"
-            :busy="manager.busy.value"
-        >
-            <template #[nameCell]="{ row }">
-                <span>{{ targetLabel(row) }}</span>
-                <small
-                    v-if="row[relation] && targetLabel(row) !== row[relation].name"
-                    class="block text-fg-muted"
-                >{{ row[relation].name }}</small>
-            </template>
-            <template #cell-createdAt="{ row }">
-                <VCTimeago :datetime="row.createdAt" />
-            </template>
-            <template #cell-options="{ row }">
-                <span class="inline-flex items-center gap-1">
-                    <APermissionPolicyBindingButton
-                        v-if="definition.rowAction === 'policyBinding'"
-                        :key="row.id"
-                        :entity-type="definition.junction"
-                        :entity="row"
-                        @updated="manager.handleUpdated"
-                        @failed="$emit('failed', $event)"
-                    />
-                    <AEntityDelete
-                        :entity-id="row.id"
-                        :entity-type="definition.junction"
-                        :with-text="false"
-                        :prompt-title="removeTitle(row)"
-                        :prompt-description="translations.removeConfirmDescription"
-                        :action-label="translations.remove"
-                        :disabled="!hasDeletePermission"
-                        @deleted="manager.handleDeleted"
-                        @failed="$emit('failed', $event)"
-                    />
-                </span>
-            </template>
-        </VCTable>
-        <APagination
-            :busy="manager.busy.value"
-            :meta="manager.meta.value"
-            :load="manager.load"
-        />
-        <AssignDialog
-            v-model:open="assigning"
-            :definition="definition"
-            :owner-id="entity.id"
-            @assigned="handleAssigned"
-        />
-        <template #filters>
-            <AFilterRail
-                v-if="canSearch"
-                :active="filter.active.value"
-                @reset="filter.reset"
-            >
-                <AFilterSearch
-                    :model-value="searchValue"
-                    @update:model-value="filter.set({ [searchKey]: $event })"
+    <AEntityDataView
+        :view="view"
+        :component="collection"
+        :query="query"
+        :columns="columns"
+        :placement="canSearch ? 'right' : 'none'"
+        @deleted="handleDeleted"
+        @failed="handleFailed"
+    >
+        <template #header="{ load }">
+            <div class="mb-3 flex justify-end">
+                <VCButton
+                    v-if="hasCreatePermission"
+                    data-assign-open
+                    size="sm"
+                    color="primary"
+                    :label="translations.assign"
+                    @click="assigning = true"
                 />
-            </AFilterRail>
+            </div>
+            <AssignDialog
+                v-model:open="assigning"
+                :definition="definition"
+                :owner-id="entity.id"
+                @assigned="load()"
+            />
         </template>
-    </AFilterLayout>
+        <template #[nameCell]="{ row }">
+            <span>{{ targetLabel(row) }}</span>
+            <small
+                v-if="row[relation] && targetLabel(row) !== row[relation].name"
+                class="block text-fg-muted"
+            >{{ row[relation].name }}</small>
+        </template>
+        <template #cell-createdAt="{ row }">
+            <VCTimeago :datetime="row.createdAt" />
+        </template>
+        <template #cell-options="{ row, deleted, updated }">
+            <span class="inline-flex items-center gap-1">
+                <APermissionPolicyBindingButton
+                    v-if="definition.rowAction === 'policyBinding'"
+                    :key="row.id"
+                    :entity-type="definition.junction"
+                    :entity="row"
+                    @updated="updated"
+                    @failed="handleFailed"
+                />
+                <AEntityDelete
+                    :entity-id="row.id"
+                    :entity-type="definition.junction"
+                    :with-text="false"
+                    :prompt-title="removeTitle(row)"
+                    :prompt-description="translations.removeConfirmDescription"
+                    :action-label="translations.remove"
+                    :disabled="!hasDeletePermission"
+                    @deleted="deleted"
+                    @failed="handleFailed"
+                />
+            </span>
+        </template>
+        <template #filters>
+            <VCFilterSearch
+                :model-value="searchValue"
+                @update:model-value="set({ [searchKey]: $event })"
+            />
+        </template>
+    </AEntityDataView>
 </template>

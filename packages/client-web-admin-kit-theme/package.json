@@ -40,6 +40,7 @@
   "homepage": "https://github.com/authup/authup#readme",
   "peerDependencies": {
     "@authup/client-web-admin-kit": "^1.0.0-beta.77",
+    "@vuecs/filters": "^0.1.0",
     "tailwindcss": "^4.3.5"
   },
   "peerDependenciesMeta": {
@@ -49,5 +50,8 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "@vuecs/filters": "^0.1.0"
   }
 }
