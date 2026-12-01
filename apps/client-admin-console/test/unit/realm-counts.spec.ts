@@ -9,6 +9,7 @@ import { PermissionEvaluator } from '@authup/access';
 import type { PermissionEvaluationContext } from '@authup/access';
 import { injectStore } from '@authup/client-web-kit';
 import { PermissionName } from '@authup/core-kit';
+import type { AuthorizationCheckPayload } from '@authup/core-http-kit';
 import type { FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
 import {
@@ -18,13 +19,31 @@ import {
     it,
     vi,
 } from 'vitest';
+import { defineComponent, h, ref } from 'vue';
+import RealmCounts from '../../src/components/record/RealmCounts.vue';
 import { mountPage } from '../utils/index.ts';
 
 vi.mock('../../src/composables/toast.ts', () => ({ useToast: () => ({ show: vi.fn() }) }));
 
 const REALM_ID = '9b2da478-4e64-43f7-899d-06f3b717e3a9';
 
+const OTHER_REALM_ID = '3f0c2b8e-55a1-4a43-9f7e-2a4c1d1b7e10';
+
+let allowed : string[] | 'all' = 'all';
+
+/** The batch check answers what `allow` grants, in every requested target realm. */
+function checkAnswer(request: FakeRequest) {
+    const payload = request.body as AuthorizationCheckPayload;
+    const targetRealms = Array.isArray(payload.targetRealms) ? payload.targetRealms : [];
+
+    return (payload.names ?? [])
+        .filter((name) => allowed === 'all' || allowed.includes(name))
+        .map((name) => ({ name, targetRealms }));
+}
+
 function allow(names: string[] | 'all') {
+    allowed = names;
+
     vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockImplementation(async (ctx: PermissionEvaluationContext) => {
         const requested = Array.isArray(ctx.name) ? ctx.name : [ctx.name];
         const denied = names !== 'all' && requested.every((name) => !names.includes(name as string));
@@ -55,8 +74,12 @@ function totals(map: Record<string, number>) {
     };
 }
 
-async function mountRealm(users: (request: FakeRequest) => unknown = totals({ active: 3, realmId: 24 })) {
+async function mountRealm(
+    users: (request: FakeRequest) => unknown = totals({ active: 3, realmId: 24 }),
+    check: (request: FakeRequest) => unknown = checkAnswer,
+) {
     const mounted = await mountPage(`/realms/${REALM_ID}`, {
+        'POST /authorization/check': check,
         [`GET /realms/${REALM_ID}`]: () => ({
             data: { id: REALM_ID, name: 'master' },
             meta: {
@@ -185,6 +208,79 @@ describe('realm overview counts', () => {
         await flushPromises();
 
         expect(httpClient.requests.filter((request) => request.url.startsWith('users')).length).toEqual(2);
+
+        wrapper.unmount();
+    });
+
+    it('should hide a card the actor cannot read in that realm', async () => {
+        allow('all');
+
+        const { wrapper, httpClient } = await mountRealm(undefined, (request) => checkAnswer(request)
+            .filter((entry) => entry.name !== PermissionName.USER_READ));
+
+        await vi.waitFor(() => expect(card(wrapper, 'clients').find('[data-count-total]').text()).toEqual('5'), { timeout: 10_000 });
+        expect(card(wrapper, 'users').exists()).toBe(false);
+        expect(httpClient.requests.some((request) => request.url.startsWith('users'))).toBe(false);
+
+        const checks = httpClient.requests.filter((request) => request.url.startsWith('authorization/check'));
+
+        expect(checks.length).toEqual(1);
+        expect((checks[0]!.body as AuthorizationCheckPayload).targetRealms).toEqual([REALM_ID]);
+
+        wrapper.unmount();
+    });
+
+    it('should hide every card when the check fails', async () => {
+        allow('all');
+
+        const { wrapper, httpClient } = await mountRealm(undefined, () => {
+            throw new Error('check failed');
+        });
+
+        await flushPromises();
+
+        expect(wrapper.find('[data-realm-count]').exists()).toBe(false);
+        expect(httpClient.requests.some((request) => request.url.startsWith('users'))).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it('should re-check and recount when the realm changes', async () => {
+        allow('all');
+
+        const realmId = ref(REALM_ID);
+        const Host = defineComponent({ render: () => h(RealmCounts, { realmId: realmId.value }) });
+
+        const { wrapper, httpClient } = await mountPage('/', {
+            'POST /authorization/check': (request) => {
+                const payload = request.body as AuthorizationCheckPayload;
+
+                // the actor reads the users of the first realm only
+                if (Array.isArray(payload.targetRealms) && payload.targetRealms.includes(OTHER_REALM_ID)) {
+                    return checkAnswer(request).filter((entry) => entry.name !== PermissionName.USER_READ);
+                }
+
+                return checkAnswer(request);
+            },
+            'GET /users': totals({ active: 3, realmId: 24 }),
+            'GET /clients': (request) => totals({ [OTHER_REALM_ID]: 8, realmId: 5 })(request),
+            '*': totals({}),
+        }, [{ path: '/', component: Host }]);
+
+        await vi.waitFor(() => expect(card(wrapper, 'users').find('[data-count-total]').text()).toEqual('24'), { timeout: 10_000 });
+        expect(card(wrapper, 'clients').find('[data-count-total]').text()).toEqual('5');
+
+        realmId.value = OTHER_REALM_ID;
+        await flushPromises();
+
+        await vi.waitFor(() => expect(card(wrapper, 'clients').find('[data-count-total]').text()).toEqual('8'), { timeout: 10_000 });
+        expect(card(wrapper, 'users').exists()).toBe(false);
+
+        const checks = httpClient.requests
+            .filter((request) => request.url.startsWith('authorization/check'))
+            .map((request) => (request.body as AuthorizationCheckPayload).targetRealms);
+
+        expect(checks).toEqual([[REALM_ID], [OTHER_REALM_ID]]);
 
         wrapper.unmount();
     });

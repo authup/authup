@@ -15,7 +15,6 @@ import {
 import {
     injectHTTPClient,
     injectStore,
-    usePermissionCheckState,
     useTranslation,
     useTranslations,
 } from '@authup/client-web-kit';
@@ -31,6 +30,7 @@ import {
     computed,
     defineComponent,
     reactive,
+    ref,
     watch,
 } from 'vue';
 import CountCard from './CountCard.vue';
@@ -153,6 +153,29 @@ const DEFINITIONS : CountDefinition[] = [
 ];
 
 /**
+ * The read permissions the actor holds in the counted realm, in one batch
+ * check. A failed check shows no card, never a count it may not read.
+ */
+async function checkReadable(client: IClient, realmId: string) : Promise<Set<string>> {
+    try {
+        const entries = await client.authorization.check({
+            names: DEFINITIONS.map((definition) => definition.permission),
+            targetRealms: [realmId],
+        });
+
+        if (!Array.isArray(entries)) {
+            return new Set();
+        }
+
+        return new Set(entries
+            .filter((entry) => entry.targetRealms.includes(realmId))
+            .map((entry) => entry.name));
+    } catch {
+        return new Set();
+    }
+}
+
+/**
  * The counts of a realm's Overview: how much the realm holds, each card
  * shown only when the actor may read that collection.
  */
@@ -167,35 +190,53 @@ export default defineComponent({
     setup(props) {
         const client = injectHTTPClient();
 
-        const checks = Object.fromEntries(DEFINITIONS
-            .map((definition) => [definition.key, usePermissionCheckState({ name: definition.permission })]));
-
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
 
+        const readable = ref<Set<string>>(new Set());
         const counts = reactive<Record<string, Count | undefined>>({});
-        // at most one request per count while it is unset
-        const loading = new Set<string>();
+        // at most one request per count while it is unset, per counted realm
+        let loading = new Set<string>();
 
-        const visible = computed(() => DEFINITIONS.filter((definition) => checks[definition.key]!.allowed.value));
+        watch(() => props.realmId, (realmId) => {
+            readable.value = new Set();
+            loading = new Set();
 
-        watch([visible, () => props.realmId], ([definitions]) => {
+            for (const key of Object.keys(counts)) {
+                delete counts[key];
+            }
+
+            checkReadable(client, realmId).then((names) => {
+                if (realmId === props.realmId) {
+                    readable.value = names;
+                }
+            });
+        }, { immediate: true });
+
+        const visible = computed(() => DEFINITIONS.filter((definition) => readable.value.has(definition.permission)));
+
+        watch(visible, (definitions) => {
+            const { realmId } = props;
+            const pending = loading;
+
             for (const definition of definitions) {
-                if (counts[definition.key] || loading.has(definition.key)) {
+                if (counts[definition.key] || pending.has(definition.key)) {
                     continue;
                 }
 
-                loading.add(definition.key);
+                pending.add(definition.key);
 
-                definition.load(client, props.realmId)
+                definition.load(client, realmId)
                     .then((count) => {
-                        counts[definition.key] = count;
+                        if (realmId === props.realmId) {
+                            counts[definition.key] = count;
+                        }
                     })
                     .catch(() => {
                         // a count is decoration: a failed one stays a dash
                     })
                     .finally(() => {
-                        loading.delete(definition.key);
+                        pending.delete(definition.key);
                     });
             }
         }, { immediate: true });
