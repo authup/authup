@@ -10,7 +10,7 @@ import {
     useTranslations,
 } from '@authup/client-web-kit';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
-import { APolicies } from '../../entities/policy/APolicies.ts';
+import { APolicies } from './APolicies.ts';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationCommonKey,
@@ -45,12 +45,13 @@ import {
     buildFilterValueCondition,
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
 
 const FILTER_KEYS = ['q', 'in', 'type', 'builtIn', 'top'] as const;
 
 const SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
+/** The APolicies list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,

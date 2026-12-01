@@ -14,7 +14,7 @@ import {
     usePermissionCheck,
     useTranslations,
 } from '@authup/client-web-kit';
-import { AEvents } from '../../entities/event/AEvents.ts';
+import { AEvents } from './AEvents.ts';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationEntityKey,
@@ -49,8 +49,8 @@ import {
     compactConditions,
 } from '../../../composables/filter-condition/index.ts';
 import { useClientFilterOptions } from '../../../composables/filter-options/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
-import { useDateRangeFilter } from './date-range.ts';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
+import { useDateRangeFilter } from '../../data-view/date-range.ts';
 import type { EventDataViewField } from './types.ts';
 
 const FIELD_KEYS = {
@@ -73,6 +73,7 @@ const SEARCH_FIELDS = ['actorName', 'requestIpAddress'];
 /** The event schema's sort allow-list, among the columns shown. */
 const SORT_KEYS = ['createdAt'];
 
+/** The AEvents list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,

@@ -1,6 +1,6 @@
 <script lang="ts">
-import type { User } from '@authup/core-kit';
-import { EntityType, PermissionName } from '@authup/core-kit';
+import type { Client } from '@authup/core-kit';
+import { ClientAuthMethod, EntityType, PermissionName } from '@authup/core-kit';
 import {
     injectStore,
     useEntityNameSearch,
@@ -8,10 +8,11 @@ import {
     usePermissionCheckState,
     useTranslations,
 } from '@authup/client-web-kit';
+import { AClients } from './AClients.ts';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
-import { AUsers } from '../../entities/user/AUsers.ts';
 import {
     TranslatorTranslationAppKey,
+    TranslatorTranslationClientKey,
     TranslatorTranslationCommonKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
@@ -39,14 +40,15 @@ import {
     buildFilterSearchCondition,
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
-import APathScopeFilter from '../APathScopeFilter.vue';
-import { useDateRangeFilter } from './date-range.ts';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
+import APathScopeFilter from '../../data-view/APathScopeFilter.vue';
+import { useDateRangeFilter } from '../../data-view/date-range.ts';
 
-const FILTER_KEYS = ['q', 'in', 'active', 'from', 'to'] as const;
+const FILTER_KEYS = ['q', 'in', 'active', 'builtIn', 'from', 'to'] as const;
 
 const SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
+/** The AClients list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,
@@ -61,14 +63,14 @@ export default defineComponent({
         VCTimeago,
     },
     props: {
-        /** A condition the view always applies, e.g. one user's group. */
+        /** A condition the view always applies. */
         filter: {
             type: Object as PropType<ICondition>,
             default: undefined,
         },
         /** The details link of a row; without it the row has none. */
         recordTo: {
-            type: Function as PropType<(row: User) => string>,
+            type: Function as PropType<(row: Client) => string>,
             default: undefined,
         },
         /** Hide the delete action, whatever the actor may do. */
@@ -107,20 +109,21 @@ export default defineComponent({
         const query = computed(() => {
             const values = view.filter.values.value;
 
-            return defineQuery<User>({
+            return defineQuery<Client>({
                 filters: composeFilters({
                     realmId: [realmManagementId.value ?? null, null],
                     ...view.pathScope?.filters.value,
                 }, [
                     props.filter,
                     buildFilterSearchCondition({
-                        type: EntityType.USER,
+                        type: EntityType.CLIENT,
                         text: values.q,
                         field: values.in,
                         fields: FILTER_NAME_SEARCH_FIELDS,
                         names: searchEntityNames,
                     }),
                     buildFilterBooleanCondition('active', values.active),
+                    buildFilterBooleanCondition('builtIn', values.builtIn),
                     ...buildFilterDateConditions('createdAt', values.from, values.to),
                 ]),
                 relations: ['path'],
@@ -130,8 +133,8 @@ export default defineComponent({
 
         const date = useDateRangeFilter(view.filter);
 
-        const canUpdate = usePermissionCheck({ name: PermissionName.USER_UPDATE });
-        const canDelete = usePermissionCheck({ name: PermissionName.USER_DELETE });
+        const canUpdate = usePermissionCheck({ name: PermissionName.CLIENT_UPDATE });
+        const canDelete = usePermissionCheck({ name: PermissionName.CLIENT_DELETE });
 
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
@@ -142,6 +145,13 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.UPDATED_AT },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.ACTIVE },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.INACTIVE },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
+            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.AUTH_METHOD },
+            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.AUTH_METHOD_NONE },
+            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.AUTH_METHOD_SECRET },
+            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.AUTH_METHOD_TLS },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
         ]);
 
@@ -155,7 +165,23 @@ export default defineComponent({
             { value: 'false', label: translations.inactive },
         ]);
 
-        const columns = computed<TableColumn<User>[]>(() => withSortableColumns([
+        const originOptions = computed<FormOption[]>(() => [
+            { value: 'true', label: translations.builtIn },
+            { value: 'false', label: translations.filterCustom },
+        ]);
+
+        const authMethodLabel = (method: `${ClientAuthMethod}`) => {
+            switch (method) {
+                case ClientAuthMethod.SECRET:
+                    return translations.authMethodSecret;
+                case ClientAuthMethod.TLS:
+                    return translations.authMethodTls;
+                default:
+                    return translations.authMethodNone;
+            }
+        };
+
+        const columns = computed<TableColumn<Client>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
@@ -167,6 +193,24 @@ export default defineComponent({
                 label: translations.path,
                 headerClass: 'text-left',
                 cellClass: 'text-left',
+            },
+            {
+                key: 'active',
+                label: translations.active,
+                headerClass: 'text-center',
+                cellClass: 'text-center',
+            },
+            {
+                key: 'authMethod',
+                label: translations.authMethod,
+                headerClass: 'text-center',
+                cellClass: 'text-center',
+            },
+            {
+                key: 'builtIn',
+                label: translations.builtIn,
+                headerClass: 'text-center',
+                cellClass: 'text-center',
             },
             {
                 key: 'createdAt',
@@ -188,15 +232,17 @@ export default defineComponent({
         ], SORT_KEYS));
 
         return {
-            AUsers,
+            AClients,
             VCLink,
             activeOptions,
+            authMethodLabel,
             canDelete,
             canUpdate,
             columns,
             date,
-            handleDeleted: (entity: User) => emit('deleted', entity),
+            handleDeleted: (entity: Client) => emit('deleted', entity),
             pathRead: pathRead.allowed,
+            originOptions,
             query,
             searchFields,
             translations,
@@ -211,7 +257,7 @@ export default defineComponent({
     <AEntityDataView
         :view="view"
         :realtime="!filter"
-        :component="AUsers"
+        :component="AClients"
         :query="query"
         :columns="columns"
         :placement="placement"
@@ -222,6 +268,21 @@ export default defineComponent({
         </template>
         <template #cell-path="{ row }">
             {{ row.path?.path ?? '' }}
+        </template>
+        <template #cell-active="{ row }">
+            <VCIcon
+                :name="row.active ? 'fa6-solid:check' : 'fa6-solid:xmark'"
+                :class="row.active ? 'text-success-600' : 'text-error-600'"
+            />
+        </template>
+        <template #cell-authMethod="{ row }">
+            {{ authMethodLabel(row.authMethod) }}
+        </template>
+        <template #cell-builtIn="{ row }">
+            <VCIcon
+                :name="row.builtIn ? 'fa6-solid:check' : 'fa6-solid:xmark'"
+                :class="row.builtIn ? 'text-success-600' : 'text-error-600'"
+            />
         </template>
         <template #cell-createdAt="{ row }">
             <VCTimeago :datetime="row.createdAt" />
@@ -249,7 +310,7 @@ export default defineComponent({
             <AEntityDelete
                 v-if="!readOnly"
                 :entity-id="row.id"
-                entity-type="user"
+                entity-type="client"
                 :with-text="false"
                 :disabled="!canDelete"
                 @deleted="deleted"
@@ -273,6 +334,14 @@ export default defineComponent({
                     :options="activeOptions"
                     :label="translations.status"
                     @update:model-value="set({ active: $event })"
+                />
+            </VCFilterField>
+            <VCFilterField :label="translations.filterOrigin">
+                <VCFilterChoice
+                    :model-value="values.builtIn"
+                    :options="originOptions"
+                    :label="translations.filterOrigin"
+                    @update:model-value="set({ builtIn: $event })"
                 />
             </VCFilterField>
             <VCFilterField :label="translations.createdAt">

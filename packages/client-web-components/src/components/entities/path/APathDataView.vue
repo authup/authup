@@ -9,7 +9,7 @@ import {
     useTranslations,
     useTranslator,
 } from '@authup/client-web-kit';
-import { APaths } from '../../entities/path/APaths.ts';
+import { APaths } from './APaths.ts';
 import {
     TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
@@ -43,12 +43,13 @@ import {
     buildPathCollectionFilters,
     readPathScopeQuery,
 } from '../../../composables/path-scope/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
 
 const FILTER_KEYS = ['q', PATH_SCOPE_QUERY_KEY] as const;
 
 const SORT_KEYS = ['path', 'createdAt'];
 
+/** The APaths list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,

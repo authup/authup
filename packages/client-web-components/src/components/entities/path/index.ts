@@ -11,3 +11,4 @@ export * from './APaths.ts';
 
 export { default as APathForm } from './APathForm.vue';
 export { default as APathTree } from './APathTree.vue';
+export { default as APathDataView } from './APathDataView.vue';

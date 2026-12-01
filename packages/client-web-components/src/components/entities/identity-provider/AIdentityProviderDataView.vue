@@ -1,6 +1,6 @@
 <script lang="ts">
-import type { Role } from '@authup/core-kit';
-import { EntityType, PermissionName } from '@authup/core-kit';
+import type { IdentityProvider } from '@authup/core-kit';
+import { EntityType, IdentityProviderProtocol, PermissionName } from '@authup/core-kit';
 import {
     injectStore,
     useEntityNameSearch,
@@ -8,7 +8,8 @@ import {
     useTranslations,
 } from '@authup/client-web-kit';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
-import { ARoles } from '../../entities/role/ARoles.ts';
+import AIdentityProviderIcon from './AIdentityProviderIcon.vue';
+import { AIdentityProviders } from './AIdentityProviders.ts';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationCommonKey,
@@ -19,12 +20,7 @@ import type { ICondition } from '@rapiq/core';
 import { defineQuery } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
-import {
-    VCFilterChoice,
-    VCFilterField,
-    VCFilterSearch,
-    VCFilterSelect,
-} from '@vuecs/filters';
+import { VCFilterChoice, VCFilterField, VCFilterSearch } from '@vuecs/filters';
 import type { FormOption } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
@@ -37,28 +33,27 @@ import { computed, defineComponent } from 'vue';
 import { useEntityDataView } from '../../../composables/data-view/index.ts';
 import {
     FILTER_NAME_SEARCH_FIELDS,
-    FILTER_OWNER_NONE,
     buildFilterBooleanCondition,
-    buildFilterOwnerCondition,
     buildFilterSearchCondition,
+    buildFilterValueCondition,
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
-import { useClientFilterOptions } from '../../../composables/filter-options/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
 
-const FILTER_KEYS = ['q', 'in', 'builtIn', 'owner'] as const;
+const FILTER_KEYS = ['q', 'in', 'protocol', 'enabled'] as const;
 
 const SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
+/** The AIdentityProviders list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,
         AEntityDelete,
+        AIdentityProviderIcon,
         VCButton,
         VCFilterChoice,
         VCFilterField,
         VCFilterSearch,
-        VCFilterSelect,
         VCIcon,
         VCTimeago,
     },
@@ -70,7 +65,7 @@ export default defineComponent({
         },
         /** The details link of a row; without it the row has none. */
         recordTo: {
-            type: Function as PropType<(row: Role) => string>,
+            type: Function as PropType<(row: IdentityProvider) => string>,
             default: undefined,
         },
         /** Hide the delete action, whatever the actor may do. */
@@ -98,43 +93,38 @@ export default defineComponent({
         const query = computed(() => {
             const values = view.filter.values.value;
 
-            return defineQuery<Role>({
+            return defineQuery<IdentityProvider>({
+                sorts: view.sorts.value,
                 filters: composeFilters({ realmId: [realmManagementId.value ?? null, null] }, [
                     props.filter,
                     buildFilterSearchCondition({
-                        type: EntityType.ROLE,
+                        type: EntityType.IDENTITY_PROVIDER,
                         text: values.q,
                         field: values.in,
                         fields: FILTER_NAME_SEARCH_FIELDS,
                         names: searchEntityNames,
                     }),
-                    buildFilterBooleanCondition('builtIn', values.builtIn),
-                    buildFilterOwnerCondition(values.owner),
+                    buildFilterValueCondition('protocol', values.protocol),
+                    buildFilterBooleanCondition('enabled', values.enabled),
                 ]),
-                sorts: view.sorts.value,
             });
         });
 
-        const canReadClients = usePermissionCheck({ name: PermissionName.CLIENT_READ });
-        const clientOptions = useClientFilterOptions({
-            realmId: realmManagementId,
-            enabled: canReadClients,
-        });
+        const protocolOptions : FormOption[] = Object.values(IdentityProviderProtocol)
+            .map((value) => ({ value, label: value }));
 
-        const canUpdate = usePermissionCheck({ name: PermissionName.ROLE_UPDATE });
-        const canDelete = usePermissionCheck({ name: PermissionName.ROLE_DELETE });
+        const canUpdate = usePermissionCheck({ name: PermissionName.IDENTITY_PROVIDER_UPDATE });
+        const canDelete = usePermissionCheck({ name: PermissionName.IDENTITY_PROVIDER_DELETE });
 
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.PROTOCOL },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.ENABLED },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.UPDATED_AT },
-            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
-            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.GLOBAL },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_OWNER },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_OWNER_NONE },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.YES },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_NO },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
         ]);
 
@@ -143,17 +133,12 @@ export default defineComponent({
             { value: 'displayName', label: translations.displayName },
         ]);
 
-        const originOptions = computed<FormOption[]>(() => [
-            { value: 'true', label: translations.builtIn },
-            { value: 'false', label: translations.filterCustom },
+        const enabledOptions = computed<FormOption[]>(() => [
+            { value: 'true', label: translations.yes },
+            { value: 'false', label: translations.filterNo },
         ]);
 
-        const ownerOptions = computed<FormOption[]>(() => [
-            { value: FILTER_OWNER_NONE, label: translations.filterOwnerNone },
-            ...clientOptions.value,
-        ]);
-
-        const columns = computed<TableColumn<Role>[]>(() => withSortableColumns([
+        const columns = computed<TableColumn<IdentityProvider>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
@@ -161,16 +146,10 @@ export default defineComponent({
                 cellClass: 'text-left',
             },
             {
-                key: 'builtIn',
-                label: translations.builtIn,
-                headerClass: 'text-center',
-                cellClass: 'text-center',
-            },
-            {
-                key: 'global',
-                label: translations.global,
-                headerClass: 'text-center',
-                cellClass: 'text-center',
+                key: 'protocol',
+                label: translations.protocol,
+                headerClass: 'text-left',
+                cellClass: 'text-left',
             },
             {
                 key: 'createdAt',
@@ -192,14 +171,14 @@ export default defineComponent({
         ], SORT_KEYS));
 
         return {
-            ARoles,
+            AIdentityProviders,
             VCLink,
             canDelete,
             canUpdate,
             columns,
-            handleDeleted: (entity: Role) => emit('deleted', entity),
-            originOptions,
-            ownerOptions,
+            enabledOptions,
+            handleDeleted: (entity: IdentityProvider) => emit('deleted', entity),
+            protocolOptions,
             query,
             searchFields,
             set: view.filter.set,
@@ -214,7 +193,7 @@ export default defineComponent({
     <AEntityDataView
         :view="view"
         :realtime="!filter"
-        :component="ARoles"
+        :component="AIdentityProviders"
         :query="query"
         :columns="columns"
         :placement="placement"
@@ -223,17 +202,11 @@ export default defineComponent({
         <template #header>
             <slot name="header" />
         </template>
-        <template #cell-builtIn="{ row }">
-            <VCIcon
-                :name="row.builtIn ? 'fa6-solid:check' : 'fa6-solid:xmark'"
-                :class="row.builtIn ? 'text-success-600' : 'text-error-600'"
-            />
-        </template>
-        <template #cell-global="{ row }">
-            <VCIcon
-                :name="!row.realmId ? 'fa6-solid:check' : 'fa6-solid:xmark'"
-                :class="!row.realmId ? 'text-success-600' : 'text-error-600'"
-            />
+        <template #cell-name="{ row }">
+            <span class="flex items-center gap-2">
+                <AIdentityProviderIcon :entity="row" />
+                {{ row.name }}
+            </span>
         </template>
         <template #cell-createdAt="{ row }">
             <VCTimeago :datetime="row.createdAt" />
@@ -261,7 +234,7 @@ export default defineComponent({
             <AEntityDelete
                 v-if="!readOnly"
                 :entity-id="row.id"
-                entity-type="role"
+                entity-type="identityProvider"
                 :with-text="false"
                 :disabled="!canDelete"
                 @deleted="deleted"
@@ -275,20 +248,20 @@ export default defineComponent({
                 @update:model-value="set({ q: $event })"
                 @update:field="set({ in: $event })"
             />
-            <VCFilterField :label="translations.filterOrigin">
+            <VCFilterField :label="translations.protocol">
                 <VCFilterChoice
-                    :model-value="values.builtIn"
-                    :options="originOptions"
-                    :label="translations.filterOrigin"
-                    @update:model-value="set({ builtIn: $event })"
+                    :model-value="values.protocol"
+                    :options="protocolOptions"
+                    :label="translations.protocol"
+                    @update:model-value="set({ protocol: $event })"
                 />
             </VCFilterField>
-            <VCFilterField :label="translations.filterOwner">
-                <VCFilterSelect
-                    :model-value="values.owner"
-                    :options="ownerOptions"
-                    :label="translations.filterOwner"
-                    @update:model-value="set({ owner: $event })"
+            <VCFilterField :label="translations.enabled">
+                <VCFilterChoice
+                    :model-value="values.enabled"
+                    :options="enabledOptions"
+                    :label="translations.enabled"
+                    @update:model-value="set({ enabled: $event })"
                 />
             </VCFilterField>
         </template>

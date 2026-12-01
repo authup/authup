@@ -3,7 +3,7 @@ import type { Session } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import { injectStore, usePermissionCheck, useTranslations } from '@authup/client-web-kit';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
-import { ASessions } from '../../entities/session/ASessions.ts';
+import { ASessions } from './ASessions.ts';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationEntityKey,
@@ -37,8 +37,8 @@ import {
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
 import { useClientFilterOptions } from '../../../composables/filter-options/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
-import { useDateRangeFilter } from './date-range.ts';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
+import { useDateRangeFilter } from '../../data-view/date-range.ts';
 
 const FILTER_KEYS = ['kind', 'client', 'from', 'to', 'expiring'] as const;
 
@@ -57,6 +57,7 @@ function buildExpiringSoonCondition() : ICondition {
     );
 }
 
+/** The ASessions list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,

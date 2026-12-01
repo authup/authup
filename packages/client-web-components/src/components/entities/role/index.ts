@@ -8,3 +8,4 @@
 export { default as ARoleForm } from './ARoleForm.vue';
 export { ARoles } from './ARoles.ts';
 export { ARole } from './ARole.ts';
+export { default as ARoleDataView } from './ARoleDataView.vue';

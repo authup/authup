@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Realm } from '@authup/core-kit';
+import type { TrustAnchor } from '@authup/core-kit';
 import { EntityType, PermissionName } from '@authup/core-kit';
 import {
     injectStore,
@@ -8,7 +8,7 @@ import {
     useTranslations,
 } from '@authup/client-web-kit';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
-import { ARealms } from '../../entities/realm/ARealms.ts';
+import { ATrustAnchors } from './ATrustAnchors.ts';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationCommonKey,
@@ -16,11 +16,10 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import type { ICondition } from '@rapiq/core';
-import { and, defineQuery } from '@rapiq/core';
+import { defineQuery } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
-import { VCFilterChoice, VCFilterField, VCFilterSearch } from '@vuecs/filters';
-import type { FormOption } from '@vuecs/forms';
+import { VCFilterSearch } from '@vuecs/filters';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
 import { VCTimeago } from '@vuecs/timeago';
@@ -30,25 +29,19 @@ import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import { useEntityDataView } from '../../../composables/data-view/index.ts';
-import {
-    FILTER_NAME_SEARCH_FIELDS,
-    buildFilterBooleanCondition,
-    buildFilterSearchCondition,
-    compactConditions,
-} from '../../../composables/filter-condition/index.ts';
-import AEntityDataView from '../AEntityDataView.vue';
+import { buildFilterSearchCondition, composeFilters } from '../../../composables/filter-condition/index.ts';
+import AEntityDataView from '../../data-view/AEntityDataView.vue';
 
-const FILTER_KEYS = ['q', 'in', 'builtIn'] as const;
+const FILTER_KEYS = ['q'] as const;
 
-const SORT_KEYS = ['name', 'updatedAt', 'createdAt'];
+const SORT_KEYS = ['name', 'enabled', 'createdAt'];
 
+/** The ATrustAnchors list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
         AEntityDataView,
         AEntityDelete,
         VCButton,
-        VCFilterChoice,
-        VCFilterField,
         VCFilterSearch,
         VCIcon,
         VCTimeago,
@@ -61,7 +54,7 @@ export default defineComponent({
         },
         /** The details link of a row; without it the row has none. */
         recordTo: {
-            type: Function as PropType<(row: Realm) => string>,
+            type: Function as PropType<(row: TrustAnchor) => string>,
             default: undefined,
         },
         /** Hide the delete action, whatever the actor may do. */
@@ -71,10 +64,10 @@ export default defineComponent({
         },
         placement: {
             type: String as PropType<FilterLayoutPlacement>,
-            default: 'right',
+            default: 'none',
         },
     },
-    emits: ['deleted'],
+    emits: ['deleted', 'failed'],
     setup(props, { emit }) {
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
@@ -86,53 +79,33 @@ export default defineComponent({
 
         const searchEntityNames = useEntityNameSearch();
 
-        const query = computed(() => {
-            const values = view.filter.values.value;
-
-            const conditions = compactConditions([
+        const query = computed(() => defineQuery<TrustAnchor>({
+            filters: composeFilters({ realmId: [realmManagementId.value ?? null, null] }, [
                 props.filter,
                 buildFilterSearchCondition({
-                    type: EntityType.REALM,
-                    text: values.q,
-                    field: values.in,
-                    fields: FILTER_NAME_SEARCH_FIELDS,
+                    type: EntityType.TRUST_ANCHOR,
+                    text: view.filter.values.value.q,
+                    field: '',
+                    fields: [],
                     names: searchEntityNames,
                 }),
-                buildFilterBooleanCondition('builtIn', values.builtIn),
-            ]);
+            ]),
+            sorts: view.sorts.value,
+        }));
 
-            return defineQuery<Realm>({
-                sorts: view.sorts.value,
-                ...(conditions.length > 0 ? { filters: and(...conditions) } : {}),
-            });
-        });
-
-        const canUpdate = usePermissionCheck({ name: PermissionName.REALM_UPDATE });
-        const canDelete = usePermissionCheck({ name: PermissionName.REALM_DELETE });
+        const canUpdate = usePermissionCheck({ name: PermissionName.KEY_UPDATE });
+        const canDelete = usePermissionCheck({ name: PermissionName.KEY_DELETE });
 
         const translations = useTranslations([
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.SET_MANAGEMENT_REALM },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
-            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.ENABLED },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.UPDATED_AT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.ACTIVE },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.INACTIVE },
         ]);
 
-        const searchFields = computed<FormOption[]>(() => [
-            { value: 'name', label: translations.name },
-            { value: 'displayName', label: translations.displayName },
-        ]);
-
-        const originOptions = computed<FormOption[]>(() => [
-            { value: 'true', label: translations.builtIn },
-            { value: 'false', label: translations.filterCustom },
-        ]);
-
-        const columns = computed<TableColumn<Realm>[]>(() => withSortableColumns([
+        const columns = computed<TableColumn<TrustAnchor>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: translations.name,
@@ -140,8 +113,8 @@ export default defineComponent({
                 cellClass: 'text-left',
             },
             {
-                key: 'updatedAt',
-                label: translations.updatedAt,
+                key: 'enabled',
+                label: translations.enabled,
                 headerClass: 'text-center',
                 cellClass: 'text-center',
             },
@@ -159,18 +132,15 @@ export default defineComponent({
         ], SORT_KEYS));
 
         return {
-            ARealms,
+            ATrustAnchors,
             VCLink,
             canDelete,
             canUpdate,
             columns,
-            handleDeleted: (entity: Realm) => emit('deleted', entity),
-            originOptions,
+            handleDeleted: (entity: TrustAnchor) => emit('deleted', entity),
+            handleFailed: (e: Error) => emit('failed', e),
             query,
-            realmManagementId,
-            searchFields,
             set: view.filter.set,
-            setRealmManagement: store.setRealmManagement,
             translations,
             values: view.filter.values,
             view,
@@ -182,7 +152,7 @@ export default defineComponent({
     <AEntityDataView
         :view="view"
         :realtime="!filter"
-        :component="ARealms"
+        :component="ATrustAnchors"
         :query="query"
         :columns="columns"
         :placement="placement"
@@ -190,27 +160,20 @@ export default defineComponent({
     >
         <template #header>
             <slot name="header" />
+            <VCFilterSearch
+                :model-value="values.q"
+                @update:model-value="set({ q: $event })"
+            />
+        </template>
+        <template #cell-enabled="{ row }">
+            <span :class="row.enabled ? 'text-success' : 'text-muted'">
+                {{ row.enabled ? translations.active : translations.inactive }}
+            </span>
         </template>
         <template #cell-createdAt="{ row }">
             <VCTimeago :datetime="row.createdAt" />
         </template>
-        <template #cell-updatedAt="{ row }">
-            <VCTimeago :datetime="row.updatedAt" />
-        </template>
         <template #cell-options="{ row, deleted }">
-            <VCButton
-                v-if="realmManagementId !== row.id"
-                :aria-label="translations.setManagementRealm"
-                :title="translations.setManagementRealm"
-                size="sm"
-                color="primary"
-                class="me-1 border border-transparent"
-                @click.prevent="setRealmManagement(row)"
-            >
-                <template #leading>
-                    <VCIcon name="fa6-solid:check" />
-                </template>
-            </VCButton>
             <VCButton
                 v-if="recordTo"
                 :as="VCLink"
@@ -230,28 +193,12 @@ export default defineComponent({
             <AEntityDelete
                 v-if="!readOnly"
                 :entity-id="row.id"
-                entity-type="realm"
+                entity-type="trustAnchor"
                 :with-text="false"
-                :disabled="row.builtIn || !canDelete"
+                :disabled="!canDelete"
                 @deleted="deleted"
+                @failed="handleFailed"
             />
-        </template>
-        <template #filters>
-            <VCFilterSearch
-                :model-value="values.q"
-                :field="values.in"
-                :fields="searchFields"
-                @update:model-value="set({ q: $event })"
-                @update:field="set({ in: $event })"
-            />
-            <VCFilterField :label="translations.filterOrigin">
-                <VCFilterChoice
-                    :model-value="values.builtIn"
-                    :options="originOptions"
-                    :label="translations.filterOrigin"
-                    @update:model-value="set({ builtIn: $event })"
-                />
-            </VCFilterField>
         </template>
     </AEntityDataView>
 </template>

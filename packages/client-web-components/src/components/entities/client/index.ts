@@ -10,3 +10,4 @@ export { default as AClientForm } from './AClientForm.vue';
 export { default as AClientSecretRotate } from './AClientSecretRotate.vue';
 export { AFormClientPicker } from './AFormClientPicker.ts';
 export { AClients } from './AClients.ts';
+export { default as AClientDataView } from './AClientDataView.vue';

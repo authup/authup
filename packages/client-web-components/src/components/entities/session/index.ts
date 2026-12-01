@@ -6,3 +6,4 @@
  */
 
 export { ASessions } from './ASessions.ts';
+export { default as ASessionDataView } from './ASessionDataView.vue';

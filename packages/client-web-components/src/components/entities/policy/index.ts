@@ -20,3 +20,4 @@ export { default as APolicySummary } from './APolicySummary.vue';
 export { default as APolicyTypeBadge } from './APolicyTypeBadge.vue';
 export { default as APolicyTypePicker } from './APolicyTypePicker.vue';
 export { default as APolicyForm } from './APolicyForm.vue';
+export { default as APolicyDataView } from './APolicyDataView.vue';
