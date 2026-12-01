@@ -38,7 +38,7 @@ const SECTIONS : Section[] = [
         tabs: ['Overview', 'Access', 'Security', 'Activity'],
         views: {
             access: ['Roles', 'Permissions', 'Scopes'],
-            security: ['Token exchange capabilities', 'Sessions', 'URL Generator'],
+            security: ['Token exchange capabilities', 'Sessions', 'Sign-in test'],
             activity: [],
         },
     },
@@ -262,27 +262,27 @@ describe('record shell on every section', () => {
         wrapper.unmount();
     });
 
-    it('should redirect the client url route onto its security view', async () => {
+    it('should redirect the client sign-in test route onto its security view', async () => {
         allow();
 
-        const { wrapper, router } = await mountSection('clients', '/url');
+        const { wrapper, router } = await mountSection('clients', '/sign-in-test');
 
-        expect(router.currentRoute.value.path).toEqual(`/clients/${ID}/security/url`);
+        expect(router.currentRoute.value.path).toEqual(`/clients/${ID}/security/sign-in-test`);
         wrapper.unmount();
     });
 
-    it('should show the url generator on the security tab, not the overview', async () => {
+    it('should show the sign-in test on the security tab, not the overview', async () => {
         allow();
 
-        const view = await mountSection('clients', '/security/url');
+        const view = await mountSection('clients', '/security/sign-in-test');
 
-        await vi.waitFor(() => expect(view.wrapper.find('[data-client-url]').exists()).toBe(true), { timeout: 10_000 });
+        await vi.waitFor(() => expect(view.wrapper.find('[data-client-sign-in-test]').exists()).toBe(true), { timeout: 10_000 });
         view.wrapper.unmount();
 
         const overview = await mountSection('clients', '');
 
         await vi.waitFor(() => expect(overview.wrapper.find('[data-record-summaries]').exists()).toBe(true), { timeout: 10_000 });
-        expect(overview.wrapper.find('[data-client-url]').exists()).toBe(false);
+        expect(overview.wrapper.find('[data-client-sign-in-test]').exists()).toBe(false);
         overview.wrapper.unmount();
     });
 });
