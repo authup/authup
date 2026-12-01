@@ -48,7 +48,8 @@ export default defineComponent({
         :to="to"
         :aria-label="ariaLabel"
         class="flex h-full flex-col gap-1 rounded-lg border border-border bg-bg-elevated px-4 py-3 text-fg
-            no-underline transition-colors hover:border-primary-500"
+            no-underline transition-colors"
+        :class="to ? 'hover:border-primary-500' : undefined"
     >
         <span class="text-xs uppercase tracking-wide text-fg-muted">{{ label }}</span>
         <span

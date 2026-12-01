@@ -22,8 +22,8 @@ import {
 import {
     and,
     eq,
-    gt,
     gte,
+    inArray,
 } from '@rapiq/core';
 import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
@@ -45,7 +45,7 @@ type CountDefinition = {
     key: string,
     permission: PermissionName,
     /** The list the count opens, with the filters it counted under. */
-    to: string,
+    to: () => string,
     load: (client: IClient, realmId: string) => Promise<Count>,
 };
 
@@ -90,11 +90,11 @@ const DEFINITIONS : CountDefinition[] = [
     {
         key: 'users',
         permission: PermissionName.USER_READ,
-        to: '/users',
+        to: () => '/users',
         load: async (client, realmId) => {
             const [total, inactive] = await Promise.all([
-                totalOf((q) => client.user.getMany(q), { realmId }),
-                optional(() => totalOf((q) => client.user.getMany(q), { realmId, active: false })),
+                totalOf((q) => client.user.getMany(q), { realmId: [realmId, null] }),
+                optional(() => totalOf((q) => client.user.getMany(q), { realmId: [realmId, null], active: false })),
             ]);
 
             return { total, detail: inactive };
@@ -103,53 +103,48 @@ const DEFINITIONS : CountDefinition[] = [
     {
         key: 'clients',
         permission: PermissionName.CLIENT_READ,
-        to: '/clients',
-        load: async (client, realmId) => ({ total: await totalOf((q) => client.client.getMany(q), { realmId }) }),
+        to: () => '/clients',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.client.getMany(q), { realmId: [realmId, null] }) }),
     },
     {
         key: 'roles',
         permission: PermissionName.ROLE_READ,
-        to: '/roles',
-        load: async (client, realmId) => ({ total: await totalOf((q) => client.role.getMany(q), { realmId }) }),
+        to: () => '/roles',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.role.getMany(q), { realmId: [realmId, null] }) }),
     },
     {
         key: 'permissions',
         permission: PermissionName.PERMISSION_READ,
-        to: '/permissions',
-        load: async (client, realmId) => ({ total: await totalOf((q) => client.permission.getMany(q), { realmId }) }),
+        to: () => '/permissions',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.permission.getMany(q), { realmId: [realmId, null] }) }),
     },
     {
         key: 'identity-providers',
         permission: PermissionName.IDENTITY_PROVIDER_READ,
-        to: '/identity-providers',
-        load: async (client, realmId) => ({ total: await totalOf((q) => client.identityProvider.getMany(q), { realmId }) }),
+        to: () => '/identity-providers',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.identityProvider.getMany(q), { realmId: [realmId, null] }) }),
     },
     {
         key: 'sessions',
         permission: PermissionName.SESSION_READ,
-        to: '/sessions',
-        load: async (client, realmId) => ({
-            total: await totalOf(
-                (q) => client.session.getMany(q),
-                and(eq('realmId', realmId), gt('expiresAt', new Date().toISOString())),
-            ),
-        }),
+        to: () => '/sessions',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.session.getMany(q), { realmId }) }),
     },
     {
         key: 'keys',
         permission: PermissionName.KEY_READ,
-        to: '/keys',
-        load: async (client, realmId) => ({ total: await totalOf((q) => client.key.getMany(q), { realmId }) }),
+        to: () => '/keys',
+        load: async (client, realmId) => ({ total: await totalOf((q) => client.key.getMany(q), { realmId: [realmId, null] }) }),
     },
     {
         key: 'sign-ins',
         permission: PermissionName.EVENT_READ,
-        to: `/events?event=${EventName.LOGIN}&from=${weekStart().input}`,
+        to: () => `/events?event=${EventName.LOGIN}&from=${weekStart().input}`,
         load: async (client, realmId) => {
             const since = gte('createdAt', weekStart().iso);
             const [total, failed] = await Promise.all([
-                totalOf((q) => client.event.getMany(q), and(eq('realmId', realmId), eq('name', EventName.LOGIN), since)),
-                optional(() => totalOf((q) => client.event.getMany(q), and(eq('realmId', realmId), eq('name', EventName.LOGIN_FAILED), since))),
+                totalOf((q) => client.event.getMany(q), and(inArray('realmId', [realmId, null]), eq('name', EventName.LOGIN), since)),
+                optional(() => totalOf((q) => client.event.getMany(q), and(inArray('realmId', [realmId, null]), eq('name', EventName.LOGIN_FAILED), since))),
             ]);
 
             return { total, detail: failed };
@@ -207,36 +202,40 @@ export default defineComponent({
 
         const translations = useTranslations([
             {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.USER, 
-                count: 2, 
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.USER,
+                count: 2,
             },
             {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.CLIENT, 
-                count: 2, 
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.CLIENT,
+                count: 2,
             },
             {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.ROLE, 
-                count: 2, 
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.ROLE,
+                count: 2,
             },
             {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.PERMISSION, 
-                count: 2, 
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.PERMISSION,
+                count: 2,
             },
             {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.IDENTITY_PROVIDER, 
-                count: 2, 
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.IDENTITY_PROVIDER,
+                count: 2,
             },
             {
-                namespace: TranslatorTranslationNamespace.ENTITY, 
-                key: TranslatorTranslationEntityKey.KEY, 
-                count: 2, 
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.KEY,
+                count: 2,
             },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_COUNT_ACTIVE_SESSIONS },
+            {
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.SESSION,
+                count: 2,
+            },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_COUNT_SIGN_INS },
         ]);
 
@@ -258,7 +257,7 @@ export default defineComponent({
             roles: translations.role,
             permissions: translations.permission,
             'identity-providers': translations.identityProvider,
-            sessions: translations.realmCountActiveSessions,
+            sessions: translations.session,
             keys: translations.key,
             'sign-ins': translations.realmCountSignIns,
         }));
@@ -278,7 +277,7 @@ export default defineComponent({
             return {
                 key: definition.key,
                 // the lists show the managed realm: link only when it is the counted one
-                to: props.realmId === realmManagementId.value ? definition.to : undefined,
+                to: props.realmId === realmManagementId.value ? definition.to() : undefined,
                 label: labels.value[definition.key] ?? definition.key,
                 total: count?.total,
                 subtitle,

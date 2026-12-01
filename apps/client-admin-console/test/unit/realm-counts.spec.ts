@@ -69,7 +69,7 @@ async function mountRealm(users: (request: FakeRequest) => unknown = totals({ ac
         }),
         'GET /users': users,
         'GET /clients': totals({ realmId: 5 }),
-        'GET /sessions': totals({ expiresAt: 17 }),
+        'GET /sessions': totals({ realmId: 17 }),
         'GET /events': totals({ loginFailed: 4, login: 143 }),
         '*': totals({}),
     });
@@ -98,12 +98,13 @@ describe('realm overview counts', () => {
             .filter((request) => request.url.startsWith('users'))
             .map(filterOf);
 
-        expect(userFilters.every((filter) => filter.includes(`eq(realmId,'${REALM_ID}')`))).toBe(true);
+        // the lists include global rows, so the count does too
+        expect(userFilters.every((filter) => filter.includes(REALM_ID) && filter.includes('null'))).toBe(true);
 
         wrapper.unmount();
     });
 
-    it('should count active sessions and the sign-ins of the last seven days', async () => {
+    it('should count sessions and the sign-ins of the last seven days', async () => {
         allow('all');
 
         const { wrapper } = await mountRealm();
@@ -162,10 +163,10 @@ describe('realm overview counts', () => {
             return {
                 data: [],
                 meta: {
-                    total: 24, 
-                    limit: 1, 
-                    offset: 0, 
-                }, 
+                    total: 24,
+                    limit: 1,
+                    offset: 0,
+                },
             };
         });
 
