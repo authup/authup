@@ -7,12 +7,16 @@
     "exports": {
         "./package.json": "./package.json",
         ".": {
+            "authup-source": "./src/index.ts",
             "types": "./dist/index.d.ts",
-            "import": "./dist/index.mjs"
+            "import": "./dist/index.mjs",
+            "default": "./dist/index.mjs"
         },
         "./core": {
+            "authup-source": "./src/core/index.ts",
             "types": "./dist/core/index.d.ts",
-            "import": "./dist/core.mjs"
+            "import": "./dist/core.mjs",
+            "default": "./dist/core.mjs"
         }
     },
     "main": "./dist/index.mjs",
