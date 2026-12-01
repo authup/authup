@@ -76,7 +76,8 @@ export default defineComponent({
             :label="title"
             :aria-label="`${title}: ${viewAll}`"
             :total="loaded ? summary.total : undefined"
-            :subtitle="summary.items.map((item) => item.label).join(', ') || undefined"
+            :subtitle="summary.latest ? summary.latest.label : (summary.items.map((item) => item.label).join(', ') || undefined)"
+            :timestamp="summary.latest?.at"
         />
     </section>
 </template>

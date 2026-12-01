@@ -89,6 +89,11 @@ export function buildActivitySummary(entityType: string, direction: ActivityDire
             pagination: { limit: RECORD_SUMMARY_LIMIT },
         });
 
-        return toSummary(response, (row) => context.translateEntityName(EntityType.EVENT, row));
+        const summary = toSummary(response, (row) => context.translateEntityName(EntityType.EVENT, row));
+        const [newest] = response.data;
+
+        return newest ?
+            { ...summary, latest: { label: summary.items[0]!.label, at: newest.createdAt } } :
+            summary;
     };
 }

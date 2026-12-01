@@ -6,11 +6,12 @@
   -->
 <script lang="ts">
 import { VCLink } from '@vuecs/link';
+import { VCTimeago } from '@vuecs/timeago';
 import { defineComponent } from 'vue';
 
 /** One count on an overview page: a label, the number and a short line, linking to the list behind it. */
 export default defineComponent({
-    components: { VCLink },
+    components: { VCLink, VCTimeago },
     props: {
         label: {
             type: String,
@@ -27,6 +28,11 @@ export default defineComponent({
         to: {
             type: String,
             required: true,
+        },
+        /** When the subtitle happened, shown after it as a relative time. */
+        timestamp: {
+            type: String,
+            default: undefined,
         },
         ariaLabel: {
             type: String,
@@ -50,7 +56,15 @@ export default defineComponent({
         <span
             v-if="subtitle"
             class="truncate text-xs text-fg-muted"
-            data-count-subtitle
-        >{{ subtitle }}</span>
+        >
+            <span data-count-subtitle>{{ subtitle }}</span>
+            <template v-if="timestamp">
+                ·
+                <VCTimeago
+                    :datetime="timestamp"
+                    data-count-timestamp
+                />
+            </template>
+        </span>
     </VCLink>
 </template>
