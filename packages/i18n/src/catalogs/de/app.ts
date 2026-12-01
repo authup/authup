@@ -170,5 +170,9 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
 
     [TranslatorTranslationAppKey.ACTIVITY_CHANGES]: 'Änderungen',
     [TranslatorTranslationAppKey.ACTIVITY_ACTIONS]: 'Durchgeführte Aktionen',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK]: 'Prüfen',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_HINT]: 'Wähle eine Berechtigung, um zu prüfen, ob diese Identität sie besitzt.',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_GRANTED]: 'Gewährt',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DENIED]: 'Verweigert',
     [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Letzte Aktivität',
 };

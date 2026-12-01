@@ -440,6 +440,10 @@ export enum TranslatorTranslationAppKey {
 
     ACTIVITY_CHANGES = 'activityChanges',
     ACTIVITY_ACTIONS = 'activityActions',
+    PERMISSION_CHECK = 'permissionCheck',
+    PERMISSION_CHECK_HINT = 'permissionCheckHint',
+    PERMISSION_CHECK_GRANTED = 'permissionCheckGranted',
+    PERMISSION_CHECK_DENIED = 'permissionCheckDenied',
     ACTIVITY_RECENT = 'activityRecent',
 }
 
