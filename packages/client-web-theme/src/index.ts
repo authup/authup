@@ -76,10 +76,7 @@ export default function clientWebTheme() {
              * (`text-align: center`), which is fine for the rare
              * unspecified case.
              */
-            // Upstream: tada5hi/vuecs#1799 (the cursor keyed on `aria-sort` until
-            // the head cell exposes a `sortable` theme variant). `aria-sort` is
-            // set on a sortable head cell only.
-            tableHeadCell: { classes: { root: 'px-3 font-medium [&[aria-sort]]:cursor-pointer' } },
+            tableHeadCell: { classes: { root: 'px-3 font-medium' } },
 
             /*
              * Restore the breadcrumb LAYOUT, which theme-tailwind 6.4.1
