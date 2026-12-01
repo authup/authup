@@ -450,7 +450,6 @@ describe('core/store/install-cookies shadow cleanup (#3798)', () => {
             pinia,
             baseURL: 'http://localhost:3001',
             httpClient: createFakeClient(),
-            components: false,
             isServer: true,
             cookieGet: () => undefined,
             cookieSet: () => undefined,

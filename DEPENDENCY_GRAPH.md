@@ -42,8 +42,9 @@ graph TD
     end
 
     subgraph Application Libraries
+        client-web-components
+        client-web-components-theme
         client-web-kit
-        client-web-kit-theme
         client-web-nuxt
         client-web-theme
     end
@@ -124,12 +125,20 @@ graph TD
     client-web-kit --> i18n
     client-web-kit --> kit
     client-web-kit --> specs
-    client-web-kit-theme --> client-web-kit
+    client-web-components --> access
+    client-web-components --> client-web-kit
+    client-web-components --> core-http-kit
+    client-web-components --> core-kit
+    client-web-components --> errors
+    client-web-components --> i18n
+    client-web-components --> kit
+    client-web-components --> specs
+    client-web-components-theme --> client-web-components
     client-web-nuxt --> access
     client-web-nuxt --> client-web-kit
     client-web-nuxt --> core-http-kit
     client-web-nuxt --> kit
-    client-web-theme --> client-web-kit-theme
+    client-web-theme --> client-web-components-theme
 
     %% Apps
     authup --> client-auth-console
@@ -141,8 +150,9 @@ graph TD
     authup --> server-config-kit
     authup --> server-console-kit
     authup --> server-core
+    client-account-console --> client-web-components
     client-account-console --> client-web-kit
-    client-account-console --> client-web-kit-theme
+    client-account-console --> client-web-components-theme
     client-account-console --> client-web-theme
     client-account-console --> core-http-kit
     client-account-console --> core-kit
@@ -150,16 +160,18 @@ graph TD
     client-account-console --> kit
     client-account-console --> specs
     client-admin-console --> access
+    client-admin-console --> client-web-components
     client-admin-console --> client-web-kit
-    client-admin-console --> client-web-kit-theme
+    client-admin-console --> client-web-components-theme
     client-admin-console --> client-web-theme
     client-admin-console --> core-http-kit
     client-admin-console --> core-kit
     client-admin-console --> i18n
     client-admin-console --> kit
     client-admin-console --> specs
+    client-auth-console --> client-web-components
     client-auth-console --> client-web-kit
-    client-auth-console --> client-web-kit-theme
+    client-auth-console --> client-web-components-theme
     client-auth-console --> client-web-theme
     client-auth-console --> core-http-kit
     client-auth-console --> core-kit

@@ -1,6 +1,7 @@
 <script lang="ts">
 import { TranslatorTranslationCommonKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import { APathForm, useTranslations } from '@authup/client-web-kit';
+import { useTranslations } from '@authup/client-web-kit';
+import { APathForm } from '@authup/client-web-components';
 import type { Path } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';

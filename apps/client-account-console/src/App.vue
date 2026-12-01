@@ -7,13 +7,13 @@
 <script lang="ts">
 /* global window */
 import {
-    AAuthApp,
     StoreAuthStatus,
     buildEndSessionURL,
     createColorMode,
     injectStore,
     useTranslation,
 } from '@authup/client-web-kit';
+import { AAuthApp } from '@authup/client-web-components';
 import { TranslatorTranslationClientKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { VCIcon } from '@vuecs/icon';
 import { VCAlertDialogProvider } from '@vuecs/overlays';

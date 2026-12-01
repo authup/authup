@@ -10,12 +10,12 @@ import {
     COLOR_MODE_UNSET,
     LOCALE_COOKIE,
     LOCALE_UNSET,
-    buildVuecsInstallOptions,
     createCookieRef,
     injectStore,
     install,
     runInAppScope,
 } from '@authup/client-web-kit';
+import { buildVuecsInstallOptions } from '@authup/client-web-components';
 import type { IClient } from '@authup/core-http-kit';
 import { DEFAULT_LOCALE, LOCALE_CODES } from '@authup/i18n';
 import { isObject } from '@authup/kit';
@@ -27,7 +27,7 @@ import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router'
 import vuecs from '@vuecs/core';
 import { installLocale } from '@vuecs/locale';
 import { syncLocale } from '@ilingo/vuecs';
-import clientWebKitTheme from '@authup/client-web-kit-theme';
+import clientWebComponentsTheme from '@authup/client-web-components-theme';
 import clientWebTheme from '@authup/client-web-theme';
 import installForms from '@vuecs/forms';
 import installIcon from '@vuecs/icon';
@@ -240,7 +240,7 @@ export function createApp(payload: HydrationPayload, options: CreateAppOptions =
     const vuecsOptions = runInAppScope(app, () => buildVuecsInstallOptions({
         // Register both themes side-by-side (mirrors the Nuxt plugin).
         // Kit theme first, app theme layers on top.
-        themes: [clientWebKitTheme(), clientWebTheme()],
+        themes: [clientWebComponentsTheme(), clientWebTheme()],
     }));
 
     // Install vuecs BEFORE the per-package plugins (forms/icon/pagination)

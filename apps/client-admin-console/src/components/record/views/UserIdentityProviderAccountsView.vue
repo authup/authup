@@ -13,13 +13,8 @@ import {
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import {
-    AEntityDelete,
-    AIdentityProviderAccounts,
-    APagination,
-    usePermissionCheck,
-    useTranslations,
-} from '@authup/client-web-kit';
+import { usePermissionCheck, useTranslations } from '@authup/client-web-kit';
+import { AEntityDelete, AIdentityProviderAccounts, APagination } from '@authup/client-web-components';
 import type { TableColumn } from '@vuecs/table';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';

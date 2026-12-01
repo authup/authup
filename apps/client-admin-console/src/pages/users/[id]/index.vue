@@ -1,7 +1,8 @@
 <script lang="ts">
 
 import { TranslatorTranslationCommonKey, TranslatorTranslationFieldKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import { AUserForm, AUserPasswordForm, useTranslations } from '@authup/client-web-kit';
+import { useTranslations } from '@authup/client-web-kit';
+import { AUserForm, AUserPasswordForm } from '@authup/client-web-components';
 import type { User } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';

@@ -33,12 +33,12 @@ The package contains a **list** component for the following resources:
 ```vue
 <script>
     import { defineComponent } from 'vue';
-    import { 
-        ASearch,
-        ATitle,
-        APagination,
-        AUsers 
-    } from '@authup/client-web-kit';
+    import {
+    ASearch,
+    ATitle,
+    APagination,
+    AUsers,
+} from '@authup/client-web-components';
 
     export default defineComponent({
         components: {
@@ -134,7 +134,7 @@ Visit the documentation for more details about the parameters and the scheme.
 ```vue
 <script>
     import { defineComponent } from 'vue';
-    import { AUsers } from '@authup/client-web-kit';
+    import { AUsers } from '@authup/client-web-components';
 
     export default defineComponent({
         components: {
@@ -162,7 +162,7 @@ Visit the documentation for more details about the parameters and the scheme.
 ```vue
 <script>
     import { defineComponent } from 'vue';
-    import { AUsers } from '@authup/client-web-kit';
+    import { AUsers } from '@authup/client-web-components';
 
     export default defineComponent({
         components: {
@@ -190,7 +190,7 @@ Visit the documentation for more details about the parameters and the scheme.
 ```vue
 <script>
     import { defineComponent } from 'vue';
-    import { AUsers } from '@authup/client-web-kit';
+    import { AUsers } from '@authup/client-web-components';
 
     export default defineComponent({
         components: {
@@ -218,7 +218,7 @@ Visit the documentation for more details about the parameters and the scheme.
 ```vue
 <script>
     import { defineComponent } from 'vue';
-    import { AUsers } from '@authup/client-web-kit';
+    import { AUsers } from '@authup/client-web-components';
 
     export default defineComponent({
         components: {
@@ -241,7 +241,7 @@ Visit the documentation for more details about the parameters and the scheme.
 ```vue
 <script>
     import { defineComponent } from 'vue';
-    import { AUsers } from '@authup/client-web-kit';
+    import { AUsers } from '@authup/client-web-components';
 
     export default defineComponent({
         components: {

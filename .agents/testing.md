@@ -159,7 +159,7 @@ server-core renders no page: a hosted page GET is a redirect, and that is all it
 The service holds no credential, no loopback and no database, so there is no DI seam to fake. It reads `GET /authorize/info` and `GET /` from whatever `apiUrl` names; a spec stubs those by pointing `apiUrl` at a server it controls. A substituted package is stubbed through config: `handler.spec.ts`'s `writeBundle` writes a fake package under a tmp dir (`package.json` with `"type": "module"` plus the needed `dist/` files, since the service `import()`s `dist/server/server.js`) and passes it as `resolveConfig({ path })`. That is how the suite pins the `CONTRACT_VERSION` refusal, the half-built bundle error, and handler isolation.
 
 Caveats:
-- The service renders the built bundle, so rebuild `apps/client-auth-console` after changing it or `client-web-kit`, or the specs exercise a stale bundle. The two static console services need their dists built the same way.
+- The service renders the built bundle, so rebuild `apps/client-auth-console` after changing it, `client-web-kit` or `client-web-components`, or the specs exercise a stale bundle. The two static console services need their dists built the same way.
 - Icon bundling is asserted in `apps/client-auth-console/test/unit/icons.spec.ts` against that app's built client entry, not through a rendered page (`@iconify/vue` resolves icons client-side, so SSR markup carries empty `<svg>` shells).
 
 ### The internal HTTP client seam (server-core)
@@ -230,9 +230,9 @@ Vitest + `@vue/test-utils` + `happy-dom` (`test/vitest.config.ts`, `npm run test
 - The payload symbol is `Symbol.for('HYDRATION_PAYLOAD')` (`src/di.ts`), provided by description.
 - A page calling `useToast()` needs a manager under `Symbol.for('VCToastManager')`: `{ entries: ref([]), generateId: () => '…' }` is enough.
 
-## Component Tests (packages/client-web-kit)
+## Component Tests (packages/client-web-components)
 
-Vitest + `@vue/test-utils` + `happy-dom` (`test/vitest.config.ts`, `@vitejs/plugin-vue` for SFCs). Run with `npm run test --workspace=packages/client-web-kit`.
+Vitest + `@vue/test-utils` + `happy-dom` (`test/vitest.config.ts`, `@vitejs/plugin-vue` for SFCs). Run with `npm run test --workspace=packages/client-web-components`; the headless kit has its own suite (`packages/client-web-kit`, store and core).
 
 Mounting a kit component needs the same wiring a consumer app does. `test/utils/index.ts` exports `mountLoginForm(props?, handlers?)`, which assembles it: a fresh `createPinia()` and `createFakeClient` (from `@authup/core-http-kit/testing`; records every request in `.requests`, URLSearchParams bodies normalized to plain objects) per mount, `app.use(vuecs, {})` (`useSubmitButton` and `VC*` throw without the theme/defaults managers), and the kit `install(app, { baseURL, httpClient, pinia, isServer: true, cookieGet/cookieSet/cookieUnset })` (`isServer: true` disables the refresh timer; cookie stubs avoid `useCookies`). Stub `VCIcon` via `global.components` (`ATitle` resolves it globally).
 

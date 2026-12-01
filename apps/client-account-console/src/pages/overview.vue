@@ -6,12 +6,12 @@
   -->
 <script lang="ts">
 import {
-    AUserForm,
     injectHTTPClient,
     injectStore,
     useTranslations,
     useTranslator,
 } from '@authup/client-web-kit';
+import { AUserForm } from '@authup/client-web-components';
 import type { Path, User } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,

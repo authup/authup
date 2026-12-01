@@ -1,7 +1,8 @@
 <script lang="ts">
 
 import { TranslatorTranslationCommonKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import { AScopeForm, useTranslations } from '@authup/client-web-kit';
+import { useTranslations } from '@authup/client-web-kit';
+import { AScopeForm } from '@authup/client-web-components';
 import type { Scope } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';

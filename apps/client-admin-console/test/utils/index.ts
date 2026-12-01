@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { provideDataViewStore } from '@authup/client-web-admin-kit';
+import { provideDataViewStore } from '@authup/client-web-components';
 import { install } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';

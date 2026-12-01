@@ -1,8 +1,8 @@
 <script lang="ts">
 import type { Event as EventEntity } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
-import type { EventDataViewField } from '@authup/client-web-admin-kit';
-import { AEventDataView } from '@authup/client-web-admin-kit';
+import type { EventDataViewField } from '@authup/client-web-components';
+import { AEventDataView } from '@authup/client-web-components';
 import { defineFilters } from '@rapiq/core';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';

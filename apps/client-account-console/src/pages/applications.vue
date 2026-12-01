@@ -12,13 +12,8 @@ import {
     TranslatorTranslationAppKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import {
-    AConsents,
-    APagination,
-    injectHTTPClient,
-    injectStore,
-    useTranslations,
-} from '@authup/client-web-kit';
+import { injectHTTPClient, injectStore, useTranslations } from '@authup/client-web-kit';
+import { AConsents, APagination } from '@authup/client-web-components';
 import { storeToRefs } from 'pinia';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';

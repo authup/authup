@@ -135,10 +135,10 @@ protocol: endpoints, issuer and every POST that mints or ends something.
   when the service sits at exactly its vite base and 404s every asset
   elsewhere. The smoke split scenario publishes consoles at path-less urls to
   catch it.
-- **Kit forms** (`packages/client-web-kit/src/components/workflows/`) are
+- **Workflow forms** (`packages/client-web-components/src/components/workflows/`) are
   pure: `injectHTTPClient()`, `done`/`failed` emits, permissive validators
   (server is authoritative). Auth chrome CSS lives in
-  `@authup/client-web-kit-theme`; kit components ship no `<style>`.
+  `@authup/client-web-components-theme`; kit components ship no `<style>`.
 
 #### The internal HTTP client (loopback self-calls)
 
@@ -400,7 +400,7 @@ route, byte-identical pages.
 - **Token grammar, never an allowlist**: `THEME_TOKEN_NAME_PATTERN`
   (`^--[a-z][a-z0-9-]*$`), values at most 256 chars without `} < > ; @ \`,
   `/*` or `url(` / `expression(`. An allowlist would live where it cannot
-  bind to `client-web-kit-theme` and rot.
+  bind to `client-web-components-theme` and rot.
 - **`logo` / `logoDark` are manifest fields** (need `url()`).
   `buildThemeHead` emits `--authup-{auth,account}-logo-image` and
   `-logo-mark-visibility`; the kit theme paints the image on the mark's

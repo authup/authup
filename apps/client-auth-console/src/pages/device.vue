@@ -6,7 +6,7 @@
   -->
 <script lang="ts">
 /* global window */
-import { AAuthShell, ADeviceVerifyForm } from '@authup/client-web-kit';
+import { AAuthShell, ADeviceVerifyForm } from '@authup/client-web-components';
 import type { StatusResponseFeatures } from '@authup/core-http-kit';
 import type { LinkProps } from '@vuecs/link';
 import { useToast } from '@vuecs/overlays';

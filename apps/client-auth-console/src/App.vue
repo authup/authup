@@ -5,7 +5,8 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import { AAuthApp, createColorMode } from '@authup/client-web-kit';
+import { createColorMode } from '@authup/client-web-kit';
+import { AAuthApp } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import { injectPayload } from './di.ts';
 

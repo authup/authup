@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { Event as EventEntity } from '@authup/core-kit';
-import { AEventDataView } from '@authup/client-web-admin-kit';
+import { AEventDataView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 
 export default defineComponent({

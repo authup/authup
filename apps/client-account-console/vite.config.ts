@@ -40,7 +40,7 @@ export default defineConfig({
             scan: {
                 globInclude: [
                     'apps/client-account-console/src/**/*.{vue,ts}',
-                    'packages/client-web-kit/src/**/*.{vue,ts}',
+                    'packages/client-web-components/src/**/*.{vue,ts}',
                     'node_modules/@vuecs/icons-font-awesome/dist/*.mjs',
                 ],
                 globExclude: [],
@@ -68,8 +68,9 @@ export default defineConfig({
                 '@authup/errors': path.join(packagesRoot, 'errors', 'src'),
                 '@authup/i18n': path.join(packagesRoot, 'i18n', 'src'),
                 '@authup/kit': path.join(packagesRoot, 'kit', 'src'),
+                '@authup/client-web-components': path.join(packagesRoot, 'client-web-components', 'src'),
                 '@authup/client-web-kit': path.join(packagesRoot, 'client-web-kit', 'src'),
-                '@authup/client-web-kit-theme': path.join(packagesRoot, 'client-web-kit-theme', 'src'),
+                '@authup/client-web-components-theme': path.join(packagesRoot, 'client-web-components-theme', 'src'),
                 '@authup/client-web-theme': path.join(packagesRoot, 'client-web-theme', 'src'),
                 '@authup/specs': path.join(packagesRoot, 'specs', 'src'),
             }).map(([find, replacement]) => ({ find, replacement })),

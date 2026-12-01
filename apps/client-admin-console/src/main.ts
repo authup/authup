@@ -10,13 +10,13 @@ import {
     COLOR_MODE_UNSET,
     LOCALE_COOKIE,
     LOCALE_UNSET,
-    buildVuecsInstallOptions,
     createCookieRef,
     injectStore,
     install,
     runInAppScope,
     useTranslation,
 } from '@authup/client-web-kit';
+import { buildFilterDefaults, buildVuecsInstallOptions, provideDataViewStore  } from '@authup/client-web-components';
 import {
     DEFAULT_LOCALE, 
     LOCALE_CODES, 
@@ -30,12 +30,11 @@ import { de } from 'date-fns/locale/de';
 import { es } from 'date-fns/locale/es';
 import { fr } from 'date-fns/locale/fr';
 
-import { buildFilterDefaults, provideDataViewStore } from '@authup/client-web-admin-kit';
 import vuecs from '@vuecs/core';
 import { createRouteFilterStore } from '@vuecs/filters/router';
 import { installLocale } from '@vuecs/locale';
 import { syncLocale } from '@ilingo/vuecs';
-import clientWebKitTheme from '@authup/client-web-kit-theme';
+import clientWebComponentsTheme from '@authup/client-web-components-theme';
 import clientWebTheme from '@authup/client-web-theme';
 import installButton from '@vuecs/button';
 import installCountdown from '@vuecs/countdown';
@@ -148,7 +147,7 @@ router.beforeEach(createRoutingGuard({
 // injection context and an effect scope the app stops on unmount.
 const vuecsOptions = runInAppScope(app, () => buildVuecsInstallOptions({
     // Kit theme first, app theme overrides win on conflicts.
-    themes: [clientWebKitTheme(), clientWebTheme()],
+    themes: [clientWebComponentsTheme(), clientWebTheme()],
 }));
 
 app.use(vuecs, {

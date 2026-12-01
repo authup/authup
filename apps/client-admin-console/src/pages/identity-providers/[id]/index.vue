@@ -1,6 +1,6 @@
 <script lang="ts">
 
-import { AIdentityProviderForm } from '@authup/client-web-kit';
+import { AIdentityProviderForm } from '@authup/client-web-components';
 import type { IdentityProvider } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';

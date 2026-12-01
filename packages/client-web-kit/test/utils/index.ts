@@ -13,7 +13,6 @@ import vuecs from '@vuecs/core';
 import installOverlays from '@vuecs/overlays';
 import installTree from '@vuecs/tree';
 import { createPinia } from 'pinia';
-import { ALoginForm } from '../../src/components/workflows/login/index.ts';
 import { install } from '../../src/module.ts';
 import type { Options } from '../../src/types.ts';
 import { AUTHORIZATION_SUBJECT, buildAuthorizationCatalog } from './authorization.ts';
@@ -88,13 +87,6 @@ export function mountKitComponent<C extends Component>(
         httpClient,
         pinia,
     };
-}
-
-export function mountLoginForm(
-    props: Record<string, any> = {},
-    handlers: FakeHandlerMap = {},
-) {
-    return mountKitComponent(ALoginForm, props, handlers);
 }
 
 export function findTokenRequest(httpClient: FakeClient) : FakeRequest | undefined {

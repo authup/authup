@@ -12,10 +12,6 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
-    AEntityDelete,
-    AEvents,
-    APagination,
-    ASessionTokens,
     injectHTTPClient,
     injectStore,
     useEntityNameTranslator,
@@ -24,6 +20,12 @@ import {
     useTranslations,
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
+import {
+    AEntityDelete,
+    AEvents,
+    APagination,
+    ASessionTokens,
+} from '@authup/client-web-components';
 import { storeToRefs } from 'pinia';
 import type { TableColumn } from '@vuecs/table';
 import { VCIcon } from '@vuecs/icon';

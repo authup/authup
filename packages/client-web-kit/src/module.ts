@@ -7,8 +7,7 @@
 
 import { createValidup } from '@validup/vue';
 import { OptionalValue } from 'validup';
-import type { App, Component } from 'vue';
-import * as components from './components/entities/index.ts';
+import type { App } from 'vue';
 import {
     installHTTPClient,
     installHTTPClientAuthenticationHook,
@@ -18,32 +17,6 @@ import {
     provideHydrationStore,
 } from './core/index.ts';
 import type { Options } from './types.ts';
-
-export function installComponents(app: App, input?: boolean | string[]) {
-    if (typeof input === 'undefined' || input === false) {
-        return;
-    }
-
-    if (typeof input === 'boolean') {
-        Object.entries(components)
-            .forEach(([componentName, component]) => {
-                // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-                // @ts-ignore
-                app.component(componentName, component as Component);
-            });
-
-        return;
-    }
-
-    Object.entries(components)
-        .forEach(([componentName, component]) => {
-            if (input.includes(componentName)) {
-                // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-                // @ts-ignore
-                app.component(componentName, component as Component);
-            }
-        });
-}
 
 export function install(app: App, options: Options): void {
     if (options.hydrationStore) {
@@ -99,8 +72,6 @@ export function install(app: App, options: Options): void {
         optionalValue: [OptionalValue.UNDEFINED, OptionalValue.NULL, OptionalValue.EMPTY_STRING],
         optionalAs: null,
     }));
-
-    installComponents(app, options.components);
 
     // NOTE: `@vuecs/forms` and `@vuecs/pagination` are NOT installed here.
     // Both `installForms` / `installPagination` internally call

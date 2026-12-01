@@ -105,7 +105,7 @@ Shared grammar with PrivateAIM/hub (apps `client-ui`, `server-core`; packages `c
 - **`core-*` names the core service's domain surface** (domain types, HTTP and realtime clients), consumed on both sides.
 - **Apps are role-named**: `server-core`, `client-{admin,account,auth}-console` (bundles), `server-{admin,account,auth}-console` (services). The `authup` CLI is the eponymous exception. The admin app carries the full `admin-console` role because the three consoles are peers. Console apps match their per-realm OAuth2 client rows; `client-auth-console` is the deliberate exception (it IS the IdP surface, so no client row exists).
 - **A console's bundle and service share a role and differ only in prefix**, one to one. A second service for one bundle, or one service for two, needs discussion before naming.
-- **Packages are surface- or platform-named**: `client-web-kit` / `client-web-nuxt` / `client-web-theme` serve any web RP; `server-kit` / `server-adapter-*` any server-side consumer.
+- **Packages are surface- or platform-named**: `client-web-kit` / `client-web-components` / `client-web-nuxt` / `client-web-theme` serve any web RP; `server-kit` / `server-adapter-*` any server-side consumer.
 - **The second slot differs by species, by design**: apps carry a role, packages a platform or surface. Do not pad app names with platform tokens (`client-web-account-console`); the shape difference keeps apps and libraries apart in the flat `@authup/*` scope. App and package names deliberately do not mirror each other.
 - **Operator vocabulary is a separate, shorter layer**: binaries (`authup`, plus per-service `authup-<name>-console`), CLI roles (`start`, `start core`, `start worker`, `start console [admin|account|auth]`), config sections (`core`, `<name>Console`), the container command (the CLI's own argument list) and helm keys. The grammar governs workspace and npm identity only.
 - **An export does not repeat its package's name.** `@authup/server-account-console` exports `createApplication`, `createHandler`, `createServer`, `resolveConfig`, `readConfigFromEnv`, `CONFIG_SCHEMA`. Sibling packages sharing names is intended; the importing consumer (`apps/authup`) aliases. Applies to service package exports only: bundles keep module-internal qualified names (`resolveAccountConsoleConfig`), and `@authup/server-config` keeps `ACCOUNT_CONSOLE_BASE_PATH` etc. because it declares all three sections.
@@ -201,6 +201,6 @@ The value was the boundary tests (`apps/server-core/test/unit/adapters/http/requ
 - Use ESM and modern TypeScript.
 - Prefer Web APIs over Node.js-specific APIs where possible.
 - Use hexagonal architecture where possible; study surrounding patterns and naming before adding code.
-- Respect separation of concerns: domain logic → core-kit, API clients → core-http-kit, UI components → client-web-kit.
+- Respect separation of concerns: domain logic → core-kit, API clients → core-http-kit, UI components → client-web-components.
 - Domain interfaces (core-kit) in ports; TypeORM entity classes only in adapters.
 - No explanatory comments unless requested.

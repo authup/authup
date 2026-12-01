@@ -5,7 +5,8 @@ import {
     TranslatorTranslationCommonKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { ARealmForm, useTranslations } from '@authup/client-web-kit';
+import { useTranslations } from '@authup/client-web-kit';
+import { ARealmForm } from '@authup/client-web-components';
 import type { RealmEndpoints } from '@authup/core-http-kit';
 import type { Realm } from '@authup/core-kit';
 import { VCButton } from '@vuecs/button';

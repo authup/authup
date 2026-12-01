@@ -1,5 +1,6 @@
 <script lang="ts">
-import { AKeyForm, injectStore } from '@authup/client-web-kit';
+import { injectStore } from '@authup/client-web-kit';
+import { AKeyForm } from '@authup/client-web-components';
 import type { Key } from '@authup/core-kit';
 import { storeToRefs } from 'pinia';
 import { defineComponent } from 'vue';

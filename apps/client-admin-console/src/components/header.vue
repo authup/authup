@@ -7,13 +7,12 @@
 <script lang="ts">
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import {
-    AColorModeSwitcher,
-    ALanguageSwitcherDropdown,
     StoreAuthStatus,
     createColorMode,
     injectStore,
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
+import { AColorModeSwitcher, ALanguageSwitcherDropdown } from '@authup/client-web-components';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
 import { storeToRefs } from 'pinia';

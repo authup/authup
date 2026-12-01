@@ -1,5 +1,6 @@
 <script lang="ts">
-import { AScopeForm, injectStore } from '@authup/client-web-kit';
+import { injectStore } from '@authup/client-web-kit';
+import { AScopeForm } from '@authup/client-web-components';
 import type { Scope } from '@authup/core-kit';
 import { storeToRefs } from 'pinia';
 import { defineComponent } from 'vue';

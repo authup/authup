@@ -311,7 +311,7 @@ may change.
 | Edited | Effect |
 |--------|--------|
 | `apps/client-*-console/src/**` | Hot module replacement |
-| `packages/client-web-kit/src/**`, the two theme packages | Hot module replacement |
+| `packages/client-web-kit/src/**`, `packages/client-web-components/src/**`, the two theme packages | Hot module replacement |
 | `apps/server-core/src/**` | No build; restart the process |
 | `apps/authup/src/**` | No build; restart the process |
 | `packages/server-*`, `packages/kit`, `packages/errors`, the console services | `npm run build -w <workspace>` required |

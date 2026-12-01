@@ -1,6 +1,7 @@
 <script lang="ts">
 
-import { AClientForm, injectStore } from '@authup/client-web-kit';
+import { injectStore } from '@authup/client-web-kit';
+import { AClientForm } from '@authup/client-web-components';
 import type { Client } from '@authup/core-kit';
 import { storeToRefs } from 'pinia';
 import { defineComponent } from 'vue';

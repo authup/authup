@@ -1,5 +1,6 @@
 <script lang="ts">
-import { AUserForm, injectStore } from '@authup/client-web-kit';
+import { injectStore } from '@authup/client-web-kit';
+import { AUserForm } from '@authup/client-web-components';
 import type { User } from '@authup/core-kit';
 import { storeToRefs } from 'pinia';
 import { defineComponent } from 'vue';

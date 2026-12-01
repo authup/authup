@@ -5,8 +5,8 @@
 <h1 align="center">@authup/client-web-kit</h1>
 
 <p align="center">
-    <b>Vue 3 components, a Pinia session store and permission checks for apps that sign in with Authup.</b><br>
-    The login form, the authorize flow, token refresh and the admin entity screens, written once for every Authup client.
+    <b>A Pinia session store, an HTTP client and permission checks for Vue 3 apps that sign in with Authup.</b><br>
+    Token refresh, the authorize flow and server-side rendering, written once for every Authup client. The components live in <a href="https://github.com/authup/authup/tree/master/packages/client-web-components">@authup/client-web-components</a>.
 </p>
 
 <p align="center">
@@ -23,14 +23,13 @@
 
 ## Why @authup/client-web-kit?
 
-A Vue app that signs in at Authup needs the same client half every time: a session that survives a reload, a token that renews itself, a guard that knows what the signed-in user may do, and forms for the entities Authup manages. Authup's own admin, account and auth consoles are built from this package, and so can your app be.
+A Vue app that signs in at Authup needs the same client half every time: a session that survives a reload, a token that renews itself and a guard that knows what the signed-in user may do. Authup's own admin, account and auth consoles are built on this package, and so can your app be. It renders nothing: the forms, lists and workflow screens are [`@authup/client-web-components`](https://github.com/authup/authup/tree/master/packages/client-web-components), built on top of it.
 
 | Concern | Without it | With it |
 |---|---|---|
 | **Session** | Store tokens yourself, decide when they are stale, refresh them before they expire | A Pinia store with `login()`, `resolve()`, `logout()` and a `status` ref; the HTTP client renews the access token on a 401 and retries |
 | **Sign-in** | Build the PKCE pair, the `/authorize` URL and the code exchange | `createPKCE()`, `buildAuthorizeURL()`, `saveAuthorizationRequest()` and `store.exchangeAuthorizationCode()` |
 | **Permissions** | Hand-written role checks in templates | `usePermissionCheck({ name })`, a fail-closed `Ref<boolean>` answered by the server's verdicts for the signed-in user |
-| **Screens** | Forms and lists for users, roles, clients, policies, sessions | `A*` components for every entity, plus the login, MFA, register, password and device workflow forms |
 | **Server rendering** | Lists fetched on the server, then fetched again on hydration | An optional `hydrationStore` hands server-rendered rows and verdicts to the browser |
 
 ## Installation
@@ -44,14 +43,11 @@ The package is ESM-only and needs Node.js `>=26.0.0` for builds and server rende
 The consumer installs the singletons the kit shares with the app (a second copy would split them):
 
 ```shell
-npm install vue vue-router pinia ilingo @ilingo/vue @ilingo/validup-vue validup @validup/vue socket.io-client \
-    @vuecs/core @vuecs/design @vuecs/button @vuecs/elements @vuecs/forms @vuecs/icon @vuecs/link \
-    @vuecs/list @vuecs/overlays @vuecs/pagination @vuecs/tree
+npm install vue pinia ilingo @ilingo/vue @ilingo/validup-vue validup @validup/vue socket.io-client \
+    @vuecs/design @vuecs/locale
 ```
 
-`@vuecs/locale` is an optional peer: the language switcher uses it when installed and falls back to the kit's own locale otherwise.
-
-The components ship no CSS of their own. Their styles live in [`@authup/client-web-kit-theme`](https://github.com/authup/authup/tree/master/packages/client-web-kit-theme), and Authup's full look in [`@authup/client-web-theme`](https://github.com/authup/authup/tree/master/packages/client-web-theme). For Nuxt, use [`@authup/client-web-nuxt`](https://github.com/authup/authup/tree/master/packages/client-web-nuxt), which installs the kit for you.
+For the components, add [`@authup/client-web-components`](https://github.com/authup/authup/tree/master/packages/client-web-components) and its peers; their styles live in [`@authup/client-web-components-theme`](https://github.com/authup/authup/tree/master/packages/client-web-components-theme), and Authup's full look in [`@authup/client-web-theme`](https://github.com/authup/authup/tree/master/packages/client-web-theme). For Nuxt, use [`@authup/client-web-nuxt`](https://github.com/authup/authup/tree/master/packages/client-web-nuxt), which installs the kit for you.
 
 ## Usage
 
@@ -63,9 +59,10 @@ import { createApp } from 'vue';
 import vuecs from '@vuecs/core';
 import installForms from '@vuecs/forms';
 import installPagination from '@vuecs/pagination';
-import clientWebKitTheme from '@authup/client-web-kit-theme';
+import clientWebComponentsTheme from '@authup/client-web-components-theme';
 import clientWebTheme from '@authup/client-web-theme';
-import { buildVuecsInstallOptions, install } from '@authup/client-web-kit';
+import { install } from '@authup/client-web-kit';
+import { buildVuecsInstallOptions, install as installComponents } from '@authup/client-web-components';
 import App from './App.vue';
 
 const app = createApp(App);
@@ -76,9 +73,10 @@ install(app, {
     baseURL: 'https://auth.example.com',
     pinia,
 });
+installComponents(app);
 
 const vuecsOptions = app.runWithContext(() => buildVuecsInstallOptions({
-    themes: [clientWebKitTheme(), clientWebTheme()],
+    themes: [clientWebComponentsTheme(), clientWebTheme()],
 }));
 
 app.use(vuecs, vuecsOptions);
@@ -90,7 +88,7 @@ app.mount('#app');
 
 - **Install the kit before vuecs.** `install()` provides the translator, and `buildVuecsInstallOptions()` reads it to translate the submit-button labels, so it has to run inside `app.runWithContext()` after the kit.
 - **Install `@vuecs/forms` and `@vuecs/pagination` yourself, after `app.use(vuecs, ...)`.** The kit deliberately does not install them, so they pick up your themes.
-- `install()` provides the store, the HTTP client (with the token-renewal hook), the translator and the `@validup/vue` defaults (a blank optional field is submitted as `null`). Entity components are only registered globally when you pass `components: true` or a list of names.
+- `install()` provides the store, the HTTP client (with the token-renewal hook), the translator and the `@validup/vue` defaults (a blank optional field is submitted as `null`). The components' `install()` registers the entity components globally only when you pass `components: true` or a list of names.
 
 ### Read and drive the session
 
@@ -195,7 +193,7 @@ export async function handleCallback(code: string, state: string) {
 ### Render a workflow form
 
 ```typescript
-import { ALoginForm } from '@authup/client-web-kit';
+import { ALoginForm } from '@authup/client-web-components';
 import { defineComponent, h } from 'vue';
 
 export default defineComponent({
@@ -284,8 +282,6 @@ The second argument of `install(app, options)`:
 | `createCookieRef`, `createColorMode`, `LOCALE_COOKIE`, `COLOR_MODE_COOKIE` | functions, constants | Cookie-backed preference refs |
 | `buildVuecsInstallOptions` | function | Icon preset and translated defaults for `app.use(vuecs, ...)` |
 | `useTranslation`, `useTranslator`, `useErrorTranslator` | composables | Translations from `@authup/i18n`; an app makes them follow `@vuecs/locale` with `@ilingo/vuecs`'s `syncLocale(app)` |
-| `AUsers`, `AUser`, `AUserForm`, `ARoles`, `AClients`, `APolicies`, `ASessions`, ... | components | List, record and form components for every Authup entity |
-| `ALoginForm`, `AAuthorize`, `AMfaChallengeForm`, `ARegisterForm`, `ADeviceVerifyForm`, ... | components | The hosted workflow forms |
 | `AAuthApp`, `AAuthShell`, `AAccountShell`, `ALanguageSwitcherDropdown`, `AColorModeSwitcher`, `APagination`, `ASearch` | components | Shells and utilities |
 | `Options`, `HydrationStore`, `StorePreferences`, `StoreLogoutOptions` | types | Option shapes |
 
@@ -296,7 +292,6 @@ The full component reference is at [authup.org](https://authup.org).
 - **Cookie mode is for the API's own origin only.** The session cookie is `SameSite=Strict` and the server also demands `Sec-Fetch-Site: same-origin`, so `cookieSession: true` against an API on another origin signs nobody in. In that mode the store neither reads nor writes the token cookies.
 - **The persisted cookies are the tokens and `realm_management`.** The user record is derived from the introspection on every `resolve()`, never stored in a cookie.
 - **A session is committed only for a token the server reports `active`.** A revoked or expired access token falls through to a refresh instead of being committed as a live session.
-- **The theme is not optional.** Without `@authup/client-web-kit-theme`'s CSS the components render unstyled class strings.
 
 ## License
 

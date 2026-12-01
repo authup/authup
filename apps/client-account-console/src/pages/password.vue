@@ -5,12 +5,8 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import {
-    AUserPasswordForm,
-    injectStore,
-    useTranslations,
-    useTranslator,
-} from '@authup/client-web-kit';
+import { injectStore, useTranslations, useTranslator } from '@authup/client-web-kit';
+import { AUserPasswordForm } from '@authup/client-web-components';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationFieldKey,

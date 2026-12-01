@@ -5,7 +5,7 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import { AAuthShell, ARegisterForm, AWorkflowDisabledNotice } from '@authup/client-web-kit';
+import { AAuthShell, ARegisterForm, AWorkflowDisabledNotice } from '@authup/client-web-components';
 import type { StatusResponseFeatures } from '@authup/core-http-kit';
 import { defineComponent } from 'vue';
 import { useBasePath } from '../base-path.ts';

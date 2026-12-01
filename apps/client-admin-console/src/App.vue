@@ -5,12 +5,8 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import {
-    AAuthApp,
-    AAuthShell,
-    AWorkflowDisabledNotice,
-    createColorMode,
-} from '@authup/client-web-kit';
+import { createColorMode } from '@authup/client-web-kit';
+import { AAuthApp, AAuthShell, AWorkflowDisabledNotice } from '@authup/client-web-components';
 import { VCIcon } from '@vuecs/icon';
 import { computed, defineComponent } from 'vue';
 import { useRoute } from 'vue-router';

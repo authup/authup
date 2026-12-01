@@ -19,7 +19,6 @@
 @import "@fontsource/asap/700.css";
 
 @import "@authup/client-web-theme";
-@import "@authup/client-web-admin-kit-theme";
 
 /* Scan this app's templates. */
 @source "..";

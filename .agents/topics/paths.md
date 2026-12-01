@@ -103,7 +103,7 @@ strategy's `attributes` list omits `pathId` (#3632).
 - Always `inArray('pathId', ids)`, never `filter[path.path]` (a join per read).
   The console resolves the subtree on `GET /paths` (sibling-safe prefix plus
   the folder itself), paged to `meta.total`.
-- Two ceilings in `packages/client-web-admin-kit/src/composables/path-scope/module.ts`:
+- Two ceilings in `packages/client-web-components/src/composables/path-scope/module.ts`:
   `PATH_SCOPE_PAGE_LIMIT` (10 pages) and `PATH_SCOPE_ID_LIMIT` (300 ids; more
   outgrows node's 16 KB header budget). Past either, the console scopes NOTHING
   and says so: a silently short folder list is a wrong answer, not a narrower

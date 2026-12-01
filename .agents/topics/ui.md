@@ -2,7 +2,7 @@
 
 Loaded on demand, not imported by CLAUDE.md. Read it before changing this area.
 
-## UI Layer (`apps/client-admin-console`, `apps/client-auth-console`, `packages/client-web-kit`)
+## UI Layer (`apps/client-admin-console`, `apps/client-auth-console`, `packages/client-web-components`)
 
 The UI sits on the `@vuecs/*` 1.x line: see
 [structure.md](../structure.md) → *UI Stack*
@@ -600,11 +600,11 @@ element in the theme override.
 
 ### Theme and Tailwind rules
 
-- **Two theme layers, kit first.** `clientWebKitTheme()`
-  (`@authup/client-web-kit-theme`) extends `tailwindTheme()` from
+- **Two theme layers, kit first.** `clientWebComponentsTheme()`
+  (`@authup/client-web-components-theme`) extends `tailwindTheme()` from
   `@vuecs/theme-tailwind`; `clientWebTheme()` (`@authup/client-web-theme`)
   layers authup's app overrides on top. Register both, in that order:
-  `themes: [clientWebKitTheme(), clientWebTheme()]`
+  `themes: [clientWebComponentsTheme(), clientWebTheme()]`
   (`apps/client-auth-console/src/app.ts`). Dropping the kit theme loses the
   component defaults. The CSS mirrors it: the kit theme's entry imports `tailwindcss`,
   `@vuecs/design` and `@vuecs/theme-tailwind`, and the app theme's entry
@@ -617,7 +617,7 @@ element in the theme override.
   `outline-hidden` (not `outline-none`) removes an outline, the default ring
   is 1px (`ring-3` for the old look).
 - **Class strings outside an app are only generated if a `@source` covers
-  them.** `@authup/client-web-kit-theme/assets/css/index.css` scans the kit
+  them.** `@authup/client-web-components-theme/assets/css/index.css` scans the kit
   (`src` and `dist`) and `@vuecs`; each console's `src/tailwind.css` declares
   its own scopes. A utility used only in an unscanned place renders unstyled
   with no error.
@@ -638,6 +638,6 @@ element in the theme override.
   `installPagination`) run after `app.use(vuecs, ...)` (see structure.md →
   *UI Stack*).
 - **Slot names:** `EntityCollectionSlotName` uses the local string vocabulary
-  in `packages/client-web-kit/src/core/slot.ts`, since `@vuecs/list` 1.x ships
+  in `packages/client-web-components/src/core/slot.ts`, since `@vuecs/list` 1.x ships
   no `SlotName` enum. New code composes the `<VCList*>` parts instead of
   dispatching on slot names.

@@ -1,12 +1,11 @@
 <script lang="ts">
+import { usePermissionCheck, useTranslations } from '@authup/client-web-kit';
 import {
     AClientTokenExchangeCapabilities,
     AClientTokenExchangeCapabilityForm,
     AEntityDelete,
     APagination,
-    usePermissionCheck,
-    useTranslations,
-} from '@authup/client-web-kit';
+} from '@authup/client-web-components';
 import { ClientTokenExchangeRealmScope, PermissionName } from '@authup/core-kit';
 import type { Client, ClientTokenExchangeCapability } from '@authup/core-kit';
 import {

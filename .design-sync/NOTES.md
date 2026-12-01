@@ -39,7 +39,7 @@ Files **owned by this sync** (safe to rewrite on re-sync):
 
 1. Re-derive the token sheet from:
    `packages/client-web-theme/assets/css/index.css` (brand, surfaces, chrome,
-   vc bridge, primary ramp), `packages/client-web-kit-theme/assets/css/styles/
+   vc bridge, primary ramp), `packages/client-web-components-theme/assets/css/styles/
    tokens.css` (kit component tokens), `.../styles/{auth,realm,picker,login}.css`
    (verbatim component CSS), `client-web-theme/assets/css/styles/root.css`
    (typography). Kit defaults overridden by app-level rebinds → emit the

@@ -5,7 +5,8 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import { AUserAuthenticators, useTranslations } from '@authup/client-web-kit';
+import { useTranslations } from '@authup/client-web-kit';
+import { AUserAuthenticators } from '@authup/client-web-components';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationNamespace,

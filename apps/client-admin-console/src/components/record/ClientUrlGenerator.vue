@@ -2,12 +2,8 @@
 import { defineQuery } from '@rapiq/core';
 import { buildURL } from '@authup/kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationEntityKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import {
-    AClientScopes,
-    useEntityNameTranslator,
-    useTranslations,
-    useTranslationsForNamespace,
-} from '@authup/client-web-kit';
+import { useEntityNameTranslator, useTranslations, useTranslationsForNamespace } from '@authup/client-web-kit';
+import { AClientScopes } from '@authup/client-web-components';
 import type { Client, ClientScope, Scope } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { VCFormInput, VCFormSwitch } from '@vuecs/forms';
