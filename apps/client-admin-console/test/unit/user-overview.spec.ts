@@ -56,14 +56,15 @@ describe('user overview', () => {
         document.body.innerHTML = '';
     });
 
-    it('should offer the password change as a section before the update button', async () => {
+    it('should offer the password change as its own section after the update button', async () => {
         const { wrapper } = await mountOverview();
 
         await vi.waitFor(() => expect(wrapper.find('[data-password-open]').exists()).toBe(true), { timeout: 10_000 });
 
         const html = wrapper.html();
 
-        expect(html.indexOf('data-password-open')).toBeLessThan(html.lastIndexOf('type="submit"'));
+        expect(html.indexOf('data-password-open')).toBeGreaterThan(html.lastIndexOf('type="submit"'));
+        expect(wrapper.find('form [data-password-open]').exists()).toBe(false);
         expect(document.querySelector('input[autocomplete="new-password"]')).toBeNull();
 
         wrapper.unmount();

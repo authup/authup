@@ -7,12 +7,18 @@
 
 /*
  * Form section — one titled group of fields (AFormSection): the title and
- * its description beside the fields on wide screens, above them on narrow
- * ones. Fields flow into two columns; `.a-form-section-full` spans both.
+ * its description beside the fields in a wide section, above them in a
+ * narrow one. Fields flow into two columns; `.a-form-section-full` spans
+ * both. The section is its own size container, so the layout follows the
+ * host (a narrow account-console card) rather than the viewport. A
+ * container cannot query itself, so the two columns are flex bases of its
+ * children.
  */
 @layer components {
     .a-form-section {
-        display: grid;
+        container: a-form-section / inline-size;
+        display: flex;
+        flex-wrap: wrap;
         gap: 1rem 2rem;
         padding: 2rem 0;
         border-top: 1px solid var(--vc-color-border);
@@ -20,6 +26,11 @@
 
     .a-form-section:first-child {
         border-top: 0;
+    }
+
+    .a-form-section > * {
+        flex: 1 1 100%;
+        min-width: 0;
     }
 
     .a-form-section-title {
@@ -75,12 +86,13 @@
         color: var(--vc-color-fg-muted);
     }
 
-    @media (min-width: 768px) {
-        .a-form-section {
-            grid-template-columns: 13rem minmax(0, 1fr);
+    @container a-form-section (min-width: 768px) {
+        .a-form-section > :first-child {
+            flex: 0 0 13rem;
         }
 
-        .a-form-section-body {
+        .a-form-section > .a-form-section-body {
+            flex: 1 1 0;
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
     }
