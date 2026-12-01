@@ -78,3 +78,31 @@ export function useRecordViewRoute(section: LayoutSection) : ComputedRef<RecordV
         return key ? views.find((view) => view.key === key) : undefined;
     });
 }
+
+/**
+ * The breadcrumb crumb of the open record view: its translated label and
+ * route. Resolves translations through `inject()`, so it has to run
+ * synchronously in `setup()`.
+ */
+export function useRecordViewCrumb(
+    section: LayoutSection,
+    entityId: Ref<string | undefined>,
+) : ComputedRef<{ label: string, url: string } | undefined> {
+    const current = useRecordViewRoute(section);
+    const labels = useTranslations(
+        (RecordViewSections[section] ?? []).map((view) => ({ ...view.label })),
+    ) as Record<string, string>;
+
+    return computed(() => {
+        const view = current.value;
+
+        if (!view || !entityId.value) {
+            return undefined;
+        }
+
+        return {
+            label: labels[view.label.key],
+            url: `/${section}/${entityId.value}/${view.tab}/${view.key}`,
+        };
+    });
+}

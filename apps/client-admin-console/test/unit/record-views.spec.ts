@@ -72,6 +72,10 @@ function viewLabels(wrapper: Awaited<ReturnType<typeof mountUser>>['wrapper']) {
     return wrapper.findAll('[data-record-views] a').map((el) => el.text());
 }
 
+function crumbs(wrapper: Awaited<ReturnType<typeof mountUser>>['wrapper']) {
+    return wrapper.findAll('.vc-breadcrumb-item').map((el) => el.text().trim()).filter((text) => text.length > 0);
+}
+
 function viewLinks(wrapper: Awaited<ReturnType<typeof mountUser>>['wrapper']) {
     return wrapper.findAll('[data-record-views] a').map((el) => el.attributes('href'));
 }
@@ -255,6 +259,16 @@ describe('record shell on /users/:id', () => {
 
         await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Roles']), { timeout: 10_000 });
         expect(wrapper.find('[data-view="roles"]').element).toBe(before);
+
+        wrapper.unmount();
+    });
+
+    it('should name the open view in the breadcrumb', async () => {
+        allow('all');
+
+        const { wrapper } = await mountUser(`/users/${USER_ID}/security/authenticators`);
+
+        await vi.waitFor(() => expect(crumbs(wrapper).slice(-2)).toEqual(['Security', 'Authenticators']), { timeout: 10_000 });
 
         wrapper.unmount();
     });
