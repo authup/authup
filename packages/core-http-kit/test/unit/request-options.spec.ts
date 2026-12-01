@@ -51,7 +51,10 @@ const METHODS : Record<string, MethodTable> = {
         getInfo: (o) => [undefined, o],
         confirm: (o) => [{}, o],
     },
-    client: { rotateSecret: (o) => [ID, undefined, o] },
+    client: {
+        getEffectivePermissions: (o) => [ID, o],
+        rotateSecret: (o) => [ID, undefined, o],
+    },
     event: { getFeed: (o) => [undefined, o] },
     deviceAuthorization: {
         create: (o) => [{ client_id: 'cli' }, o],
@@ -94,6 +97,7 @@ const METHODS : Record<string, MethodTable> = {
     },
     userInfo: { get: (o) => [undefined, o] },
     user: {
+        getEffectivePermissions: (o) => [ID, o],
         activate: (o) => ['token', o],
         register: (o) => [{}, o],
         passwordForgot: (o) => [{}, o],
