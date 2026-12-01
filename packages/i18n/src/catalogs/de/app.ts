@@ -255,8 +255,11 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.TRUST_ANCHOR_ENABLED_HINT]: 'Client-Zertifikate werden nur geprüft, solange es aktiviert ist.',
     [TranslatorTranslationAppKey.IDENTITY_PROVIDER_ENABLED_HINT]: 'Benutzer können sich nur über diesen Anbieter anmelden, solange er aktiviert ist.',
     [TranslatorTranslationAppKey.PERMISSION_CHECK]: 'Prüfen',
-    [TranslatorTranslationAppKey.PERMISSION_CHECK_HINT]: 'Wähle eine Berechtigung, um zu prüfen, ob diese Identität sie besitzt. Richtlinien, die Daten einer Anfrage brauchen, werden nicht ausgewertet.',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_HINT]: 'Wähle eine Berechtigung und prüfe, ob diese Identität sie besitzt. Richtlinien, die Daten einer Anfrage lesen, werden gegen die Richtliniendaten ausgewertet, sofern angegeben.',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_GRANTED]: 'Gewährt',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DENIED]: 'Verweigert',
     [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Letzte Aktivität',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA]: 'Richtliniendaten',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_HINT]: 'Ein JSON-Objekt, das die Richtlinien lesen, z. B. attributes. Die Identität ist immer die dieses Datensatzes.',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_INVALID]: 'Gib ein JSON-Objekt ein.',
 };

@@ -69,7 +69,7 @@ export default defineComponent({
     },
     props: {
         entity: {
-            type: Object as PropType<{ id: string }>,
+            type: Object as PropType<{ id: string, realmId?: string | null }>,
             required: true,
         },
         definition: {
@@ -280,6 +280,7 @@ export default defineComponent({
                 v-model:open="checking"
                 :subject="checkSubject"
                 :subject-id="entity.id"
+                :subject-realm-id="entity.realmId ?? null"
             />
         </template>
         <template #[nameCell]="{ row }">

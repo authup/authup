@@ -529,6 +529,9 @@ export enum TranslatorTranslationAppKey {
     PERMISSION_CHECK_GRANTED = 'permissionCheckGranted',
     PERMISSION_CHECK_DENIED = 'permissionCheckDenied',
     ACTIVITY_RECENT = 'activityRecent',
+    PERMISSION_CHECK_DATA = 'permissionCheckData',
+    PERMISSION_CHECK_DATA_HINT = 'permissionCheckDataHint',
+    PERMISSION_CHECK_DATA_INVALID = 'permissionCheckDataInvalid',
 }
 
 /**

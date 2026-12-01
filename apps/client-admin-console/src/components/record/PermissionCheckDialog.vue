@@ -5,6 +5,7 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
+import { BuiltInPolicyType } from '@authup/access';
 import {
     injectHTTPClient,
     useEntityNameSearch,
@@ -22,9 +23,11 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { VCButton } from '@vuecs/button';
-import { VCFormInput } from '@vuecs/forms';
+import { VCFormInput, VCFormTextarea } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
+import type { ICondition } from '@rapiq/core';
+import { and, inArray } from '@rapiq/core';
 import type { PropType } from 'vue';
 import {
     computed,
@@ -42,16 +45,45 @@ const PAGE_LIMIT = 20;
  */
 const DENIAL_CODES : unknown[] = [ErrorCode.PERMISSION_EVALUATION_FAILED, ErrorCode.PERMISSION_DENIED];
 
+type Verdict = {
+    granted: boolean,
+    message?: string,
+};
+
+/** The typed policy data: an empty field is no data, anything but a JSON object is refused. */
+function parsePolicyData(text: string) : Record<string, unknown> | undefined {
+    if (!text.trim()) {
+        return {};
+    }
+
+    try {
+        const value : unknown = JSON.parse(text);
+
+        if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+            return value as Record<string, unknown>;
+        }
+    } catch {
+        // not JSON
+    }
+
+    return undefined;
+}
+
 /**
  * Whether the user or client a record shows holds one permission, answered
  * by `POST /permissions/:id/check` for that identity. The permission is
- * named by id, so a realm- or client-owned row is evaluated as itself.
+ * named by id, so a realm- or client-owned row is evaluated as itself. Only
+ * the permissions the identity can be granted are listed: its realm's and
+ * the global ones, and for a client its own and the unowned ones. Typed
+ * policy data never names the identity (the record does) nor the binding
+ * (the server ignores one).
  */
 export default defineComponent({
     components: {
         APagination,
         VCButton,
         VCFormInput,
+        VCFormTextarea,
         VCIcon,
         VCModal,
         VCModalContent,
@@ -70,6 +102,10 @@ export default defineComponent({
             type: String,
             required: true,
         },
+        subjectRealmId: {
+            type: String as PropType<string | null>,
+            default: null,
+        },
     },
     emits: ['update:open'],
     setup(props, { emit }) {
@@ -83,15 +119,23 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_HINT },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_GRANTED },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_DENIED },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_DATA },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_INVALID },
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.CLOSE },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SEARCH },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.NO_RESULTS },
         ]);
 
         const term = ref('');
+        // The term the last load asked for, so resetting it on reopen loads once.
+        let queried : string | undefined;
         const options = ref<Permission[]>([]);
+        const selected = ref<Permission | undefined>();
+        const data = ref('');
+        const parsed = computed(() => parsePolicyData(data.value));
         // The verdict per checked permission id, shown in its row.
-        const results = ref<Record<string, boolean>>({});
+        const results = ref<Record<string, Verdict>>({});
         const busy = ref(false);
         const total = ref(0);
         const offset = ref(0);
@@ -128,23 +172,35 @@ export default defineComponent({
             }
         };
 
+        /** The permissions the subject can be granted, narrowed by the search term. */
+        const buildFilters = () : ICondition => {
+            const conditions : ICondition[] = [inArray('realmId', [props.subjectRealmId, null])];
+
+            if (props.subject === 'client') {
+                conditions.push(inArray('clientId', [props.subjectId, null]));
+            }
+
+            if (term.value) {
+                conditions.push(buildEntitySearchCondition(
+                    EntityType.PERMISSION,
+                    term.value,
+                    searchEntityNames(EntityType.PERMISSION, term.value),
+                ));
+            }
+
+            return and(...conditions);
+        };
+
         /** Load a page; the shown page moves only once its rows arrived. */
         const load = async (nextOffset = 0) => {
             generation += 1;
+            queried = term.value;
 
             const current = generation;
 
             try {
                 const response = await client.permission.getMany({
-                    ...(term.value ?
-                        {
-                            filters: buildEntitySearchCondition(
-                                EntityType.PERMISSION,
-                                term.value,
-                                searchEntityNames(EntityType.PERMISSION, term.value),
-                            ),
-                        } :
-                        {}),
+                    filters: buildFilters(),
                     sorts: ['name'],
                     pagination: { limit: PAGE_LIMIT, offset: nextOffset },
                 });
@@ -162,22 +218,39 @@ export default defineComponent({
             }
         };
 
-        const check = async (permission: Permission) => {
+        const canCheck = computed(() => !!selected.value && !!parsed.value && !busy.value);
+
+        const check = async () => {
+            const permission = selected.value;
+            const payload = parsed.value;
+
+            if (!permission || !payload || busy.value) {
+                return;
+            }
+
             const current = opening;
 
             busy.value = true;
 
+            const body : Record<string, unknown> = { ...payload };
+
+            delete body[BuiltInPolicyType.PERMISSION_BINDING];
+            body[BuiltInPolicyType.IDENTITY] = { type: props.subject, id: props.subjectId };
+
             try {
-                const response = await client.permission.check(permission.id, { identity: { type: props.subject, id: props.subjectId } });
+                const response = await client.permission.check(permission.id, body);
 
                 if (current !== opening) {
                     return;
                 }
 
                 if (response.status === 'success') {
-                    results.value = { ...results.value, [permission.id]: true };
+                    results.value = { ...results.value, [permission.id]: { granted: true } };
                 } else if (DENIAL_CODES.includes(response.data?.code)) {
-                    results.value = { ...results.value, [permission.id]: false };
+                    results.value = {
+                        ...results.value,
+                        [permission.id]: { granted: false, message: response.data?.message },
+                    };
                 } else {
                     // the check itself failed (an unknown permission, a refused
                     // subject): no verdict, say why
@@ -202,12 +275,14 @@ export default defineComponent({
             opening += 1;
             busy.value = false;
             term.value = '';
+            selected.value = undefined;
+            data.value = '';
             results.value = {};
             load();
         }, { immediate: true });
 
-        watch(term, () => {
-            if (props.open) {
+        watch(term, (value) => {
+            if (value !== queried && props.open) {
                 load();
             }
         });
@@ -221,7 +296,10 @@ export default defineComponent({
 
         return {
             busy,
+            canCheck,
             check,
+            data,
+            dataInvalid: computed(() => !parsed.value),
             close: () => emit('update:open', false),
             label,
             loadPage,
@@ -231,6 +309,10 @@ export default defineComponent({
             total,
             PAGE_LIMIT,
             results,
+            select: (permission: Permission) => {
+                selected.value = permission;
+            },
+            selected,
             term,
             translations,
         };
@@ -263,10 +345,10 @@ export default defineComponent({
                 >
                     <button
                         type="button"
-                        class="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left hover:bg-bg-muted"
+                        class="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left hover:bg-bg-muted aria-pressed:bg-bg-muted"
                         :data-check-option="option.id"
-                        :disabled="busy"
-                        @click="check(option)"
+                        :aria-pressed="selected?.id === option.id"
+                        @click="select(option)"
                     >
                         <span class="grow">
                             {{ label(option) }}
@@ -279,13 +361,17 @@ export default defineComponent({
                                     · {{ owners[option.clientId] }}
                                 </template>
                             </small>
+                            <small
+                                v-if="results[option.id]?.message"
+                                class="block text-error-600"
+                            >{{ results[option.id].message }}</small>
                         </span>
                         <VCIcon
                             v-if="option.id in results"
-                            :name="results[option.id] ? 'fa6-solid:check' : 'fa6-solid:xmark'"
-                            :class="results[option.id] ? 'text-success-600' : 'text-error-600'"
-                            :data-check-icon="results[option.id] ? 'granted' : 'denied'"
-                            :aria-label="results[option.id] ? translations.permissionCheckGranted : translations.permissionCheckDenied"
+                            :name="results[option.id].granted ? 'fa6-solid:check' : 'fa6-solid:xmark'"
+                            :class="results[option.id].granted ? 'text-success-600' : 'text-error-600'"
+                            :data-check-icon="results[option.id].granted ? 'granted' : 'denied'"
+                            :aria-label="results[option.id].granted ? translations.permissionCheckGranted : translations.permissionCheckDenied"
                             role="img"
                         />
                     </button>
@@ -304,13 +390,44 @@ export default defineComponent({
                 :meta="paginationMeta"
                 :load="loadPage"
             />
-            <div class="flex justify-end">
+            <details class="mb-3">
+                <summary class="cursor-pointer text-sm">
+                    {{ translations.permissionCheckData }}
+                </summary>
+                <VCFormTextarea
+                    v-model="data"
+                    class="mt-2 font-mono text-sm"
+                    data-check-data-input
+                    :rows="5"
+                    :aria-label="translations.permissionCheckData"
+                    :aria-invalid="dataInvalid"
+                />
+                <p
+                    v-if="dataInvalid"
+                    class="mt-1 text-sm text-error-600"
+                    data-check-data-error
+                >
+                    {{ translations.permissionCheckDataInvalid }}
+                </p>
+                <p class="mt-1 text-sm text-fg-muted">
+                    {{ translations.permissionCheckDataHint }}
+                </p>
+            </details>
+            <div class="flex justify-end gap-2">
                 <VCButton
                     size="sm"
                     color="neutral"
                     variant="outline"
                     :label="translations.close"
                     @click="close"
+                />
+                <VCButton
+                    size="sm"
+                    color="primary"
+                    data-check-run
+                    :disabled="!canCheck"
+                    :label="translations.permissionCheck"
+                    @click="check"
                 />
             </div>
         </VCModalContent>

@@ -255,8 +255,11 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.TRUST_ANCHOR_ENABLED_HINT]: 'Los certificados de cliente solo se verifican mientras esté activado.',
     [TranslatorTranslationAppKey.IDENTITY_PROVIDER_ENABLED_HINT]: 'Los usuarios solo pueden iniciar sesión con este proveedor mientras esté activado.',
     [TranslatorTranslationAppKey.PERMISSION_CHECK]: 'Comprobar',
-    [TranslatorTranslationAppKey.PERMISSION_CHECK_HINT]: 'Elige un permiso para comprobar si esta identidad lo tiene. Las políticas que necesitan datos de una solicitud no se evalúan.',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_HINT]: 'Elige un permiso y comprueba si esta identidad lo tiene. Las políticas que leen datos de una solicitud se evalúan con los datos de política, si se indican.',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_GRANTED]: 'Concedido',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DENIED]: 'Denegado',
     [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Actividad reciente',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA]: 'Datos de política',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_HINT]: 'Un objeto JSON que leen las políticas, por ejemplo attributes. La identidad es siempre la de este registro.',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_INVALID]: 'Introduce un objeto JSON.',
 };
