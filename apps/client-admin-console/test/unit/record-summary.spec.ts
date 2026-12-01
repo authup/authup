@@ -119,7 +119,7 @@ describe('overview summary panels on /users/:id', () => {
 
         const link = mounted.wrapper.find('[data-record-summary="roles"] a[data-summary-all]');
 
-        expect(link.attributes('href')).toEqual(`/users/${USER_ID}/access?view=roles`);
+        expect(link.attributes('href')).toEqual(`/users/${USER_ID}/access/roles`);
 
         mounted.wrapper.unmount();
     });

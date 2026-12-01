@@ -8,6 +8,7 @@
 import { PermissionName } from '@authup/core-kit';
 import type { RouteRecordRaw, Router } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
+import { defineComponent } from 'vue';
 import {
     LayoutKey,
     LayoutSection,
@@ -21,6 +22,8 @@ declare module 'vue-router' {
         [LayoutKey.REQUIRED_LOGGED_OUT]?: boolean,
         [LayoutKey.REQUIRED_PERMISSIONS]?: string[],
         layout?: 'default' | 'auth',
+        /** The key of the record view a route opens. */
+        recordView?: string,
     }
 }
 
@@ -45,26 +48,57 @@ function crud(entity: string) : `${PermissionName}`[] {
     ] as `${PermissionName}`[];
 }
 
+/** The bare tab route: `RecordTabPage` replaces it with the first visible view. */
+const TabIndex = defineComponent({ render: () => null });
+
 /**
  * The child routes of a record page: one per tab holding a view of the
- * section, rendering the tab's views, plus a redirect from every retired
- * per-relation route onto its tab and view, so bookmarks keep working.
+ * section, with one child route per view, plus a redirect from every retired
+ * per-relation route and every `?view=` link onto its tab and view, so
+ * bookmarks keep working.
  */
 function recordTabRoutes(section: LayoutSection) : RouteRecordRaw[] {
     const views = RecordViewSections[section] ?? [];
     const tabs = RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
 
     return [
-        ...tabs.map((tab) : RouteRecordRaw => ({
-            path: tab,
-            component: () => import('./components/record/RecordTabView.vue'),
-            props: { section, tab },
-        })),
+        ...tabs.map((tab) : RouteRecordRaw => {
+            const tabViews = views.filter((view) => view.tab === tab);
+
+            return {
+                path: tab,
+                component: () => import('./components/record/RecordTabPage.vue'),
+                props: { section, tab },
+                children: [
+                    {
+                        path: '',
+                        component: TabIndex,
+                        beforeEnter: (to) => {
+                            const { view, ...query } = to.query;
+
+                            const isTabView = typeof view === 'string' && tabViews.some((entry) => entry.key === view);
+
+                            if (isTabView) {
+                                return { path: `${to.path.replace(/\/$/, '')}/${view}`, query };
+                            }
+
+                            return true;
+                        },
+                    },
+                    ...tabViews.map((view) : RouteRecordRaw => ({
+                        path: view.key,
+                        component: () => import('./components/record/RecordViewPage.vue'),
+                        props: { section, view: view.key },
+                        meta: { recordView: view.key },
+                    })),
+                ],
+            };
+        }),
         ...views.map((view) : RouteRecordRaw => ({
             path: view.key,
             redirect: (to) => ({
-                path: `/${section}/${to.params.id}/${view.tab}`,
-                query: { ...to.query, view: view.key },
+                path: `/${section}/${to.params.id}/${view.tab}/${view.key}`,
+                query: to.query,
             }),
         })),
     ];

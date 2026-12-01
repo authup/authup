@@ -53,7 +53,7 @@ export default defineComponent({
             }
         });
 
-        const url = computed(() => `${props.base}/${props.view.tab}?view=${encodeURIComponent(props.view.key)}`);
+        const url = computed(() => `${props.base}/${props.view.tab}/${encodeURIComponent(props.view.key)}`);
 
         return {
             title,

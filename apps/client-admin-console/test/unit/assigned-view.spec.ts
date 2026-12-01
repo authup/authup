@@ -336,7 +336,7 @@ describe('access views with their own semantics', () => {
     });
 
     it('should offer the root policies only when assigning to a permission', async () => {
-        const mounted = await mountTracked(`/permissions/${RECORD_ID}/access?view=policies`, {
+        const mounted = await mountTracked(`/permissions/${RECORD_ID}/access/policies`, {
             [`GET /permissions/${RECORD_ID}`]: () => ({ data: { id: RECORD_ID, name: 'data_read' }, meta: {} }),
             // A root policy for the root predicate, a child for anything else.
             'GET /policies': (request: FakeRequest) => {
@@ -402,7 +402,7 @@ describe('access views with their own semantics', () => {
 
 const PERMISSION_ID = '1f2e3d4c-5b6a-4987-8a7b-6c5d4e3f2a1b';
 const PERMISSION_JUNCTION_ID = '8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d';
-const PERMISSIONS_URL = `/users/${USER_ID}/access?view=permissions`;
+const PERMISSIONS_URL = `/users/${USER_ID}/access/permissions`;
 
 type PermissionHandlers = {
     targets?: (request: FakeRequest) => unknown,
@@ -678,7 +678,7 @@ describe('permission assignments', () => {
     });
 
     it('should search the display name and the localized label of a built-in target', async () => {
-        const mounted = await mountPermissions(`${PERMISSIONS_URL}&permissionQ=${encodeURIComponent('Read users')}`);
+        const mounted = await mountPermissions(`${PERMISSIONS_URL}?permissionQ=${encodeURIComponent('Read users')}`);
         const filter = readsOf(mounted, '/user-permissions').at(-1)!.get('filter')!;
 
         expect(filter).toContain("contains(permission.name,'Read users')");

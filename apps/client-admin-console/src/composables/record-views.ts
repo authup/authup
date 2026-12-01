@@ -6,13 +6,13 @@
  */
 
 import { usePermissionCheckState, useTranslations } from '@authup/client-web-kit';
-import { injectDataViewStore } from '@authup/client-web-components';
 import { TranslatorTranslationCommonKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import type { MaybeRefOrGetter, Ref } from 'vue';
-import { computed, toValue } from 'vue';
+import type { ComputedRef, Ref } from 'vue';
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
 import { RECORD_VIEW_TABS, RecordViewSections } from '../config/layout/record-views.ts';
 import type { LayoutSection } from '../config/layout/sections.ts';
-import type { RecordView, RecordViewTab } from '../config/layout/types.ts';
+import type { RecordView } from '../config/layout/types.ts';
 
 export type VisibleViews = {
     views: Ref<RecordView[]>,
@@ -63,35 +63,18 @@ export function useRecordTabs(section: LayoutSection, entityId: Ref<string | und
 }
 
 /**
- * The `?view=` switch of one tab: its visible views, the selected one and the
- * writer. Nothing is selected until every check has settled, so a view the
- * actor turns out to see is never replaced by a fallback that already loaded.
+ * The record view the current route opens, read from the deepest matched
+ * route's `meta.recordView`.
  */
-export function useRecordView(section: LayoutSection, tab: MaybeRefOrGetter<RecordViewTab>) {
-    // The views' store is the one writer of the route query: a second
-    // writer spreading `route.query` would drop their keys (#3939).
-    const store = injectDataViewStore();
-    const { views: visible, settled } = useVisibleViews(section);
-    const views = computed(() => visible.value.filter((view) => view.tab === toValue(tab)));
+export function useRecordViewRoute(section: LayoutSection) : ComputedRef<RecordView | undefined> {
+    const route = useRoute();
+    const views = RecordViewSections[section] ?? [];
 
-    const current = computed(() => {
-        if (!settled.value) {
-            return undefined;
-        }
+    return computed(() => {
+        const key = [...route.matched].reverse()
+            .map((record) => record.meta.recordView)
+            .find((value) => typeof value === 'string');
 
-        const key = store.values.value.view;
-
-        return views.value.find((view) => view.key === key) ?? views.value[0];
+        return key ? views.find((view) => view.key === key) : undefined;
     });
-
-    const select = (key: string) => {
-        store.set({ view: key });
-    };
-
-    return {
-        views,
-        current,
-        settled,
-        select,
-    };
 }

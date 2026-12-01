@@ -111,7 +111,7 @@ describe('activity tab on /users/:id', () => {
     it('should list the events the user performed in actions mode', async () => {
         allow('all');
 
-        const mounted = await mountActivity(`${ACTIVITY_URL}?view=actions`);
+        const mounted = await mountActivity(`${ACTIVITY_URL}/actions`);
 
         await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
         await flushPromises();
@@ -161,7 +161,7 @@ describe('activity tab on /users/:id', () => {
     it('should apply the resource type filter in actions mode', async () => {
         allow('all');
 
-        const mounted = await mountActivity(`${ACTIVITY_URL}?view=actions&ref=session`);
+        const mounted = await mountActivity(`${ACTIVITY_URL}/actions?ref=session`);
 
         await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
         await flushPromises();
@@ -205,7 +205,7 @@ describe('activity tab on /users/:id', () => {
         const panel = mounted.wrapper.find('[data-record-summary="changes"]');
 
         expect(panel.text()).toContain('Recent activity');
-        expect(panel.find('a[data-summary-all]').attributes('href')).toEqual(`/users/${USER_ID}/activity?view=changes`);
+        expect(panel.find('a[data-summary-all]').attributes('href')).toEqual(`/users/${USER_ID}/activity/changes`);
 
         mounted.wrapper.unmount();
     });
