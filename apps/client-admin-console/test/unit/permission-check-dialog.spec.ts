@@ -84,8 +84,8 @@ function option(id: string) {
     return document.querySelector<HTMLElement>(`[data-check-option="${CSS.escape(id)}"]`);
 }
 
-function result() {
-    return document.querySelector<HTMLElement>('[data-check-result]');
+function rowIcon(id: string) {
+    return option(id)?.querySelector<HTMLElement>('[data-check-icon]') ?? null;
 }
 
 function checkBodies(requests: FakeRequest[], id: string) {
@@ -113,8 +113,9 @@ describe('permission check dialog', () => {
         option(GRANTED_ID)!.click();
         await flushPromises();
 
-        await vi.waitFor(() => expect(result()?.textContent).toContain('Granted'), { timeout: 10_000 });
-        expect(result()!.querySelector('[data-check-icon="granted"]')).not.toBeNull();
+        await vi.waitFor(() => expect(rowIcon(GRANTED_ID)?.getAttribute('data-check-icon')).toEqual('granted'), { timeout: 10_000 });
+        expect(rowIcon(GRANTED_ID)!.getAttribute('aria-label')).toEqual('Granted');
+        expect(rowIcon(DENIED_ID)).toBeNull();
         expect(checkBodies(httpClient.requests, GRANTED_ID)).toEqual([{ identity: { type: 'user', id: USER_ID } }]);
 
         wrapper.unmount();
@@ -131,8 +132,27 @@ describe('permission check dialog', () => {
         option(DENIED_ID)!.click();
         await flushPromises();
 
-        await vi.waitFor(() => expect(result()?.textContent).toContain('Denied'), { timeout: 10_000 });
-        expect(result()!.querySelector('[data-check-icon="denied"]')).not.toBeNull();
+        await vi.waitFor(() => expect(rowIcon(DENIED_ID)?.getAttribute('data-check-icon')).toEqual('denied'), { timeout: 10_000 });
+        expect(rowIcon(DENIED_ID)!.getAttribute('aria-label')).toEqual('Denied');
+
+        wrapper.unmount();
+    });
+
+    it('should keep the result of every checked row', async () => {
+        allow('all');
+
+        const { wrapper } = await mountPermissions();
+
+        await openCheck(wrapper);
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
+
+        option(GRANTED_ID)!.click();
+        await flushPromises();
+        option(DENIED_ID)!.click();
+        await flushPromises();
+
+        await vi.waitFor(() => expect(rowIcon(DENIED_ID)).not.toBeNull(), { timeout: 10_000 });
+        expect(rowIcon(GRANTED_ID)?.getAttribute('data-check-icon')).toEqual('granted');
 
         wrapper.unmount();
     });

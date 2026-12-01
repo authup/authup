@@ -34,10 +34,6 @@ import { useErrorToast } from '../../composables/error.ts';
 
 const PAGE_LIMIT = 20;
 
-type CheckResult = {
-    granted: boolean,
-};
-
 /**
  * Whether the user or client a record shows holds one permission, answered
  * by `POST /permissions/:id/check` for that identity. The permission is
@@ -85,7 +81,8 @@ export default defineComponent({
 
         const term = ref('');
         const options = ref<Permission[]>([]);
-        const result = ref<CheckResult>();
+        // The verdict per checked permission id, shown in its row.
+        const results = ref<Record<string, boolean>>({});
         const busy = ref(false);
 
         let generation = 0;
@@ -128,7 +125,7 @@ export default defineComponent({
             try {
                 const response = await client.permission.check(permission.id, { identity: { type: props.subject, id: props.subjectId } });
 
-                result.value = { granted: response.status === 'success' };
+                results.value = { ...results.value, [permission.id]: response.status === 'success' };
             } catch (e) {
                 await errorToast.show(e);
             } finally {
@@ -142,7 +139,7 @@ export default defineComponent({
             }
 
             term.value = '';
-            result.value = undefined;
+            results.value = {};
             load();
         }, { immediate: true });
 
@@ -158,7 +155,7 @@ export default defineComponent({
             close: () => emit('update:open', false),
             label,
             options,
-            result,
+            results,
             term,
             translations,
         };
@@ -191,16 +188,26 @@ export default defineComponent({
                 >
                     <button
                         type="button"
-                        class="w-full cursor-pointer rounded px-2 py-1 text-left hover:bg-bg-muted"
+                        class="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left hover:bg-bg-muted"
                         :data-check-option="option.id"
                         :disabled="busy"
                         @click="check(option)"
                     >
-                        {{ label(option) }}
-                        <small
-                            v-if="label(option) !== option.name"
-                            class="block text-fg-muted"
-                        >{{ option.name }}</small>
+                        <span class="grow">
+                            {{ label(option) }}
+                            <small
+                                v-if="label(option) !== option.name"
+                                class="block text-fg-muted"
+                            >{{ option.name }}</small>
+                        </span>
+                        <VCIcon
+                            v-if="option.id in results"
+                            :name="results[option.id] ? 'fa6-solid:check' : 'fa6-solid:xmark'"
+                            :class="results[option.id] ? 'text-success-600' : 'text-error-600'"
+                            :data-check-icon="results[option.id] ? 'granted' : 'denied'"
+                            :aria-label="results[option.id] ? translations.permissionCheckGranted : translations.permissionCheckDenied"
+                            role="img"
+                        />
                     </button>
                 </li>
                 <li
@@ -210,20 +217,6 @@ export default defineComponent({
                     {{ translations.noResults }}
                 </li>
             </ul>
-            <div
-                v-if="result"
-                class="mb-3 rounded border px-3 py-2"
-                :class="result.granted ? 'border-success-600 text-success-600' : 'border-error-600 text-error-600'"
-                data-check-result
-                role="status"
-            >
-                <VCIcon
-                    :name="result.granted ? 'fa6-solid:check' : 'fa6-solid:xmark'"
-                    :data-check-icon="result.granted ? 'granted' : 'denied'"
-                    class="me-1"
-                />
-                {{ result.granted ? translations.permissionCheckGranted : translations.permissionCheckDenied }}
-            </div>
             <div class="flex justify-end">
                 <VCButton
                     size="sm"
