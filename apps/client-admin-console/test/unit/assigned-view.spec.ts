@@ -224,11 +224,29 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         await flushPromises();
         await flushPromises();
 
-        const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-assign-option]'));
+        const boxes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-assign-option]'));
 
         expect(boxes).toHaveLength(2);
-        expect(boxes.find((box) => box.value === ROLE_ASSIGNED)!.disabled).toBe(true);
-        expect(boxes.find((box) => box.value === ROLE_OTHER)!.disabled).toBe(false);
+        expect(boxes.find((box) => box.dataset.assignOption === ROLE_ASSIGNED)!.disabled).toBe(true);
+        expect(boxes.find((box) => box.dataset.assignOption === ROLE_OTHER)!.disabled).toBe(false);
+        expect(boxes.every((box) => box.getAttribute('role') === 'switch')).toBe(true);
+        expect(boxes.find((box) => box.dataset.assignOption === ROLE_OTHER)!.closest('label')!.className).toContain('cursor-pointer');
+    });
+
+    it('should select a target by clicking its text', async () => {
+        const mounted = await mountAccess();
+
+        await mounted.wrapper.find('[data-assign-open]').trigger('click');
+        await flushPromises();
+        await flushPromises();
+
+        const box = document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(ROLE_OTHER)}"]`)!;
+
+        box.closest('label')!.querySelector('span')!.click();
+        await flushPromises();
+
+        expect(box.getAttribute('aria-checked')).toEqual('true');
+        expect(document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.disabled).toBe(false);
     });
 
     it('should create the junction on confirm and reload the list', async () => {
@@ -238,7 +256,7 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         await flushPromises();
         await flushPromises();
 
-        const box = document.querySelector<HTMLInputElement>(`[data-assign-option][value="${CSS.escape(ROLE_OTHER)}"]`)!;
+        const box = document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(ROLE_OTHER)}"]`)!;
 
         box.click();
         await flushPromises();
@@ -267,7 +285,7 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         await flushPromises();
         await flushPromises();
 
-        document.querySelector<HTMLInputElement>(`[data-assign-option][value="${CSS.escape(ROLE_OTHER)}"]`)!.click();
+        document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(ROLE_OTHER)}"]`)!.click();
         await flushPromises();
         document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
         await flushPromises();
@@ -387,8 +405,8 @@ describe('access views with their own semantics', () => {
 
         await vi.waitFor(() => expect(document.querySelectorAll('[data-assign-option]')).toHaveLength(1));
 
-        const values = Array.from(document.querySelectorAll<HTMLInputElement>('[data-assign-option]'))
-            .map((box) => box.value);
+        const values = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-assign-option]'))
+            .map((box) => box.dataset.assignOption);
 
         expect(values).toEqual([POLICY_ID]);
     });
@@ -523,7 +541,7 @@ function optionRow(text: string) {
 }
 
 function option(id: string) {
-    return document.querySelector<HTMLInputElement>(`[data-assign-option][value="${CSS.escape(id)}"]`)!;
+    return document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(id)}"]`)!;
 }
 
 describe('permission assignments', () => {

@@ -20,7 +20,7 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { VCButton } from '@vuecs/button';
-import { VCFormInput } from '@vuecs/forms';
+import { VCFormInput, VCFormSwitch } from '@vuecs/forms';
 import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
 import type { PropType } from 'vue';
 import {
@@ -47,6 +47,7 @@ export default defineComponent({
         APermissionPolicyBindingButton,
         VCButton,
         VCFormInput,
+        VCFormSwitch,
         VCModal,
         VCModalContent,
         VCModalTitle,
@@ -355,15 +356,17 @@ export default defineComponent({
                         v-else
                         class="flex items-center gap-2"
                     >
-                        <label class="flex grow items-center gap-2 py-1">
-                            <input
-                                type="checkbox"
-                                data-assign-option
-                                :value="option.id"
+                        <label
+                            class="flex grow items-center gap-2 py-1"
+                            :class="assigned.includes(option.id) ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
+                        >
+                            <VCFormSwitch
+                                :data-assign-option="option.id"
+                                :label="false"
                                 :disabled="assigned.includes(option.id)"
-                                :checked="assigned.includes(option.id) || selected.includes(option.id)"
-                                @change="toggle(option.id, ($event.target as HTMLInputElement).checked)"
-                            >
+                                :model-value="assigned.includes(option.id) || selected.includes(option.id)"
+                                @update:model-value="toggle(option.id, !!$event)"
+                            />
                             <span>
                                 {{ optionLabel(option) }}
                                 <small
