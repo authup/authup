@@ -57,7 +57,13 @@ export function useRecordTabs(section: LayoutSection, entityId: Ref<string | und
             { name: translations.overview, url: base },
             ...RECORD_VIEW_TABS
                 .filter((tab) => visible.value.some((view) => view.tab === tab))
-                .map((tab) => ({ name: translations[tab], url: `${base}/${tab}` })),
+                .map((tab) => ({
+                    name: translations[tab],
+                    url: `${base}/${tab}`,
+                    // a view route sits below its tab, so the tab must outrank
+                    // the Overview, whose url is a prefix of every route
+                    activeMatch: `${base}/${tab}`,
+                })),
         ];
     });
 }

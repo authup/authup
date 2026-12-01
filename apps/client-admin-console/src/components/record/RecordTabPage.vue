@@ -62,7 +62,10 @@ export default defineComponent({
             :tab="tab"
             :entity-id="entity.id"
         />
+        <!-- Keyed by path: sibling view routes share one component, which
+             would otherwise be reused with the first view it set up. -->
         <RouterView
+            :key="$route.path"
             :entity="entity"
             v-bind="$attrs"
         />

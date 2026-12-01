@@ -273,6 +273,35 @@ describe('record shell on /users/:id', () => {
         wrapper.unmount();
     });
 
+    it('should render the view a switch link opens', async () => {
+        allow('all');
+
+        const { wrapper } = await mountUser(`/users/${USER_ID}/access/roles`);
+
+        await vi.waitFor(() => expect(wrapper.find('[data-view="roles"]').exists()).toBe(true), { timeout: 10_000 });
+
+        const link = wrapper.findAll('[data-record-views] a').find((el) => el.text() === 'Permissions');
+
+        await link!.trigger('click');
+
+        await vi.waitFor(() => expect(wrapper.find('[data-view="permissions"]').exists()).toBe(true), { timeout: 10_000 });
+        expect(wrapper.find('[data-view="roles"]').exists()).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it('should mark the tab of the open view active', async () => {
+        allow('all');
+
+        const { wrapper } = await mountUser(`/users/${USER_ID}/security/authenticators`);
+
+        await vi.waitFor(() => expect(pressed(wrapper)).toEqual(['Authenticators']), { timeout: 10_000 });
+        expect(wrapper.findAll('[data-record-tabs] [data-active]').map((el) => el.text().trim())).toContain('Security');
+        expect(wrapper.findAll('[data-record-tabs] [data-active]').map((el) => el.text().trim())).not.toContain('Overview');
+
+        wrapper.unmount();
+    });
+
     it('should switch the views when navigating between the tabs', async () => {
         allow('all');
 
