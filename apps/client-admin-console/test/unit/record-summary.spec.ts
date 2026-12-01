@@ -105,9 +105,8 @@ describe('overview summary panels on /users/:id', () => {
 
         const panel = mounted.wrapper.find('[data-record-summary="roles"]');
 
-        expect(panel.text()).toContain('(7)');
-        expect(panel.findAll('li')).toHaveLength(5);
-        expect(panel.text()).toContain('role-a');
+        expect(panel.find('[data-summary-total]').text()).toEqual('7');
+        expect(panel.find('[data-summary-items]').text()).toContain('role-a');
 
         mounted.wrapper.unmount();
     });
@@ -174,8 +173,8 @@ describe('overview summary panels on /users/:id', () => {
         const panel = mounted.wrapper.find('[data-record-summary="roles"]');
 
         expect(panel.exists()).toBe(true);
-        expect(panel.findAll('li')).toHaveLength(0);
-        expect(panel.text()).not.toContain('(0)');
+        expect(panel.find('[data-summary-items]').exists()).toBe(false);
+        expect(panel.find('[data-summary-total]').text()).not.toEqual('0');
         expect(show).not.toHaveBeenCalled();
 
         mounted.wrapper.unmount();

@@ -66,30 +66,27 @@ export default defineComponent({
 });
 </script>
 <template>
-    <section :data-record-summary="view.key">
-        <header
-            class="flex items-center justify-between gap-2 border-b border-border bg-bg-muted/40 px-3 py-2
-                text-xs uppercase tracking-wide text-fg-muted"
+    <section
+        :data-record-summary="view.key"
+        class="min-w-0"
+    >
+        <VCLink
+            :to="url"
+            data-summary-all
+            :aria-label="`${title}: ${viewAll}`"
+            class="flex h-full flex-col gap-1 rounded-lg border border-border bg-bg-elevated px-4 py-3 text-fg
+                no-underline transition-colors hover:border-primary-500"
         >
-            <span>{{ title }}</span>
-            <VCLink
-                :to="url"
-                data-summary-all
-                class="normal-case"
-            >
-                {{ viewAll }}<template v-if="loaded">
-                    ({{ summary.total }})
-                </template>
-            </VCLink>
-        </header>
-        <ul class="divide-y divide-border">
-            <li
-                v-for="item in summary.items"
-                :key="item.id"
-                class="truncate px-3 py-2 text-sm"
-            >
-                {{ item.label }}
-            </li>
-        </ul>
+            <span class="text-xs uppercase tracking-wide text-fg-muted">{{ title }}</span>
+            <span
+                class="text-2xl font-bold"
+                data-summary-total
+            >{{ loaded ? summary.total : '–' }}</span>
+            <span
+                v-if="summary.items.length > 0"
+                class="truncate text-xs text-fg-muted"
+                data-summary-items
+            >{{ summary.items.map((item) => item.label).join(', ') }}</span>
+        </VCLink>
     </section>
 </template>

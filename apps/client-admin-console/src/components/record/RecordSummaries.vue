@@ -28,7 +28,7 @@ export default defineComponent({
 </script>
 <template>
     <div
-        class="flex flex-col gap-4"
+        class="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-4"
         data-record-summaries
     >
         <RecordSummary
