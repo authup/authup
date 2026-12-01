@@ -166,15 +166,37 @@ describe('AEventDataView', () => {
         await vi.waitFor(() => expect(eventURLs().at(-1)!).toContain(`eq(actorId,'${USER_ID}')`));
     });
 
-    it('should clear the performer when the actor type changes', async () => {
-        const { store } = mountView();
+    it('should clear the performer when the user picks another actor type', async () => {
+        const { wrapper, store } = mountView();
 
         store.set({ actor: 'user', performer: USER_ID });
         await flushPromises();
 
-        store.set({ actor: 'client' });
+        await wrapper.get('[role="radio"][value="client"]').trigger('click');
         await flushPromises();
 
+        expect(store.values.value.actor).toEqual('client');
         expect(store.values.value.performer).toBeUndefined();
+    });
+
+    it('should keep a performer that arrives with the actor type', async () => {
+        const { store } = mountView();
+
+        store.set({ actor: 'user' });
+        await flushPromises();
+
+        store.set({ actor: 'client', performer: USER_ID });
+        await flushPromises();
+
+        expect(store.values.value.performer).toEqual(USER_ID);
+    });
+
+    it('should keep the performer field while a performer is set', async () => {
+        const { wrapper, store } = mountView();
+
+        store.set({ actor: 'user', performer: USER_ID });
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Performed by');
     });
 });

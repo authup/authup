@@ -40,7 +40,7 @@ import type { TableColumn } from '@vuecs/table';
 import { withSortableColumns } from '@vuecs/table';
 import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
-import { computed, defineComponent, watch } from 'vue';
+import { computed, defineComponent } from 'vue';
 import { useEntityDataView } from '../../../composables/data-view/index.ts';
 import {
     buildFilterDateConditions,
@@ -147,11 +147,6 @@ export default defineComponent({
             return shows.performer && (actor === 'user' || actor === 'client') ? actor : undefined;
         });
 
-        watch(() => view.filter.values.value.actor, (actor, previous) => {
-            if (previous && actor !== previous) {
-                view.filter.set({ performer: undefined });
-            }
-        });
 
         const query = computed(() => {
             const values = view.filter.values.value;
@@ -460,11 +455,11 @@ export default defineComponent({
                     :model-value="values.actor"
                     :options="actorOptions"
                     :label="translations.actor"
-                    @update:model-value="set({ actor: $event })"
+                    @update:model-value="set({ actor: $event, performer: undefined })"
                 />
             </VCFilterField>
             <VCFilterField
-                v-if="performerType && performerOptions.length > 0"
+                v-if="performerType && (performerOptions.length > 0 || values.performer)"
                 :label="translations.performedBy"
             >
                 <VCFilterSelect
