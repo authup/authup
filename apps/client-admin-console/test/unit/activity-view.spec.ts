@@ -121,6 +121,33 @@ describe('activity tab on /users/:id', () => {
         mounted.wrapper.unmount();
     });
 
+    it('should narrow the changes by who performed them', async () => {
+        allow('all');
+
+        const mounted = await mountActivity(`${ACTIVITY_URL}/changes?actor=user&performer=${USER_ID}`);
+
+        await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
+        await flushPromises();
+
+        expect(eventReads(mounted).pop() as string).toContain(`eq(actorId,'${USER_ID}')`);
+
+        mounted.wrapper.unmount();
+    });
+
+    it('should ignore the performer in actions mode', async () => {
+        allow('all');
+
+        const other = '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a';
+        const mounted = await mountActivity(`${ACTIVITY_URL}/actions?actor=user&performer=${other}`);
+
+        await vi.waitFor(() => expect(mounted.wrapper.find('table').exists()).toBe(true), { timeout: 10_000 });
+        await flushPromises();
+
+        expect(eventReads(mounted).pop() as string).not.toContain(other);
+
+        mounted.wrapper.unmount();
+    });
+
     it('should list the events the user performed in actions mode', async () => {
         allow('all');
 

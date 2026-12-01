@@ -575,6 +575,7 @@ export enum TranslatorTranslationFieldKey {
     REDIRECT_URL = 'redirectUrl',
     ACCESS_POLICY = 'accessPolicy',
     ACTOR = 'actor',
+    PERFORMED_BY = 'performedBy',
     REF = 'ref',
     PARENT = 'parent',
     PATH = 'path',

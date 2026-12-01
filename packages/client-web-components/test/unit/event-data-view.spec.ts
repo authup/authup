@@ -5,19 +5,28 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { PermissionEvaluator } from '@authup/access';
 import { injectStore, install } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import vuecs from '@vuecs/core';
 import installOverlays from '@vuecs/overlays';
 import installTable from '@vuecs/table';
 import { flushPromises, mount } from '@vue/test-utils';
+import { createMemoryFilterStore } from '@vuecs/filters';
 import { createPinia } from 'pinia';
-import { describe, expect, it } from 'vitest';
-import { AEventDataView } from '../../src/index.ts';
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
+import { AEventDataView, provideDataViewStore } from '../../src/index.ts';
 
 const noop = () => undefined;
 
 const REALM_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
+const USER_ID = '1c6d9f4e-2e3b-4d7c-8f80-9b0c1d2e3f40';
 
 function mountView(props: Record<string, unknown> = {}) {
     const urls : string[] = [];
@@ -34,7 +43,33 @@ function mountView(props: Record<string, unknown> = {}) {
             },
         };
     };
-    const httpClient = createFakeClient({ handlers: { 'GET /events': collection, '*': collection } });
+    const users = (request: { url: string }) => {
+        urls.push(decodeURIComponent(request.url));
+
+        return {
+            data: [
+                {
+                    id: USER_ID, 
+                    name: 'alice', 
+                    displayName: 'Alice', 
+                },
+                { id: '2d7e0a5f-3f4c-4e8d-9a91-0c1d2e3f4051', name: 'bob' },
+            ],
+            meta: {
+                total: 2,
+                limit: 50,
+                offset: 0,
+            },
+        };
+    };
+    const httpClient = createFakeClient({
+        handlers: {
+            'GET /events': collection, 
+            'GET /users': users, 
+            '*': collection, 
+        }, 
+    });
+    const store = createMemoryFilterStore();
 
     const wrapper = mount(AEventDataView, {
         props,
@@ -58,6 +93,7 @@ function mountView(props: Record<string, unknown> = {}) {
                 {
                     install: (app: Parameters<typeof injectStore>[1]) => {
                         injectStore(pinia, app).setRealmManagement({ id: REALM_ID, name: 'other' });
+                        provideDataViewStore(store, app);
                     },
                 },
             ],
@@ -66,11 +102,17 @@ function mountView(props: Record<string, unknown> = {}) {
 
     return {
         wrapper,
+        store,
+        userURLs: () => urls.filter((url) => url.startsWith('users')),
         eventURLs: () => urls.filter((url) => url.startsWith('events')),
     };
 }
 
 describe('AEventDataView', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
     it('should filter events by the managed realm and global', async () => {
         const { eventURLs } = mountView();
 
@@ -87,5 +129,52 @@ describe('AEventDataView', () => {
         await flushPromises();
 
         expect(eventURLs().at(-1)!).not.toContain('realmId');
+    });
+
+    it('should hide the performer filter without an actor type', async () => {
+        const { wrapper, userURLs } = mountView();
+
+        await flushPromises();
+
+        expect(wrapper.text()).not.toContain('Performed by');
+        expect(userURLs()).toHaveLength(0);
+    });
+
+    it('should offer users as performers for actor type user', async () => {
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
+
+        const {
+            wrapper, 
+            store, 
+            userURLs, 
+        } = mountView();
+
+        store.set({ actor: 'user' });
+        await flushPromises();
+
+        await vi.waitFor(() => expect(wrapper.text()).toContain('Performed by'));
+        expect(userURLs()).toHaveLength(1);
+        expect(userURLs()[0]).toContain(`realmId,'${REALM_ID}'`);
+    });
+
+    it('should filter by actorId', async () => {
+        const { store, eventURLs } = mountView();
+
+        store.set({ actor: 'user', performer: USER_ID });
+        await flushPromises();
+
+        await vi.waitFor(() => expect(eventURLs().at(-1)!).toContain(`eq(actorId,'${USER_ID}')`));
+    });
+
+    it('should clear the performer when the actor type changes', async () => {
+        const { store } = mountView();
+
+        store.set({ actor: 'user', performer: USER_ID });
+        await flushPromises();
+
+        store.set({ actor: 'client' });
+        await flushPromises();
+
+        expect(store.values.value.performer).toBeUndefined();
     });
 });

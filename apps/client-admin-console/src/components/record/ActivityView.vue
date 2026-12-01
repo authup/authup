@@ -11,7 +11,7 @@ import type { ActivityDirection } from '../../config/layout/types.ts';
 
 // The ref filter narrows the actions only: in changes mode a stray ?ref is no filter.
 const FIELDS : Record<ActivityDirection, EventDataViewField[]> = {
-    changes: ['date', 'event'],
+    changes: ['date', 'event', 'actor', 'performer'],
     actions: ['date', 'event', 'ref'],
 };
 
