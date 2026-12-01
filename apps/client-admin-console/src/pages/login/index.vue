@@ -2,7 +2,6 @@
 /* global window */
 import type { Realm } from '@authup/core-kit';
 import {
-    ARealmPicker,
     buildAuthorizeURL,
     buildConsoleLoginURL,
     createPKCE,
@@ -11,6 +10,7 @@ import {
     saveLoginRedirect,
     useTranslations,
 } from '@authup/client-web-kit';
+import { ARealmPicker } from '@authup/client-web-components';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationClientKey,
@@ -203,7 +203,7 @@ export default defineComponent({
 }
 
 /* Gradients / blur / positioning come from the shared `.a-auth-shell-aurora`
-   rule (`@authup/client-web-kit-theme`), the single source for the brand
+   rule (`@authup/client-web-components-theme`), the single source for the brand
    backdrop so a palette change can't drift this page from the SSR auth pages.
    Login keeps only its slightly stronger opacity + the drift flourish. */
 .login-aurora {

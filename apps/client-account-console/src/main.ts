@@ -11,7 +11,6 @@ import {
     LOCALE_COOKIE,
     LOCALE_UNSET,
     StoreAuthStatus,
-    buildVuecsInstallOptions,
     clearAuthorizationRequest,
     createCookieRef,
     injectStore,
@@ -19,6 +18,7 @@ import {
     loadAuthorizationRequest,
     runInAppScope,
 } from '@authup/client-web-kit';
+import { buildVuecsInstallOptions } from '@authup/client-web-components';
 import { DEFAULT_LOCALE, LOCALE_CODES } from '@authup/i18n';
 import { omitRecord } from '@authup/kit';
 import { OAuth2ErrorCode } from '@authup/specs';
@@ -33,7 +33,7 @@ import { fr } from 'date-fns/locale/fr';
 import vuecs from '@vuecs/core';
 import { installLocale } from '@vuecs/locale';
 import { syncLocale } from '@ilingo/vuecs';
-import clientWebKitTheme from '@authup/client-web-kit-theme';
+import clientWebComponentsTheme from '@authup/client-web-components-theme';
 import clientWebTheme from '@authup/client-web-theme';
 import installForms from '@vuecs/forms';
 import installIcon from '@vuecs/icon';
@@ -265,7 +265,7 @@ syncLocale(app);
 
 // `buildVuecsInstallOptions()` calls `useTranslation`, which needs the app's
 // injection context and an effect scope the app stops on unmount.
-const vuecsOptions = runInAppScope(app, () => buildVuecsInstallOptions({ themes: [clientWebKitTheme(), clientWebTheme()] }));
+const vuecsOptions = runInAppScope(app, () => buildVuecsInstallOptions({ themes: [clientWebComponentsTheme(), clientWebTheme()] }));
 
 // Install vuecs BEFORE the per-package plugins so the theme manager carries
 // authup's themes before they run.

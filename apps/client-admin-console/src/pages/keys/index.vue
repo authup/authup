@@ -7,12 +7,12 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
-    AContentAction,
     usePermissionCheck,
     useTranslations,
     useTranslationsForNamespace,
     useTranslator,
 } from '@authup/client-web-kit';
+import { AContentAction } from '@authup/client-web-components';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import { LayoutSection, buildSectionURLs } from '../../config/layout/index.ts';

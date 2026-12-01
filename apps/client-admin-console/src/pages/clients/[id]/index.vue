@@ -1,7 +1,7 @@
 <script lang="ts">
 
 import type { Client } from '@authup/core-kit';
-import { AClientForm } from '@authup/client-web-kit';
+import { AClientForm } from '@authup/client-web-components';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 import ClientUrlGenerator from '../../../components/record/ClientUrlGenerator.vue';

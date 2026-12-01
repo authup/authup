@@ -6,7 +6,7 @@
   -->
 <script lang="ts">
 /* global window */
-import { AAuthorize } from '@authup/client-web-kit';
+import { AAuthorize } from '@authup/client-web-components';
 import type {
     Client,
     OAuth2AuthorizationCodeRequest,

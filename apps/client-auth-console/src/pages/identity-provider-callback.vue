@@ -6,7 +6,8 @@
   -->
 <script lang="ts">
 /* global window */
-import { AAuthShell, useTranslation } from '@authup/client-web-kit';
+import { useTranslation } from '@authup/client-web-kit';
+import { AAuthShell } from '@authup/client-web-components';
 import { TranslatorTranslationClientKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { VCButton } from '@vuecs/button';
 import { computed, defineComponent, onMounted } from 'vue';

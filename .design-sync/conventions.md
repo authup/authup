@@ -8,8 +8,8 @@ disagree, **these files carry the shipped product's current values.**
 
 | File | Contents | Source of truth in the repo |
 |---|---|---|
-| `tokens/authup-tokens.css` | All design tokens: brand accents, slate ramp, light+dark surfaces, flipping chrome model, vuecs semantic bridge, periwinkle primary ramp, auth/realm/picker/login component tokens, typography | `packages/client-web-theme/assets/css/index.css`, `packages/client-web-kit-theme/assets/css/styles/tokens.css`, `packages/client-web-theme/assets/css/styles/root.css` |
-| `tokens/authup-auth-components.css` | Verbatim component CSS for the logged-out chrome: `.a-auth-shell` (aurora + card), `.a-auth-gadget`, `.a-auth-back-link`, `.a-realm-grid` (tiles, search, skeleton, empty state), `.a-picker-item`, `.a-login-provider-box` | `packages/client-web-kit-theme/assets/css/styles/{auth,realm,picker,login}.css` |
+| `tokens/authup-tokens.css` | All design tokens: brand accents, slate ramp, light+dark surfaces, flipping chrome model, vuecs semantic bridge, periwinkle primary ramp, auth/realm/picker/login component tokens, typography | `packages/client-web-theme/assets/css/index.css`, `packages/client-web-components-theme/assets/css/styles/tokens.css`, `packages/client-web-theme/assets/css/styles/root.css` |
+| `tokens/authup-auth-components.css` | Verbatim component CSS for the logged-out chrome: `.a-auth-shell` (aurora + card), `.a-auth-gadget`, `.a-auth-back-link`, `.a-realm-grid` (tiles, search, skeleton, empty state), `.a-picker-item`, `.a-login-provider-box` | `packages/client-web-components-theme/assets/css/styles/{auth,realm,picker,login}.css` |
 
 ## How to build with it
 

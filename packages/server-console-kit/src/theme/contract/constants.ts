@@ -53,7 +53,7 @@ export const THEME_MANIFEST_VERSION = 1;
  * `--authup-*` properties the theme packages happen to declare today.
  *
  * A closed list would have to live here, and this package cannot depend on
- * `@authup/client-web-kit-theme`, so nothing could bind the two and it
+ * `@authup/client-web-components-theme`, so nothing could bind the two and it
  * would rot in both directions: a newly added CSS token would fail
  * validation for a legitimate override, and a removed one would stay
  * accepted. The grammar cannot rot.

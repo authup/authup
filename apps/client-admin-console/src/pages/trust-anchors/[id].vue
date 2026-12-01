@@ -1,10 +1,6 @@
 <script lang="ts">
-import {
-    ATrustAnchorForm,
-    injectHTTPClient,
-    useTranslations,
-    useTranslator,
-} from '@authup/client-web-kit';
+import { injectHTTPClient, useTranslations, useTranslator } from '@authup/client-web-kit';
+import { ATrustAnchorForm } from '@authup/client-web-components';
 import type { TrustAnchor } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationEntityKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { extendObject } from '@authup/kit';

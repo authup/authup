@@ -1,0 +1,181 @@
+/*!
+ * @authup/client-web-components-theme — Tailwind v4 + vuecs theme-tailwind pipeline
+ * for the `@authup/client-web-kit` components.
+ *
+ * Cascade order:
+ *   1. tailwindcss           — utility layer + @theme directive support
+ *   2. @vuecs/design         — concrete --vc-color-* OKLCH tokens
+ *   3. @vuecs/theme-tailwind — rebinds Tailwind --color-* ↔ --vc-color-*
+ *
+ * App-level concerns (heading scale, Bootstrap-compat shims, brand
+ * tokens) live in `@authup/client-web-theme`, which `@import`s this
+ * file and layers extras on top.
+ */
+
+/*
+ * Cascade layer order — declared explicitly so we control where
+ * vuecs's `@layer vuecs` block (from `@vuecs/design` 1.0.1+, which
+ * wraps `:root` + `.dark` token defaults in that layer, see
+ * tada5hi/vuecs#1595) sits relative to Tailwind's layers.
+ *
+ * Layer order is established at FIRST appearance; subsequent
+ * `@layer X` declarations of an already-positioned layer are no-ops.
+ * Tailwind v4's `@import "tailwindcss"` itself declares
+ * `@layer theme, base, components, utilities;` — but it imports
+ * AFTER this line, so our ordering takes effect.
+ *
+ * Why this order:
+ *   - `vuecs` early (right after `theme`) so consumer apps can
+ *     override `--vc-color-*` semantic tokens from inside their
+ *     `@layer base { :root, .dark { ... } }` blocks — under the
+ *     cascade-layers spec, non-important rules in LATER layers win,
+ *     so base beats vuecs. Pre-1.0.1 this was impossible because
+ *     vuecs declared its tokens at the top level (outside any
+ *     layer), where they beat ANY layered consumer override.
+ *   - `theme` first so it stays where Tailwind expects it (the
+ *     palette catalog tokens vuecs/design references via `var(...)`).
+ *   - `authup` after `vuecs`, before `base`: the kit-component design
+ *     tokens (`./styles/tokens.css`, `--authup-*`) live here. Same
+ *     reasoning as vuecs — placing them before `base` lets consumer
+ *     apps override any `--authup-*` token from their own
+ *     `@layer base { :root { ... } }` (or an unlayered `:root`) and win.
+ */
+@layer theme, vuecs, authup, base, components, utilities;
+
+@import "tailwindcss";
+@import "@vuecs/design";
+@import "@vuecs/theme-tailwind";
+
+/*
+ * `@vuecs/tree` is the one component package shipping structural CSS of
+ * its own: the per-level indentation reads `--vc-tree-level`, which no
+ * utility class can express, and the theme only supplies the variables it
+ * consumes (`--vc-tree-gap`, `--vc-tree-row-inset`, `--vc-tree-trigger-size`).
+ * Without this import a tree renders flat, with every level at the margin.
+ */
+@import "@vuecs/tree/style.css" layer(components);
+
+/*
+ * The data views' filter layout and drawer toggle position themselves
+ * through the stylesheet of `@vuecs/filters`; colors come from the tokens.
+ */
+@import "@vuecs/filters/style.css" layer(components);
+
+/* ------------------------------------------------------------------
+   Kit-component styles
+   Authup-owned styles for the components that live in
+   `@authup/client-web-kit`, behind overridable `--authup-*` tokens.
+
+   `tokens.css` first: it declares the overridable `--authup-*` design
+   tokens (in `@layer authup`) that every partial below consumes.
+   ------------------------------------------------------------------ */
+@import "./styles/tokens.css";
+@import "./styles/picker.css";
+@import "./styles/account.css";
+@import "./styles/auth.css";
+@import "./styles/realm.css";
+@import "./styles/login.css";
+
+/*
+ * Make Tailwind's `dark:` variant key off the `.dark` class on
+ * `<html>`, not `@media (prefers-color-scheme: dark)`. The
+ * `@vuecs/nuxt` color-mode plugin (and `@vuecs/design`'s
+ * `bindColorMode`) toggles dark mode by adding a `.dark` class to
+ * the root element — which is independent of the OS preference.
+ *
+ * Without this `@custom-variant`, `dark:` utilities only fire when
+ * the OS preference is dark, so a user on a light OS who toggles
+ * the in-app switch gets a half-broken cascade: vuecs/design's
+ * `.dark`-class overrides (semantic-token flips) fire, but every
+ * `dark:bg-*` / `dark:text-*` / `dark:hover:bg-*` utility stays
+ * dormant. The visible symptom is light-themed hover states (e.g.
+ * `hover:bg-neutral-100` beating an absent `dark:hover:bg-neutral-700`)
+ * leaking into dark mode.
+ *
+ * Lives in the kit theme rather than `@authup/client-web-theme` so
+ * any consumer of the kit theme (including the `apps/client-auth-console/`
+ * SSR auth app) inherits the same dark-variant semantics without
+ * re-declaring this in each entry.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Upstream: tada5hi/vuecs#1818 (local until @vuecs/design ships it)
+ * The native parts of a control (the date input's calendar icon, the
+ * search input's clear button, scrollbars) follow `color-scheme`, not the
+ * `.dark` class, so without this they stay drawn for a light page.
+ */
+@layer base {
+    :root { color-scheme: light; }
+    .dark { color-scheme: dark; }
+}
+
+/*
+ * `@source` declarations for what this theme is responsible for:
+ *
+ *   - this package's own src (for class strings declared inside
+ *     `clientWebComponentsTheme()` via `extend()`).
+ *   - `@authup/client-web-kit` (sibling workspace package) — the kit
+ *     ships class strings on its SFCs that any consumer renders.
+ *   - `@vuecs/*` (hoisted to root by npm workspaces) — element class
+ *     maps applied at runtime via the theme manager (e.g.
+ *     `formInput.classes.root = "block w-full rounded-md border ..."`).
+ *     Without these scopes, every `<VCFormInput>` / `<VCButton>` /
+ *     `<VCTable>` renders with `vc-*` defaults and no Tailwind styling.
+ *
+ * Consumer apps add their own `@source` directives for their template
+ * trees + any locally-nested vuecs deps in a per-app CSS entry
+ * (e.g. `apps/client-admin-console/assets/css/tailwind.css`).
+ *
+ * Every path below must resolve relative to where this stylesheet
+ * lives in BOTH consumption contexts (Tailwind v4 resolves `@source`
+ * relative to the declaring file and silently skips missing paths):
+ *
+ *   workspace dev:  packages/client-web-components-theme/assets/css/index.css
+ *   published:      node_modules/@authup/client-web-components-theme/assets/css/index.css
+ *
+ * Both sit at the same depth inside the package, so most paths below
+ * resolve identically in both layouts.
+ *
+ * `../../src` covers the theme-factory `extend()` class strings in
+ * index.ts (workspace; src is not published); `../../dist` covers the
+ * same strings in the published dist/index.mjs.
+ */
+@source "../../src";
+@source "../../dist";
+/*
+ * @authup/client-web-components — the components ship class strings on
+ * their SFCs that any consumer renders. `../../../client-web-components` is deliberately
+ * layout-agnostic: from `packages/client-web-components-theme/assets/css` it
+ * hits the sibling workspace package, from
+ * `node_modules/@authup/client-web-components-theme/assets/css` it hits the
+ * sibling installed package. (A `node_modules/@authup/...` hop would
+ * only resolve inside this monorepo — published consumers would
+ * silently lose JIT coverage for every kit class string.)
+ *
+ * The kit ships `dist/` only (`files: ["dist"]`), so the dist path is
+ * the post-publish source of truth. In workspace dev we also scan
+ * `src/` because `dist/` only exists after
+ * `npm run build -w packages/client-web-components` — without the src
+ * fallback a fresh checkout / un-built kit edit would silently lose
+ * JIT coverage.
+ *
+ * pnpm: the sibling hop only resolves if pnpm places the kit next to
+ * this package in its virtual store — that's why package.json declares
+ * `@authup/client-web-components` as an optional peerDependency.
+ */
+@source "../../../client-web-components/dist";
+@source "../../../client-web-components/src";
+/*
+ * `@vuecs/*` — element class maps applied at runtime via the theme
+ * manager (e.g. `formInput.classes.root = "block w-full rounded-md ..."`).
+ * Without these scopes, every `<VCFormInput>` / `<VCButton>` /
+ * `<VCTable>` renders with `vc-*` defaults and no Tailwind styling.
+ * Two spellings, one per layout: `../../../../node_modules/@vuecs`
+ * from `packages/client-web-components-theme/assets/css` (repo-root
+ * hoisting), `../../../../@vuecs` from
+ * `node_modules/@authup/client-web-components-theme/assets/css` (flat
+ * consumer node_modules).
+ */
+@source "../../../../node_modules/@vuecs";
+@source "../../../../@vuecs";

@@ -23,7 +23,7 @@
 
 ## Where it fits
 
-This is the app-level layer on top of [`@authup/client-web-kit-theme`](https://github.com/authup/authup/tree/master/packages/client-web-kit-theme): it adds Authup's brand accents (periwinkle, rose), the light and dark surface ramps, the header, sidebar and footer chrome of the consoles, and a few element overrides (button cursor, table header alignment, breadcrumb layout). Authup's three consoles use it. Install it when you build an app that should look like an Authup console; for the kit's components without Authup's brand, use `@authup/client-web-kit-theme` alone.
+This is the app-level layer on top of [`@authup/client-web-components-theme`](https://github.com/authup/authup/tree/master/packages/client-web-components-theme): it adds Authup's brand accents (periwinkle, rose), the light and dark surface ramps, the header, sidebar and footer chrome of the consoles, and a few element overrides (button cursor, table header alignment, breadcrumb layout). Authup's three consoles use it. Install it when you build an app that should look like an Authup console; for the kit's components without Authup's brand, use `@authup/client-web-components-theme` alone.
 
 ## Installation
 
@@ -31,7 +31,7 @@ This is the app-level layer on top of [`@authup/client-web-kit-theme`](https://g
 npm install @authup/client-web-theme @vuecs/core @vuecs/design @vuecs/theme-tailwind tailwindcss
 ```
 
-`@vuecs/core`, `@vuecs/design`, `@vuecs/theme-tailwind` and `tailwindcss` (`^4.3.2`) are peer dependencies; `@authup/client-web-kit-theme` comes along as a dependency, together with its own peer `@vuecs/tree`. You need a Tailwind v4 build step, for example `@tailwindcss/vite`. The package is ESM-only; build tooling needs Node.js `>=26.0.0`.
+`@vuecs/core`, `@vuecs/design`, `@vuecs/theme-tailwind` and `tailwindcss` (`^4.3.2`) are peer dependencies; `@authup/client-web-components-theme` comes along as a dependency, together with its own peer `@vuecs/tree`. You need a Tailwind v4 build step, for example `@tailwindcss/vite`. The package is ESM-only; build tooling needs Node.js `>=26.0.0`.
 
 ## Usage
 
@@ -40,13 +40,13 @@ npm install @authup/client-web-theme @vuecs/core @vuecs/design @vuecs/theme-tail
 ```typescript
 import { createApp } from 'vue';
 import vuecs from '@vuecs/core';
-import clientWebKitTheme from '@authup/client-web-kit-theme';
+import clientWebComponentsTheme from '@authup/client-web-components-theme';
 import clientWebTheme from '@authup/client-web-theme';
 import App from './App.vue';
 
 const app = createApp(App);
 app.use(vuecs, {
-    themes: [clientWebKitTheme(), clientWebTheme()],
+    themes: [clientWebComponentsTheme(), clientWebTheme()],
 });
 ```
 
@@ -68,7 +68,7 @@ export default defineConfig({
 ```
 
 - The bare import resolves through the `style` export condition to `assets/css/index.css`; `@authup/client-web-theme/index.css` names the same file for a CSS array (`css: ['@authup/client-web-theme/index.css']`).
-- It imports `@authup/client-web-kit-theme`'s stylesheet first, which brings `tailwindcss`, `@vuecs/design` and `@vuecs/theme-tailwind`, so you need no other import.
+- It imports `@authup/client-web-components-theme`'s stylesheet first, which brings `tailwindcss`, `@vuecs/design` and `@vuecs/theme-tailwind`, so you need no other import.
 - **It must go through Tailwind**: the file ships as source. Add `@source` lines for your own templates in your CSS entry.
 
 ### Reskin it

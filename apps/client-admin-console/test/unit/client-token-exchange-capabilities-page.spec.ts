@@ -7,7 +7,7 @@
 
 import { PermissionEvaluator } from '@authup/access';
 import type { PermissionEvaluationContext } from '@authup/access';
-import { AClientTokenExchangeCapabilityForm, AEntityDelete, AFormSubmit } from '@authup/client-web-kit';
+import { AClientTokenExchangeCapabilityForm, AEntityDelete, AFormSubmit } from '@authup/client-web-components';
 import { PermissionName } from '@authup/core-kit';
 import type { FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';

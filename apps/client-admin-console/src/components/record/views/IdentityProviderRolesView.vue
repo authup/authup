@@ -1,5 +1,5 @@
 <script lang="ts">
-import { AIdentityProviderRoleAssignments, APagination, ASearch } from '@authup/client-web-kit';
+import { AIdentityProviderRoleAssignments, APagination, ASearch } from '@authup/client-web-components';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 

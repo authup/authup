@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { AEvents } from '@authup/client-web-kit';
-import type { ListLoadFn } from '@authup/client-web-kit';
+import { AEvents } from '@authup/client-web-components';
+import type { ListLoadFn } from '@authup/client-web-components';
 import { fromDateInput } from '@vuecs/forms';
 import { flushPromises } from '@vue/test-utils';
 import {

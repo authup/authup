@@ -1,5 +1,6 @@
 <script lang="ts">
-import { ARoleForm, injectStore } from '@authup/client-web-kit';
+import { injectStore } from '@authup/client-web-kit';
+import { ARoleForm } from '@authup/client-web-components';
 import type { Role } from '@authup/core-kit';
 import { storeToRefs } from 'pinia';
 import { defineComponent } from 'vue';

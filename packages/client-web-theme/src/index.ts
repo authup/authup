@@ -22,11 +22,11 @@ import type {} from '@vuecs/table';
  * first so its element class strings are the baseline, then the app
  * theme so its overrides win:
  *
- *     import clientWebKitTheme from '@authup/client-web-kit-theme';
+ *     import clientWebComponentsTheme from '@authup/client-web-components-theme';
  *     import clientWebTheme from '@authup/client-web-theme';
  *
  *     app.use(vuecs, {
- *         themes: [clientWebKitTheme(), clientWebTheme()],
+ *         themes: [clientWebComponentsTheme(), clientWebTheme()],
  *     });
  *
  * The split lets host apps without the Bootstrap-compat needs (e.g. a

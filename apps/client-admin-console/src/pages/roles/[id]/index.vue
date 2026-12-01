@@ -1,7 +1,8 @@
 <script lang="ts">
 
 import { TranslatorTranslationCommonKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import { ARoleForm, useTranslations } from '@authup/client-web-kit';
+import { useTranslations } from '@authup/client-web-kit';
+import { ARoleForm } from '@authup/client-web-components';
 import type { Role } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';

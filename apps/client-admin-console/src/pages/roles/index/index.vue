@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { Role } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { ARoleDataView } from '@authup/client-web-admin-kit';
+import { ARoleDataView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';

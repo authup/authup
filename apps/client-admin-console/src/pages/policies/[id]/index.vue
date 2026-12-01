@@ -1,6 +1,6 @@
 <script lang="ts">
 
-import { APolicyForm } from '@authup/client-web-kit';
+import { APolicyForm } from '@authup/client-web-components';
 import type { Policy } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';

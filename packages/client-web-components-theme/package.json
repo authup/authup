@@ -1,0 +1,80 @@
+{
+  "name": "@authup/client-web-components-theme",
+  "type": "module",
+  "version": "1.0.0-beta.77",
+  "description": "The styles and vuecs theme the @authup/client-web-components components render with, built on Tailwind CSS v4.",
+  "license": "Apache-2.0",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "style": "./assets/css/index.css",
+      "import": "./dist/index.mjs"
+    },
+    "./index.css": "./assets/css/index.css"
+  },
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "assets",
+    "dist"
+  ],
+  "scripts": {
+    "build:types": "tsc --emitDeclarationOnly -p tsconfig.build.json",
+    "build:js": "tsdown",
+    "build": "rimraf ./dist && npm run build:js && npm run build:types",
+    "check:types": "tsc -p tsconfig.test.json"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "keywords": [
+    "authup",
+    "vuecs",
+    "theme",
+    "tailwindcss",
+    "ui-theme",
+    "client-web-components"
+  ],
+  "author": {
+    "name": "Peter Placzek",
+    "email": "contact@tada5hi.net",
+    "url": "https://github.com/tada5hi"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/authup/authup.git",
+    "directory": "packages/client-web-components-theme"
+  },
+  "bugs": {
+    "url": "https://github.com/authup/authup/issues"
+  },
+  "homepage": "https://github.com/authup/authup#readme",
+  "devDependencies": {
+    "@vuecs/button": "^1.5.0",
+    "@vuecs/core": "^3.7.0",
+    "@vuecs/design": "^1.2.2",
+    "@vuecs/filters": "^0.1.0",
+    "@vuecs/forms": "^5.6.0",
+    "@vuecs/theme-tailwind": "^6.9.0",
+    "@vuecs/tree": "^1.0.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "peerDependencies": {
+    "@authup/client-web-components": "^1.0.0-beta.77",
+    "@vuecs/core": "^3.7.0",
+    "@vuecs/design": "^1.2.2",
+    "@vuecs/filters": "^0.1.0",
+    "@vuecs/theme-tailwind": "^6.9.0",
+    "@vuecs/tree": "^1.0.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "peerDependenciesMeta": {
+    "@authup/client-web-components": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

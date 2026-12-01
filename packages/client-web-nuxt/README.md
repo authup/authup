@@ -39,7 +39,7 @@
 npm install @authup/client-web-nuxt @pinia/nuxt pinia
 ```
 
-`@pinia/nuxt` and `pinia` are peer dependencies (the module registers `@pinia/nuxt` itself). Install the kit's own peers too, the Vue, `vue-router`, `ilingo`, `validup` and `@vuecs/*` packages listed in [its README](https://github.com/authup/authup/tree/master/packages/client-web-kit#installation), plus a theme ([`@authup/client-web-kit-theme`](https://github.com/authup/authup/tree/master/packages/client-web-kit-theme) or [`@authup/client-web-theme`](https://github.com/authup/authup/tree/master/packages/client-web-theme)). The module is built for Nuxt 4, is ESM-only and needs Node.js `>=26.0.0`.
+`@pinia/nuxt` and `pinia` are peer dependencies (the module registers `@pinia/nuxt` itself). Install the kit's own peers too, the Vue, `vue-router`, `ilingo`, `validup` and `@vuecs/*` packages listed in [its README](https://github.com/authup/authup/tree/master/packages/client-web-kit#installation), plus a theme ([`@authup/client-web-components-theme`](https://github.com/authup/authup/tree/master/packages/client-web-components-theme) or [`@authup/client-web-theme`](https://github.com/authup/authup/tree/master/packages/client-web-theme)). The module is built for Nuxt 4, is ESM-only and needs Node.js `>=26.0.0`.
 
 ## Usage
 
@@ -65,16 +65,16 @@ The module installs the kit, not vuecs. Add a plugin that runs after it:
 ```typescript
 import vuecs from '@vuecs/core';
 import installForms from '@vuecs/forms';
-import clientWebKitTheme from '@authup/client-web-kit-theme';
+import clientWebComponentsTheme from '@authup/client-web-components-theme';
 import clientWebTheme from '@authup/client-web-theme';
-import { buildVuecsInstallOptions } from '@authup/client-web-kit';
+import { buildVuecsInstallOptions } from '@authup/client-web-components';
 
 export default defineNuxtPlugin({
     name: 'vuecs',
     dependsOn: ['authup:kit'],
     setup(nuxtApp) {
         const options = nuxtApp.vueApp.runWithContext(() => buildVuecsInstallOptions({
-            themes: [clientWebKitTheme(), clientWebTheme()],
+            themes: [clientWebComponentsTheme(), clientWebTheme()],
         }));
 
         nuxtApp.vueApp.use(vuecs, options);

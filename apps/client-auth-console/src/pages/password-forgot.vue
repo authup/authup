@@ -5,12 +5,8 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import {
-    AAuthShell,
-    APasswordForgotForm,
-    AWorkflowDisabledNotice,
-    useTranslations,
-} from '@authup/client-web-kit';
+import { useTranslations } from '@authup/client-web-kit';
+import { AAuthShell, APasswordForgotForm, AWorkflowDisabledNotice } from '@authup/client-web-components';
 import type { StatusResponseFeatures } from '@authup/core-http-kit';
 import { TranslatorTranslationClientKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { defineComponent } from 'vue';

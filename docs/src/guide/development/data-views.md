@@ -1,6 +1,6 @@
 # Embedding Data Views
 
-`@authup/client-web-admin-kit` ships the collection views of the admin console
+`@authup/client-web-components` ships the collection views of the admin console
 as Vue components: a sortable table, a filter panel and pagination per entity
 (`AUserDataView`, `AClientDataView`, `ARoleDataView`, `AEventDataView`, ...).
 The admin console renders its own pages with them, so an embedded view behaves
@@ -16,7 +16,7 @@ The views build on `@authup/client-web-kit`, so its `install()` (HTTP client,
 store, translator) must already run in the app.
 
 ```bash
-npm install @authup/client-web-admin-kit @authup/client-web-admin-kit-theme @vuecs/filters
+npm install @authup/client-web-components @authup/client-web-components-theme @vuecs/filters
 ```
 
 Add the translated labels of the filter components to the `defaults` you pass
@@ -24,7 +24,7 @@ to `@vuecs/core`, inside the app's scope, and install the table (rendered
 through its global registration) and the overlays (the delete prompt):
 
 ```typescript
-import { buildFilterDefaults } from '@authup/client-web-admin-kit';
+import { buildFilterDefaults } from '@authup/client-web-components';
 import { runInAppScope } from '@authup/client-web-kit';
 import vuecs from '@vuecs/core';
 import installOverlays from '@vuecs/overlays';
@@ -48,7 +48,6 @@ Import the stylesheet after your main theme:
 
 ```css
 @import "@authup/client-web-theme";
-@import "@authup/client-web-admin-kit-theme";
 ```
 
 ## Where a view keeps its state
@@ -61,7 +60,7 @@ Filters, sort order and folder live in one store per app.
   reload and can be shared as a link. The admin console does this.
 
 ```typescript
-import { provideDataViewStore } from '@authup/client-web-admin-kit';
+import { provideDataViewStore } from '@authup/client-web-components';
 import { createRouteFilterStore } from '@vuecs/filters/router';
 
 provideDataViewStore(createRouteFilterStore(router), app);
@@ -86,7 +85,7 @@ the removed entity.
 
 ```vue
 <script lang="ts">
-import { AEventDataView } from '@authup/client-web-admin-kit';
+import { AEventDataView } from '@authup/client-web-components';
 import { eq } from '@rapiq/core';
 import { computed, defineComponent } from 'vue';
 

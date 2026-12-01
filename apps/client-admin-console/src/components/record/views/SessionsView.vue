@@ -9,14 +9,12 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
-    AEntityDelete,
-    APagination,
-    ASessions,
     injectHTTPClient,
     usePermissionCheck,
     useTranslations,
     useTranslator,
 } from '@authup/client-web-kit';
+import { AEntityDelete, APagination, ASessions } from '@authup/client-web-components';
 import type { TableColumn } from '@vuecs/table';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';

@@ -7,7 +7,8 @@
 <script lang="ts">
 /* global window */
 import type { EndSessionResponse } from '@authup/core-http-kit';
-import { AAuthShell, AEndSessionForm, injectHTTPClient } from '@authup/client-web-kit';
+import { injectHTTPClient } from '@authup/client-web-kit';
+import { AAuthShell, AEndSessionForm } from '@authup/client-web-components';
 import { defineComponent, onMounted, ref } from 'vue';
 
 /**

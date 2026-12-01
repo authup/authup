@@ -1,7 +1,7 @@
 <script lang="ts">
 import { defineComponent, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { APolicyForm, APolicyTypePicker } from '@authup/client-web-kit';
+import { APolicyForm, APolicyTypePicker } from '@authup/client-web-components';
 import type { Policy } from '@authup/core-kit';
 
 export default defineComponent({

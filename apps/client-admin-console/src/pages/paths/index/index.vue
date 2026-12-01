@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { Path } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { APathDataView } from '@authup/client-web-admin-kit';
+import { APathDataView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';

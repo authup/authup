@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { User } from '@authup/core-kit';
-import { AUserAuthenticators } from '@authup/client-web-kit';
+import { AUserAuthenticators } from '@authup/client-web-components';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 import { useErrorToast } from '../../../composables/error.ts';

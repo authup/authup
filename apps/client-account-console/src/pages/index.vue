@@ -7,10 +7,6 @@
 <script lang="ts">
 /* global window */
 import {
-    AAccountShell,
-    AAuthShell,
-    ARealmPicker,
-    AWorkflowDisabledNotice,
     StoreAuthStatus,
     buildAuthorizeURL,
     buildConsoleLoginURL,
@@ -20,7 +16,13 @@ import {
     saveAuthorizationRequest,
     useTranslations,
 } from '@authup/client-web-kit';
-import type { AAccountShellNavItem } from '@authup/client-web-kit';
+import {
+    AAccountShell,
+    AAuthShell,
+    ARealmPicker,
+    AWorkflowDisabledNotice,
+} from '@authup/client-web-components';
+import type { AAccountShellNavItem } from '@authup/client-web-components';
 import type { Realm } from '@authup/core-kit';
 import { CLIENT_ACCOUNT_CONSOLE_NAME } from '@authup/core-kit';
 import {

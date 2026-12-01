@@ -1,13 +1,11 @@
 <script lang="ts">
 import {
-    APermissionPolicyBindingButton,
-    buildEntitySearchCondition,
     injectHTTPClient,
     useEntityNameSearch,
     useEntityNameTranslator,
     useTranslations,
 } from '@authup/client-web-kit';
-import { composeFilters } from '@authup/client-web-admin-kit';
+import { APermissionPolicyBindingButton, buildEntitySearchCondition, composeFilters  } from '@authup/client-web-components';
 import { pickEntityAPI } from '@authup/core-http-kit';
 import type { EntityTypeMap } from '@authup/core-kit';
 import {

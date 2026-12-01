@@ -50,7 +50,7 @@
   },
   "homepage": "https://github.com/authup/authup#readme",
   "dependencies": {
-    "@authup/client-web-kit-theme": "^1.0.0-beta.77"
+    "@authup/client-web-components-theme": "^1.0.0-beta.77"
   },
   "devDependencies": {
     "@vuecs/button": "^1.5.0",

@@ -57,7 +57,7 @@ export default defineConfig(({ command }) => ({
             scan: {
                 globInclude: [
                     'apps/client-auth-console/src/**/*.{vue,ts}',
-                    'packages/client-web-kit/src/**/*.{vue,ts}',
+                    'packages/client-web-components/src/**/*.{vue,ts}',
                     'node_modules/@vuecs/icons-font-awesome/dist/*.mjs',
                 ],
                 globExclude: [],
@@ -84,8 +84,9 @@ export default defineConfig(({ command }) => ({
             '@authup/i18n': path.join(packagesRoot, 'i18n', 'src'),
             '@authup/core-http-kit': path.join(packagesRoot, 'core-http-kit', 'src'),
             '@authup/kit': path.join(packagesRoot, 'kit', 'src'),
+            '@authup/client-web-components': path.join(packagesRoot, 'client-web-components', 'src'),
             '@authup/client-web-kit': path.join(packagesRoot, 'client-web-kit', 'src'),
-            '@authup/client-web-kit-theme': path.join(packagesRoot, 'client-web-kit-theme', 'src'),
+            '@authup/client-web-components-theme': path.join(packagesRoot, 'client-web-components-theme', 'src'),
             '@authup/client-web-theme': path.join(packagesRoot, 'client-web-theme', 'src'),
             '@authup/specs': path.join(packagesRoot, 'specs', 'src'),
         },

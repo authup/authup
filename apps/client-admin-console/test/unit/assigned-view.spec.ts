@@ -7,7 +7,7 @@
 
 import { PermissionEvaluator } from '@authup/access';
 import type { PermissionEvaluationContext } from '@authup/access';
-import { AIdentityProviderRoleAssignment, APermissionPolicyBindingButton } from '@authup/client-web-kit';
+import { AIdentityProviderRoleAssignment, APermissionPolicyBindingButton } from '@authup/client-web-components';
 import type * as ClientWebKit from '@authup/client-web-kit';
 import { PermissionName } from '@authup/core-kit';
 import type { FakeRequest } from '@authup/core-http-kit/testing';

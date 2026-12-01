@@ -16,15 +16,17 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
-    AEntityDelete,
-    APagination,
-    ASessionTokens,
-    ASessions,
     injectHTTPClient,
     injectStore,
     useTranslations,
     useTranslator,
 } from '@authup/client-web-kit';
+import {
+    AEntityDelete,
+    APagination,
+    ASessionTokens,
+    ASessions,
+} from '@authup/client-web-components';
 import { storeToRefs } from 'pinia';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';

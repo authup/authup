@@ -1,6 +1,6 @@
 /*!
  * @authup/client-web-theme — app-level layer on top of
- * `@authup/client-web-kit-theme`.
+ * `@authup/client-web-components-theme`.
  *
  * Cascade order (apps consume this file; the kit theme's cascade
  * is included transitively):
@@ -20,7 +20,7 @@
  * package), flat consumer node_modules, and pnpm's virtual store
  * (the kit theme is a real dependency).
  */
-@import "@authup/client-web-kit-theme";
+@import "@authup/client-web-components-theme";
 
 /*
  * Scan this package's sources so class strings declared inside
@@ -85,7 +85,7 @@
 
         /*
          * Rebind the kit theme's auth-chrome tokens (declared in
-         * `@layer authup` by @authup/client-web-kit-theme with neutral
+         * `@layer authup` by @authup/client-web-components-theme with neutral
          * `--vc-*`/literal defaults) onto the brand vars. This is the
          * designed override seam: `base` comes after `authup` in the
          * layer order, so these win. The kit theme itself never
@@ -140,7 +140,7 @@
          * the surface tokens means a single source drives both. Declared in
          * `:root` (base layer) — beats `@vuecs/design`'s defaults (vuecs
          * layer) regardless of specificity, per the layer order in
-         * `@authup/client-web-kit-theme`. Resolves per-element, so the
+         * `@authup/client-web-components-theme`. Resolves per-element, so the
          * `.dark` surface flips below propagate automatically.
          */
         --vc-color-bg:                      var(--authup-surface-content);
@@ -195,7 +195,7 @@
      *
      * Works from inside `@layer base` because `@vuecs/design` 1.0.1+ wraps
      * its `.dark` token defaults in `@layer vuecs`, positioned earlier than
-     * `base` — see `@authup/client-web-kit-theme/assets/css/index.css` for the
+     * `base` — see `@authup/client-web-components-theme/assets/css/index.css` for the
      * `@layer theme, vuecs, base, components, utilities;` declaration.
      */
     .dark {

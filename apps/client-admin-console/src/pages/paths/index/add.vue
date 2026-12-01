@@ -1,5 +1,6 @@
 <script lang="ts">
-import { APathForm, injectStore } from '@authup/client-web-kit';
+import { injectStore } from '@authup/client-web-kit';
+import { APathForm } from '@authup/client-web-components';
 import type { Path } from '@authup/core-kit';
 import { storeToRefs } from 'pinia';
 import { defineComponent } from 'vue';

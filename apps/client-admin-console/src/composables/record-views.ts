@@ -6,7 +6,7 @@
  */
 
 import { usePermissionCheckState, useTranslations } from '@authup/client-web-kit';
-import { injectDataViewStore } from '@authup/client-web-admin-kit';
+import { injectDataViewStore } from '@authup/client-web-components';
 import { TranslatorTranslationCommonKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import type { MaybeRefOrGetter, Ref } from 'vue';
 import { computed, toValue } from 'vue';

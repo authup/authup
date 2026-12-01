@@ -1,12 +1,7 @@
 <script lang="ts">
-import type { EntityCollectionVSlots } from '@authup/client-web-kit';
+import type { EntityCollectionVSlots } from '@authup/client-web-components';
 import type { EntityTypeMap } from '@authup/core-kit';
 import {
-    AEntityDelete,
-    APermissionPolicyBindingButton,
-    defineEntityCollectionManager,
-    defineEntityCollectionVEmitOptions,
-    defineEntityCollectionVProps,
     useEntityNameSearch,
     useEntityNameTranslator,
     usePermissionCheck,
@@ -14,7 +9,16 @@ import {
     useTranslation,
     useTranslations,
 } from '@authup/client-web-kit';
-import { AEntityDataView, composeFilters, useEntityDataView } from '@authup/client-web-admin-kit';
+import {
+    AEntityDataView,
+    AEntityDelete,
+    APermissionPolicyBindingButton,
+    composeFilters,
+    defineEntityCollectionManager,
+    defineEntityCollectionVEmitOptions,
+    defineEntityCollectionVProps,
+    useEntityDataView,
+} from '@authup/client-web-components';
 import type { ObjectLiteral } from '@authup/kit';
 import {
     TranslatorTranslationActionKey,

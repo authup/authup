@@ -13,12 +13,12 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
-    AIdentityProviderIcon,
     injectHTTPClient,
     injectStore,
     useTranslations,
     useTranslator,
 } from '@authup/client-web-kit';
+import { AIdentityProviderIcon } from '@authup/client-web-components';
 import { isUUID } from '@authup/kit';
 import { storeToRefs } from 'pinia';
 import { VCButton } from '@vuecs/button';

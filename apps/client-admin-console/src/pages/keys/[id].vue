@@ -5,11 +5,7 @@ import {
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import {
-    injectHTTPClient,
-    useTranslations,
-    useTranslator,
-} from '@authup/client-web-kit';
+import { injectHTTPClient, useTranslations, useTranslator } from '@authup/client-web-kit';
 import type { Key } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
 import { VCIcon } from '@vuecs/icon';
