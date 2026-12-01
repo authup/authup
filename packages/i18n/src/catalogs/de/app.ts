@@ -98,7 +98,6 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.REMOVE_CONFIRM_TITLE]: 'Entfernen bestätigen',
     [TranslatorTranslationAppKey.REMOVE_CONFIRM_DESCRIPTION]: 'Möchten Sie diese Zuordnung wirklich entfernen? Sie können sie jederzeit erneut zuweisen.',
     [TranslatorTranslationAppKey.ASSIGNMENT_REMOVE_CONFIRM_TITLE]: 'Zuordnung "{{name}}" entfernen?',
-    [TranslatorTranslationAppKey.ASSIGN_LIMIT_HINT]: 'Die ersten {{limit}} werden angezeigt. Verfeinern Sie die Suche, um mehr zu finden.',
     [TranslatorTranslationAppKey.ASSIGNED]: 'Zugewiesen',
 
     [TranslatorTranslationAppKey.SESSION_REVOKE_OTHERS]: 'Andere Geräte abmelden',
