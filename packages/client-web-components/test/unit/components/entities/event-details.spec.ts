@@ -16,7 +16,8 @@ import {
     it,
     vi,
 } from 'vitest';
-import { defineComponent, h } from 'vue';
+import type { Ref } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 import AEventDetails from '../../../../src/components/entities/event/AEventDetails.vue';
 import { loadEventReferenceNames } from '../../../../src/components/entities/event/index.ts';
 import type { EventReferenceNames } from '../../../../src/components/entities/event/index.ts';
@@ -104,6 +105,23 @@ function mountDetails(
     return result;
 }
 
+/** Mounts the details over an event the spec swaps, with the resolver above. */
+function mountReactive(entity: Ref<EventEntity>, handlers: FakeHandlerMap) {
+    const host = defineComponent({
+        setup() {
+            provideRecordLinkResolver(RESOLVER);
+
+            return () => h(AEventDetails, { entity: entity.value });
+        },
+    });
+
+    const result = mountKitComponent(host, {}, handlers, {}, { stubs: { VCIcon: true }, components: { RouterLink } });
+
+    mounted.push(result.wrapper);
+
+    return result;
+}
+
 describe('AEventDetails', () => {
     it('should name and link a referenced record through the resolver', async () => {
         const { wrapper } = mountDetails();
@@ -140,8 +158,56 @@ describe('AEventDetails', () => {
         await flushPromises();
         await flushPromises();
 
-        expect(wrapper.find('[data-event-references]').text()).toContain(USER_ID);
+        // a host without record pages still shows the names it could read
+        expect(wrapper.find('[data-event-references]').text()).toContain('admin');
         expect(wrapper.find('a').exists()).toBe(false);
+    });
+
+    it('should name references added to the same event', async () => {
+        const entity = ref<EventEntity>({ ...EVENT, references: [] });
+        const { wrapper } = mountReactive(entity, { [`GET /users/${USER_ID}`]: () => ({ data: { id: USER_ID, name: 'admin' }, meta: {} }) });
+
+        await flushPromises();
+
+        expect(wrapper.find('[data-event-references]').text()).not.toContain('admin');
+
+        // appended in place, as a host refreshing the relation would
+        entity.value.references!.push(...EVENT.references!);
+
+        await vi.waitFor(() => expect(wrapper.find(`[data-event-references] a[href="/users/${USER_ID}"]`).text()).toEqual('admin'));
+    });
+
+    it('should keep the newest lookup when an older one for the same event settles last', async () => {
+        const { promise: firstRead, reject: refuseFirst } = Promise.withResolvers<never>();
+        let reads = 0;
+
+        const entity = ref<EventEntity>(EVENT);
+        const { wrapper } = mountReactive(entity, {
+            [`GET /users/${USER_ID}`]: () => {
+                reads += 1;
+
+                return reads === 1 ? firstRead : { data: { id: USER_ID, name: 'admin' }, meta: {} };
+            },
+        });
+
+        await flushPromises();
+
+        // away and back: the first lookup for this event is still in flight
+        entity.value = {
+            ...EVENT,
+            id: 'other',
+            references: [],
+        };
+        await flushPromises();
+        entity.value = { ...EVENT };
+
+        await vi.waitFor(() => expect(wrapper.find(`[data-event-references] a[href="/users/${USER_ID}"]`).text()).toEqual('admin'));
+
+        refuseFirst(new Error('forbidden'));
+        await flushPromises();
+        await flushPromises();
+
+        expect(wrapper.find(`[data-event-references] a[href="/users/${USER_ID}"]`).text()).toEqual('admin');
     });
 
     it('should link the actor and the session and describe the device', async () => {

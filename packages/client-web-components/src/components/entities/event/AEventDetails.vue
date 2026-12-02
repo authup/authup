@@ -160,16 +160,27 @@ export default defineComponent({
             };
         }));
 
-        watch(() => [props.entity.id, props.names] as const, async ([id, names]) => {
+        // Only the newest lookup may store its names: an older one for the
+        // same event can settle after it.
+        let lookup = 0;
+
+        watch(() => [
+            listEventReferences(props.entity).map((row) => buildEventReferenceKey(row.type, row.id)).join(','),
+            props.names,
+        ] as const, async ([, names]) => {
+            lookup += 1;
+
             if (names) {
                 return;
             }
+
+            const current = lookup;
 
             loaded.value = { names: {}, unreadable: {} };
 
             const output = await loadEventReferenceNames(httpClient, props.entity);
 
-            if (props.entity.id === id) {
+            if (current === lookup) {
                 loaded.value = output;
             }
         }, { immediate: true });
@@ -227,8 +238,8 @@ export default defineComponent({
                     </VCLink>
                     <span
                         v-else
-                        class="font-mono text-xs"
-                    >{{ reference.id }}</span>
+                        :class="{ 'font-mono text-xs': !reference.name }"
+                    >{{ reference.name ?? reference.id }}</span>
                 </li>
             </ul>
         </AFormSection>
