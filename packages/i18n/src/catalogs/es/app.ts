@@ -108,6 +108,12 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.JWKS_URL]: 'URL de JWKS',
 
     [TranslatorTranslationAppKey.TOGGLE_NAVIGATION]: 'Alternar navegación',
+    [TranslatorTranslationAppKey.NAVIGATION]: 'Navegación',
+    [TranslatorTranslationAppKey.OPEN_NAVIGATION]: 'Abrir navegación',
+    [TranslatorTranslationAppKey.CLOSE_NAVIGATION]: 'Cerrar navegación',
+    [TranslatorTranslationAppKey.MENU]: 'Menú',
+    [TranslatorTranslationAppKey.LIGHT_MODE]: 'Claro',
+    [TranslatorTranslationAppKey.DARK_MODE]: 'Oscuro',
 
     [TranslatorTranslationAppKey.SESSION_RENEW]: 'La sesión se renovará en {countdown}.',
     [TranslatorTranslationAppKey.MINUTES]: 'minuto(s)',

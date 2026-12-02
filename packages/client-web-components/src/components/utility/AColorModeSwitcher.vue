@@ -57,5 +57,6 @@ export default defineComponent({
         @click.prevent="toggle"
     >
         <VCIcon :name="dark ? 'fa6-solid:sun' : 'fa6-solid:moon'" />
+        <slot :dark="dark" />
     </button>
 </template>

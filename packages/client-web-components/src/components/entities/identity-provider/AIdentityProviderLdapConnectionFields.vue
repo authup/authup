@@ -17,13 +17,19 @@ import { Container } from 'validup';
 import { useValidup } from '@validup/vue';
 import type { PropType } from 'vue';
 import { defineComponent, reactive } from 'vue';
-import { VCFormGroup, VCFormInput, VCFormSwitch } from '@vuecs/forms';
+import {
+    VCFormGroup,
+    VCFormInput,
+    VCFormNumber,
+    VCFormSwitch,
+} from '@vuecs/forms';
 import { IFieldValidation } from '@ilingo/validup-vue';
 
 export default defineComponent({
     components: {
         VCFormGroup,
         VCFormInput,
+        VCFormNumber,
         VCFormSwitch,
 
         IFieldValidation,
@@ -60,16 +66,12 @@ export default defineComponent({
 
         init();
 
-        const onTimeoutChange = (input: string) => {
-            if (input.trim() === '') {
-                v.fields.timeout.$model.value = 0;
+        // integer milliseconds, shown without a grouping separator
+        const integerFormat: Intl.NumberFormatOptions = { maximumFractionDigits: 0, useGrouping: false };
 
-                return;
-            }
-
-            const intValue = Number.parseInt(input, 10);
-
-            v.fields.timeout.$model.value = Number.isNaN(intValue) ? 0 : intValue;
+        // a cleared field stores 0; unparsable text keeps the previous value
+        const onTimeoutChange = (value: number | null | undefined) => {
+            v.fields.timeout.$model.value = value ?? 0;
         };
 
         const translations = useTranslations([
@@ -98,6 +100,7 @@ export default defineComponent({
         return {
             v,
             translations,
+            integerFormat,
             onTimeoutChange,
         };
     },
@@ -130,9 +133,12 @@ export default defineComponent({
                 <template #label>
                     {{ translations.timeout }}
                 </template>
-                <VCFormInput
-                    :model-value="String(v.fields.timeout.$model.value)"
-                    type="number"
+                <VCFormNumber
+                    :model-value="v.fields.timeout.$model.value"
+                    :min="0"
+                    :step="1"
+                    :format-options="integerFormat"
+                    keep-value-on-unparsable-input
                     @update:model-value="onTimeoutChange"
                 />
             </VCFormGroup>

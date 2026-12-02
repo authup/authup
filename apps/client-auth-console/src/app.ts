@@ -21,7 +21,7 @@ import { DEFAULT_LOCALE, LOCALE_CODES } from '@authup/i18n';
 import { isObject } from '@authup/kit';
 import { createPinia } from 'pinia';
 import type { App } from 'vue';
-import { createSSRApp, ref } from 'vue';
+import { createSSRApp } from 'vue';
 import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router';
 
 import vuecs from '@vuecs/core';
@@ -159,7 +159,6 @@ export function createApp(payload: HydrationPayload, options: CreateAppOptions =
     const localeSource = createCookieRef(LOCALE_COOKIE, payload?.config?.locale, LOCALE_UNSET);
     const localeHandles = installLocale(app, {
         source: localeSource,
-        navigatorLanguage: ref(typeof navigator !== 'undefined' ? navigator.languages : undefined),
         supported: LOCALE_CODES,
         fallback: DEFAULT_LOCALE,
     });

@@ -29,7 +29,7 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { createPinia } from 'pinia';
-import { createApp, ref } from 'vue';
+import { createApp } from 'vue';
 
 import { de } from 'date-fns/locale/de';
 import { es } from 'date-fns/locale/es';
@@ -92,7 +92,6 @@ provideAdminConsoleConfig(config, app);
 const localeSource = createCookieRef(LOCALE_COOKIE, undefined, LOCALE_UNSET);
 const localeHandles = installLocale(app, {
     source: localeSource,
-    navigatorLanguage: ref(typeof navigator !== 'undefined' ? navigator.languages : undefined),
     supported: LOCALE_CODES,
     fallback: DEFAULT_LOCALE,
 });

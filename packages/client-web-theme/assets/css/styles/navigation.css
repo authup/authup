@@ -16,7 +16,8 @@
  * Replaces the pre-Tailwind `--bs-nav-link-padding-y` CSS-variable
  * bump that lived inside the Bootstrap `.nav` scope.
  */
-.page-sidebar .vc-nav-link {
+.page-sidebar .vc-nav-link,
+.page-navigation-drawer .vc-nav-link {
     padding-top: 1rem;
     padding-bottom: 1rem;
 }
@@ -236,14 +237,6 @@ button.vc-nav-link {
 }
 
 @media (max-width: 768px) {
-    .page-sidebar .vc-nav-link-text {
-        display: none;
-    }
-
-    .page-sidebar .vc-nav-separator {
-        display: none;
-    }
-
     .vc-nav-items .vc-nav-link {
         text-align: center;
         align-items: center;

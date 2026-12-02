@@ -383,6 +383,12 @@ export enum TranslatorTranslationAppKey {
     JWKS_URL = 'jwksUrl',
 
     TOGGLE_NAVIGATION = 'toggleNavigation',
+    NAVIGATION = 'navigation',
+    OPEN_NAVIGATION = 'openNavigation',
+    CLOSE_NAVIGATION = 'closeNavigation',
+    MENU = 'menu',
+    LIGHT_MODE = 'lightMode',
+    DARK_MODE = 'darkMode',
 
     SESSION_RENEW = 'sessionRenew',
     MINUTES = 'minutes',

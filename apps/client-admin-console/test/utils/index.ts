@@ -30,18 +30,23 @@ export type { MountPageOptions } from './types.ts';
 
 const noop = () => undefined;
 
+/** The runtime config the console boots with. */
+export function provideTestAdminConsoleConfig() {
+    provideAdminConsoleConfig({
+        apiUrl: 'http://fake.test',
+        accountConsoleUrl: 'http://fake.test/console/account',
+        basePath: '/console/admin',
+        clientId: 'admin-console',
+        cookiePath: '/',
+        cookieSession: false,
+        enabled: true,
+    });
+}
+
 /** The shell the console boots with, for a page that injects its runtime config (`options.root`). */
 export const ConfigRoot = defineComponent({
     setup() {
-        provideAdminConsoleConfig({
-            apiUrl: 'http://fake.test',
-            accountConsoleUrl: 'http://fake.test/console/account',
-            basePath: '/console/admin',
-            clientId: 'admin-console',
-            cookiePath: '/',
-            cookieSession: false,
-            enabled: true,
-        });
+        provideTestAdminConsoleConfig();
 
         return () => h(RouterView);
     },

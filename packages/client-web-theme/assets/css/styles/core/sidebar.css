@@ -10,13 +10,12 @@
     width:240px;
     background-color: var(--authup-chrome-bg);
     color: var(--authup-chrome-fg);
-    /* `width` covers the mobile collapse; avoid `all` so mode flips
-       don't animate layout properties. */
-    transition: width 0.3s, background-color 0.3s, box-shadow 0.3s;
+    /* Avoid `all` so mode flips don't animate layout properties. */
+    transition: background-color 0.3s, box-shadow 0.3s;
     display: flex;
     flex-direction: column;
     font-size: 1rem;
-    overflow: scroll;
+    overflow: hidden;
     /* Soften the edge against the page content (light mode; `none` in
        dark). `.page-content` is a later sibling with its own background,
        which would paint over an in-flow sidebar's outset shadow — lift
@@ -24,37 +23,226 @@
     box-shadow: var(--authup-chrome-edge-shadow-right);
     position: relative;
     z-index: 1;
+}
+
+/*
+ * The list scrolls inside the sidebar; the session row after it stays
+ * pinned to the sidebar's foot.
+ */
+.page-sidebar .sidebar-body,
+.page-sidebar-drawer .sidebar-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
 
     -ms-overflow-style: none;  /* Internet Explorer 10+ */
     scrollbar-width: none;
 }
 
-.page-sidebar::-webkit-scrollbar {
+.page-sidebar .sidebar-body::-webkit-scrollbar,
+.page-sidebar-drawer .sidebar-body::-webkit-scrollbar {
     display: none;  /* Safari and Chrome */
 }
 
-.page-sidebar .sidebar-header {
+/*
+ * The signed-in user: a link to the account console (name over "Manage
+ * account") and the logout, 44px tall, below a line like the separators'.
+ */
+.sidebar-session {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px 6px 12px;
+    border-top: 1px solid color-mix(in oklab, var(--authup-chrome-fg-muted) 30%, transparent);
+}
+
+.sidebar-session .sidebar-session-account {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: .375rem;
+    color: var(--authup-chrome-fg);
+}
+
+.sidebar-session .sidebar-session-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.sidebar-session .sidebar-session-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.sidebar-session .sidebar-session-hint {
+    font-size: .75rem;
+    color: var(--authup-chrome-fg-muted);
+}
+
+.sidebar-session .user-glyph {
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    color: var(--authup-chrome-fg-muted);
+}
+
+.sidebar-session .sidebar-session-logout {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: .375rem;
+    color: var(--authup-chrome-fg-muted);
+}
+
+.sidebar-session .sidebar-session-account:hover,
+.sidebar-session .sidebar-session-logout:hover {
+    background-color: var(--authup-chrome-bg-elevated);
+}
+
+.sidebar-session .sidebar-session-logout svg.iconify {
+    width: 1rem;
+    height: 1rem;
+}
+
+.page-sidebar .sidebar-header,
+.page-sidebar-drawer .sidebar-header {
     padding: 20px;
     box-shadow: var(--authup-chrome-edge-shadow-bottom);
 }
 
-@media only screen and (max-width: 768px) {
+/*
+ * Small screens navigate through the drawer (`.page-navigation-drawer`),
+ * opened from the header, so the in-flow sidebar gives its width to the
+ * page content.
+ */
+@media only screen and (max-width: 767.98px) {
     .page-sidebar {
-        width: 56px;
-        overflow: hidden;
+        display: none;
     }
+}
 
-    .page-sidebar .sidebar-header,
-    .page-sidebar .nav-separator,
-    .page-sidebar .nav-link-text {
-        display: none !important;
-    }
+/*
+ * The drawer panel (`<VCDrawer>`'s content element, portaled to <body>)
+ * in the sidebar's flat chrome: same surface, edge shadow instead of a
+ * border, and no panel padding so the nav links run edge to edge like
+ * in the sidebar. Full width on small screens, the only place its
+ * trigger is shown.
+ */
+.page-navigation-drawer {
+    width: min(300px, 85vw);
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background-color: var(--authup-chrome-bg);
+    color: var(--authup-chrome-fg);
+    box-shadow: var(--authup-chrome-edge-shadow-right);
+}
 
-    .page-sidebar .nav-item {
-        text-align: center !important;
+@media (max-width: 767.98px) {
+    .page-navigation-drawer {
+        width: 100vw;
     }
+}
 
-    .m-l-sidebar {
-        margin-left: 56px;
-    }
+.page-navigation-drawer .vc-drawer-header {
+    min-height: 56px;
+    padding: 0 6px 0 20px;
+    box-shadow: var(--authup-chrome-edge-shadow-bottom);
+}
+
+.page-navigation-drawer .vc-drawer-title {
+    font-size: 1rem;
+    color: var(--authup-chrome-fg);
+}
+
+.page-navigation-drawer .vc-drawer-close {
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 1.5rem;
+    color: var(--authup-chrome-fg-muted);
+}
+
+/* The sidebar inside scrolls its list and pins its foot, not the body. */
+.page-navigation-drawer .vc-drawer-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: 1rem;
+}
+
+.page-navigation-drawer .navigation-drawer-label {
+    padding: 16px 20px 4px;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--authup-chrome-fg-muted);
+}
+
+.page-sidebar-drawer {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    font-size: 1rem;
+}
+
+/*
+ * Labels stay visible in the drawer and links align to the start: the
+ * small-screen centering in navigation.css targets every nav list.
+ */
+.page-navigation-drawer .vc-nav-items .vc-nav-link {
+    text-align: left;
+    justify-content: flex-start;
+    white-space: normal;
+    line-height: 1.25rem;
+}
+
+/* Colour mode and language, above the session row. */
+.page-navigation-drawer .navigation-drawer-gadgets {
+    display: grid;
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid color-mix(in oklab, var(--authup-chrome-fg-muted) 30%, transparent);
+}
+
+.page-navigation-drawer .navigation-drawer-gadget {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: .5rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--authup-chrome-border);
+    border-radius: .375rem;
+    background-color: transparent;
+    color: var(--authup-chrome-fg);
+    font-size: .875rem;
+    cursor: pointer;
+}
+
+.page-navigation-drawer .navigation-drawer-gadget:hover {
+    background-color: var(--authup-chrome-bg-elevated);
+}
+
+.page-navigation-drawer .navigation-drawer-gadget svg.iconify {
+    width: 1rem;
+    height: 1rem;
 }
