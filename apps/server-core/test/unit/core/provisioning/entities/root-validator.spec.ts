@@ -15,17 +15,40 @@ import { RootProvisioningValidator } from '../../../../../src/core/provisioning/
 const validator = new RootProvisioningValidator();
 const run = (data: Record<string, any>) => validator.run(data, { group: ValidatorGroup.PROVISIONING });
 
+async function readIssues(promise: Promise<unknown>) {
+    const error = await promise.then(() => undefined, (e: unknown) => e);
+
+    if (!isValidupError(error)) {
+        throw new Error('The run did not reject with a ValidupError.');
+    }
+
+    return error.issues;
+}
+
 describe('core/provisioning/entities/root-validator', () => {
     it('should reject a non-string entity name', async () => {
         await expect(run({ roles: [{ attributes: { name: 123 } }] })).rejects.toThrow();
     });
 
-    it('should reject a too-short entity name', async () => {
-        await expect(run({ roles: [{ attributes: { name: 'ab' } }] })).rejects.toThrow();
+    it('should reject a too-short entity name with its code, data and nested path', async () => {
+        const issues = await readIssues(run({ roles: [{ attributes: { name: 'ab' } }] }));
+
+        expect(issues).toHaveLength(1);
+        expect(issues[0]).toMatchObject({
+            code: 'min_length',
+            data: { min: 3 },
+            path: ['roles', 0, 'attributes', 'name'],
+        });
     });
 
-    it('should reject a missing entity name', async () => {
-        await expect(run({ roles: [{ attributes: { displayName: 'No Name' } }] })).rejects.toThrow();
+    it('should reject a missing entity name with its code and nested path', async () => {
+        const issues = await readIssues(run({ roles: [{ attributes: { displayName: 'No Name' } }] }));
+
+        expect(issues).toHaveLength(1);
+        expect(issues[0]).toMatchObject({
+            code: 'required',
+            path: ['roles', 0, 'attributes', 'name'],
+        });
     });
 
     it('should reject a realm path relation with a malformed path', async () => {
