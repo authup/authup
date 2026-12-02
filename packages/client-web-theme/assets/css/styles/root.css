@@ -186,7 +186,7 @@ body
 }
 
 .page-content {
-    padding: 15px 15px 40px;
+    padding: var(--authup-page-inset) var(--authup-page-inset) 40px;
     position: relative;
     overflow-x: hidden;
     width: 100%;

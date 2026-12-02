@@ -111,6 +111,10 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.NAVIGATION]: 'Navigation',
     [TranslatorTranslationAppKey.OPEN_NAVIGATION]: 'Navigation öffnen',
     [TranslatorTranslationAppKey.CLOSE_NAVIGATION]: 'Navigation schließen',
+    [TranslatorTranslationAppKey.MENU]: 'Menü',
+    [TranslatorTranslationAppKey.LIGHT_MODE]: 'Hell',
+    [TranslatorTranslationAppKey.DARK_MODE]: 'Dunkel',
+    [TranslatorTranslationAppKey.ACCOUNT_MENU]: 'Kontomenü',
 
     [TranslatorTranslationAppKey.SESSION_RENEW]: 'Die Sitzung wird erneuert in {countdown}.',
     [TranslatorTranslationAppKey.MINUTES]: 'Minute(n)',

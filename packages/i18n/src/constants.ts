@@ -381,6 +381,10 @@ export enum TranslatorTranslationAppKey {
     NAVIGATION = 'navigation',
     OPEN_NAVIGATION = 'openNavigation',
     CLOSE_NAVIGATION = 'closeNavigation',
+    MENU = 'menu',
+    LIGHT_MODE = 'lightMode',
+    DARK_MODE = 'darkMode',
+    ACCOUNT_MENU = 'accountMenu',
 
     SESSION_RENEW = 'sessionRenew',
     MINUTES = 'minutes',

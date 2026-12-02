@@ -13,12 +13,22 @@ import {
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
 import { AColorModeSwitcher, ALanguageSwitcherDropdown } from '@authup/client-web-components';
+import { useComponentTheme } from '@vuecs/core';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
+import { navigationThemeDefaults } from '@vuecs/navigation';
+import {
+    VCDropdownMenu,
+    VCDropdownMenuContent,
+    VCDropdownMenuItem,
+    VCDropdownMenuLabel,
+    VCDropdownMenuSeparator,
+    VCDropdownMenuTrigger,
+} from '@vuecs/overlays';
 import { storeToRefs } from 'pinia';
-import { computed, defineComponent, ref } from 'vue';
+import { computed, defineComponent } from 'vue';
 import { useAccountConsoleURL } from '../composables/account-console.ts';
-import { LayoutTopNavigation } from '../config/layout/index.ts';
+import { useTopNavigationItems } from '../composables/top-navigation.ts';
 import LogoSVG from './svg/LogoSVG.ts';
 
 export default defineComponent({
@@ -26,8 +36,13 @@ export default defineComponent({
         AColorModeSwitcher,
         ALanguageSwitcherDropdown,
         LogoSVG,
+        VCDropdownMenu,
+        VCDropdownMenuContent,
+        VCDropdownMenuItem,
+        VCDropdownMenuLabel,
+        VCDropdownMenuSeparator,
+        VCDropdownMenuTrigger,
         VCIcon,
-        VCLink,
     },
     props: {
         navigationOpen: {
@@ -41,38 +56,33 @@ export default defineComponent({
         const {
             status,
             user,
+            realmName,
         } = storeToRefs(store);
 
         const authenticated = computed(() => status.value === StoreAuthStatus.AUTHENTICATED);
+        const userName = computed(() => (user.value ? user.value.displayName || user.value.name : ''));
 
         const translationsApp = useTranslationsForNamespace(
             TranslatorTranslationNamespace.APP,
             [
-                { key: TranslatorTranslationAppKey.GENERAL },
-                { key: TranslatorTranslationAppKey.TOGGLE_NAVIGATION },
                 { key: TranslatorTranslationAppKey.OPEN_NAVIGATION },
                 { key: TranslatorTranslationAppKey.MANAGE_ACCOUNT },
+                { key: TranslatorTranslationAppKey.ACCOUNT_MENU },
+                { key: TranslatorTranslationAppKey.LOGOUT },
             ],
         );
+
+        // The user menu trigger takes the classes a top navigation link
+        // resolves to, so it looks and behaves like one.
+        const navigationTheme = useComponentTheme('navigation', {}, navigationThemeDefaults);
+        const navigationLinkClass = computed(() => navigationTheme.value.link);
 
         // The account self-service surface is served by server-core on the
         // IdP origin (plan 080). The helper attaches this app's origin as
         // `ref` so the account console can link back here.
         const accountUrl = useAccountConsoleURL();
 
-        // Top nav is a single un-gated entry — pass it as a static
-        // array straight to `<VCNavItems :data>` (no permission filter,
-        // no resolver, no registry). The label is re-derived from the
-        // catalog so it follows the active locale.
-        const topItems = computed(() => LayoutTopNavigation.map((item) => ({
-            ...item,
-            name: translationsApp.general,
-        })));
-
-        const displayNav = ref(false);
-        const toggleNav = () => {
-            displayNav.value = !displayNav.value;
-        };
+        const topItems = useTopNavigationItems();
 
         // The kit's createColorMode() returns a { mode, isDark } pair backed
         // by the shared `vc-color-mode` cookie + the `.dark` class on <html>;
@@ -82,10 +92,12 @@ export default defineComponent({
         return {
             authenticated,
             user,
+            userName,
+            realmName,
+            navigationLinkClass,
+            logoutLink: VCLink,
             accountUrl,
             topItems,
-            toggleNav,
-            displayNav,
             isDark,
             translationsApp,
         };
@@ -106,16 +118,6 @@ export default defineComponent({
                 >
                     <VCIcon name="fa6-solid:bars" />
                 </button>
-                <div class="toggle-box">
-                    <button
-                        type="button"
-                        class="toggle-trigger"
-                        @click="toggleNav"
-                    >
-                        <span class="sr-only">{{ translationsApp.toggleNavigation }}</span>
-                        <VCIcon name="fa6-solid:ellipsis-vertical" />
-                    </button>
-                </div>
                 <div class="logo">
                     <LogoSVG
                         :width="32"
@@ -131,7 +133,8 @@ export default defineComponent({
                 Inlined from the retired Bootstrap-compat `.navbar*` layer:
                 `navbar-expand-md` → md:flex-nowrap md:justify-start;
                 `navbar-collapse` → grow basis-full items-center, hidden on
-                mobile unless toggled, md:flex! to force-show at md+ (the `!`
+                small screens (the navigation drawer carries the top items and
+                the gadgets there), md:flex! to show at md+ (the `!`
                 beats theme-tailwind's flex-col on the VCNavItems root, same
                 reason `md:flex-row!` is needed below). `navbar-content`,
                 `vc-nav-items`, `navbar-gadgets` stay — they're app selectors.
@@ -139,8 +142,7 @@ export default defineComponent({
             <nav class="page-navbar md:flex-nowrap md:justify-start">
                 <div
                     id="page-navbar"
-                    class="navbar-content grow basis-full items-center md:flex!"
-                    :class="{ hidden: !displayNav }"
+                    class="navbar-content hidden grow basis-full items-center md:flex!"
                 >
                     <VCNavItems
                         class="flex flex-col list-none md:flex-row!"
@@ -158,30 +160,53 @@ export default defineComponent({
                             <ALanguageSwitcherDropdown link-class-extra="vc-nav-link" />
                         </li>
                         <template v-if="authenticated && user">
+                            <li
+                                class="navbar-divider"
+                                aria-hidden="true"
+                            />
                             <li class="vc-nav-item">
-                                <a
-                                    :href="accountUrl"
-                                    class="vc-nav-link"
-                                    :title="translationsApp.manageAccount"
-                                >
-                                    <span>{{ user.displayName ? user.displayName : user.name }}</span>
-                                </a>
-                            </li>
-                            <li class="vc-nav-item">
-                                <a
-                                    :href="accountUrl"
-                                    class="vc-nav-link"
-                                >
-                                    <VCIcon name="fa6-solid:gear" />
-                                </a>
-                            </li>
-                            <li class="vc-nav-item">
-                                <VCLink
-                                    to="/logout"
-                                    class="vc-nav-link"
-                                >
-                                    <VCIcon name="fa6-solid:power-off" />
-                                </VCLink>
+                                <VCDropdownMenu>
+                                    <VCDropdownMenuTrigger
+                                        :class="navigationLinkClass"
+                                        :aria-label="`${userName}: ${translationsApp.accountMenu}`"
+                                        :title="userName"
+                                    >
+                                        <VCIcon name="fa6-solid:ellipsis-vertical" />
+                                    </VCDropdownMenuTrigger>
+                                    <VCDropdownMenuContent
+                                        align="end"
+                                        class="user-menu"
+                                    >
+                                        <VCDropdownMenuLabel class="user-menu-header">
+                                            <VCIcon
+                                                name="fa6-solid:circle-user"
+                                                class="user-glyph"
+                                            />
+                                            <span class="user-menu-identity">
+                                                <span class="user-menu-name">{{ userName }}</span>
+                                                <span
+                                                    v-if="realmName"
+                                                    class="user-menu-realm"
+                                                >{{ realmName }}</span>
+                                            </span>
+                                        </VCDropdownMenuLabel>
+                                        <VCDropdownMenuItem
+                                            as="a"
+                                            :href="accountUrl"
+                                        >
+                                            <VCIcon name="fa6-solid:gear" />
+                                            <span>{{ translationsApp.manageAccount }}</span>
+                                        </VCDropdownMenuItem>
+                                        <VCDropdownMenuSeparator />
+                                        <VCDropdownMenuItem
+                                            :as="logoutLink"
+                                            to="/logout"
+                                        >
+                                            <VCIcon name="fa6-solid:power-off" />
+                                            <span>{{ translationsApp.logout }}</span>
+                                        </VCDropdownMenuItem>
+                                    </VCDropdownMenuContent>
+                                </VCDropdownMenu>
                             </li>
                         </template>
                     </ul>

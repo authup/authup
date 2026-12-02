@@ -53,7 +53,8 @@
  * The drawer panel (`<VCDrawer>`'s content element, portaled to <body>)
  * in the sidebar's flat chrome: same surface, edge shadow instead of a
  * border, and no panel padding so the nav links run edge to edge like
- * in the sidebar.
+ * in the sidebar. Full width on small screens, the only place its
+ * trigger is shown.
  */
 .page-navigation-drawer {
     width: min(300px, 85vw);
@@ -65,9 +66,15 @@
     box-shadow: var(--authup-chrome-edge-shadow-right);
 }
 
+@media (max-width: 767.98px) {
+    .page-navigation-drawer {
+        width: 100vw;
+    }
+}
+
 .page-navigation-drawer .vc-drawer-header {
     min-height: 56px;
-    padding: 0 10px 0 20px;
+    padding: 0 6px 0 20px;
     box-shadow: var(--authup-chrome-edge-shadow-bottom);
 }
 
@@ -77,8 +84,8 @@
 }
 
 .page-navigation-drawer .vc-drawer-close {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.75rem;
+    height: 2.75rem;
     font-size: 1.5rem;
     color: var(--authup-chrome-fg-muted);
 }
@@ -86,6 +93,16 @@
 .page-navigation-drawer .vc-drawer-body {
     display: flex;
     flex-direction: column;
+    font-size: 1rem;
+}
+
+.page-navigation-drawer .navigation-drawer-label {
+    padding: 16px 20px 4px;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--authup-chrome-fg-muted);
 }
 
 .page-sidebar-drawer {
@@ -97,12 +114,87 @@
 
 /*
  * Labels stay visible in the drawer and links align to the start: the
- * small-screen centering in navigation.css targets every nav list, the
- * header's collapsed navbar included.
+ * small-screen centering in navigation.css targets every nav list.
  */
-.page-sidebar-drawer .vc-nav-items .vc-nav-link {
+.page-navigation-drawer .vc-nav-items .vc-nav-link {
     text-align: left;
     justify-content: flex-start;
     white-space: normal;
     line-height: 1.25rem;
+}
+
+/* Footer: colour mode and language, then the account row. */
+.page-navigation-drawer .vc-drawer-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    box-shadow: var(--authup-chrome-edge-shadow-top);
+}
+
+.page-navigation-drawer .navigation-drawer-gadgets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 12px 16px;
+}
+
+.page-navigation-drawer .navigation-drawer-gadget {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: .5rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--authup-chrome-border);
+    border-radius: .375rem;
+    background-color: transparent;
+    color: var(--authup-chrome-fg);
+    font-size: .875rem;
+    cursor: pointer;
+}
+
+.page-navigation-drawer .navigation-drawer-gadget:hover,
+.page-navigation-drawer .navigation-drawer-action:hover {
+    background-color: var(--authup-chrome-bg-elevated);
+}
+
+.page-navigation-drawer .navigation-drawer-account {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px 12px 16px;
+}
+
+.page-navigation-drawer .navigation-drawer-user {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+    min-height: 44px;
+    color: var(--authup-chrome-fg);
+}
+
+.page-navigation-drawer .navigation-drawer-user-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.page-navigation-drawer .navigation-drawer-action {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: .375rem;
+    color: var(--authup-chrome-fg-muted);
+}
+
+.page-navigation-drawer .navigation-drawer-gadget svg.iconify,
+.page-navigation-drawer .navigation-drawer-action svg.iconify {
+    width: 1rem;
+    height: 1rem;
 }

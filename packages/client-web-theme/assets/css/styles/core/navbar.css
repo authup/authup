@@ -97,10 +97,25 @@
 .page-navbar .navbar-content .vc-nav-link {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     padding: 0.25rem 0.5rem;
     font-weight: 500;
     letter-spacing: 1px;
     border-radius: 4px;
+    /* One box for every header control (top items, colour mode, language,
+       account menu): the same height whatever the content, and an icon-only
+       control a square of it, so its tinted hover / open box is a proper
+       hit area rather than the width of a narrow glyph. */
+    box-sizing: border-box;
+    min-width: 40px;
+    min-height: 40px;
+}
+
+@media (pointer: coarse) {
+    .page-navbar .navbar-content .vc-nav-link {
+        min-width: 44px;
+        min-height: 44px;
+    }
 }
 
 .page-navbar .navbar-content .navbar-gadgets > li > a.vc-nav-link.user-link {
@@ -118,9 +133,42 @@
     padding-left: 6px;
 }
 
+/*
+ * Between the gadgets every visitor has (colour mode, language) and the
+ * account menu only a session has. Same line token as `.vc-nav-separator`.
+ */
+.page-navbar .navbar-content .navbar-divider {
+    width: 1px;
+    height: 1.25rem;
+    margin: 0 0.5rem;
+    background-color: color-mix(in oklab, var(--authup-chrome-fg-muted) 30%, transparent);
+}
+
+.user-menu .user-menu-header {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.user-menu .user-menu-identity {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.user-menu .user-menu-name {
+    color: var(--vc-color-fg);
+    font-weight: 600;
+}
+
+.user-menu .user-menu-realm {
+    color: var(--vc-color-fg-muted);
+    font-weight: 400;
+}
+
 @media (max-width: 1024px) {
     .page-navbar > .navbar-content {
-        padding: 0 50px;
+        padding: 0 0 0 50px;
     }
 }
 

@@ -115,6 +115,11 @@
         --authup-chrome-fg-muted:           var(--vc-color-fg-muted);
         --authup-chrome-border:             var(--vc-color-border);
 
+        /* Inset of the page content from its edges; the desktop header's
+           right end shares it so its last control lines up with the
+           content's right edge. */
+        --authup-page-inset:                15px;
+
         /* Chrome edge where it meets the content — `-bottom` for top chrome
            (header / sidebar-header), `-top` for bottom chrome (footer),
            `-right` for the sidebar's content edge. Light mode: a soft drop

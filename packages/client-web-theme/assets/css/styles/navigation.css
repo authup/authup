@@ -17,7 +17,7 @@
  * bump that lived inside the Bootstrap `.nav` scope.
  */
 .page-sidebar .vc-nav-link,
-.page-sidebar-drawer .vc-nav-link {
+.page-navigation-drawer .vc-nav-link {
     padding-top: 1rem;
     padding-bottom: 1rem;
 }
@@ -91,7 +91,8 @@ button.vc-nav-link {
 .vc-nav-items:not(.vc-nav-items--pills) .vc-nav-link.active:not(.vc-nav-link-root),
 
 .vc-nav-items:not(.vc-nav-items--pills) .vc-nav-link:active,
-.vc-nav-items:not(.vc-nav-items--pills) .vc-nav-link:hover {
+.vc-nav-items:not(.vc-nav-items--pills) .vc-nav-link:hover,
+.vc-nav-items:not(.vc-nav-items--pills) .vc-nav-link[data-state="open"] {
     cursor: pointer;
     color: #ffffff;
     background: var(--authup-periwinkle) !important;

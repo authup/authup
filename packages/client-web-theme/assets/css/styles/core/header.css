@@ -32,10 +32,6 @@
     display: inline-block;
 }
 
-.page-header .toggle-box {
-    color: var(--authup-chrome-fg-muted);
-}
-
 
 .page-header .logo {
     font-size: 24px;
@@ -69,23 +65,26 @@
 }
 
 @media (min-width: 768px) {
+    .page-header {
+        padding-right: var(--authup-page-inset);
+    }
+
     .page-header .header-title {
         min-width: 240px;
     }
 }
 
 /*
- * Small screens: the navigation trigger (drawer) sits at the start, the
- * toggle of the collapsed top navbar (gadgets, account) at the end, so
- * the two buttons are never read as one.
+ * Small screens: the header holds the navigation trigger and the logo
+ * only. The top navbar (top items, gadgets, account) moves into the
+ * navigation drawer.
  */
-.page-header .navigation-trigger,
-.page-header .toggle-box .toggle-trigger {
+.page-header .navigation-trigger {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.75rem;
+    height: 2.75rem;
     margin: 0 6px;
     cursor: pointer;
     background-color: transparent;
@@ -94,13 +93,11 @@
     color: var(--authup-chrome-fg);
 }
 
-.page-header .navigation-trigger:hover,
-.page-header .toggle-box .toggle-trigger:hover {
+.page-header .navigation-trigger:hover {
     background-color: var(--authup-chrome-bg-elevated);
 }
 
-.page-header .navigation-trigger svg.iconify,
-.page-header .toggle-box .toggle-trigger svg.iconify {
+.page-header .navigation-trigger svg.iconify {
     width: 1.25rem;
     height: 1.25rem;
 }
@@ -110,14 +107,17 @@
         flex: 1 1 100%;
     }
 
-    .page-header .toggle-box {
-        order: 1;
+    .page-header .header-title .logo {
+        justify-content: flex-start;
+    }
+
+    .page-header .page-navbar {
+        display: none;
     }
 }
 
 @media (min-width: 768px) {
-    .page-header .navigation-trigger,
-    .page-header .toggle-box .toggle-trigger {
+    .page-header .navigation-trigger {
         display: none;
     }
 }
