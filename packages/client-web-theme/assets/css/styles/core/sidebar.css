@@ -123,21 +123,14 @@
  * above a line like the separators'. Its list renders in the sidebar's
  * chrome, in the popover (portaled to <body>) as well.
  */
-.sidebar-realm {
-    position: relative;
-    flex: none;
-}
-
 /*
- * The edge shadow is drawn ABOVE the toggle: in dark mode it is an inset
- * shadow, which the toggle's edge-to-edge hover background would paint over.
+ * The toggle stops above the edge band (dark mode's inset shadow), so its
+ * hover never lightens the separator, which then matches the header's.
  */
-.sidebar-realm::after {
-    content: '';
-    position: absolute;
-    inset: 0;
+.sidebar-realm {
+    flex: none;
+    padding-bottom: var(--authup-chrome-edge-inset);
     box-shadow: var(--authup-chrome-edge-shadow-bottom);
-    pointer-events: none;
 }
 
 /*
