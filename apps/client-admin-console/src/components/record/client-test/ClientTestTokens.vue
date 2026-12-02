@@ -49,7 +49,6 @@ export default defineComponent({
         const client = injectHTTPClient();
 
         const translations = useTranslationsForNamespace(TranslatorTranslationNamespace.APP, [
-            { key: TranslatorTranslationAppKey.CLIENT_TEST_RESULT },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_EXCHANGE },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_SECRET },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_SECRET_HINT },
@@ -252,9 +251,6 @@ export default defineComponent({
             v-if="result"
             data-client-test-result
         >
-            <h3 class="text-sm font-semibold">
-                {{ translations.clientTestResult }}
-            </h3>
             <dl class="text-sm grid grid-cols-[auto_1fr] gap-x-3">
                 <template v-if="result.code">
                     <dt>code</dt>

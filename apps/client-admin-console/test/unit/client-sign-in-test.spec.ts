@@ -8,8 +8,9 @@
 import type { Client } from '@authup/core-kit';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import type { VueWrapper } from '@vue/test-utils';
-import { flushPromises } from '@vue/test-utils';
+import { DOMWrapper, flushPromises } from '@vue/test-utils';
 import { VCFormSwitch } from '@vuecs/forms';
+import { VCModal } from '@vuecs/overlays';
 import {
     afterEach,
     describe,
@@ -108,6 +109,15 @@ function toggleSwitch(wrapper: VueWrapper, value: boolean) {
     wrapper.find('[data-client-test-enable]').findComponent(VCFormSwitch).vm.$emit('update:modelValue', value);
 }
 
+/** The result modal renders into the document body, outside the mounted wrapper. */
+function inModal(selector: string) : DOMWrapper<Element> {
+    return new DOMWrapper(document.body.querySelector(selector) ?? document.createElement('template'));
+}
+
+function modalHas(selector: string) : boolean {
+    return document.body.querySelector(selector) !== null;
+}
+
 const callbackURI = () => new URL(CLIENT_TEST_CALLBACK_PATH, window.location.origin).href;
 
 async function mountTest(entity: Client, handlers: FakeHandlerMap = {}, path = '/') {
@@ -136,6 +146,7 @@ describe('src/components/record/ClientSignInTest.vue', () => {
     afterEach(() => {
         localStorage.clear();
         vi.restoreAllMocks();
+        document.body.innerHTML = '';
     });
 
     it('enabling adds exactly the callback URI', async () => {
@@ -198,6 +209,29 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         expect(readAttempt(state)?.nonce).toEqual(url.searchParams.get('nonce'));
     });
 
+    it('opens a returning test in a modal and drops the marker on close', async () => {
+        saveAttempt(attemptFor('s1'));
+        saveResult('s1', { code: 'c1' });
+
+        const { wrapper, router } = await mountTest(buildClient({ redirectUri: callbackURI() }), {}, '/?test=s1');
+
+        expect(document.body.querySelector('[data-client-test-modal]')).not.toBeNull();
+        expect(inModal('[data-client-test-result]').text()).toContain('c1');
+
+        wrapper.findComponent(VCModal).vm.$emit('update:open', false);
+        await flushPromises();
+
+        expect(router.currentRoute.value.query.test).toBeUndefined();
+        expect(document.body.querySelector('[data-client-test-modal]')).toBeNull();
+    });
+
+    it('shows no modal without a returning test', async () => {
+        const { wrapper } = await mountTest(buildClient({ redirectUri: callbackURI() }));
+
+        expect(wrapper.findComponent(VCModal).props('open')).toBe(false);
+        expect(document.body.querySelector('[data-client-test-modal]')).toBeNull();
+    });
+
     it('refuses a callback for an unknown state', async () => {
         const { wrapper, router } = await mountTest(buildClient(), {}, `${CLIENT_TEST_CALLBACK_PATH}?state=unknown&code=c1`);
 
@@ -222,7 +256,7 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         saveAttempt(attemptFor('s1'));
         saveResult('s1', { code: 'c1' });
 
-        const { wrapper, httpClient } = await mountTest(buildClient({ redirectUri: callbackURI() }), {
+        const { httpClient } = await mountTest(buildClient({ redirectUri: callbackURI() }), {
             'POST /token': () => ({
                 access_token: buildToken({ sub: 'u1', scope: 'openid' }),
                 id_token: buildToken({ sub: 'u1', nonce: 'other' }),
@@ -230,7 +264,7 @@ describe('src/components/record/ClientSignInTest.vue', () => {
             }),
         }, '/?test=s1');
 
-        await wrapper.find('[data-client-test-exchange]').trigger('click');
+        await inModal('[data-client-test-exchange]').trigger('click');
         await flushPromises();
 
         const exchange = httpClient.requests.find((req) => req.url.includes('token'));
@@ -242,43 +276,41 @@ describe('src/components/record/ClientSignInTest.vue', () => {
             client_id: CLIENT_ID,
             redirect_uri: callbackURI(),
         });
-        expect(wrapper.find('[data-client-test-token="access_token"]').text()).toContain('u1');
-        expect(wrapper.find('[data-client-test-nonce-mismatch]').exists()).toBe(true);
+        expect(inModal('[data-client-test-token="access_token"]').text()).toContain('u1');
+        expect(modalHas('[data-client-test-nonce-mismatch]')).toBe(true);
         expect(readAttempt('s1')).toBeUndefined();
-        expect(wrapper.find('[data-client-test-exchange]').exists()).toBe(false);
+        expect(modalHas('[data-client-test-exchange]')).toBe(false);
     });
 
     it('keeps the code exchange after a client credentials run', async () => {
         saveAttempt(attemptFor('s1'));
         saveResult('s1', { code: 'c1' });
 
-        const { wrapper } = await mountTest(buildClient({ authMethod: 'client_secret_basic' as Client['authMethod'], redirectUri: callbackURI() }), {
-            'POST /token': () => ({ access_token: buildToken({ sub: 'c1' }), token_type: 'Bearer' }),
-        }, '/?test=s1');
+        await mountTest(buildClient({ authMethod: 'client_secret_basic' as Client['authMethod'], redirectUri: callbackURI() }), { 'POST /token': () => ({ access_token: buildToken({ sub: 'c1' }), token_type: 'Bearer' }) }, '/?test=s1');
 
-        await wrapper.find('[data-client-test-secret]').setValue('secret');
-        await wrapper.find('[data-client-test-client-credentials]').trigger('click');
+        await inModal('[data-client-test-secret]').setValue('secret');
+        await inModal('[data-client-test-client-credentials]').trigger('click');
         await flushPromises();
 
-        expect(wrapper.find('[data-client-test-token="access_token"]').exists()).toBe(true);
-        expect(wrapper.find('[data-client-test-exchange]').exists()).toBe(true);
+        expect(modalHas('[data-client-test-token="access_token"]')).toBe(true);
+        expect(modalHas('[data-client-test-exchange]')).toBe(true);
     });
 
     it('keeps the attempt when the exchange is refused', async () => {
         saveAttempt(attemptFor('s1'));
         saveResult('s1', { code: 'c1' });
 
-        const { wrapper } = await mountTest(buildClient({ authMethod: 'client_secret_basic' as Client['authMethod'], redirectUri: callbackURI() }), {
+        await mountTest(buildClient({ authMethod: 'client_secret_basic' as Client['authMethod'], redirectUri: callbackURI() }), {
             'POST /token': () => {
                 throw Object.assign(new Error('refused'), { response: { data: { error: 'invalid_client', error_description: 'bad secret' } } });
             },
         }, '/?test=s1');
 
-        await wrapper.find('[data-client-test-secret]').setValue('wrong');
-        await wrapper.find('[data-client-test-exchange]').trigger('click');
+        await inModal('[data-client-test-secret]').setValue('wrong');
+        await inModal('[data-client-test-exchange]').trigger('click');
         await flushPromises();
 
-        expect(wrapper.find('[data-client-test-error]').text()).toEqual('invalid_client: bad secret');
+        expect(inModal('[data-client-test-error]').text()).toEqual('invalid_client: bad secret');
         expect(readAttempt('s1')).toBeDefined();
     });
 });

@@ -23,6 +23,7 @@ import {
     VCFormSwitch,
 } from '@vuecs/forms';
 import type { FormOption } from '@vuecs/forms';
+import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
 import type { PropType } from 'vue';
 import {
     computed,
@@ -31,6 +32,7 @@ import {
     ref,
     watch,
 } from 'vue';
+import { omitRecord } from '@authup/kit';
 import { useRoute, useRouter } from 'vue-router';
 import { injectAdminConsoleConfig } from '../../di.ts';
 import { useErrorToast } from '../../composables/error.ts';
@@ -68,6 +70,9 @@ export default defineComponent({
         VCFormInput,
         VCFormSelect,
         VCFormSwitch,
+        VCModal,
+        VCModalContent,
+        VCModalTitle,
     },
     props: {
         entity: {
@@ -102,6 +107,7 @@ export default defineComponent({
             { key: TranslatorTranslationAppKey.CLIENT_TEST_RUN },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_STATE_UNKNOWN },
+            { key: TranslatorTranslationAppKey.CLIENT_TEST_RESULT },
             { key: TranslatorTranslationAppKey.URL_GENERATOR_OPTIONS },
         ]);
 
@@ -214,6 +220,18 @@ export default defineComponent({
         const result = computed(() => (testState.value ? readResult(testState.value) : undefined));
         const unknownState = computed(() => !!testState.value && !result.value);
 
+        // a returning test opens its result in a modal; closing it drops the
+        // marker, so a reload does not reopen it
+        const resultOpen = computed(() => !!testState.value);
+
+        const setResultOpen = (value: boolean) => {
+            if (value) {
+                return;
+            }
+
+            router.replace({ query: omitRecord(route.query, ['test']) });
+        };
+
         return {
             attempt,
             callbackURI,
@@ -225,7 +243,9 @@ export default defineComponent({
             options,
             promptOptions,
             result,
+            resultOpen,
             run,
+            setResultOpen,
             scopeLabel,
             scopeQuery,
             scopes,
@@ -365,19 +385,33 @@ export default defineComponent({
             </VCFormSwitch>
         </div>
 
-        <p
-            v-if="unknownState"
-            class="text-sm text-error"
-            data-client-test-unknown-state
+        <VCModal
+            :open="resultOpen"
+            @update:open="setResultOpen"
         >
-            {{ translations.clientTestStateUnknown }}
-        </p>
-
-        <ClientTestTokens
-            :key="$route.fullPath"
-            :entity="entity"
-            :attempt="attempt"
-            :result="result"
-        />
+            <VCModalContent
+                :theme-variant="{ size: 'xl' }"
+                class="max-h-[85vh] overflow-y-auto"
+                data-client-test-modal
+            >
+                <VCModalTitle class="mb-3">
+                    {{ translations.clientTestResult }}
+                </VCModalTitle>
+                <p
+                    v-if="unknownState"
+                    class="text-sm text-error"
+                    data-client-test-unknown-state
+                >
+                    {{ translations.clientTestStateUnknown }}
+                </p>
+                <ClientTestTokens
+                    v-else
+                    :key="$route.fullPath"
+                    :entity="entity"
+                    :attempt="attempt"
+                    :result="result"
+                />
+            </VCModalContent>
+        </VCModal>
     </div>
 </template>
