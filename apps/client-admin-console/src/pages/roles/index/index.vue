@@ -1,14 +1,14 @@
 <script lang="ts">
 import type { Role } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { ARoleDataView } from '@authup/client-web-components';
+import { ARolesView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
-        ARoleDataView,
+        ARolesView,
         EntityActivity,
     },
     emits: ['deleted'],
@@ -25,7 +25,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <ARoleDataView
+    <ARolesView
         :record-to="recordTo"
         @deleted="handleDeleted"
     >
@@ -35,5 +35,5 @@ export default defineComponent({
                 :load="loadStats"
             />
         </template>
-    </ARoleDataView>
+    </ARolesView>
 </template>

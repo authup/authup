@@ -1,14 +1,14 @@
 <script lang="ts">
 import type { Session } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { ASessionDataView } from '@authup/client-web-components';
+import { ASessionsView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
-        ASessionDataView,
+        ASessionsView,
         EntityActivity,
     },
     emits: ['failed'],
@@ -27,7 +27,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <ASessionDataView
+    <ASessionsView
         :record-to="recordTo"
         :user-to="userTo"
         :client-to="clientTo"
@@ -39,5 +39,5 @@ export default defineComponent({
                 :load="loadStats"
             />
         </template>
-    </ASessionDataView>
+    </ASessionsView>
 </template>

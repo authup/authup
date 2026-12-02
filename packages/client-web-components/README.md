@@ -4,7 +4,7 @@ The Vue 3 components of Authup's web clients, built on [`@authup/client-web-kit`
 
 - **Workflows:** the login, authorize, MFA, register, password and device forms (`ALoginForm`, `AAuthorize`, ...).
 - **Entities:** list, record, form and picker components for every Authup entity (`AUsers`, `AUserForm`, `AFormPathPicker`, ...).
-- **Data views:** a sortable table with a filter panel per collection (`AUserDataView`, `AEventDataView`, ...), embeddable in a host app. See [Embedding Data Views](https://authup.org/guide/development/data-views).
+- **Data views:** a sortable table with a filter panel per collection (`AUsersView`, `AEventsView`, ...), embeddable in a host app. See [Embedding Data Views](https://authup.org/guide/development/data-views).
 
 ```shell
 npm install @authup/client-web-kit @authup/client-web-components @authup/client-web-components-theme

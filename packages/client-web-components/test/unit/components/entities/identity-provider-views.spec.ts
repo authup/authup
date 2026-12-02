@@ -15,7 +15,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { AIdentityProviderAccountsView, AIdentityProviderRolesView } from '../../../../src/index.ts';
+import { AIdentityProviderRolesView, AUserIdentityProviderAccountsView } from '../../../../src/index.ts';
 import { Suspense, defineComponent, h } from 'vue';
 import { mountKitComponent } from '../../../utils/index.ts';
 
@@ -53,9 +53,9 @@ function readsOf(requests: FakeRequest[], path: string) {
         .map((request) => decodeURIComponent(request.url));
 }
 
-describe('AIdentityProviderAccountsView', () => {
+describe('AUserIdentityProviderAccountsView', () => {
     it('should list the user\'s linked accounts with their provider', async () => {
-        const { wrapper, httpClient } = mountKitComponent(AIdentityProviderAccountsView, { userId: USER_ID }, {
+        const { wrapper, httpClient } = mountKitComponent(AUserIdentityProviderAccountsView, { userId: USER_ID }, {
             'GET /identity-provider-accounts': () => PAGE([{
                 id: 'a1',
                 userId: USER_ID,
@@ -83,7 +83,7 @@ describe('AIdentityProviderAccountsView', () => {
     });
 
     it('should emit failed when the accounts cannot be read', async () => {
-        const { wrapper } = mountKitComponent(AIdentityProviderAccountsView, { userId: USER_ID }, {
+        const { wrapper } = mountKitComponent(AUserIdentityProviderAccountsView, { userId: USER_ID }, {
             'GET /identity-provider-accounts': () => {
                 throw new Error('forbidden');
             },

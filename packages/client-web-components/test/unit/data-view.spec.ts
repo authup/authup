@@ -13,7 +13,7 @@ import installTable from '@vuecs/table';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
-import { AUserDataView } from '../../src/index.ts';
+import { AUsersView } from '../../src/index.ts';
 
 const noop = () => undefined;
 
@@ -44,7 +44,7 @@ function mountView() {
 
     // An embedding host: no router and no provided store, so the view keeps
     // its state in memory.
-    const wrapper = mount(AUserDataView, {
+    const wrapper = mount(AUsersView, {
         global: {
             stubs: { VCIcon: true },
             plugins: [
@@ -69,7 +69,7 @@ function mountView() {
     return { wrapper, urls };
 }
 
-describe('AUserDataView', () => {
+describe('AUsersView', () => {
     it('should list and filter without a router', async () => {
         const { wrapper, urls } = mountView();
 

@@ -1,14 +1,14 @@
 <script lang="ts">
 import type { Client } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { AClientDataView } from '@authup/client-web-components';
+import { AClientsView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
-        AClientDataView,
+        AClientsView,
         EntityActivity,
     },
     emits: ['deleted'],
@@ -25,7 +25,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <AClientDataView
+    <AClientsView
         :record-to="recordTo"
         @deleted="handleDeleted"
     >
@@ -35,5 +35,5 @@ export default defineComponent({
                 :load="loadStats"
             />
         </template>
-    </AClientDataView>
+    </AClientsView>
 </template>

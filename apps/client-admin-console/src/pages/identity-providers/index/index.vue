@@ -1,14 +1,14 @@
 <script lang="ts">
 import type { IdentityProvider } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { AIdentityProviderDataView } from '@authup/client-web-components';
+import { AIdentityProvidersView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
-        AIdentityProviderDataView,
+        AIdentityProvidersView,
         EntityActivity,
     },
     emits: ['deleted'],
@@ -25,7 +25,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <AIdentityProviderDataView
+    <AIdentityProvidersView
         :record-to="recordTo"
         @deleted="handleDeleted"
     >
@@ -35,5 +35,5 @@ export default defineComponent({
                 :load="loadStats"
             />
         </template>
-    </AIdentityProviderDataView>
+    </AIdentityProvidersView>
 </template>

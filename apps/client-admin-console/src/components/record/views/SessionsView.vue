@@ -6,7 +6,7 @@
   -->
 <script lang="ts">
 import { useTranslator } from '@authup/client-web-kit';
-import { ASessionsView } from '@authup/client-web-components';
+import { AIdentitySessionsView } from '@authup/client-web-components';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
@@ -14,7 +14,7 @@ import { useToast } from '../../../composables/toast.ts';
 
 /** The package's sessions view, confirming a "log out everywhere" with a toast. */
 export default defineComponent({
-    components: { ASessionsView },
+    components: { AIdentitySessionsView },
     props: {
         entityId: {
             type: String,
@@ -45,7 +45,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <ASessionsView
+    <AIdentitySessionsView
         :entity-id="entityId"
         :entity-type="entityType"
         @revoked="handleRevoked"

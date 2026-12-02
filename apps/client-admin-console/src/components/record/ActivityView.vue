@@ -2,7 +2,7 @@
 import type { Event as EventEntity } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import type { EventDataViewField } from '@authup/client-web-components';
-import { AEventDataView, isEventSubjectActing } from '@authup/client-web-components';
+import { AEventsView, isEventSubjectActing } from '@authup/client-web-components';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 
@@ -12,7 +12,7 @@ import { computed, defineComponent } from 'vue';
  * panel's activity filter.
  */
 export default defineComponent({
-    components: { AEventDataView },
+    components: { AEventsView },
     props: {
         entity: {
             type: Object as PropType<{ id: string }>,
@@ -40,7 +40,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <AEventDataView
+    <AEventsView
         :subject="subject"
         :fields="fields"
         :record-to="recordTo"
