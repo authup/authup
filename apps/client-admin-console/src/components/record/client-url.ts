@@ -12,6 +12,9 @@ export type ClientAuthorizeURLInput = {
     clientId: string,
     redirectUri?: string,
     scopes: string[],
+    state?: string,
+    nonce?: string,
+    challenge?: string,
     prompt?: string,
     uiLocales?: string,
     loginHint?: string,
@@ -20,8 +23,8 @@ export type ClientAuthorizeURLInput = {
 };
 
 /**
- * A plain authorize link for another system to use: that system adds its
- * own state, nonce and PKCE challenge.
+ * An authorize link. Without state, nonce and challenge it is a plain link
+ * for another system to use, which adds its own.
  */
 export function buildClientAuthorizeURL(input: ClientAuthorizeURLInput) : string {
     const url = buildURL(input.apiUrl, 'authorize');
@@ -37,7 +40,14 @@ export function buildClientAuthorizeURL(input: ClientAuthorizeURLInput) : string
         url.searchParams.set('scope', input.scopes.join(' '));
     }
 
+    if (input.challenge) {
+        url.searchParams.set('code_challenge', input.challenge);
+        url.searchParams.set('code_challenge_method', 'S256');
+    }
+
     const optional : [string, string | number | undefined][] = [
+        ['state', input.state],
+        ['nonce', input.nonce],
         ['prompt', input.prompt],
         ['ui_locales', input.uiLocales],
         ['login_hint', input.loginHint],

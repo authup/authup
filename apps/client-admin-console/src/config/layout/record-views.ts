@@ -186,14 +186,15 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             props: { filterKey: 'clientId' },
         },
         {
-            key: 'url',
+            key: 'authorization',
+            aliases: ['url'],
             tab: 'security',
             label: {
                 namespace: TranslatorTranslationNamespace.APP,
-                key: TranslatorTranslationAppKey.URL_GENERATOR,
+                key: TranslatorTranslationAppKey.CLIENT_AUTHORIZATION,
             },
             permissions: [PermissionName.CLIENT_SCOPE_READ],
-            component: () => import('../../components/record/ClientUrlGenerator.vue').then((m) => m.default),
+            component: () => import('../../components/record/ClientAuthorization.vue').then((m) => m.default),
         },
         activityView(EntityType.CLIENT),
     ],

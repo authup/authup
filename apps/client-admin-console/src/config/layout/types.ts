@@ -59,6 +59,8 @@ export type RecordSummaryContext = {
 export type RecordView = {
     /** The path segment of the view's route under its tab. */
     key: string,
+    /** Retired keys of the view: their links redirect to it. */
+    aliases?: string[],
     tab: RecordViewTab,
     label: NavigationItemTranslation,
     /** The view is visible when the actor holds any of them; none means always. */
