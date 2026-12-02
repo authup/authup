@@ -31,11 +31,7 @@ function mountPrompt(identityName = 'jdoe') {
     return mount(AAccountPrompt, {
         props: { identityName },
         global: {
-            components: { VCIcon: { render: () => null } },
-            stubs: {
-                // render the button as its label + click passthrough
-                VCButton: { template: '<button @click="$emit(\'click\', $event)"><slot /></button>' },
-            },
+            stubs: { VCIcon: true },
             plugins: [pinia, [vuecs, {}], [{ install }, options]],
         },
     });
@@ -46,6 +42,20 @@ describe('AAccountPrompt', () => {
         const wrapper = mountPrompt();
 
         expect(wrapper.findAll('button')).toHaveLength(2);
+    });
+
+    it('shows the account as a row with its initial and name', () => {
+        const wrapper = mountPrompt();
+        const row = wrapper.findAll('button')[0];
+
+        expect(row.text()).toContain('J');
+        expect(row.text()).toContain('jdoe');
+    });
+
+    it('renders only the switch action without a resolved identity', () => {
+        const wrapper = mountPrompt('');
+
+        expect(wrapper.findAll('button')).toHaveLength(1);
     });
 
     it('emits continue on the primary button (continue as X)', async () => {
