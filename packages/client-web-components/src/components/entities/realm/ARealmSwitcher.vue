@@ -108,6 +108,19 @@ export default defineComponent({
             open.value = false;
         };
 
+        // Escape in the inline list; the popover closes itself and returns
+        // the focus on its own
+        const dismiss = async () => {
+            if (!open.value) {
+                return;
+            }
+
+            close();
+
+            await nextTick();
+            toggle.value?.focus();
+        };
+
         const select = async (realm: Realm) => {
             store.setRealmManagement(realm);
             close();
@@ -121,6 +134,7 @@ export default defineComponent({
             // replaces the theme's panel classes: realm.css styles the panel
             popoverThemeClass: { content: 'a-realm-switcher-popover' },
             close,
+            dismiss,
             interactive,
             label,
             listId,
@@ -193,6 +207,7 @@ export default defineComponent({
                 :manage-label="translations.manageRealms"
                 @select="select"
                 @navigate="close"
+                @close="dismiss"
             >
                 <template
                     v-if="$slots.manage"

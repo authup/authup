@@ -295,8 +295,9 @@
     .a-realm-switcher-popover {
         z-index: 50;
         width: var(--reka-popover-trigger-width, 224px);
-        max-height: min(420px, var(--reka-popover-content-available-height, 420px));
-        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        max-height: var(--reka-popover-content-available-height, 420px);
         padding: 6px;
         border: 1px solid var(--authup-realm-switcher-border-color);
         border-radius: 0.375rem;
@@ -308,8 +309,25 @@
     }
 
     .a-realm-switcher-inline {
-        max-height: 50vh;
         margin-top: 4px;
+    }
+
+    /*
+     * Search and "Manage realms" stay put; the options between them scroll,
+     * at most about eight rows tall, and shrink further to keep the
+     * popover inside the viewport.
+     */
+    .a-realm-switcher-list,
+    .a-realm-switcher-list .a-realm-select {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .a-realm-switcher-list .a-realm-list {
+        flex: 0 1 auto;
+        min-height: 0;
+        max-height: var(--authup-realm-switcher-list-max-height);
         overflow-y: auto;
     }
 
@@ -328,6 +346,12 @@
 
     .a-realm-switcher-list .a-realm-list {
         gap: 0;
+    }
+
+    .a-realm-switcher-option:focus-visible,
+    .a-realm-switcher-manage:focus-visible {
+        outline: 2px solid var(--authup-realm-switcher-check-color);
+        outline-offset: -2px;
     }
 
     .a-realm-switcher-list .a-realm-list-item--skeleton {

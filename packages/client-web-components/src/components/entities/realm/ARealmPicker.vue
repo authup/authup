@@ -6,12 +6,16 @@
   -->
 <script lang="ts">
 import type { Realm } from '@authup/core-kit';
+import { EntityType } from '@authup/core-kit';
+import { defineQuery } from '@rapiq/core';
 import type { PropType, SlotsType } from 'vue';
 import {
     computed,
     defineComponent,
+    onBeforeUnmount,
     onMounted,
     ref,
+    watch,
 } from 'vue';
 import {
     TranslatorTranslationCommonKey,
@@ -20,7 +24,11 @@ import {
 import { VCAlert, VCEmptyState } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
+import { buildEntitySearchCondition } from '../../utility/entity/collection/utils/search.ts';
 import type { RealmPickerLayout, RealmPickerSlots } from './types.ts';
+
+const LIMIT = 100;
+const SEARCH_DELAY = 250;
 
 export default defineComponent({
     components: {
@@ -49,6 +57,22 @@ export default defineComponent({
             type: Number,
             default: 8,
         },
+        // Search on the server (debounced, name and display name) instead
+        // of filtering the one page loaded, for more realms than it holds.
+        remoteSearch: {
+            type: Boolean,
+            default: false,
+        },
+        // Keep this realm first, whatever the sort or the search.
+        pinnedId: {
+            type: String,
+            default: undefined,
+        },
+        // Focus the search input once it renders.
+        focusSearch: {
+            type: Boolean,
+            default: false,
+        },
     },
     emits: ['select'],
     slots: Object as SlotsType<RealmPickerSlots>,
@@ -67,6 +91,10 @@ export default defineComponent({
         ]);
 
         const items = ref<Realm[]>([]);
+        // realms the unfiltered read reported: decides whether to search
+        const total = ref(0);
+        const pinned = ref<Realm | null>(null);
+        const searchInput = ref<{ focus: () => void } | null>(null);
         const busy = ref(false);
         // False until the first load settles. The SSR pass and the first
         // hydration frame run before onMounted's load(), so without this
@@ -81,44 +109,85 @@ export default defineComponent({
         // lone tile for a frame.
         const redirecting = ref(false);
 
-        const load = async () => {
-            if (busy.value) {
-                return;
-            }
+        // Latest wins: a slow response for an older term never replaces the
+        // matches of a newer one.
+        let generation = 0;
+
+        const load = async (term = '') => {
+            const current = ++generation;
 
             busy.value = true;
             error.value = null;
 
             try {
-                const response = await client.realm.getMany({
+                const response = await client.realm.getMany(defineQuery<Realm>({
+                    ...(term ? { filters: buildEntitySearchCondition(EntityType.REALM, term) } : {}),
                     sorts: { name: 'ASC' },
-                    pagination: { limit: 100 },
-                });
+                    pagination: { limit: LIMIT },
+                }));
+
+                if (current !== generation) {
+                    return;
+                }
 
                 items.value = response.data;
 
-                if (props.autoSelectSingle && items.value.length === 1) {
+                if (!term) {
+                    total.value = response.meta?.total ?? response.data.length;
+                }
+
+                const match = props.pinnedId ?
+                    response.data.find((realm) => realm.id === props.pinnedId) :
+                    undefined;
+
+                if (match) {
+                    pinned.value = match;
+                }
+
+                if (!term && props.autoSelectSingle && items.value.length === 1) {
                     redirecting.value = true;
                     emit('select', items.value[0]);
                 }
             } catch (e) {
-                error.value = e instanceof Error ? e.message : 'The realms could not be loaded.';
+                if (current === generation) {
+                    error.value = e instanceof Error ? e.message : 'The realms could not be loaded.';
+                }
             } finally {
-                busy.value = false;
-                loaded.value = true;
+                if (current === generation) {
+                    busy.value = false;
+                    loaded.value = true;
+                }
             }
         };
 
-        onMounted(() => load());
+        let timer : ReturnType<typeof setTimeout> | undefined;
 
-        const showSearch = computed(() => items.value.length > props.searchThreshold);
+        watch(search, (value) => {
+            if (!props.remoteSearch) {
+                return;
+            }
+
+            clearTimeout(timer);
+            timer = setTimeout(() => load(value.trim()), SEARCH_DELAY);
+        });
+
+        onBeforeUnmount(() => clearTimeout(timer));
+
+        if (props.focusSearch) {
+            watch(searchInput, (el) => el?.focus());
+        }
+
+        onMounted(() => load());
 
         const searching = computed(() => search.value.trim().length > 0);
 
-        const filtered = computed(() => {
+        const showSearch = computed(() => searching.value || Math.max(total.value, items.value.length) > props.searchThreshold);
+
+        const matched = computed(() => {
             const term = search.value.trim().toLowerCase();
 
-            if (!term) {
+            // the server already matched the term
+            if (!term || props.remoteSearch) {
                 return items.value;
             }
 
@@ -127,6 +196,16 @@ export default defineComponent({
 
                 return haystack.includes(term);
             });
+        });
+
+        const filtered = computed(() => {
+            if (!pinned.value) {
+                return matched.value;
+            }
+
+            const { id } = pinned.value;
+
+            return [pinned.value, ...matched.value.filter((realm) => realm.id !== id)];
         });
 
         const labelFor = (realm: Realm) => realm.displayName || realm.name;
@@ -163,6 +242,7 @@ export default defineComponent({
             redirecting,
             showSearch,
             searching,
+            searchInput,
             filtered,
             translations,
             labelFor,
@@ -187,7 +267,7 @@ export default defineComponent({
         </VCAlert>
 
         <div
-            v-if="!loaded || busy || redirecting"
+            v-if="!loaded || redirecting"
             :class="containerClass"
             aria-hidden="true"
         >
@@ -208,6 +288,7 @@ export default defineComponent({
                     class="a-realm-search-icon"
                 />
                 <input
+                    ref="searchInput"
                     v-model="search"
                     type="text"
                     class="a-realm-search-input"

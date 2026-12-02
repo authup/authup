@@ -98,6 +98,7 @@
         --authup-realm-switcher-border-color:       var(--vc-color-border);
         --authup-realm-switcher-popover-background: var(--vc-color-bg-elevated);
         --authup-realm-switcher-check-color:        var(--vc-color-primary-600);
+        --authup-realm-switcher-list-max-height:    calc(8 * 36px);
 
         /* login (.a-login-provider-box) ------------------------------- */
         --authup-login-provider-min-width:      120px;

@@ -23,9 +23,9 @@ import { mountKitComponent } from '../../../utils/index.ts';
 
 const MASTER = { id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3a', name: 'master' } as Realm;
 const OTHER = {
-    id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3b', 
-    name: 'other', 
-    displayName: 'Other', 
+    id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3b',
+    name: 'other',
+    displayName: 'Other',
 } as Realm;
 
 function realmHandlers(realms: Realm[]) : FakeHandlerMap {
@@ -110,9 +110,9 @@ describe('components/entities/realm/ARealmSwitcher', () => {
         await flushPromises();
 
         expect(store.realmManagement).toEqual({
-            id: OTHER.id, 
-            name: OTHER.name, 
-            displayName: OTHER.displayName, 
+            id: OTHER.id,
+            name: OTHER.name,
+            displayName: OTHER.displayName,
         });
         expect(wrapper.emitted('select')![0]![0]).toEqual(OTHER);
         expect(document.body.querySelector('.a-realm-switcher-option')).toBeNull();
@@ -140,5 +140,52 @@ describe('components/entities/realm/ARealmSwitcher', () => {
 
         expect(wrapper.find('.a-realm-switcher-inline').exists()).toBe(false);
         expect(wrapper.find('.a-realm-switcher-name').text()).toEqual('Other');
+    });
+
+    it('should search on the server past the threshold, focused on open, with the current realm first', async () => {
+        allowRealmRead(true);
+
+        const many = 'abcdefghijkl'.split('').map((letter, index) => ({
+            id: `0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e${(index + 16).toString(16)}`,
+            name: `realm-${letter}`,
+        }) as Realm);
+        const current = many[6]!;
+
+        const {
+            wrapper,
+            store,
+            httpClient,
+        } = await mountSwitcher(realmHandlers([...many]));
+
+        store.setRealmManagement(current);
+        await flushPromises();
+
+        await wrapper.find('button.a-realm-switcher-toggle').trigger('click');
+        await flushPromises();
+
+        const input = document.body.querySelector<HTMLInputElement>('.a-realm-search-input');
+
+        expect(input).not.toBeNull();
+        expect(document.activeElement).toBe(input);
+
+        const names = () => [...document.body.querySelectorAll('.a-realm-switcher-option')]
+            .map((option) => option.textContent?.trim());
+
+        expect(names()[0]).toEqual(current.name);
+        expect(names()).toHaveLength(many.length);
+
+        input!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        expect(document.activeElement?.textContent?.trim()).toEqual(current.name);
+        input!.focus();
+
+        input!.value = 'realm-b';
+        input!.dispatchEvent(new Event('input'));
+
+        await vi.waitFor(() => {
+            expect(realmReads(httpClient.requests).some((request) => decodeURIComponent(request.url).includes('realm-b'))).toBe(true);
+        });
+        await flushPromises();
+
+        expect(names()[0]).toEqual(current.name);
     });
 });

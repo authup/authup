@@ -140,6 +140,10 @@
 }
 
 /* touch targets in the drawer */
+.page-sidebar-drawer {
+    --authup-realm-switcher-list-max-height: calc(8 * 44px);
+}
+
 .page-sidebar-drawer .a-realm-switcher-option,
 .page-sidebar-drawer .a-realm-switcher-manage {
     min-height: 44px;
