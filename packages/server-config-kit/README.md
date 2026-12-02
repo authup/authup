@@ -172,7 +172,7 @@ const document = buildSchemaJSONSchema(SCHEMA, { title: 'my-service' });
 | `readEnvRaw` | The untrimmed string; skipped when blank |
 | `readEnvInt` | A plain decimal integer; any other non-blank value throws naming the variable |
 | `readEnvBool` | Lenient boolean through `envix`; an unrecognized value is skipped |
-| `readEnvBoolStrict` | Accepts `true t 1 yes y on` and `false f 0 no n off`, case-insensitive; any other non-blank value throws naming the variable |
+| `readEnvBoolStrict` | Accepts `true t 1 yes y on` and `false f 0 no n off`, case-insensitive; any other non-blank value throws envix's `InvalidValueError` with the variable in `keys` and the value left out |
 | `readEnvArray` | A comma-separated list of trimmed entries; an empty list is skipped |
 | `readEnvBoolOrString` | A boolean word as a boolean, anything else as a string (a connection URL) |
 
@@ -181,7 +181,7 @@ const document = buildSchemaJSONSchema(SCHEMA, { title: 'my-service' });
 | Export | Kind | Purpose |
 |---|---|---|
 | `defineSchema` | function | Declare an object a registry and stamp `pathPrefix` paths |
-| `readSchemaFromEnv` | function | Values of every entry carrying `env` |
+| `readSchemaFromEnv` | function | Values of every entry carrying `env`, read from an optional `Envix` source (the process environment by default) |
 | `readSchemaFromFileTree` | function | Values read from a parsed document by path |
 | `buildSchemaDefaults` | function | Static and function-valued defaults |
 | `mergeSchemaData` | function | Section-aware layering of the passes above |

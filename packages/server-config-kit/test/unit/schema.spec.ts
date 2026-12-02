@@ -5,9 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { Envix, InvalidValueError } from 'envix';
+import process from 'node:process';
 import { Container } from 'validup';
 import {
-    afterEach,
     describe,
     expect,
     it,
@@ -23,6 +24,7 @@ import {
     mountSchema,
     readEnvArray,
     readEnvBoolOrString,
+    readEnvBoolStrict,
     readEnvInt,
     readEnvString,
     readSchemaFromEnv,
@@ -203,20 +205,15 @@ describe('readSchemaFromFileTree', () => {
 });
 
 describe('readSchemaFromEnv', () => {
-    afterEach(() => {
-        delete process.env.HOST;
-        delete process.env.ADMIN_CONSOLE_HOST;
-        delete process.env.PORT;
-    });
+    const createSource = (values: Record<string, string>) => new Envix({ read: (key) => values[key] });
 
     it('should read every key carrying a variable', () => {
-        process.env.PORT = '4001';
-        process.env.HOST = '127.0.0.1';
+        const source = createSource({ PORT: '4001', HOST: '127.0.0.1' });
 
         // the READ fills only the keys that declare a variable of their own.
         // A listener inheriting the deployment-wide host does it in
         // `resolveSchemaData`, over merged data, not here.
-        expect(readSchemaFromEnv(SCHEMA)).toEqual({
+        expect(readSchemaFromEnv(SCHEMA, source)).toEqual({
             host: '127.0.0.1',
             core: { port: 4001 },
             adminConsole: {},
@@ -230,11 +227,11 @@ describe('readSchemaFromEnv', () => {
      * means seeing what that key resolved to.
      */
     it('should let a listener inherit the deployment-wide host', () => {
-        process.env.HOST = '127.0.0.1';
+        const source = createSource({ HOST: '127.0.0.1' });
 
         const resolved = resolveSchemaData(
             SCHEMA,
-            mergeSchemaData(SCHEMA, buildSchemaDefaults(SCHEMA), readSchemaFromEnv(SCHEMA)),
+            mergeSchemaData(SCHEMA, buildSchemaDefaults(SCHEMA), readSchemaFromEnv(SCHEMA, source)),
         ) as any;
 
         expect(resolved.core.host).toEqual('127.0.0.1');
@@ -242,12 +239,11 @@ describe('readSchemaFromEnv', () => {
     });
 
     it('should prefer a listener own variable over the deployment-wide one', () => {
-        process.env.HOST = '127.0.0.1';
-        process.env.ADMIN_CONSOLE_HOST = '10.0.0.5';
+        const source = createSource({ HOST: '127.0.0.1', ADMIN_CONSOLE_HOST: '10.0.0.5' });
 
         const resolved = resolveSchemaData(
             SCHEMA,
-            mergeSchemaData(SCHEMA, buildSchemaDefaults(SCHEMA), readSchemaFromEnv(SCHEMA)),
+            mergeSchemaData(SCHEMA, buildSchemaDefaults(SCHEMA), readSchemaFromEnv(SCHEMA, source)),
         ) as any;
 
         expect(resolved.core.host).toEqual('127.0.0.1');
@@ -255,7 +251,55 @@ describe('readSchemaFromEnv', () => {
     });
 
     it('should skip a key whose variables are all unset', () => {
-        expect(readSchemaFromEnv(SCHEMA)).toEqual({ core: {}, adminConsole: {} });
+        expect(readSchemaFromEnv(SCHEMA, createSource({}))).toEqual({ core: {}, adminConsole: {} });
+    });
+
+    it('should read the given source alone, the process environment by default', () => {
+        const previous = process.env.PORT;
+
+        process.env.PORT = '4999';
+
+        try {
+            expect(readSchemaFromEnv(SCHEMA, createSource({}))).toEqual({ core: {}, adminConsole: {} });
+            expect(readSchemaFromEnv(SCHEMA)).toEqual({ core: { port: 4999 }, adminConsole: {} });
+        } finally {
+            if (typeof previous === 'undefined') {
+                delete process.env.PORT;
+            } else {
+                process.env.PORT = previous;
+            }
+        }
+    });
+});
+
+describe('readEnvBoolStrict', () => {
+    it('should read the boolean vocabulary in any case', () => {
+        for (const raw of ['true', 'T', '1', 'yes', 'Y', 'on']) {
+            expect(readEnvBoolStrict(raw, 'MFA_REQUIRED')).toEqual(true);
+        }
+
+        for (const raw of ['false', 'F', '0', 'no', 'N', 'OFF']) {
+            expect(readEnvBoolStrict(raw, 'MFA_REQUIRED')).toEqual(false);
+        }
+
+        expect(readEnvBoolStrict('  ', 'MFA_REQUIRED')).toBeUndefined();
+    });
+
+    it('should name the variable but never the value it refuses', () => {
+        const secret = 's3cr3t-pasted-by-mistake';
+
+        let error : unknown;
+
+        try {
+            readEnvBoolStrict(secret, 'MFA_REQUIRED');
+        } catch (e) {
+            error = e;
+        }
+
+        expect(error).toBeInstanceOf(InvalidValueError);
+        expect((error as InvalidValueError).keys).toEqual(['MFA_REQUIRED']);
+        expect((error as InvalidValueError).message).toContain('MFA_REQUIRED');
+        expect((error as InvalidValueError).message).not.toContain(secret);
     });
 });
 

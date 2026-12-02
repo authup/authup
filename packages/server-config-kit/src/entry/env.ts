@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { read } from 'envix';
+import { type Envix, envix } from 'envix';
 import type { SchemaEntryInput } from '../types.ts';
 
 /**
@@ -24,13 +24,18 @@ export function resolveSchemaEnvNames(entry: SchemaEntryInput<any, any>) : strin
  * below it. A key that INHERITS another one's value says so with `resolve`,
  * which runs over merged data and can therefore see what the other key
  * actually resolved to; this pass sees one entry and one variable.
+ *
+ * The variable is read from `source`, the process environment unless given.
  */
-export function readSchemaEntryFromEnv<T, K extends keyof T>(entry: SchemaEntryInput<T, any>) : T[K] | undefined {
+export function readSchemaEntryFromEnv<T, K extends keyof T>(
+    entry: SchemaEntryInput<T, any>,
+    source: Envix = envix,
+) : T[K] | undefined {
     if (!entry.env || !entry.readEnv) {
         return undefined;
     }
 
-    const raw = read(entry.env);
+    const raw = source.read(entry.env);
 
     if (typeof raw !== 'string') {
         return undefined;

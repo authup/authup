@@ -6,6 +6,9 @@
  */
 
 import {
+    type Envix,
+    InvalidValueError,
+    envix,
     toArray,
     toBool,
     toInt,
@@ -33,7 +36,10 @@ export const readEnvBool : SchemaEnvReader = (raw) => toBool(raw);
  * Boolean env reader that FAILS LOUD on a set-but-unrecognized value instead
  * of silently falling back to the default (envix's `readBool` swallows e.g.
  * `MFA_REQUIRED=yes`). Reserved for security-relevant toggles where a silent
- * default is a weakened posture. Returns `undefined` when the var is blank.
+ * default is a weakened posture. The error is envix's `InvalidValueError`
+ * naming the variable in `keys`; the value stays out of it, since a
+ * mis-pasted secret must not reach the boot log. Returns `undefined` when the
+ * var is blank.
  */
 export const readEnvBoolStrict : SchemaEnvReader = (raw, name) => {
     if (raw.trim().length === 0) {
@@ -50,7 +56,10 @@ export const readEnvBoolStrict : SchemaEnvReader = (raw, name) => {
         return false;
     }
 
-    throw new Error(`The environment variable ${name} must be a boolean value (received "${raw}").`);
+    throw new InvalidValueError({
+        message: `The environment variable ${name} must be a boolean value.`,
+        keys: [name],
+    });
 };
 
 /**
@@ -95,8 +104,10 @@ export const readEnvRaw : SchemaEnvReader = (raw) => (raw.trim().length > 0 ? ra
  * The values every schema key carrying an environment variable name reads
  * from the environment. A key without one, an unset variable, and a reader
  * answering undefined are all skipped, so the caller's own defaults stand.
+ *
+ * Variables are read from `source`, the process environment unless given.
  */
-export function readSchemaFromEnv<T>(schema: SchemaInput<T>) : Partial<T> {
+export function readSchemaFromEnv<T>(schema: SchemaInput<T>, source: Envix = envix) : Partial<T> {
     const options : Record<string, unknown> = {};
 
     const keys = Object.keys(schema) as (keyof T)[];
@@ -105,7 +116,7 @@ export function readSchemaFromEnv<T>(schema: SchemaInput<T>) : Partial<T> {
         const entry = schema[key];
 
         if (isSchemaEntryInput(entry)) {
-            const value = readSchemaEntryFromEnv(entry);
+            const value = readSchemaEntryFromEnv(entry, source);
 
             if (typeof value !== 'undefined') {
                 options[key as string] = value;
@@ -115,7 +126,7 @@ export function readSchemaFromEnv<T>(schema: SchemaInput<T>) : Partial<T> {
         }
 
         if (isSchemaInput(entry)) {
-            options[key as string] = readSchemaFromEnv<any>(entry);
+            options[key as string] = readSchemaFromEnv<any>(entry, source);
 
             continue;
         }
