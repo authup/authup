@@ -17,4 +17,5 @@ export * from './mail.ts';
 export * from './permission.ts';
 export * from './policy.ts';
 export * from './scope.ts';
+export * from './validation.ts';
 export * from './vuecs.ts';

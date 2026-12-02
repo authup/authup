@@ -7,8 +7,8 @@ import {
     usePermissionCheck,
     useTranslation,
     useTranslations,
-    useTranslator,
 } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { APaths } from './APaths.ts';
 import {
     TranslatorTranslationActionKey,
@@ -138,7 +138,7 @@ export default defineComponent({
         });
 
         const confirmDialog = useAlertDialog();
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         // A folder delete is never refused on occupancy: the cascade removes
         // the subtree and the SET NULL unfiles every user and client in it, so

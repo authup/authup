@@ -4,7 +4,8 @@ import {
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { injectHTTPClient, useTranslation, useTranslator } from '@authup/client-web-kit';
+import { injectHTTPClient, useTranslation } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import type { User } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
 import { VCIcon } from '@vuecs/icon';
@@ -12,7 +13,7 @@ import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRecordTabs, useRecordViewCrumb } from '../../composables/record-views.ts';
-import { buildRecordHeading } from '../../composables/record.ts';
+import { buildRecordHeading, replaceRecordKeyWithId } from '../../composables/record.ts';
 import { LayoutSection } from '../../config/layout/index.ts';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, buildPathAncestors, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
@@ -32,7 +33,7 @@ export default defineComponent({
         // below is awaited.
         const breadcrumbBase = useSectionBreadcrumb(LayoutSection.USERS);
 
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         const userLabel = useTranslation({
             namespace: TranslatorTranslationNamespace.ENTITY,
@@ -59,6 +60,8 @@ export default defineComponent({
         } catch {
             await router.replace({ path: '/users' });
         }
+
+        await replaceRecordKeyWithId(router, route, entity.value?.id);
 
         entityId.value = entity.value?.id;
 

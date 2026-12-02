@@ -14,7 +14,11 @@ import {
 } from '../host/index.ts';
 import type { HostCommandContext } from '../host/index.ts';
 
-function describeExpiry(expiresAt: number, now = Date.now()) : string {
+function describeExpiry(expiresAt: number | undefined, now = Date.now()) : string {
+    if (typeof expiresAt === 'undefined') {
+        return 'expiry unknown';
+    }
+
     const seconds = Math.round((expiresAt - now) / 1000);
 
     if (seconds <= 0) {

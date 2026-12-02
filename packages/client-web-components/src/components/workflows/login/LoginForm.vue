@@ -25,8 +25,8 @@ import {
     injectHTTPClient,
     injectStore,
     useTranslations,
-    useTranslator,
 } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
@@ -152,7 +152,7 @@ export default defineComponent({
             },
         ]);
 
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         const busy = ref(false);
 

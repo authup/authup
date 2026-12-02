@@ -12,7 +12,7 @@ export function createFileTokenStorage(store: IHostStore) : IHostTokenStorage {
         async read(host) {
             const entry = (await store.read()).hosts[host];
 
-            if (!entry || !entry.accessToken || entry.expiresAt === undefined) {
+            if (!entry || !entry.accessToken) {
                 return undefined;
             }
 
@@ -30,7 +30,12 @@ export function createFileTokenStorage(store: IHostStore) : IHostTokenStorage {
                 throw new Error(`No entry for ${host} to keep the tokens on.`);
             }
 
-            document.hosts[host] = { ...entry, ...tokens };
+            // the previous expiry must not outlive a grant that names none
+            document.hosts[host] = {
+                ...entry,
+                expiresAt: undefined,
+                ...tokens,
+            };
 
             await store.write(document);
         },

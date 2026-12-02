@@ -15,7 +15,7 @@ import {
     RealmScope,
     createAuthorizationCheckEvaluator,
 } from '@authup/access';
-import { OAuth2Error, OAuth2SubKind } from '@authup/specs';
+import { OAuth2Error, OAuth2SubKind, getOAuth2TokenGrantExpiresIn } from '@authup/specs';
 import { computed, ref } from 'vue';
 import type {
     OAuth2TokenGrantResponse,
@@ -1018,9 +1018,13 @@ export function createStore(context: StoreCreateContext) {
     const applyTokenGrantResponse = (
         response: OAuth2TokenGrantResponse,
     ) => {
-        const expireDate = new Date(Date.now() + response.expires_in * 1000);
+        // An unknown expiry arms no refresh timer: the 401 renewal path
+        // refreshes once the token is refused.
+        const expiresIn = getOAuth2TokenGrantExpiresIn(response);
 
-        setAccessTokenExpireDate(expireDate);
+        setAccessTokenExpireDate(typeof expiresIn === 'number' ?
+            new Date(Date.now() + expiresIn * 1000) :
+            null);
         setAccessToken(response.access_token);
 
         if (response.refresh_token) {
@@ -1060,16 +1064,23 @@ export function createStore(context: StoreCreateContext) {
      * The grant this instance holds, or undefined when it holds none.
      */
     const readCurrentGrant = () : OAuth2TokenGrantResponse | undefined => {
-        if (!accessToken.value || !refreshToken.value || !accessTokenExpireDate.value) {
+        if (!accessToken.value || !refreshToken.value) {
             return undefined;
         }
 
-        return {
+        const grant : OAuth2TokenGrantResponse = {
             access_token: accessToken.value,
             refresh_token: refreshToken.value,
-            expires_in: Math.max(1, Math.floor((new Date(accessTokenExpireDate.value).getTime() - Date.now()) / 1000)),
             token_type: 'Bearer',
         };
+
+        if (accessTokenExpireDate.value) {
+            const expireTime = new Date(accessTokenExpireDate.value).getTime();
+
+            grant.expires_in = Math.max(1, Math.floor((expireTime - Date.now()) / 1000));
+        }
+
+        return grant;
     };
 
     const readAdoptableGrant = (presented: string) : OAuth2TokenGrantResponse | undefined => {
@@ -1086,10 +1097,19 @@ export function createStore(context: StoreCreateContext) {
             !cookieRefreshToken ||
             cookieRefreshToken === presented ||
             typeof cookieAccessToken !== 'string' ||
-            !cookieAccessToken ||
-            !cookieExpireDate
+            !cookieAccessToken
         ) {
             return undefined;
+        }
+
+        // No expire date cookie: the grant's expiry is unknown, which
+        // applyTokenGrantResponse derives from the access token again.
+        if (!cookieExpireDate) {
+            return {
+                access_token: cookieAccessToken,
+                refresh_token: cookieRefreshToken,
+                token_type: 'Bearer',
+            };
         }
 
         const expireTime = new Date(cookieExpireDate).getTime();

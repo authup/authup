@@ -1,5 +1,6 @@
 <script lang="ts">
-import { injectHTTPClient, useTranslations, useTranslator } from '@authup/client-web-kit';
+import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { ATrustAnchorForm } from '@authup/client-web-components';
 import type { TrustAnchor } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationEntityKey, TranslatorTranslationNamespace } from '@authup/i18n';
@@ -8,7 +9,7 @@ import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
-import { buildRecordHeading } from '../../composables/record.ts';
+import { buildRecordHeading, replaceRecordKeyWithId } from '../../composables/record.ts';
 import { LayoutSection } from '../../config/layout/index.ts';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
@@ -36,7 +37,7 @@ export default defineComponent({
         const toast = useToast();
         const errorToast = useErrorToast();
 
-        const translate = useTranslator();
+        const translate = useTranslate();
         const translations = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.ENTITY,
@@ -60,6 +61,8 @@ export default defineComponent({
         } catch {
             await router.replace({ path: '/trust-anchors' });
         }
+
+        await replaceRecordKeyWithId(router, route, entity.value?.id);
 
         const handleUpdated = async (updated: TrustAnchor) => {
             if (entity.value) {

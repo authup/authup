@@ -132,23 +132,6 @@ export function useTranslation(input: GetContextReactive): Ref<string> {
 }
 
 /**
- * Imperative counterpart to {@see useTranslation} for non-reactive,
- * event-time lookups — toast bodies built when a mutation resolves, or
- * nav-label resolution inside the async `Navigation.reduce()` pipeline,
- * where a render-time `Ref` is the wrong shape. Captures the injected
- * ilingo instance + locale `Ref` at call site (so it must run in
- * `setup()`), then returns a translate function that reads the current
- * `locale.value` on each invocation. Missing keys resolve to the bare
- * key value rather than `undefined`.
- */
-export function useTranslator(): (ctx: GetContext) => Promise<string> {
-    const ilingo = injectIlingo();
-    const locale = injectLocale();
-
-    return async (ctx) => (await ilingo.get({ ...ctx, locale: locale.value })) ?? ctx.key;
-}
-
-/**
  * Translate the visible errors of a `@validup/vue` `FieldState` to
  * localized messages. Successor to the previous
  * `useTranslationsForBaseValidation` — reads `fieldState.$errors`

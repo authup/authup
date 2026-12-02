@@ -37,10 +37,14 @@ vi.mock('@authup/client-web-kit', () => ({
     injectStore: () => useStore(),
     injectHTTPClient: () => ({ getBaseURL: () => 'http://localhost:3000/' }),
     injectTranslatorLocale: () => ref('en'),
-    useTranslator: () => () => '',
     useTranslationsForNamespace: (_namespace: string, items: { key: string }[]) => reactive(
         Object.fromEntries(items.map((item) => [item.key, item.key])),
     ),
+}));
+
+vi.mock('@ilingo/vue', async (importOriginal) => ({
+    ...await importOriginal<Record<string, unknown>>(),
+    useTranslate: () => async () => '',
 }));
 
 vi.mock('../../src/config/layout/index.ts', () => ({

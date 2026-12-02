@@ -129,9 +129,10 @@ const IGNORED : Record<string, Record<string, string>> = {
 };
 
 /**
- * The configuration surface of @hapic/oauth2's api base class.
+ * The configuration surface and the protected request helpers of
+ * hapic's api base class.
  */
-const IGNORED_EVERYWHERE = new Set(['setClient', 'setOptions', 'setOption', 'withBaseURL']);
+const IGNORED_EVERYWHERE = new Set(['setClient', 'setOptions', 'setOption', 'withBaseURL', 'call', 'createError']);
 
 const CLIENT_METHODS : MethodTable = {
     getJwks: (o) => [o],

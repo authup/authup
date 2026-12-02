@@ -6,7 +6,13 @@
  */
 
 import { SystemPolicyName } from '@authup/access';
-import { EventName, PermissionName, ScopeName } from '@authup/core-kit';
+import {
+    ClientIssueCode,
+    EventName,
+    IdentityProviderIssueCode,
+    PermissionName,
+    ScopeName,
+} from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
 import type { Translations } from 'ilingo';
 import { describe, expect, it } from 'vitest';
@@ -44,6 +50,10 @@ const EXPECTED_KEYS: Record<`${TranslatorTranslationNamespace}`, string[]> = {
     [TranslatorTranslationNamespace.POLICY]: Object.values(SystemPolicyName),
     [TranslatorTranslationNamespace.SCOPE]: Object.values(ScopeName),
     [TranslatorTranslationNamespace.EVENT]: Object.values(EventName),
+    [TranslatorTranslationNamespace.VALIDUP]: [
+        ...Object.values(ClientIssueCode),
+        ...Object.values(IdentityProviderIssueCode),
+    ],
 };
 
 /**

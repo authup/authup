@@ -9,13 +9,12 @@ import {
     injectHTTPClient,
     injectStore,
     useTranslations,
-    useTranslator,
 } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { AUserForm } from '@authup/client-web-components';
 import type { Path, User } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,
-    TranslatorTranslationCommonKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
@@ -48,12 +47,14 @@ export default defineComponent({
 
         const toasts = useAccountToasts();
         const pageError = usePageError();
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         const translations = useTranslations([
+            // the page's tab label, like every account page; "General" is
+            // the title of the form's first section
             {
-                namespace: TranslatorTranslationNamespace.COMMON,
-                key: TranslatorTranslationCommonKey.GENERAL,
+                namespace: TranslatorTranslationNamespace.APP,
+                key: TranslatorTranslationAppKey.ACCOUNT,
             },
             {
                 namespace: TranslatorTranslationNamespace.FIELD,
@@ -116,7 +117,7 @@ export default defineComponent({
 <template>
     <div>
         <h2 class="text-lg font-semibold mb-2">
-            {{ translations.general }}
+            {{ translations.account }}
         </h2>
         <PageError
             v-if="error"

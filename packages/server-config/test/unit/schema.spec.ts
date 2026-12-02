@@ -16,6 +16,7 @@ import {
     readSchemaFromFileTree,
     resolveSchemaData,
 } from '@authup/server-config-kit';
+import { Envix } from 'envix';
 import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 import {
@@ -154,19 +155,9 @@ describe('SCHEMA', () => {
 
         expect((resolve(file) as any).core.worker.port).toEqual(4002);
 
-        const previous = process.env.WORKER_PORT;
+        const source = new Envix({ read: (key) => (key === 'WORKER_PORT' ? '4003' : undefined) });
 
-        process.env.WORKER_PORT = '4003';
-
-        try {
-            expect((resolve(file, readSchemaFromEnv<AuthupConfig>(SCHEMA)) as any).core.worker.port).toEqual(4003);
-        } finally {
-            if (typeof previous === 'undefined') {
-                delete process.env.WORKER_PORT;
-            } else {
-                process.env.WORKER_PORT = previous;
-            }
-        }
+        expect((resolve(file, readSchemaFromEnv<AuthupConfig>(SCHEMA, source)) as any).core.worker.port).toEqual(4003);
     });
 
     it('accepts only TCP ports or zero for the worker listener', () => {

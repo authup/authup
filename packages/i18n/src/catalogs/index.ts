@@ -27,7 +27,7 @@ import type {
 import {
     TranslatorTranslationNamespace,
 } from '../constants.ts';
-import type { NamespaceTranslations, SystemPolicyNameValue } from '../types.ts';
+import type { NamespaceTranslations, SystemPolicyNameValue, ValidationIssueCodeValue } from '../types.ts';
 import {
     TranslatorTranslationActionEnglish,
     TranslatorTranslationAppEnglish,
@@ -41,6 +41,7 @@ import {
     TranslatorTranslationPermissionEnglish,
     TranslatorTranslationPolicyEnglish,
     TranslatorTranslationScopeEnglish,
+    TranslatorTranslationValidationEnglish,
     TranslatorTranslationVuecsEnglish,
 } from './en/index.ts';
 import {
@@ -56,6 +57,7 @@ import {
     TranslatorTranslationPermissionGerman,
     TranslatorTranslationPolicyGerman,
     TranslatorTranslationScopeGerman,
+    TranslatorTranslationValidationGerman,
     TranslatorTranslationVuecsGerman,
 } from './de/index.ts';
 import {
@@ -71,6 +73,7 @@ import {
     TranslatorTranslationPermissionFrench,
     TranslatorTranslationPolicyFrench,
     TranslatorTranslationScopeFrench,
+    TranslatorTranslationValidationFrench,
     TranslatorTranslationVuecsFrench,
 } from './fr/index.ts';
 import {
@@ -86,6 +89,7 @@ import {
     TranslatorTranslationPermissionSpanish,
     TranslatorTranslationPolicySpanish,
     TranslatorTranslationScopeSpanish,
+    TranslatorTranslationValidationSpanish,
     TranslatorTranslationVuecsSpanish,
 } from './es/index.ts';
 
@@ -114,6 +118,7 @@ type LocaleNamespaces = {
     policy: NamespaceTranslations<SystemPolicyNameValue>,
     scope: NamespaceTranslations<`${ScopeName}`>,
     event: NamespaceTranslations<`${EventName}`>,
+    validation: NamespaceTranslations<ValidationIssueCodeValue>,
 };
 
 /**
@@ -136,6 +141,7 @@ function defineAuthupLocale(code: string, namespaces: LocaleNamespaces) {
         defineNamespace(TranslatorTranslationNamespace.POLICY, [defineTranslations(namespaces.policy)]),
         defineNamespace(TranslatorTranslationNamespace.SCOPE, [defineTranslations(namespaces.scope)]),
         defineNamespace(TranslatorTranslationNamespace.EVENT, [defineTranslations(namespaces.event)]),
+        defineNamespace(TranslatorTranslationNamespace.VALIDUP, [defineTranslations(namespaces.validation)]),
     ];
 
     return defineLocale(code, children);
@@ -170,6 +176,7 @@ export const CATALOGS = defineCatalog([
         policy: TranslatorTranslationPolicyEnglish,
         scope: TranslatorTranslationScopeEnglish,
         event: TranslatorTranslationEventEnglish,
+        validation: TranslatorTranslationValidationEnglish,
     }),
     defineAuthupLocale('de', {
         entity: TranslatorTranslationEntityGerman,
@@ -185,6 +192,7 @@ export const CATALOGS = defineCatalog([
         policy: TranslatorTranslationPolicyGerman,
         scope: TranslatorTranslationScopeGerman,
         event: TranslatorTranslationEventGerman,
+        validation: TranslatorTranslationValidationGerman,
     }),
     defineAuthupLocale('fr', {
         entity: TranslatorTranslationEntityFrench,
@@ -200,6 +208,7 @@ export const CATALOGS = defineCatalog([
         policy: TranslatorTranslationPolicyFrench,
         scope: TranslatorTranslationScopeFrench,
         event: TranslatorTranslationEventFrench,
+        validation: TranslatorTranslationValidationFrench,
     }),
     defineAuthupLocale('es', {
         entity: TranslatorTranslationEntitySpanish,
@@ -215,5 +224,6 @@ export const CATALOGS = defineCatalog([
         policy: TranslatorTranslationPolicySpanish,
         scope: TranslatorTranslationScopeSpanish,
         event: TranslatorTranslationEventSpanish,
+        validation: TranslatorTranslationValidationSpanish,
     }),
 ]);

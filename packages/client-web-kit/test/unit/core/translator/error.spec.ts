@@ -5,14 +5,16 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { ClientValidator, IdentityProviderLDAPAttributesValidator } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
+import { ValidatorGroup } from '@authup/kit';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { useErrorTranslator } from '../../../../src/index.ts';
 import { mountKitComponent } from '../../../utils/index.ts';
 
-function mountTranslator(error: unknown) {
+function mountTranslator(error: unknown, locale?: string) {
     const component = defineComponent({
         setup() {
             const translate = useErrorTranslator();
@@ -26,7 +28,7 @@ function mountTranslator(error: unknown) {
         },
     });
 
-    return mountKitComponent(component);
+    return mountKitComponent(component, undefined, {}, { translatorLocale: locale });
 }
 
 describe('useErrorTranslator', () => {
@@ -70,5 +72,30 @@ describe('useErrorTranslator', () => {
         await flushPromises();
 
         expect(wrapper.text()).toEqual('The request could not be processed.');
+    });
+
+    it('should translate a domain validation code in the active locale', async () => {
+        const error = await new ClientValidator()
+            .run({ backchannelLogoutUri: 'https://user:secret@app.example.com/logout' }, { group: ValidatorGroup.UPDATE })
+            .catch((e: unknown) => e);
+
+        const { wrapper } = mountTranslator(error, 'de');
+
+        await flushPromises();
+
+        expect(wrapper.text()).toEqual('Die URL darf keinen Benutzernamen und kein Passwort enthalten');
+    });
+
+    it('should interpolate the data of a parameterized domain validation code', async () => {
+        const input : Record<string, unknown> = { protocol: 'oauth2' };
+        const error = await new IdentityProviderLDAPAttributesValidator({ pathsToInclude: ['protocol'] })
+            .run(input)
+            .catch((e: unknown) => e);
+
+        const { wrapper } = mountTranslator(error);
+
+        await flushPromises();
+
+        expect(wrapper.text()).toEqual('The protocol must be ldap');
     });
 });

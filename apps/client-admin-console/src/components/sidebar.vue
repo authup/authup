@@ -8,14 +8,13 @@
 
 import { buildURL } from '@authup/kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import { ITranslateT } from '@ilingo/vue';
+import { ITranslateT, useTranslate } from '@ilingo/vue';
 import {
     StoreAuthStatus,
     injectHTTPClient,
     injectStore,
     injectTranslatorLocale,
     useTranslationsForNamespace,
-    useTranslator,
 } from '@authup/client-web-kit';
 import { VCIcon } from '@vuecs/icon';
 import { storeToRefs } from 'pinia';
@@ -57,7 +56,7 @@ export default defineComponent({
         const api = injectHTTPClient();
         const docsUrl = computed(() => buildURL(api.getBaseURL(), 'docs/').href);
 
-        const translate = useTranslator();
+        const translate = useTranslate();
         const locale = injectTranslatorLocale();
 
         // The sidebar resolver filters items against the live session via

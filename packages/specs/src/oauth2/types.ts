@@ -16,7 +16,7 @@ export type OAuth2TokenGrantResponse = {
 
     refresh_token_expires_in?: number,
 
-    expires_in: number,
+    expires_in?: number,
 
     token_type: string,
 

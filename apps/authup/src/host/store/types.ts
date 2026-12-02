@@ -10,7 +10,7 @@ export type HostStorage = 'keychain' | 'file';
 export type HostTokens = {
     accessToken: string,
     refreshToken?: string,
-    expiresAt: number,
+    expiresAt?: number,
 };
 
 export type HostEntry = {
