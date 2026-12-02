@@ -79,7 +79,10 @@ export default defineComponent({
          * The sections to render, in order: a key of `KEY_FORM_SECTIONS`,
          * `submit` for the button, or a custom key with a `section-<key>`
          * slot. Hiding a section keeps its fields' validation, so hiding one
-         * with a required field leaves the form unsubmittable.
+         * with a required field leaves the form unsubmittable. A replaced
+         * Material section also receives `importEnabled` and
+         * `setImportEnabled`: a create sends the given material only once
+         * import is enabled, and generates it otherwise.
          */
         sections: {
             type: Array as PropType<string[]>,
@@ -279,6 +282,10 @@ export default defineComponent({
             isEditing,
             isEnc,
             importEnabled,
+            // the Material slot's switch to importing: without it a create generates the material
+            setImportEnabled: (value: boolean) => {
+                importEnabled.value = value;
+            },
             realmLock,
             useOptions,
             algorithmOptions,
@@ -439,6 +446,8 @@ export default defineComponent({
                         name="section-material"
                         :fields="v.fields"
                         :busy="busy"
+                        :import-enabled="importEnabled"
+                        :set-import-enabled="setImportEnabled"
                     >
                         <div class="a-form-section-full">
                             <VCFormGroup>

@@ -128,6 +128,9 @@ export default defineComponent({
                 return;
             }
 
+            // the identity the operator confirms for, not whichever one the view shows by then
+            const target = props.entityId;
+
             const confirmed = await confirmDialog({
                 title: translations.sessionRevokeAllConfirmTitle,
                 description: translations.sessionRevokeAllConfirmDescription,
@@ -136,14 +139,14 @@ export default defineComponent({
                 tone: 'error',
             });
 
-            if (!confirmed) {
+            if (!confirmed || props.entityId !== target) {
                 return;
             }
 
             revoking.value = true;
 
             try {
-                const response = await httpClient.session.deleteMany({ filters: { userId: props.entityId } });
+                const response = await httpClient.session.deleteMany({ filters: { userId: target } });
 
                 emit('revoked', response.count);
 

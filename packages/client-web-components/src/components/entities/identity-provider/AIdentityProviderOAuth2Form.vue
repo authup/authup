@@ -11,7 +11,6 @@ import type { PropType } from 'vue';
 import {
     computed,
     defineComponent,
-    nextTick,
     reactive,
     ref,
 } from 'vue';
@@ -153,9 +152,20 @@ export default defineComponent({
         type BasicFields = { assign: (data: Record<string, unknown>) => void };
 
         const basicFieldsRef = ref<BasicFields | null>(null);
-        // A function ref: inside the section loop a named ref would collect an array.
+        // A function ref: inside the section loop a named ref would collect an
+        // array. A new provider's preset names it whenever the General fields
+        // mount, on the first render or once a host shows the section.
         const setBasicFieldsRef = (el: unknown) => {
+            const previous = basicFieldsRef.value;
+
             basicFieldsRef.value = (el as BasicFields | null) ?? null;
+
+            if (!previous && basicFieldsRef.value && !manager.data.value && presetEff.value) {
+                basicFieldsRef.value.assign({
+                    name: presetEff.value,
+                    slug: presetEff.value,
+                });
+            }
         };
 
         onChange(presetEff, () => {
@@ -174,23 +184,6 @@ export default defineComponent({
 
             basicFieldsRef.value.assign({ name: '', slug: '' });
         });
-
-        function initForm() {
-            nextTick(() => {
-                if (
-                    !manager.data.value &&
-                    presetEff.value &&
-                    basicFieldsRef.value
-                ) {
-                    basicFieldsRef.value.assign({
-                        name: presetEff.value,
-                        slug: presetEff.value,
-                    });
-                }
-            });
-        }
-
-        initForm();
 
         const submit = async () => {
             if (isInvalid.value) {

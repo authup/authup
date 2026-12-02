@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { FakeRequest } from '@authup/core-http-kit/testing';
 import type { VueWrapper } from '@vue/test-utils';
 import { flushPromises } from '@vue/test-utils';
 import {
@@ -18,6 +19,7 @@ import AKeyForm from '../../../../src/components/entities/key/AKeyForm.vue';
 import APermissionForm from '../../../../src/components/entities/permission/APermissionForm.vue';
 import APolicyForm from '../../../../src/components/entities/policy/APolicyForm.vue';
 import ATrustAnchorForm from '../../../../src/components/entities/trust-anchor/ATrustAnchorForm.vue';
+import { AFormSubmit } from '../../../../src/components/utility/index.ts';
 import { mountKitComponent } from '../../../utils/index.ts';
 
 const ENTITY = {
@@ -92,6 +94,46 @@ describe.each<[string, Component, Record<string, unknown>, string[]]>([
 
         expect(readOrder(wrapper)).toEqual([second, 'custom', 'submit']);
         expect(readOrder(wrapper)).not.toContain(first);
+    });
+});
+
+describe('replaced sections', () => {
+    it('should import the key material a replaced Material section supplies', async () => {
+        let body : Record<string, unknown> | undefined;
+
+        const { wrapper } = mountKitComponent(AKeyForm, {}, {
+            'POST /keys': (request: FakeRequest) => {
+                body = request.body as Record<string, unknown>;
+
+                return { data: { id: ENTITY.id, ...body }, meta: {} };
+            },
+            '*': () => ({
+                data: [],
+                meta: {
+                    total: 0,
+                    limit: 10,
+                    offset: 0,
+                },
+            }),
+        }, {}, {
+            stubs: { VCIcon: true },
+            slots: {
+                'section-material': `<button
+                    type="button"
+                    class="use-import"
+                    @click="params.setImportEnabled(true); params.fields.decryptionKey.$model.value = 'PRIVATE KEY'"
+                />`,
+            },
+        });
+
+        mounted.push(wrapper);
+
+        await flushPromises();
+        await wrapper.find('.use-import').trigger('click');
+        await wrapper.findComponent(AFormSubmit).vm.$emit('submit');
+        await flushPromises();
+
+        expect(body?.decryptionKey).toEqual('PRIVATE KEY');
     });
 });
 

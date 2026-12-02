@@ -146,6 +146,16 @@ describe('AIdentityProviderOAuth2Form sections', () => {
 
         expect(wrapper.findComponent(ANameInput).props('modelValue')).toEqual('github');
     });
+
+    it('should prefill the name when a host shows General only later', async () => {
+        const { wrapper } = mountForm(undefined, { preset: 'github', sections: ['submit'] });
+
+        await flushPromises();
+        await wrapper.setProps({ sections: ['general', 'submit'] });
+        await flushPromises();
+
+        expect(wrapper.findComponent(ANameInput).props('modelValue')).toEqual('github');
+    });
 });
 
 function findUpdateRequest(httpClient: FakeClient) : FakeRequest | undefined {

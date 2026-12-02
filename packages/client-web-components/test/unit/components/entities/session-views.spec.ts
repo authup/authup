@@ -17,7 +17,7 @@ import {
     vi,
 } from 'vitest';
 import type { Component } from 'vue';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 import {
     AIdentitySessionsView,
     ASessionDetails,
@@ -216,6 +216,30 @@ describe('AIdentitySessionsView', () => {
         const revoke = httpClient.requests.find((request: FakeRequest) => request.method === 'DELETE')!;
 
         expect(decodeURIComponent(revoke.url)).toContain(`filter=eq(userId,'${USER_ID}')`);
+    });
+
+    it('should revoke nothing when the identity changed while the confirmation was open', async () => {
+        const { promise: answer, resolve: confirm } = Promise.withResolvers<boolean>();
+
+        confirmDialog.mockImplementationOnce(() => answer);
+
+        const entityId = ref(USER_ID);
+        const host = defineComponent({ setup: () => () => h(AIdentitySessionsView, { entityId: entityId.value, entityType: 'user' }) });
+        const { wrapper, httpClient } = mountKitComponent(host, {}, { '*': () => PAGE([]), ...sessionsHandlers() }, {}, { stubs: { VCIcon: true } });
+
+        mounted.push(wrapper);
+
+        await vi.waitFor(() => expect(wrapper.find('[data-sessions-revoke-all]').exists()).toBe(true));
+        await wrapper.find('[data-sessions-revoke-all]').trigger('click');
+
+        // the view now shows another identity
+        entityId.value = SESSION_ID;
+        await flushPromises();
+        confirm(true);
+        await flushPromises();
+
+        expect(httpClient.requests.some((request: FakeRequest) => request.method === 'DELETE')).toBe(false);
+        expect(wrapper.findComponent(AIdentitySessionsView).emitted('revoked')).toBeUndefined();
     });
 
     it('should emit failed when logging out everywhere is refused', async () => {
