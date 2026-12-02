@@ -1,21 +1,49 @@
 <script lang="ts">
 import { defineQuery } from '@rapiq/core';
-import { buildURL } from '@authup/kit';
-import { TranslatorTranslationAppKey, TranslatorTranslationEntityKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import {
+    TranslatorTranslationActionKey,
+    TranslatorTranslationAppKey,
+    TranslatorTranslationEntityKey,
+    TranslatorTranslationNamespace,
+} from '@authup/i18n';
 import { useEntityNameTranslator, useTranslations, useTranslationsForNamespace } from '@authup/client-web-kit';
 import { AClientScopes } from '@authup/client-web-components';
 import type { Client, ClientScope, Scope } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
-import { VCFormInput, VCFormSwitch } from '@vuecs/forms';
+import { VCButton } from '@vuecs/button';
+import {
+    VCFormGroup,
+    VCFormInput,
+    VCFormSelect,
+    VCFormSwitch,
+} from '@vuecs/forms';
+import type { FormOption } from '@vuecs/forms';
 import type { PropType } from 'vue';
-import { computed, defineComponent, ref } from 'vue';
+import {
+    computed,
+    defineComponent,
+    reactive,
+    ref,
+    watch,
+} from 'vue';
 import { injectAdminConsoleConfig } from '../../di.ts';
+import { buildClientAuthorizeURL, copyToClipboard, readClientRedirectURIs } from './client-url.ts';
 
+const PROMPT_VALUES = ['none', 'login', 'consent', 'select_account'];
+
+/**
+ * Builds a client's authorize URL as its parts are picked (scopes, one of
+ * its registered redirect URIs, the OIDC options), to copy into another
+ * system.
+ */
 export default defineComponent({
     components: {
-        VCFormInput,
-        VCFormSwitch,
         AClientScopes,
+        VCButton,
+        VCFormGroup,
+        VCFormInput,
+        VCFormSelect,
+        VCFormSwitch,
     },
     props: {
         entity: {
@@ -24,58 +52,34 @@ export default defineComponent({
         },
     },
     setup(props) {
-        const scopes = ref<string[]>([]);
-        const redirectUri = ref<string>('');
+        const config = injectAdminConsoleConfig();
 
         const translateEntityName = useEntityNameTranslator();
         const scopeLabel = (scope: Scope) => translateEntityName(EntityType.SCOPE, scope);
 
-        const translationsDefault = useTranslations(
-            [
-                {
-                    namespace: TranslatorTranslationNamespace.ENTITY,
-                    key: TranslatorTranslationEntityKey.SCOPE,
-                    count: 2,
-                },
-            ],
-        );
+        const translationsDefault = useTranslations([
+            {
+                namespace: TranslatorTranslationNamespace.ENTITY,
+                key: TranslatorTranslationEntityKey.SCOPE,
+                count: 2,
+            },
+            { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.COPY },
+            { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.COPIED },
+        ]);
 
-        const translationsApp = useTranslationsForNamespace(
-            TranslatorTranslationNamespace.APP,
-            [
-                { key: TranslatorTranslationAppKey.URL_GENERATOR_HINT },
-                { key: TranslatorTranslationAppKey.REDIRECT_URL },
-                { key: TranslatorTranslationAppKey.GENERATED_URL },
-            ],
-        );
+        const translationsApp = useTranslationsForNamespace(TranslatorTranslationNamespace.APP, [
+            { key: TranslatorTranslationAppKey.URL_GENERATOR_HINT },
+            { key: TranslatorTranslationAppKey.URL_GENERATOR_OPTIONS },
+            { key: TranslatorTranslationAppKey.REDIRECT_URL },
+            { key: TranslatorTranslationAppKey.GENERATED_URL },
+        ]);
 
-        const config = injectAdminConsoleConfig();
-
-        const generatedUrl = computed(() => {
-            const link = buildURL(config.apiUrl, 'authorize');
-
-            link.searchParams.set('client_id', props.entity.id);
-            link.searchParams.set('response_type', 'code');
-
-            if (scopes.value.length > 0) {
-                link.searchParams.set('scope', scopes.value.join(' '));
-            }
-
-            if (redirectUri.value) {
-                link.searchParams.set('redirect_uri', redirectUri.value);
-            }
-
-            return link.href;
-        });
+        const scopes = ref<string[]>([]);
 
         const toggleScope = (scope: string) => {
-            const index = scopes.value.indexOf(scope);
-
-            if (index === -1) {
-                scopes.value.push(scope);
-            } else {
-                scopes.value.splice(index, 1);
-            }
+            scopes.value = scopes.value.includes(scope) ?
+                scopes.value.filter((entry) => entry !== scope) :
+                [...scopes.value, scope];
         };
 
         const query = computed(() => defineQuery<ClientScope>({
@@ -83,24 +87,116 @@ export default defineComponent({
             relations: ['scope'],
         }));
 
+        const redirectOptions = computed<FormOption[]>(() => readClientRedirectURIs(props.entity.redirectUri)
+            .map((entry) => ({ value: entry, label: entry })));
+
+        const redirectUri = ref('');
+
+        watch(redirectOptions, (entries) => {
+            const values = entries.map((entry) => String(entry.value));
+            const kept = values.includes(redirectUri.value);
+
+            if (!kept) {
+                redirectUri.value = values[0] ?? '';
+            }
+        }, { immediate: true });
+
+        const options = reactive({
+            prompt: '',
+            uiLocales: '',
+            loginHint: '',
+            maxAge: '',
+            acrValues: '',
+        });
+
+        const promptOptions : FormOption[] = PROMPT_VALUES.map((value) => ({ value, label: value }));
+
+        const generatedUrl = computed(() => {
+            const maxAge = Number.parseInt(options.maxAge, 10);
+
+            return buildClientAuthorizeURL({
+                apiUrl: config.apiUrl,
+                clientId: props.entity.id,
+                redirectUri: redirectUri.value || undefined,
+                scopes: scopes.value,
+                prompt: options.prompt || undefined,
+                uiLocales: options.uiLocales || undefined,
+                loginHint: options.loginHint || undefined,
+                maxAge: Number.isNaN(maxAge) ? undefined : maxAge,
+                acrValues: options.acrValues || undefined,
+            });
+        });
+
+        const copied = ref(false);
+
+        const copy = async () => {
+            copied.value = await copyToClipboard(generatedUrl.value);
+        };
+
+        watch(generatedUrl, () => {
+            copied.value = false;
+        });
+
         return {
-            toggleScope,
-            query,
-            redirectUri,
+            copied,
+            copy,
             generatedUrl,
+            options,
+            promptOptions,
+            query,
+            redirectOptions,
+            redirectUri,
             scopeLabel,
             scopes,
-            translationsDefault,
+            toggleScope,
             translationsApp,
+            translationsDefault,
         };
     },
 });
 </script>
 <template>
-    <div data-client-url>
-        <div class="mb-3 text-sm text-fg-muted">
+    <div
+        class="flex flex-col gap-4"
+        data-client-url
+    >
+        <div class="text-sm text-fg-muted">
             {{ translationsApp.urlGeneratorHint }}
         </div>
+
+        <VCFormGroup>
+            <template #label>
+                {{ translationsApp.generatedUrl }}
+            </template>
+            <div class="flex gap-2">
+                <VCFormInput
+                    class="grow font-mono"
+                    :model-value="generatedUrl"
+                    :readonly="true"
+                    data-client-url-generated
+                />
+                <VCButton
+                    variant="outline"
+                    data-client-url-copy
+                    @click="copy"
+                >
+                    {{ copied ? translationsDefault.copied : translationsDefault.copy }}
+                </VCButton>
+            </div>
+        </VCFormGroup>
+
+        <VCFormGroup v-if="redirectOptions.length > 0">
+            <template #label>
+                {{ translationsApp.redirectUrl }}
+            </template>
+            <div data-client-url-redirect-uri>
+                <VCFormSelect
+                    v-model="redirectUri"
+                    :options="redirectOptions"
+                />
+            </div>
+        </VCFormGroup>
+
         <AClientScopes
             :header="true"
             :query="query"
@@ -127,27 +223,49 @@ export default defineComponent({
                 </VCFormSwitch>
             </template>
         </AClientScopes>
-        <VCFormGroup>
-            <template #label>
-                {{ translationsApp.redirectUrl }}
-            </template>
-            <template #default>
-                <VCFormInput
-                    v-model="redirectUri"
-                    placeholder="..."
-                />
-            </template>
-        </VCFormGroup>
-        <VCFormGroup>
-            <template #label>
-                {{ translationsApp.generatedUrl }}
-            </template>
-            <template #default>
-                <VCFormInput
-                    v-model="generatedUrl"
-                    :disabled="true"
-                />
-            </template>
-        </VCFormGroup>
+
+        <details>
+            <summary class="text-sm font-semibold cursor-pointer">
+                {{ translationsApp.urlGeneratorOptions }}
+            </summary>
+            <div class="grid gap-2 mt-2">
+                <VCFormGroup>
+                    <template #label>
+                        prompt
+                    </template>
+                    <VCFormSelect
+                        v-model="options.prompt"
+                        :options="promptOptions"
+                    />
+                </VCFormGroup>
+                <VCFormGroup>
+                    <template #label>
+                        ui_locales
+                    </template>
+                    <VCFormInput v-model="options.uiLocales" />
+                </VCFormGroup>
+                <VCFormGroup>
+                    <template #label>
+                        login_hint
+                    </template>
+                    <VCFormInput v-model="options.loginHint" />
+                </VCFormGroup>
+                <VCFormGroup>
+                    <template #label>
+                        max_age
+                    </template>
+                    <VCFormInput
+                        v-model="options.maxAge"
+                        type="number"
+                    />
+                </VCFormGroup>
+                <VCFormGroup>
+                    <template #label>
+                        acr_values
+                    </template>
+                    <VCFormInput v-model="options.acrValues" />
+                </VCFormGroup>
+            </div>
+        </details>
     </div>
 </template>

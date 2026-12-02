@@ -347,6 +347,7 @@ export enum TranslatorTranslationAppKey {
     URL_GENERATOR_HINT = 'urlGeneratorHint',
     REDIRECT_URL = 'redirectUrl',
     GENERATED_URL = 'generatedUrl',
+    URL_GENERATOR_OPTIONS = 'urlGeneratorOptions',
     ISSUER = 'issuer',
     OPENID_CONFIGURATION_URL = 'openidConfigurationUrl',
     JWKS_URL = 'jwksUrl',
@@ -511,6 +512,9 @@ export enum TranslatorTranslationAppKey {
     PERMISSION_CHECK_GRANTED = 'permissionCheckGranted',
     PERMISSION_CHECK_DENIED = 'permissionCheckDenied',
     ACTIVITY_RECENT = 'activityRecent',
+    PERMISSION_CHECK_DATA = 'permissionCheckData',
+    PERMISSION_CHECK_DATA_HINT = 'permissionCheckDataHint',
+    PERMISSION_CHECK_DATA_INVALID = 'permissionCheckDataInvalid',
 }
 
 /**
@@ -699,10 +703,7 @@ export enum TranslatorTranslationCommonKey {
     LOADING = 'loading',
     ACTIVE = 'active',
     INACTIVE = 'inactive',
-    LOCKED = 'locked',
-    NOT_LOCKED = 'notLocked',
     EMAIL_VERIFIED = 'emailVerified',
-    EMAIL_NOT_VERIFIED = 'emailNotVerified',
     APPLICATION = 'application',
     SEARCH = 'search',
     NO_RESULTS = 'noResults',

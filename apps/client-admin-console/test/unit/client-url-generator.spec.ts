@@ -5,9 +5,19 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { AClientScopes } from '@authup/client-web-components';
 import type { Client } from '@authup/core-kit';
 import { ScopeName } from '@authup/core-kit';
-import { describe, expect, it } from 'vitest';
+import type { VueWrapper } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
+import { VCFormSelect } from '@vuecs/forms';
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { AdminConsoleConfig } from '../../src/config.ts';
 import { provideAdminConsoleConfig } from '../../src/di.ts';
@@ -54,6 +64,45 @@ const client : Client = {
     accessPolicy: null,
 };
 
+const config : AdminConsoleConfig = {
+    apiUrl: 'http://fake.test',
+    accountConsoleUrl: 'http://fake.test/console/account',
+    basePath: '/console/admin',
+    clientId: 'admin-console',
+    cookiePath: '/',
+    cookieSession: false,
+    enabled: true,
+};
+
+function hostFor(entity: Client) {
+    return defineComponent({
+        setup() {
+            provideAdminConsoleConfig(config);
+
+            return () => h(UrlGenerator, { entity });
+        },
+    });
+}
+
+
+const emptyScopes = {
+    'GET /client-scopes': () => ({
+        data: [],
+        meta: {
+            total: 0,
+            limit: 10,
+            offset: 0,
+        },
+    }),
+};
+
+function readGeneratedURL(wrapper: VueWrapper) : URL {
+    const { element } = wrapper.find('[data-client-url-generated]');
+    const input = element instanceof HTMLInputElement ? element : element.querySelector('input');
+
+    return new URL(input?.value ?? '');
+}
+
 const Host = defineComponent({
     setup() {
         const config : AdminConsoleConfig = {
@@ -73,6 +122,10 @@ const Host = defineComponent({
 });
 
 describe('src/components/record/ClientUrlGenerator.vue', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
     it('should label a built-in scope with its localized name and keep the raw name beside it', async () => {
         const scopes = [
             {
@@ -110,11 +163,59 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
             }),
         }, [{ path: '/', component: Host }]);
 
-        const labels = wrapper.findAll('label');
+        const labels = wrapper.findComponent(AClientScopes).findAll('label');
 
         expect(labels).toHaveLength(2);
         expect(labels[0].find('small').text()).toEqual(ScopeName.OPEN_ID);
         expect(labels[0].text()).toEqual(`OpenID sign-in ${ScopeName.OPEN_ID}`);
         expect(labels[1].text()).toEqual('reports');
+    });
+    it('should build the URL live for a registered redirect URI, skipping patterns', async () => {
+        const { wrapper } = await mountPage('/', emptyScopes, [{
+            path: '/',
+            component: hostFor({ ...client, redirectUri: 'https://app.example.com/**,https://app.example.com/cb,https://other.example.com/cb' }),
+        }]);
+
+        const options = (wrapper.find('[data-client-url-redirect-uri]').findComponent(VCFormSelect).props('options') as { value: string }[])
+            .map((entry) => entry.value);
+
+        expect(options).toEqual(['https://app.example.com/cb', 'https://other.example.com/cb']);
+
+        const url = readGeneratedURL(wrapper);
+
+        expect(Object.fromEntries(url.searchParams)).toEqual({
+            client_id: CLIENT_ID,
+            response_type: 'code',
+            redirect_uri: 'https://app.example.com/cb',
+        });
+
+        wrapper.find('[data-client-url-redirect-uri]').findComponent(VCFormSelect).vm.$emit('update:modelValue', 'https://other.example.com/cb');
+        await flushPromises();
+
+        expect(readGeneratedURL(wrapper).searchParams.get('redirect_uri')).toEqual('https://other.example.com/cb');
+    });
+
+    it('should build a URL without a redirect URI when the client has none', async () => {
+        const { wrapper } = await mountPage('/', emptyScopes, [{ path: '/', component: hostFor(client) }]);
+
+        expect(wrapper.find('[data-client-url-redirect-uri]').exists()).toBe(false);
+        expect(readGeneratedURL(wrapper).searchParams.has('redirect_uri')).toBe(false);
+    });
+
+    it('should copy the generated URL', async () => {
+        const writeText = vi.fn(async () => undefined);
+
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+
+        const { wrapper } = await mountPage('/', emptyScopes, [{
+            path: '/',
+            component: hostFor({ ...client, redirectUri: 'https://app.example.com/cb' }),
+        }]);
+
+        await wrapper.find('[data-client-url-copy]').trigger('click');
+        await flushPromises();
+
+        expect(writeText).toHaveBeenCalledWith(readGeneratedURL(wrapper).href);
+        expect(wrapper.find('[data-client-url-copy]').text()).toEqual('Copied');
     });
 });

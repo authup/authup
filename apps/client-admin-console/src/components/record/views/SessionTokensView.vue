@@ -6,7 +6,7 @@ import {
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { useTranslations } from '@authup/client-web-kit';
+import { useNow, useTranslations } from '@authup/client-web-kit';
 import { APagination, ASessionTokens } from '@authup/client-web-components';
 import { defineQuery } from '@rapiq/core';
 import type { TableColumn } from '@vuecs/table';
@@ -56,6 +56,7 @@ export default defineComponent({
         ]);
 
         const recordLink = useRecordLink([LayoutSection.CLIENTS]);
+        const now = useNow();
 
         const statusOf = (row: SessionToken) : TokenStatus => {
             if (row.revokedAt) {
@@ -66,7 +67,7 @@ export default defineComponent({
                 return 'consumed';
             }
 
-            if (row.expiresAt && Date.parse(row.expiresAt) < Date.now()) {
+            if (row.expiresAt && Date.parse(row.expiresAt) < now.value) {
                 return 'expired';
             }
 

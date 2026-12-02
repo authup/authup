@@ -9,6 +9,7 @@ import {
 import {
     injectHTTPClient,
     injectStore,
+    useNow,
     usePermissionCheck,
     useTranslation,
     useTranslations,
@@ -53,6 +54,7 @@ export default defineComponent({
         const { sessionId } = storeToRefs(store);
 
         const hasDropPermission = usePermissionCheck({ name: PermissionName.SESSION_DELETE });
+        const now = useNow();
 
         const sessionLabel = useTranslation({
             namespace: TranslatorTranslationNamespace.ENTITY,
@@ -114,7 +116,7 @@ export default defineComponent({
 
         const device = computed(() => describeUserAgent(entity.value?.userAgent) ?? entity.value?.userAgent);
 
-        const active = computed(() => !!entity.value && Date.parse(entity.value.expiresAt) > Date.now());
+        const active = computed(() => !!entity.value && Date.parse(entity.value.expiresAt) > now.value);
         const current = computed(() => !!entity.value && entity.value.id === sessionId.value);
 
         const breadcrumbItems = computed(() => buildEntityBreadcrumb({

@@ -26,6 +26,7 @@ const GRANTED_ID = '6f0c8a52-3b1e-4c2d-9a7f-1e2d3c4b5a60';
 const DENIED_ID = '7a1d9b63-4c2f-4d3e-8b80-2f3e4d5c6b71';
 const MISSING_ID = '5e4d3c2b-1a09-4f8e-8d7c-6b5a49382716';
 const OWNER_CLIENT_ID = '3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f';
+const REALM_ID = '2d4e6f80-1a3b-4c5d-8e7f-9a0b1c2d3e4f';
 
 const toast = vi.hoisted(() => vi.fn());
 
@@ -61,8 +62,22 @@ async function mountPermissions(path = `/users/${USER_ID}/access/permissions`, t
     releaseCheck = undefined;
 
     const mounted = await mountPage(path, {
-        [`GET /users/${USER_ID}`]: () => ({ data: { id: USER_ID, name: 'alice' }, meta: {} }),
-        [`GET /clients/${CLIENT_ID}`]: () => ({ data: { id: CLIENT_ID, name: 'portal' }, meta: {} }),
+        [`GET /users/${USER_ID}`]: () => ({
+            data: {
+                id: USER_ID,
+                name: 'alice',
+                realmId: REALM_ID,
+            },
+            meta: {},
+        }),
+        [`GET /clients/${CLIENT_ID}`]: () => ({
+            data: {
+                id: CLIENT_ID,
+                name: 'portal',
+                realmId: REALM_ID,
+            },
+            meta: {},
+        }),
         'GET /permissions': (request: FakeRequest) => {
             const offset = new URL(request.url, 'http://localhost').searchParams.get('page[offset]');
 
@@ -143,6 +158,28 @@ function rowIcon(id: string) {
     return option(id)?.querySelector<HTMLElement>('[data-check-icon]') ?? null;
 }
 
+async function runCheck(id: string) {
+    option(id)!.click();
+    await flushPromises();
+
+    document.querySelector<HTMLButtonElement>('[data-check-run]')!.click();
+    await flushPromises();
+}
+
+async function typeInto(selector: string, value: string) {
+    const element = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
+
+    element.value = value;
+    element.dispatchEvent(new Event('input'));
+    await flushPromises();
+}
+
+function permissionReads(requests: FakeRequest[]) {
+    return requests
+        .filter((request) => request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === '/permissions')
+        .map((request) => new URL(request.url, 'http://localhost').searchParams.get('filter') ?? '');
+}
+
 function checkBodies(requests: FakeRequest[], id: string) {
     return requests
         .filter((request) => request.method === 'POST' && request.url.startsWith(`permissions/${id}/check`))
@@ -165,8 +202,7 @@ describe('permission check dialog', () => {
         await openCheck(wrapper);
         await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
 
-        option(GRANTED_ID)!.click();
-        await flushPromises();
+        await runCheck(GRANTED_ID);
 
         await vi.waitFor(() => expect(rowIcon(GRANTED_ID)?.getAttribute('data-check-icon')).toEqual('granted'), { timeout: 10_000 });
         expect(rowIcon(GRANTED_ID)!.getAttribute('aria-label')).toEqual('Granted');
@@ -184,11 +220,11 @@ describe('permission check dialog', () => {
         await openCheck(wrapper);
         await vi.waitFor(() => expect(option(DENIED_ID)).not.toBeNull(), { timeout: 10_000 });
 
-        option(DENIED_ID)!.click();
-        await flushPromises();
+        await runCheck(DENIED_ID);
 
         await vi.waitFor(() => expect(rowIcon(DENIED_ID)?.getAttribute('data-check-icon')).toEqual('denied'), { timeout: 10_000 });
         expect(rowIcon(DENIED_ID)!.getAttribute('aria-label')).toEqual('Denied');
+        expect(option(DENIED_ID)!.textContent).toContain('The evaluation of permission custom_write failed.');
 
         wrapper.unmount();
     });
@@ -201,10 +237,8 @@ describe('permission check dialog', () => {
         await openCheck(wrapper);
         await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
 
-        option(GRANTED_ID)!.click();
-        await flushPromises();
-        option(DENIED_ID)!.click();
-        await flushPromises();
+        await runCheck(GRANTED_ID);
+        await runCheck(DENIED_ID);
 
         await vi.waitFor(() => expect(rowIcon(DENIED_ID)).not.toBeNull(), { timeout: 10_000 });
         expect(rowIcon(GRANTED_ID)?.getAttribute('data-check-icon')).toEqual('granted');
@@ -220,8 +254,7 @@ describe('permission check dialog', () => {
         await openCheck(wrapper);
         await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
 
-        option(GRANTED_ID)!.click();
-        await flushPromises();
+        await runCheck(GRANTED_ID);
 
         await vi.waitFor(() => expect(checkBodies(httpClient.requests, GRANTED_ID)).toEqual([{ identity: { type: 'client', id: CLIENT_ID } }]), { timeout: 10_000 });
 
@@ -263,8 +296,7 @@ describe('permission check dialog', () => {
         await openCheck(wrapper);
         await vi.waitFor(() => expect(option(MISSING_ID)).not.toBeNull(), { timeout: 10_000 });
 
-        option(MISSING_ID)!.click();
-        await flushPromises();
+        await runCheck(MISSING_ID);
         await flushPromises();
 
         expect(rowIcon(MISSING_ID)).toBeNull();
@@ -294,8 +326,7 @@ describe('permission check dialog', () => {
         await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
 
         holdChecks = true;
-        option(GRANTED_ID)!.click();
-        await flushPromises();
+        await runCheck(GRANTED_ID);
 
         // close and reopen while the check is in flight
         Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
@@ -373,6 +404,152 @@ describe('permission check dialog', () => {
 
         await vi.waitFor(() => expect(wrapper.find('[data-assign-open]').exists()).toBe(true), { timeout: 10_000 });
         expect(wrapper.find('[data-check-open]').exists()).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it('should select a permission without checking it', async () => {
+        allow('all');
+
+        const { wrapper, httpClient } = await mountPermissions();
+
+        await openCheck(wrapper);
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
+
+        option(GRANTED_ID)!.click();
+        await flushPromises();
+
+        expect(option(GRANTED_ID)!.getAttribute('aria-pressed')).toEqual('true');
+        expect(checkBodies(httpClient.requests, GRANTED_ID)).toEqual([]);
+
+        wrapper.unmount();
+    });
+
+    it('should list only the subject\'s realm and global permissions', async () => {
+        allow('all');
+
+        const { wrapper, httpClient } = await mountPermissions();
+
+        await openCheck(wrapper);
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
+
+        const filter = permissionReads(httpClient.requests).at(-1) ?? '';
+
+        expect(filter).toContain('realmId');
+        expect(filter).toContain(REALM_ID);
+        expect(filter).toContain('null');
+        expect(filter).not.toContain('clientId');
+
+        wrapper.unmount();
+    });
+
+    it('should also narrow a client to its own and unowned definitions', async () => {
+        allow('all');
+
+        const { wrapper, httpClient } = await mountPermissions(`/clients/${CLIENT_ID}/access/permissions`);
+
+        await openCheck(wrapper);
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
+
+        const filter = permissionReads(httpClient.requests).at(-1) ?? '';
+
+        expect(filter).toContain(REALM_ID);
+        expect(filter).toContain('clientId');
+        expect(filter).toContain(CLIENT_ID);
+
+        wrapper.unmount();
+    });
+
+    it('should send typed policy data with the record\'s identity', async () => {
+        allow('all');
+
+        const { wrapper, httpClient } = await mountPermissions();
+
+        await openCheck(wrapper);
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
+
+        await typeInto('[data-check-data-input]', JSON.stringify({
+            identity: { type: 'user', id: 'x' },
+            permissionBinding: { permission: { name: 'user_read' } },
+            attributes: { a: 1 },
+        }));
+        await runCheck(GRANTED_ID);
+
+        await vi.waitFor(() => expect(checkBodies(httpClient.requests, GRANTED_ID)).toEqual([{
+            attributes: { a: 1 },
+            identity: { type: 'user', id: USER_ID },
+        }]), { timeout: 10_000 });
+
+        wrapper.unmount();
+    });
+
+    it('should drop the verdicts once the policy data changes', async () => {
+        allow('all');
+
+        const { wrapper } = await mountPermissions();
+
+        await openCheck(wrapper);
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
+
+        await typeInto('[data-check-data-input]', JSON.stringify({ attributes: { a: 1 } }));
+        await runCheck(GRANTED_ID);
+        await vi.waitFor(() => expect(rowIcon(GRANTED_ID)?.getAttribute('data-check-icon')).toEqual('granted'), { timeout: 10_000 });
+
+        await typeInto('[data-check-data-input]', JSON.stringify({ attributes: { a: 2 } }));
+
+        expect(rowIcon(GRANTED_ID)).toBeNull();
+
+        wrapper.unmount();
+    });
+
+    it.each(['{nope', '[1]', '1', 'null'])('should block the check on policy data that is not a JSON object (%s)', async (text) => {
+        allow('all');
+
+        const { wrapper, httpClient } = await mountPermissions();
+
+        await openCheck(wrapper);
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
+
+        await typeInto('[data-check-data-input]', text);
+        option(GRANTED_ID)!.click();
+        await flushPromises();
+
+        expect(document.querySelector('[data-check-data-error]')).not.toBeNull();
+
+        const run = document.querySelector<HTMLButtonElement>('[data-check-run]')!;
+
+        expect(run.disabled).toBe(true);
+        run.click();
+        await flushPromises();
+
+        expect(checkBodies(httpClient.requests, GRANTED_ID)).toEqual([]);
+
+        wrapper.unmount();
+    });
+
+    it('should load once when reopened with a search term', async () => {
+        allow('all');
+
+        const { wrapper, httpClient } = await mountPermissions();
+
+        await openCheck(wrapper);
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull(), { timeout: 10_000 });
+
+        await typeInto('[role="dialog"] input[type="search"]', 'read');
+        await flushPromises();
+
+        Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+            .find((button) => button.textContent?.trim() === 'Close')!
+            .click();
+        await flushPromises();
+        await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull(), { timeout: 10_000 });
+
+        const before = permissionReads(httpClient.requests).length;
+
+        await openCheck(wrapper);
+        await flushPromises();
+
+        expect(permissionReads(httpClient.requests).length - before).toEqual(1);
 
         wrapper.unmount();
     });

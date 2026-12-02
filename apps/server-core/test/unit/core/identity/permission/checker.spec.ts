@@ -234,6 +234,60 @@ describe('core/identity/permission/checker', () => {
         )).rejects.toThrow();
     });
 
+    it('ignores a caller-supplied permissionBinding (#3968)', async () => {
+        const userRepository = new UserRepository(suite.dataSource);
+        const user = await userRepository.save(userRepository.create({
+            name: createNanoID(),
+            email: `${createNanoID()}@example.com`,
+            realmId: adminUser.realmId,
+            active: true,
+        })) as unknown as UserEntity;
+
+        const policyRepository = new PolicyRepository(suite.dataSource);
+        const policy = await policyRepository.save(policyRepository.create({
+            type: BuiltInPolicyType.PERMISSION_BINDING,
+            name: BuiltInPolicyType.PERMISSION_BINDING,
+            builtIn: true,
+        }));
+
+        const permissionRepository = suite.dataSource.getRepository(PermissionEntity);
+        const permission = await permissionRepository.save(permissionRepository.create({
+            name: createNanoID(),
+            builtIn: true,
+        }));
+
+        const permissionPolicyRepository = suite.dataSource.getRepository(PermissionPolicyEntity);
+
+        await permissionPolicyRepository.save(permissionPolicyRepository.create({
+            permissionId: permission.id,
+            policyId: policy.id,
+        }));
+
+        const data = {
+            [BuiltInPolicyType.IDENTITY]: {
+                type: IdentityType.USER,
+                id: user.id,
+                realmId: user.realmId,
+            },
+            [BuiltInPolicyType.PERMISSION_BINDING]: {
+                permission: {
+                    name: permission.name,
+                    realmId: permission.realmId,
+                    clientId: permission.clientId,
+                },
+                grants: [{ realmScope: RealmScope.ANY }],
+            },
+        };
+
+        const actor = requestActor({ type: IdentityType.USER, data: adminUser });
+
+        await expect(service.check(permission.id, data, actor)).rejects.toThrow();
+
+        const result = await service.safeCheck(permission.id, data, actor);
+
+        expect(result.success).toBe(false);
+    });
+
     it('gates on the resource realm from body attributes (realmMatch, own scope)', async () => {
         // own-scoped grant: a binding-protected permission granted to a fresh master-realm
         // user with realmScope=own. The checker must route body attributes.realmId into the

@@ -74,28 +74,25 @@ export default defineComponent({
             :realm-id="entity.realmId"
             @updated="handleUpdated"
             @failed="handleFailed"
+        />
+        <!-- below the user form and its Update button: Update never saves the password -->
+        <AFormSection
+            :title="translationsApp.formSectionPassword"
+            :description="translationsApp.formSectionPasswordHint"
         >
-            <template #sections>
-                <AFormSection
-                    :title="translationsApp.formSectionPassword"
-                    :description="translationsApp.formSectionPasswordHint"
-                >
-                    <div class="a-form-section-full flex items-center justify-between gap-4 py-3">
-                        <span class="text-xs text-fg-muted">{{ translationsApp.userPasswordChangeHint }}</span>
-                        <VCButton
-                            type="button"
-                            size="sm"
-                            color="neutral"
-                            variant="outline"
-                            data-password-open
-                            :label="translationsApp.userPasswordChange"
-                            @click="passwordOpen = true"
-                        />
-                    </div>
-                </AFormSection>
-            </template>
-        </AUserForm>
-        <!-- teleported out of the user form, so the two forms never nest -->
+            <div class="a-form-section-full flex items-center justify-between gap-4 py-3">
+                <span class="text-xs text-fg-muted">{{ translationsApp.userPasswordChangeHint }}</span>
+                <VCButton
+                    type="button"
+                    size="sm"
+                    color="neutral"
+                    variant="outline"
+                    data-password-open
+                    :label="translationsApp.userPasswordChange"
+                    @click="passwordOpen = true"
+                />
+            </div>
+        </AFormSection>
         <VCModal v-model:open="passwordOpen">
             <VCModalContent>
                 <VCModalTitle class="mb-3">
