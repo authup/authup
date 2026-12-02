@@ -10,3 +10,5 @@ export * from './ATrustAnchors.ts';
 
 export { default as ATrustAnchorForm } from './ATrustAnchorForm.vue';
 export { default as ATrustAnchorDataView } from './ATrustAnchorDataView.vue';
+export * from './constants.ts';
+export * from './types.ts';

@@ -52,7 +52,12 @@ function createEntity() : IdentityProvider {
     } as IdentityProvider;
 }
 
-function mountComponent(component: any, entity: IdentityProvider) {
+function mountComponent(
+    component: any,
+    entity: IdentityProvider | undefined,
+    props: Record<string, unknown> = {},
+    slots: Record<string, string> = {},
+) {
     const pinia = createPinia();
     const httpClient = createFakeClient({
         handlers: {
@@ -78,7 +83,8 @@ function mountComponent(component: any, entity: IdentityProvider) {
     };
 
     const wrapper = mount(component, {
-        props: { entity },
+        props: { entity, ...props },
+        slots,
         global: {
             components: { VCIcon: { render: () => null } },
             stubs: {
@@ -102,9 +108,45 @@ function mountComponent(component: any, entity: IdentityProvider) {
     return { wrapper, httpClient };
 }
 
-function mountForm(entity: IdentityProvider) {
-    return mountComponent(AIdentityProviderOAuth2Form, entity);
+function mountForm(entity: IdentityProvider | undefined, props: Record<string, unknown> = {}, slots: Record<string, string> = {}) {
+    return mountComponent(AIdentityProviderOAuth2Form, entity, props, slots);
 }
+
+/** The rendered order: each built-in section and the submit button by their key, a custom block as `custom`. */
+function readOrder(wrapper: ReturnType<typeof mountForm>['wrapper']) : string[] {
+    return wrapper.findAll('[data-section], .custom-section')
+        .map((el) => el.attributes('data-section') ?? 'custom');
+}
+
+describe('AIdentityProviderOAuth2Form sections', () => {
+    it('should render its sections in their default order, then the submit button', async () => {
+        const { wrapper } = mountForm(createEntity());
+
+        await flushPromises();
+
+        expect(readOrder(wrapper)).toEqual(['general', 'enrollment', 'security', 'endpoints', 'submit']);
+    });
+
+    it('should follow the given order with a custom section', async () => {
+        const { wrapper } = mountForm(
+            createEntity(),
+            { sections: ['security', 'x', 'general', 'submit'] },
+            { 'section-x': '<section class="custom-section" />' },
+        );
+
+        await flushPromises();
+
+        expect(readOrder(wrapper)).toEqual(['security', 'custom', 'general', 'submit']);
+    });
+
+    it('should prefill a new provider\'s name from its preset', async () => {
+        const { wrapper } = mountForm(undefined, { preset: 'github' });
+
+        await flushPromises();
+
+        expect(wrapper.findComponent(ANameInput).props('modelValue')).toEqual('github');
+    });
+});
 
 function findUpdateRequest(httpClient: FakeClient) : FakeRequest | undefined {
     return httpClient.requests.find(

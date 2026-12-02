@@ -337,6 +337,19 @@ there are no render-function builders (`buildForm*`, `buildList`) (#3139).
   `<fieldset :disabled>` bound to the save's busy state (the manager's
   `busy` or a flag held across `createOrUpdate`), because the response
   re-initializes the form and an edit typed meanwhile would be lost (#3863).
+- **Form sections** (#3982): a multi-section entity form exports its keys
+  (`USER_FORM_SECTIONS`, ...) and takes `sections`: order and visible set,
+  `submit` placing the button, any other key rendering the `section-<key>`
+  slot. A `section-<key>` slot for a built-in key replaces that section's
+  content and receives `{ fields, busy }`, or `{ entity, busy }` on a form
+  whose fields live in sub-form containers (policy, identity provider). A
+  named template `ref` inside the section loop becomes an array: use a
+  function ref. The order comes from
+  `useFormSectionOrder`, a function the template calls on every render,
+  never a computed: slots are not reactive. `AFormSection`'s `layout`
+  (`aside`/`stacked`) and `columns` fall back to the app-wide `formSection`
+  vuecs default. Rejected: per-field configuration, which would couple to
+  each form's validation container and submit payload; sections cover it.
 - **Collections**: `defineEntityCollectionManager().render(...)`
   (`components/utility/entity/collection/module.ts`) composes `<VCList>`
   + `<VCListBody>` + `<VCListItem>` + `<VCListLoading>` + `<VCListEmpty>`

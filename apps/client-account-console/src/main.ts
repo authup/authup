@@ -267,6 +267,10 @@ syncLocale(app);
 // injection context and an effect scope the app stops on unmount.
 const vuecsOptions = runInAppScope(app, () => buildVuecsInstallOptions({ themes: [clientWebComponentsTheme(), clientWebTheme()] }));
 
+// The console's forms sit in one narrow card: every section's title above
+// its fields, which then split into two columns from a 32rem wide section.
+vuecsOptions.defaults = { ...vuecsOptions.defaults, formSection: { layout: 'stacked' } };
+
 // Install vuecs BEFORE the per-package plugins so the theme manager carries
 // authup's themes before they run.
 app.use(vuecs, vuecsOptions);

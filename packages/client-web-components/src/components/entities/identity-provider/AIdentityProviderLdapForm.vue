@@ -29,8 +29,10 @@ import {
     AFormSubmit,
     defineEntityManager,
     defineEntityVEmitOptions,
+    useFormSectionOrder,
 } from '../../utility/index.ts';
 import AIdentityProviderBasicFields from './AIdentityProviderBasicFields.vue';
+import { IDENTITY_PROVIDER_LDAP_FORM_SECTIONS } from './constants.ts';
 import AIdentityProviderEnrollmentFields from './AIdentityProviderEnrollmentFields.vue';
 import AIdentityProviderLdapConnectionFields from './AIdentityProviderLdapConnectionFields.vue';
 import AIdentityProviderLdapCredentialsFields from './AIdentityProviderLdapCredentialsFields.vue';
@@ -61,9 +63,25 @@ export default defineComponent({
             type: String,
             default: undefined,
         },
+        /**
+         * The sections to render, in order: a key of
+         * `IDENTITY_PROVIDER_LDAP_FORM_SECTIONS`, `submit` for the button,
+         * or a custom key with a `section-<key>` slot. The fields live in
+         * sub-forms, so a section slot receives the record and `busy`. A
+         * hidden section mounts no sub-form, so its fields are neither
+         * validated nor submitted (the server refuses a create missing a
+         * required one). A replacement registers its validup container under
+         * a name the form submits: `basic`, `enrollment`, `connection`,
+         * `credentials`, `user`, `group`.
+         */
+        sections: {
+            type: Array as PropType<string[]>,
+            default: undefined,
+        },
     },
     emits: defineEntityVEmitOptions<IdentityProvider>(),
     setup(props, ctx) {
+        const { order, isCustom } = useFormSectionOrder(() => props.sections, IDENTITY_PROVIDER_LDAP_FORM_SECTIONS, ctx.slots);
         const manager = defineEntityManager({
             type: EntityType.IDENTITY_PROVIDER,
             setup: ctx,
@@ -145,6 +163,8 @@ export default defineComponent({
         ]);
 
         return {
+            isCustom,
+            order,
             translationsSection,
             data: manager.data,
             busy,
@@ -187,64 +207,124 @@ export default defineComponent({
                 </template>
             </AIdentityProviderProtocol>
 
-            <AFormSection
-                :title="translationsSection.formSectionGeneral"
-                :description="translationsSection.formSectionGeneralHint"
+            <template
+                v-for="key in order()"
+                :key="key"
             >
-                <div class="a-form-section-full">
-                    <AIdentityProviderBasicFields :entity="data" />
-                </div>
-            </AFormSection>
-            <AFormSection
-                :title="translationsSection.formSectionEnrollment"
-                :description="translationsSection.formSectionEnrollmentHint"
-            >
-                <div class="a-form-section-full">
-                    <AIdentityProviderEnrollmentFields
+                <AFormSubmit
+                    v-if="key === 'submit'"
+                    data-section="submit"
+                    :is-busy="busy"
+                    :is-editing="isEditing"
+                    :is-invalid="isInvalid"
+                    @submit="submit"
+                />
+                <AFormSection
+                    v-else-if="key === 'general'"
+                    data-section="general"
+                    :title="translationsSection.formSectionGeneral"
+                    :description="translationsSection.formSectionGeneralHint"
+                >
+                    <slot
+                        name="section-general"
                         :entity="data"
-                        :realm-id="realmId"
-                    />
-                </div>
-            </AFormSection>
-            <AFormSection
-                :title="translationsSection.formSectionSecurity"
-                :description="translationsSection.formSectionSecurityHint"
-            >
-                <div class="a-form-section-full">
-                    <AIdentityProviderLdapCredentialsFields :entity="data" />
-                </div>
-            </AFormSection>
-            <AFormSection
-                :title="translationsSection.formSectionConnection"
-                :description="translationsSection.formSectionConnectionHint"
-            >
-                <div class="a-form-section-full">
-                    <AIdentityProviderLdapConnectionFields :entity="data" />
-                </div>
-            </AFormSection>
-            <AFormSection
-                :title="translationsSection.formSectionUsers"
-                :description="translationsSection.formSectionUsersHint"
-            >
-                <div class="a-form-section-full">
-                    <AIdentityProviderLdapUserFields :entity="data" />
-                </div>
-            </AFormSection>
-            <AFormSection
-                :title="translationsSection.formSectionGroups"
-                :description="translationsSection.formSectionGroupsHint"
-            >
-                <div class="a-form-section-full">
-                    <AIdentityProviderLdapGroupFields :entity="data" />
-                </div>
-            </AFormSection>
-
-            <AFormSubmit
-                :is-busy="busy"
-                :is-editing="isEditing"
-                :is-invalid="isInvalid"
-                @submit="submit"
-            />
+                        :busy="busy"
+                    >
+                        <div class="a-form-section-full">
+                            <AIdentityProviderBasicFields :entity="data" />
+                        </div>
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'enrollment'"
+                    data-section="enrollment"
+                    :title="translationsSection.formSectionEnrollment"
+                    :description="translationsSection.formSectionEnrollmentHint"
+                >
+                    <slot
+                        name="section-enrollment"
+                        :entity="data"
+                        :busy="busy"
+                    >
+                        <div class="a-form-section-full">
+                            <AIdentityProviderEnrollmentFields
+                                :entity="data"
+                                :realm-id="realmId"
+                            />
+                        </div>
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'security'"
+                    data-section="security"
+                    :title="translationsSection.formSectionSecurity"
+                    :description="translationsSection.formSectionSecurityHint"
+                >
+                    <slot
+                        name="section-security"
+                        :entity="data"
+                        :busy="busy"
+                    >
+                        <div class="a-form-section-full">
+                            <AIdentityProviderLdapCredentialsFields :entity="data" />
+                        </div>
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'connection'"
+                    data-section="connection"
+                    :title="translationsSection.formSectionConnection"
+                    :description="translationsSection.formSectionConnectionHint"
+                >
+                    <slot
+                        name="section-connection"
+                        :entity="data"
+                        :busy="busy"
+                    >
+                        <div class="a-form-section-full">
+                            <AIdentityProviderLdapConnectionFields :entity="data" />
+                        </div>
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'users'"
+                    data-section="users"
+                    :title="translationsSection.formSectionUsers"
+                    :description="translationsSection.formSectionUsersHint"
+                >
+                    <slot
+                        name="section-users"
+                        :entity="data"
+                        :busy="busy"
+                    >
+                        <div class="a-form-section-full">
+                            <AIdentityProviderLdapUserFields :entity="data" />
+                        </div>
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'groups'"
+                    data-section="groups"
+                    :title="translationsSection.formSectionGroups"
+                    :description="translationsSection.formSectionGroupsHint"
+                >
+                    <slot
+                        name="section-groups"
+                        :entity="data"
+                        :busy="busy"
+                    >
+                        <div class="a-form-section-full">
+                            <AIdentityProviderLdapGroupFields :entity="data" />
+                        </div>
+                    </slot>
+                </AFormSection>
+                <slot
+                    v-else-if="isCustom(key)"
+                    :name="`section-${key}`"
+                    :entity="data"
+                    :busy="busy"
+                />
+            </template>
         </fieldset>
     </form>
 </template>

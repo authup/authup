@@ -46,7 +46,9 @@ import {
     AToggleButton,
     defineEntityManager,
     defineEntityVEmitOptions,
+    useFormSectionOrder,
 } from '../../utility/index.ts';
+import { USER_FORM_SECTIONS } from './constants.ts';
 import { AFormPathPicker } from '../path/index.ts';
 import { ARealms } from '../realm/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
@@ -85,9 +87,21 @@ export default defineComponent({
             type: Boolean,
             default: true,
         },
+        /**
+         * The sections to render, in order: a key of `USER_FORM_SECTIONS`,
+         * `submit` for the button, or a custom key with a `section-<key>`
+         * slot. Hiding a section keeps its fields' validation, so hiding one
+         * with a required field leaves the form unsubmittable.
+         */
+        sections: {
+            type: Array as PropType<string[]>,
+            default: undefined,
+        },
     },
     emits: defineEntityVEmitOptions<User>(),
     setup(props, ctx) {
+        const { order, isCustom } = useFormSectionOrder(() => props.sections, USER_FORM_SECTIONS, ctx.slots);
+
         const busy = ref(false);
         const nameSeed = useId();
         const form = reactive<UserFormState>({
@@ -269,6 +283,8 @@ export default defineComponent({
         );
 
         return {
+            isCustom,
+            order,
             translationsSection,
             busy,
             form,
@@ -298,133 +314,158 @@ export default defineComponent({
             :disabled="busy"
             class="m-0 min-w-0 border-0 p-0"
         >
-            <AFormSection
-                :title="translationsSection.formSectionGeneral"
-                :description="translationsSection.formSectionGeneralHint"
+            <template
+                v-for="key in order()"
+                :key="key"
             >
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.name"
+                <AFormSubmit
+                    v-if="key === 'submit'"
+                    data-section="submit"
+                    :is-busy="busy"
+                    :is-editing="isEditing"
+                    :is-invalid="v.$invalid.value"
+                    @submit="submit"
+                />
+                <AFormSection
+                    v-else-if="key === 'general'"
+                    data-section="general"
+                    :title="translationsSection.formSectionGeneral"
+                    :description="translationsSection.formSectionGeneralHint"
                 >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translationsDefault.name }}
-                        </template>
-                        <ANameInput
-                            :model-value="v.fields.name.$model.value"
-                            :disabled="form.nameLocked"
-                            @update:model-value="onNameChange"
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
-
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.displayName"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translationsDefault.displayName }}
-                        </template>
-                        <VCFormInput
-                            :model-value="v.fields.displayName.$model.value ?? ''"
-                            @update:model-value="(next: string) => { v.fields.displayName.$model.value = next; }"
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
-
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.email"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translationsDefault.email }}
-                        </template>
-                        <VCFormInput
-                            v-model="v.fields.email.$model.value"
-                            type="email"
-                            placeholder="...@..."
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
-
-                <template v-if="$props.canManage">
-                    <!-- folders are realm bound, so the picker waits for a realm -->
-                    <template v-if="resolvedRealmId">
+                    <slot
+                        name="section-general"
+                        :fields="v.fields"
+                        :busy="busy"
+                    >
                         <IFieldValidation
                             v-slot="{ value }"
-                            :field="v.fields.pathId"
+                            :field="v.fields.name"
                         >
                             <VCFormGroup :validation="value">
                                 <template #label>
-                                    {{ translationsDefault.path }}
+                                    {{ translationsDefault.name }}
                                 </template>
-                                <template #default>
-                                    <AFormPathPicker
-                                        :value="v.fields.pathId.$model.value ?? ''"
-                                        :query="pathQuery"
-                                        @change="(input: string[]) => {
-                                            v.fields.pathId.$model.value = input.length > 0 ? input[0] ?? null : null;
-                                        }"
-                                    />
-                                </template>
-                                <template #hint>
-                                    {{ translationsApp.pathHint }}
-                                </template>
+                                <ANameInput
+                                    :model-value="v.fields.name.$model.value"
+                                    :disabled="form.nameLocked"
+                                    @update:model-value="onNameChange"
+                                />
                             </VCFormGroup>
                         </IFieldValidation>
-                    </template>
-                </template>
-                <div
-                    v-if="showRealmPicker"
-                    class="a-form-section-full"
-                >
-                    <ARealms>
-                        <template #itemActions="pickerProps">
-                            <AToggleButton
-                                :value="form.realmId === pickerProps.data.id"
-                                :is-busy="pickerProps.busy"
-                                @changed="(value: boolean) => { v.fields.realmId.$model.value = value ? pickerProps.data.id : ''; }"
-                            />
+
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.displayName"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translationsDefault.displayName }}
+                                </template>
+                                <VCFormInput
+                                    :model-value="v.fields.displayName.$model.value ?? ''"
+                                    @update:model-value="(next: string) => { v.fields.displayName.$model.value = next; }"
+                                />
+                            </VCFormGroup>
+                        </IFieldValidation>
+
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.email"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translationsDefault.email }}
+                                </template>
+                                <VCFormInput
+                                    v-model="v.fields.email.$model.value"
+                                    type="email"
+                                    placeholder="...@..."
+                                />
+                            </VCFormGroup>
+                        </IFieldValidation>
+
+                        <template v-if="$props.canManage">
+                            <!-- folders are realm bound, so the picker waits for a realm -->
+                            <template v-if="resolvedRealmId">
+                                <IFieldValidation
+                                    v-slot="{ value }"
+                                    :field="v.fields.pathId"
+                                >
+                                    <VCFormGroup :validation="value">
+                                        <template #label>
+                                            {{ translationsDefault.path }}
+                                        </template>
+                                        <template #default>
+                                            <AFormPathPicker
+                                                :value="v.fields.pathId.$model.value ?? ''"
+                                                :query="pathQuery"
+                                                @change="(input: string[]) => {
+                                                    v.fields.pathId.$model.value = input.length > 0 ? input[0] ?? null : null;
+                                                }"
+                                            />
+                                        </template>
+                                        <template #hint>
+                                            {{ translationsApp.pathHint }}
+                                        </template>
+                                    </VCFormGroup>
+                                </IFieldValidation>
+                            </template>
                         </template>
-                    </ARealms>
-                </div>
-            </AFormSection>
-            <AFormSection
-                v-if="$props.canManage"
-                :title="translationsSection.formSectionStatus"
-                :description="translationsSection.formSectionStatusHint"
-            >
-                <AFormSwitchRow
-                    v-model="form.active"
-                    data-user-status="active"
-                    :label="translationsDefault.active"
-                    :hint="translationsSection.userStatusActiveHint"
+                        <div
+                            v-if="showRealmPicker"
+                            class="a-form-section-full"
+                        >
+                            <ARealms>
+                                <template #itemActions="pickerProps">
+                                    <AToggleButton
+                                        :value="form.realmId === pickerProps.data.id"
+                                        :is-busy="pickerProps.busy"
+                                        @changed="(value: boolean) => { v.fields.realmId.$model.value = value ? pickerProps.data.id : ''; }"
+                                    />
+                                </template>
+                            </ARealms>
+                        </div>
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'status' && $props.canManage"
+                    data-section="status"
+                    :title="translationsSection.formSectionStatus"
+                    :description="translationsSection.formSectionStatusHint"
+                >
+                    <slot
+                        name="section-status"
+                        :fields="v.fields"
+                        :busy="busy"
+                    >
+                        <AFormSwitchRow
+                            v-model="form.active"
+                            data-user-status="active"
+                            :label="translationsDefault.active"
+                            :hint="translationsSection.userStatusActiveHint"
+                        />
+                        <AFormSwitchRow
+                            v-if="$props.entity"
+                            v-model="form.nameLocked"
+                            data-user-status="nameLocked"
+                            :label="translationsSection.userStatusNameLocked"
+                            :hint="translationsSection.userStatusNameLockedHint"
+                        />
+                        <AFormSwitchRow
+                            v-model="form.emailVerified"
+                            data-user-status="emailVerified"
+                            :label="translationsDefault.emailVerified"
+                            :hint="translationsSection.userStatusEmailVerifiedHint"
+                        />
+                    </slot>
+                </AFormSection>
+                <slot
+                    v-else-if="isCustom(key)"
+                    :name="`section-${key}`"
+                    :fields="v.fields"
+                    :busy="busy"
                 />
-                <AFormSwitchRow
-                    v-if="$props.entity"
-                    v-model="form.nameLocked"
-                    data-user-status="nameLocked"
-                    :label="translationsSection.userStatusNameLocked"
-                    :hint="translationsSection.userStatusNameLockedHint"
-                />
-                <AFormSwitchRow
-                    v-model="form.emailVerified"
-                    data-user-status="emailVerified"
-                    :label="translationsDefault.emailVerified"
-                    :hint="translationsSection.userStatusEmailVerifiedHint"
-                />
-            </AFormSection>
-
-            <slot name="sections" />
-
-            <AFormSubmit
-                :is-busy="busy"
-                :is-editing="isEditing"
-                :is-invalid="v.$invalid.value"
-                @submit="submit"
-            />
+            </template>
         </fieldset>
     </form>
 </template>

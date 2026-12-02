@@ -21,3 +21,5 @@ export { default as APolicyTypeBadge } from './APolicyTypeBadge.vue';
 export { default as APolicyTypePicker } from './APolicyTypePicker.vue';
 export { default as APolicyForm } from './APolicyForm.vue';
 export { default as APolicyDataView } from './APolicyDataView.vue';
+export * from './constants.ts';
+export * from './types.ts';

@@ -7,3 +7,5 @@
 
 export { default as AFormSection } from './AFormSection.vue';
 export { default as AFormSwitchRow } from './AFormSwitchRow.vue';
+export * from './order.ts';
+export * from './types.ts';

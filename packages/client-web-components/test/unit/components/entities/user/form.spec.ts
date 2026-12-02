@@ -60,7 +60,12 @@ function createEntity() : User {
     };
 }
 
-function mountForm(entity: User | undefined, canManage: boolean, slots: Record<string, string> = {}) {
+function mountForm(
+    entity: User | undefined,
+    canManage: boolean,
+    slots: Record<string, string> = {},
+    props: Record<string, unknown> = {},
+) {
     const pinia = createPinia();
     const httpClient = createFakeClient({
         handlers: {
@@ -97,6 +102,7 @@ function mountForm(entity: User | undefined, canManage: boolean, slots: Record<s
         props: {
             entity,
             canManage,
+            ...props,
         },
         slots,
         global: {
@@ -240,16 +246,53 @@ describe('AUserForm status', () => {
         expect(rows[1]!.text()).toContain('Name locked');
         expect(rows[2]!.text()).toContain('Email verified');
     });
+});
 
-    it('renders extra sections before the submit button', async () => {
-        const { wrapper } = mountForm(createEntity(), true, { sections: '<section class="extra-section" />' });
+/** The rendered order: each built-in section and the submit button by their key, a custom block as `custom`. */
+function readOrder(wrapper: ReturnType<typeof mountForm>['wrapper']) : string[] {
+    return wrapper.findAll('[data-section], .custom-section')
+        .map((el) => el.attributes('data-section') ?? 'custom');
+}
+
+describe('AUserForm sections', () => {
+    it('should render General and Status, then the submit button', async () => {
+        const { wrapper } = mountForm(createEntity(), true);
 
         await flushPromises();
 
-        const html = wrapper.html();
+        expect(readOrder(wrapper)).toEqual(['general', 'status', 'submit']);
+    });
 
-        expect(html.indexOf('extra-section')).toBeGreaterThan(-1);
-        expect(html.indexOf('extra-section')).toBeLessThan(html.lastIndexOf('<button'));
+    it('should follow the given order, place a custom section after the button, and hide what it omits', async () => {
+        const { wrapper } = mountForm(
+            createEntity(),
+            true,
+            { 'section-password': '<section class="custom-section" />' },
+            { sections: ['general', 'submit', 'password'] },
+        );
+
+        await flushPromises();
+
+        expect(readOrder(wrapper)).toEqual(['general', 'submit', 'custom']);
+    });
+
+    it('should keep Status hidden from a viewer who can not manage the user, whatever the order', async () => {
+        const { wrapper } = mountForm(createEntity(), false, {}, { sections: ['general', 'status', 'submit'] });
+
+        await flushPromises();
+
+        expect(readOrder(wrapper)).toEqual(['general', 'submit']);
+    });
+
+    it('should replace a built-in section\'s content and hand it the fields', async () => {
+        const { wrapper } = mountForm(createEntity(), true, { 'section-general': '<span class="custom-general">{{ params.fields.name ? "bound" : "unbound" }}</span>' });
+
+        await flushPromises();
+
+        const general = wrapper.find('[data-section="general"]');
+
+        expect(general.find('.custom-general').text()).toEqual('bound');
+        expect(general.find('.name-input-stub').exists()).toBe(false);
     });
 });
 
