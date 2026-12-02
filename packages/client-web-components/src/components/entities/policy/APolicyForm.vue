@@ -156,6 +156,13 @@ export default defineComponent({
 
         return {
             isCustom,
+            // a known type's fields, or a host's own (default or section slot);
+            // a function, not a computed: slots are not reactive
+            hasConfiguration: () => !!typeComputed.value && (
+                typeComputed.value in typeComponents ||
+                !!ctx.slots.default ||
+                !!ctx.slots['section-configuration']
+            ),
             order,
             typeComputed,
             typeComponents,
@@ -212,7 +219,7 @@ export default defineComponent({
                     </slot>
                 </AFormSection>
                 <AFormSection
-                    v-else-if="key === 'configuration' && typeComputed && (typeComputed in typeComponents || $slots.default || $slots['section-configuration'])"
+                    v-else-if="key === 'configuration' && hasConfiguration()"
                     data-section="configuration"
                     :title="translationsSection.formSectionConfiguration"
                     :description="translationsSection.formSectionConfigurationHint"
