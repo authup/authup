@@ -58,13 +58,13 @@
     "@vuecs/design": "^1.3.0",
     "@vuecs/navigation": "^4.6.2",
     "@vuecs/table": "^1.7.1",
-    "@vuecs/theme-tailwind": "^6.10.0",
+    "@vuecs/theme-tailwind": "^6.10.1",
     "tailwindcss": "^4.3.5"
   },
   "peerDependencies": {
     "@vuecs/core": "^3.7.1",
     "@vuecs/design": "^1.3.0",
-    "@vuecs/theme-tailwind": "^6.10.0",
+    "@vuecs/theme-tailwind": "^6.10.1",
     "tailwindcss": "^4.3.5"
   },
   "publishConfig": {
