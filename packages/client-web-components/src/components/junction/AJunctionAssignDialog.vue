@@ -1,3 +1,9 @@
+<!--
+  - Copyright (c) 2026.
+  - Author Peter Placzek (tada5hi)
+  - For the full copyright and license information,
+  - view the LICENSE file that was distributed with this source code.
+  -->
 <script lang="ts">
 import {
     injectHTTPClient,
@@ -5,14 +11,9 @@ import {
     useEntityNameTranslator,
     useTranslations,
 } from '@authup/client-web-kit';
-import {
-    APagination,
-    APermissionPolicyBindingButton,
-    buildEntitySearchCondition,
-    composeFilters,
-} from '@authup/client-web-components';
 import { pickEntityAPI } from '@authup/core-http-kit';
 import type { EntityTypeMap } from '@authup/core-kit';
+import { normalizeError } from '@authup/errors';
 import {
     TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
@@ -29,8 +30,11 @@ import {
     ref,
     watch,
 } from 'vue';
-import { useErrorToast } from '../../composables/error.ts';
-import type { JunctionDefinition } from '../../config/layout/types.ts';
+import { composeFilters } from '../../composables/filter-condition/index.ts';
+import { APermissionPolicyBindingButton } from '../entities/permission-policy-binding/index.ts';
+import { buildEntitySearchCondition } from '../utility/entity/collection/utils/search.ts';
+import { APagination } from '../utility/pagination/index.ts';
+import type { JunctionDefinition } from './types.ts';
 
 type Option = {
     id: string,
@@ -66,10 +70,9 @@ export default defineComponent({
             required: true,
         },
     },
-    emits: ['update:open', 'assigned'],
+    emits: ['update:open', 'assigned', 'failed'],
     setup(props, { emit }) {
         const client = injectHTTPClient();
-        const errorToast = useErrorToast();
         const translateEntityName = useEntityNameTranslator();
         const searchEntityNames = useEntityNameSearch();
 
@@ -160,7 +163,7 @@ export default defineComponent({
                     return;
                 }
 
-                await errorToast.show(e);
+                emit('failed', normalizeError(e));
             }
         };
 
@@ -226,7 +229,7 @@ export default defineComponent({
                     close();
                 }
             } catch (e) {
-                await errorToast.show(e);
+                emit('failed', normalizeError(e));
                 emit('assigned');
 
                 if (isCurrent()) {
@@ -270,8 +273,8 @@ export default defineComponent({
             load();
         };
 
-        const handleBindingFailed = async (e: Error) => {
-            await errorToast.show(e);
+        const handleBindingFailed = (e: Error) => {
+            emit('failed', e);
         };
 
         // The whole row, `builtIn` included: a built-in row shows its catalog label.

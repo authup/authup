@@ -12,10 +12,10 @@ import {
     useEntityNameTranslator,
     useTranslations,
 } from '@authup/client-web-kit';
-import { APagination, buildEntitySearchCondition } from '@authup/client-web-components';
 import type { Permission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
-import { ErrorCode } from '@authup/errors';
+import { AuthupError, ErrorCode, normalizeError } from '@authup/errors';
+import type { AuthupErrorOptions } from '@authup/errors';
 import {
     TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
@@ -35,7 +35,8 @@ import {
     ref,
     watch,
 } from 'vue';
-import { useErrorToast } from '../../composables/error.ts';
+import { buildEntitySearchCondition } from '../../utility/entity/collection/utils/search.ts';
+import { APagination } from '../../utility/pagination/index.ts';
 
 const PAGE_LIMIT = 20;
 
@@ -49,6 +50,27 @@ type Verdict = {
     granted: boolean,
     message?: string,
 };
+
+/**
+ * The error a check answered instead of a verdict, as the server serialized
+ * it: the body's own keys stay on the error, so a host translates it with its
+ * issues and message placeholders like any refused request.
+ */
+function toCheckError(body: Record<string, unknown> | undefined) : AuthupError {
+    const error = new AuthupError({
+        code: typeof body?.code === 'string' ? body.code : undefined,
+        message: typeof body?.message === 'string' ? body.message : undefined,
+        issues: Array.isArray(body?.issues) ? body.issues as AuthupErrorOptions['issues'] : undefined,
+    });
+
+    for (const [key, value] of Object.entries(body ?? {})) {
+        if (!(key in error)) {
+            (error as AuthupError & Record<string, unknown>)[key] = value;
+        }
+    }
+
+    return error;
+}
 
 /** The typed policy data: an empty field is no data, anything but a JSON object is refused. */
 function parsePolicyData(text: string) : Record<string, unknown> | undefined {
@@ -107,10 +129,9 @@ export default defineComponent({
             default: null,
         },
     },
-    emits: ['update:open'],
+    emits: ['update:open', 'failed'],
     setup(props, { emit }) {
         const client = injectHTTPClient();
-        const errorToast = useErrorToast();
         const translateEntityName = useEntityNameTranslator();
         const searchEntityNames = useEntityNameSearch();
 
@@ -213,7 +234,7 @@ export default defineComponent({
                 }
             } catch (e) {
                 if (current === generation) {
-                    await errorToast.show(e);
+                    emit('failed', normalizeError(e));
                 }
             }
         };
@@ -254,11 +275,11 @@ export default defineComponent({
                 } else {
                     // the check itself failed (an unknown permission, a refused
                     // subject): no verdict, say why
-                    await errorToast.show(response.data);
+                    emit('failed', toCheckError(response.data));
                 }
             } catch (e) {
                 if (current === opening) {
-                    await errorToast.show(e);
+                    emit('failed', normalizeError(e));
                 }
             } finally {
                 if (current === opening) {

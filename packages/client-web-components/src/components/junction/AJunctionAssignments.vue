@@ -1,5 +1,10 @@
+<!--
+  - Copyright (c) 2026.
+  - Author Peter Placzek (tada5hi)
+  - For the full copyright and license information,
+  - view the LICENSE file that was distributed with this source code.
+  -->
 <script lang="ts">
-import type { EntityCollectionVSlots } from '@authup/client-web-components';
 import type { EntityTypeMap } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import {
@@ -10,16 +15,6 @@ import {
     useTranslation,
     useTranslations,
 } from '@authup/client-web-kit';
-import {
-    AEntityDataView,
-    AEntityDelete,
-    APermissionPolicyBindingButton,
-    composeFilters,
-    defineEntityCollectionManager,
-    defineEntityCollectionVEmitOptions,
-    defineEntityCollectionVProps,
-    useEntityDataView,
-} from '@authup/client-web-components';
 import type { ObjectLiteral } from '@authup/kit';
 import {
     TranslatorTranslationActionKey,
@@ -39,10 +34,21 @@ import {
     defineComponent,
     ref,
 } from 'vue';
-import type { JunctionDefinition, JunctionEntityType } from '../../config/layout/types.ts';
-import AssignDialog from './AssignDialog.vue';
-import PermissionCheckDialog from './PermissionCheckDialog.vue';
+import { useEntityDataView } from '../../composables/data-view/index.ts';
+import { composeFilters } from '../../composables/filter-condition/index.ts';
+import AEntityDataView from '../data-view/AEntityDataView.vue';
+import APermissionCheckDialog from '../entities/permission/APermissionCheckDialog.vue';
+import { APermissionPolicyBindingButton } from '../entities/permission-policy-binding/index.ts';
+import { AEntityDelete } from '../utility/entity/AEntityDelete.ts';
+import {
+    defineEntityCollectionManager,
+    defineEntityCollectionVEmitOptions,
+    defineEntityCollectionVProps,
+} from '../utility/entity/collection/index.ts';
+import type { EntityCollectionVSlots } from '../utility/entity/collection/index.ts';
+import AJunctionAssignDialog from './AJunctionAssignDialog.vue';
 import { buildRelatedSearchCondition } from './search.ts';
+import type { JunctionDefinition, JunctionEntityType } from './types.ts';
 
 type Row = ObjectLiteral & { id: string };
 type Target = {
@@ -60,9 +66,9 @@ export default defineComponent({
     components: {
         AEntityDataView,
         AEntityDelete,
+        AJunctionAssignDialog,
+        APermissionCheckDialog,
         APermissionPolicyBindingButton,
-        AssignDialog,
-        PermissionCheckDialog,
         VCButton,
         VCFilterSearch,
         VCTimeago,
@@ -269,18 +275,20 @@ export default defineComponent({
                     @click="assigning = true"
                 />
             </div>
-            <AssignDialog
+            <AJunctionAssignDialog
                 v-model:open="assigning"
                 :definition="definition"
                 :owner-id="entity.id"
                 @assigned="load()"
+                @failed="handleFailed"
             />
-            <PermissionCheckDialog
+            <APermissionCheckDialog
                 v-if="checkSubject"
                 v-model:open="checking"
                 :subject="checkSubject"
                 :subject-id="entity.id"
                 :subject-realm-id="entity.realmId ?? null"
+                @failed="handleFailed"
             />
         </template>
         <template #[nameCell]="{ row }">

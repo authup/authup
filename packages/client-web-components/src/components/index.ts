@@ -7,5 +7,6 @@
 
 export * from './data-view/index.ts';
 export * from './entities/index.ts';
+export * from './junction/index.ts';
 export * from './utility/index.ts';
 export * from './workflows/index.ts';

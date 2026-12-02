@@ -11,6 +11,7 @@ import { mount } from '@vue/test-utils';
 import type { Component } from 'vue';
 import vuecs from '@vuecs/core';
 import installOverlays from '@vuecs/overlays';
+import installTable from '@vuecs/table';
 import installTree from '@vuecs/tree';
 import { createPinia } from 'pinia';
 import { ALoginForm } from '../../src/components/workflows/login/index.ts';
@@ -27,7 +28,7 @@ export function mountKitComponent<C extends Component>(
     props?: KitMountProps<C>,
     handlers: FakeHandlerMap = {},
     overrides: Partial<Options> = {},
-    mountOptions: { slots?: Record<string, string> } = {},
+    mountOptions: { slots?: Record<string, string>, stubs?: Record<string, boolean> } = {},
 ) {
     const pinia = createPinia();
     const httpClient = createFakeClient({
@@ -69,6 +70,7 @@ export function mountKitComponent<C extends Component>(
         slots: mountOptions.slots,
         global: {
             components: { VCIcon: { render: () => null } },
+            stubs: mountOptions.stubs,
             plugins: [
                 pinia,
                 [vuecs, {}],
@@ -78,6 +80,8 @@ export function mountKitComponent<C extends Component>(
                 // `VCTree` is generic, so a component rendering it resolves
                 // it globally rather than through `components: {}`.
                 installTree,
+                // `VCTable` is generic too (the data views render it).
+                installTable,
                 [{ install }, options],
             ],
         },

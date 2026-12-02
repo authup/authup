@@ -10,11 +10,8 @@ import type { IClient } from '@authup/core-http-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import { buildEventSubjectCondition } from '@authup/client-web-components';
 import { EntityType } from '@authup/core-kit';
-import type {
-    JunctionDefinition,
-    RecordSummaryContext,
-    RecordViewSummary,
-} from './types.ts';
+import type { JunctionDefinition } from '@authup/client-web-components';
+import type { RecordSummaryContext, RecordViewSummary } from './types.ts';
 
 /** The rows an Overview panel lists. */
 export const RECORD_SUMMARY_LIMIT = 5;
