@@ -22,7 +22,7 @@ import {
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
 import { and, gt, inArray } from '@rapiq/core';
-import { VCAlert, VCEmptyState } from '@vuecs/elements';
+import { VCAlert, VCEmptyState, VCStatCard } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
 import { storeToRefs } from 'pinia';
@@ -88,6 +88,7 @@ export default defineComponent({
         VCEmptyState,
         VCIcon,
         VCLink,
+        VCStatCard,
     },
     setup() {
         const store = injectStore();
@@ -376,6 +377,7 @@ export default defineComponent({
             '0%');
 
         return {
+            VCLink,
             axis,
             busy,
             enabled,
@@ -425,24 +427,23 @@ export default defineComponent({
                 {{ group.title }}
             </h2>
             <div class="grid gap-3 sm:grid-cols-3">
-                <VCLink
+                <VCStatCard
                     v-for="tile in group.tiles"
                     :key="tile.key"
+                    :as="VCLink"
                     :to="tile.url"
-                    class="block rounded-lg border border-border bg-bg-elevated p-4 no-underline"
+                    :label="tile.label"
+                    :value="tile.total"
+                    :subtitle="tile.growth"
                     :class="{ 'opacity-60': tile.busy }"
                 >
-                    <div class="flex items-center gap-2 text-sm text-fg-muted">
-                        <VCIcon :name="tile.icon" />
-                        {{ tile.label }}
-                    </div>
-                    <div class="mt-1 text-3xl font-semibold">
-                        {{ tile.total }}
-                    </div>
-                    <div class="mt-1 text-sm text-fg-muted tabular-nums">
-                        {{ tile.growth }}
-                    </div>
-                </VCLink>
+                    <template #label="{ label }">
+                        <span class="flex items-center gap-2">
+                            <VCIcon :name="tile.icon" />
+                            {{ label }}
+                        </span>
+                    </template>
+                </VCStatCard>
             </div>
         </div>
 
@@ -461,19 +462,19 @@ export default defineComponent({
                 class="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
                 :class="{ 'opacity-60': busy }"
             >
-                <div
+                <VCStatCard
                     v-for="tile in tiles"
                     :key="tile.label"
-                    class="rounded-lg border border-border bg-bg-elevated p-4"
+                    :label="tile.label"
+                    :value="numberFormat.format(tile.value)"
                 >
-                    <div class="flex items-center gap-2 text-sm text-fg-muted">
-                        <VCIcon :name="tile.icon" />
-                        {{ tile.label }}
-                    </div>
-                    <div class="mt-1 text-3xl font-semibold">
-                        {{ numberFormat.format(tile.value) }}
-                    </div>
-                </div>
+                    <template #label="{ label }">
+                        <span class="flex items-center gap-2">
+                            <VCIcon :name="tile.icon" />
+                            {{ label }}
+                        </span>
+                    </template>
+                </VCStatCard>
             </div>
 
             <div class="mb-3 grid gap-3 xl:grid-cols-3">
