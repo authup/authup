@@ -1,12 +1,15 @@
 <script lang="ts">
 import type { Client } from '@authup/core-kit';
+import { ClientAuthMethod } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import { injectHTTPClient, useTranslationsForNamespace } from '@authup/client-web-kit';
+import { useTranslationsForNamespace } from '@authup/client-web-kit';
 import { VCButton } from '@vuecs/button';
 import { VCFormGroup, VCFormInput } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
+import { injectAdminConsoleConfig } from '../../../di.ts';
 import { describeClientTestError } from './error.ts';
+import { createTestHTTPClient } from './http.ts';
 import { decodeJWT } from './jwt.ts';
 import { deleteAttempt } from './attempt.ts';
 import type { ClientTestAttempt, ClientTestCallbackResult } from './types.ts';
@@ -46,7 +49,7 @@ export default defineComponent({
         },
     },
     setup(props) {
-        const client = injectHTTPClient();
+        const client = createTestHTTPClient(injectAdminConsoleConfig().apiUrl);
 
         const translations = useTranslationsForNamespace(TranslatorTranslationNamespace.APP, [
             { key: TranslatorTranslationAppKey.CLIENT_TEST_EXCHANGE },
@@ -59,9 +62,13 @@ export default defineComponent({
             { key: TranslatorTranslationAppKey.CLIENT_TEST_REVOKE },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_REVOKED },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_CLIENT_CREDENTIALS },
+            { key: TranslatorTranslationAppKey.CLIENT_TEST_TLS_HINT },
         ]);
 
-        const confidential = computed(() => props.entity.authMethod !== 'none');
+        // a secret client authenticates with a pasted secret; a certificate
+        // is nothing the browser can present
+        const usesSecret = computed(() => props.entity.authMethod === ClientAuthMethod.SECRET);
+        const usesCertificate = computed(() => props.entity.authMethod === ClientAuthMethod.TLS);
 
         // in memory only: a hashed secret cannot be read back, and a pasted
         // one must not outlive the page
@@ -76,7 +83,7 @@ export default defineComponent({
 
         const credentials = () => ({
             client_id: props.entity.id,
-            ...(confidential.value && secret.value ? { client_secret: secret.value } : {}),
+            ...(usesSecret.value && secret.value ? { client_secret: secret.value } : {}),
         });
 
         const run = async (action: () => Promise<void>) => {
@@ -220,7 +227,8 @@ export default defineComponent({
 
         return {
             busy,
-            confidential,
+            usesCertificate,
+            usesSecret,
             decoded,
             error,
             exchange,
@@ -274,7 +282,15 @@ export default defineComponent({
             </dl>
         </div>
 
-        <VCFormGroup v-if="confidential">
+        <p
+            v-if="usesCertificate"
+            class="text-sm text-fg-muted"
+            data-client-test-tls
+        >
+            {{ translations.clientTestTlsHint }}
+        </p>
+
+        <VCFormGroup v-if="usesSecret">
             <template #label>
                 {{ translations.clientTestSecret }}
             </template>
@@ -293,7 +309,7 @@ export default defineComponent({
 
         <div class="flex flex-wrap gap-2">
             <VCButton
-                v-if="attempt && result?.code && !exchanged"
+                v-if="attempt && result?.code && !exchanged && !usesCertificate"
                 color="primary"
                 :disabled="busy"
                 data-client-test-exchange
@@ -302,7 +318,7 @@ export default defineComponent({
                 {{ translations.clientTestExchange }}
             </VCButton>
             <VCButton
-                v-if="confidential"
+                v-if="usesSecret"
                 variant="outline"
                 :disabled="busy || !secret"
                 data-client-test-client-credentials

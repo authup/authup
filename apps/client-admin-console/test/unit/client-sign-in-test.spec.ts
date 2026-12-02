@@ -6,7 +6,9 @@
  */
 
 import type { Client } from '@authup/core-kit';
-import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
+import { ClientAuthMethod } from '@authup/core-kit';
+import type { FakeClient, FakeHandlerMap } from '@authup/core-http-kit/testing';
+import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { VueWrapper } from '@vue/test-utils';
 import { DOMWrapper, flushPromises } from '@vue/test-utils';
 import { VCFormSwitch } from '@vuecs/forms';
@@ -32,6 +34,12 @@ import {
     saveResult,
 } from '../../src/components/record/client-test/index.ts';
 import { mountPage } from '../utils/index.ts';
+
+// the token panel calls the API through a client of its own, without the
+// console client's renewal hook
+const testHTTP = vi.hoisted(() => ({ client: undefined as unknown }));
+
+vi.mock('../../src/components/record/client-test/http.ts', () => ({ createTestHTTPClient: () => testHTTP.client }));
 
 const CLIENT_ID = '3f5a1c2e-7d4b-4e8a-9c0f-1a2b3c4d5e6f';
 const now = new Date(0).toISOString();
@@ -127,7 +135,17 @@ async function mountTest(entity: Client, handlers: FakeHandlerMap = {}, path = '
         { path: '/', component: hostFor(entity) },
     ];
 
-    return mountPage(path, { ...emptyScopes, ...handlers }, routes);
+    const tokenClient = createFakeClient({ handlers });
+
+    testHTTP.client = tokenClient;
+
+    const mounted = await mountPage(path, { ...emptyScopes, ...handlers }, routes);
+
+    return { ...mounted, tokenClient };
+}
+
+function tokenRequests(client: FakeClient) {
+    return client.requests.filter((req) => req.url.includes('token'));
 }
 
 function attemptFor(state: string) {
@@ -256,7 +274,7 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         saveAttempt(attemptFor('s1'));
         saveResult('s1', { code: 'c1' });
 
-        const { httpClient } = await mountTest(buildClient({ redirectUri: callbackURI() }), {
+        const { httpClient, tokenClient } = await mountTest(buildClient({ redirectUri: callbackURI() }), {
             'POST /token': () => ({
                 access_token: buildToken({ sub: 'u1', scope: 'openid' }),
                 id_token: buildToken({ sub: 'u1', nonce: 'other' }),
@@ -267,7 +285,10 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         await inModal('[data-client-test-exchange]').trigger('click');
         await flushPromises();
 
-        const exchange = httpClient.requests.find((req) => req.url.includes('token'));
+        const [exchange] = tokenRequests(tokenClient);
+
+        // never through the console's own client, whose hook would retry as the admin
+        expect(tokenRequests(httpClient)).toEqual([]);
 
         expect(exchange?.body).toMatchObject({
             grant_type: 'authorization_code',
@@ -286,7 +307,7 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         saveAttempt(attemptFor('s1'));
         saveResult('s1', { code: 'c1' });
 
-        await mountTest(buildClient({ authMethod: 'client_secret_basic' as Client['authMethod'], redirectUri: callbackURI() }), { 'POST /token': () => ({ access_token: buildToken({ sub: 'c1' }), token_type: 'Bearer' }) }, '/?test=s1');
+        await mountTest(buildClient({ authMethod: ClientAuthMethod.SECRET, redirectUri: callbackURI() }), { 'POST /token': () => ({ access_token: buildToken({ sub: 'c1' }), token_type: 'Bearer' }) }, '/?test=s1');
 
         await inModal('[data-client-test-secret]').setValue('secret');
         await inModal('[data-client-test-client-credentials]').trigger('click');
@@ -296,11 +317,23 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         expect(modalHas('[data-client-test-exchange]')).toBe(true);
     });
 
+    it('offers no secret, exchange or client credentials for a TLS client', async () => {
+        saveAttempt(attemptFor('s1'));
+        saveResult('s1', { code: 'c1' });
+
+        await mountTest(buildClient({ authMethod: ClientAuthMethod.TLS, redirectUri: callbackURI() }), {}, '/?test=s1');
+
+        expect(modalHas('[data-client-test-tls]')).toBe(true);
+        expect(modalHas('[data-client-test-secret]')).toBe(false);
+        expect(modalHas('[data-client-test-exchange]')).toBe(false);
+        expect(modalHas('[data-client-test-client-credentials]')).toBe(false);
+    });
+
     it('keeps the attempt when the exchange is refused', async () => {
         saveAttempt(attemptFor('s1'));
         saveResult('s1', { code: 'c1' });
 
-        await mountTest(buildClient({ authMethod: 'client_secret_basic' as Client['authMethod'], redirectUri: callbackURI() }), {
+        await mountTest(buildClient({ authMethod: ClientAuthMethod.SECRET, redirectUri: callbackURI() }), {
             'POST /token': () => {
                 throw Object.assign(new Error('refused'), { response: { data: { error: 'invalid_client', error_description: 'bad secret' } } });
             },

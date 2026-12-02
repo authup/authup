@@ -371,6 +371,7 @@ export enum TranslatorTranslationAppKey {
     CLIENT_TEST_REVOKE = 'clientTestRevoke',
     CLIENT_TEST_REVOKED = 'clientTestRevoked',
     CLIENT_TEST_CLIENT_CREDENTIALS = 'clientTestClientCredentials',
+    CLIENT_TEST_TLS_HINT = 'clientTestTlsHint',
     ISSUER = 'issuer',
     OPENID_CONFIGURATION_URL = 'openidConfigurationUrl',
     JWKS_URL = 'jwksUrl',

@@ -101,6 +101,7 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.CLIENT_TEST_REVOKE]: 'Revocar',
     [TranslatorTranslationAppKey.CLIENT_TEST_REVOKED]: 'Revocado',
     [TranslatorTranslationAppKey.CLIENT_TEST_CLIENT_CREDENTIALS]: 'Credenciales del cliente',
+    [TranslatorTranslationAppKey.CLIENT_TEST_TLS_HINT]: 'Este cliente se autentica con un certificado de cliente TLS, que la consola no puede presentar: el canje del código y las credenciales del cliente no están disponibles aquí.',
     [TranslatorTranslationAppKey.ISSUER]: 'Emisor',
     [TranslatorTranslationAppKey.OPENID_CONFIGURATION_URL]: 'URL de configuración OpenID',
     [TranslatorTranslationAppKey.JWKS_URL]: 'URL de JWKS',

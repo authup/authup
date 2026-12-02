@@ -101,6 +101,7 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.CLIENT_TEST_REVOKE]: 'Widerrufen',
     [TranslatorTranslationAppKey.CLIENT_TEST_REVOKED]: 'Widerrufen',
     [TranslatorTranslationAppKey.CLIENT_TEST_CLIENT_CREDENTIALS]: 'Client-Credentials',
+    [TranslatorTranslationAppKey.CLIENT_TEST_TLS_HINT]: 'Dieser Client authentifiziert sich mit einem TLS-Client-Zertifikat, das die Konsole nicht vorlegen kann: Codeeinlösung und Client-Credentials sind hier nicht verfügbar.',
     [TranslatorTranslationAppKey.ISSUER]: 'Issuer',
     [TranslatorTranslationAppKey.OPENID_CONFIGURATION_URL]: 'OpenID-Konfigurations-URL',
     [TranslatorTranslationAppKey.JWKS_URL]: 'JWKS-URL',

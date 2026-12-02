@@ -66,6 +66,7 @@ function read(key: string) : unknown {
 /** Drop every run nobody finished, so no verifier outlives its window. */
 function prune() : void {
     const target = storage();
+
     if (!target) {
         return;
     }

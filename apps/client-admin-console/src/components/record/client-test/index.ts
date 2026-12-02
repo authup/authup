@@ -13,3 +13,4 @@ export * from './constants.ts';
 export * from './types.ts';
 export * from './error.ts';
 export * from './browser.ts';
+export * from './http.ts';
