@@ -61,3 +61,20 @@ export enum ClientSecretMode {
     HASHED = 'hashed',
     ENCRYPTED = 'encrypted',
 }
+
+/**
+ * Validation issue codes of the client's URL constraints. They share the
+ * `validup` translation namespace with validup's own vocabulary, so none
+ * may take a vocabulary code's name. A constraint shared by several fields
+ * has one code.
+ */
+export enum ClientIssueCode {
+    URL_USERINFO = 'url_userinfo',
+
+    REDIRECT_URI_SCHEME_UNSAFE = 'redirect_uri_scheme_unsafe',
+    REDIRECT_URI_HOST_GLOBSTAR = 'redirect_uri_host_globstar',
+
+    BACKCHANNEL_LOGOUT_URI_SCHEME_UNSUPPORTED = 'backchannel_logout_uri_scheme_unsupported',
+    BACKCHANNEL_LOGOUT_URI_PATTERN = 'backchannel_logout_uri_pattern',
+    BACKCHANNEL_LOGOUT_URI_LIST = 'backchannel_logout_uri_list',
+}

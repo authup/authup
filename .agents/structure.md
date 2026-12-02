@@ -96,7 +96,7 @@ It follows hexagonal architecture principles, separating core business logic, ad
 
 ### i18n rules
 
-- `TranslatorTranslationNamespace` values are `authup`-prefixed (`authupEntity`, `authupField`, `authupAction`, `authupCommon`, `authupError`, ...) so a host app cannot collide. Catalog modules are one file per namespace per locale (`catalogs/{en,de,fr,es}/*.ts`); the locale-parity test enforces exact key parity, and adding a locale to `LOCALES` surfaces it in the switcher.
+- `TranslatorTranslationNamespace` values are `authup`-prefixed (`authupEntity`, ...) so a host app cannot collide; `validup` takes only codes no vocabulary code shares (authup's store answers first). Catalog modules are one file per namespace per locale (`catalogs/{en,de,fr,es}/*.ts`); the parity test enforces key parity, and adding a locale to `LOCALES` surfaces it in the switcher.
 - Entity nouns are ilingo plural nodes (`definePlural`); call sites pass `count` instead of using a separate plural key. `authupMail` holds transactional mail copy consumed server-side by server-core's mail renderer.
 - `authupPermission`, `authupScope`, `authupPolicy` and `authupEvent` are keyed by the identifier enums (`PermissionName`, `ScopeName`, `SystemPolicyName`, `EventName`), which is why `access` and `core-kit` are runtime dependencies; the parity test reads its key set from the enums. Policy names are dotted, so lookups escape the dots (`useEntityNameTranslator()`, `core/translator/entity-name.ts`). Label precedence: `displayName`, then the catalog label (built-in rows only; an event, which has no `builtIn`, whenever `EventName` holds its name), then the raw `name`. `useEntityNameSearch()` ORs catalog-label matches into the search as `in(name, ...)`.
 

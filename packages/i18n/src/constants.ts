@@ -9,9 +9,11 @@
  * Catalog namespace names. Mirrors ilingo 6's catalog terminology —
  * namespaces are the dotted root paths under each locale.
  *
- * The `validup` namespace (validation-message catalogs for `IssueCode`
- * keys) is registered automatically by `@ilingo/validup-vue`'s install
- * and is **not** part of this enum. The `ERROR` namespace below holds
+ * `VALIDUP` is the namespace `@ilingo/validup` translates an issue code
+ * under. Its vocabulary codes come from the catalogs its install
+ * registers; authup authors only its domain codes there (`ClientIssueCode`,
+ * `IdentityProviderIssueCode`), which must never take a vocabulary code's
+ * name, since the authup store is queried first. The `ERROR` namespace below holds
  * authup's own domain error-code messages (keyed by `@authup/errors`'
  * `ErrorCode`), resolved client-side from a server error's code + data.
  */
@@ -41,6 +43,8 @@ export enum TranslatorTranslationNamespace {
     SCOPE = 'authupScope',
 
     EVENT = 'authupEvent',
+
+    VALIDUP = 'validup',
 }
 
 export enum TranslatorTranslationVuecsKey {

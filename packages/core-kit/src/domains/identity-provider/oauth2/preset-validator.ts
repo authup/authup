@@ -7,7 +7,7 @@
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
-import { IdentityProviderProtocol } from '../constants.ts';
+import { IdentityProviderIssueCode, IdentityProviderProtocol } from '../constants.ts';
 import { IdentityProviderEnrollmentAttributesValidator } from '../enrollment/index.ts';
 import { getIdentityProviderProtocolForPreset } from '../preset/index.ts';
 import type { OAuth2IdentityProvider } from './types.ts';
@@ -29,6 +29,7 @@ export class IdentityProviderOAuth2PresetAttributesValidator extends Container<O
                         input: ctx.value,
                         code: 'custom',
                         message: `The resolved protocol should be ${IdentityProviderProtocol.OAUTH2} or ${IdentityProviderProtocol.OIDC}`,
+                        params: { code: IdentityProviderIssueCode.PRESET_UNSUPPORTED },
                     });
                 }
             })),
