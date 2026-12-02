@@ -16,8 +16,8 @@ import {
     injectHTTPClient,
     injectStore,
     useTranslations,
-    useTranslator,
 } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { AIdentityProviderIcon } from '@authup/client-web-components';
 import { isUUID } from '@authup/kit';
 import { storeToRefs } from 'pinia';
@@ -49,7 +49,7 @@ export default defineComponent({
         const toast = useToast();
         const toasts = useAccountToasts();
         const pageError = usePageError();
-        const translate = useTranslator();
+        const translate = useTranslate();
         const confirmDialog = useAlertDialog();
         const route = useRoute();
         const router = useRouter();

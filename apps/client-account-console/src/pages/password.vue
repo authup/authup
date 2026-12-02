@@ -5,7 +5,8 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import { injectStore, useTranslations, useTranslator } from '@authup/client-web-kit';
+import { injectStore, useTranslations } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { AUserPasswordForm } from '@authup/client-web-components';
 import {
     TranslatorTranslationAppKey,
@@ -23,7 +24,7 @@ export default defineComponent({
         const { userId } = storeToRefs(store);
 
         const toasts = useAccountToasts();
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         const translations = useTranslations([
             {

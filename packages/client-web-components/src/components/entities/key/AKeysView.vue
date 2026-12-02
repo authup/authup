@@ -9,8 +9,8 @@ import {
     useEntityNameSearch,
     usePermissionCheck,
     useTranslations,
-    useTranslator,
 } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
 import { AKeys } from './AKeys.ts';
 import {
@@ -177,7 +177,7 @@ export default defineComponent({
 
         const httpClient = injectHTTPClient();
         const confirmDialog = useAlertDialog();
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         // Deleting a referenced enc key answers 409 with the dependent-blob
         // count: confirm the crypto-shred and retry with force.

@@ -5,7 +5,8 @@ import {
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { injectHTTPClient, useTranslation, useTranslator } from '@authup/client-web-kit';
+import { injectHTTPClient, useTranslation } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import type { IdentityProvider } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
 import { VCIcon } from '@vuecs/icon';
@@ -45,7 +46,7 @@ export default defineComponent({
         const items = useRecordTabs(LayoutSection.IDENTITY_PROVIDERS, entityId);
         const viewCrumb = useRecordViewCrumb(LayoutSection.IDENTITY_PROVIDERS, entityId);
 
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         const httpClient = injectHTTPClient();
 

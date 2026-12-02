@@ -10,8 +10,8 @@ import {
     usePermissionCheck,
     useTranslations,
     useTranslationsForNamespace,
-    useTranslator,
 } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { AContentAction } from '@authup/client-web-components';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
@@ -52,7 +52,7 @@ export default defineComponent({
             ],
         );
 
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         const handleDeleted = async (e: Scope) => {
             if (toast) {

@@ -19,8 +19,8 @@ import {
     injectHTTPClient,
     injectStore,
     useTranslations,
-    useTranslator,
 } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import {
     AEntityDelete,
     APagination,
@@ -92,7 +92,7 @@ export default defineComponent({
         const httpClient = injectHTTPClient();
         const toasts = useAccountToasts();
         const pageError = usePageError();
-        const translate = useTranslator();
+        const translate = useTranslate();
         const confirmDialog = useAlertDialog();
         const revoking = ref(false);
 

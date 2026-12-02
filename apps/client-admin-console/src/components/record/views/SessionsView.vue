@@ -5,7 +5,7 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import { useTranslator } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { AIdentitySessionsView } from '@authup/client-web-components';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import type { PropType } from 'vue';
@@ -27,7 +27,7 @@ export default defineComponent({
     },
     setup() {
         const toast = useToast();
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         const handleRevoked = async (count: number) => {
             toast.show({
