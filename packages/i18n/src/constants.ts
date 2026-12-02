@@ -178,6 +178,7 @@ export enum TranslatorTranslationClientKey {
     SELECT_ACCOUNT_TITLE = 'selectAccountTitle',
     CONTINUE_AS = 'continueAs',
     USE_ANOTHER_ACCOUNT = 'useAnotherAccount',
+    SIGNED_IN = 'signedIn',
     SIGNED_IN_AS = 'signedInAs',
     NOT_YOU = 'notYou',
 
