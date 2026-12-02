@@ -8,6 +8,9 @@
 export { AClient } from './AClient.ts';
 export { default as AClientForm } from './AClientForm.vue';
 export { default as AClientSecretRotate } from './AClientSecretRotate.vue';
+export { default as AClientUrlGenerator } from './AClientUrlGenerator.vue';
+export { buildClientAuthorizeURL } from './client-url.ts';
+export type { ClientAuthorizeURLInput } from './client-url.ts';
 export { AFormClientPicker } from './AFormClientPicker.ts';
 export { AClients } from './AClients.ts';
 export { default as AClientDataView } from './AClientDataView.vue';

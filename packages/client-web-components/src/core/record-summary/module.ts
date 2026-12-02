@@ -8,9 +8,9 @@
 import { pickEntityAPI } from '@authup/core-http-kit';
 import type { IClient } from '@authup/core-http-kit';
 import type { ObjectLiteral } from '@authup/kit';
-import { buildEventSubjectCondition } from '@authup/client-web-components';
 import { EntityType } from '@authup/core-kit';
-import type { JunctionDefinition } from '@authup/client-web-components';
+import { buildEventSubjectCondition } from '../../components/entities/event/subject.ts';
+import type { JunctionDefinition } from '../../components/junction/types.ts';
 import type { RecordSummaryContext, RecordViewSummary } from './types.ts';
 
 /** The rows an Overview panel lists. */

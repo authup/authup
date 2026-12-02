@@ -1,3 +1,9 @@
+<!--
+  - Copyright (c) 2026.
+  - Author Peter Placzek (tada5hi)
+  - For the full copyright and license information,
+  - view the LICENSE file that was distributed with this source code.
+  -->
 <script lang="ts">
 import { defineQuery } from '@rapiq/core';
 import {
@@ -7,12 +13,12 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
+    injectHTTPClient,
     useEntityNameTranslator,
     useTranslation,
     useTranslations,
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
-import { AClientScopes } from '@authup/client-web-components';
 import type { Client, ClientScope, Scope } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { VCButton } from '@vuecs/button';
@@ -32,7 +38,7 @@ import {
     useId,
     watch,
 } from 'vue';
-import { injectAdminConsoleConfig } from '../../di.ts';
+import { AClientScopes } from '../client-scope/index.ts';
 import {
     buildClientAuthorizeURL,
     copyToClipboard,
@@ -62,9 +68,15 @@ export default defineComponent({
             type: Object as PropType<Client>,
             required: true,
         },
+        /** Where the authorize endpoint lives; the injected client's base URL when omitted. */
+        apiUrl: {
+            type: String,
+            default: undefined,
+        },
     },
     setup(props) {
-        const config = injectAdminConsoleConfig();
+        const httpClient = injectHTTPClient();
+        const apiUrl = computed(() => props.apiUrl || httpClient.getBaseURL());
 
         const translateEntityName = useEntityNameTranslator();
         const scopeLabel = (scope: Scope) => translateEntityName(EntityType.SCOPE, scope);
@@ -140,8 +152,13 @@ export default defineComponent({
         const generatedUrl = computed(() => {
             const maxAge = Number.parseInt(options.maxAge, 10);
 
+            // nothing to build on: the generator still renders, without a url
+            if (!apiUrl.value) {
+                return '';
+            }
+
             return buildClientAuthorizeURL({
-                apiUrl: config.apiUrl,
+                apiUrl: apiUrl.value,
                 clientId: props.entity.id,
                 redirectUri: redirectUri.value || undefined,
                 scopes: scopes.value,
@@ -156,6 +173,10 @@ export default defineComponent({
         const copied = ref(false);
 
         const copy = async () => {
+            if (!generatedUrl.value) {
+                return;
+            }
+
             copied.value = await copyToClipboard(generatedUrl.value);
         };
 

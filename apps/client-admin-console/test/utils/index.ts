@@ -21,6 +21,7 @@ import { Suspense, defineComponent, h } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
 import { RecordViewSections } from '../../src/config/layout/record-views.ts';
+import { provideRecordLinks } from '../../src/composables/record-link.ts';
 import { provideAdminConsoleConfig } from '../../src/di.ts';
 import { routes as appRoutes } from '../../src/router.ts';
 import type { MountPageOptions } from './types.ts';
@@ -67,7 +68,14 @@ export async function mountPage(
     await router.push(path);
 
     const root = options.root ?? RouterView;
-    const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(root) }) }), {
+    const wrapper = mount(defineComponent({
+        setup() {
+            // as App.vue provides it
+            provideRecordLinks();
+
+            return () => h(Suspense, null, { default: () => h(root) });
+        },
+    }), {
         global: {
             // iconify would fetch every icon it has no data for
             stubs: { VCIcon: true, ...options.stubs },

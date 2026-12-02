@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { AClientScopes } from '@authup/client-web-components';
 import type { Client } from '@authup/core-kit';
 import { ScopeName } from '@authup/core-kit';
+import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import type { VueWrapper } from '@vue/test-utils';
 import { flushPromises } from '@vue/test-utils';
 import {
@@ -17,18 +17,15 @@ import {
     it,
     vi,
 } from 'vitest';
-import { defineComponent, h } from 'vue';
-import type { AdminConsoleConfig } from '../../src/config.ts';
-import { provideAdminConsoleConfig } from '../../src/di.ts';
-import UrlGenerator from '../../src/components/record/ClientUrlGenerator.vue';
-import { mountPage } from '../utils/index.ts';
+import { AClientScopes, AClientUrlGenerator } from '../../../../src/index.ts';
+import { mountKitComponent } from '../../../utils/index.ts';
 
 const CLIENT_ID = '3f5a1c2e-7d4b-4e8a-9c0f-1a2b3c4d5e6f';
 const REALM_ID = '5cb2b3fa-6a3a-4f1e-9a4f-2d1f6a1b0c11';
 
 const now = new Date(0).toISOString();
 
-const client : Client = {
+const client = {
     id: CLIENT_ID,
     active: true,
     builtIn: false,
@@ -48,43 +45,13 @@ const client : Client = {
     createdAt: now,
     updatedAt: now,
     realmId: REALM_ID,
-    realm: {
-        id: REALM_ID,
-        name: 'master',
-        displayName: null,
-        description: null,
-        builtIn: true,
-        createdAt: now,
-        updatedAt: now,
-    },
     pathId: null,
     path: null,
     accessPolicyId: null,
     accessPolicy: null,
-};
+} as unknown as Client;
 
-const config : AdminConsoleConfig = {
-    apiUrl: 'http://fake.test',
-    accountConsoleUrl: 'http://fake.test/console/account',
-    basePath: '/console/admin',
-    clientId: 'admin-console',
-    cookiePath: '/',
-    cookieSession: false,
-    enabled: true,
-};
-
-function hostFor(entity: Client) {
-    return defineComponent({
-        setup() {
-            provideAdminConsoleConfig(config);
-
-            return () => h(UrlGenerator, { entity });
-        },
-    });
-}
-
-
-const emptyScopes = {
+const EMPTY_SCOPES : FakeHandlerMap = {
     'GET /client-scopes': () => ({
         data: [],
         meta: {
@@ -95,6 +62,27 @@ const emptyScopes = {
     }),
 };
 
+const mounted : { unmount: () => void }[] = [];
+
+afterEach(() => {
+    for (const wrapper of mounted.splice(0)) {
+        wrapper.unmount();
+    }
+
+    vi.unstubAllGlobals();
+});
+
+async function mountGenerator(props: { entity: Client, apiUrl?: string }, handlers: FakeHandlerMap = EMPTY_SCOPES) {
+    const result = mountKitComponent(AClientUrlGenerator, props, handlers, {}, { stubs: { VCIcon: true } });
+
+    mounted.push(result.wrapper);
+
+    await flushPromises();
+    await flushPromises();
+
+    return result;
+}
+
 function readGeneratedURL(wrapper: VueWrapper) : URL {
     const { element } = wrapper.find('[data-client-url-generated]');
     const input = element instanceof HTMLInputElement ? element : element.querySelector('input');
@@ -102,27 +90,21 @@ function readGeneratedURL(wrapper: VueWrapper) : URL {
     return new URL(input?.value ?? '');
 }
 
-const Host = defineComponent({
-    setup() {
-        const config : AdminConsoleConfig = {
-            apiUrl: 'http://fake.test',
-            accountConsoleUrl: 'http://fake.test/console/account',
-            basePath: '/console/admin',
-            clientId: 'admin-console',
-            cookiePath: '/',
-            cookieSession: false,
-            enabled: true,
-        };
+describe('AClientUrlGenerator', () => {
+    it('should build the authorize URL on the base URL of the injected client', async () => {
+        const { wrapper } = await mountGenerator({ entity: client });
 
-        provideAdminConsoleConfig(config);
+        const url = readGeneratedURL(wrapper);
 
-        return () => h(UrlGenerator, { entity: client });
-    },
-});
+        expect(`${url.origin}${url.pathname}`).toEqual('http://fake.test/authorize');
+    });
 
-describe('src/components/record/ClientUrlGenerator.vue', () => {
-    afterEach(() => {
-        vi.unstubAllGlobals();
+    it('should build the authorize URL on an explicit apiUrl', async () => {
+        const { wrapper } = await mountGenerator({ entity: client, apiUrl: 'https://auth.example.com/api' });
+
+        const url = readGeneratedURL(wrapper);
+
+        expect(`${url.origin}${url.pathname}`).toEqual('https://auth.example.com/api/authorize');
     });
 
     it('should label a built-in scope with its localized name and keep the raw name beside it', async () => {
@@ -151,7 +133,7 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
             },
         ];
 
-        const { wrapper } = await mountPage('/', {
+        const { wrapper } = await mountGenerator({ entity: client }, {
             'GET /client-scopes': () => ({
                 data: scopes,
                 meta: {
@@ -160,20 +142,19 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
                     offset: 0,
                 },
             }),
-        }, [{ path: '/', component: Host }]);
+        });
+
+        await vi.waitFor(() => expect(wrapper.findComponent(AClientScopes).findAll('label')).toHaveLength(2));
 
         const labels = wrapper.findComponent(AClientScopes).findAll('label');
 
-        expect(labels).toHaveLength(2);
-        expect(labels[0].find('small').text()).toEqual(ScopeName.OPEN_ID);
-        expect(labels[0].text()).toEqual(`OpenID sign-in ${ScopeName.OPEN_ID}`);
-        expect(labels[1].text()).toEqual('reports');
+        expect(labels[0]!.find('small').text()).toEqual(ScopeName.OPEN_ID);
+        expect(labels[0]!.text()).toEqual(`OpenID sign-in ${ScopeName.OPEN_ID}`);
+        expect(labels[1]!.text()).toEqual('reports');
     });
+
     it('should suggest the literal redirect URIs and start with the first', async () => {
-        const { wrapper } = await mountPage('/', emptyScopes, [{
-            path: '/',
-            component: hostFor({ ...client, redirectUri: 'https://app.example.com/**,https://app.example.com/cb,https://other.example.com/cb' }),
-        }]);
+        const { wrapper } = await mountGenerator({ entity: { ...client, redirectUri: 'https://app.example.com/**,https://app.example.com/cb,https://other.example.com/cb' } });
 
         const suggestions = wrapper.findAll('[data-client-url-redirect-suggestions] option').map((el) => el.attributes('value'));
 
@@ -188,14 +169,13 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
     });
 
     it('should take a typed redirect URI that a registered pattern accepts', async () => {
-        const { wrapper } = await mountPage('/', emptyScopes, [{
-            path: '/',
-            component: hostFor({
+        const { wrapper } = await mountGenerator({
+            entity: {
                 ...client,
                 builtIn: true,
                 redirectUri: 'http://localhost:3000/**,http://localhost:4000/**',
-            }),
-        }]);
+            },
+        });
 
         expect(readGeneratedURL(wrapper).searchParams.has('redirect_uri')).toBe(false);
 
@@ -209,10 +189,7 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
     });
 
     it('should warn about a redirect URI no registered entry accepts, and still build the URL', async () => {
-        const { wrapper } = await mountPage('/', emptyScopes, [{
-            path: '/',
-            component: hostFor({ ...client, redirectUri: 'http://localhost:3000/**' }),
-        }]);
+        const { wrapper } = await mountGenerator({ entity: { ...client, redirectUri: 'http://localhost:3000/**' } });
 
         await wrapper.find('[data-client-url-redirect-uri] input').setValue('https://evil.example.com/cb');
 
@@ -223,7 +200,7 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
     });
 
     it('should build a URL without a redirect URI when the field is empty', async () => {
-        const { wrapper } = await mountPage('/', emptyScopes, [{ path: '/', component: hostFor(client) }]);
+        const { wrapper } = await mountGenerator({ entity: client });
 
         expect(readGeneratedURL(wrapper).searchParams.has('redirect_uri')).toBe(false);
         expect(wrapper.find('[data-client-url-redirect-unmatched]').exists()).toBe(false);
@@ -234,10 +211,7 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
 
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
 
-        const { wrapper } = await mountPage('/', emptyScopes, [{
-            path: '/',
-            component: hostFor({ ...client, redirectUri: 'https://app.example.com/cb' }),
-        }]);
+        const { wrapper } = await mountGenerator({ entity: { ...client, redirectUri: 'https://app.example.com/cb' } });
 
         await wrapper.find('[data-client-url-copy]').trigger('click');
         await flushPromises();

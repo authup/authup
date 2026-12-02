@@ -14,7 +14,7 @@ import {
     useTranslation,
     useTranslations,
 } from '@authup/client-web-kit';
-import { AEntityDelete } from '@authup/client-web-components';
+import { AEntityDelete, describeUserAgent } from '@authup/client-web-components';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import { storeToRefs } from 'pinia';
@@ -24,7 +24,6 @@ import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
 import { useErrorToast } from '../../composables/error.ts';
 import { useRecordTabs, useRecordViewCrumb } from '../../composables/record-views.ts';
-import { describeUserAgent } from '../../composables/user-agent.ts';
 import { LayoutSection } from '../../config/layout/index.ts';
 
 /**

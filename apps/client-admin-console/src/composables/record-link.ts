@@ -6,10 +6,28 @@
  */
 
 import { usePermissionCheck } from '@authup/client-web-kit';
+import { provideRecordLinkResolver } from '@authup/client-web-components';
+import { EntityType } from '@authup/core-kit';
 import type { Ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { LayoutKey } from '../config/layout/index.ts';
-import type { LayoutSection } from '../config/layout/index.ts';
+import { LayoutKey, LayoutSection } from '../config/layout/index.ts';
+
+/** The section whose record page shows a record of the type. */
+const RECORD_SECTIONS : Partial<Record<`${EntityType}`, LayoutSection>> = {
+    [EntityType.CLIENT]: LayoutSection.CLIENTS,
+    [EntityType.EVENT]: LayoutSection.EVENTS,
+    [EntityType.IDENTITY_PROVIDER]: LayoutSection.IDENTITY_PROVIDERS,
+    [EntityType.KEY]: LayoutSection.KEYS,
+    [EntityType.PATH]: LayoutSection.PATHS,
+    [EntityType.PERMISSION]: LayoutSection.PERMISSIONS,
+    [EntityType.POLICY]: LayoutSection.POLICIES,
+    [EntityType.REALM]: LayoutSection.REALMS,
+    [EntityType.ROLE]: LayoutSection.ROLES,
+    [EntityType.SCOPE]: LayoutSection.SCOPES,
+    [EntityType.SESSION]: LayoutSection.SESSIONS,
+    [EntityType.TRUST_ANCHOR]: LayoutSection.TRUST_ANCHORS,
+    [EntityType.USER]: LayoutSection.USERS,
+};
 
 /**
  * The detail url of a record in one of the given sections, or undefined
@@ -39,4 +57,19 @@ export function useRecordLink(sections: LayoutSection[]) : (section: LayoutSecti
 
         return `/${section}/${id}`;
     };
+}
+
+/**
+ * Links the record views of the components package to the console's record
+ * pages, under the same route permission rule as `useRecordLink`. Call it
+ * synchronously in the root component's `setup()`.
+ */
+export function provideRecordLinks() : void {
+    const link = useRecordLink([...new Set(Object.values(RECORD_SECTIONS))]);
+
+    provideRecordLinkResolver((type, id) => {
+        const section = RECORD_SECTIONS[type];
+
+        return section ? link(section, id) : undefined;
+    });
 }

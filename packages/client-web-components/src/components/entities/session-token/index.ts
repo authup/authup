@@ -6,3 +6,4 @@
  */
 
 export { ASessionTokens } from './ASessionTokens.ts';
+export { default as ASessionTokensView } from './ASessionTokensView.vue';

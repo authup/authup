@@ -24,7 +24,7 @@ import {
     withRedirectURI,
     withoutRedirectURI,
 } from '../../src/components/record/client-test/index.ts';
-import { buildClientAuthorizeURL as buildAuthorizeURL } from '../../src/components/record/client-url.ts';
+import { buildClientAuthorizeURL as buildAuthorizeURL } from '@authup/client-web-components';
 
 function toBase64URL(bytes: Uint8Array) : string {
     let binary = '';

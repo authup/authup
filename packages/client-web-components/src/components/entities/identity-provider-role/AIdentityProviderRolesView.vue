@@ -1,7 +1,14 @@
+<!--
+  - Copyright (c) 2026.
+  - Author Peter Placzek (tada5hi)
+  - For the full copyright and license information,
+  - view the LICENSE file that was distributed with this source code.
+  -->
 <script lang="ts">
-import { AIdentityProviderRoleAssignments, APagination, ASearch } from '@authup/client-web-components';
-import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
+import { APagination } from '../../utility/pagination/index.ts';
+import { ASearch } from '../../utility/search/index.ts';
+import AIdentityProviderRoleAssignments from './AIdentityProviderRoleAssignments.vue';
 
 /**
  * The role mappings of an identity provider. Not the generic assigned view:
@@ -15,8 +22,8 @@ export default defineComponent({
         ASearch,
     },
     props: {
-        entity: {
-            type: Object as PropType<{ id: string }>,
+        providerId: {
+            type: String,
             required: true,
         },
     },
@@ -32,7 +39,7 @@ export default defineComponent({
 </script>
 <template>
     <AIdentityProviderRoleAssignments
-        :entity-id="entity.id"
+        :entity-id="providerId"
         @failed="handleFailed"
     >
         <template #header="props">

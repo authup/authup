@@ -7,3 +7,5 @@
 
 export { ASessions } from './ASessions.ts';
 export { default as ASessionDataView } from './ASessionDataView.vue';
+export { default as ASessionDetails } from './ASessionDetails.vue';
+export { default as ASessionsView } from './ASessionsView.vue';

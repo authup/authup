@@ -61,11 +61,14 @@ const REFERENCES = [
     },
 ];
 
-async function mountEvent(user: () => unknown = () => ({ data: { id: USER_ID, name: 'admin' }, meta: {} })) {
+async function mountEvent(
+    user: () => unknown = () => ({ data: { id: USER_ID, name: 'admin' }, meta: {} }),
+    event: Record<string, unknown> = EVENT,
+) {
     const mounted = await mountPage(`/events/${EVENT_ID}`, {
-        [`GET /events/${EVENT_ID}`]: () => ({ data: EVENT, meta: {} }),
+        [`GET /events/${EVENT_ID}`]: () => ({ data: event, meta: {} }),
         'GET /events': () => ({
-            data: [{ ...EVENT, references: REFERENCES }],
+            data: [{ ...event, references: REFERENCES }],
             meta: {
                 total: 1,
                 limit: 1,
@@ -98,6 +101,34 @@ describe('event page', () => {
         const cells = wrapper.findAll('[data-event-changes] tbody td').map((cell) => cell.text());
 
         expect(cells).toEqual(['value', 'light', 'dark']);
+
+        wrapper.unmount();
+    });
+
+    it('should head the page with the named record from its first render', async () => {
+        const { promise: held, resolve: release } = Promise.withResolvers<void>();
+
+        const { wrapper } = await mountEvent(
+            async () => {
+                await held;
+
+                return { data: { id: USER_ID, name: 'admin' }, meta: {} };
+            },
+            {
+                ...EVENT,
+                refType: 'user',
+                refId: USER_ID,
+            },
+        );
+
+        // the heading waits for the name instead of showing the raw event first
+        expect(wrapper.find('h1').exists()).toBe(false);
+
+        release();
+
+        await vi.waitFor(() => expect(wrapper.find('h1').exists()).toBe(true), { timeout: 10_000 });
+
+        expect(wrapper.find('.sub-title').text()).toEqual('User · admin');
 
         wrapper.unmount();
     });

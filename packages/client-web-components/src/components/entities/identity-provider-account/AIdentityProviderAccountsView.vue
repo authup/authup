@@ -6,7 +6,7 @@
   -->
 <script lang="ts">
 import { defineQuery } from '@rapiq/core';
-import type { IdentityProviderAccount, User } from '@authup/core-kit';
+import type { IdentityProviderAccount } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import {
     TranslatorTranslationEntityKey,
@@ -14,26 +14,32 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { usePermissionCheck, useTranslations } from '@authup/client-web-kit';
-import { AEntityDelete, AIdentityProviderAccounts, APagination } from '@authup/client-web-components';
 import type { TableColumn } from '@vuecs/table';
-import type { PropType } from 'vue';
+import { VCTimeago } from '@vuecs/timeago';
 import { computed, defineComponent } from 'vue';
+import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
+import { APagination } from '../../utility/pagination/index.ts';
+import { AIdentityProviderAccounts } from './AIdentityProviderAccounts.ts';
 
+/** The identity provider accounts linked to a user, newest first. */
 export default defineComponent({
     components: {
         AEntityDelete,
         AIdentityProviderAccounts,
         APagination,
+        VCTimeago,
     },
     props: {
-        entity: {
-            type: Object as PropType<User>,
+        /** The user whose linked accounts are listed. */
+        userId: {
+            type: String,
             required: true,
         },
     },
-    setup(props) {
+    emits: ['failed'],
+    setup(props, { emit }) {
         const query = computed(() => defineQuery<IdentityProviderAccount>({
-            filters: { userId: props.entity.id },
+            filters: { userId: props.userId },
             relations: ['provider'],
             sorts: { createdAt: 'DESC' },
         }));
@@ -79,6 +85,7 @@ export default defineComponent({
         return {
             query,
             columns,
+            handleFailed: (e: Error) => emit('failed', e),
             hasDropPermission,
         };
     },
@@ -89,6 +96,7 @@ export default defineComponent({
         :query="query"
         :body="{ tag: 'div' }"
         :footer="true"
+        @failed="handleFailed"
     >
         <template #footer="props">
             <APagination
@@ -116,6 +124,7 @@ export default defineComponent({
                         :with-text="false"
                         :disabled="!hasDropPermission"
                         @deleted="props.deleted"
+                        @failed="handleFailed"
                     />
                 </template>
             </VCTable>

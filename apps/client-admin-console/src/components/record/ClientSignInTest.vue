@@ -12,7 +12,7 @@ import {
     useTranslations,
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
-import { AClientScopes } from '@authup/client-web-components';
+import { AClientScopes, buildClientAuthorizeURL } from '@authup/client-web-components';
 import type { Client, ClientScope, Scope } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { VCButton } from '@vuecs/button';
@@ -36,7 +36,6 @@ import { omitRecord } from '@authup/kit';
 import { useRoute, useRouter } from 'vue-router';
 import { injectAdminConsoleConfig } from '../../di.ts';
 import { useErrorToast } from '../../composables/error.ts';
-import { buildClientAuthorizeURL } from './client-url.ts';
 import {
     CLIENT_TEST_CALLBACK_PATH,
     createPKCE,

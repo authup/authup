@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { PropType } from 'vue';
 import {
+    computed,
     defineAsyncComponent,
     defineComponent,
     ref,
@@ -59,7 +60,17 @@ export default defineComponent({
             router.replace(`/${props.section}/${props.entity.id}/${definition.tab}`);
         }, { immediate: true });
 
+        // A props function maps the record onto the component's own props (ids).
+        const bindings = computed(() => {
+            const extra = definition?.props;
+
+            return typeof extra === 'function' ?
+                extra(props.entity) :
+                { entity: props.entity, ...extra };
+        });
+
         return {
+            bindings,
             definition,
             component,
             ready,
@@ -74,8 +85,7 @@ export default defineComponent({
     >
         <component
             :is="component"
-            :entity="entity"
-            v-bind="{ ...definition.props, ...$attrs }"
+            v-bind="{ ...bindings, ...$attrs }"
         />
     </div>
 </template>

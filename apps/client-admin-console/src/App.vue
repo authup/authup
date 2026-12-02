@@ -10,6 +10,7 @@ import { AAuthApp, AAuthShell, AWorkflowDisabledNotice } from '@authup/client-we
 import { VCIcon } from '@vuecs/icon';
 import { computed, defineComponent } from 'vue';
 import { useRoute } from 'vue-router';
+import { provideRecordLinks } from './composables/record-link.ts';
 import { injectAdminConsoleConfig } from './di.ts';
 import AuthLayout from './layouts/auth.vue';
 import DefaultLayout from './layouts/default.vue';
@@ -27,6 +28,9 @@ export default defineComponent({
         const config = injectAdminConsoleConfig();
         const route = useRoute();
         const { isDark } = createColorMode();
+
+        // the record views of the components package link to the record pages
+        provideRecordLinks();
 
         // The auth entry pages (login, callback, logout) render without the
         // app chrome; everything else gets header, sidebar and footer.
