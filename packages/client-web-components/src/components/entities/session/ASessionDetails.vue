@@ -23,6 +23,7 @@ import { describeUserAgent } from '../../../core/user-agent.ts';
 import { AFormSection } from '../../utility/form-section/index.ts';
 
 // A section's facts: label over value, columns lined up across sections.
+// Upstream: tada5hi/vuecs#1826 (local class list until @vuecs/elements ships VCDescriptionList)
 const FACTS_CLASS = [
     'a-form-section-full grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-x-6 gap-y-3 text-sm',
     '[&_dt]:text-xs [&_dt]:text-fg-muted [&_dd]:m-0 [&_dd]:[overflow-wrap:anywhere]',
