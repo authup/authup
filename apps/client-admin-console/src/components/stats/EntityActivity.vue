@@ -16,6 +16,7 @@ import {
 import type { EntityStatsQuery, EventStatsResponse } from '@authup/core-http-kit';
 import { EntityDefaultEventName, EventScope, PermissionName } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import { VCStatCard } from '@vuecs/elements';
 import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
@@ -40,7 +41,7 @@ type Box = {
 // operation boxes need event_read and are dropped without it, since a reader
 // without the permission is answered its own rows only.
 export default defineComponent({
-    components: { StatsWindowSwitch },
+    components: { StatsWindowSwitch, VCStatCard },
     props: {
         /**
          * The entity type, the audit rows' `refType`.
@@ -221,21 +222,13 @@ export default defineComponent({
             />
         </div>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div
+            <VCStatCard
                 v-for="box in boxes"
                 :key="box.key"
-                class="rounded-lg border border-border bg-bg-elevated p-4"
-            >
-                <div class="text-sm text-fg-muted">
-                    {{ box.label }}
-                </div>
-                <div class="mt-1 text-3xl font-semibold tabular-nums">
-                    {{ box.value }}
-                </div>
-                <div class="mt-1 text-sm text-fg-muted">
-                    {{ box.hint }}
-                </div>
-            </div>
+                :label="box.label"
+                :value="box.value"
+                :subtitle="box.hint"
+            />
         </div>
     </div>
 </template>

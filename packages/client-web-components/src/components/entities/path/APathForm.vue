@@ -22,7 +22,12 @@ import {
 } from '@rapiq/core';
 import { useValidup } from '@validup/vue';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { VCFormGroup, VCFormInput, VCFormTextarea } from '@vuecs/forms';
+import {
+    VCFormGroup,
+    VCFormInput,
+    VCFormSection,
+    VCFormTextarea,
+} from '@vuecs/forms';
 import type { PropType } from 'vue';
 import {
     computed,
@@ -42,7 +47,6 @@ import {
 } from '@authup/client-web-kit';
 import { assignFormProperties } from '../../../core/index.ts';
 import {
-    AFormSection,
     AFormSubmit,
     ANameInput,
     defineEntityManager,
@@ -53,7 +57,7 @@ import { AFormPathPicker } from './AFormPathPicker.ts';
 
 export default defineComponent({
     components: {
-        AFormSection,
+        VCFormSection,
         AFormSubmit,
         ANameInput,
         AFormPathPicker,
@@ -256,7 +260,8 @@ export default defineComponent({
             :disabled="busy"
             class="m-0 min-w-0 border-0 p-0"
         >
-            <AFormSection
+            <VCFormSection
+                title-tag="h2"
                 :title="translationsSection.formSectionGeneral"
                 :description="translationsSection.formSectionGeneralHint"
             >
@@ -312,7 +317,7 @@ export default defineComponent({
                     </VCFormGroup>
                 </IFieldValidation>
 
-                <div class="a-form-section-full">
+                <div class="vc-form-section-full">
                     <IFieldValidation
                         v-slot="{ value }"
                         :field="v.fields.description"
@@ -348,7 +353,7 @@ export default defineComponent({
                         </VCFormGroup>
                     </IFieldValidation>
                 </template>
-            </AFormSection>
+            </VCFormSection>
             <AFormSubmit
                 :is-busy="busy"
                 :is-editing="isEditing"

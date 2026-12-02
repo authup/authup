@@ -34,14 +34,6 @@ const FIREFOX = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15.7; rv:147.0) Gecko/20
 
 const LINKS : RecordLinkResolver = (type, id) => `/${type}s/${id}`;
 
-// Upstream: tada5hi/vuecs#1823 (stand-in router link until VCLink renders a string `to` as href without one)
-const RouterLink = defineComponent({
-    props: { to: { type: String, required: true } },
-    setup(props, { slots }) {
-        return () => h('a', { href: props.to }, slots.default?.());
-    },
-});
-
 const confirmDialog = vi.hoisted(() => vi.fn(async (_options: Record<string, unknown>) => true));
 
 vi.mock('@vuecs/overlays', async (importOriginal) => ({
@@ -93,10 +85,7 @@ function mountWithLinks(component: Component, props: Record<string, unknown>, ha
         },
     });
 
-    const result = mountKitComponent(host, props, { '*': () => PAGE([]), ...handlers }, {}, {
-        stubs: { VCIcon: true },
-        components: { RouterLink },
-    });
+    const result = mountKitComponent(host, props, { '*': () => PAGE([]), ...handlers }, {}, { stubs: { VCIcon: true } });
 
     mounted.push(result.wrapper);
 

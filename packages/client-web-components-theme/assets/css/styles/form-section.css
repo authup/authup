@@ -5,108 +5,21 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-/* Upstream: tada5hi/vuecs#1827 (local styles until @vuecs/forms ships VCFormSection / VCFormSwitchRow) */
-
-/*
- * Form section: one titled group of fields (AFormSection). With
- * `data-layout="aside"` the title and its description sit beside the fields
- * in a wide section and above them in a narrow one; with "stacked" they
- * always sit above. With `data-columns="2"` the fields flow into two columns
- * when there is room; `.a-form-section-full` spans them. The section is its
- * own size container, so the layout follows the host (a narrow
- * account-console card) rather than the viewport. A container cannot query
- * itself, so the columns are flex bases of its children.
- */
 @layer components {
-    .a-form-section {
-        container: a-form-section / inline-size;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 1rem 2rem;
-        padding: 2rem 0;
-        border-top: 1px solid var(--vc-color-border);
+    /*
+     * A wide `aside` form section keeps a fixed 13rem heading column and
+     * gives the fields the rest, instead of vuecs' one third for the heading.
+     */
+    .vc-form-section {
+        --vc-form-section-head-width: 13rem;
+        --vc-form-section-body-width: 1fr;
     }
 
-    .a-form-section:first-child {
-        border-top: 0;
-    }
-
-    .a-form-section > * {
-        flex: 1 1 100%;
-        min-width: 0;
-    }
-
-    .a-form-section-title {
-        margin: 0;
-        font-size: 0.95rem;
-        font-weight: 600;
-    }
-
-    .a-form-section-description {
-        margin: 0.25rem 0 0;
-        font-size: 0.8rem;
-        color: var(--vc-color-fg-muted);
-    }
-
-    .a-form-section-body {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        column-gap: 1rem;
-        align-content: start;
-        min-width: 0;
-    }
-
-    .a-form-section-body > .a-form-section-full {
-        grid-column: 1 / -1;
-    }
-
-    .a-form-switch-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 0.75rem 0;
-        border-bottom: 1px solid var(--vc-color-border);
-    }
-
-    .a-form-switch-row:last-child {
-        border-bottom: 0;
-    }
-
-    .a-form-switch-row + :not(.a-form-switch-row) {
-        margin-top: 1rem;
-    }
-
-    .a-form-switch-row-label {
-        display: block;
-        font-size: 0.875rem;
-        font-weight: 600;
-    }
-
-    .a-form-switch-row-hint {
-        display: block;
-        font-size: 0.75rem;
-        color: var(--vc-color-fg-muted);
-    }
-
-    /* stacked: the fields span the section, so two columns fit sooner */
-    @container a-form-section (min-width: 32rem) {
-        .a-form-section[data-layout="stacked"][data-columns="2"] > .a-form-section-body {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-    }
-
-    @container a-form-section (min-width: 768px) {
-        .a-form-section[data-layout="aside"] > :first-child {
-            flex: 0 0 13rem;
-        }
-
-        .a-form-section[data-layout="aside"] > .a-form-section-body {
-            flex: 1 1 0;
-        }
-
-        .a-form-section[data-layout="aside"][data-columns="2"] > .a-form-section-body {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
+    /*
+     * Fields are spaced by the theme's `formGroup` margin and switch rows by
+     * their own padding and rule, so the body adds no row gap of its own.
+     */
+    .vc-form-section > .vc-form-section-inner > .vc-form-section-body {
+        row-gap: 0;
     }
 }

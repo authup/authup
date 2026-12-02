@@ -346,9 +346,11 @@ there are no render-function builders (`buildForm*`, `buildList`) (#3139).
   named template `ref` inside the section loop becomes an array: use a
   function ref. The order comes from
   `useFormSectionOrder`, a function the template calls on every render,
-  never a computed: slots are not reactive. `AFormSection`'s `layout`
+  never a computed: slots are not reactive. The sections are `VCFormSection`
+  (`@vuecs/forms`, rendered with `title-tag="h2"`), whose `layout`
   (`aside`/`stacked`) and `columns` fall back to the app-wide `formSection`
-  vuecs default. Rejected: per-field configuration, which would couple to
+  vuecs default; its structural CSS comes from `@vuecs/forms/style.css`,
+  separators and spacing from the theme's `formSection` element. Rejected: per-field configuration, which would couple to
   each form's validation container and submit payload; sections cover it.
 - **Collections**: `defineEntityCollectionManager().render(...)`
   (`components/utility/entity/collection/module.ts`) composes `<VCList>`

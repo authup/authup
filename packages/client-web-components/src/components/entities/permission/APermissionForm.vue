@@ -5,6 +5,13 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
+import {
+    VCFormGroup,
+    VCFormInput,
+    VCFormSection,
+    VCFormSelect,
+    VCFormTextarea,
+} from '@vuecs/forms';
 import type { Permission } from '@authup/core-kit';
 import { EntityType, PermissionValidator } from '@authup/core-kit';
 import { DecisionStrategy, ValidatorGroup, generateName } from '@authup/kit';
@@ -36,13 +43,6 @@ import {
 } from 'vue';
 import type { FormOption } from '@vuecs/forms';
 import {
-    VCFormGroup,
-    VCFormInput,
-    VCFormSelect,
-    VCFormTextarea,
-} from '@vuecs/forms';
-import {
-    AFormSection,
     AFormSubmit,
     ANameInput,
     defineEntityManager,
@@ -56,7 +56,7 @@ import { IFieldValidation } from '@ilingo/validup-vue';
 
 export default defineComponent({
     components: {
-        AFormSection,
+        VCFormSection,
         ANameInput,
         AFormRealmPicker,
         AFormSubmit,
@@ -275,8 +275,9 @@ export default defineComponent({
                     :is-invalid="v.$invalid.value"
                     @submit="submit"
                 />
-                <AFormSection
+                <VCFormSection
                     v-else-if="key === 'general'"
+                    title-tag="h2"
                     data-section="general"
                     :title="translationsSection.formSectionGeneral"
                     :description="translationsSection.formSectionGeneralHint"
@@ -316,7 +317,7 @@ export default defineComponent({
                             </VCFormGroup>
                         </IFieldValidation>
 
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <IFieldValidation
                                 v-slot="{ value }"
                                 :field="v.fields.description"
@@ -354,9 +355,10 @@ export default defineComponent({
                             </IFieldValidation>
                         </template>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'evaluation'"
+                    title-tag="h2"
                     data-section="evaluation"
                     :title="translationsSection.formSectionEvaluation"
                     :description="translationsSection.formSectionEvaluationHint"
@@ -391,7 +393,7 @@ export default defineComponent({
                             </VCFormGroup>
                         </IFieldValidation>
                     </slot>
-                </AFormSection>
+                </VCFormSection>
                 <slot
                     v-else-if="isCustom(key)"
                     :name="`section-${key}`"

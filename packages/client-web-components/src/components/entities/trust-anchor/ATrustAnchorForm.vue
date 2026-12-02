@@ -16,7 +16,12 @@ import {
 import { ValidatorGroup, generateName } from '@authup/kit';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { useValidup } from '@validup/vue';
-import { VCFormGroup, VCFormTextarea } from '@vuecs/forms';
+import {
+    VCFormGroup,
+    VCFormSection,
+    VCFormSwitchRow,
+    VCFormTextarea,
+} from '@vuecs/forms';
 import type { PropType } from 'vue';
 import {
     computed,
@@ -35,9 +40,7 @@ import {
 } from '@authup/client-web-kit';
 import { assignFormProperties } from '../../../core/index.ts';
 import {
-    AFormSection,
     AFormSubmit,
-    AFormSwitchRow,
     ANameInput,
     defineEntityManager,
     defineEntityVEmitOptions,
@@ -48,8 +51,8 @@ import { TRUST_ANCHOR_FORM_SECTIONS } from './constants.ts';
 
 export default defineComponent({
     components: {
-        AFormSwitchRow,
-        AFormSection,
+        VCFormSwitchRow,
+        VCFormSection,
         AFormSubmit,
         ANameInput,
         AFormRealmPicker,
@@ -232,8 +235,9 @@ export default defineComponent({
                     :is-invalid="v.$invalid.value"
                     @submit="submit"
                 />
-                <AFormSection
+                <VCFormSection
                     v-else-if="key === 'general'"
+                    title-tag="h2"
                     data-section="general"
                     :title="translationsSection.formSectionGeneral"
                     :description="translationsSection.formSectionGeneralHint"
@@ -274,15 +278,16 @@ export default defineComponent({
                             </IFieldValidation>
                         </template>
 
-                        <AFormSwitchRow
+                        <VCFormSwitchRow
                             v-model="v.fields.enabled.$model.value"
                             :label="translationsDefault.enabled"
                             :hint="translationsHint.trustAnchorEnabledHint"
                         />
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'certificate' && !isEditing"
+                    title-tag="h2"
                     data-section="certificate"
                     :title="translationsSection.formSectionCertificate"
                     :description="translationsSection.formSectionCertificateHint"
@@ -298,7 +303,7 @@ export default defineComponent({
                         >
                             <VCFormGroup
                                 :validation="value"
-                                class="a-form-section-full"
+                                class="vc-form-section-full"
                             >
                                 <template #label>
                                     {{ translationsDefault.certificate }}
@@ -311,7 +316,7 @@ export default defineComponent({
                             </VCFormGroup>
                         </IFieldValidation>
                     </slot>
-                </AFormSection>
+                </VCFormSection>
                 <slot
                     v-else-if="isCustom(key)"
                     :name="`section-${key}`"

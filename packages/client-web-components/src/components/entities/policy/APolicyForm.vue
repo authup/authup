@@ -1,4 +1,5 @@
 <script lang="ts">
+import { VCFormSection } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import {
     computed,
@@ -21,7 +22,6 @@ import {
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
 import {
-    AFormSection,
     AFormSubmit,
     defineEntityManager,
     useFormSectionOrder,
@@ -39,7 +39,7 @@ import AIdentityPolicyForm from './identity/AIdentityPolicyForm.vue';
 
 export default defineComponent({
     components: {
-        AFormSection,
+        VCFormSection,
         AFormSubmit,
         APolicyTypePicker,
         APolicyBasicForm,
@@ -200,8 +200,9 @@ export default defineComponent({
                         @submit="submit"
                     />
                 </div>
-                <AFormSection
+                <VCFormSection
                     v-else-if="key === 'general'"
+                    title-tag="h2"
                     data-section="general"
                     :title="translationsSection.formSectionGeneral"
                     :description="translationsSection.formSectionGeneralHint"
@@ -212,14 +213,15 @@ export default defineComponent({
                         :busy="busy"
                     >
                         <APolicyBasicForm
-                            class="a-form-section-full"
+                            class="vc-form-section-full"
                             :entity="data"
                             :type="typeComputed"
                         />
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'configuration' && typeComputed && hasConfiguration()"
+                    title-tag="h2"
                     data-section="configuration"
                     :title="translationsSection.formSectionConfiguration"
                     :description="translationsSection.formSectionConfigurationHint"
@@ -229,7 +231,7 @@ export default defineComponent({
                         :entity="data"
                         :busy="busy"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <slot
                                 name="default"
                                 :entity="entity"
@@ -244,7 +246,7 @@ export default defineComponent({
                             </slot>
                         </div>
                     </slot>
-                </AFormSection>
+                </VCFormSection>
                 <slot
                     v-else-if="isCustom(key)"
                     :name="`section-${key}`"

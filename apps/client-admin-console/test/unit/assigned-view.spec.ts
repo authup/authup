@@ -9,7 +9,6 @@ import { PermissionEvaluator } from '@authup/access';
 import type { PermissionEvaluationContext } from '@authup/access';
 import {
     AIdentityProviderRoleAssignment,
-    AJunctionAssignDialog,
     APermissionPolicyBindingButton,
 } from '@authup/client-web-components';
 import type * as ClientWebKit from '@authup/client-web-kit';
@@ -93,7 +92,6 @@ afterEach(() => {
 const USER_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
 const ROLE_ASSIGNED = '5c1f0d1e-0a3b-4f6e-8d2c-1b2a3c4d5e6f';
 const ROLE_OTHER = '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b';
-const ROLE_THIRD = '4d3c2b1a-0f9e-4d8c-8b7a-6f5e4d3c2b1a';
 const JUNCTION_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const ACCESS_URL = `/users/${USER_ID}/access`;
 
@@ -167,6 +165,42 @@ async function mountAccess(path: string = ACCESS_URL, handlers: Handlers = {}) {
 
 type Mounted = Awaited<ReturnType<typeof mountAccess>>;
 
+function buttonByText(root: ParentNode, matcher: (text: string) => boolean) {
+    return Array.from(root.querySelectorAll<HTMLButtonElement>('button'))
+        .find((button) => matcher(button.textContent?.trim() ?? ''));
+}
+
+/** The rows of the open assign dialog. */
+function dialogRows() {
+    return Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] tbody tr'));
+}
+
+/** The dialog row naming the candidate. */
+function optionRow(text: string) {
+    return dialogRows().find((element) => element.textContent?.includes(text));
+}
+
+/** The switch of the dialog row naming the candidate. */
+function option(text: string) {
+    return optionRow(text)!.querySelector<HTMLButtonElement>('[role="switch"]')!;
+}
+
+function submitButton() {
+    return buttonByText(document, (text) => text.startsWith('Assign selected'));
+}
+
+function removeButton(mounted: Mounted) {
+    return buttonByText(mounted.wrapper.find('table').element, (text) => text === 'Remove')!;
+}
+
+async function openAssign(mounted: Mounted) {
+    await vi.waitFor(() => expect(buttonByText(mounted.wrapper.element, (text) => text === 'Assign')).toBeDefined(), { timeout: 10_000 });
+    buttonByText(mounted.wrapper.element, (text) => text === 'Assign')!.click();
+    await flushPromises();
+    await flushPromises();
+    await vi.waitFor(() => expect(dialogRows().length).toBeGreaterThan(0));
+}
+
 function junctionReads(mounted: Mounted) {
     return mounted.httpClient.requests
         .filter((request) => request.method === 'GET' &&
@@ -198,7 +232,7 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         expect(mounted.httpClient.requests.some((request) => request.url.startsWith('/roles'))).toBe(false);
     });
 
-    it('should filter by the role name from the rail search', async () => {
+    it('should filter by the role name from the search in the URL', async () => {
         const mounted = await mountAccess(`${ACCESS_URL}?roleQ=adm`);
         const last = junctionReads(mounted).at(-1)!;
 
@@ -223,50 +257,36 @@ describe('assigned-only junction view (/users/:id/access)', () => {
     it('should offer every role in the Assign dialog with the assigned one disabled', async () => {
         const mounted = await mountAccess();
 
-        await mounted.wrapper.find('[data-assign-open]').trigger('click');
-        await flushPromises();
-        await flushPromises();
+        await openAssign(mounted);
 
-        const boxes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-assign-option]'));
-
-        expect(boxes).toHaveLength(2);
-        expect(boxes.find((box) => box.dataset.assignOption === ROLE_ASSIGNED)!.disabled).toBe(true);
-        expect(boxes.find((box) => box.dataset.assignOption === ROLE_OTHER)!.disabled).toBe(false);
-        expect(boxes.every((box) => box.getAttribute('role') === 'switch')).toBe(true);
-        expect(boxes.find((box) => box.dataset.assignOption === ROLE_OTHER)!.closest('label')!.className).toContain('cursor-pointer');
+        expect(dialogRows()).toHaveLength(2);
+        expect(option('admin-role').disabled).toBe(true);
+        expect(option('editor-role').disabled).toBe(false);
     });
 
     it('should select a target by clicking its text', async () => {
         const mounted = await mountAccess();
 
-        await mounted.wrapper.find('[data-assign-open]').trigger('click');
-        await flushPromises();
-        await flushPromises();
+        await openAssign(mounted);
 
-        const box = document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(ROLE_OTHER)}"]`)!;
-
-        box.closest('label')!.querySelector('span')!.click();
+        optionRow('editor-role')!.querySelector('label')!.click();
         await flushPromises();
 
-        expect(box.getAttribute('aria-checked')).toEqual('true');
-        expect(document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.disabled).toBe(false);
+        expect(option('editor-role').getAttribute('aria-checked')).toEqual('true');
+        expect(submitButton()!.disabled).toBe(false);
     });
 
     it('should create the junction on confirm and reload the list', async () => {
         const mounted = await mountAccess();
 
-        await mounted.wrapper.find('[data-assign-open]').trigger('click');
-        await flushPromises();
-        await flushPromises();
+        await openAssign(mounted);
 
-        const box = document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(ROLE_OTHER)}"]`)!;
-
-        box.click();
+        option('editor-role').click();
         await flushPromises();
 
         const reads = junctionReads(mounted).length;
 
-        document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
+        submitButton()!.click();
         await flushPromises();
         await flushPromises();
 
@@ -274,7 +294,7 @@ describe('assigned-only junction view (/users/:id/access)', () => {
 
         expect(posts).toHaveLength(1);
         expect(posts[0].body).toEqual({ userId: USER_ID, roleId: ROLE_OTHER });
-        expect(junctionReads(mounted).length).toBeGreaterThan(reads);
+        await vi.waitFor(() => expect(junctionReads(mounted).length).toBeGreaterThan(reads));
     });
 
     it('should show an error toast when the assignment is refused', async () => {
@@ -284,15 +304,11 @@ describe('assigned-only junction view (/users/:id/access)', () => {
             },
         });
 
-        await mounted.wrapper.find('[data-assign-open]').trigger('click');
-        await flushPromises();
-        await flushPromises();
+        await openAssign(mounted);
 
-        document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(ROLE_OTHER)}"]`)!.click();
+        option('editor-role').click();
         await flushPromises();
-        document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
-        await flushPromises();
-        await flushPromises();
+        submitButton()!.click();
 
         await vi.waitFor(() => expect(show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning' })));
     });
@@ -300,7 +316,7 @@ describe('assigned-only junction view (/users/:id/access)', () => {
     it('should delete the junction row on remove', async () => {
         const mounted = await mountAccess();
 
-        await mounted.wrapper.find('table button[aria-label="Remove"]').trigger('click');
+        removeButton(mounted).click();
         await flushPromises();
         await flushPromises();
 
@@ -313,6 +329,19 @@ describe('assigned-only junction view (/users/:id/access)', () => {
         }));
     });
 
+    it('should keep the row when the removal prompt is declined', async () => {
+        confirmDialog.mockResolvedValueOnce(false);
+
+        const mounted = await mountAccess();
+
+        removeButton(mounted).click();
+        await flushPromises();
+        await flushPromises();
+
+        expect(mounted.httpClient.requests.some((request) => request.method === 'DELETE')).toBe(false);
+        expect(mounted.wrapper.find('table').text()).toContain('admin-role');
+    });
+
     it('should show an error toast when the removal is refused', async () => {
         const mounted = await mountAccess(ACCESS_URL, {
             remove: () => {
@@ -320,53 +349,18 @@ describe('assigned-only junction view (/users/:id/access)', () => {
             },
         });
 
-        await mounted.wrapper.find('table button[aria-label="Remove"]').trigger('click');
+        removeButton(mounted).click();
 
         await vi.waitFor(() => expect(show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning' })));
         expect(mounted.wrapper.find('table').text()).toContain('admin-role');
     });
 
-    it('should stay on the current page when the next page fails to load', async () => {
-        const mounted = await mountAccess(ACCESS_URL, {
-            rolesTotal: 45,
-            targets: (request: FakeRequest) => {
-                if (new URL(request.url, 'http://localhost').searchParams.get('page[offset]') === '20') {
-                    throw new Error('page two failed');
-                }
-
-                return {
-                    data: [{ id: ROLE_OTHER, name: 'editor-role' }],
-                    meta: {
-                        total: 45,
-                        limit: 20,
-                        offset: 0,
-                    },
-                };
-            },
-        });
-
-        await mounted.wrapper.find('[data-assign-open]').trigger('click');
-        await flushPromises();
-        await flushPromises();
-
-        Array.from(document.querySelectorAll<HTMLElement>('[data-assign-pagination] button'))
-            .find((element) => element.textContent?.trim() === '2')!
-            .click();
-        await flushPromises();
-        await flushPromises();
-
-        expect(document.querySelector<HTMLElement>('[data-assign-pagination] [aria-current="page"]')?.textContent?.trim()).toEqual('1');
-    });
-
     it('should page the targets when the list is longer than one page', async () => {
         const mounted = await mountAccess(ACCESS_URL, { rolesTotal: 45 });
 
-        await mounted.wrapper.find('[data-assign-open]').trigger('click');
-        await flushPromises();
-        await flushPromises();
+        await openAssign(mounted);
 
-        const page = Array.from(document.querySelectorAll<HTMLElement>('[data-assign-pagination] button'))
-            .find((element) => element.textContent?.trim() === '2');
+        const page = buttonByText(document.querySelector('[role="dialog"]')!, (text) => text === '2');
 
         expect(page).toBeDefined();
 
@@ -378,7 +372,7 @@ describe('assigned-only junction view (/users/:id/access)', () => {
             .filter((request) => request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === '/roles')
             .map((request) => new URL(request.url, 'http://localhost').searchParams.get('page[offset]'));
 
-        expect(reads.at(-1)).toEqual('20');
+        expect(reads.at(-1)).toEqual('10');
     });
 });
 
@@ -427,8 +421,8 @@ describe('access views with their own semantics', () => {
             '*': () => collection([]),
         });
 
-        await vi.waitFor(() => expect(mounted.wrapper.find('[data-assign-open]').exists()).toBe(true), { timeout: 10_000 });
-        await mounted.wrapper.find('[data-assign-open]').trigger('click');
+        await vi.waitFor(() => expect(buttonByText(mounted.wrapper.element, (text) => text === 'Assign')).toBeDefined(), { timeout: 10_000 });
+        buttonByText(mounted.wrapper.element, (text) => text === 'Assign')!.click();
 
         const reads = () => mounted.httpClient.requests
             .filter((request) => request.method === 'GET' &&
@@ -438,12 +432,10 @@ describe('access views with their own semantics', () => {
         await vi.waitFor(() => expect(reads()).toHaveLength(1), { timeout: 10_000 });
         expect(reads()[0]).toEqual(ROOT_POLICY_FILTER);
 
-        await vi.waitFor(() => expect(document.querySelectorAll('[data-assign-option]')).toHaveLength(1));
+        await vi.waitFor(() => expect(dialogRows()).toHaveLength(1));
 
-        const values = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-assign-option]'))
-            .map((box) => box.dataset.assignOption);
-
-        expect(values).toEqual([POLICY_ID]);
+        expect(dialogRows()[0].textContent).toContain('group');
+        expect(dialogRows()[0].textContent).not.toContain('group-child');
     });
 
     it('should edit the claim condition of an identity provider role mapping', async () => {
@@ -539,46 +531,6 @@ function readsOf(mounted: Mounted, pathname: string) {
         .map((request) => new URL(request.url, 'http://localhost').searchParams);
 }
 
-/** Opens an option's binding control in create mode and adds it with the defaults. */
-async function createThroughBinding(mounted: Mounted, targetId: string) {
-    const binding = mounted.wrapper.findAllComponents(APermissionPolicyBindingButton)
-        .find((component) => {
-            const entity = component.props('entity') as Record<string, string>;
-
-            return !entity.id && Object.values(entity).includes(targetId);
-        })!;
-
-    await binding.find('button').trigger('click');
-    await flushPromises();
-
-    Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
-        .find((button) => button.textContent?.trim() === 'Add')!
-        .click();
-    await flushPromises();
-    await flushPromises();
-}
-
-async function openAssign(mounted: Mounted) {
-    await mounted.wrapper.find('[data-assign-open]').trigger('click');
-    await flushPromises();
-    await flushPromises();
-}
-
-const THREE_ROLES = collection([
-    { id: ROLE_ASSIGNED, name: 'admin-role' },
-    { id: ROLE_OTHER, name: 'editor-role' },
-    { id: ROLE_THIRD, name: 'viewer-role' },
-]);
-
-function optionRow(text: string) {
-    return Array.from(document.querySelectorAll<HTMLElement>('li'))
-        .find((element) => element.textContent?.includes(text));
-}
-
-function option(id: string) {
-    return document.querySelector<HTMLButtonElement>(`[data-assign-option="${CSS.escape(id)}"]`)!;
-}
-
 describe('permission assignments', () => {
     beforeAll(warmRecordViews, 30_000);
 
@@ -672,8 +624,8 @@ describe('permission assignments', () => {
 
         await openAssign(permissions);
 
-        expect(document.querySelectorAll('[data-assign-option]')).toHaveLength(0);
-        expect(document.querySelector('[data-assign-confirm]')).toBeNull();
+        expect(document.querySelectorAll('[role="dialog"] [role="switch"]')).toHaveLength(0);
+        expect(submitButton()).toBeUndefined();
         expect(optionRow('custom_read')!.querySelector('[data-assign-binding]')).not.toBeNull();
         expect(optionRow('user_read')!.querySelector('[data-assign-assigned]')).not.toBeNull();
 
@@ -683,61 +635,9 @@ describe('permission assignments', () => {
 
         await openAssign(roles);
 
-        expect(document.querySelectorAll('[data-assign-option]')).toHaveLength(2);
-        expect(document.querySelector('[data-assign-confirm]')).not.toBeNull();
+        expect(document.querySelectorAll('[role="dialog"] [role="switch"]')).toHaveLength(2);
+        expect(submitButton()).toBeDefined();
         expect(document.querySelector('[data-assign-binding]')).toBeNull();
-    });
-
-    it('should keep a bound option assigned when an older assignment read resolves late', async () => {
-        const created = new Set<string>();
-        let hold = false;
-        let release : () => void = () => undefined;
-
-        const mounted = await mountPermissions(PERMISSIONS_URL, {
-            create: (request: FakeRequest) => {
-                const body = request.body as Record<string, string>;
-
-                created.add(body.permissionId);
-
-                return { data: { ...body, id: 'new-id' }, meta: {} };
-            },
-            assigned: () => {
-                // Answered as the server stood when the read started.
-                const rows = [PERMISSION_ID, ...created].map((permissionId) => ({
-                    id: permissionId,
-                    userId: USER_ID,
-                    permissionId,
-                }));
-
-                if (!hold) {
-                    return collection(rows);
-                }
-
-                hold = false;
-
-                return new Promise((resolve) => {
-                    release = () => resolve(collection(rows));
-                });
-            },
-        });
-
-        await openAssign(mounted);
-
-        // A search whose assignment read is still in flight when the binding is created.
-        hold = true;
-        (mounted.wrapper.findComponent(AJunctionAssignDialog).vm as unknown as { term: string }).term = 'custom';
-        await flushPromises();
-
-        await createThroughBinding(mounted, ROLE_OTHER);
-
-        expect(optionRow('custom_read')!.querySelector('[data-assign-assigned]')).not.toBeNull();
-
-        release();
-        await flushPromises();
-        await flushPromises();
-
-        expect(optionRow('custom_read')!.querySelector('[data-assign-assigned]')).not.toBeNull();
-        expect(optionRow('custom_read')!.querySelector('[data-assign-binding]')).toBeNull();
     });
 
     it('should list a deep-linked search with a single request', async () => {
@@ -771,121 +671,6 @@ describe('permission assignments', () => {
         expect(optionRow('custom_read')).toBeDefined();
     });
 
-    it('should keep only the failed ids selected after a partial assign', async () => {
-        const mounted = await mountAccess(ACCESS_URL, {
-            targets: () => THREE_ROLES,
-            create: (request: FakeRequest) => {
-                const body = request.body as Record<string, string>;
-
-                if (body.roleId === ROLE_THIRD) {
-                    throw new Error('refused');
-                }
-
-                return { data: { ...body, id: 'new-id' }, meta: {} };
-            },
-        });
-
-        await openAssign(mounted);
-        option(ROLE_OTHER).click();
-        option(ROLE_THIRD).click();
-        await flushPromises();
-
-        document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
-        await vi.waitFor(() => expect(show).toHaveBeenCalled());
-        await flushPromises();
-
-        const created = () => mounted.httpClient.requests
-            .filter((request) => request.method === 'POST' && request.url === 'user-roles')
-            .map((request) => (request.body as Record<string, string>).roleId);
-
-        expect(created()).toEqual([ROLE_OTHER, ROLE_THIRD]);
-
-        document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
-        await flushPromises();
-        await flushPromises();
-
-        expect(created()).toEqual([ROLE_OTHER, ROLE_THIRD, ROLE_THIRD]);
-    });
-
-    it('should not let a stale confirm close a later opening', async () => {
-        let release : () => void = () => undefined;
-
-        const mounted = await mountAccess(ACCESS_URL, {
-            targets: () => THREE_ROLES,
-            create: (request: FakeRequest) => new Promise((resolve) => {
-                release = () => resolve({ data: { ...(request.body as Record<string, unknown>), id: 'new-id' }, meta: {} });
-            }),
-        });
-
-        await openAssign(mounted);
-        option(ROLE_OTHER).click();
-        await flushPromises();
-        document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.click();
-        await flushPromises();
-
-        // Close, then reopen while the create is still pending.
-        Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
-            .find((button) => button.textContent?.trim() === 'Close')!
-            .click();
-        await flushPromises();
-        await openAssign(mounted);
-
-        const dialog = mounted.wrapper.findComponent(AJunctionAssignDialog);
-
-        expect(dialog.props('open')).toBe(true);
-
-        // The new opening is not blocked by the pending request.
-        option(ROLE_THIRD).click();
-        await flushPromises();
-
-        expect(document.querySelector<HTMLButtonElement>('[data-assign-confirm]')!.disabled).toBe(false);
-
-        release();
-        await flushPromises();
-        await flushPromises();
-
-        expect(dialog.props('open')).toBe(true);
-    });
-
-    it('should ignore the failure of a superseded search', async () => {
-        let fail : () => void = () => undefined;
-
-        const mounted = await mountAccess(ACCESS_URL, {
-            targets: (request: FakeRequest) => {
-                const filter = new URL(request.url, 'http://localhost').searchParams.get('filter') || '';
-
-                if (filter.includes('stale')) {
-                    return new Promise((_resolve, reject) => {
-                        fail = () => reject(new Error('stale search failed'));
-                    });
-                }
-
-                return collection(filter.includes('fresh') ? [{ id: ROLE_OTHER, name: 'fresh_read' }] : []);
-            },
-        });
-
-        await openAssign(mounted);
-
-        const dialog = mounted.wrapper.findComponent(AJunctionAssignDialog);
-        const state = dialog.vm as unknown as { term: string };
-
-        state.term = 'stale';
-        await flushPromises();
-        state.term = 'fresh';
-        await flushPromises();
-        await flushPromises();
-
-        expect(option(ROLE_OTHER).closest('label')!.textContent).toContain('fresh_read');
-
-        fail();
-        await flushPromises();
-        await flushPromises();
-
-        expect(show).not.toHaveBeenCalled();
-        expect(document.querySelectorAll('[data-assign-option]')).toHaveLength(1);
-        expect(option(ROLE_OTHER).closest('label')!.textContent).toContain('fresh_read');
-    });
-
     it('should offer no search without a read permission on the target', async () => {
         vi.restoreAllMocks();
         vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf')
@@ -910,7 +695,7 @@ describe('permission assignments', () => {
 
         const mounted = await mountPermissions();
 
-        await mounted.wrapper.find('table button[aria-label="Remove"]').trigger('click');
+        removeButton(mounted).click();
         await flushPromises();
 
         expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('Read users') }));
@@ -921,7 +706,7 @@ describe('permission assignments', () => {
 
         const mounted = await mountAccess();
 
-        await mounted.wrapper.find('table button[aria-label="Remove"]').trigger('click');
+        removeButton(mounted).click();
         await flushPromises();
 
         expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('admin-role') }));

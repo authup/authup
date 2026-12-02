@@ -1,8 +1,9 @@
 <script lang="ts">
+import { VCFormSection } from '@vuecs/forms';
 
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { useTranslations } from '@authup/client-web-kit';
-import { AFormSection, AUserForm, AUserPasswordForm } from '@authup/client-web-components';
+import { AUserForm, AUserPasswordForm } from '@authup/client-web-components';
 import type { User } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { VCButton } from '@vuecs/button';
@@ -13,7 +14,7 @@ import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
     components: {
-        AFormSection,
+        VCFormSection,
         AUserForm,
         AUserPasswordForm,
         RecordSummaries,
@@ -76,11 +77,12 @@ export default defineComponent({
             @failed="handleFailed"
         />
         <!-- below the user form and its Update button: Update never saves the password -->
-        <AFormSection
+        <VCFormSection
+            title-tag="h2"
             :title="translationsApp.formSectionPassword"
             :description="translationsApp.formSectionPasswordHint"
         >
-            <div class="a-form-section-full flex items-center justify-between gap-4 py-3">
+            <div class="vc-form-section-full flex items-center justify-between gap-4 py-3">
                 <span class="text-xs text-fg-muted">{{ translationsApp.userPasswordChangeHint }}</span>
                 <VCButton
                     type="button"
@@ -92,7 +94,7 @@ export default defineComponent({
                     @click="passwordOpen = true"
                 />
             </div>
-        </AFormSection>
+        </VCFormSection>
         <VCModal v-model:open="passwordOpen">
             <VCModalContent>
                 <VCModalTitle class="mb-3">

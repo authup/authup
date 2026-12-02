@@ -12,16 +12,9 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import type { Ref } from 'vue';
 import { defineComponent, h, ref } from 'vue';
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { PerformerSearchResult } from '../../../../src/index.ts';
-import { PERFORMER_SEARCH_DEBOUNCE, usePerformerSearchOptions } from '../../../../src/index.ts';
+import { usePerformerSearchOptions } from '../../../../src/index.ts';
 
 const noop = () => undefined;
 
@@ -100,19 +93,10 @@ function mountSearch(handlers: FakeHandlerMap, initial: Partial<{
 }
 
 async function settle() {
-    await vi.advanceTimersByTimeAsync(PERFORMER_SEARCH_DEBOUNCE + 10);
     await flushPromises();
 }
 
 describe('src/composables/filter-options -> usePerformerSearchOptions', () => {
-    beforeEach(() => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    });
-
-    afterEach(() => {
-        vi.useRealTimers();
-    });
-
     it('should query users without a realm filter', async () => {
         const { urls } = mountSearch({ 'GET /users': () => page([]) });
 
@@ -125,16 +109,15 @@ describe('src/composables/filter-options -> usePerformerSearchOptions', () => {
         expect(url).toContain('sort=name');
     });
 
-    it('should search users by name after the term settles', async () => {
+    // the remote VCFormSelectSearch emits the term debounced, so the composable searches at once
+    it('should search users by name as soon as the term changes', async () => {
         const { context, urls } = mountSearch({ 'GET /users': () => page([]) });
 
         await settle();
+        expect(urls('users')).toHaveLength(1);
 
         context.term.value = 'ali';
         await flushPromises();
-        expect(urls('users')).toHaveLength(1);
-
-        await settle();
 
         expect(urls('users')).toHaveLength(2);
         expect(urls('users').at(-1)!).toContain('name');

@@ -5,6 +5,14 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
+import {
+    VCFormCheckbox,
+    VCFormGroup,
+    VCFormInput,
+    VCFormSection,
+    VCFormSelect,
+    VCFormTextarea,
+} from '@vuecs/forms';
 import { EntityType, KeyStatus, KeyValidator } from '@authup/core-kit';
 import { JWKUse, JWTAlgorithm } from '@authup/specs';
 import { ValidatorGroup, generateName } from '@authup/kit';
@@ -37,14 +45,6 @@ import {
 import type { Key } from '@authup/core-kit';
 import type { FormOption } from '@vuecs/forms';
 import {
-    VCFormCheckbox,
-    VCFormGroup,
-    VCFormInput,
-    VCFormSelect,
-    VCFormTextarea,
-} from '@vuecs/forms';
-import {
-    AFormSection,
     AFormSubmit,
     ANameInput,
     defineEntityManager,
@@ -57,7 +57,7 @@ import { IFieldValidation } from '@ilingo/validup-vue';
 
 export default defineComponent({
     components: {
-        AFormSection,
+        VCFormSection,
         ANameInput,
         AFormRealmPicker,
         AFormSubmit,
@@ -322,8 +322,9 @@ export default defineComponent({
                     :is-invalid="v.$invalid.value"
                     @submit="submit"
                 />
-                <AFormSection
+                <VCFormSection
                     v-else-if="key === 'general'"
+                    title-tag="h2"
                     data-section="general"
                     :title="translationsSection.formSectionGeneral"
                     :description="translationsSection.formSectionGeneralHint"
@@ -435,9 +436,10 @@ export default defineComponent({
                             </IFieldValidation>
                         </template>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'material' && !isEditing"
+                    title-tag="h2"
                     data-section="material"
                     :title="translationsSection.formSectionMaterial"
                     :description="translationsSection.formSectionMaterialHint"
@@ -449,7 +451,7 @@ export default defineComponent({
                         :import-enabled="importEnabled"
                         :set-import-enabled="setImportEnabled"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <VCFormGroup>
                                 <VCFormCheckbox
                                     v-model="importEnabled"
@@ -512,7 +514,7 @@ export default defineComponent({
                             </template>
                         </div>
                     </slot>
-                </AFormSection>
+                </VCFormSection>
                 <slot
                     v-else-if="isCustom(key)"
                     :name="`section-${key}`"

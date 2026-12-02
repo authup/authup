@@ -43,6 +43,12 @@ export default function clientWebComponentsTheme() {
             // by default, so a raw `'mb-3'` would drop `flex flex-col gap-1`
             // and the form-group children render inline.
             formGroup: { classes: { root: extend('mb-3') } },
+            // A form's sections are separated by a rule and breathe
+            // vertically; the switches of a section read as one list.
+            // vuecs leaves both to the theme (structure only in
+            // `@vuecs/forms/style.css`).
+            formSection: { classes: { root: extend('border-t border-border py-8 first:border-t-0') } },
+            formSwitchRow: { classes: { row: extend('border-b border-border py-3 last:border-b-0') } },
         },
     });
 }

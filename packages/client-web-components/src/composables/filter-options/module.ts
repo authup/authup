@@ -13,7 +13,6 @@ import type { FormOption } from '@vuecs/forms';
 import type { MaybeRefOrGetter, Ref } from 'vue';
 import {
     computed,
-    onScopeDispose,
     ref,
     toValue,
     watch,
@@ -121,9 +120,6 @@ export function useClientFilterOptions(context: FilterOptionsContext) : Ref<Form
 /** The matches one performer search offers: the user and client schemas' `pagination.maxLimit`. */
 export const PERFORMER_SEARCH_LIMIT = 50;
 
-/** How long a typed performer term settles before it is searched, in ms. */
-export const PERFORMER_SEARCH_DEBOUNCE = 250;
-
 type PerformerRow = Pick<User, 'id' | 'name' | 'displayName' | 'realmId'> |
     Pick<Client, 'id' | 'name' | 'displayName' | 'realmId'>;
 
@@ -215,8 +211,10 @@ export function usePerformerSearchOptions(context: PerformerSearchContext) : Per
         return response.data;
     };
 
+    // Latest wins: a slow response for an older term never replaces the
+    // matches of a newer one. The term arrives debounced (the remote
+    // VCFormSelectSearch emits it settled), so each change searches at once.
     let generation = 0;
-    let timer : ReturnType<typeof setTimeout> | undefined;
 
     const search = async (current: number, type: PerformerType, term: string) => {
         busy.value = true;
@@ -248,8 +246,6 @@ export function usePerformerSearchOptions(context: PerformerSearchContext) : Per
             const current = ++generation;
             const [type, enabled, term] = next;
 
-            clearTimeout(timer);
-
             if (!type || !enabled) {
                 matches.value = [];
                 busy.value = false;
@@ -257,23 +253,16 @@ export function usePerformerSearchOptions(context: PerformerSearchContext) : Per
                 return;
             }
 
-            if (previous && previous[0] === type && previous[1] === enabled) {
-                timer = setTimeout(() => {
-                    search(current, type, term);
-                }, PERFORMER_SEARCH_DEBOUNCE);
-
-                return;
+            // a new type or a re-enabled search starts empty; a new term keeps
+            // the previous matches listed until its own arrive
+            if (!previous || previous[0] !== type || previous[1] !== enabled) {
+                matches.value = [];
             }
 
-            matches.value = [];
             search(current, type, term);
         },
         { immediate: true },
     );
-
-    onScopeDispose(() => {
-        clearTimeout(timer);
-    });
 
     watch(
         () => [toValue(context.type), toValue(context.selected)] as const,

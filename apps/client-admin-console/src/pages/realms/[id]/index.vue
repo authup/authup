@@ -1,4 +1,5 @@
 <script lang="ts">
+import { VCFormSection } from '@vuecs/forms';
 import {
     TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
@@ -6,7 +7,7 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { useTranslations } from '@authup/client-web-kit';
-import { AFormSection, ARealmForm } from '@authup/client-web-components';
+import { ARealmForm } from '@authup/client-web-components';
 import RealmCounts from '../../../components/record/RealmCounts.vue';
 import type { RealmEndpoints } from '@authup/core-http-kit';
 import type { Realm } from '@authup/core-kit';
@@ -17,7 +18,7 @@ import { defineComponent, ref, watch } from 'vue';
 
 export default defineComponent({
     components: {
-        AFormSection,
+        VCFormSection,
         RealmCounts,
         ARealmForm,
         VCButton,
@@ -114,11 +115,12 @@ export default defineComponent({
             @updated="handleUpdated"
             @failed="handleFailed"
         />
-        <AFormSection
+        <VCFormSection
+            title-tag="h2"
             :title="translationsDefault.endpoints"
             :description="translationsApp.formSectionRealmEndpointsHint"
         >
-            <div class="a-form-section-full">
+            <div class="vc-form-section-full">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border py-1 text-sm">
                     <span class="text-fg-muted">{{ translationsDefault.issuer }}</span>
                     <div class="flex items-center gap-2">
@@ -181,6 +183,6 @@ export default defineComponent({
                     </div>
                 </div>
             </div>
-        </AFormSection>
+        </VCFormSection>
     </div>
 </template>

@@ -14,25 +14,21 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { useTranslations } from '@authup/client-web-kit';
+import { VCDescriptionList } from '@vuecs/elements';
+import type { DescriptionListItem } from '@vuecs/elements';
+import { VCFormSection } from '@vuecs/forms';
 import { VCLink } from '@vuecs/link';
 import { VCTimeago } from '@vuecs/timeago';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import { injectRecordLinkResolver } from '../../../composables/record-link/index.ts';
 import { describeUserAgent } from '../../../core/user-agent.ts';
-import { AFormSection } from '../../utility/form-section/index.ts';
-
-// A section's facts: label over value, columns lined up across sections.
-// Upstream: tada5hi/vuecs#1826 (local class list until @vuecs/elements ships VCDescriptionList)
-const FACTS_CLASS = [
-    'a-form-section-full grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-x-6 gap-y-3 text-sm',
-    '[&_dt]:text-xs [&_dt]:text-fg-muted [&_dd]:m-0 [&_dd]:[overflow-wrap:anywhere]',
-];
 
 /** A session's facts: who it belongs to, how it signed in and how long it lasts. */
 export default defineComponent({
     components: {
-        AFormSection,
+        VCDescriptionList,
+        VCFormSection,
         VCLink,
         VCTimeago,
     },
@@ -96,12 +92,75 @@ export default defineComponent({
             { name: props.entity.client?.name ?? props.entity.clientId, to: recordLink(EntityType.CLIENT, props.entity.clientId) } :
             undefined));
 
+        // One list per section; the value slots render links, times and the device.
+        const subjectItems = computed<DescriptionListItem[]>(() => [
+            { key: 'subject', label: translations.subject },
+            {
+                key: 'kind',
+                label: translations.kind,
+                value: props.entity.subKind,
+            },
+            {
+                key: 'application',
+                label: translations.application,
+                hidden: !application.value,
+            },
+        ]);
+
+        const signInItems = computed<DescriptionListItem[]>(() => [
+            {
+                key: 'authMethod',
+                label: translations.authMethod,
+                value: authMethod.value,
+            },
+            {
+                key: 'mfaAt',
+                label: translations.mfaAt,
+                value: props.entity.mfaAt,
+            },
+            {
+                key: 'ipAddress',
+                label: translations.ipAddress,
+                value: props.entity.ipAddress,
+            },
+            { key: 'device', label: translations.sessionDevice },
+        ]);
+
+        const lifetimeItems = computed<DescriptionListItem[]>(() => [
+            {
+                key: 'createdAt',
+                label: translations.createdAt,
+                value: props.entity.createdAt,
+            },
+            {
+                key: 'refreshedAt',
+                label: translations.refreshedAt,
+                value: props.entity.refreshedAt,
+            },
+            {
+                key: 'seenAt',
+                label: translations.seenAt,
+                value: props.entity.seenAt,
+            },
+            {
+                key: 'expiresAt',
+                label: translations.expiresAt,
+                value: props.entity.expiresAt,
+            },
+            {
+                key: 'id',
+                label: translations.id,
+                value: props.entity.id,
+            },
+        ]);
+
         return {
             application,
-            authMethod,
             device: computed(() => describeUserAgent(props.entity.userAgent)),
-            factsClass: FACTS_CLASS,
+            lifetimeItems,
+            signInItems,
             subject,
+            subjectItems,
             translations,
         };
     },
@@ -109,33 +168,27 @@ export default defineComponent({
 </script>
 <template>
     <div>
-        <AFormSection
+        <VCFormSection
+            title-tag="h2"
             :title="translations.subject"
             :description="translations.sessionSectionSubjectHint"
         >
-            <dl
-                :class="factsClass"
+            <VCDescriptionList
+                class="vc-form-section-full"
+                :items="subjectItems"
                 data-session-subject
             >
-                <div>
-                    <dt>{{ translations.subject }}</dt>
-                    <dd>
-                        <VCLink
-                            v-if="subject.to"
-                            :to="subject.to"
-                        >
-                            {{ subject.name }}
-                        </VCLink>
-                        <span v-else>{{ subject.name }}</span>
-                    </dd>
-                </div>
-                <div>
-                    <dt>{{ translations.kind }}</dt>
-                    <dd>{{ entity.subKind }}</dd>
-                </div>
-                <div v-if="application">
-                    <dt>{{ translations.application }}</dt>
-                    <dd>
+                <template #value-subject>
+                    <VCLink
+                        v-if="subject.to"
+                        :to="subject.to"
+                    >
+                        {{ subject.name }}
+                    </VCLink>
+                    <span v-else>{{ subject.name }}</span>
+                </template>
+                <template #value-application>
+                    <template v-if="application">
                         <VCLink
                             v-if="application.to"
                             :to="application.to"
@@ -143,89 +196,63 @@ export default defineComponent({
                             {{ application.name }}
                         </VCLink>
                         <span v-else>{{ application.name }}</span>
-                    </dd>
-                </div>
-            </dl>
-        </AFormSection>
-        <AFormSection
+                    </template>
+                </template>
+            </VCDescriptionList>
+        </VCFormSection>
+        <VCFormSection
+            title-tag="h2"
             :title="translations.sessionSectionSignIn"
             :description="translations.sessionSectionSignInHint"
         >
-            <dl
-                :class="factsClass"
+            <VCDescriptionList
+                class="vc-form-section-full"
+                :items="signInItems"
                 data-session-sign-in
             >
-                <div>
-                    <dt>{{ translations.authMethod }}</dt>
-                    <dd>{{ authMethod ?? '–' }}</dd>
-                </div>
-                <div>
-                    <dt>{{ translations.mfaAt }}</dt>
-                    <dd>
-                        <VCTimeago
-                            v-if="entity.mfaAt"
-                            :datetime="entity.mfaAt"
-                        />
-                        <span v-else>&ndash;</span>
-                    </dd>
-                </div>
-                <div>
-                    <dt>{{ translations.ipAddress }}</dt>
-                    <dd class="font-mono">
-                        {{ entity.ipAddress }}
-                    </dd>
-                </div>
-                <div>
-                    <dt>{{ translations.sessionDevice }}</dt>
-                    <dd
+                <template #value-mfaAt="{ value }">
+                    <VCTimeago
+                        v-if="value"
+                        :datetime="value"
+                    />
+                </template>
+                <template #value-ipAddress="{ value }">
+                    <span
+                        v-if="value"
+                        class="font-mono"
+                    >{{ value }}</span>
+                </template>
+                <template #value-device>
+                    <span
                         :title="entity.userAgent"
                         data-session-device
-                    >
-                        {{ device ?? entity.userAgent }}
-                    </dd>
-                </div>
-            </dl>
-        </AFormSection>
-        <AFormSection
+                    >{{ device ?? entity.userAgent }}</span>
+                </template>
+            </VCDescriptionList>
+        </VCFormSection>
+        <VCFormSection
+            title-tag="h2"
             :title="translations.sessionSectionLifetime"
             :description="translations.sessionSectionLifetimeHint"
         >
-            <dl :class="factsClass">
-                <div>
-                    <dt>{{ translations.createdAt }}</dt>
-                    <dd><VCTimeago :datetime="entity.createdAt" /></dd>
-                </div>
-                <div>
-                    <dt>{{ translations.refreshedAt }}</dt>
-                    <dd>
-                        <VCTimeago
-                            v-if="entity.refreshedAt"
-                            :datetime="entity.refreshedAt"
-                        />
-                        <span v-else>&ndash;</span>
-                    </dd>
-                </div>
-                <div>
-                    <dt>{{ translations.seenAt }}</dt>
-                    <dd>
-                        <VCTimeago
-                            v-if="entity.seenAt"
-                            :datetime="entity.seenAt"
-                        />
-                        <span v-else>&ndash;</span>
-                    </dd>
-                </div>
-                <div>
-                    <dt>{{ translations.expiresAt }}</dt>
-                    <dd><VCTimeago :datetime="entity.expiresAt" /></dd>
-                </div>
-                <div>
-                    <dt>{{ translations.id }}</dt>
-                    <dd class="font-mono">
-                        {{ entity.id }}
-                    </dd>
-                </div>
-            </dl>
-        </AFormSection>
+            <VCDescriptionList
+                class="vc-form-section-full"
+                :items="lifetimeItems"
+            >
+                <template
+                    v-for="key in ['createdAt', 'refreshedAt', 'seenAt', 'expiresAt']"
+                    :key="key"
+                    #[`value-${key}`]="{ value }"
+                >
+                    <VCTimeago
+                        v-if="value"
+                        :datetime="value"
+                    />
+                </template>
+                <template #value-id="{ value }">
+                    <span class="font-mono">{{ value }}</span>
+                </template>
+            </VCDescriptionList>
+        </VCFormSection>
     </div>
 </template>

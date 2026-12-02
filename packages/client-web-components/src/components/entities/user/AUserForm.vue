@@ -37,11 +37,14 @@ import {
     useId,
     watch,
 } from 'vue';
-import { VCFormGroup, VCFormInput } from '@vuecs/forms';
 import {
-    AFormSection,
+    VCFormGroup,
+    VCFormInput,
+    VCFormSection,
+    VCFormSwitchRow,
+} from '@vuecs/forms';
+import {
     AFormSubmit,
-    AFormSwitchRow,
     ANameInput,
     AToggleButton,
     defineEntityManager,
@@ -62,8 +65,8 @@ type UserFormState = Pick<User, 'active' | 'name' | 'nameLocked' | 'displayName'
 
 export default defineComponent({
     components: {
-        AFormSection,
-        AFormSwitchRow,
+        VCFormSection,
+        VCFormSwitchRow,
         AFormPathPicker,
         ARealms,
         AFormSubmit,
@@ -326,8 +329,9 @@ export default defineComponent({
                     :is-invalid="v.$invalid.value"
                     @submit="submit"
                 />
-                <AFormSection
+                <VCFormSection
                     v-else-if="key === 'general'"
+                    title-tag="h2"
                     data-section="general"
                     :title="translationsSection.formSectionGeneral"
                     :description="translationsSection.formSectionGeneralHint"
@@ -413,7 +417,7 @@ export default defineComponent({
                         </template>
                         <div
                             v-if="showRealmPicker"
-                            class="a-form-section-full"
+                            class="vc-form-section-full"
                         >
                             <ARealms>
                                 <template #itemActions="pickerProps">
@@ -426,9 +430,10 @@ export default defineComponent({
                             </ARealms>
                         </div>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'status' && $props.canManage"
+                    title-tag="h2"
                     data-section="status"
                     :title="translationsSection.formSectionStatus"
                     :description="translationsSection.formSectionStatusHint"
@@ -438,27 +443,27 @@ export default defineComponent({
                         :fields="v.fields"
                         :busy="busy"
                     >
-                        <AFormSwitchRow
+                        <VCFormSwitchRow
                             v-model="form.active"
                             data-user-status="active"
                             :label="translationsDefault.active"
                             :hint="translationsSection.userStatusActiveHint"
                         />
-                        <AFormSwitchRow
+                        <VCFormSwitchRow
                             v-if="$props.entity"
                             v-model="form.nameLocked"
                             data-user-status="nameLocked"
                             :label="translationsSection.userStatusNameLocked"
                             :hint="translationsSection.userStatusNameLockedHint"
                         />
-                        <AFormSwitchRow
+                        <VCFormSwitchRow
                             v-model="form.emailVerified"
                             data-user-status="emailVerified"
                             :label="translationsDefault.emailVerified"
                             :hint="translationsSection.userStatusEmailVerifiedHint"
                         />
                     </slot>
-                </AFormSection>
+                </VCFormSection>
                 <slot
                     v-else-if="isCustom(key)"
                     :name="`section-${key}`"
