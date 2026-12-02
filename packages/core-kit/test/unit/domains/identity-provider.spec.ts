@@ -9,10 +9,14 @@ import { describe, expect, it } from 'vitest';
 import type { IdentityProviderEnrollmentAttributes } from '../../../src/index.ts';
 import {
     IdentityProviderAttributesValidator,
+    IdentityProviderIssueCode,
     IdentityProviderLDAPAttributesValidator,
     IdentityProviderOAuth2AttributesValidator,
     IdentityProviderOAuth2PresetAttributesValidator,
+    IdentityProviderPreset,
+    IdentityProviderProtocol,
 } from '../../../src/index.ts';
+import { readIssues } from '../../utils/issues.ts';
 
 const VALIDATORS = [
     ['attributes', () => new IdentityProviderOAuth2AttributesValidator({ pathsToInclude: ['requiredAmr', 'requiredAcr'] })],
@@ -152,5 +156,32 @@ describe('IdentityProvider enrollment gating', () => {
         expect(output.clientId).toEqual(OAUTH2_ATTRIBUTES.clientId);
         expect(output.enrollmentEnabled).toBe(false);
         expect(output.enrollmentPolicyId).toEqual(POLICY_ID);
+    });
+});
+
+describe('IdentityProvider protocol and preset issue codes', () => {
+    it('should reject a foreign protocol on the LDAP attributes naming the expected one', async () => {
+        const input : Record<string, unknown> = { protocol: IdentityProviderProtocol.OAUTH2 };
+        const issues = await readIssues(new IdentityProviderLDAPAttributesValidator({ pathsToInclude: ['protocol'] }).run(input));
+
+        expect(issues).toEqual([{
+            code: IdentityProviderIssueCode.PROTOCOL_MISMATCH,
+            path: ['protocol'],
+            data: { protocol: IdentityProviderProtocol.LDAP },
+        }]);
+    });
+
+    it('should reject a preset resolving to no OAuth2 protocol on the preset attributes', async () => {
+        const input : Record<string, unknown> = { preset: 'unknown' };
+        const issues = await readIssues(new IdentityProviderOAuth2PresetAttributesValidator({ pathsToInclude: ['preset'] }).run(input));
+
+        expect(issues).toEqual([{ code: IdentityProviderIssueCode.PRESET_UNSUPPORTED, path: ['preset'] }]);
+    });
+
+    it('should reject a preset on the plain OAuth2 attributes', async () => {
+        const issues = await readIssues(new IdentityProviderOAuth2AttributesValidator({ pathsToInclude: ['preset'] })
+            .run({ preset: IdentityProviderPreset.GITHUB }));
+
+        expect(issues).toEqual([{ code: IdentityProviderIssueCode.PRESET_FORBIDDEN, path: ['preset'] }]);
     });
 });

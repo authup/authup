@@ -11,6 +11,26 @@ export enum IdentityProviderProtocol {
     OIDC = 'oidc',
 }
 
+/**
+ * Validation issue codes of the protocol attributes. They share the
+ * `validup` translation namespace with validup's own vocabulary, so each
+ * carries a prefix no vocabulary code takes.
+ */
+export enum IdentityProviderIssueCode {
+    /**
+     * data: `{ protocol }`, the protocol the attributes belong to.
+     */
+    PROTOCOL_MISMATCH = 'identity_provider_protocol_mismatch',
+    /**
+     * The preset resolves to no oauth2 or oidc protocol.
+     */
+    PRESET_UNSUPPORTED = 'identity_provider_preset_unsupported',
+    /**
+     * A preset is set on attributes that take none.
+     */
+    PRESET_FORBIDDEN = 'identity_provider_preset_forbidden',
+}
+
 export enum IdentityProviderMappingSyncMode {
     /**
      * Synchronize on initial user login.

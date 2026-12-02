@@ -6,7 +6,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ValidatorGroup } from '@authup/kit';
+import { readIssues } from '../../utils/issues.ts';
 import {
+    ClientIssueCode,
     ClientSecretMode,
     ClientSecretRotateValidator,
     ClientValidator,
@@ -82,6 +84,26 @@ describe('ClientValidator backchannelLogoutUri', () => {
         ['a script-capable scheme', 'javascript:alert(document.cookie)//'],
     ])('should reject %s', async (_label, value) => {
         await expect(validator.run({ backchannelLogoutUri: value }, { group: ValidatorGroup.UPDATE })).rejects.toThrow();
+    });
+});
+
+describe('ClientValidator issue codes', () => {
+    const validator = new ClientValidator();
+
+    it.each([
+        ['redirectUri', 'https://app.example.com/**,myapp://cb,javascript:alert(1)//', ClientIssueCode.REDIRECT_URI_SCHEME_UNSAFE],
+        ['redirectUri', 'https://**.example.com/**', ClientIssueCode.REDIRECT_URI_HOST_GLOBSTAR],
+        ['redirectUri', 'https://user:secret@app.example.com/**', ClientIssueCode.URL_USERINFO],
+        ['postLogoutRedirectUri', 'https://**.example.com/**', ClientIssueCode.REDIRECT_URI_HOST_GLOBSTAR],
+        ['postLogoutRedirectUri', 'https://user:secret@app.example.com/**', ClientIssueCode.URL_USERINFO],
+        ['backchannelLogoutUri', 'myapp://logout', ClientIssueCode.BACKCHANNEL_LOGOUT_URI_SCHEME_UNSUPPORTED],
+        ['backchannelLogoutUri', 'https://user:secret@app.example.com/logout', ClientIssueCode.URL_USERINFO],
+        ['backchannelLogoutUri', 'https://*.example.com/logout', ClientIssueCode.BACKCHANNEL_LOGOUT_URI_PATTERN],
+        ['backchannelLogoutUri', 'https://app.example.com/logout,https://alt.example.com/logout', ClientIssueCode.BACKCHANNEL_LOGOUT_URI_LIST],
+    ])('should reject %s %s with its own code', async (key, value, code) => {
+        const issues = await readIssues(validator.run({ [key]: value }, { group: ValidatorGroup.UPDATE }));
+
+        expect(issues).toEqual([{ code, path: [key] }]);
     });
 });
 

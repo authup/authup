@@ -8,7 +8,7 @@
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
-import { IdentityProviderProtocol } from '../constants.ts';
+import { IdentityProviderIssueCode, IdentityProviderProtocol } from '../constants.ts';
 import { IdentityProviderEnrollmentAttributesValidator } from '../enrollment/index.ts';
 import type { LdapIdentityProvider } from './types.ts';
 
@@ -24,6 +24,10 @@ export class IdentityProviderLDAPAttributesValidator extends Container<LdapIdent
                         input: ctx.value,
                         code: 'custom',
                         message: 'The protocol should be LDAP.',
+                        params: {
+                            code: IdentityProviderIssueCode.PROTOCOL_MISMATCH,
+                            data: { protocol: IdentityProviderProtocol.LDAP },
+                        },
                     });
                 }
             })),

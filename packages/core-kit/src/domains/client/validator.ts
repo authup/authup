@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { ValidatorGroup, isSafeRedirectURLScheme, patternHasGlobstarInAuthority } from '@authup/kit';
 import type { Client } from './entity.ts';
 import { isClientNameValid } from './helpers.ts';
-import { ClientAuthMethod, ClientTokenBindingMethod } from './constants.ts';
+import { ClientAuthMethod, ClientIssueCode, ClientTokenBindingMethod } from './constants.ts';
 
 /**
  * Schema for a comma separated list of redirect patterns.
@@ -54,6 +54,7 @@ function buildRedirectPatternSchema(name: string) {
                         input: url,
                         code: 'custom',
                         message: `The ${name} must not use ** in the host, it would match every origin. Use a single * for a host wildcard.`,
+                        params: { code: ClientIssueCode.REDIRECT_URI_HOST_GLOBSTAR },
                     });
                 }
 
@@ -64,6 +65,7 @@ function buildRedirectPatternSchema(name: string) {
                         input: url,
                         code: 'custom',
                         message: `The ${name} must not carry userinfo.`,
+                        params: { code: ClientIssueCode.URL_USERINFO },
                     });
                 }
 
@@ -72,6 +74,7 @@ function buildRedirectPatternSchema(name: string) {
                         input: url,
                         code: 'custom',
                         message: `The ${name} scheme is not allowed.`,
+                        params: { code: ClientIssueCode.REDIRECT_URI_SCHEME_UNSAFE },
                     });
                 }
             }
@@ -106,6 +109,7 @@ const backchannelLogoutUriSchema = z
                 input: ctx.value,
                 code: 'custom',
                 message: 'The backchannelLogoutUri must be an http(s) URL.',
+                params: { code: ClientIssueCode.BACKCHANNEL_LOGOUT_URI_SCHEME_UNSUPPORTED },
             });
         }
 
@@ -114,6 +118,7 @@ const backchannelLogoutUriSchema = z
                 input: ctx.value,
                 code: 'custom',
                 message: 'The backchannelLogoutUri must not carry userinfo.',
+                params: { code: ClientIssueCode.URL_USERINFO },
             });
         }
 
@@ -122,6 +127,7 @@ const backchannelLogoutUriSchema = z
                 input: ctx.value,
                 code: 'custom',
                 message: 'The backchannelLogoutUri must be a single endpoint, not a pattern.',
+                params: { code: ClientIssueCode.BACKCHANNEL_LOGOUT_URI_PATTERN },
             });
         }
 
@@ -130,6 +136,7 @@ const backchannelLogoutUriSchema = z
                 input: ctx.value,
                 code: 'custom',
                 message: 'The backchannelLogoutUri must be a single endpoint, not a comma separated list.',
+                params: { code: ClientIssueCode.BACKCHANNEL_LOGOUT_URI_LIST },
             });
         }
     })
