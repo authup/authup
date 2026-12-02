@@ -8,8 +8,8 @@ import {
     injectHTTPClient,
     useEntityNameTranslator,
     useTranslation,
-    useTranslator,
 } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import type { Permission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
@@ -50,7 +50,7 @@ export default defineComponent({
         const items = useRecordTabs(LayoutSection.PERMISSIONS, entityId);
         const viewCrumb = useRecordViewCrumb(LayoutSection.PERMISSIONS, entityId);
 
-        const translate = useTranslator();
+        const translate = useTranslate();
         const translateEntityName = useEntityNameTranslator();
 
         const httpClient = injectHTTPClient();

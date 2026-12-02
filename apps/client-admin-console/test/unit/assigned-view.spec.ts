@@ -12,6 +12,7 @@ import {
     APermissionPolicyBindingButton,
 } from '@authup/client-web-components';
 import type * as ClientWebKit from '@authup/client-web-kit';
+import type * as IlingoVue from '@ilingo/vue';
 import { PermissionName } from '@authup/core-kit';
 import type { FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
@@ -43,8 +44,16 @@ vi.mock('@authup/client-web-kit', async (importOriginal) => {
         useTranslation: (...args: Parameters<typeof original.useTranslation>) => (translationHeld.value ?
             ref('') :
             original.useTranslation(...args)),
-        useTranslator: () => {
-            const translate = original.useTranslator();
+    };
+});
+
+vi.mock('@ilingo/vue', async (importOriginal) => {
+    const original = await importOriginal<typeof IlingoVue>();
+
+    return {
+        ...original,
+        useTranslate: (...input: Parameters<typeof original.useTranslate>) => {
+            const translate = original.useTranslate(...input);
 
             return (...args: Parameters<typeof translate>) => (translatorHeld.value ?
                 new Promise<string>(() => {

@@ -9,8 +9,8 @@ import {
     injectHTTPClient,
     useEntityNameTranslator,
     useTranslations,
-    useTranslator,
 } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import type { Policy } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
@@ -51,7 +51,7 @@ export default defineComponent({
         ]);
 
 
-        const translate = useTranslator();
+        const translate = useTranslate();
         const translateEntityName = useEntityNameTranslator();
 
         const httpClient = injectHTTPClient();

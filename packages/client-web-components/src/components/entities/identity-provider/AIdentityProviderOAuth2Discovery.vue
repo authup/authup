@@ -30,7 +30,8 @@ import type { ButtonSize } from '@vuecs/button';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { useTranslations, useTranslator } from '@authup/client-web-kit';
+import { useTranslations } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { DEFAULT_BUTTON_SIZE } from '../../../core/index.ts';
 
 // Standalone form (not a registered child) — uses its own URL
@@ -74,7 +75,7 @@ export default defineComponent({
 
         const apiClient = new Client();
 
-        const translate = useTranslator();
+        const translate = useTranslate();
         const translations = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.FIELD,

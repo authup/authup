@@ -1,5 +1,6 @@
 <script lang="ts">
-import { injectHTTPClient, useTranslations, useTranslator } from '@authup/client-web-kit';
+import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import { ATrustAnchorForm } from '@authup/client-web-components';
 import type { TrustAnchor } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationEntityKey, TranslatorTranslationNamespace } from '@authup/i18n';
@@ -36,7 +37,7 @@ export default defineComponent({
         const toast = useToast();
         const errorToast = useErrorToast();
 
-        const translate = useTranslator();
+        const translate = useTranslate();
         const translations = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.ENTITY,

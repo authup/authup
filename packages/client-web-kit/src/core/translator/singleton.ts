@@ -132,15 +132,6 @@ export function useTranslation(input: GetContextReactive): Ref<string> {
 }
 
 /**
- * Imperative counterpart to {@see useTranslation} for event-time lookups
- * (toast bodies, nav labels resolved inside the async `Navigation.reduce()`).
- * `@ilingo/vue`'s `useTranslate()`: call it in `setup()`; the returned
- * function reads the active locale per call unless `ctx.locale` is given,
- * and answers `<namespace>.<key>` for a missing or empty translation.
- */
-export { useTranslate as useTranslator } from '@ilingo/vue';
-
-/**
  * Translate the visible errors of a `@validup/vue` `FieldState` to
  * localized messages. Successor to the previous
  * `useTranslationsForBaseValidation` — reads `fieldState.$errors`

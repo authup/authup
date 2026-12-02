@@ -5,7 +5,8 @@ import {
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { injectHTTPClient, useTranslations, useTranslator } from '@authup/client-web-kit';
+import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import type { RealmEndpoints } from '@authup/core-http-kit';
 import type { Realm } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
@@ -48,7 +49,7 @@ export default defineComponent({
         );
 
 
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         const httpClient = injectHTTPClient();
 

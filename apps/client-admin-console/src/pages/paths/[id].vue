@@ -5,7 +5,8 @@ import {
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { injectHTTPClient, useTranslations, useTranslator } from '@authup/client-web-kit';
+import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
+import { useTranslate } from '@ilingo/vue';
 import type { Path } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
 import { VCIcon } from '@vuecs/icon';
@@ -44,7 +45,7 @@ export default defineComponent({
             },
         ]);
 
-        const translate = useTranslator();
+        const translate = useTranslate();
 
         const httpClient = injectHTTPClient();
 
