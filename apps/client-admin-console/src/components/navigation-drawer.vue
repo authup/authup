@@ -6,20 +6,12 @@
   -->
 <script lang="ts">
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import {
-    StoreAuthStatus,
-    createColorMode,
-    injectStore,
-    useTranslationsForNamespace,
-} from '@authup/client-web-kit';
+import { createColorMode, useTranslationsForNamespace } from '@authup/client-web-kit';
 import { AColorModeSwitcher, ALanguageSwitcherDropdown } from '@authup/client-web-components';
 import { VCIcon } from '@vuecs/icon';
-import { VCLink } from '@vuecs/link';
 import { VCDrawer } from '@vuecs/overlays';
-import { storeToRefs } from 'pinia';
-import { computed, defineComponent, watch } from 'vue';
+import { defineComponent, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { useAccountConsoleURL } from '../composables/account-console.ts';
 import { useTopNavigationItems } from '../composables/top-navigation.ts';
 import PageSidebar from './sidebar.vue';
 
@@ -30,7 +22,6 @@ export default defineComponent({
         PageSidebar,
         VCDrawer,
         VCIcon,
-        VCLink,
     },
     props: {
         open: {
@@ -45,13 +36,7 @@ export default defineComponent({
         // a selected entry navigates; the drawer must not cover the page it opened
         watch(() => route.fullPath, () => emit('update:open', false));
 
-        const store = injectStore();
-        const { status, user } = storeToRefs(store);
-        const authenticated = computed(() => status.value === StoreAuthStatus.AUTHENTICATED);
-        const userName = computed(() => (user.value ? user.value.displayName || user.value.name : ''));
-
         const topItems = useTopNavigationItems();
-        const accountUrl = useAccountConsoleURL();
         const { isDark } = createColorMode();
 
         const translations = useTranslationsForNamespace(
@@ -62,20 +47,13 @@ export default defineComponent({
                 { key: TranslatorTranslationAppKey.MENU },
                 { key: TranslatorTranslationAppKey.LIGHT_MODE },
                 { key: TranslatorTranslationAppKey.DARK_MODE },
-                { key: TranslatorTranslationAppKey.MANAGE_ACCOUNT },
-                { key: TranslatorTranslationAppKey.SETTINGS },
-                { key: TranslatorTranslationAppKey.LOGOUT },
             ],
         );
 
         return {
-            accountUrl,
-            authenticated,
             isDark,
             topItems,
             translations,
-            user,
-            userName,
             setOpen: (value: boolean) => emit('update:open', value),
         };
     },
@@ -90,65 +68,37 @@ export default defineComponent({
         :close-label="translations.closeNavigation"
         @update:open="setOpen"
     >
-        <div class="navigation-drawer-section">
-            <div class="navigation-drawer-label">
-                {{ translations.menu }}
-            </div>
-            <VCNavItems
-                class="flex flex-col list-none"
-                :data="topItems"
-            />
-        </div>
         <PageSidebar
-            class="flex grow flex-col"
+            class="flex min-h-0 grow flex-col"
             :drawer="true"
-        />
-
-        <template #footer>
-            <div class="navigation-drawer-gadgets">
-                <AColorModeSwitcher
-                    v-model:dark="isDark"
-                    class="navigation-drawer-gadget"
-                >
-                    <span>{{ isDark ? translations.lightMode : translations.darkMode }}</span>
-                </AColorModeSwitcher>
-                <ALanguageSwitcherDropdown link-class-extra="navigation-drawer-gadget">
-                    <template #default="{ name }">
-                        <VCIcon name="fa6-solid:globe" />
-                        <span>{{ name }}</span>
-                    </template>
-                </ALanguageSwitcherDropdown>
-            </div>
-            <div
-                v-if="authenticated && user"
-                class="navigation-drawer-account"
-            >
-                <a
-                    :href="accountUrl"
-                    class="navigation-drawer-user"
-                    :title="translations.manageAccount"
-                >
-                    <VCIcon
-                        name="fa6-solid:circle-user"
-                        class="user-glyph"
+        >
+            <template #top>
+                <div class="navigation-drawer-section">
+                    <div class="navigation-drawer-label">
+                        {{ translations.menu }}
+                    </div>
+                    <VCNavItems
+                        class="flex flex-col list-none"
+                        :data="topItems"
                     />
-                    <span class="navigation-drawer-user-name">{{ userName }}</span>
-                </a>
-                <a
-                    :href="accountUrl"
-                    class="navigation-drawer-action"
-                    :aria-label="translations.settings"
-                >
-                    <VCIcon name="fa6-solid:gear" />
-                </a>
-                <VCLink
-                    to="/logout"
-                    class="navigation-drawer-action"
-                    :aria-label="translations.logout"
-                >
-                    <VCIcon name="fa6-solid:power-off" />
-                </VCLink>
-            </div>
-        </template>
+                </div>
+            </template>
+            <template #bottom>
+                <div class="navigation-drawer-gadgets">
+                    <AColorModeSwitcher
+                        v-model:dark="isDark"
+                        class="navigation-drawer-gadget"
+                    >
+                        <span>{{ isDark ? translations.lightMode : translations.darkMode }}</span>
+                    </AColorModeSwitcher>
+                    <ALanguageSwitcherDropdown link-class-extra="navigation-drawer-gadget">
+                        <template #default="{ name }">
+                            <VCIcon name="fa6-solid:globe" />
+                            <span>{{ name }}</span>
+                        </template>
+                    </ALanguageSwitcherDropdown>
+                </div>
+            </template>
+        </PageSidebar>
     </VCDrawer>
 </template>

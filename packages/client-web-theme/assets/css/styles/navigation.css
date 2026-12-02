@@ -91,8 +91,7 @@ button.vc-nav-link {
 .vc-nav-items:not(.vc-nav-items--pills) .vc-nav-link.active:not(.vc-nav-link-root),
 
 .vc-nav-items:not(.vc-nav-items--pills) .vc-nav-link:active,
-.vc-nav-items:not(.vc-nav-items--pills) .vc-nav-link:hover,
-.vc-nav-items:not(.vc-nav-items--pills) .vc-nav-link[data-state="open"] {
+.vc-nav-items:not(.vc-nav-items--pills) .vc-nav-link:hover {
     cursor: pointer;
     color: #ffffff;
     background: var(--authup-periwinkle) !important;

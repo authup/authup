@@ -41,7 +41,8 @@ const Layout = defineComponent({
 
 const STUBS = {
     PageHeader: true,
-    PageSidebar: true,
+    // renders the slots the drawer fills (top items, preferences)
+    PageSidebar: { template: '<div><slot name="top" /><slot name="bottom" /></div>' },
     PageFooter: true,
 };
 
@@ -148,8 +149,8 @@ describe('src/layouts/default.vue', () => {
             expect(drawer?.querySelector('.navigation-drawer-label')?.textContent?.trim()).toEqual('Menu');
             expect(drawer?.querySelector('.navigation-drawer-section .vc-nav-link')?.textContent).toContain('General');
             expect(drawer?.querySelector('.navigation-drawer-gadgets')).not.toBeNull();
-            // no session in this mount, so no account row
-            expect(drawer?.querySelector('.navigation-drawer-account')).toBeNull();
+            // no session in this mount, so no session row
+            expect(drawer?.querySelector('.sidebar-session')).toBeNull();
             expect(wrapper.findComponent(PageHeader).props('navigationOpen')).toBe(true);
 
             wrapper.unmount();

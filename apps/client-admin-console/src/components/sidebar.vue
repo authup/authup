@@ -21,9 +21,14 @@ import { VCIcon } from '@vuecs/icon';
 import { storeToRefs } from 'pinia';
 import { computed, defineComponent } from 'vue';
 import { Navigation } from '../config/layout/index.ts';
+import PageSessionRow from './session-row.vue';
 
 export default defineComponent({
-    components: { ITranslateT, VCIcon },
+    components: {
+        ITranslateT,
+        PageSessionRow,
+        VCIcon,
+    },
     props: {
         // rendered inside the navigation drawer instead of in flow
         drawer: {
@@ -97,70 +102,84 @@ export default defineComponent({
 <template>
     <div>
         <div :class="drawer ? 'page-sidebar-drawer' : 'page-sidebar'">
-            <div
-                v-if="realmManagement"
-                class="sidebar-header"
-            >
-                <div class="text-center">
-                    {{ realmManagement.name }}
-                </div>
-            </div>
-
             <!--
+                The list scrolls; the session row below it stays pinned to
+                the sidebar's foot. The drawer adds its top items above the
+                list (`top`) and its preferences above the session row
+                (`bottom`).
+            -->
+            <div class="sidebar-body">
+                <slot name="top" />
+
+                <div
+                    v-if="realmManagement"
+                    class="sidebar-header"
+                >
+                    <div class="text-center">
+                        {{ realmManagement.name }}
+                    </div>
+                </div>
+
+                <!--
                 Vertical flex column for the side nav. (Previously
                 Bootstrap's `.nav .flex-col` shim; `.nav` is retired —
                 VCNavItems is already a flex column via theme-tailwind,
                 and `flex flex-wrap flex-col` mirrors the old `.nav` for
                 the hand-rolled API-docs list below.)
             -->
-            <VCNavItems
-                class="sidebar-menu flex flex-wrap flex-col"
-                :data="sideItems"
-                :watch="sideItemsWatch"
-            />
+                <VCNavItems
+                    class="sidebar-menu flex flex-wrap flex-col"
+                    :data="sideItems"
+                    :watch="sideItemsWatch"
+                />
 
-            <div class="mt-auto">
-                <!--
+                <div class="mt-auto">
+                    <!--
                     The renewal countdown reads the access token's expiry,
                     which a cookie session (plan 088) does not have: the
                     server slides the session itself, so there is nothing
                     to count down to.
                 -->
-                <div
-                    v-if="authenticated && tokenExpiresIn > 0"
-                    class="session-info font-weight-light flex flex-col ms-3 me-3 mb-1 mt-auto"
-                >
-                    <small>
-                        <VCCountdown :time="tokenExpiresIn">
-                            <template #default="props">
-                                <VCIcon
-                                    name="fa6-solid:clock"
-                                    class="pe-1"
-                                /> <ITranslateT path="authupApp.sessionRenew">
-                                    <template #countdown>
-                                        <span class="text-success-600">
-                                            {{ props.minutes }} {{ translationsApp.minutes }},
-                                            {{ props.seconds }} {{ translationsApp.seconds }}
-                                        </span>
-                                    </template>
-                                </ITranslateT>
-                            </template>
-                        </VCCountdown>
-                    </small>
-                </div>
+                    <div
+                        v-if="authenticated && tokenExpiresIn > 0"
+                        class="session-info font-weight-light flex flex-col ms-3 me-3 mb-1 mt-auto"
+                    >
+                        <small>
+                            <VCCountdown :time="tokenExpiresIn">
+                                <template #default="props">
+                                    <VCIcon
+                                        name="fa6-solid:clock"
+                                        class="pe-1"
+                                    /> <ITranslateT path="authupApp.sessionRenew">
+                                        <template #countdown>
+                                            <span class="text-success-600">
+                                                {{ props.minutes }} {{ translationsApp.minutes }},
+                                                {{ props.seconds }} {{ translationsApp.seconds }}
+                                            </span>
+                                        </template>
+                                    </ITranslateT>
+                                </template>
+                            </VCCountdown>
+                        </small>
+                    </div>
 
-                <ul class="sidebar-menu vc-nav-items flex flex-wrap flex-col">
-                    <li class="vc-nav-item">
-                        <a
-                            class="vc-nav-link flex items-center gap-2 text-sm px-3"
-                            :href="docsUrl"
-                            target="_blank"
-                        >
-                            <VCIcon name="fa6-solid:file" /> <span class="nav-link-text">{{ translationsApp.apiDocs }}</span>
-                        </a>
-                    </li>
-                </ul>
+                    <ul class="sidebar-menu vc-nav-items flex flex-wrap flex-col">
+                        <li class="vc-nav-item">
+                            <a
+                                class="vc-nav-link flex items-center gap-2 text-sm px-3"
+                                :href="docsUrl"
+                                target="_blank"
+                            >
+                                <VCIcon name="fa6-solid:file" /> <span class="nav-link-text">{{ translationsApp.apiDocs }}</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </div>
+
+            <slot name="bottom" />
+
+            <PageSessionRow />
         </div>
     </div>
 </template>

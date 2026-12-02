@@ -145,15 +145,3 @@ Padding with rem
 .p-rem-6 {
     padding: 1.5rem;
 }
-
-/*
- * The user glyph (no avatars exist), in the account menu's header row
- * and the navigation drawer's account row.
- */
-.user-menu .user-glyph,
-.page-navigation-drawer .user-glyph {
-    flex: none;
-    width: 1.75rem;
-    height: 1.75rem;
-    color: var(--authup-chrome-fg-muted);
-}

@@ -15,7 +15,7 @@
     display: flex;
     flex-direction: column;
     font-size: 1rem;
-    overflow: scroll;
+    overflow: hidden;
     /* Soften the edge against the page content (light mode; `none` in
        dark). `.page-content` is a later sibling with its own background,
        which would paint over an in-flow sidebar's outset shadow — lift
@@ -23,13 +23,99 @@
     box-shadow: var(--authup-chrome-edge-shadow-right);
     position: relative;
     z-index: 1;
+}
+
+/*
+ * The list scrolls inside the sidebar; the session row after it stays
+ * pinned to the sidebar's foot.
+ */
+.page-sidebar .sidebar-body,
+.page-sidebar-drawer .sidebar-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
 
     -ms-overflow-style: none;  /* Internet Explorer 10+ */
     scrollbar-width: none;
 }
 
-.page-sidebar::-webkit-scrollbar {
+.page-sidebar .sidebar-body::-webkit-scrollbar,
+.page-sidebar-drawer .sidebar-body::-webkit-scrollbar {
     display: none;  /* Safari and Chrome */
+}
+
+/*
+ * The signed-in user: a link to the account console (name over "Manage
+ * account") and the logout, 44px tall, below a line like the separators'.
+ */
+.sidebar-session {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px 6px 12px;
+    border-top: 1px solid color-mix(in oklab, var(--authup-chrome-fg-muted) 30%, transparent);
+}
+
+.sidebar-session .sidebar-session-account {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: .375rem;
+    color: var(--authup-chrome-fg);
+}
+
+.sidebar-session .sidebar-session-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.sidebar-session .sidebar-session-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.sidebar-session .sidebar-session-hint {
+    font-size: .75rem;
+    color: var(--authup-chrome-fg-muted);
+}
+
+.sidebar-session .user-glyph {
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    color: var(--authup-chrome-fg-muted);
+}
+
+.sidebar-session .sidebar-session-logout {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: .375rem;
+    color: var(--authup-chrome-fg-muted);
+}
+
+.sidebar-session .sidebar-session-account:hover,
+.sidebar-session .sidebar-session-logout:hover {
+    background-color: var(--authup-chrome-bg-elevated);
+}
+
+.sidebar-session .sidebar-session-logout svg.iconify {
+    width: 1rem;
+    height: 1rem;
 }
 
 .page-sidebar .sidebar-header,
@@ -90,9 +176,11 @@
     color: var(--authup-chrome-fg-muted);
 }
 
+/* The sidebar inside scrolls its list and pins its foot, not the body. */
 .page-navigation-drawer .vc-drawer-body {
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     font-size: 1rem;
 }
 
@@ -108,7 +196,8 @@
 .page-sidebar-drawer {
     display: flex;
     flex-direction: column;
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-height: 0;
     font-size: 1rem;
 }
 
@@ -123,19 +212,14 @@
     line-height: 1.25rem;
 }
 
-/* Footer: colour mode and language, then the account row. */
-.page-navigation-drawer .vc-drawer-footer {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    box-shadow: var(--authup-chrome-edge-shadow-top);
-}
-
+/* Colour mode and language, above the session row. */
 .page-navigation-drawer .navigation-drawer-gadgets {
     display: grid;
+    flex: none;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     padding: 12px 16px;
+    border-top: 1px solid color-mix(in oklab, var(--authup-chrome-fg-muted) 30%, transparent);
 }
 
 .page-navigation-drawer .navigation-drawer-gadget {
@@ -154,47 +238,11 @@
     cursor: pointer;
 }
 
-.page-navigation-drawer .navigation-drawer-gadget:hover,
-.page-navigation-drawer .navigation-drawer-action:hover {
+.page-navigation-drawer .navigation-drawer-gadget:hover {
     background-color: var(--authup-chrome-bg-elevated);
 }
 
-.page-navigation-drawer .navigation-drawer-account {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px 12px 16px;
-}
-
-.page-navigation-drawer .navigation-drawer-user {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: .75rem;
-    min-width: 0;
-    min-height: 44px;
-    color: var(--authup-chrome-fg);
-}
-
-.page-navigation-drawer .navigation-drawer-user-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.page-navigation-drawer .navigation-drawer-action {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: .375rem;
-    color: var(--authup-chrome-fg-muted);
-}
-
-.page-navigation-drawer .navigation-drawer-gadget svg.iconify,
-.page-navigation-drawer .navigation-drawer-action svg.iconify {
+.page-navigation-drawer .navigation-drawer-gadget svg.iconify {
     width: 1rem;
     height: 1rem;
 }

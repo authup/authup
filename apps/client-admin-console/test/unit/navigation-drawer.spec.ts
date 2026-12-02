@@ -129,20 +129,18 @@ describe('components/navigation-drawer', () => {
         expect(drawer?.querySelector('.language')?.textContent).toContain('English');
     });
 
-    it('should render the account row of an authenticated session', async () => {
+    it('should show the preferences once, directly above the one session row', async () => {
         const drawer = await mountDrawer();
-        const account = drawer?.querySelector('.navigation-drawer-account');
 
-        expect(account).not.toBeNull();
-        expect(account?.querySelector('.navigation-drawer-user v-c-icon-stub[name="fa6-solid:circle-user"]')).not.toBeNull();
-        expect(account?.querySelector('.navigation-drawer-user-name')?.textContent).toEqual('Ada Admin');
-        expect(account?.querySelector('.navigation-drawer-user')?.getAttribute('href'))
-            .toMatch(/^http:\/\/fake\.test\/console\/account\/\?ref=/);
-        expect(account?.querySelector('[aria-label="settings"]')).not.toBeNull();
-        expect(account?.querySelector('[aria-label="logout"]')?.getAttribute('href')).toEqual('/logout');
+        expect(drawer?.querySelectorAll('.navigation-drawer-gadgets')).toHaveLength(1);
+        expect(drawer?.querySelectorAll('.sidebar-session')).toHaveLength(1);
+        expect(drawer?.querySelector('.navigation-drawer-gadgets')?.nextElementSibling?.classList.contains('sidebar-session')).toBe(true);
+        // the name link is the way to the account console; no separate settings link
+        expect(drawer?.querySelectorAll('a[href^="http://fake.test/console/account"]')).toHaveLength(1);
+        expect(drawer?.querySelector('[aria-label="settings"]')).toBeNull();
     });
 
-    it('should omit the account row without a session', async () => {
+    it('should keep the preferences without a session, and no session row', async () => {
         const pinia = createPinia();
         const store = useStore(pinia);
 
@@ -152,6 +150,6 @@ describe('components/navigation-drawer', () => {
         const drawer = await mountDrawer(pinia);
 
         expect(drawer?.querySelector('.navigation-drawer-gadgets')).not.toBeNull();
-        expect(drawer?.querySelector('.navigation-drawer-account')).toBeNull();
+        expect(drawer?.querySelector('.sidebar-session')).toBeNull();
     });
 });
