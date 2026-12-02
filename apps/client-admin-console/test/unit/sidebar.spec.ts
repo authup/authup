@@ -20,6 +20,7 @@ import {
     it,
     vi,
 } from 'vitest';
+import { ARealmSwitcher } from '@authup/client-web-components';
 import { provideAdminConsoleConfig } from '../../src/di.ts';
 
 const useStore = defineStore('sidebar-spec', () => ({
@@ -55,7 +56,7 @@ vi.mock('../../src/config/layout/index.ts', () => ({
     },
 }));
 
-async function mountSidebar(pinia = createPinia()) {
+async function mountSidebar(pinia = createPinia(), drawer = false) {
     const { default: Sidebar } = await import('../../src/components/sidebar.vue');
     const router = createRouter({
         history: createMemoryHistory(),
@@ -76,7 +77,7 @@ async function mountSidebar(pinia = createPinia()) {
                 enabled: true,
             });
 
-            return () => h(Sidebar);
+            return () => h(Sidebar, { drawer });
         },
     }), {
         global: {
@@ -87,6 +88,7 @@ async function mountSidebar(pinia = createPinia()) {
                     props: ['data', 'watch'],
                     template: '<div />',
                 },
+                ARealmSwitcher: true,
                 VCCountdown: true,
                 VCIcon: true,
                 ITranslateT: true,
@@ -96,6 +98,21 @@ async function mountSidebar(pinia = createPinia()) {
 }
 
 describe('components/sidebar', () => {
+    it('should open the realm switcher in a popover, leading to the realms section', async () => {
+        const wrapper = await mountSidebar();
+        const switcher = wrapper.findComponent(ARealmSwitcher);
+
+        expect(switcher.props()).toMatchObject({ mode: 'popover', manageTo: '/realms' });
+        // pinned above the scrolling list
+        expect(switcher.element.nextElementSibling?.classList.contains('sidebar-body')).toBe(true);
+    });
+
+    it('should expand the realm switcher inline in the drawer', async () => {
+        const wrapper = await mountSidebar(createPinia(), true);
+
+        expect(wrapper.findComponent(ARealmSwitcher).props()).toMatchObject({ mode: 'inline', manageTo: '/realms' });
+    });
+
     // The resolver awaits its permission checks, so only the watch list
     // re-runs it. A date or time policy flipping changes the verdicts of the
     // same session and moves nothing else.

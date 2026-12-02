@@ -8,6 +8,7 @@
 export { ARealm } from './ARealm.ts';
 export { default as ARealmForm } from './ARealmForm.vue';
 export { default as ARealmPicker } from './ARealmPicker.vue';
+export { default as ARealmSwitcher } from './ARealmSwitcher.vue';
 export { AFormRealmPicker } from './AFormRealmPicker.ts';
 export { ARealms } from './ARealms.ts';
 export * from './types.ts';

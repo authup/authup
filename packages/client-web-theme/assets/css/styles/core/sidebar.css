@@ -118,10 +118,31 @@
     height: 1rem;
 }
 
-.page-sidebar .sidebar-header,
-.page-sidebar-drawer .sidebar-header {
-    padding: 20px;
+/*
+ * The management realm (`<ARealmSwitcher>`), pinned to the sidebar's top
+ * above a line like the separators'. Its list renders in the sidebar's
+ * chrome, in the popover (portaled to <body>) as well.
+ */
+.sidebar-realm {
+    flex: none;
+    padding: 6px 8px;
     box-shadow: var(--authup-chrome-edge-shadow-bottom);
+}
+
+.page-sidebar,
+.page-sidebar-drawer,
+.a-realm-switcher-popover {
+    --authup-realm-switcher-color: var(--authup-chrome-fg);
+    --authup-realm-switcher-color-muted: var(--authup-chrome-fg-muted);
+    --authup-realm-switcher-hover-background: var(--authup-chrome-bg-elevated);
+    --authup-realm-switcher-border-color: var(--authup-chrome-border);
+    --authup-realm-switcher-popover-background: var(--authup-chrome-bg);
+}
+
+/* touch targets in the drawer */
+.page-sidebar-drawer .a-realm-switcher-option,
+.page-sidebar-drawer .a-realm-switcher-manage {
+    min-height: 44px;
 }
 
 /*

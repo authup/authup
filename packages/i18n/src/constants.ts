@@ -389,6 +389,8 @@ export enum TranslatorTranslationAppKey {
     MENU = 'menu',
     LIGHT_MODE = 'lightMode',
     DARK_MODE = 'darkMode',
+    SWITCH_REALM = 'switchRealm',
+    MANAGE_REALMS = 'manageRealms',
 
     SESSION_RENEW = 'sessionRenew',
     MINUTES = 'minutes',

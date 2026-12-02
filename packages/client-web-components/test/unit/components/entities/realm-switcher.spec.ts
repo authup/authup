@@ -1,0 +1,144 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import { PermissionEvaluator } from '@authup/access';
+import { injectStore } from '@authup/client-web-kit';
+import type { Realm } from '@authup/core-kit';
+import { PermissionName } from '@authup/core-kit';
+import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
+import { flushPromises } from '@vue/test-utils';
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
+import { ARealmSwitcher } from '../../../../src/index.ts';
+import { mountKitComponent } from '../../../utils/index.ts';
+
+const MASTER = { id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3a', name: 'master' } as Realm;
+const OTHER = {
+    id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3b', 
+    name: 'other', 
+    displayName: 'Other', 
+} as Realm;
+
+function realmHandlers(realms: Realm[]) : FakeHandlerMap {
+    return { 'GET /realms': () => ({ data: realms, meta: { total: realms.length } }) };
+}
+
+function allowRealmRead(allowed: boolean) {
+    vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockImplementation(async (ctx) => {
+        const names = Array.isArray(ctx.name) ? ctx.name : [ctx.name];
+
+        if (!allowed || !names.includes(PermissionName.REALM_READ)) {
+            throw new Error('denied');
+        }
+    });
+}
+
+const mounted : { unmount: () => void }[] = [];
+
+afterEach(() => {
+    for (const wrapper of mounted.splice(0)) {
+        wrapper.unmount();
+    }
+
+    document.body.innerHTML = '';
+    vi.restoreAllMocks();
+});
+
+async function mountSwitcher(handlers: FakeHandlerMap, props: Record<string, unknown> = {}) {
+    const result = mountKitComponent(ARealmSwitcher, props, handlers, {}, { stubs: { VCIcon: true } });
+    const store = injectStore(result.pinia, result.wrapper.vm.$.appContext.app);
+
+    store.setRealmManagement(MASTER);
+    mounted.push(result.wrapper);
+    await flushPromises();
+
+    return { ...result, store };
+}
+
+const realmReads = (requests: { method: string, url: string }[]) => requests
+    .filter((request) => request.method === 'GET' && request.url.startsWith('realms'));
+
+describe('components/entities/realm/ARealmSwitcher', () => {
+    it('should be a plain label without REALM_READ, and read no realms', async () => {
+        allowRealmRead(false);
+
+        const { wrapper, httpClient } = await mountSwitcher(realmHandlers([MASTER, OTHER]));
+
+        expect(wrapper.find('.a-realm-switcher-name').text()).toEqual('master');
+        expect(wrapper.find('button').exists()).toBe(false);
+        expect(realmReads(httpClient.requests)).toHaveLength(0);
+    });
+
+    it('should be a plain label when only one realm is readable', async () => {
+        allowRealmRead(true);
+
+        const { wrapper } = await mountSwitcher(realmHandlers([MASTER]));
+
+        expect(wrapper.find('.a-realm-switcher-name').text()).toEqual('master');
+        expect(wrapper.find('button').exists()).toBe(false);
+    });
+
+    it('should list the realms in a popover, mark the current one and switch to the selected one', async () => {
+        allowRealmRead(true);
+
+        const { wrapper, store } = await mountSwitcher(realmHandlers([MASTER, OTHER]), { manageTo: '/realms' });
+
+        const toggle = wrapper.find('button.a-realm-switcher-toggle');
+
+        expect(toggle.attributes('aria-label')).toContain('master');
+        expect(toggle.attributes('aria-haspopup')).toBeDefined();
+
+        await toggle.trigger('click');
+        await flushPromises();
+
+        const options = [...document.body.querySelectorAll<HTMLButtonElement>('.a-realm-switcher-option')];
+
+        expect(options.map((option) => option.textContent?.trim())).toEqual(['master', 'Other']);
+        expect(options.map((option) => option.getAttribute('aria-current'))).toEqual(['true', null]);
+        expect(document.body.querySelector('.a-realm-switcher-manage')?.getAttribute('href')).toEqual('/realms');
+
+        options[1]!.click();
+        await flushPromises();
+
+        expect(store.realmManagement).toEqual({
+            id: OTHER.id, 
+            name: OTHER.name, 
+            displayName: OTHER.displayName, 
+        });
+        expect(wrapper.emitted('select')![0]![0]).toEqual(OTHER);
+        expect(document.body.querySelector('.a-realm-switcher-option')).toBeNull();
+        expect(wrapper.find('.a-realm-switcher-name').text()).toEqual('Other');
+    });
+
+    it('should expand the list inline and offer no manage link without a target', async () => {
+        allowRealmRead(true);
+
+        const { wrapper } = await mountSwitcher(realmHandlers([MASTER, OTHER]), { mode: 'inline' });
+
+        const toggle = wrapper.find('button.a-realm-switcher-toggle');
+
+        expect(toggle.attributes('aria-expanded')).toEqual('false');
+
+        await toggle.trigger('click');
+        await flushPromises();
+
+        expect(toggle.attributes('aria-expanded')).toEqual('true');
+        expect(wrapper.findAll('.a-realm-switcher-inline .a-realm-switcher-option')).toHaveLength(2);
+        expect(wrapper.find('.a-realm-switcher-manage').exists()).toBe(false);
+
+        await wrapper.findAll('.a-realm-switcher-option')[1]!.trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('.a-realm-switcher-inline').exists()).toBe(false);
+        expect(wrapper.find('.a-realm-switcher-name').text()).toEqual('Other');
+    });
+});
