@@ -10,9 +10,8 @@
     width:240px;
     background-color: var(--authup-chrome-bg);
     color: var(--authup-chrome-fg);
-    /* `width` covers the mobile collapse; avoid `all` so mode flips
-       don't animate layout properties. */
-    transition: width 0.3s, background-color 0.3s, box-shadow 0.3s;
+    /* Avoid `all` so mode flips don't animate layout properties. */
+    transition: background-color 0.3s, box-shadow 0.3s;
     display: flex;
     flex-direction: column;
     font-size: 1rem;
@@ -33,28 +32,77 @@
     display: none;  /* Safari and Chrome */
 }
 
-.page-sidebar .sidebar-header {
+.page-sidebar .sidebar-header,
+.page-sidebar-drawer .sidebar-header {
     padding: 20px;
     box-shadow: var(--authup-chrome-edge-shadow-bottom);
 }
 
-@media only screen and (max-width: 768px) {
+/*
+ * Small screens navigate through the drawer (`.page-navigation-drawer`),
+ * opened from the header, so the in-flow sidebar gives its width to the
+ * page content.
+ */
+@media only screen and (max-width: 767.98px) {
     .page-sidebar {
-        width: 56px;
-        overflow: hidden;
+        display: none;
     }
+}
 
-    .page-sidebar .sidebar-header,
-    .page-sidebar .nav-separator,
-    .page-sidebar .nav-link-text {
-        display: none !important;
-    }
+/*
+ * The drawer panel (`<VCDrawer>`'s content element, portaled to <body>)
+ * in the sidebar's flat chrome: same surface, edge shadow instead of a
+ * border, and no panel padding so the nav links run edge to edge like
+ * in the sidebar.
+ */
+.page-navigation-drawer {
+    width: min(300px, 85vw);
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background-color: var(--authup-chrome-bg);
+    color: var(--authup-chrome-fg);
+    box-shadow: var(--authup-chrome-edge-shadow-right);
+}
 
-    .page-sidebar .nav-item {
-        text-align: center !important;
-    }
+.page-navigation-drawer .vc-drawer-header {
+    min-height: 56px;
+    padding: 0 10px 0 20px;
+    box-shadow: var(--authup-chrome-edge-shadow-bottom);
+}
 
-    .m-l-sidebar {
-        margin-left: 56px;
-    }
+.page-navigation-drawer .vc-drawer-title {
+    font-size: 1rem;
+    color: var(--authup-chrome-fg);
+}
+
+.page-navigation-drawer .vc-drawer-close {
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 1.5rem;
+    color: var(--authup-chrome-fg-muted);
+}
+
+.page-navigation-drawer .vc-drawer-body {
+    display: flex;
+    flex-direction: column;
+}
+
+.page-sidebar-drawer {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    font-size: 1rem;
+}
+
+/*
+ * Labels stay visible in the drawer and links align to the start: the
+ * small-screen centering in navigation.css targets every nav list, the
+ * header's collapsed navbar included.
+ */
+.page-sidebar-drawer .vc-nav-items .vc-nav-link {
+    text-align: left;
+    justify-content: flex-start;
+    white-space: normal;
+    line-height: 1.25rem;
 }

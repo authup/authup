@@ -24,6 +24,13 @@ import { Navigation } from '../config/layout/index.ts';
 
 export default defineComponent({
     components: { ITranslateT, VCIcon },
+    props: {
+        // rendered inside the navigation drawer instead of in flow
+        drawer: {
+            type: Boolean,
+            default: false,
+        },
+    },
     setup() {
         const store = injectStore();
         const {
@@ -89,7 +96,7 @@ export default defineComponent({
 </script>
 <template>
     <div>
-        <div class="page-sidebar">
+        <div :class="drawer ? 'page-sidebar-drawer' : 'page-sidebar'">
             <div
                 v-if="realmManagement"
                 class="sidebar-header"
@@ -121,7 +128,7 @@ export default defineComponent({
                 -->
                 <div
                     v-if="authenticated && tokenExpiresIn > 0"
-                    class="session-info font-weight-light flex-col ms-3 me-3 mb-1 mt-auto"
+                    class="session-info font-weight-light flex flex-col ms-3 me-3 mb-1 mt-auto"
                 >
                     <small>
                         <VCCountdown :time="tokenExpiresIn">
@@ -157,14 +164,3 @@ export default defineComponent({
         </div>
     </div>
 </template>
-<style scoped>
-.session-info {
-    display: flex;
-}
-
-@media (max-width: 768px) {
-    .session-info {
-        display: none;
-    }
-}
-</style>

@@ -108,6 +108,9 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.JWKS_URL]: 'URL JWKS',
 
     [TranslatorTranslationAppKey.TOGGLE_NAVIGATION]: 'Basculer la navigation',
+    [TranslatorTranslationAppKey.NAVIGATION]: 'Navigation',
+    [TranslatorTranslationAppKey.OPEN_NAVIGATION]: 'Ouvrir la navigation',
+    [TranslatorTranslationAppKey.CLOSE_NAVIGATION]: 'Fermer la navigation',
 
     [TranslatorTranslationAppKey.SESSION_RENEW]: 'La session sera renouvelée dans {countdown}.',
     [TranslatorTranslationAppKey.MINUTES]: 'minute(s)',

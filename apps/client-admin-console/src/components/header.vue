@@ -29,6 +29,13 @@ export default defineComponent({
         VCIcon,
         VCLink,
     },
+    props: {
+        navigationOpen: {
+            type: Boolean,
+            default: false,
+        },
+    },
+    emits: ['openNavigation'],
     setup() {
         const store = injectStore();
         const {
@@ -43,6 +50,7 @@ export default defineComponent({
             [
                 { key: TranslatorTranslationAppKey.GENERAL },
                 { key: TranslatorTranslationAppKey.TOGGLE_NAVIGATION },
+                { key: TranslatorTranslationAppKey.OPEN_NAVIGATION },
                 { key: TranslatorTranslationAppKey.MANAGE_ACCOUNT },
             ],
         );
@@ -88,6 +96,16 @@ export default defineComponent({
     <div>
         <header class="page-header fixed-top">
             <div class="header-title">
+                <button
+                    type="button"
+                    class="navigation-trigger"
+                    aria-haspopup="dialog"
+                    :aria-expanded="navigationOpen"
+                    :aria-label="translationsApp.openNavigation"
+                    @click="$emit('openNavigation')"
+                >
+                    <VCIcon name="fa6-solid:bars" />
+                </button>
                 <div class="toggle-box">
                     <button
                         type="button"
@@ -95,9 +113,7 @@ export default defineComponent({
                         @click="toggleNav"
                     >
                         <span class="sr-only">{{ translationsApp.toggleNavigation }}</span>
-                        <span class="icon-bar" />
-                        <span class="icon-bar" />
-                        <span class="icon-bar" />
+                        <VCIcon name="fa6-solid:ellipsis-vertical" />
                     </button>
                 </div>
                 <div class="logo">

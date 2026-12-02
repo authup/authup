@@ -6,18 +6,25 @@
   -->
 <script lang="ts">
 import { VCAlertDialogProvider, VCToastProvider } from '@vuecs/overlays';
-import { defineComponent } from 'vue';
+import { defineComponent, ref } from 'vue';
 import PageHeader from '../components/header.vue';
+import PageNavigationDrawer from '../components/navigation-drawer.vue';
 import PageSidebar from '../components/sidebar.vue';
 import PageFooter from '../components/footer.vue';
 
 export default defineComponent({
     components: {
         PageHeader,
+        PageNavigationDrawer,
         PageSidebar,
         PageFooter,
         VCAlertDialogProvider,
         VCToastProvider,
+    },
+    setup() {
+        const navigationOpen = ref(false);
+
+        return { navigationOpen };
     },
 });
 </script>
@@ -34,7 +41,15 @@ export default defineComponent({
     -->
     <VCToastProvider>
         <div id="app">
-            <PageHeader />
+            <PageHeader
+                :navigation-open="navigationOpen"
+                @open-navigation="navigationOpen = true"
+            />
+            <!--
+                Small screens navigate through this drawer (the header's
+                trigger opens it); from 768px the sidebar is in flow.
+            -->
+            <PageNavigationDrawer v-model:open="navigationOpen" />
             <div class="page-wrapper">
                 <PageSidebar />
                 <div class="page-content">

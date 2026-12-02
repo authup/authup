@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { defineComponent, h, onMounted } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import { useRoute } from 'vue-router';
+import PageHeader from '../../src/components/header.vue';
 import DefaultLayout from '../../src/layouts/default.vue';
 import { routes } from '../../src/router.ts';
 import { mountPage } from '../utils/index.ts';
@@ -113,5 +114,47 @@ describe('src/layouts/default.vue', () => {
         await flushPromises();
 
         expect(mounts).toEqual(2);
+    });
+
+    describe('navigation drawer', () => {
+        const probeRoutes : RouteRecordRaw[] = [{ path: '/probe/:id', component: { render: () => h('p') } }];
+
+        const findDrawer = () => document.body.querySelector<HTMLElement>('.page-navigation-drawer');
+
+        it('should open from the header trigger with a translated title and close label', async () => {
+            const { wrapper } = await mountPage('/probe/a', {}, probeRoutes, { root: DefaultLayout, stubs: STUBS });
+
+            expect(findDrawer()).toBeNull();
+
+            wrapper.findComponent(PageHeader).vm.$emit('openNavigation');
+            await flushPromises();
+
+            const drawer = findDrawer();
+
+            expect(drawer).not.toBeNull();
+            expect(drawer?.getAttribute('role')).toEqual('dialog');
+            expect(drawer?.querySelector('.vc-drawer-title')?.textContent).toEqual('Navigation');
+            expect(drawer?.querySelector('.vc-drawer-close')?.getAttribute('aria-label')).toEqual('Close navigation');
+            expect(wrapper.findComponent(PageHeader).props('navigationOpen')).toBe(true);
+
+            wrapper.unmount();
+        });
+
+        it('should close when a navigation changes the route', async () => {
+            const { wrapper, router } = await mountPage('/probe/a', {}, probeRoutes, { root: DefaultLayout, stubs: STUBS });
+
+            wrapper.findComponent(PageHeader).vm.$emit('openNavigation');
+            await flushPromises();
+
+            expect(findDrawer()).not.toBeNull();
+
+            await router.push('/probe/b');
+            await flushPromises();
+
+            expect(findDrawer()).toBeNull();
+            expect(wrapper.findComponent(PageHeader).props('navigationOpen')).toBe(false);
+
+            wrapper.unmount();
+        });
     });
 });

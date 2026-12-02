@@ -378,6 +378,9 @@ export enum TranslatorTranslationAppKey {
     JWKS_URL = 'jwksUrl',
 
     TOGGLE_NAVIGATION = 'toggleNavigation',
+    NAVIGATION = 'navigation',
+    OPEN_NAVIGATION = 'openNavigation',
+    CLOSE_NAVIGATION = 'closeNavigation',
 
     SESSION_RENEW = 'sessionRenew',
     MINUTES = 'minutes',
