@@ -77,9 +77,12 @@ export function isRedirectPattern(entry: string) : boolean {
     return entry.includes('*');
 }
 
-/** Whether a redirect URI is one the authorize endpoint would accept. */
-export function isClientRedirectURIAccepted(uri: string, entries: string[]) : boolean {
-    return entries.length > 0 && isSimpleURLMatch(uri, entries);
+/**
+ * The registered entry that accepts a redirect URI, matched the way the
+ * authorize endpoint matches; none means authorize refuses it.
+ */
+export function findAcceptingRedirectEntry(uri: string, entries: string[]) : string | undefined {
+    return entries.find((entry) => isSimpleURLMatch(uri, entry));
 }
 
 export async function copyToClipboard(value: string) : Promise<boolean> {

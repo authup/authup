@@ -36,7 +36,7 @@ import { injectAdminConsoleConfig } from '../../di.ts';
 import {
     buildClientAuthorizeURL,
     copyToClipboard,
-    isClientRedirectURIAccepted,
+    findAcceptingRedirectEntry,
     isRedirectPattern,
     readClientRedirectEntries,
 } from './client-url.ts';
@@ -101,9 +101,8 @@ export default defineComponent({
         }));
 
         const redirectEntries = computed(() => readClientRedirectEntries(props.entity.redirectUri));
-        // a pattern is no redirect URI: it is named, the literal entries are offered
+        // a pattern is no redirect URI: only the literal entries are offered
         const redirectSuggestions = computed(() => redirectEntries.value.filter((entry) => !isRedirectPattern(entry)));
-        const redirectPatterns = computed(() => redirectEntries.value.filter((entry) => isRedirectPattern(entry)));
 
         const redirectUri = ref('');
 
@@ -113,14 +112,17 @@ export default defineComponent({
             }
         }, { immediate: true });
 
-        // a warning, not a block: the link may be built ahead of registering it
-        const redirectUnmatched = computed(() => !!redirectUri.value &&
-            !isClientRedirectURIAccepted(redirectUri.value, redirectEntries.value));
+        const redirectAcceptedBy = computed(() => (redirectUri.value ?
+            findAcceptingRedirectEntry(redirectUri.value, redirectEntries.value) :
+            undefined));
 
-        const redirectPatternsHint = useTranslation({
+        // a warning, not a block: the link may be built ahead of registering it
+        const redirectUnmatched = computed(() => !!redirectUri.value && !redirectAcceptedBy.value);
+
+        const redirectMatchedHint = useTranslation({
             namespace: TranslatorTranslationNamespace.APP,
-            key: TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_PATTERNS,
-            data: { patterns: computed(() => redirectPatterns.value.join(', ')) },
+            key: TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_MATCHED,
+            data: { entry: redirectAcceptedBy },
         });
 
         const suggestionsId = `client-url-redirect-${useId()}`;
@@ -168,8 +170,8 @@ export default defineComponent({
             options,
             promptOptions,
             query,
-            redirectPatterns,
-            redirectPatternsHint,
+            redirectAcceptedBy,
+            redirectMatchedHint,
             redirectSuggestions,
             redirectUnmatched,
             redirectUri,
@@ -224,6 +226,7 @@ export default defineComponent({
                     class="font-mono"
                     placeholder="https://"
                     :list="suggestionsId"
+                    :aria-invalid="redirectUnmatched ? 'true' : undefined"
                 />
                 <datalist
                     :id="suggestionsId"
@@ -242,10 +245,10 @@ export default defineComponent({
                 data-client-url-redirect-unmatched
             >{{ translationsApp.urlGeneratorRedirectUnmatched }}</small>
             <small
-                v-if="redirectPatterns.length > 0"
+                v-else-if="redirectAcceptedBy"
                 class="block text-fg-muted"
-                data-client-url-redirect-patterns
-            >{{ redirectPatternsHint }}</small>
+                data-client-url-redirect-matched
+            >{{ redirectMatchedHint }}</small>
         </VCFormGroup>
 
         <AClientScopes

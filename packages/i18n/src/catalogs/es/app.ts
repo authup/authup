@@ -79,7 +79,7 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.GENERATED_URL]: 'URL generada',
     [TranslatorTranslationAppKey.URL_GENERATOR_OPTIONS]: 'Opciones',
     [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_UNMATCHED]: 'Ninguna URI de redirección registrada acepta esta URL: la autorización la rechazará.',
-    [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_PATTERNS]: 'Patrones registrados: {{patterns}}',
+    [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_MATCHED]: 'Aceptada por {{entry}}',
     [TranslatorTranslationAppKey.CLIENT_AUTHORIZATION]: 'Autorización',
     [TranslatorTranslationAppKey.CLIENT_TEST]: 'Prueba',
     [TranslatorTranslationAppKey.CLIENT_TEST_HINT]: 'Ejecute el flujo de inicio de sesión de este cliente e inspeccione lo que recibe.',

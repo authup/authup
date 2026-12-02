@@ -349,7 +349,7 @@ export enum TranslatorTranslationAppKey {
     GENERATED_URL = 'generatedUrl',
     URL_GENERATOR_OPTIONS = 'urlGeneratorOptions',
     URL_GENERATOR_REDIRECT_UNMATCHED = 'urlGeneratorRedirectUnmatched',
-    URL_GENERATOR_REDIRECT_PATTERNS = 'urlGeneratorRedirectPatterns',
+    URL_GENERATOR_REDIRECT_MATCHED = 'urlGeneratorRedirectMatched',
     CLIENT_AUTHORIZATION = 'clientAuthorization',
     CLIENT_TEST = 'clientTest',
     CLIENT_TEST_HINT = 'clientTestHint',

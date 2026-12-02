@@ -193,12 +193,14 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
         }]);
 
         expect(readGeneratedURL(wrapper).searchParams.has('redirect_uri')).toBe(false);
-        expect(wrapper.find('[data-client-url-redirect-patterns]').text()).toContain('http://localhost:3000/**');
 
-        await wrapper.find('[data-client-url-redirect-uri] input').setValue('http://localhost:3000/callback');
+        await wrapper.find('[data-client-url-redirect-uri] input').setValue('http://localhost:4000/callback');
 
-        expect(readGeneratedURL(wrapper).searchParams.get('redirect_uri')).toEqual('http://localhost:3000/callback');
+        expect(readGeneratedURL(wrapper).searchParams.get('redirect_uri')).toEqual('http://localhost:4000/callback');
         expect(wrapper.find('[data-client-url-redirect-unmatched]').exists()).toBe(false);
+        // the hint interpolates asynchronously
+        await vi.waitFor(() => expect(wrapper.find('[data-client-url-redirect-matched]').text()).toEqual('Accepted by http://localhost:4000/**'));
+        expect(wrapper.find('[data-client-url-redirect-uri] input').attributes('aria-invalid')).toBeUndefined();
     });
 
     it('should warn about a redirect URI no registered entry accepts, and still build the URL', async () => {
@@ -210,6 +212,8 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
         await wrapper.find('[data-client-url-redirect-uri] input').setValue('https://evil.example.com/cb');
 
         expect(wrapper.find('[data-client-url-redirect-unmatched]').exists()).toBe(true);
+        expect(wrapper.find('[data-client-url-redirect-matched]').exists()).toBe(false);
+        expect(wrapper.find('[data-client-url-redirect-uri] input').attributes('aria-invalid')).toEqual('true');
         expect(readGeneratedURL(wrapper).searchParams.get('redirect_uri')).toEqual('https://evil.example.com/cb');
     });
 
