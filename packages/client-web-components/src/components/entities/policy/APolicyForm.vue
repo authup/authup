@@ -219,7 +219,7 @@ export default defineComponent({
                     </slot>
                 </AFormSection>
                 <AFormSection
-                    v-else-if="key === 'configuration' && hasConfiguration()"
+                    v-else-if="key === 'configuration' && typeComputed && hasConfiguration()"
                     data-section="configuration"
                     :title="translationsSection.formSectionConfiguration"
                     :description="translationsSection.formSectionConfigurationHint"
