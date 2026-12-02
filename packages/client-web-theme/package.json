@@ -58,6 +58,7 @@
     "@vuecs/design": "^1.3.0",
     "@vuecs/navigation": "^4.6.2",
     "@vuecs/table": "^1.7.1",
+    "@vuecs/table-card": "^0.1.5",
     "@vuecs/theme-tailwind": "^6.10.1",
     "tailwindcss": "^4.3.5"
   },

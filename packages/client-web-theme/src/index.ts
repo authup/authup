@@ -13,6 +13,7 @@ import { defineTheme, extend } from '@vuecs/core';
 import type {} from '@vuecs/button';
 import type {} from '@vuecs/navigation';
 import type {} from '@vuecs/table';
+import type {} from '@vuecs/table-card';
 
 /**
  * App-level theme. Layers authup app-specific concerns (Bootstrap-compat
@@ -77,6 +78,14 @@ export default function clientWebTheme() {
              * unspecified case.
              */
             tableHeadCell: { classes: { root: 'px-3 font-medium' } },
+
+            /*
+             * A table card's columns take no per-column class (the
+             * `@vuecs/assignments` list and assign dialog build them), so
+             * its headings get back the left alignment stripped above and
+             * line up with their left-aligned cells.
+             */
+            tableCard: { classes: { root: extend('[&_th]:text-left') } },
 
             /*
              * Restore the breadcrumb LAYOUT, which theme-tailwind 6.4.1
