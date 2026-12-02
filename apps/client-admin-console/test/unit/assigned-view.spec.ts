@@ -7,7 +7,11 @@
 
 import { PermissionEvaluator } from '@authup/access';
 import type { PermissionEvaluationContext } from '@authup/access';
-import { AIdentityProviderRoleAssignment, APermissionPolicyBindingButton } from '@authup/client-web-components';
+import {
+    AIdentityProviderRoleAssignment,
+    AJunctionAssignDialog,
+    APermissionPolicyBindingButton,
+} from '@authup/client-web-components';
 import type * as ClientWebKit from '@authup/client-web-kit';
 import { PermissionName } from '@authup/core-kit';
 import type { FakeRequest } from '@authup/core-http-kit/testing';
@@ -21,7 +25,6 @@ import {
     it,
     vi,
 } from 'vitest';
-import AssignDialog from '../../src/components/record/AssignDialog.vue';
 import { mountPage, warmRecordViews } from '../utils/index.ts';
 
 const show = vi.hoisted(() => vi.fn());
@@ -722,7 +725,7 @@ describe('permission assignments', () => {
 
         // A search whose assignment read is still in flight when the binding is created.
         hold = true;
-        (mounted.wrapper.findComponent(AssignDialog).vm as unknown as { term: string }).term = 'custom';
+        (mounted.wrapper.findComponent(AJunctionAssignDialog).vm as unknown as { term: string }).term = 'custom';
         await flushPromises();
 
         await createThroughBinding(mounted, ROLE_OTHER);
@@ -827,7 +830,7 @@ describe('permission assignments', () => {
         await flushPromises();
         await openAssign(mounted);
 
-        const dialog = mounted.wrapper.findComponent(AssignDialog);
+        const dialog = mounted.wrapper.findComponent(AJunctionAssignDialog);
 
         expect(dialog.props('open')).toBe(true);
 
@@ -863,7 +866,7 @@ describe('permission assignments', () => {
 
         await openAssign(mounted);
 
-        const dialog = mounted.wrapper.findComponent(AssignDialog);
+        const dialog = mounted.wrapper.findComponent(AJunctionAssignDialog);
         const state = dialog.vm as unknown as { term: string };
 
         state.term = 'stale';

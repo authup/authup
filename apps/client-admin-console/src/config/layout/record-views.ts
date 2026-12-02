@@ -13,6 +13,7 @@ import {
 import { EntityType, PermissionName } from '@authup/core-kit';
 import { TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS } from '../permissions.ts';
 import {
+    AJunctionAssignments,
     CLIENT_PERMISSION_JUNCTION,
     CLIENT_ROLE_JUNCTION,
     CLIENT_SCOPE_JUNCTION,
@@ -27,7 +28,8 @@ import {
     SCOPE_CLIENT_JUNCTION,
     USER_PERMISSION_JUNCTION,
     USER_ROLE_JUNCTION,
-} from './junctions.ts';
+} from '@authup/client-web-components';
+import type { JunctionDefinition } from '@authup/client-web-components';
 import { LayoutSection } from './sections.ts';
 import {
     buildActivitySummary,
@@ -37,7 +39,7 @@ import {
     summarizeUserIdentityProviderAccounts,
     summarizeUserSessions,
 } from './summaries.ts';
-import type { JunctionDefinition, RecordView, RecordViewTab } from './types.ts';
+import type { RecordView, RecordViewTab } from './types.ts';
 
 /** The tabs holding views, in render order after Overview. */
 export const RECORD_VIEW_TABS : RecordViewTab[] = ['access', 'security', 'activity'];
@@ -66,7 +68,7 @@ function assignedView(
         tab: 'access',
         label: entityLabel(label),
         permissions,
-        component: () => import('../../components/record/AssignedView.vue').then((m) => m.default),
+        component: async () => AJunctionAssignments,
         props: { definition, ...(checkSubject ? { checkSubject } : {}) },
         summary: buildJunctionSummary(definition),
     };
