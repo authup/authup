@@ -81,7 +81,7 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_UNMATCHED]: 'Keine registrierte Weiterleitungs-URI akzeptiert diese URL: die Autorisierung wird sie ablehnen.',
     [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_MATCHED]: 'Akzeptiert von {{entry}}',
     [TranslatorTranslationAppKey.CLIENT_AUTHORIZATION]: 'Autorisierung',
-    [TranslatorTranslationAppKey.CLIENT_TEST]: 'Testlauf',
+    [TranslatorTranslationAppKey.CLIENT_TEST]: 'Test',
     [TranslatorTranslationAppKey.CLIENT_TEST_HINT]: 'Führe den Anmeldeablauf dieses Clients aus und prüfe, was er erhält.',
     [TranslatorTranslationAppKey.CLIENT_TEST_ENABLE]: 'Testen aktivieren',
     [TranslatorTranslationAppKey.CLIENT_TEST_ENABLE_HINT]: 'Fügt den Callback der Admin-Konsole zu den Weiterleitungs-URIs dieses Clients hinzu, damit diese Konsole Anmeldecodes für den Client empfangen kann. Schalte es aus, wenn du fertig bist.',

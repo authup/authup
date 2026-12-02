@@ -81,7 +81,7 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_UNMATCHED]: 'No registered redirect URI accepts this URL: authorize will refuse it.',
     [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_MATCHED]: 'Accepted by {{entry}}',
     [TranslatorTranslationAppKey.CLIENT_AUTHORIZATION]: 'Authorization',
-    [TranslatorTranslationAppKey.CLIENT_TEST]: 'Test run',
+    [TranslatorTranslationAppKey.CLIENT_TEST]: 'Test',
     [TranslatorTranslationAppKey.CLIENT_TEST_HINT]: 'Run this client\'s sign-in flow and inspect what it receives.',
     [TranslatorTranslationAppKey.CLIENT_TEST_ENABLE]: 'Enable testing',
     [TranslatorTranslationAppKey.CLIENT_TEST_ENABLE_HINT]: 'Adds the admin console\'s callback to this client\'s redirect URIs, so this console can receive sign-in codes for the client. Switch it off when you are done.',
