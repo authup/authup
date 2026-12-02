@@ -1,14 +1,14 @@
 <script lang="ts">
 import type { Key } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { AKeyDataView } from '@authup/client-web-components';
+import { AKeysView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
-        AKeyDataView,
+        AKeysView,
         EntityActivity,
     },
     emits: ['deleted', 'failed'],
@@ -26,7 +26,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <AKeyDataView
+    <AKeysView
         :record-to="recordTo"
         @deleted="handleDeleted"
         @failed="handleFailed"
@@ -37,5 +37,5 @@ export default defineComponent({
                 :load="loadStats"
             />
         </template>
-    </AKeyDataView>
+    </AKeysView>
 </template>

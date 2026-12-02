@@ -20,7 +20,13 @@ import {
     useIsEditing,
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
-import { AFormSection, AFormSubmit, defineEntityManager } from '../../utility/index.ts';
+import {
+    AFormSection,
+    AFormSubmit,
+    defineEntityManager,
+    useFormSectionOrder,
+} from '../../utility/index.ts';
+import { POLICY_FORM_SECTIONS } from './constants.ts';
 import APolicyBasicForm from './APolicyBasicForm.vue';
 import APolicyTypePicker from './APolicyTypePicker.vue';
 import AAttributeNamesPolicyForm from './attribute-names/AAttributeNamesPolicyForm.vue';
@@ -41,8 +47,23 @@ export default defineComponent({
     props: {
         entity: { type: Object as PropType<Policy> },
         type: { type: String as PropType<string> },
+        /**
+         * The sections to render, in order: a key of `POLICY_FORM_SECTIONS`,
+         * `submit` for the button, or a custom key with a `section-<key>`
+         * slot. The fields live in sub-forms, so a section slot receives the
+         * record and `busy`. A hidden section mounts no sub-form, so its
+         * fields are neither validated nor submitted (the server refuses a
+         * create missing a required one). A replacement registers its validup
+         * container under `basic` or `type` to be validated and submitted.
+         */
+        sections: {
+            type: Array as PropType<string[]>,
+            default: undefined,
+        },
     },
     setup(props, ctx) {
+        const { order, isCustom } = useFormSectionOrder(() => props.sections, POLICY_FORM_SECTIONS, ctx.slots);
+
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const typeComponents: Record<string, any> = {
             [BuiltInPolicyType.IDENTITY]: AIdentityPolicyForm,
@@ -134,6 +155,15 @@ export default defineComponent({
         );
 
         return {
+            isCustom,
+            // a known type's fields, or a host's own (default or section slot);
+            // a function, not a computed: slots are not reactive
+            hasConfiguration: () => !!typeComputed.value && (
+                typeComputed.value in typeComponents ||
+                !!ctx.slots.default ||
+                !!ctx.slots['section-configuration']
+            ),
+            order,
             typeComputed,
             typeComponents,
             data: manager.data,
@@ -157,46 +187,71 @@ export default defineComponent({
             would be overwritten.
         -->
         <div class="flex flex-col">
-            <AFormSection
-                :title="translationsSection.formSectionGeneral"
-                :description="translationsSection.formSectionGeneralHint"
+            <template
+                v-for="key in order()"
+                :key="key"
             >
-                <APolicyBasicForm
-                    class="a-form-section-full"
-                    :entity="data"
-                    :type="typeComputed"
-                />
-            </AFormSection>
-
-            <AFormSection
-                v-if="typeComputed && (typeComputed in typeComponents || $slots.default)"
-                :title="translationsSection.formSectionConfiguration"
-                :description="translationsSection.formSectionConfigurationHint"
-            >
-                <div class="a-form-section-full">
-                    <slot
-                        name="default"
-                        :entity="entity"
-                    >
-                        <template v-if="typeComputed in typeComponents">
-                            <component
-                                :is="typeComponents[typeComputed]"
-                                :entity="entity"
-                                :busy="busy"
-                            />
-                        </template>
-                    </slot>
+                <div v-if="key === 'submit'">
+                    <AFormSubmit
+                        data-section="submit"
+                        :is-invalid="isInvalid"
+                        :is-busy="busy"
+                        :is-editing="isEditing"
+                        @submit="submit"
+                    />
                 </div>
-            </AFormSection>
-
-            <div>
-                <AFormSubmit
-                    :is-invalid="isInvalid"
-                    :is-busy="busy"
-                    :is-editing="isEditing"
-                    @submit="submit"
+                <AFormSection
+                    v-else-if="key === 'general'"
+                    data-section="general"
+                    :title="translationsSection.formSectionGeneral"
+                    :description="translationsSection.formSectionGeneralHint"
+                >
+                    <slot
+                        name="section-general"
+                        :entity="data"
+                        :busy="busy"
+                    >
+                        <APolicyBasicForm
+                            class="a-form-section-full"
+                            :entity="data"
+                            :type="typeComputed"
+                        />
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'configuration' && typeComputed && hasConfiguration()"
+                    data-section="configuration"
+                    :title="translationsSection.formSectionConfiguration"
+                    :description="translationsSection.formSectionConfigurationHint"
+                >
+                    <slot
+                        name="section-configuration"
+                        :entity="data"
+                        :busy="busy"
+                    >
+                        <div class="a-form-section-full">
+                            <slot
+                                name="default"
+                                :entity="entity"
+                            >
+                                <template v-if="typeComputed in typeComponents">
+                                    <component
+                                        :is="typeComponents[typeComputed]"
+                                        :entity="entity"
+                                        :busy="busy"
+                                    />
+                                </template>
+                            </slot>
+                        </div>
+                    </slot>
+                </AFormSection>
+                <slot
+                    v-else-if="isCustom(key)"
+                    :name="`section-${key}`"
+                    :entity="data"
+                    :busy="busy"
                 />
-            </div>
+            </template>
         </div>
     </fieldset>
 </template>

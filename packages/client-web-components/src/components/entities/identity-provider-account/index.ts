@@ -6,4 +6,4 @@
  */
 
 export { AIdentityProviderAccounts } from './AIdentityProviderAccounts.ts';
-export { default as AIdentityProviderAccountsView } from './AIdentityProviderAccountsView.vue';
+export { default as AUserIdentityProviderAccountsView } from './AUserIdentityProviderAccountsView.vue';

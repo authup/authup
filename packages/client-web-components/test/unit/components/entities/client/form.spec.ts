@@ -62,7 +62,12 @@ function createEntity() : Client {
     };
 }
 
-function mountForm(entity?: Client, handlers: FakeHandlerMap = {}) {
+function mountForm(
+    entity?: Client,
+    handlers: FakeHandlerMap = {},
+    props: Record<string, unknown> = {},
+    slots: Record<string, string> = {},
+) {
     const pinia = createPinia();
     const httpClient = createFakeClient({
         handlers: {
@@ -89,7 +94,8 @@ function mountForm(entity?: Client, handlers: FakeHandlerMap = {}) {
     };
 
     const wrapper = mount(AClientForm, {
-        props: entity ? { entity } : {},
+        props: { ...(entity ? { entity } : {}), ...props },
+        slots,
         global: {
             components: { VCIcon: { render: () => null } },
             stubs: {
@@ -159,6 +165,35 @@ function findUpdateRequest(httpClient: FakeClient) : FakeRequest | undefined {
             new URL(request.url, 'http://localhost').pathname.startsWith('/clients/'),
     );
 }
+
+/** The rendered order: each built-in section and the submit button by their key, a custom block as `custom`. */
+function readOrder(wrapper: ReturnType<typeof mountForm>['wrapper']) : string[] {
+    return wrapper.findAll('[data-section], .custom-section')
+        .map((el) => el.attributes('data-section') ?? 'custom');
+}
+
+describe('AClientForm sections', () => {
+    it('should render its sections in their default order, then the submit button', async () => {
+        const { wrapper } = mountForm(createEntity());
+
+        await flushPromises();
+
+        expect(readOrder(wrapper)).toEqual(['general', 'authentication', 'urls', 'access', 'submit']);
+    });
+
+    it('should follow the given order with a custom section', async () => {
+        const { wrapper } = mountForm(
+            createEntity(),
+            {},
+            { sections: ['access', 'x', 'general', 'submit'] },
+            { 'section-x': '<section class="custom-section" />' },
+        );
+
+        await flushPromises();
+
+        expect(readOrder(wrapper)).toEqual(['access', 'custom', 'general', 'submit']);
+    });
+});
 
 describe('AClientForm access policy', () => {
     it('renders the access-policy picker hydrated from the entity and realm-scoped (incl. global)', async () => {

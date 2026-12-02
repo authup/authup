@@ -5,6 +5,7 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
+// Upstream: tada5hi/vuecs#1827 (local component until @vuecs/forms ships VCFormSection / VCFormSwitchRow)
 import { VCFormSwitch } from '@vuecs/forms';
 import { defineComponent, useId } from 'vue';
 

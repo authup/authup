@@ -1,10 +1,10 @@
 <script lang="ts">
 import type { Event as EventEntity } from '@authup/core-kit';
-import { AEventDataView } from '@authup/client-web-components';
+import { AEventsView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 
 export default defineComponent({
-    components: { AEventDataView },
+    components: { AEventsView },
     emits: ['failed'],
     setup(_props, { emit }) {
         return {
@@ -15,7 +15,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <AEventDataView
+    <AEventsView
         :record-to="recordTo"
         realm-scoped
         @failed="handleFailed"

@@ -1,14 +1,14 @@
 <script lang="ts">
 import type { Policy } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { APolicyDataView } from '@authup/client-web-components';
+import { APoliciesView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
-        APolicyDataView,
+        APoliciesView,
         EntityActivity,
     },
     emits: ['deleted'],
@@ -25,7 +25,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <APolicyDataView
+    <APoliciesView
         :record-to="recordTo"
         @deleted="handleDeleted"
     >
@@ -35,5 +35,5 @@ export default defineComponent({
                 :load="loadStats"
             />
         </template>
-    </APolicyDataView>
+    </APoliciesView>
 </template>

@@ -13,4 +13,6 @@ export { AIdentityProviders } from './AIdentityProviders.ts';
 export { AIdentityProviderPreset } from './AIdentityProviderPreset.ts';
 export { AIdentityProviderProtocol } from './AIdentityProviderProtocol.ts';
 export { default as AIdentityProviderIcon } from './AIdentityProviderIcon.vue';
-export { default as AIdentityProviderDataView } from './AIdentityProviderDataView.vue';
+export { default as AIdentityProvidersView } from './AIdentityProvidersView.vue';
+export * from './constants.ts';
+export * from './types.ts';

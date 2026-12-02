@@ -2,7 +2,7 @@
 
 `@authup/client-web-components` ships the collection views of the admin console
 as Vue components: a sortable table, a filter panel and pagination per entity
-(`AUserDataView`, `AClientDataView`, `ARoleDataView`, `AEventDataView`, ...).
+(`AUsersView`, `AClientsView`, `ARolesView`, `AEventsView`, ...).
 The admin console renders its own pages with them, so an embedded view behaves
 exactly like the console's.
 
@@ -80,7 +80,7 @@ Every entity view accepts:
 | `readOnly` | Hides every write (delete), whatever the user may do. |
 | `placement` | Where the filter panel goes: `right` (default), `left`, `drawer` or `none`. |
 
-`AEventDataView` also takes `realmScoped` (default `false`): narrow the list to
+`AEventsView` also takes `realmScoped` (default `false`): narrow the list to
 the managed realm and global events, as the admin console's events page does.
 
 The `header` slot renders above the table, and the view emits `deleted` with
@@ -88,12 +88,12 @@ the removed entity.
 
 ```vue
 <script lang="ts">
-import { AEventDataView } from '@authup/client-web-components';
+import { AEventsView } from '@authup/client-web-components';
 import { eq } from '@rapiq/core';
 import { computed, defineComponent } from 'vue';
 
 export default defineComponent({
-    components: { AEventDataView },
+    components: { AEventsView },
     props: { robotId: { type: String, required: true } },
     setup(props) {
         return { filter: computed(() => eq('actorId', props.robotId)) };
@@ -101,7 +101,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <AEventDataView
+    <AEventsView
         :filter="filter"
         placement="drawer"
     />

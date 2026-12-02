@@ -6,7 +6,7 @@
  */
 
 export { AEvents } from './AEvents.ts';
-export { default as AEventDataView } from './AEventDataView.vue';
+export { default as AEventsView } from './AEventsView.vue';
 export { default as AEventDetails } from './AEventDetails.vue';
 export * from './references.ts';
 export * from './subject.ts';

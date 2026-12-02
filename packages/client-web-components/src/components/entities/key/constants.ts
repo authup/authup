@@ -1,0 +1,9 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+/** The sections of `AKeyForm`, in their default order. */
+export const KEY_FORM_SECTIONS = ['general', 'material'] as const;

@@ -49,7 +49,9 @@ import {
     ANameInput,
     defineEntityManager,
     defineEntityVEmitOptions,
+    useFormSectionOrder,
 } from '../../utility/index.ts';
+import { KEY_FORM_SECTIONS } from './constants.ts';
 import { AFormRealmPicker } from '../realm/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
 
@@ -73,9 +75,24 @@ export default defineComponent({
             type: String,
             default: undefined,
         },
+        /**
+         * The sections to render, in order: a key of `KEY_FORM_SECTIONS`,
+         * `submit` for the button, or a custom key with a `section-<key>`
+         * slot. Hiding a section keeps its fields' validation, so hiding one
+         * with a required field leaves the form unsubmittable. A replaced
+         * Material section also receives `importEnabled` and
+         * `setImportEnabled`: a create sends the given material only once
+         * import is enabled, and generates it otherwise.
+         */
+        sections: {
+            type: Array as PropType<string[]>,
+            default: undefined,
+        },
     },
     emits: defineEntityVEmitOptions<Key>(),
     setup(props, ctx) {
+        const { order, isCustom } = useFormSectionOrder(() => props.sections, KEY_FORM_SECTIONS, ctx.slots);
+
         const busy = ref(false);
         const nameSeed = useId();
         const form = reactive({
@@ -257,12 +274,18 @@ export default defineComponent({
         );
 
         return {
+            isCustom,
+            order,
             translationsSection,
             busy,
             v,
             isEditing,
             isEnc,
             importEnabled,
+            // the Material slot's switch to importing: without it a create generates the material
+            setImportEnabled: (value: boolean) => {
+                importEnabled.value = value;
+            },
             realmLock,
             useOptions,
             algorithmOptions,
@@ -287,187 +310,216 @@ export default defineComponent({
             :disabled="busy"
             class="m-0 min-w-0 border-0 p-0"
         >
-            <AFormSection
-                :title="translationsSection.formSectionGeneral"
-                :description="translationsSection.formSectionGeneralHint"
+            <template
+                v-for="key in order()"
+                :key="key"
             >
-                <template v-if="!isEditing">
-                    <IFieldValidation
-                        v-slot="{ value }"
-                        :field="v.fields.use"
-                    >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translationsDefault.use }}
-                            </template>
-                            <VCFormSelect
-                                v-model="v.fields.use.$model.value"
-                                :disabled="busy"
-                                :options="useOptions"
-                            />
-                        </VCFormGroup>
-                    </IFieldValidation>
-                </template>
-
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.name"
+                <AFormSubmit
+                    v-if="key === 'submit'"
+                    data-section="submit"
+                    :is-busy="busy"
+                    :is-editing="isEditing"
+                    :is-invalid="v.$invalid.value"
+                    @submit="submit"
+                />
+                <AFormSection
+                    v-else-if="key === 'general'"
+                    data-section="general"
+                    :title="translationsSection.formSectionGeneral"
+                    :description="translationsSection.formSectionGeneralHint"
                 >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translationsDefault.name }}
+                    <slot
+                        name="section-general"
+                        :fields="v.fields"
+                        :busy="busy"
+                    >
+                        <template v-if="!isEditing">
+                            <IFieldValidation
+                                v-slot="{ value }"
+                                :field="v.fields.use"
+                            >
+                                <VCFormGroup :validation="value">
+                                    <template #label>
+                                        {{ translationsDefault.use }}
+                                    </template>
+                                    <VCFormSelect
+                                        v-model="v.fields.use.$model.value"
+                                        :disabled="busy"
+                                        :options="useOptions"
+                                    />
+                                </VCFormGroup>
+                            </IFieldValidation>
                         </template>
-                        <ANameInput
-                            v-model="v.fields.name.$model.value"
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
 
-                <template v-if="!isEditing && !isEnc">
-                    <IFieldValidation
-                        v-slot="{ value }"
-                        :field="v.fields.signatureAlgorithm"
-                    >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translationsDefault.signatureAlgorithm }}
-                            </template>
-                            <VCFormSelect
-                                v-model="v.fields.signatureAlgorithm.$model.value"
-                                :disabled="busy"
-                                :options="algorithmOptions"
-                            />
-                        </VCFormGroup>
-                    </IFieldValidation>
-                </template>
-
-                <template v-if="isEditing">
-                    <IFieldValidation
-                        v-slot="{ value }"
-                        :field="v.fields.status"
-                    >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translationsDefault.status }}
-                            </template>
-                            <VCFormSelect
-                                v-model="v.fields.status.$model.value"
-                                :disabled="busy"
-                                :options="statusOptions"
-                            />
-                        </VCFormGroup>
-                    </IFieldValidation>
-
-                    <IFieldValidation
-                        v-slot="{ value }"
-                        :field="v.fields.priority"
-                    >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translationsDefault.priority }}
-                            </template>
-                            <VCFormInput
-                                type="number"
-                                :model-value="`${v.fields.priority.$model.value ?? 0}`"
-                                @update:model-value="(next: string) => { v.fields.priority.$model.value = Number.parseInt(next, 10) || 0; }"
-                            />
-                        </VCFormGroup>
-                    </IFieldValidation>
-                </template>
-                <template v-if="!isEditing && !realmLock">
-                    <IFieldValidation
-                        v-slot="{ value }"
-                        :field="v.fields.realmId"
-                    >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translationsDefault.realm }}
-                            </template>
-                            <AFormRealmPicker
-                                :value="v.fields.realmId.$model.value"
-                                @change="(input: string[]) => {
-                                    v.fields.realmId.$model.value = input.length > 0 ? input[0] ?? '' : '';
-                                }"
-                            />
-                        </VCFormGroup>
-                    </IFieldValidation>
-                </template>
-            </AFormSection>
-            <AFormSection
-                v-if="!isEditing"
-                :title="translationsSection.formSectionMaterial"
-                :description="translationsSection.formSectionMaterialHint"
-            >
-                <div class="a-form-section-full">
-                    <VCFormGroup>
-                        <VCFormCheckbox
-                            v-model="importEnabled"
-                            label
-                            :label-content="translationsClient.keyImportMaterial"
-                        />
-                    </VCFormGroup>
-
-                    <template v-if="importEnabled">
                         <IFieldValidation
                             v-slot="{ value }"
-                            :field="v.fields.decryptionKey"
+                            :field="v.fields.name"
                         >
                             <VCFormGroup :validation="value">
                                 <template #label>
-                                    {{ isEnc ? translationsClient.keyMaterialOct : translationsClient.keyMaterialPrivate }}
+                                    {{ translationsDefault.name }}
                                 </template>
-                                <VCFormTextarea
-                                    :model-value="v.fields.decryptionKey.$model.value ?? ''"
-                                    :rows="5"
-                                    @update:model-value="(next: string) => { v.fields.decryptionKey.$model.value = next; }"
+                                <ANameInput
+                                    v-model="v.fields.name.$model.value"
                                 />
                             </VCFormGroup>
                         </IFieldValidation>
 
-                        <template v-if="!isEnc">
+                        <template v-if="!isEditing && !isEnc">
                             <IFieldValidation
                                 v-slot="{ value }"
-                                :field="v.fields.encryptionKey"
+                                :field="v.fields.signatureAlgorithm"
                             >
                                 <VCFormGroup :validation="value">
                                     <template #label>
-                                        {{ translationsClient.keyMaterialPublic }}
+                                        {{ translationsDefault.signatureAlgorithm }}
                                     </template>
-                                    <VCFormTextarea
-                                        :model-value="v.fields.encryptionKey.$model.value ?? ''"
-                                        :rows="5"
-                                        @update:model-value="(next: string) => { v.fields.encryptionKey.$model.value = next; }"
-                                    />
-                                </VCFormGroup>
-                            </IFieldValidation>
-
-                            <IFieldValidation
-                                v-if="v.fields.certificate"
-                                v-slot="{ value }"
-                                :field="v.fields.certificate"
-                            >
-                                <VCFormGroup :validation="value">
-                                    <template #label>
-                                        {{ translationsDefault.certificate }}
-                                    </template>
-                                    <VCFormTextarea
-                                        :model-value="v.fields.certificate.$model.value ?? ''"
-                                        :rows="8"
-                                        @update:model-value="updateCertificate"
+                                    <VCFormSelect
+                                        v-model="v.fields.signatureAlgorithm.$model.value"
+                                        :disabled="busy"
+                                        :options="algorithmOptions"
                                     />
                                 </VCFormGroup>
                             </IFieldValidation>
                         </template>
-                    </template>
-                </div>
-            </AFormSection>
 
-            <AFormSubmit
-                :is-busy="busy"
-                :is-editing="isEditing"
-                :is-invalid="v.$invalid.value"
-                @submit="submit"
-            />
+                        <template v-if="isEditing">
+                            <IFieldValidation
+                                v-slot="{ value }"
+                                :field="v.fields.status"
+                            >
+                                <VCFormGroup :validation="value">
+                                    <template #label>
+                                        {{ translationsDefault.status }}
+                                    </template>
+                                    <VCFormSelect
+                                        v-model="v.fields.status.$model.value"
+                                        :disabled="busy"
+                                        :options="statusOptions"
+                                    />
+                                </VCFormGroup>
+                            </IFieldValidation>
+
+                            <IFieldValidation
+                                v-slot="{ value }"
+                                :field="v.fields.priority"
+                            >
+                                <VCFormGroup :validation="value">
+                                    <template #label>
+                                        {{ translationsDefault.priority }}
+                                    </template>
+                                    <VCFormInput
+                                        type="number"
+                                        :model-value="`${v.fields.priority.$model.value ?? 0}`"
+                                        @update:model-value="(next: string) => { v.fields.priority.$model.value = Number.parseInt(next, 10) || 0; }"
+                                    />
+                                </VCFormGroup>
+                            </IFieldValidation>
+                        </template>
+                        <template v-if="!isEditing && !realmLock">
+                            <IFieldValidation
+                                v-slot="{ value }"
+                                :field="v.fields.realmId"
+                            >
+                                <VCFormGroup :validation="value">
+                                    <template #label>
+                                        {{ translationsDefault.realm }}
+                                    </template>
+                                    <AFormRealmPicker
+                                        :value="v.fields.realmId.$model.value"
+                                        @change="(input: string[]) => {
+                                            v.fields.realmId.$model.value = input.length > 0 ? input[0] ?? '' : '';
+                                        }"
+                                    />
+                                </VCFormGroup>
+                            </IFieldValidation>
+                        </template>
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'material' && !isEditing"
+                    data-section="material"
+                    :title="translationsSection.formSectionMaterial"
+                    :description="translationsSection.formSectionMaterialHint"
+                >
+                    <slot
+                        name="section-material"
+                        :fields="v.fields"
+                        :busy="busy"
+                        :import-enabled="importEnabled"
+                        :set-import-enabled="setImportEnabled"
+                    >
+                        <div class="a-form-section-full">
+                            <VCFormGroup>
+                                <VCFormCheckbox
+                                    v-model="importEnabled"
+                                    label
+                                    :label-content="translationsClient.keyImportMaterial"
+                                />
+                            </VCFormGroup>
+
+                            <template v-if="importEnabled">
+                                <IFieldValidation
+                                    v-slot="{ value }"
+                                    :field="v.fields.decryptionKey"
+                                >
+                                    <VCFormGroup :validation="value">
+                                        <template #label>
+                                            {{ isEnc ? translationsClient.keyMaterialOct : translationsClient.keyMaterialPrivate }}
+                                        </template>
+                                        <VCFormTextarea
+                                            :model-value="v.fields.decryptionKey.$model.value ?? ''"
+                                            :rows="5"
+                                            @update:model-value="(next: string) => { v.fields.decryptionKey.$model.value = next; }"
+                                        />
+                                    </VCFormGroup>
+                                </IFieldValidation>
+
+                                <template v-if="!isEnc">
+                                    <IFieldValidation
+                                        v-slot="{ value }"
+                                        :field="v.fields.encryptionKey"
+                                    >
+                                        <VCFormGroup :validation="value">
+                                            <template #label>
+                                                {{ translationsClient.keyMaterialPublic }}
+                                            </template>
+                                            <VCFormTextarea
+                                                :model-value="v.fields.encryptionKey.$model.value ?? ''"
+                                                :rows="5"
+                                                @update:model-value="(next: string) => { v.fields.encryptionKey.$model.value = next; }"
+                                            />
+                                        </VCFormGroup>
+                                    </IFieldValidation>
+
+                                    <IFieldValidation
+                                        v-if="v.fields.certificate"
+                                        v-slot="{ value }"
+                                        :field="v.fields.certificate"
+                                    >
+                                        <VCFormGroup :validation="value">
+                                            <template #label>
+                                                {{ translationsDefault.certificate }}
+                                            </template>
+                                            <VCFormTextarea
+                                                :model-value="v.fields.certificate.$model.value ?? ''"
+                                                :rows="8"
+                                                @update:model-value="updateCertificate"
+                                            />
+                                        </VCFormGroup>
+                                    </IFieldValidation>
+                                </template>
+                            </template>
+                        </div>
+                    </slot>
+                </AFormSection>
+                <slot
+                    v-else-if="isCustom(key)"
+                    :name="`section-${key}`"
+                    :fields="v.fields"
+                    :busy="busy"
+                />
+            </template>
         </fieldset>
     </form>
 </template>

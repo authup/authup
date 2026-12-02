@@ -13,10 +13,10 @@ import {
 import { EntityType, PermissionName } from '@authup/core-kit';
 import {
     AClientTokenExchangeCapabilitiesView,
-    AIdentityProviderAccountsView,
     AIdentityProviderRolesView,
     AJunctionAssignments,
     ASessionTokensView,
+    AUserIdentityProviderAccountsView,
     CLIENT_PERMISSION_JUNCTION,
     CLIENT_ROLE_JUNCTION,
     CLIENT_SCOPE_JUNCTION,
@@ -166,7 +166,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             tab: 'security',
             label: entityLabel('IDENTITY_PROVIDER_ACCOUNT'),
             permissions: [PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ],
-            component: async () => AIdentityProviderAccountsView,
+            component: async () => AUserIdentityProviderAccountsView,
             props: (entity) => ({ userId: entity.id }),
             summary: summarizeUserIdentityProviderAccounts,
         },

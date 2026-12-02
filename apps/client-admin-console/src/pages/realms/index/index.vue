@@ -1,14 +1,14 @@
 <script lang="ts">
 import type { Realm } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { ARealmDataView } from '@authup/client-web-components';
+import { ARealmsView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
-        ARealmDataView,
+        ARealmsView,
         EntityActivity,
     },
     emits: ['deleted'],
@@ -25,7 +25,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <ARealmDataView
+    <ARealmsView
         :record-to="recordTo"
         @deleted="handleDeleted"
     >
@@ -36,5 +36,5 @@ export default defineComponent({
                 :realm-scoped="false"
             />
         </template>
-    </ARealmDataView>
+    </ARealmsView>
 </template>

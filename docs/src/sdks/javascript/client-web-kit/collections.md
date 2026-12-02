@@ -17,7 +17,7 @@ The package contains a **list** component for the following resources:
 - **IdentityProviderRoleAssignments**
 
 The other junctions (a user's roles, a role's permissions, ...) are listed with the entity
-data views (`A<Entity>DataView`), filtered by the junction's owner.
+data views (`A<Entities>View`), filtered by the junction's owner.
 
 ## Usage
 

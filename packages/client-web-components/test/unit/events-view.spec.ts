@@ -21,7 +21,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { AEventDataView, provideDataViewStore } from '../../src/index.ts';
+import { AEventsView, provideDataViewStore } from '../../src/index.ts';
 
 const noop = () => undefined;
 
@@ -108,7 +108,7 @@ function mountView(props: Record<string, unknown> = {}) {
     });
     const store = createMemoryFilterStore();
 
-    const wrapper = mount(AEventDataView, {
+    const wrapper = mount(AEventsView, {
         props,
         global: {
             stubs: { VCIcon: true },
@@ -145,7 +145,7 @@ function mountView(props: Record<string, unknown> = {}) {
     };
 }
 
-describe('AEventDataView', () => {
+describe('AEventsView', () => {
     afterEach(() => {
         vi.restoreAllMocks();
     });

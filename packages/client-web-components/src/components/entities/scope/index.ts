@@ -8,4 +8,4 @@
 export { default as AScopeForm } from './AScopeForm.vue';
 export { AScopes } from './AScopes.ts';
 export { AScope } from './AScope.ts';
-export { default as AScopeDataView } from './AScopeDataView.vue';
+export { default as AScopesView } from './AScopesView.vue';

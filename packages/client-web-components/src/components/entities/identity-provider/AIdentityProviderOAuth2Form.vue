@@ -11,7 +11,6 @@ import type { PropType } from 'vue';
 import {
     computed,
     defineComponent,
-    nextTick,
     reactive,
     ref,
 } from 'vue';
@@ -40,8 +39,10 @@ import {
     AFormSubmit,
     defineEntityManager,
     defineEntityVEmitOptions,
+    useFormSectionOrder,
 } from '../../utility/index.ts';
 import AIdentityProviderBasicFields from './AIdentityProviderBasicFields.vue';
+import { IDENTITY_PROVIDER_OAUTH2_FORM_SECTIONS } from './constants.ts';
 import AIdentityProviderEnrollmentFields from './AIdentityProviderEnrollmentFields.vue';
 import AIdentityProviderOAuth2ClientFields from './AIdentityProviderOAuth2ClientFields.vue';
 import AIdentityProviderOAuth2EndpointFields from './AIdentityProviderOAuth2EndpointFields.vue';
@@ -77,9 +78,24 @@ export default defineComponent({
             default: IdentityProviderProtocol.OAUTH2,
         },
         preset: { type: String as PropType<string | null> },
+        /**
+         * The sections to render, in order: a key of
+         * `IDENTITY_PROVIDER_OAUTH2_FORM_SECTIONS`, `submit` for the button,
+         * or a custom key with a `section-<key>` slot. The fields live in
+         * sub-forms, so a section slot receives the record and `busy`. A
+         * hidden section mounts no sub-form, so its fields are neither
+         * validated nor submitted (the server refuses a create missing a
+         * required one). A replacement registers its validup container under
+         * a name the form submits: `basic`, `client`, `endpoint`, `enrollment`.
+         */
+        sections: {
+            type: Array as PropType<string[]>,
+            default: undefined,
+        },
     },
     emits: defineEntityVEmitOptions<IdentityProvider>(),
     setup(props, ctx) {
+        const { order, isCustom } = useFormSectionOrder(() => props.sections, IDENTITY_PROVIDER_OAUTH2_FORM_SECTIONS, ctx.slots);
         const apiClient = injectHTTPClient();
         const manager = defineEntityManager({
             type: EntityType.IDENTITY_PROVIDER,
@@ -133,7 +149,24 @@ export default defineComponent({
             return `${baseURL}/${path.replace(/^\/+/, '')}`;
         });
 
-        const basicFieldsRef = ref<{ assign: (data: Record<string, unknown>) => void } | null>(null);
+        type BasicFields = { assign: (data: Record<string, unknown>) => void };
+
+        const basicFieldsRef = ref<BasicFields | null>(null);
+        // A function ref: inside the section loop a named ref would collect an
+        // array. A new provider's preset names it whenever the General fields
+        // mount, on the first render or once a host shows the section.
+        const setBasicFieldsRef = (el: unknown) => {
+            const previous = basicFieldsRef.value;
+
+            basicFieldsRef.value = (el as BasicFields | null) ?? null;
+
+            if (!previous && basicFieldsRef.value && !manager.data.value && presetEff.value) {
+                basicFieldsRef.value.assign({
+                    name: presetEff.value,
+                    slug: presetEff.value,
+                });
+            }
+        };
 
         onChange(presetEff, () => {
             if (!basicFieldsRef.value) {
@@ -151,23 +184,6 @@ export default defineComponent({
 
             basicFieldsRef.value.assign({ name: '', slug: '' });
         });
-
-        function initForm() {
-            nextTick(() => {
-                if (
-                    !manager.data.value &&
-                    presetEff.value &&
-                    basicFieldsRef.value
-                ) {
-                    basicFieldsRef.value.assign({
-                        name: presetEff.value,
-                        slug: presetEff.value,
-                    });
-                }
-            });
-        }
-
-        initForm();
 
         const submit = async () => {
             if (isInvalid.value) {
@@ -229,6 +245,8 @@ export default defineComponent({
         ]);
 
         return {
+            isCustom,
+            order,
             translationsSection,
             translations,
             data: manager.data,
@@ -238,7 +256,7 @@ export default defineComponent({
             protocolEff,
             presetEff,
             redirectUri,
-            basicFieldsRef,
+            setBasicFieldsRef,
             oidcEnabled,
             submit,
         };
@@ -293,66 +311,109 @@ export default defineComponent({
                 </AIdentityProviderProtocol>
             </template>
 
-            <AFormSection
-                :title="translationsSection.formSectionGeneral"
-                :description="translationsSection.formSectionGeneralHint"
+            <template
+                v-for="key in order()"
+                :key="key"
             >
-                <template v-if="isEditing">
-                    <VCFormGroup class="a-form-section-full">
-                        <template #label>
-                            {{ translations.redirectUrl }}
+                <AFormSubmit
+                    v-if="key === 'submit'"
+                    data-section="submit"
+                    :is-busy="busy"
+                    :is-editing="isEditing"
+                    :is-invalid="isInvalid"
+                    @submit="submit"
+                />
+                <AFormSection
+                    v-else-if="key === 'general'"
+                    data-section="general"
+                    :title="translationsSection.formSectionGeneral"
+                    :description="translationsSection.formSectionGeneralHint"
+                >
+                    <slot
+                        name="section-general"
+                        :entity="data"
+                        :busy="busy"
+                    >
+                        <template v-if="isEditing">
+                            <VCFormGroup class="a-form-section-full">
+                                <template #label>
+                                    {{ translations.redirectUrl }}
+                                </template>
+                                <VCFormInput
+                                    :model-value="redirectUri"
+                                    :disabled="true"
+                                />
+                            </VCFormGroup>
                         </template>
-                        <VCFormInput
-                            :model-value="redirectUri"
-                            :disabled="true"
-                        />
-                    </VCFormGroup>
-                </template>
-                <div class="a-form-section-full">
-                    <AIdentityProviderBasicFields
-                        ref="basicFieldsRef"
+                        <div class="a-form-section-full">
+                            <AIdentityProviderBasicFields
+                                :ref="setBasicFieldsRef"
+                                :entity="data"
+                            />
+                        </div>
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'enrollment'"
+                    data-section="enrollment"
+                    :title="translationsSection.formSectionEnrollment"
+                    :description="translationsSection.formSectionEnrollmentHint"
+                >
+                    <slot
+                        name="section-enrollment"
                         :entity="data"
-                    />
-                </div>
-            </AFormSection>
-            <AFormSection
-                :title="translationsSection.formSectionEnrollment"
-                :description="translationsSection.formSectionEnrollmentHint"
-            >
-                <div class="a-form-section-full">
-                    <AIdentityProviderEnrollmentFields
+                        :busy="busy"
+                    >
+                        <div class="a-form-section-full">
+                            <AIdentityProviderEnrollmentFields
+                                :entity="data"
+                                :realm-id="realmId"
+                            />
+                        </div>
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'security'"
+                    data-section="security"
+                    :title="translationsSection.formSectionSecurity"
+                    :description="translationsSection.formSectionSecurityHint"
+                >
+                    <slot
+                        name="section-security"
                         :entity="data"
-                        :realm-id="realmId"
-                    />
-                </div>
-            </AFormSection>
-            <AFormSection
-                :title="translationsSection.formSectionSecurity"
-                :description="translationsSection.formSectionSecurityHint"
-            >
-                <div class="a-form-section-full">
-                    <AIdentityProviderOAuth2ClientFields :entity="data" />
-                </div>
-            </AFormSection>
-            <AFormSection
-                v-if="!presetEff"
-                :title="translationsSection.formSectionEndpoints"
-                :description="translationsSection.formSectionEndpointsHint"
-            >
-                <div class="a-form-section-full">
-                    <AIdentityProviderOAuth2EndpointFields
+                        :busy="busy"
+                    >
+                        <div class="a-form-section-full">
+                            <AIdentityProviderOAuth2ClientFields :entity="data" />
+                        </div>
+                    </slot>
+                </AFormSection>
+                <AFormSection
+                    v-else-if="key === 'endpoints' && !presetEff"
+                    data-section="endpoints"
+                    :title="translationsSection.formSectionEndpoints"
+                    :description="translationsSection.formSectionEndpointsHint"
+                >
+                    <slot
+                        name="section-endpoints"
                         :entity="data"
-                        :discovery="oidcEnabled"
-                    />
-                </div>
-            </AFormSection>
-
-            <AFormSubmit
-                :is-busy="busy"
-                :is-editing="isEditing"
-                :is-invalid="isInvalid"
-                @submit="submit"
-            />
+                        :busy="busy"
+                    >
+                        <div class="a-form-section-full">
+                            <AIdentityProviderOAuth2EndpointFields
+                                :entity="data"
+                                :discovery="oidcEnabled"
+                            />
+                        </div>
+                    </slot>
+                </AFormSection>
+                <slot
+                    v-else-if="isCustom(key)"
+                    :name="`section-${key}`"
+                    :entity="data"
+                    :busy="busy"
+                />
+            </template>
         </fieldset>
     </form>
 </template>

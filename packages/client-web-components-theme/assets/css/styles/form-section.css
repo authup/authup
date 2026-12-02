@@ -5,14 +5,17 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+/* Upstream: tada5hi/vuecs#1827 (local styles until @vuecs/forms ships VCFormSection / VCFormSwitchRow) */
+
 /*
- * Form section — one titled group of fields (AFormSection): the title and
- * its description beside the fields in a wide section, above them in a
- * narrow one. Fields flow into two columns; `.a-form-section-full` spans
- * both. The section is its own size container, so the layout follows the
- * host (a narrow account-console card) rather than the viewport. A
- * container cannot query itself, so the two columns are flex bases of its
- * children.
+ * Form section: one titled group of fields (AFormSection). With
+ * `data-layout="aside"` the title and its description sit beside the fields
+ * in a wide section and above them in a narrow one; with "stacked" they
+ * always sit above. With `data-columns="2"` the fields flow into two columns
+ * when there is room; `.a-form-section-full` spans them. The section is its
+ * own size container, so the layout follows the host (a narrow
+ * account-console card) rather than the viewport. A container cannot query
+ * itself, so the columns are flex bases of its children.
  */
 @layer components {
     .a-form-section {
@@ -86,13 +89,23 @@
         color: var(--vc-color-fg-muted);
     }
 
+    /* stacked: the fields span the section, so two columns fit sooner */
+    @container a-form-section (min-width: 32rem) {
+        .a-form-section[data-layout="stacked"][data-columns="2"] > .a-form-section-body {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
     @container a-form-section (min-width: 768px) {
-        .a-form-section > :first-child {
+        .a-form-section[data-layout="aside"] > :first-child {
             flex: 0 0 13rem;
         }
 
-        .a-form-section > .a-form-section-body {
+        .a-form-section[data-layout="aside"] > .a-form-section-body {
             flex: 1 1 0;
+        }
+
+        .a-form-section[data-layout="aside"][data-columns="2"] > .a-form-section-body {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
     }

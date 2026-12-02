@@ -66,8 +66,10 @@ import {
     ASecretInput,
     defineEntityManager,
     defineEntityVEmitOptions,
+    useFormSectionOrder,
 } from '../../utility/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
+import { CLIENT_FORM_SECTIONS } from './constants.ts';
 
 export default defineComponent({
     components: {
@@ -99,9 +101,20 @@ export default defineComponent({
             type: String,
             default: undefined,
         },
+        /**
+         * The sections to render, in order: a key of `CLIENT_FORM_SECTIONS`,
+         * `submit` for the button, or a custom key with a `section-<key>`
+         * slot. Hiding a section keeps its fields' validation, so hiding one
+         * with a required field leaves the form unsubmittable.
+         */
+        sections: {
+            type: Array as PropType<string[]>,
+            default: undefined,
+        },
     },
     emits: defineEntityVEmitOptions<Client>(),
     setup(props, ctx) {
+        const { order, isCustom } = useFormSectionOrder(() => props.sections, CLIENT_FORM_SECTIONS, ctx.slots);
         const nameSeed = useId();
         const form = reactive({
             active: true,
@@ -432,6 +445,8 @@ export default defineComponent({
             ''));
 
         return {
+            isCustom,
+            order,
             translationsHint,
             translationsApp,
             translationsDefault,
@@ -474,360 +489,404 @@ export default defineComponent({
         :disabled="isBusy"
         class="m-0 min-w-0 border-0 p-0"
     >
-        <AFormSection
-            :title="translationsApp.formSectionGeneral"
-            :description="translationsApp.formSectionGeneralHint"
+        <template
+            v-for="key in order()"
+            :key="key"
         >
-            <div class="a-form-section-full">
-                <template v-if="data">
-                    <VCFormGroup>
-                        <template #label>
-                            ID
-                        </template>
-                        <VCFormInput
-                            :model-value="data.id"
-                            :disabled="true"
-                        />
-                    </VCFormGroup>
-                </template>
-            </div>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.name"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.name }}
-                    </template>
-                    <ANameInput
-                        v-model="v.fields.name.$model.value"
-                        :disabled="isNameFixed"
-                    />
-                    <template #hint>
-                        {{ translationsClient.nameHint }}
-                    </template>
-                </VCFormGroup>
-            </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.displayName"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.displayName }}
-                    </template>
-                    <VCFormInput
-                        :model-value="v.fields.displayName.$model.value ?? ''"
-                        :disabled="isNameFixed"
-                        @update:model-value="(next: string) => { v.fields.displayName.$model.value = next; }"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-            <div class="a-form-section-full">
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.description"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translationsDefault.description }}
-                        </template>
-                        <VCFormTextarea
-                            :model-value="v.fields.description.$model.value ?? ''"
-                            rows="7"
-                            @update:model-value="(next: string) => { v.fields.description.$model.value = next; }"
-                        />
-                        <template #hint>
-                            {{ translationsClient.descriptionHint }}
-                        </template>
-                    </VCFormGroup>
-                </IFieldValidation>
-            </div>
-            <template v-if="!realmId && !isEditing">
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.realmId"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translationsDefault.realm }}
-                        </template>
-                        <template #default>
-                            <AFormRealmPicker
-                                :value="v.fields.realmId.$model.value"
-                                @change="(input: string[]) => {
-                                    v.fields.realmId.$model.value = input.length > 0 ? input[0] ?? '' : '';
-                                }"
-                            />
-                        </template>
-                    </VCFormGroup>
-                </IFieldValidation>
-            </template>
-            <!-- folders are realm bound, so the picker waits for a realm -->
-            <IFieldValidation
-                v-if="resolvedRealmId"
-                v-slot="{ value }"
-                :field="v.fields.pathId"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.path }}
-                    </template>
-                    <template #default>
-                        <AFormPathPicker
-                            :value="v.fields.pathId.$model.value ?? ''"
-                            :query="pathQuery"
-                            @change="(input: string[]) => {
-                                v.fields.pathId.$model.value = input.length > 0 ? input[0] ?? null : null;
-                            }"
-                        />
-                    </template>
-                    <template #hint>
-                        {{ translationsApp.pathHint }}
-                    </template>
-                </VCFormGroup>
-            </IFieldValidation>
-            <AFormSwitchRow
-                v-model="v.fields.active.$model.value"
-                :label="translationsClient.isActive"
-                :hint="translationsHint.clientActiveHint"
-            />
-        </AFormSection>
-        <AFormSection
-            :title="translationsApp.formSectionAuthentication"
-            :description="translationsApp.formSectionAuthenticationHint"
-        >
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.authMethod"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsClient.authMethod }}
-                    </template>
-                    <VCFormSelect
-                        v-model="v.fields.authMethod.$model.value"
-                        :disabled="isBusy"
-                        :options="authMethodOptions"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.tokenBindingMethod"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsClient.tokenBindingMethod }}
-                    </template>
-                    <VCFormSelect
-                        v-model="v.fields.tokenBindingMethod.$model.value"
-                        :disabled="isBusy"
-                        :options="tokenBindingMethodOptions"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
-            <div class="a-form-section-full">
-                <template v-if="isTLSAuthentication && clientCertificateURI">
-                    <VCFormGroup>
-                        <template #label>
-                            {{ translationsClient.clientCertificateUri }}
-                        </template>
-                        <VCFormInput
-                            :model-value="clientCertificateURI"
-                            :disabled="true"
-                        />
-                        <template #hint>
-                            {{ translationsClient.clientCertificateUriHint }}
-                        </template>
-                    </VCFormGroup>
-                </template>
-            </div>
-            <div class="a-form-section-full">
-                <IFieldValidation
-                    v-if="isSecretAuthentication && isSecretEditable"
-                    v-slot="{ value }"
-                    :field="v.fields.secret"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translationsDefault.secret }}
-                        </template>
-                        <ASecretInput
-                            :model-value="v.fields.secret.$model.value ?? ''"
-                            @update:model-value="(next: string) => { v.fields.secret.$model.value = next; }"
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
-            </div>
-            <div class="a-form-section-full">
-                <template v-if="isSecretAuthentication && isSecretRotatable && data">
-                    <VCFormGroup>
-                        <template
-                            v-if="!isSecretEditable"
-                            #label
-                        >
-                            {{ translationsDefault.secret }}
-                        </template>
-                        <AClientSecretRotate
-                            :entity="data"
-                            @updated="handleSecretRotated"
-                        />
-                        <template
-                            v-if="!isSecretEditable && !isSecretWithheld"
-                            #hint
-                        >
-                            {{ translationsClient.secretHashedHint }}
-                        </template>
-                    </VCFormGroup>
-                </template>
-            </div>
-            <template v-if="isSecretAuthentication && !isEditing">
-                <AFormSwitchRow
-                    v-model="v.fields.secretHashed.$model.value"
-                    :label="translationsClient.hashSecret"
-                    :hint="translationsHint.clientHashSecretHint"
+            <div v-if="key === 'submit'">
+                <AFormSubmit
+                    data-section="submit"
+                    :is-busy="isBusy"
+                    :is-editing="isEditing"
+                    :is-invalid="v.$invalid.value"
+                    @submit="submit"
                 />
-            </template>
-            <div class="a-form-section-full">
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.grantTypes"
+            </div>
+            <AFormSection
+                v-else-if="key === 'general'"
+                data-section="general"
+                :title="translationsApp.formSectionGeneral"
+                :description="translationsApp.formSectionGeneralHint"
+            >
+                <slot
+                    name="section-general"
+                    :fields="v.fields"
+                    :busy="isBusy"
                 >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translationsDefault.grantTypes }}
+                    <div class="a-form-section-full">
+                        <template v-if="data">
+                            <VCFormGroup>
+                                <template #label>
+                                    ID
+                                </template>
+                                <VCFormInput
+                                    :model-value="data.id"
+                                    :disabled="true"
+                                />
+                            </VCFormGroup>
                         </template>
-                        <VCFormCheckboxGroup
-                            :model-value="grantTypeSelection"
-                            @update:model-value="setGrantTypes"
+                    </div>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.name"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsDefault.name }}
+                            </template>
+                            <ANameInput
+                                v-model="v.fields.name.$model.value"
+                                :disabled="isNameFixed"
+                            />
+                            <template #hint>
+                                {{ translationsClient.nameHint }}
+                            </template>
+                        </VCFormGroup>
+                    </IFieldValidation>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.displayName"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsDefault.displayName }}
+                            </template>
+                            <VCFormInput
+                                :model-value="v.fields.displayName.$model.value ?? ''"
+                                :disabled="isNameFixed"
+                                @update:model-value="(next: string) => { v.fields.displayName.$model.value = next; }"
+                            />
+                        </VCFormGroup>
+                    </IFieldValidation>
+                    <div class="a-form-section-full">
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.description"
                         >
-                            <VCFormCheckbox
-                                v-for="grantType in grantTypeOptions"
-                                :key="grantType"
-                                :value="grantType"
-                                :label="true"
-                                :label-content="grantTypeLabels[grantType] ?? grantType"
-                            />
-                        </VCFormCheckboxGroup>
-                        <template #hint>
-                            {{ translationsClient.grantTypesHint }}
-                        </template>
-                    </VCFormGroup>
-                </IFieldValidation>
-            </div>
-        </AFormSection>
-        <AFormSection
-            :title="translationsApp.formSectionUrls"
-            :description="translationsApp.formSectionUrlsHint"
-        >
-            <AFormInputList
-                class="mb-3"
-                :names="redirectUris"
-                @changed="(value) => {
-                    if (value.length === 0) {
-                        v.fields.redirectUri.$model.value = '';
-                        return;
-                    }
-                    v.fields.redirectUri.$model.value = value.join(',');
-                }"
-            >
-                <template #label>
-                    {{ translationsDefault.redirectUris }}
-                </template>
-                <template #hint>
-                    {{ translationsClient.redirectURIHint }}
-                </template>
-            </AFormInputList>
-            <AFormInputList
-                class="mb-3"
-                :names="postLogoutRedirectUris"
-                @changed="(value) => {
-                    if (value.length === 0) {
-                        v.fields.postLogoutRedirectUri.$model.value = null;
-                        return;
-                    }
-                    v.fields.postLogoutRedirectUri.$model.value = value.join(',');
-                }"
-            >
-                <template #label>
-                    {{ translationsDefault.postLogoutRedirectUris }}
-                </template>
-                <template #hint>
-                    {{ translationsClient.postLogoutRedirectURIHint }}
-                </template>
-            </AFormInputList>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.baseUrl"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.baseUrl }}
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translationsDefault.description }}
+                                </template>
+                                <VCFormTextarea
+                                    :model-value="v.fields.description.$model.value ?? ''"
+                                    rows="7"
+                                    @update:model-value="(next: string) => { v.fields.description.$model.value = next; }"
+                                />
+                                <template #hint>
+                                    {{ translationsClient.descriptionHint }}
+                                </template>
+                            </VCFormGroup>
+                        </IFieldValidation>
+                    </div>
+                    <template v-if="!realmId && !isEditing">
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.realmId"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translationsDefault.realm }}
+                                </template>
+                                <template #default>
+                                    <AFormRealmPicker
+                                        :value="v.fields.realmId.$model.value"
+                                        @change="(input: string[]) => {
+                                            v.fields.realmId.$model.value = input.length > 0 ? input[0] ?? '' : '';
+                                        }"
+                                    />
+                                </template>
+                            </VCFormGroup>
+                        </IFieldValidation>
                     </template>
-                    <VCFormInput
-                        :model-value="v.fields.baseUrl.$model.value ?? ''"
-                        @update:model-value="(next: string) => { v.fields.baseUrl.$model.value = next; }"
+                    <!-- folders are realm bound, so the picker waits for a realm -->
+                    <IFieldValidation
+                        v-if="resolvedRealmId"
+                        v-slot="{ value }"
+                        :field="v.fields.pathId"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsDefault.path }}
+                            </template>
+                            <template #default>
+                                <AFormPathPicker
+                                    :value="v.fields.pathId.$model.value ?? ''"
+                                    :query="pathQuery"
+                                    @change="(input: string[]) => {
+                                        v.fields.pathId.$model.value = input.length > 0 ? input[0] ?? null : null;
+                                    }"
+                                />
+                            </template>
+                            <template #hint>
+                                {{ translationsApp.pathHint }}
+                            </template>
+                        </VCFormGroup>
+                    </IFieldValidation>
+                    <AFormSwitchRow
+                        v-model="v.fields.active.$model.value"
+                        :label="translationsClient.isActive"
+                        :hint="translationsHint.clientActiveHint"
                     />
-                    <template #hint>
-                        {{ translationsClient.baseUrlHint }}
-                    </template>
-                </VCFormGroup>
-            </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.backchannelLogoutUri"
+                </slot>
+            </AFormSection>
+            <AFormSection
+                v-else-if="key === 'authentication'"
+                data-section="authentication"
+                :title="translationsApp.formSectionAuthentication"
+                :description="translationsApp.formSectionAuthenticationHint"
             >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translationsDefault.backchannelLogoutUri }}
-                    </template>
-                    <VCFormInput
-                        :model-value="v.fields.backchannelLogoutUri.$model.value ?? ''"
-                        @update:model-value="(next: string) => { v.fields.backchannelLogoutUri.$model.value = next; }"
-                    />
-                    <template #hint>
-                        {{ translationsClient.backchannelLogoutURIHint }}
-                    </template>
-                </VCFormGroup>
-            </IFieldValidation>
-        </AFormSection>
-        <AFormSection
-            :title="translationsApp.formSectionAccess"
-            :description="translationsApp.formSectionAccessHint"
-        >
-            <div class="a-form-section-full">
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.accessPolicyId"
+                <slot
+                    name="section-authentication"
+                    :fields="v.fields"
+                    :busy="isBusy"
                 >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translationsDefault.accessPolicy }}
-                        </template>
-                        <template #default>
-                            <AFormPolicyPicker
-                                :value="v.fields.accessPolicyId.$model.value"
-                                :query="policyQuery"
-                                @change="(input: string[]) => {
-                                    v.fields.accessPolicyId.$model.value = input.length > 0 ? input[0] ?? null : null;
-                                }"
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.authMethod"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsClient.authMethod }}
+                            </template>
+                            <VCFormSelect
+                                v-model="v.fields.authMethod.$model.value"
+                                :disabled="isBusy"
+                                :options="authMethodOptions"
                             />
+                        </VCFormGroup>
+                    </IFieldValidation>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.tokenBindingMethod"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsClient.tokenBindingMethod }}
+                            </template>
+                            <VCFormSelect
+                                v-model="v.fields.tokenBindingMethod.$model.value"
+                                :disabled="isBusy"
+                                :options="tokenBindingMethodOptions"
+                            />
+                        </VCFormGroup>
+                    </IFieldValidation>
+                    <div class="a-form-section-full">
+                        <template v-if="isTLSAuthentication && clientCertificateURI">
+                            <VCFormGroup>
+                                <template #label>
+                                    {{ translationsClient.clientCertificateUri }}
+                                </template>
+                                <VCFormInput
+                                    :model-value="clientCertificateURI"
+                                    :disabled="true"
+                                />
+                                <template #hint>
+                                    {{ translationsClient.clientCertificateUriHint }}
+                                </template>
+                            </VCFormGroup>
+                        </template>
+                    </div>
+                    <div class="a-form-section-full">
+                        <IFieldValidation
+                            v-if="isSecretAuthentication && isSecretEditable"
+                            v-slot="{ value }"
+                            :field="v.fields.secret"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translationsDefault.secret }}
+                                </template>
+                                <ASecretInput
+                                    :model-value="v.fields.secret.$model.value ?? ''"
+                                    @update:model-value="(next: string) => { v.fields.secret.$model.value = next; }"
+                                />
+                            </VCFormGroup>
+                        </IFieldValidation>
+                    </div>
+                    <div class="a-form-section-full">
+                        <template v-if="isSecretAuthentication && isSecretRotatable && data">
+                            <VCFormGroup>
+                                <template
+                                    v-if="!isSecretEditable"
+                                    #label
+                                >
+                                    {{ translationsDefault.secret }}
+                                </template>
+                                <AClientSecretRotate
+                                    :entity="data"
+                                    @updated="handleSecretRotated"
+                                />
+                                <template
+                                    v-if="!isSecretEditable && !isSecretWithheld"
+                                    #hint
+                                >
+                                    {{ translationsClient.secretHashedHint }}
+                                </template>
+                            </VCFormGroup>
+                        </template>
+                    </div>
+                    <template v-if="isSecretAuthentication && !isEditing">
+                        <AFormSwitchRow
+                            v-model="v.fields.secretHashed.$model.value"
+                            :label="translationsClient.hashSecret"
+                            :hint="translationsHint.clientHashSecretHint"
+                        />
+                    </template>
+                    <div class="a-form-section-full">
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.grantTypes"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translationsDefault.grantTypes }}
+                                </template>
+                                <VCFormCheckboxGroup
+                                    :model-value="grantTypeSelection"
+                                    @update:model-value="setGrantTypes"
+                                >
+                                    <VCFormCheckbox
+                                        v-for="grantType in grantTypeOptions"
+                                        :key="grantType"
+                                        :value="grantType"
+                                        :label="true"
+                                        :label-content="grantTypeLabels[grantType] ?? grantType"
+                                    />
+                                </VCFormCheckboxGroup>
+                                <template #hint>
+                                    {{ translationsClient.grantTypesHint }}
+                                </template>
+                            </VCFormGroup>
+                        </IFieldValidation>
+                    </div>
+                </slot>
+            </AFormSection>
+            <AFormSection
+                v-else-if="key === 'urls'"
+                data-section="urls"
+                :title="translationsApp.formSectionUrls"
+                :description="translationsApp.formSectionUrlsHint"
+            >
+                <slot
+                    name="section-urls"
+                    :fields="v.fields"
+                    :busy="isBusy"
+                >
+                    <AFormInputList
+                        class="mb-3"
+                        :names="redirectUris"
+                        @changed="(value) => {
+                            if (value.length === 0) {
+                                v.fields.redirectUri.$model.value = '';
+                                return;
+                            }
+                            v.fields.redirectUri.$model.value = value.join(',');
+                        }"
+                    >
+                        <template #label>
+                            {{ translationsDefault.redirectUris }}
                         </template>
                         <template #hint>
-                            {{ translationsClient.clientAccessPolicyHint }}
+                            {{ translationsClient.redirectURIHint }}
                         </template>
-                    </VCFormGroup>
-                </IFieldValidation>
-            </div>
-        </AFormSection>
-        <div>
-            <AFormSubmit
-                :is-busy="isBusy"
-                :is-editing="isEditing"
-                :is-invalid="v.$invalid.value"
-                @submit="submit"
+                    </AFormInputList>
+                    <AFormInputList
+                        class="mb-3"
+                        :names="postLogoutRedirectUris"
+                        @changed="(value) => {
+                            if (value.length === 0) {
+                                v.fields.postLogoutRedirectUri.$model.value = null;
+                                return;
+                            }
+                            v.fields.postLogoutRedirectUri.$model.value = value.join(',');
+                        }"
+                    >
+                        <template #label>
+                            {{ translationsDefault.postLogoutRedirectUris }}
+                        </template>
+                        <template #hint>
+                            {{ translationsClient.postLogoutRedirectURIHint }}
+                        </template>
+                    </AFormInputList>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.baseUrl"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsDefault.baseUrl }}
+                            </template>
+                            <VCFormInput
+                                :model-value="v.fields.baseUrl.$model.value ?? ''"
+                                @update:model-value="(next: string) => { v.fields.baseUrl.$model.value = next; }"
+                            />
+                            <template #hint>
+                                {{ translationsClient.baseUrlHint }}
+                            </template>
+                        </VCFormGroup>
+                    </IFieldValidation>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.backchannelLogoutUri"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translationsDefault.backchannelLogoutUri }}
+                            </template>
+                            <VCFormInput
+                                :model-value="v.fields.backchannelLogoutUri.$model.value ?? ''"
+                                @update:model-value="(next: string) => { v.fields.backchannelLogoutUri.$model.value = next; }"
+                            />
+                            <template #hint>
+                                {{ translationsClient.backchannelLogoutURIHint }}
+                            </template>
+                        </VCFormGroup>
+                    </IFieldValidation>
+                </slot>
+            </AFormSection>
+            <AFormSection
+                v-else-if="key === 'access'"
+                data-section="access"
+                :title="translationsApp.formSectionAccess"
+                :description="translationsApp.formSectionAccessHint"
+            >
+                <slot
+                    name="section-access"
+                    :fields="v.fields"
+                    :busy="isBusy"
+                >
+                    <div class="a-form-section-full">
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.accessPolicyId"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translationsDefault.accessPolicy }}
+                                </template>
+                                <template #default>
+                                    <AFormPolicyPicker
+                                        :value="v.fields.accessPolicyId.$model.value"
+                                        :query="policyQuery"
+                                        @change="(input: string[]) => {
+                                            v.fields.accessPolicyId.$model.value = input.length > 0 ? input[0] ?? null : null;
+                                        }"
+                                    />
+                                </template>
+                                <template #hint>
+                                    {{ translationsClient.clientAccessPolicyHint }}
+                                </template>
+                            </VCFormGroup>
+                        </IFieldValidation>
+                    </div>
+                </slot>
+            </AFormSection>
+            <slot
+                v-else-if="isCustom(key)"
+                :name="`section-${key}`"
+                :fields="v.fields"
+                :busy="isBusy"
             />
-        </div>
+        </template>
     </fieldset>
 </template>
