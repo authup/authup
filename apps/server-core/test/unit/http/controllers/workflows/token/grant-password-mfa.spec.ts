@@ -122,14 +122,15 @@ describe('src/http/controllers/token (password grant + authorize MFA)', () => {
         // a password alone cannot stand in for the second factor.
         await expectClientError(() => basic.user.getOne('@me'), { status: 401 });
 
-        // 4) ... and accepts password + otp. Use the PREVIOUS step's code (valid
-        // via the ±1 window) so the consumed step stays behind the challenge
-        // code in step 6 — each successful TOTP use must advance the step
-        // (anti-replay, #3237).
+        // 4) ... and accepts password + otp. Each successful TOTP use must
+        // advance the step (anti-replay, #3237), so this consumes the current
+        // step and the challenge in step 6 answers with the next one. Both
+        // stay inside the ±1 window when a period boundary passes before the
+        // server validates.
         const withOtp = await passwordGrant({
             username: user.name,
             password,
-            otp: totp.generate({ timestamp: Date.now() - 30_000 }),
+            otp: totp.generate(),
         });
 
         expect(withOtp.status).toEqual(200);
@@ -176,7 +177,7 @@ describe('src/http/controllers/token (password grant + authorize MFA)', () => {
         // after which the same bearer authorizes
         const verified = await bearer.userAuthenticator.verifyChallenge({
             kind: UserAuthenticatorKind.TOTP,
-            response: totp.generate(),
+            response: totp.generate({ timestamp: Date.now() + 30_000 }),
         });
 
         expect(verified.verified).toBeTruthy();

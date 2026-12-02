@@ -17,7 +17,7 @@ function atLeast(value: string, min = 3): string {
 
 export function createFakeUser(data: Partial<User> = {}) {
     return {
-        name: atLeast(faker.internet.username().toLowerCase()),
+        name: `${faker.internet.username().toLowerCase()}-${faker.string.alphanumeric({ length: 8, casing: 'lower' })}`,
         displayName: faker.internet.displayName(),
         email: faker.internet.email().toLowerCase(),
         nameLocked: false,

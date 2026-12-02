@@ -117,6 +117,8 @@ export class OAuth2TokenExchangeGrant {
             subject,
         } = decision;
 
+        const iat = Math.floor(Date.now() / 1000);
+
         const [token, payload] = await this.capabilityTokenIssuer.issue({
             sub: subject.sub,
             sub_kind: subject.sub_kind,
@@ -126,7 +128,8 @@ export class OAuth2TokenExchangeGrant {
             cap: capabilities,
             act: { sub: client.id, sub_kind: OAuth2SubKind.CLIENT },
             client_id: client.id,
-            exp: Math.floor(Date.now() / 1000) + lifetime,
+            iat,
+            exp: iat + lifetime,
         });
 
         await this.eventService?.record({
