@@ -18,7 +18,7 @@ import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
-import { buildRecordHeading } from '../../composables/record.ts';
+import { buildRecordHeading, replaceRecordKeyWithId } from '../../composables/record.ts';
 import { LayoutSection } from '../../config/layout/index.ts';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
@@ -68,6 +68,8 @@ export default defineComponent({
         } catch {
             await router.replace({ path: '/policies' });
         }
+
+        await replaceRecordKeyWithId(router, route, entity.value?.id);
 
         const items = computed(() => (entity.value ? [
             {

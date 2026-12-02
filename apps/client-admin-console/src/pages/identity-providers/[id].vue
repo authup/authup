@@ -13,7 +13,7 @@ import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRecordTabs, useRecordViewCrumb } from '../../composables/record-views.ts';
-import { buildRecordHeading } from '../../composables/record.ts';
+import { buildRecordHeading, replaceRecordKeyWithId } from '../../composables/record.ts';
 import { LayoutSection } from '../../config/layout/index.ts';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
@@ -61,6 +61,8 @@ export default defineComponent({
         } catch {
             await router.replace({ path: '/identity-providers' });
         }
+
+        await replaceRecordKeyWithId(router, route, entity.value?.id);
 
         entityId.value = entity.value?.id;
 
