@@ -7,16 +7,19 @@
 
 import { stripClientError } from 'hapic';
 import { Client, ClientAuthenticationHook } from '@authup/core-http-kit';
+import { getOAuth2TokenGrantExpiresIn } from '@authup/specs';
 import type { OAuth2TokenGrantResponse } from '@authup/specs';
 import { withHostLock } from './lock.ts';
 import type { HostTokens } from './store/index.ts';
 import type { HostClientContext } from './types.ts';
 
 export function tokensFromGrant(grant: OAuth2TokenGrantResponse, now = Date.now()) : HostTokens {
+    const expiresIn = getOAuth2TokenGrantExpiresIn(grant, now);
+
     return {
         accessToken: grant.access_token,
         refreshToken: grant.refresh_token,
-        expiresAt: now + grant.expires_in * 1000,
+        ...(typeof expiresIn === 'number' ? { expiresAt: now + expiresIn * 1000 } : {}),
     };
 }
 
@@ -24,7 +27,7 @@ function grantFromTokens(tokens: HostTokens, now = Date.now()) : OAuth2TokenGran
     return {
         access_token: tokens.accessToken,
         refresh_token: tokens.refreshToken,
-        expires_in: Math.max(0, Math.floor((tokens.expiresAt - now) / 1000)),
+        ...(typeof tokens.expiresAt === 'number' ? { expires_in: Math.max(0, Math.floor((tokens.expiresAt - now) / 1000)) } : {}),
         token_type: 'Bearer',
     };
 }

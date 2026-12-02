@@ -8,5 +8,6 @@
 export * from './check.ts';
 export * from './constants.ts';
 export * from './error/index.ts';
+export * from './grant.ts';
 export * from './scope/index.ts';
 export * from './types.ts';

@@ -6,7 +6,12 @@
  */
 
 import { isObject } from '@authup/kit';
-import { isJWKErrorCode, isJWTErrorCode, isOAuth2TokenErrorCode } from '@authup/specs';
+import {
+    getOAuth2TokenGrantExpiresIn,
+    isJWKErrorCode,
+    isJWTErrorCode,
+    isOAuth2TokenErrorCode,
+} from '@authup/specs';
 import type { OAuth2TokenGrantResponse } from '@authup/specs';
 import { EventEmitter } from '@posva/event-emitter';
 import type { AuthorizationHeader, IClient as IBaseClient } from 'hapic';
@@ -264,7 +269,15 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
         return this.refreshPromise
             .then((response) => {
-                this.setTimer(response.expires_in);
+                // An unknown expiry arms no timer: the 401 renewal path
+                // refreshes once the token is refused.
+                const expiresIn = getOAuth2TokenGrantExpiresIn(response);
+
+                if (typeof expiresIn === 'number') {
+                    this.setTimer(expiresIn);
+                } else {
+                    this.clearTimer();
+                }
 
                 this.refreshPromise = undefined;
 

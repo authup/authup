@@ -13,7 +13,7 @@ import type { HostsDocument } from './types.ts';
 export const hostTokensSchema = z.strictObject({
     accessToken: z.string().min(1),
     refreshToken: z.string().min(1).optional(),
-    expiresAt: z.number().int().nonnegative(),
+    expiresAt: z.number().int().nonnegative().optional(),
 });
 
 const hostEntrySchema = z.strictObject({

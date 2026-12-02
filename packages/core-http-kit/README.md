@@ -155,7 +155,7 @@ hook.attach(client);
 
 - The hook does not fetch a token up front. The first request goes out without one; a `401` (or a token error code in the body) calls `tokenCreator`, sets `Authorization: Bearer` on every attached client and replays the request once.
 - Concurrent failures share one `tokenCreator` call.
-- With `timer` (on by default) it renews again 60 seconds before `expires_in` runs out.
+- With `timer` (on by default) it renews again 60 seconds before the access token expires: `expires_in`, else the token's JWT `exp` claim. With neither it arms no timer and renews on the next `401`.
 - A key error (`JWK_*` code) unsets the header and rejects without renewing; a failed renewal unsets it as well.
 - `createUserTokenCreator({ name, password, realmId?, realmName? }, { client })` is the password-grant counterpart. You can pass any `() => Promise<OAuth2TokenGrantResponse>` instead.
 - The hook emits `refreshFinished`, `refreshFailed`, `headerSet` and `headerRemoved` (`ClientAuthenticationHookEventName`).
