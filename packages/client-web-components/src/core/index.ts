@@ -7,5 +7,7 @@
 
 export * from './constants.ts';
 export * from './form/index.ts';
+export * from './record-summary/index.ts';
 export * from './slot.ts';
+export * from './user-agent.ts';
 export * from './vuecs/index.ts';

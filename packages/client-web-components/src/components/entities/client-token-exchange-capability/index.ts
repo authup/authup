@@ -7,3 +7,5 @@
 
 export { AClientTokenExchangeCapabilities } from './AClientTokenExchangeCapabilities.ts';
 export { default as AClientTokenExchangeCapabilityForm } from './AClientTokenExchangeCapabilityForm.vue';
+export { default as AClientTokenExchangeCapabilitiesView } from './AClientTokenExchangeCapabilitiesView.vue';
+export * from './constants.ts';

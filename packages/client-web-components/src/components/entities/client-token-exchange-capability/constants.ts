@@ -11,7 +11,7 @@ import { PermissionName } from '@authup/core-kit';
  * One of these lets a visitor read the token exchange capabilities, the same set
  * the server's read gate accepts.
  */
-export const TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS : `${PermissionName}`[] = [
+export const TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS : PermissionName[] = [
     PermissionName.CLIENT_TOKEN_EXCHANGE_CAPABILITY_READ,
     PermissionName.CLIENT_TOKEN_EXCHANGE_CAPABILITY_UPDATE,
     PermissionName.CLIENT_TOKEN_EXCHANGE_CAPABILITY_DELETE,

@@ -7,7 +7,7 @@ import type { PropType } from 'vue';
 import { defineComponent, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import ClientSignInTest from './ClientSignInTest.vue';
-import ClientUrlGenerator from './ClientUrlGenerator.vue';
+import { AClientUrlGenerator as ClientUrlGenerator } from '@authup/client-web-components';
 
 type ClientAuthorizationMode = 'url' | 'test';
 

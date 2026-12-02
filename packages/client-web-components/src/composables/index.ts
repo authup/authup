@@ -11,3 +11,4 @@ export * from './filter-defaults/index.ts';
 export * from './filter-options/index.ts';
 export * from './path-delete/index.ts';
 export * from './path-scope/index.ts';
+export * from './record-link/index.ts';

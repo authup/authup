@@ -4,6 +4,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { RecordSummaryContext, RecordViewSummary } from '@authup/client-web-components';
 import type { IClient } from '@authup/core-http-kit';
 import type { Component } from 'vue';
 import type { LayoutKey } from './contants.ts';
@@ -38,22 +39,6 @@ export type RecordTab = 'overview' | 'access' | 'security' | 'activity';
 
 /** The tabs that hold record views (everything but Overview). */
 export type RecordViewTab = Exclude<RecordTab, 'overview'>;
-
-/** What an Overview panel shows of a view: the total and its first rows. */
-export type RecordViewSummary = {
-    total: number,
-    items: { id: string, label: string }[],
-    /**
-     * The newest row and when it happened, for a summary whose rows repeat
-     * (events): the card shows it instead of the item list.
-     */
-    latest?: { label: string, at: string },
-};
-
-/** What a summary loader may use beyond the client: the display name of an entity row. */
-export type RecordSummaryContext = {
-    translateEntityName: (type: string, entity: { name?: string, displayName?: string }) => string,
-};
 
 export type RecordView = {
     /** The path segment of the view's route under its tab. */

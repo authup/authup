@@ -7,3 +7,4 @@
 
 export { default as AIdentityProviderRoleAssignments } from './AIdentityProviderRoleAssignments.vue';
 export { default as AIdentityProviderRoleAssignment } from './AIdentityProviderRoleAssignment.vue';
+export { default as AIdentityProviderRolesView } from './AIdentityProviderRolesView.vue';

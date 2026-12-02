@@ -28,7 +28,11 @@ export function mountKitComponent<C extends Component>(
     props?: KitMountProps<C>,
     handlers: FakeHandlerMap = {},
     overrides: Partial<Options> = {},
-    mountOptions: { slots?: Record<string, string>, stubs?: Record<string, boolean> } = {},
+    mountOptions: {
+        slots?: Record<string, string>,
+        stubs?: Record<string, boolean>,
+        components?: Record<string, Component>
+    } = {},
 ) {
     const pinia = createPinia();
     const httpClient = createFakeClient({
@@ -69,7 +73,7 @@ export function mountKitComponent<C extends Component>(
         props,
         slots: mountOptions.slots,
         global: {
-            components: { VCIcon: { render: () => null } },
+            components: { VCIcon: { render: () => null }, ...mountOptions.components },
             stubs: mountOptions.stubs,
             plugins: [
                 pinia,

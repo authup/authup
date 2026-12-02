@@ -16,3 +16,19 @@ export type EventSubject = {
     type: string,
     id: string,
 };
+
+/** The names an event's references resolved to, keyed `<type>:<id>`, and the ones the viewer may not read. */
+export type EventReferenceNames = {
+    names: Record<string, string>,
+    unreadable: Record<string, true>,
+};
+
+/** A record an event references, named and linked where the viewer may read it. */
+export type EventReference = {
+    type: string,
+    id: string,
+    /** The entity noun of the type, or the type itself when it has none. */
+    label: string,
+    name?: string,
+    to?: string,
+};

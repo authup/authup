@@ -5,6 +5,7 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
+// Upstream: tada5hi/vuecs#1824 (local card until @vuecs/elements ships VCStatCard)
 import { VCLink } from '@vuecs/link';
 import { VCTimeago } from '@vuecs/timeago';
 import { defineComponent } from 'vue';

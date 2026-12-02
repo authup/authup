@@ -3,8 +3,8 @@ import type { User } from '@authup/core-kit';
 import { AUserAuthenticators } from '@authup/client-web-components';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
-import { useErrorToast } from '../../../composables/error.ts';
 
+/** Binds the record view registry's `entity` to the package component's `userId`. */
 export default defineComponent({
     components: { AUserAuthenticators },
     props: {
@@ -13,13 +13,11 @@ export default defineComponent({
             required: true,
         },
     },
-    setup(props) {
-        const errorToast = useErrorToast();
-        const handleFailed = (e: Error) => errorToast.show(e);
-
+    emits: ['failed'],
+    setup(props, { emit }) {
         return {
             userId: props.entity.id,
-            handleFailed,
+            handleFailed: (e: Error) => emit('failed', e),
         };
     },
 });

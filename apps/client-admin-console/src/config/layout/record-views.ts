@@ -11,9 +11,12 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { EntityType, PermissionName } from '@authup/core-kit';
-import { TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS } from '../permissions.ts';
 import {
+    AClientTokenExchangeCapabilitiesView,
+    AIdentityProviderAccountsView,
+    AIdentityProviderRolesView,
     AJunctionAssignments,
+    ASessionTokensView,
     CLIENT_PERMISSION_JUNCTION,
     CLIENT_ROLE_JUNCTION,
     CLIENT_SCOPE_JUNCTION,
@@ -26,19 +29,18 @@ import {
     ROLE_PERMISSION_JUNCTION,
     ROLE_USER_JUNCTION,
     SCOPE_CLIENT_JUNCTION,
+    TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS,
     USER_PERMISSION_JUNCTION,
     USER_ROLE_JUNCTION,
-} from '@authup/client-web-components';
-import type { JunctionDefinition } from '@authup/client-web-components';
-import { LayoutSection } from './sections.ts';
-import {
     buildActivitySummary,
     buildJunctionSummary,
     summarizeSessionTokens,
     summarizeUserAuthenticators,
     summarizeUserIdentityProviderAccounts,
     summarizeUserSessions,
-} from './summaries.ts';
+} from '@authup/client-web-components';
+import type { JunctionDefinition } from '@authup/client-web-components';
+import { LayoutSection } from './sections.ts';
 import type { RecordView, RecordViewTab } from './types.ts';
 
 /** The tabs holding views, in render order after Overview. */
@@ -163,7 +165,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             tab: 'security',
             label: entityLabel('IDENTITY_PROVIDER_ACCOUNT'),
             permissions: [PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ],
-            component: () => import('../../components/record/views/UserIdentityProviderAccountsView.vue').then((m) => m.default),
+            component: async () => AIdentityProviderAccountsView,
             summary: summarizeUserIdentityProviderAccounts,
         },
         activityView(EntityType.USER),
@@ -176,8 +178,8 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             key: 'token-exchange-capabilities',
             tab: 'security',
             label: entityLabel('CLIENT_TOKEN_EXCHANGE_CAPABILITY'),
-            permissions: TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS as PermissionName[],
-            component: () => import('../../components/record/views/ClientTokenExchangeCapabilitiesView.vue').then((m) => m.default),
+            permissions: TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS,
+            component: async () => AClientTokenExchangeCapabilitiesView,
         },
         {
             key: 'sessions',
@@ -224,7 +226,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             tab: 'access',
             label: entityLabel('ROLE'),
             permissions: IDENTITY_PROVIDER_ROLE_PERMISSIONS,
-            component: () => import('../../components/record/views/IdentityProviderRolesView.vue').then((m) => m.default),
+            component: async () => AIdentityProviderRolesView,
             summary: buildJunctionSummary(IDENTITY_PROVIDER_ROLE_MAPPING_JUNCTION),
         },
         activityView(EntityType.IDENTITY_PROVIDER),
@@ -235,7 +237,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             tab: 'security',
             label: entityLabel('SESSION_TOKEN'),
             permissions: [PermissionName.SESSION_READ],
-            component: () => import('../../components/record/views/SessionTokensView.vue').then((m) => m.default),
+            component: async () => ASessionTokensView,
             summary: summarizeSessionTokens,
         },
         activityView(EntityType.SESSION),

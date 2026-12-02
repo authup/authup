@@ -1,5 +1,12 @@
+<!--
+  - Copyright (c) 2026.
+  - Author Peter Placzek (tada5hi)
+  - For the full copyright and license information,
+  - view the LICENSE file that was distributed with this source code.
+  -->
 <script lang="ts">
 import type { SessionToken } from '@authup/core-kit';
+import { EntityType } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationCommonKey,
@@ -7,14 +14,16 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { useNow, useTranslations } from '@authup/client-web-kit';
-import { APagination, ASessionTokens } from '@authup/client-web-components';
 import { defineQuery } from '@rapiq/core';
+import { VCLink } from '@vuecs/link';
 import type { TableColumn } from '@vuecs/table';
+import { VCTimeago } from '@vuecs/timeago';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
-import { useRecordLink } from '../../../composables/record-link.ts';
-import { describeUserAgent } from '../../../composables/user-agent.ts';
-import { LayoutSection } from '../../../config/layout/index.ts';
+import { injectRecordLinkResolver } from '../../../composables/record-link/index.ts';
+import { describeUserAgent } from '../../../core/user-agent.ts';
+import { APagination } from '../../utility/pagination/index.ts';
+import { ASessionTokens } from './ASessionTokens.ts';
 
 type TokenStatus = 'active' | 'consumed' | 'revoked' | 'expired';
 
@@ -27,7 +36,12 @@ const STATUS_CLASS : Record<TokenStatus, string> = {
 
 /** The tokens issued within one session, newest first. */
 export default defineComponent({
-    components: { APagination, ASessionTokens },
+    components: {
+        APagination,
+        ASessionTokens,
+        VCLink,
+        VCTimeago,
+    },
     props: {
         entity: {
             type: Object as PropType<{ id: string }>,
@@ -55,7 +69,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.SESSION_TOKEN_STATUS_EXPIRED },
         ]);
 
-        const recordLink = useRecordLink([LayoutSection.CLIENTS]);
+        const recordLink = injectRecordLinkResolver();
         const now = useNow();
 
         const statusOf = (row: SessionToken) : TokenStatus => {
@@ -127,7 +141,7 @@ export default defineComponent({
         ]);
 
         return {
-            clientTo: (row: SessionToken) => recordLink(LayoutSection.CLIENTS, row.clientId),
+            clientTo: (row: SessionToken) => recordLink(EntityType.CLIENT, row.clientId),
             columns,
             describeUserAgent,
             handleFailed: (e: Error) => emit('failed', e),
@@ -162,12 +176,12 @@ export default defineComponent({
                     <span class="font-mono">{{ row.kind }}</span>
                 </template>
                 <template #cell-client="{ row }">
-                    <RouterLink
+                    <VCLink
                         v-if="clientTo(row)"
                         :to="clientTo(row)!"
                     >
                         {{ row.client?.name ?? row.clientId }}
-                    </RouterLink>
+                    </VCLink>
                     <span v-else>{{ row.client?.name ?? row.clientId ?? '–' }}</span>
                 </template>
                 <template #cell-ipAddress="{ row }">

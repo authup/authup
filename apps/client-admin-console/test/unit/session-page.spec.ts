@@ -17,7 +17,6 @@ import {
     it,
     vi,
 } from 'vitest';
-import { describeUserAgent } from '../../src/composables/user-agent.ts';
 import { mountPage, warmRecordViews } from '../utils/index.ts';
 
 vi.mock('../../src/composables/toast.ts', () => ({ useToast: () => ({ show: vi.fn() }) }));
@@ -246,18 +245,5 @@ describe('session page', () => {
         expect(wrapper.find('[data-token-status]').text()).toEqual('Expired');
 
         wrapper.unmount();
-    });
-});
-
-describe('describeUserAgent', () => {
-    it.each([
-        [FIREFOX, 'Firefox 147 · macOS'],
-        ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0', 'Edge 131 · Windows'],
-        ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', 'Chrome 130 · Linux'],
-        ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', 'Safari 18 · iOS'],
-        ['curl/8.7.1', undefined],
-        ['', undefined],
-    ])('should describe %s', (input, expected) => {
-        expect(describeUserAgent(input)).toEqual(expected);
     });
 });

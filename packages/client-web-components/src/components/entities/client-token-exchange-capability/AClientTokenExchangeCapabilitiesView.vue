@@ -1,11 +1,11 @@
+<!--
+  - Copyright (c) 2026.
+  - Author Peter Placzek (tada5hi)
+  - For the full copyright and license information,
+  - view the LICENSE file that was distributed with this source code.
+  -->
 <script lang="ts">
 import { usePermissionCheck, useTranslations } from '@authup/client-web-kit';
-import {
-    AClientTokenExchangeCapabilities,
-    AClientTokenExchangeCapabilityForm,
-    AEntityDelete,
-    APagination,
-} from '@authup/client-web-components';
 import { ClientTokenExchangeRealmScope, PermissionName } from '@authup/core-kit';
 import type { Client, ClientTokenExchangeCapability } from '@authup/core-kit';
 import {
@@ -27,7 +27,11 @@ import {
 import type { TableColumn } from '@vuecs/table';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
-import { TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS } from '../../../config/permissions.ts';
+import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
+import { APagination } from '../../utility/pagination/index.ts';
+import { AClientTokenExchangeCapabilities } from './AClientTokenExchangeCapabilities.ts';
+import AClientTokenExchangeCapabilityForm from './AClientTokenExchangeCapabilityForm.vue';
+import { TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS } from './constants.ts';
 
 export default defineComponent({
     components: {

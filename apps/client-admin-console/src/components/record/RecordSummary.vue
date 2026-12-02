@@ -7,7 +7,8 @@ import {
     onMounted,
     ref,
 } from 'vue';
-import type { RecordView, RecordViewSummary } from '../../config/layout/types.ts';
+import type { RecordViewSummary } from '@authup/client-web-components';
+import type { RecordView } from '../../config/layout/types.ts';
 import CountCard from './CountCard.vue';
 
 export default defineComponent({
