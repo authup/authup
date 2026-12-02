@@ -35,7 +35,9 @@ const ALanguageSwitcherDropdown = defineComponent({
     // a Suspense-dependent subtree. Nuxt (the admin console) provides a root
     // Suspense, but the embedded server-core SSR app does not — there the
     // component would server-render yet never hydrate (dropdown dead).
-    setup(props) {
+    // The trigger shows the active code; a default slot (`{ code, name }`,
+    // `name` the locale's native name) replaces it, e.g. with a labelled button.
+    setup(props, { slots }) {
         // vuecs owns the locale (cookie-backed) when installed; the control
         // falls back to ilingo otherwise. Writing here persists via vuecs.
         const { code, set } = useLocaleControl();
@@ -47,10 +49,15 @@ const ALanguageSwitcherDropdown = defineComponent({
         })));
 
         const activeCode = computed(() => code.value);
+        const activeName = computed(() => LOCALES.find((descriptor) => descriptor.code === code.value)?.nativeName ?? code.value);
 
         return () => h(VCDropdownMenu, null, {
             default: () => [
-                h(VCDropdownMenuTrigger, { class: ['cursor-pointer', props.linkClassExtra] }, () => activeCode.value),
+                h(
+                    VCDropdownMenuTrigger,
+                    { class: ['cursor-pointer', props.linkClassExtra] },
+                    () => (slots.default ? slots.default({ code: activeCode.value, name: activeName.value }) : activeCode.value),
+                ),
                 h(VCDropdownMenuContent, { align: 'end' }, () => elements.value.map((element) => h(
                     VCDropdownMenuItem,
                     {
