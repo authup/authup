@@ -125,8 +125,31 @@
  */
 .sidebar-realm {
     flex: none;
-    padding: 6px 8px;
     box-shadow: var(--authup-chrome-edge-shadow-bottom);
+}
+
+/*
+ * The toggle takes the nav link's geometry (theme-tailwind's `px-3 gap-2`,
+ * a 1rem icon, the sidebar's 1rem block padding around a 1rem line), so its
+ * icon and label sit in the same columns as the nav icons and labels below,
+ * and its hover fills the row edge to edge like theirs.
+ */
+.sidebar-realm .a-realm-switcher-toggle {
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding-inline: 0.75rem;
+    border-radius: 0;
+}
+
+.sidebar-realm .a-realm-switcher-tile {
+    width: 1rem;
+    height: 1rem;
+    background-color: transparent;
+}
+
+.sidebar-realm .a-realm-switcher-tile svg {
+    width: 1rem;
+    height: 1rem;
 }
 
 .page-sidebar,
