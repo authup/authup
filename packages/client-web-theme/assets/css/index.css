@@ -127,6 +127,10 @@
         --authup-chrome-edge-shadow-bottom: 0 2px 8px 0 rgba(0, 0, 0, 0.06);
         --authup-chrome-edge-shadow-top:    0 -2px 8px 0 rgba(0, 0, 0, 0.06);
         --authup-chrome-edge-shadow-right:  2px 0 8px 0 rgba(0, 0, 0, 0.06);
+        /* Height of the band an inset edge shadow paints inside its element
+           (0 for the light-mode drop shadow): content that changes its
+           background, like a hover, keeps clear of it. */
+        --authup-chrome-edge-inset:         0px;
 
         /* Themeable surfaces — light */
         --authup-surface-app:               #d5d8da;
@@ -212,6 +216,7 @@
         --authup-chrome-edge-shadow-bottom: 0 -6px 0 0 rgba(0, 0, 0, 0.3) inset;
         --authup-chrome-edge-shadow-top:    0 6px 0 0 rgba(0, 0, 0, 0.3) inset;
         --authup-chrome-edge-shadow-right:  none;
+        --authup-chrome-edge-inset:         6px;
 
         --authup-surface-app:               #16171a;
         --authup-surface-content:           #1f2024;
