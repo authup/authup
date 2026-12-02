@@ -8,7 +8,7 @@
 import {
     VCFormCheckbox,
     VCFormGroup,
-    VCFormInput,
+    VCFormNumber,
     VCFormSection,
     VCFormSelect,
     VCFormTextarea,
@@ -63,7 +63,7 @@ export default defineComponent({
         AFormSubmit,
         VCFormCheckbox,
         VCFormGroup,
-        VCFormInput,
+        VCFormNumber,
         VCFormSelect,
         VCFormTextarea,
 
@@ -106,6 +106,8 @@ export default defineComponent({
             encryptionKey: '',
             certificate: '',
         });
+
+        const integerFormat: Intl.NumberFormatOptions = { maximumFractionDigits: 0, useGrouping: false };
 
         const translationsSection = useTranslations([
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL },
@@ -276,6 +278,11 @@ export default defineComponent({
         return {
             isCustom,
             order,
+            integerFormat,
+            // a cleared field stores 0; unparsable text keeps the previous value
+            setPriority: (value: number | null | undefined) => {
+                v.fields.priority.$model.value = value ?? 0;
+            },
             translationsSection,
             busy,
             v,
@@ -409,10 +416,13 @@ export default defineComponent({
                                     <template #label>
                                         {{ translationsDefault.priority }}
                                     </template>
-                                    <VCFormInput
-                                        type="number"
-                                        :model-value="`${v.fields.priority.$model.value ?? 0}`"
-                                        @update:model-value="(next: string) => { v.fields.priority.$model.value = Number.parseInt(next, 10) || 0; }"
+                                    <VCFormNumber
+                                        :model-value="v.fields.priority.$model.value ?? 0"
+                                        :min="0"
+                                        :step="1"
+                                        :format-options="integerFormat"
+                                        keep-value-on-unparsable-input
+                                        @update:model-value="setPriority"
                                     />
                                 </VCFormGroup>
                             </IFieldValidation>
