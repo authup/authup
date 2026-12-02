@@ -166,6 +166,7 @@ describe('client sign-in test helpers', () => {
 
     it('forgets an attempt older than ten minutes', () => {
         const now = Date.now();
+
         saveAttempt({
             clientId: 'c1',
             state: 's1',

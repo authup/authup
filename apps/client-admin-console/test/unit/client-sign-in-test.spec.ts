@@ -252,9 +252,7 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         saveAttempt(attemptFor('s1'));
         saveResult('s1', { code: 'c1' });
 
-        const { wrapper } = await mountTest(buildClient({ authMethod: 'client_secret_basic' as Client['authMethod'], redirectUri: callbackURI() }), {
-            'POST /token': () => ({ access_token: buildToken({ sub: 'c1' }), token_type: 'Bearer' }),
-        }, '/?test=s1');
+        const { wrapper } = await mountTest(buildClient({ authMethod: 'client_secret_basic' as Client['authMethod'], redirectUri: callbackURI() }), { 'POST /token': () => ({ access_token: buildToken({ sub: 'c1' }), token_type: 'Bearer' }) }, '/?test=s1');
 
         await wrapper.find('[data-client-test-secret]').setValue('secret');
         await wrapper.find('[data-client-test-client-credentials]').trigger('click');
