@@ -122,6 +122,7 @@ export const TranslatorTranslationClientFrench : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.SELECT_ACCOUNT_TITLE]: 'Choisir un compte',
     [TranslatorTranslationClientKey.CONTINUE_AS]: 'Continuer en tant que {{name}}',
     [TranslatorTranslationClientKey.USE_ANOTHER_ACCOUNT]: 'Utiliser un autre compte',
+    [TranslatorTranslationClientKey.SIGNED_IN]: 'Connecté',
     [TranslatorTranslationClientKey.SIGNED_IN_AS]: 'Connecté en tant que {{name}}',
     [TranslatorTranslationClientKey.NOT_YOU]: 'Pas vous ?',
 
