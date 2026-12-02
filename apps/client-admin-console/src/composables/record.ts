@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
+
 export type RecordNamed = {
     id?: string | null,
     name?: string | null,
@@ -75,4 +77,31 @@ export function buildRecordHeading(
     }
 
     return { label, subTitle: entity.id || '' };
+}
+
+/**
+ * Gives a record opened by its name the URL of its id. A detail page accepts
+ * either, but its tabs, breadcrumb and links are built from the id, so a URL
+ * that keeps the name matches none of them. The view and the query are kept.
+ */
+export async function replaceRecordKeyWithId(
+    router: Router,
+    route: RouteLocationNormalizedLoaded,
+    id: string | undefined,
+) : Promise<void> {
+    const key = route.params.id;
+    // `/<section>/:id/...`: the key is the second segment
+    const segments = route.path.split('/');
+
+    if (!id || typeof key !== 'string' || key === id || segments[2] !== encodeURIComponent(key)) {
+        return;
+    }
+
+    segments[2] = id;
+
+    await router.replace({
+        path: segments.join('/'),
+        query: route.query,
+        hash: route.hash,
+    });
 }

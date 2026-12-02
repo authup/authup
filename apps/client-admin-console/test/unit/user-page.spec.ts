@@ -7,7 +7,12 @@
 
 import { defineComponent, h } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import { routes } from '../../src/router.ts';
 import { mountPage } from '../utils/index.ts';
 
@@ -64,5 +69,33 @@ describe('src/pages/users/[id].vue', () => {
 
         expect(router.currentRoute.value.path).toEqual('/users');
         expect(wrapper.find('.stub').exists()).toBe(true);
+    });
+
+    it('should replace a name in the URL with the record id, keeping the view and the query', async () => {
+        const { wrapper, router } = await mountPage('/users/alice/probe?q=x', {
+            'GET /users/alice': () => ({
+                data: { id: USER_ID, name: 'alice' },
+                meta: {},
+            }),
+            [`GET /users/${USER_ID}`]: () => ({
+                data: { id: USER_ID, name: 'alice' },
+                meta: {},
+            }),
+        }, testRoutes);
+
+        await vi.waitFor(() => expect(router.currentRoute.value.path).toEqual(`/users/${USER_ID}/probe`));
+        expect(router.currentRoute.value.query).toEqual({ q: 'x' });
+        expect(wrapper.find('.probe').text()).toEqual(USER_ID);
+    });
+
+    it('should keep a URL that already names the record by its id', async () => {
+        const { router } = await mountPage(`/users/${USER_ID}/probe`, {
+            [`GET /users/${USER_ID}`]: () => ({
+                data: { id: USER_ID, name: 'alice' },
+                meta: {},
+            }),
+        }, testRoutes);
+
+        expect(router.currentRoute.value.path).toEqual(`/users/${USER_ID}/probe`);
     });
 });
