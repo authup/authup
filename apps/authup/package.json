@@ -79,12 +79,12 @@
     },
     "devDependencies": {
         "@authup/client-auth-console": "^1.0.0-beta.77",
-        "@routup/basic": "^3.1.0",
+        "@routup/basic": "^3.2.0",
         "better-sqlite3": "^13.2.0",
         "cross-env": "^10.1.0",
         "get-port-please": "^3.2.0",
         "ts-node": "^10.9.2",
-        "vite": "^8.3.8",
+        "vite": "^8.4.0",
         "vitest": "^5.1.1"
     },
     "optionalDependencies": {

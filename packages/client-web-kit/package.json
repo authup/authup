@@ -76,7 +76,7 @@
         "@ilingo/validup-vue": "^1.2.4",
         "@ilingo/vue": "^6.2.0",
         "@rapiq/adapter-memory": "^2.5.1",
-        "@types/node": "^26.6.7",
+        "@types/node": "^26.6.11",
         "@validup/vue": "^2.0.2",
         "@vitejs/plugin-vue": "^6.0.11",
         "@vue/test-utils": "^2.6.0",
@@ -100,7 +100,7 @@
         "validup": "^2.0.2",
         "vitest": "^5.1.1",
         "vue": "^3.5.46",
-        "vue-router": "^5.5.1",
+        "vue-router": "^5.5.3",
         "vue-tsc": "^3.3.14"
     },
     "peerDependencies": {
