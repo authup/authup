@@ -16,7 +16,6 @@ import {
 import { usePermissionCheck, useTranslations } from '@authup/client-web-kit';
 import type { TableColumn } from '@vuecs/table';
 import { VCTimeago } from '@vuecs/timeago';
-import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
 import { APagination } from '../../utility/pagination/index.ts';
@@ -32,15 +31,15 @@ export default defineComponent({
     },
     props: {
         /** The user whose linked accounts are listed. */
-        entity: {
-            type: Object as PropType<{ id: string }>,
+        userId: {
+            type: String,
             required: true,
         },
     },
     emits: ['failed'],
     setup(props, { emit }) {
         const query = computed(() => defineQuery<IdentityProviderAccount>({
-            filters: { userId: props.entity.id },
+            filters: { userId: props.userId },
             relations: ['provider'],
             sorts: { createdAt: 'DESC' },
         }));

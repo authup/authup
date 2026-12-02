@@ -55,7 +55,7 @@ function readsOf(requests: FakeRequest[], path: string) {
 
 describe('AIdentityProviderAccountsView', () => {
     it('should list the user\'s linked accounts with their provider', async () => {
-        const { wrapper, httpClient } = mountKitComponent(AIdentityProviderAccountsView, { entity: { id: USER_ID } }, {
+        const { wrapper, httpClient } = mountKitComponent(AIdentityProviderAccountsView, { userId: USER_ID }, {
             'GET /identity-provider-accounts': () => PAGE([{
                 id: 'a1',
                 userId: USER_ID,
@@ -83,7 +83,7 @@ describe('AIdentityProviderAccountsView', () => {
     });
 
     it('should emit failed when the accounts cannot be read', async () => {
-        const { wrapper } = mountKitComponent(AIdentityProviderAccountsView, { entity: { id: USER_ID } }, {
+        const { wrapper } = mountKitComponent(AIdentityProviderAccountsView, { userId: USER_ID }, {
             'GET /identity-provider-accounts': () => {
                 throw new Error('forbidden');
             },
@@ -98,7 +98,7 @@ describe('AIdentityProviderAccountsView', () => {
 describe('AIdentityProviderRolesView', () => {
     it('should list the roles, each with its mapping for the provider', async () => {
         // each row resolves its mapping in an async setup, so the host renders it under Suspense
-        const view = () => h(AIdentityProviderRolesView, { entity: { id: PROVIDER_ID } });
+        const view = () => h(AIdentityProviderRolesView, { providerId: PROVIDER_ID });
         const host = defineComponent({ setup: () => () => h(Suspense, null, { default: view }) });
         const { wrapper, httpClient } = mountKitComponent(host, {}, {
             'GET /roles': () => PAGE([{ id: ROLE_ID, name: 'editor' }]),
@@ -114,7 +114,7 @@ describe('AIdentityProviderRolesView', () => {
     });
 
     it('should emit failed when the roles cannot be read', async () => {
-        const { wrapper } = mountKitComponent(AIdentityProviderRolesView, { entity: { id: PROVIDER_ID } }, {
+        const { wrapper } = mountKitComponent(AIdentityProviderRolesView, { providerId: PROVIDER_ID }, {
             'GET /roles': () => {
                 throw new Error('forbidden');
             },

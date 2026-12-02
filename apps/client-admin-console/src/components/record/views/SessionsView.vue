@@ -16,13 +16,13 @@ import { useToast } from '../../../composables/toast.ts';
 export default defineComponent({
     components: { ASessionsView },
     props: {
-        entity: {
-            type: Object as PropType<{ id: string }>,
+        entityId: {
+            type: String,
             required: true,
         },
-        filterKey: {
-            type: String as PropType<'userId' | 'clientId'>,
-            default: 'userId',
+        entityType: {
+            type: String as PropType<'user' | 'client'>,
+            default: 'user',
         },
     },
     setup() {
@@ -46,8 +46,8 @@ export default defineComponent({
 </script>
 <template>
     <ASessionsView
-        :entity="entity"
-        :filter-key="filterKey"
+        :entity-id="entityId"
+        :entity-type="entityType"
         @revoked="handleRevoked"
     />
 </template>

@@ -51,8 +51,11 @@ export type RecordView = {
     permissions?: string[],
     /** Receives the record as `entity`. */
     component: () => Promise<Component>,
-    /** Extra props for the component, next to `entity`. */
-    props?: Record<string, unknown>,
+    /**
+     * Extra props for the component, next to `entity`; or, as a function of
+     * the record, all of its props, for a component that takes ids instead.
+     */
+    props?: Record<string, unknown> | ((entity: { id: string }) => Record<string, unknown>),
     /** Titles the Overview panel when it differs from the view's own label. */
     summaryLabel?: NavigationItemTranslation,
     /** Feeds the Overview panel; a view without one gets no panel. */

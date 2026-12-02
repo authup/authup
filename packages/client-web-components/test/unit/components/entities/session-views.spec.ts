@@ -143,7 +143,7 @@ describe('ASessionDetails', () => {
 
 describe('ASessionTokensView', () => {
     it('should link the application of a token through the resolver', async () => {
-        const { wrapper } = mountWithLinks(ASessionTokensView, { entity: { id: SESSION_ID } }, {
+        const { wrapper } = mountWithLinks(ASessionTokensView, { sessionId: SESSION_ID }, {
             'GET /session-tokens': () => PAGE([{
                 id: 't1',
                 kind: 'refresh',
@@ -172,7 +172,7 @@ describe('ASessionsView', () => {
     }
 
     it('should list the record\'s sessions and link each to its page', async () => {
-        const { wrapper, httpClient } = mountWithLinks(ASessionsView, { entity: { id: USER_ID } }, sessionsHandlers(), LINKS);
+        const { wrapper, httpClient } = mountWithLinks(ASessionsView, { entityId: USER_ID, entityType: 'user' }, sessionsHandlers(), LINKS);
 
         await vi.waitFor(() => expect(wrapper.find('table').text()).toContain('127.0.0.1'));
 
@@ -182,8 +182,19 @@ describe('ASessionsView', () => {
         expect(wrapper.find(`a[href="/sessions/${SESSION_ID}"]`).exists()).toBe(true);
     });
 
+    it('should list a client\'s sessions by the client and offer no revoke-all', async () => {
+        const { wrapper, httpClient } = mountWithLinks(ASessionsView, { entityId: USER_ID, entityType: 'client' }, sessionsHandlers(), LINKS);
+
+        await vi.waitFor(() => expect(wrapper.find('table').text()).toContain('127.0.0.1'));
+
+        const read = httpClient.requests.find((request: FakeRequest) => request.method === 'GET' && request.url.startsWith('sessions'))!;
+
+        expect(decodeURIComponent(read.url)).toContain(`filter=eq(clientId,'${USER_ID}')`);
+        expect(wrapper.find('[data-sessions-revoke-all]').exists()).toBe(false);
+    });
+
     it('should offer no details link without a resolver', async () => {
-        const { wrapper } = mountWithLinks(ASessionsView, { entity: { id: USER_ID } }, sessionsHandlers());
+        const { wrapper } = mountWithLinks(ASessionsView, { entityId: USER_ID, entityType: 'user' }, sessionsHandlers());
 
         await vi.waitFor(() => expect(wrapper.find('table').text()).toContain('127.0.0.1'));
 
@@ -191,7 +202,7 @@ describe('ASessionsView', () => {
     });
 
     it('should emit revoked with the count after logging out everywhere', async () => {
-        const { wrapper, httpClient } = mountWithLinks(ASessionsView, { entity: { id: USER_ID } }, sessionsHandlers());
+        const { wrapper, httpClient } = mountWithLinks(ASessionsView, { entityId: USER_ID, entityType: 'user' }, sessionsHandlers());
 
         await vi.waitFor(() => expect(wrapper.find('[data-sessions-revoke-all]').exists()).toBe(true));
         await wrapper.find('[data-sessions-revoke-all]').trigger('click');
@@ -208,7 +219,7 @@ describe('ASessionsView', () => {
     });
 
     it('should emit failed when logging out everywhere is refused', async () => {
-        const { wrapper } = mountWithLinks(ASessionsView, { entity: { id: USER_ID } }, sessionsHandlers({
+        const { wrapper } = mountWithLinks(ASessionsView, { entityId: USER_ID, entityType: 'user' }, sessionsHandlers({
             'DELETE /sessions': () => {
                 throw new Error('forbidden');
             },

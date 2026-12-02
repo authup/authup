@@ -48,15 +48,15 @@ export default defineComponent({
         VCTimeago,
     },
     props: {
-        entity: {
-            type: Object as PropType<{ id: string }>,
+        /** The user or client whose sessions are listed. */
+        entityId: {
+            type: String,
             required: true,
         },
-        // The session column the record's id is matched against: a client's
-        // sessions are the ones started for it, across every user.
-        filterKey: {
-            type: String as PropType<'userId' | 'clientId'>,
-            default: 'userId',
+        // A client's sessions are the ones started for it, across every user.
+        entityType: {
+            type: String as PropType<'user' | 'client'>,
+            default: 'user',
         },
     },
     emits: {
@@ -65,7 +65,7 @@ export default defineComponent({
     },
     setup(props, { emit }) {
         const query = computed(() => defineQuery<Session>({
-            filters: { [props.filterKey]: props.entity.id },
+            filters: { [props.entityType === 'client' ? 'clientId' : 'userId']: props.entityId },
             sorts: { seenAt: 'DESC' },
         }));
 
@@ -143,7 +143,7 @@ export default defineComponent({
             revoking.value = true;
 
             try {
-                const response = await httpClient.session.deleteMany({ filters: { userId: props.entity.id } });
+                const response = await httpClient.session.deleteMany({ filters: { userId: props.entityId } });
 
                 emit('revoked', response.count);
 
@@ -178,7 +178,7 @@ export default defineComponent({
     >
         <template #header="props">
             <div
-                v-if="hasDropPermission && filterKey === 'userId'"
+                v-if="hasDropPermission && entityType === 'user'"
                 class="flex justify-end mb-2"
             >
                 <VCButton

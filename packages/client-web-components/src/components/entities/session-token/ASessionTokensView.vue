@@ -18,7 +18,6 @@ import { defineQuery } from '@rapiq/core';
 import { VCLink } from '@vuecs/link';
 import type { TableColumn } from '@vuecs/table';
 import { VCTimeago } from '@vuecs/timeago';
-import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import { injectRecordLinkResolver } from '../../../composables/record-link/index.ts';
 import { describeUserAgent } from '../../../core/user-agent.ts';
@@ -43,15 +42,15 @@ export default defineComponent({
         VCTimeago,
     },
     props: {
-        entity: {
-            type: Object as PropType<{ id: string }>,
+        sessionId: {
+            type: String,
             required: true,
         },
     },
     emits: ['failed'],
     setup(props, { emit }) {
         const query = computed(() => defineQuery<SessionToken>({
-            filters: { sessionId: props.entity.id },
+            filters: { sessionId: props.sessionId },
             sorts: { createdAt: 'DESC' },
         }));
 

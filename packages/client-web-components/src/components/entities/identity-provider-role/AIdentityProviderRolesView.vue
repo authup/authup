@@ -5,7 +5,6 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 import { APagination } from '../../utility/pagination/index.ts';
 import { ASearch } from '../../utility/search/index.ts';
@@ -23,8 +22,8 @@ export default defineComponent({
         ASearch,
     },
     props: {
-        entity: {
-            type: Object as PropType<{ id: string }>,
+        providerId: {
+            type: String,
             required: true,
         },
     },
@@ -40,7 +39,7 @@ export default defineComponent({
 </script>
 <template>
     <AIdentityProviderRoleAssignments
-        :entity-id="entity.id"
+        :entity-id="providerId"
         @failed="handleFailed"
     >
         <template #header="props">
