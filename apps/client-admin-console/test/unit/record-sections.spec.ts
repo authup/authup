@@ -38,7 +38,7 @@ const SECTIONS : Section[] = [
         tabs: ['Overview', 'Access', 'Security', 'Activity'],
         views: {
             access: ['Roles', 'Permissions', 'Scopes'],
-            security: ['Token exchange capabilities', 'Sessions', 'URL Generator'],
+            security: ['Token exchange capabilities', 'Sessions', 'Authorization'],
             activity: [],
         },
     },
@@ -262,19 +262,29 @@ describe('record shell on every section', () => {
         wrapper.unmount();
     });
 
-    it('should redirect the client url route onto its security view', async () => {
+    it.each(['/url', '/security/url'])('should redirect the retired client url route %s onto the authorization view', async (path) => {
         allow();
 
-        const { wrapper, router } = await mountSection('clients', '/url');
+        const { wrapper, router } = await mountSection('clients', path);
 
-        expect(router.currentRoute.value.path).toEqual(`/clients/${ID}/security/url`);
+        expect(router.currentRoute.value.path).toEqual(`/clients/${ID}/security/authorization`);
         wrapper.unmount();
     });
 
-    it('should show the url generator on the security tab, not the overview', async () => {
+    it('should open the authorization view on the test run for a returning test', async () => {
         allow();
 
-        const view = await mountSection('clients', '/security/url');
+        const view = await mountSection('clients', '/security/authorization?test=s1');
+
+        await vi.waitFor(() => expect(view.wrapper.find('[data-client-sign-in-test]').exists()).toBe(true), { timeout: 10_000 });
+        expect(view.wrapper.find('[data-client-url]').exists()).toBe(false);
+        view.wrapper.unmount();
+    });
+
+    it('should show the url generator first on the authorization view, not the overview', async () => {
+        allow();
+
+        const view = await mountSection('clients', '/security/authorization');
 
         await vi.waitFor(() => expect(view.wrapper.find('[data-client-url]').exists()).toBe(true), { timeout: 10_000 });
         view.wrapper.unmount();

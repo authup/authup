@@ -10,7 +10,6 @@ import type { Client } from '@authup/core-kit';
 import { ScopeName } from '@authup/core-kit';
 import type { VueWrapper } from '@vue/test-utils';
 import { flushPromises } from '@vue/test-utils';
-import { VCFormSelect } from '@vuecs/forms';
 import {
     afterEach,
     describe,
@@ -170,36 +169,64 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
         expect(labels[0].text()).toEqual(`OpenID sign-in ${ScopeName.OPEN_ID}`);
         expect(labels[1].text()).toEqual('reports');
     });
-    it('should build the URL live for a registered redirect URI, skipping patterns', async () => {
+    it('should suggest the literal redirect URIs and start with the first', async () => {
         const { wrapper } = await mountPage('/', emptyScopes, [{
             path: '/',
             component: hostFor({ ...client, redirectUri: 'https://app.example.com/**,https://app.example.com/cb,https://other.example.com/cb' }),
         }]);
 
-        const options = (wrapper.find('[data-client-url-redirect-uri]').findComponent(VCFormSelect).props('options') as { value: string }[])
-            .map((entry) => entry.value);
+        const suggestions = wrapper.findAll('[data-client-url-redirect-suggestions] option').map((el) => el.attributes('value'));
 
-        expect(options).toEqual(['https://app.example.com/cb', 'https://other.example.com/cb']);
+        expect(suggestions).toEqual(['https://app.example.com/cb', 'https://other.example.com/cb']);
 
-        const url = readGeneratedURL(wrapper);
-
-        expect(Object.fromEntries(url.searchParams)).toEqual({
+        expect(Object.fromEntries(readGeneratedURL(wrapper).searchParams)).toEqual({
             client_id: CLIENT_ID,
             response_type: 'code',
             redirect_uri: 'https://app.example.com/cb',
         });
-
-        wrapper.find('[data-client-url-redirect-uri]').findComponent(VCFormSelect).vm.$emit('update:modelValue', 'https://other.example.com/cb');
-        await flushPromises();
-
-        expect(readGeneratedURL(wrapper).searchParams.get('redirect_uri')).toEqual('https://other.example.com/cb');
+        expect(wrapper.find('[data-client-url-redirect-unmatched]').exists()).toBe(false);
     });
 
-    it('should build a URL without a redirect URI when the client has none', async () => {
+    it('should take a typed redirect URI that a registered pattern accepts', async () => {
+        const { wrapper } = await mountPage('/', emptyScopes, [{
+            path: '/',
+            component: hostFor({
+                ...client,
+                builtIn: true,
+                redirectUri: 'http://localhost:3000/**,http://localhost:4000/**',
+            }),
+        }]);
+
+        expect(readGeneratedURL(wrapper).searchParams.has('redirect_uri')).toBe(false);
+
+        await wrapper.find('[data-client-url-redirect-uri] input').setValue('http://localhost:4000/callback');
+
+        expect(readGeneratedURL(wrapper).searchParams.get('redirect_uri')).toEqual('http://localhost:4000/callback');
+        expect(wrapper.find('[data-client-url-redirect-unmatched]').exists()).toBe(false);
+        // the hint interpolates asynchronously
+        await vi.waitFor(() => expect(wrapper.find('[data-client-url-redirect-matched]').text()).toEqual('Accepted by http://localhost:4000/**'));
+        expect(wrapper.find('[data-client-url-redirect-uri] input').attributes('aria-invalid')).toBeUndefined();
+    });
+
+    it('should warn about a redirect URI no registered entry accepts, and still build the URL', async () => {
+        const { wrapper } = await mountPage('/', emptyScopes, [{
+            path: '/',
+            component: hostFor({ ...client, redirectUri: 'http://localhost:3000/**' }),
+        }]);
+
+        await wrapper.find('[data-client-url-redirect-uri] input').setValue('https://evil.example.com/cb');
+
+        expect(wrapper.find('[data-client-url-redirect-unmatched]').exists()).toBe(true);
+        expect(wrapper.find('[data-client-url-redirect-matched]').exists()).toBe(false);
+        expect(wrapper.find('[data-client-url-redirect-uri] input').attributes('aria-invalid')).toEqual('true');
+        expect(readGeneratedURL(wrapper).searchParams.get('redirect_uri')).toEqual('https://evil.example.com/cb');
+    });
+
+    it('should build a URL without a redirect URI when the field is empty', async () => {
         const { wrapper } = await mountPage('/', emptyScopes, [{ path: '/', component: hostFor(client) }]);
 
-        expect(wrapper.find('[data-client-url-redirect-uri]').exists()).toBe(false);
         expect(readGeneratedURL(wrapper).searchParams.has('redirect_uri')).toBe(false);
+        expect(wrapper.find('[data-client-url-redirect-unmatched]').exists()).toBe(false);
     });
 
     it('should copy the generated URL', async () => {

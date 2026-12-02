@@ -6,7 +6,12 @@ import {
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { useEntityNameTranslator, useTranslations, useTranslationsForNamespace } from '@authup/client-web-kit';
+import {
+    useEntityNameTranslator,
+    useTranslation,
+    useTranslations,
+    useTranslationsForNamespace,
+} from '@authup/client-web-kit';
 import { AClientScopes } from '@authup/client-web-components';
 import type { Client, ClientScope, Scope } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
@@ -24,10 +29,17 @@ import {
     defineComponent,
     reactive,
     ref,
+    useId,
     watch,
 } from 'vue';
 import { injectAdminConsoleConfig } from '../../di.ts';
-import { buildClientAuthorizeURL, copyToClipboard, readClientRedirectURIs } from './client-url.ts';
+import {
+    buildClientAuthorizeURL,
+    copyToClipboard,
+    findAcceptingRedirectEntry,
+    isRedirectPattern,
+    readClientRedirectEntries,
+} from './client-url.ts';
 
 const PROMPT_VALUES = ['none', 'login', 'consent', 'select_account'];
 
@@ -72,6 +84,7 @@ export default defineComponent({
             { key: TranslatorTranslationAppKey.URL_GENERATOR_OPTIONS },
             { key: TranslatorTranslationAppKey.REDIRECT_URL },
             { key: TranslatorTranslationAppKey.GENERATED_URL },
+            { key: TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_UNMATCHED },
         ]);
 
         const scopes = ref<string[]>([]);
@@ -87,19 +100,32 @@ export default defineComponent({
             relations: ['scope'],
         }));
 
-        const redirectOptions = computed<FormOption[]>(() => readClientRedirectURIs(props.entity.redirectUri)
-            .map((entry) => ({ value: entry, label: entry })));
+        const redirectEntries = computed(() => readClientRedirectEntries(props.entity.redirectUri));
+        // a pattern is no redirect URI: only the literal entries are offered
+        const redirectSuggestions = computed(() => redirectEntries.value.filter((entry) => !isRedirectPattern(entry)));
 
         const redirectUri = ref('');
 
-        watch(redirectOptions, (entries) => {
-            const values = entries.map((entry) => String(entry.value));
-            const kept = values.includes(redirectUri.value);
-
-            if (!kept) {
-                redirectUri.value = values[0] ?? '';
+        watch(redirectSuggestions, (entries) => {
+            if (!redirectUri.value) {
+                redirectUri.value = entries[0] ?? '';
             }
         }, { immediate: true });
+
+        const redirectAcceptedBy = computed(() => (redirectUri.value ?
+            findAcceptingRedirectEntry(redirectUri.value, redirectEntries.value) :
+            undefined));
+
+        // a warning, not a block: the link may be built ahead of registering it
+        const redirectUnmatched = computed(() => !!redirectUri.value && !redirectAcceptedBy.value);
+
+        const redirectMatchedHint = useTranslation({
+            namespace: TranslatorTranslationNamespace.APP,
+            key: TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_MATCHED,
+            data: { entry: redirectAcceptedBy },
+        });
+
+        const suggestionsId = `client-url-redirect-${useId()}`;
 
         const options = reactive({
             prompt: '',
@@ -144,8 +170,12 @@ export default defineComponent({
             options,
             promptOptions,
             query,
-            redirectOptions,
+            redirectAcceptedBy,
+            redirectMatchedHint,
+            redirectSuggestions,
+            redirectUnmatched,
             redirectUri,
+            suggestionsId,
             scopeLabel,
             scopes,
             toggleScope,
@@ -185,16 +215,40 @@ export default defineComponent({
             </div>
         </VCFormGroup>
 
-        <VCFormGroup v-if="redirectOptions.length > 0">
+        <VCFormGroup>
             <template #label>
                 {{ translationsApp.redirectUrl }}
             </template>
             <div data-client-url-redirect-uri>
-                <VCFormSelect
+                <VCFormInput
                     v-model="redirectUri"
-                    :options="redirectOptions"
+                    type="url"
+                    class="font-mono"
+                    placeholder="https://"
+                    :list="suggestionsId"
+                    :aria-invalid="redirectUnmatched ? 'true' : undefined"
                 />
+                <datalist
+                    :id="suggestionsId"
+                    data-client-url-redirect-suggestions
+                >
+                    <option
+                        v-for="entry in redirectSuggestions"
+                        :key="entry"
+                        :value="entry"
+                    />
+                </datalist>
             </div>
+            <small
+                v-if="redirectUnmatched"
+                class="block text-error"
+                data-client-url-redirect-unmatched
+            >{{ translationsApp.urlGeneratorRedirectUnmatched }}</small>
+            <small
+                v-else-if="redirectAcceptedBy"
+                class="block text-fg-muted"
+                data-client-url-redirect-matched
+            >{{ redirectMatchedHint }}</small>
         </VCFormGroup>
 
         <AClientScopes
