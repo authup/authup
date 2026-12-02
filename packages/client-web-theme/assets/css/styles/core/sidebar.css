@@ -124,8 +124,20 @@
  * chrome, in the popover (portaled to <body>) as well.
  */
 .sidebar-realm {
+    position: relative;
     flex: none;
+}
+
+/*
+ * The edge shadow is drawn ABOVE the toggle: in dark mode it is an inset
+ * shadow, which the toggle's edge-to-edge hover background would paint over.
+ */
+.sidebar-realm::after {
+    content: '';
+    position: absolute;
+    inset: 0;
     box-shadow: var(--authup-chrome-edge-shadow-bottom);
+    pointer-events: none;
 }
 
 /*
