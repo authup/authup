@@ -89,6 +89,7 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'Las URI de redirección de un cliente integrado no se cambian aquí.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Iniciar sesión',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'Abrir en una pestaña nueva',
+    [TranslatorTranslationAppKey.CLIENT_TEST_SCOPE_REQUIRED]: 'Elija al menos un ámbito para iniciar sesión.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RESULT]: 'Resultado',
     [TranslatorTranslationAppKey.CLIENT_TEST_STATE_UNKNOWN]: 'Este resultado no pertenece a ninguna prueba iniciada en esta pestaña.',
     [TranslatorTranslationAppKey.CLIENT_TEST_EXCHANGE]: 'Canjear código',

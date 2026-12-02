@@ -176,6 +176,7 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
         }]);
 
         const suggestions = wrapper.findAll('[data-client-url-redirect-suggestions] option').map((el) => el.attributes('value'));
+
         expect(suggestions).toEqual(['https://app.example.com/cb', 'https://other.example.com/cb']);
 
         expect(Object.fromEntries(readGeneratedURL(wrapper).searchParams)).toEqual({
@@ -189,7 +190,11 @@ describe('src/components/record/ClientUrlGenerator.vue', () => {
     it('should take a typed redirect URI that a registered pattern accepts', async () => {
         const { wrapper } = await mountPage('/', emptyScopes, [{
             path: '/',
-            component: hostFor({ ...client, builtIn: true, redirectUri: 'http://localhost:3000/**,http://localhost:4000/**' }),
+            component: hostFor({
+                ...client,
+                builtIn: true,
+                redirectUri: 'http://localhost:3000/**,http://localhost:4000/**',
+            }),
         }]);
 
         expect(readGeneratedURL(wrapper).searchParams.has('redirect_uri')).toBe(false);

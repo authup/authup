@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { AClientScopes } from '@authup/client-web-components';
 import type { Client } from '@authup/core-kit';
 import { ClientAuthMethod } from '@authup/core-kit';
 import type { FakeClient, FakeHandlerMap } from '@authup/core-http-kit/testing';
@@ -104,14 +105,31 @@ function hostFor(entity: Client) {
 
 const emptyScopes : FakeHandlerMap = {
     'GET /client-scopes': () => ({
-        data: [],
+        data: [{
+            id: 'cs-1',
+            clientId: CLIENT_ID,
+            scopeId: 's-1',
+            scope: {
+                id: 's-1',
+                name: 'openid',
+                builtIn: true,
+                displayName: null,
+            },
+        }],
         meta: {
-            total: 0,
+            total: 1,
             limit: 10,
             offset: 0,
         },
     }),
 };
+
+async function pickScope(wrapper: VueWrapper) {
+    await vi.waitFor(() => expect(wrapper.findComponent(AClientScopes).findComponent(VCFormSwitch).exists()).toBe(true));
+
+    wrapper.findComponent(AClientScopes).findComponent(VCFormSwitch).vm.$emit('update:modelValue', true);
+    await flushPromises();
+}
 
 function toggleSwitch(wrapper: VueWrapper, value: boolean) {
     wrapper.find('[data-client-test-enable]').findComponent(VCFormSwitch).vm.$emit('update:modelValue', value);
@@ -176,6 +194,8 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         const update = httpClient.requests.find((req) => req.method === 'POST');
 
         expect(update?.body).toEqual({ redirectUri: `https://app.example.com/cb,${callbackURI()}` });
+
+        await pickScope(wrapper);
         expect(wrapper.find('[data-client-test-run]').attributes('disabled')).toBeUndefined();
     });
 
@@ -206,13 +226,33 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         const { wrapper } = await mountTest(buildClient({ redirectUri: `${window.location.origin}/**` }));
 
         expect(wrapper.find('[data-client-test-covered]').text()).toContain(`${window.location.origin}/**`);
+
+        await pickScope(wrapper);
         expect(wrapper.find('[data-client-test-run]').attributes('disabled')).toBeUndefined();
+    });
+
+    it('keeps Start sign-in disabled until a scope is picked', async () => {
+        const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+        const { wrapper } = await mountTest(buildClient({ redirectUri: callbackURI() }));
+
+        expect(wrapper.find('[data-client-test-run]').attributes('disabled')).toBeDefined();
+        expect(wrapper.find('[data-client-test-scope-required]').exists()).toBe(true);
+
+        await wrapper.find('[data-client-test-run]').trigger('click');
+        await flushPromises();
+        expect(open).not.toHaveBeenCalled();
+
+        await pickScope(wrapper);
+
+        expect(wrapper.find('[data-client-test-run]').attributes('disabled')).toBeUndefined();
+        expect(wrapper.find('[data-client-test-scope-required]').exists()).toBe(false);
     });
 
     it('starts a run with PKCE, state and nonce and stores the attempt', async () => {
         const open = vi.spyOn(window, 'open').mockImplementation(() => null);
         const { wrapper } = await mountTest(buildClient({ redirectUri: callbackURI() }));
 
+        await pickScope(wrapper);
         await wrapper.find('[data-client-test-run]').trigger('click');
 
         // the S256 digest resolves outside the microtask queue

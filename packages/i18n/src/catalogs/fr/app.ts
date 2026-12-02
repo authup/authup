@@ -89,6 +89,7 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'Les URI de redirection d\'un client intégré ne sont pas modifiées ici.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Démarrer la connexion',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'Ouvrir dans un nouvel onglet',
+    [TranslatorTranslationAppKey.CLIENT_TEST_SCOPE_REQUIRED]: 'Choisissez au moins une portée pour lancer une connexion.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RESULT]: 'Résultat',
     [TranslatorTranslationAppKey.CLIENT_TEST_STATE_UNKNOWN]: 'Ce résultat n\'appartient à aucun test démarré dans cet onglet.',
     [TranslatorTranslationAppKey.CLIENT_TEST_EXCHANGE]: 'Échanger le code',

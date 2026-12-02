@@ -106,6 +106,7 @@ export default defineComponent({
             { key: TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_RUN },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB },
+            { key: TranslatorTranslationAppKey.CLIENT_TEST_SCOPE_REQUIRED },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_STATE_UNKNOWN },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_RESULT },
             { key: TranslatorTranslationAppKey.URL_GENERATOR_OPTIONS },
@@ -177,10 +178,13 @@ export default defineComponent({
 
         const promptOptions : FormOption[] = PROMPT_VALUES.map((value) => ({ value, label: value }));
 
+        // the authorize endpoint refuses a request without a scope
+        const canStart = computed(() => canRun.value && scopes.value.length > 0);
+
         const newTab = ref(true);
 
         const run = async () => {
-            if (!canRun.value) {
+            if (!canStart.value) {
                 return;
             }
 
@@ -236,6 +240,7 @@ export default defineComponent({
             attempt,
             callbackURI,
             canRun,
+            canStart,
             coveredHint,
             coveringPattern,
             enabled,
@@ -369,7 +374,7 @@ export default defineComponent({
         <div class="flex flex-wrap items-center gap-3">
             <VCButton
                 color="primary"
-                :disabled="!canRun"
+                :disabled="!canStart"
                 data-client-test-run
                 @click="run"
             >
@@ -384,6 +389,11 @@ export default defineComponent({
                 </template>
             </VCFormSwitch>
         </div>
+        <small
+            v-if="canRun && scopes.length === 0"
+            class="text-fg-muted"
+            data-client-test-scope-required
+        >{{ translations.clientTestScopeRequired }}</small>
 
         <VCModal
             :open="resultOpen"

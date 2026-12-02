@@ -89,6 +89,7 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'Die Weiterleitungs-URIs eines eingebauten Clients werden hier nicht geändert.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Anmeldung starten',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'In neuem Tab öffnen',
+    [TranslatorTranslationAppKey.CLIENT_TEST_SCOPE_REQUIRED]: 'Wähle mindestens einen Bereich, um eine Anmeldung zu starten.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RESULT]: 'Ergebnis',
     [TranslatorTranslationAppKey.CLIENT_TEST_STATE_UNKNOWN]: 'Dieses Ergebnis gehört zu keinem Test, der in diesem Browser-Tab gestartet wurde.',
     [TranslatorTranslationAppKey.CLIENT_TEST_EXCHANGE]: 'Code einlösen',

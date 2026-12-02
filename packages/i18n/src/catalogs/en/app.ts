@@ -89,6 +89,7 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'The redirect URIs of a built-in client are not changed here.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Start sign-in',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'Open in a new tab',
+    [TranslatorTranslationAppKey.CLIENT_TEST_SCOPE_REQUIRED]: 'Pick at least one scope to start a sign-in.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RESULT]: 'Result',
     [TranslatorTranslationAppKey.CLIENT_TEST_STATE_UNKNOWN]: 'This result belongs to no test started in this browser tab.',
     [TranslatorTranslationAppKey.CLIENT_TEST_EXCHANGE]: 'Exchange code',
