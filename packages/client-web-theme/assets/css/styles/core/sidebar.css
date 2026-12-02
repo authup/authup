@@ -146,15 +146,15 @@
     border-radius: 0;
 }
 
+/*
+ * The icon renders like a nav icon: 1em tall at the nav links' 0.875rem,
+ * its own width, centred in a 1rem column.
+ */
 .sidebar-realm .a-realm-switcher-tile {
     width: 1rem;
     height: 1rem;
     background-color: transparent;
-}
-
-.sidebar-realm .a-realm-switcher-tile svg {
-    width: 1rem;
-    height: 1rem;
+    font-size: 0.875rem;
 }
 
 .page-sidebar,
