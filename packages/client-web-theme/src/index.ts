@@ -11,6 +11,7 @@ import { defineTheme, extend } from '@vuecs/core';
 // augmentation loads; these imports pull in the declarations for the element
 // keys styled below, so they type-check in every consumer compiling this file.
 import type {} from '@vuecs/button';
+import type {} from '@vuecs/elements';
 import type {} from '@vuecs/navigation';
 import type {} from '@vuecs/table';
 import type {} from '@vuecs/table-card';
@@ -121,6 +122,16 @@ export default function clientWebTheme() {
             },
             breadcrumbItem: { classes: { root: extend('inline-flex items-center gap-1.5') } },
             breadcrumbSeparator: { classes: { root: extend('inline-flex items-center select-none') } },
+
+            /*
+             * Stat cards sit on the elevated surface like every other card
+             * (the dashboard's chart panels, table cards). theme-tailwind
+             * paints them `bg-bg`, the page background, so a row of them
+             * reads as outlined holes next to the panels. The whole root is
+             * restated: a second `bg-*` utility next to `bg-bg` would be
+             * decided by CSS source order.
+             */
+            statCard: { classes: { root: 'gap-1 rounded-lg border border-border bg-bg-elevated p-4 text-fg no-underline' } },
         },
     });
 }
