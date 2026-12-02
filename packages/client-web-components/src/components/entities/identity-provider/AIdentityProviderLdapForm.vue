@@ -5,6 +5,7 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
+import { VCFormSection } from '@vuecs/forms';
 import type { IdentityProvider } from '@authup/core-kit';
 import { EntityType, IdentityProviderProtocol } from '@authup/core-kit';
 import {
@@ -25,7 +26,6 @@ import {
 } from 'vue';
 import { extractValidupResultsFromChild, useIsEditing, useTranslations  } from '@authup/client-web-kit';
 import {
-    AFormSection,
     AFormSubmit,
     defineEntityManager,
     defineEntityVEmitOptions,
@@ -42,7 +42,7 @@ import { AIdentityProviderProtocol } from './AIdentityProviderProtocol.ts';
 
 export default defineComponent({
     components: {
-        AFormSection,
+        VCFormSection,
         VCIcon,
         AFormSubmit,
         AIdentityProviderBasicFields,
@@ -219,8 +219,9 @@ export default defineComponent({
                     :is-invalid="isInvalid"
                     @submit="submit"
                 />
-                <AFormSection
+                <VCFormSection
                     v-else-if="key === 'general'"
+                    title-tag="h2"
                     data-section="general"
                     :title="translationsSection.formSectionGeneral"
                     :description="translationsSection.formSectionGeneralHint"
@@ -230,13 +231,14 @@ export default defineComponent({
                         :entity="data"
                         :busy="busy"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <AIdentityProviderBasicFields :entity="data" />
                         </div>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'enrollment'"
+                    title-tag="h2"
                     data-section="enrollment"
                     :title="translationsSection.formSectionEnrollment"
                     :description="translationsSection.formSectionEnrollmentHint"
@@ -246,16 +248,17 @@ export default defineComponent({
                         :entity="data"
                         :busy="busy"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <AIdentityProviderEnrollmentFields
                                 :entity="data"
                                 :realm-id="realmId"
                             />
                         </div>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'security'"
+                    title-tag="h2"
                     data-section="security"
                     :title="translationsSection.formSectionSecurity"
                     :description="translationsSection.formSectionSecurityHint"
@@ -265,13 +268,14 @@ export default defineComponent({
                         :entity="data"
                         :busy="busy"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <AIdentityProviderLdapCredentialsFields :entity="data" />
                         </div>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'connection'"
+                    title-tag="h2"
                     data-section="connection"
                     :title="translationsSection.formSectionConnection"
                     :description="translationsSection.formSectionConnectionHint"
@@ -281,13 +285,14 @@ export default defineComponent({
                         :entity="data"
                         :busy="busy"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <AIdentityProviderLdapConnectionFields :entity="data" />
                         </div>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'users'"
+                    title-tag="h2"
                     data-section="users"
                     :title="translationsSection.formSectionUsers"
                     :description="translationsSection.formSectionUsersHint"
@@ -297,13 +302,14 @@ export default defineComponent({
                         :entity="data"
                         :busy="busy"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <AIdentityProviderLdapUserFields :entity="data" />
                         </div>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'groups'"
+                    title-tag="h2"
                     data-section="groups"
                     :title="translationsSection.formSectionGroups"
                     :description="translationsSection.formSectionGroupsHint"
@@ -313,11 +319,11 @@ export default defineComponent({
                         :entity="data"
                         :busy="busy"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <AIdentityProviderLdapGroupFields :entity="data" />
                         </div>
                     </slot>
-                </AFormSection>
+                </VCFormSection>
                 <slot
                     v-else-if="isCustom(key)"
                     :name="`section-${key}`"

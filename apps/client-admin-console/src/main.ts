@@ -74,29 +74,10 @@ const router = createAdminConsoleRouter(config.basePath);
 app.use(router);
 
 // Every data view keeps its filters, sort and folder in the route query, so
-// a filtered list survives a reload and can be shared as a link.
-// Upstream: tada5hi/vuecs#1819 (local guard until the route store ships it)
-// A write landing while a navigation to another page is pending (a search
-// debounce firing after a click) would replace the outgoing route and cancel
-// the navigation, so it is dropped: the page it was for is being left.
-const routeFilterStore = createRouteFilterStore(router);
-let leavingPage = false;
-
-router.beforeEach((to, from) => {
-    leavingPage = to.path !== from.path;
-});
-router.afterEach(() => {
-    leavingPage = false;
-});
-
-provideDataViewStore({
-    values: routeFilterStore.values,
-    set: (patch) => {
-        if (!leavingPage) {
-            routeFilterStore.set(patch);
-        }
-    },
-}, app);
+// a filtered list survives a reload and can be shared as a link. The store
+// drops a write while a navigation to another page is pending, so a search
+// debounce firing after a click never cancels that navigation.
+provideDataViewStore(createRouteFilterStore(router), app);
 
 provideAdminConsoleConfig(config, app);
 

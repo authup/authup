@@ -8,11 +8,13 @@ import {
     ref,
 } from 'vue';
 import type { RecordViewSummary } from '@authup/client-web-components';
+import { VCStatCard } from '@vuecs/elements';
+import { VCLink } from '@vuecs/link';
+import { VCTimeago } from '@vuecs/timeago';
 import type { RecordView } from '../../config/layout/types.ts';
-import CountCard from './CountCard.vue';
 
 export default defineComponent({
-    components: { CountCard },
+    components: { VCStatCard, VCTimeago },
     props: {
         view: {
             type: Object as PropType<RecordView>,
@@ -56,6 +58,7 @@ export default defineComponent({
             summary,
             loaded,
             url,
+            VCLink,
         };
     },
 });
@@ -65,13 +68,32 @@ export default defineComponent({
         :data-record-summary="view.key"
         class="min-w-0"
     >
-        <CountCard
+        <!-- Upstream: tada5hi/vuecs#1837 (slot props read with optional chaining until they are typed as passed) -->
+        <VCStatCard
+            :as="url ? VCLink : 'div'"
             :to="url"
+            class="h-full"
             data-summary-all
             :label="title"
-            :total="loaded ? summary.total : undefined"
+            :value="loaded ? summary.total : undefined"
             :subtitle="summary.latest ? summary.latest.label : (summary.items.map((item) => item.label).join(', ') || undefined)"
-            :timestamp="summary.latest?.at"
-        />
+        >
+            <template #value="slotProps">
+                <span data-count-total>{{ slotProps?.value ?? slotProps?.placeholder }}</span>
+            </template>
+            <template #subtitle="slotProps">
+                <span
+                    v-if="slotProps?.subtitle"
+                    data-count-subtitle
+                >{{ slotProps.subtitle }}</span>
+            </template>
+            <template #timestamp>
+                <VCTimeago
+                    v-if="summary.latest?.at"
+                    :datetime="summary.latest.at"
+                    data-count-timestamp
+                />
+            </template>
+        </VCStatCard>
     </section>
 </template>

@@ -542,7 +542,7 @@ export default defineComponent({
                     @update:model-value="set({ actor: $event, performer: undefined })"
                 />
             </VCFilterField>
-            <!-- Upstream: tada5hi/vuecs#1821 (search input plus select until VCFormSelectSearch has a remote mode) -->
+            <!-- Upstream: tada5hi/vuecs#1821, #1840 (search input plus select until VCFormSelectSearch is an accessible combobox) -->
             <VCFilterField
                 v-if="performerType && (canReadPerformers || values.performer)"
                 :label="translations.performedBy"

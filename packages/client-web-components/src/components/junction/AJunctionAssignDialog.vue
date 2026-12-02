@@ -5,7 +5,7 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-// Upstream: tada5hi/vuecs#1825 (local view until @vuecs/data ships the adapter-driven assignments)
+// Upstream: tada5hi/vuecs#1825, #1833, #1835 (local view until @vuecs/assignments can bind its search and page)
 import {
     injectHTTPClient,
     useEntityNameSearch,

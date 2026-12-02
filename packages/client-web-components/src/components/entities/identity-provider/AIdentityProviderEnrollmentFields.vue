@@ -12,7 +12,7 @@ import { ValidatorGroup } from '@authup/kit';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { defineQuery } from '@rapiq/core';
 import { useValidup } from '@validup/vue';
-import { VCFormGroup } from '@vuecs/forms';
+import { VCFormGroup, VCFormSwitchRow } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import { computed, defineComponent, reactive } from 'vue';
 import {
@@ -24,11 +24,11 @@ import {
 import { assignFormProperties } from '../../../core/index.ts';
 import AFormPolicyPicker from '../policy/AFormPolicyPicker.vue';
 
-import { AFormSwitchRow } from '../../utility/index.ts';
+
 
 export default defineComponent({
     components: {
-        AFormSwitchRow,
+        VCFormSwitchRow,
         AFormPolicyPicker,
         IFieldValidation,
         VCFormGroup,
@@ -146,7 +146,7 @@ export default defineComponent({
 
 <template>
     <div>
-        <AFormSwitchRow
+        <VCFormSwitchRow
             :model-value="enabledField.$model.value ?? false"
             :label="translations.enrollmentEnabled"
             :hint="translations.enrollmentEnabledHint"

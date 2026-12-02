@@ -24,13 +24,13 @@ import {
     reactive,
     useId,
 } from 'vue';
-import { VCFormGroup, VCFormInput } from '@vuecs/forms';
+import { VCFormGroup, VCFormInput, VCFormSwitchRow } from '@vuecs/forms';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { AFormSwitchRow, ANameInput } from '../../utility/index.ts';
+import { ANameInput } from '../../utility/index.ts';
 
 export default defineComponent({
     components: {
-        AFormSwitchRow,
+        VCFormSwitchRow,
         ANameInput,
         VCFormGroup,
         VCFormInput,
@@ -163,7 +163,7 @@ export default defineComponent({
             </VCFormGroup>
         </IFieldValidation>
 
-        <AFormSwitchRow
+        <VCFormSwitchRow
             :model-value="v.fields.enabled.$model.value"
             :label="translationsDefault.enabled"
             :hint="translationsHint.identityProviderEnabledHint"

@@ -66,12 +66,6 @@ const EVENT = {
     ],
 } as unknown as EventEntity;
 
-// Upstream: tada5hi/vuecs#1823 (stand-in router link until VCLink renders a string `to` as href without one)
-const RouterLink = defineComponent({
-    props: { to: { type: String, required: true } },
-    setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()),
-});
-
 /** Links a user, a client and a session to a page of its own; nothing else. */
 const RESOLVER : RecordLinkResolver = (type, id) => (['user', 'client', 'session'].includes(type) ? `/${type}s/${id}` : undefined);
 
@@ -98,7 +92,7 @@ function mountDetails(
         },
     });
 
-    const result = mountKitComponent(host, {}, handlers, {}, { stubs: { VCIcon: true }, components: { RouterLink } });
+    const result = mountKitComponent(host, {}, handlers, {}, { stubs: { VCIcon: true } });
 
     mounted.push(result.wrapper);
 
@@ -115,7 +109,7 @@ function mountReactive(entity: Ref<EventEntity>, handlers: FakeHandlerMap) {
         },
     });
 
-    const result = mountKitComponent(host, {}, handlers, {}, { stubs: { VCIcon: true }, components: { RouterLink } });
+    const result = mountKitComponent(host, {}, handlers, {}, { stubs: { VCIcon: true } });
 
     mounted.push(result.wrapper);
 

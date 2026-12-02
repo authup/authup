@@ -70,7 +70,7 @@
     "@vuecs/forms": "^5.7.0",
     "@vuecs/theme-tailwind": "^6.10.0",
     "@vuecs/tree": "^1.0.3",
-    "tailwindcss":"^4.3.5"
+    "tailwindcss": "^4.3.5"
   },
   "peerDependenciesMeta": {
     "@authup/client-web-components": {

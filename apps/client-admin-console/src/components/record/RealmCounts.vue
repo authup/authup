@@ -33,7 +33,8 @@ import {
     ref,
     watch,
 } from 'vue';
-import CountCard from './CountCard.vue';
+import { VCStatCard } from '@vuecs/elements';
+import { VCLink } from '@vuecs/link';
 
 type Count = {
     total: number,
@@ -180,7 +181,7 @@ async function checkReadable(client: IClient, realmId: string) : Promise<Set<str
  * shown only when the actor may read that collection.
  */
 export default defineComponent({
-    components: { CountCard },
+    components: { VCStatCard },
     props: {
         realmId: {
             type: String as PropType<string>,
@@ -333,7 +334,7 @@ export default defineComponent({
             };
         }));
 
-        return { cards };
+        return { cards, VCLink };
     },
 });
 </script>
@@ -348,12 +349,25 @@ export default defineComponent({
             :data-realm-count="card.key"
             class="min-w-0"
         >
-            <CountCard
-                :label="card.label"
-                :total="card.total"
-                :subtitle="card.subtitle"
+            <!-- Upstream: tada5hi/vuecs#1837 (slot props read with optional chaining until they are typed as passed) -->
+            <VCStatCard
+                :as="card.to ? VCLink : 'div'"
                 :to="card.to"
-            />
+                class="h-full"
+                :label="card.label"
+                :value="card.total"
+                :subtitle="card.subtitle"
+            >
+                <template #value="slotProps">
+                    <span data-count-total>{{ slotProps?.value ?? slotProps?.placeholder }}</span>
+                </template>
+                <template #subtitle="slotProps">
+                    <span
+                        v-if="slotProps?.subtitle"
+                        data-count-subtitle
+                    >{{ slotProps.subtitle }}</span>
+                </template>
+            </VCStatCard>
         </div>
     </div>
 </template>

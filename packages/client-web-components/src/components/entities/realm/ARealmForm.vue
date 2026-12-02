@@ -25,10 +25,14 @@ import {
 } from 'vue';
 import type { Realm } from '@authup/core-kit';
 import { EntityType, REALM_MASTER_NAME, RealmValidator } from '@authup/core-kit';
-import { VCFormGroup, VCFormInput, VCFormTextarea } from '@vuecs/forms';
+import {
+    VCFormGroup,
+    VCFormInput,
+    VCFormSection,
+    VCFormTextarea,
+} from '@vuecs/forms';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import {
-    AFormSection,
     AFormSubmit,
     ANameInput,
     defineEntityManager,
@@ -37,7 +41,7 @@ import {
 
 export default defineComponent({
     components: {
-        AFormSection,
+        VCFormSection,
         AFormSubmit,
         ANameInput,
         VCFormGroup,
@@ -159,7 +163,8 @@ export default defineComponent({
             :disabled="busy"
             class="m-0 min-w-0 border-0 p-0"
         >
-            <AFormSection
+            <VCFormSection
+                title-tag="h2"
                 :title="translationsSection.formSectionGeneral"
                 :description="translationsSection.formSectionGeneralHint"
             >
@@ -193,7 +198,7 @@ export default defineComponent({
                     </VCFormGroup>
                 </IFieldValidation>
 
-                <div class="a-form-section-full">
+                <div class="vc-form-section-full">
                     <IFieldValidation
                         v-slot="{ value }"
                         :field="v.fields.description"
@@ -210,7 +215,7 @@ export default defineComponent({
                         </VCFormGroup>
                     </IFieldValidation>
                 </div>
-            </AFormSection>
+            </VCFormSection>
             <AFormSubmit
                 :is-busy="busy"
                 :is-editing="isEditing"

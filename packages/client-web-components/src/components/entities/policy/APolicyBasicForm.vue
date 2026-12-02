@@ -28,18 +28,22 @@ import { ValidatorGroup, generateName } from '@authup/kit';
 import type { Policy } from '@authup/core-kit';
 import { PolicyValidator } from '@authup/core-kit';
 import type { FormOption } from '@vuecs/forms';
-import { VCFormGroup, VCFormInput, VCFormTextarea } from '@vuecs/forms';
+import {
+    VCFormGroup,
+    VCFormInput,
+    VCFormSwitchRow,
+    VCFormTextarea,
+} from '@vuecs/forms';
 import { BuiltInPolicyType } from '@authup/access';
 import { AFormRealmPicker } from '../realm/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import {
-    AFormSwitchRow,
     ANameInput,
 } from '../../utility/index.ts';
 
 export default defineComponent({
     components: {
-        AFormSwitchRow,
+        VCFormSwitchRow,
         ANameInput,
         AFormRealmPicker,
         VCFormInput,
@@ -232,7 +236,7 @@ export default defineComponent({
                     </VCFormGroup>
                 </IFieldValidation>
             </div>
-            <AFormSwitchRow
+            <VCFormSwitchRow
                 class="md:col-span-2"
                 :model-value="v.fields.invert.$model.value"
                 :label="translationsDefault.invert"

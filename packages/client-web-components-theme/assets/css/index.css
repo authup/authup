@@ -61,6 +61,23 @@
  */
 @import "@vuecs/filters/style.css" layer(components);
 
+/*
+ * The form sections (`VCFormSection`, `VCFormSwitchRow`) lay themselves out
+ * through the structural stylesheet of `@vuecs/forms`: each section is a
+ * size container whose head and field columns follow its own width, which
+ * no utility class can express. Separators and spacing come from the
+ * theme's `formSection` / `formSwitchRow` elements.
+ */
+@import "@vuecs/forms/style.css" layer(components);
+@import "./styles/form-section.css";
+
+/*
+ * The stat card and the description list (`VCStatCard`,
+ * `VCDescriptionList`) take their grid and layout from the structural
+ * stylesheet of `@vuecs/elements`; colours and type come from the theme.
+ */
+@import "@vuecs/elements/style.css" layer(components);
+
 /* ------------------------------------------------------------------
    Kit-component styles
    Authup-owned styles for the components that live in
@@ -71,7 +88,6 @@
    ------------------------------------------------------------------ */
 @import "./styles/tokens.css";
 @import "./styles/picker.css";
-@import "./styles/form-section.css";
 @import "./styles/account.css";
 @import "./styles/auth.css";
 @import "./styles/realm.css";
@@ -99,17 +115,6 @@
  * re-declaring this in each entry.
  */
 @custom-variant dark (&:where(.dark, .dark *));
-
-/*
- * Upstream: tada5hi/vuecs#1818 (local until @vuecs/design ships it)
- * The native parts of a control (the date input's calendar icon, the
- * search input's clear button, scrollbars) follow `color-scheme`, not the
- * `.dark` class, so without this they stay drawn for a light page.
- */
-@layer base {
-    :root { color-scheme: light; }
-    .dark { color-scheme: dark; }
-}
 
 /*
  * `@source` declarations for what this theme is responsible for:

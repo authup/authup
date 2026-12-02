@@ -18,6 +18,9 @@ import {
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
+import { VCDescriptionList } from '@vuecs/elements';
+import type { DescriptionListItem } from '@vuecs/elements';
+import { VCFormSection } from '@vuecs/forms';
 import { VCLink } from '@vuecs/link';
 import { VCTimeago } from '@vuecs/timeago';
 import type { PropType } from 'vue';
@@ -29,18 +32,10 @@ import {
 } from 'vue';
 import { injectRecordLinkResolver } from '../../../composables/record-link/index.ts';
 import { describeUserAgent } from '../../../core/user-agent.ts';
-import { AFormSection } from '../../utility/form-section/index.ts';
 import { buildEventReferenceKey, listEventReferences, loadEventReferenceNames } from './references.ts';
 import type { EventReference, EventReferenceNames } from './types.ts';
 
 const ENTITY_LABEL_KEYS = new Set<string>(Object.values(TranslatorTranslationEntityKey));
-
-// A section's facts: label over value, columns lined up across sections.
-// Upstream: tada5hi/vuecs#1826 (local class list until @vuecs/elements ships VCDescriptionList)
-const FACTS_CLASS = [
-    'a-form-section-full grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-x-6 gap-y-3 text-sm',
-    '[&_dt]:text-xs [&_dt]:text-fg-muted [&_dd]:m-0 [&_dd]:[overflow-wrap:anywhere]',
-];
 
 type Change = {
     field: string,
@@ -85,7 +80,8 @@ function readChanges(data: unknown) : Change[] {
  */
 export default defineComponent({
     components: {
-        AFormSection,
+        VCDescriptionList,
+        VCFormSection,
         VCLink,
         VCTimeago,
     },
@@ -198,14 +194,79 @@ export default defineComponent({
 
         const dataFormatted = computed(() => (props.entity.data ? JSON.stringify(props.entity.data, null, 2) : null));
 
+        // One list per section; the value slots render links, times and the device.
+        const eventItems = computed<DescriptionListItem[]>(() => [
+            {
+                key: 'name',
+                label: translations.name,
+                value: `${props.entity.scope}.${props.entity.name}`,
+            },
+            {
+                key: 'createdAt',
+                label: translations.createdAt,
+                value: props.entity.createdAt,
+            },
+            {
+                key: 'keptUntil',
+                label: translations.eventKeptUntil,
+                value: props.entity.expiring ? props.entity.expiresAt : null,
+            },
+            {
+                key: 'id',
+                label: translations.id,
+                value: props.entity.id,
+            },
+        ]);
+
+        const actorItems = computed<DescriptionListItem[]>(() => [
+            {
+                key: 'actor',
+                label: translations.actor,
+                value: props.entity.actorName ?? props.entity.actorId,
+            },
+            {
+                key: 'type',
+                label: translations.type,
+                value: props.entity.actorType,
+            },
+            {
+                key: 'session',
+                label: translations.session,
+                value: props.entity.sessionId,
+            },
+            {
+                key: 'application',
+                label: translations.application,
+                value: props.entity.clientId,
+            },
+        ]);
+
+        const requestItems = computed<DescriptionListItem[]>(() => [
+            {
+                key: 'request',
+                label: translations.request,
+                value: props.entity.requestPath ?
+                    `${props.entity.requestMethod ?? ''} ${props.entity.requestPath}`.trim() :
+                    null,
+            },
+            {
+                key: 'ipAddress',
+                label: translations.ipAddress,
+                value: props.entity.requestIpAddress,
+            },
+            { key: 'device', label: translations.sessionDevice },
+        ]);
+
         return {
+            actorItems,
             actorTo,
             changes,
             clientTo,
             dataFormatted,
             device: computed(() => describeUserAgent(props.entity.requestUserAgent)),
-            factsClass: FACTS_CLASS,
+            eventItems,
             references,
+            requestItems,
             sessionTo,
             translations,
         };
@@ -214,13 +275,14 @@ export default defineComponent({
 </script>
 <template>
     <div>
-        <AFormSection
+        <VCFormSection
             v-if="references.length > 0"
+            title-tag="h2"
             :title="translations.eventSectionReferences"
             :description="translations.eventSectionReferencesHint"
         >
             <ul
-                class="a-form-section-full flex flex-wrap gap-2"
+                class="vc-form-section-full flex flex-wrap gap-2"
                 data-event-references
             >
                 <li
@@ -242,136 +304,120 @@ export default defineComponent({
                     >{{ reference.name ?? reference.id }}</span>
                 </li>
             </ul>
-        </AFormSection>
-        <AFormSection
+        </VCFormSection>
+        <VCFormSection
+            title-tag="h2"
             :title="translations.event"
             :description="translations.eventSectionEventHint"
         >
-            <dl :class="factsClass">
-                <div>
-                    <dt>{{ translations.name }}</dt>
-                    <dd class="font-mono">
-                        {{ entity.scope }}.{{ entity.name }}
-                    </dd>
-                </div>
-                <div>
-                    <dt>{{ translations.createdAt }}</dt>
-                    <dd><VCTimeago :datetime="entity.createdAt" /></dd>
-                </div>
-                <div>
-                    <dt>{{ translations.eventKeptUntil }}</dt>
-                    <dd>
-                        <VCTimeago
-                            v-if="entity.expiring && entity.expiresAt"
-                            :datetime="entity.expiresAt"
-                        />
-                        <span v-else>&ndash;</span>
-                    </dd>
-                </div>
-                <div class="sm:col-span-2">
-                    <dt>{{ translations.id }}</dt>
-                    <dd class="font-mono">
-                        {{ entity.id }}
-                    </dd>
-                </div>
-            </dl>
-        </AFormSection>
-        <AFormSection
+            <VCDescriptionList
+                class="vc-form-section-full"
+                :items="eventItems"
+            >
+                <template #value-name="{ value }">
+                    <span class="font-mono">{{ value }}</span>
+                </template>
+                <template #value-createdAt="{ value }">
+                    <VCTimeago
+                        v-if="value"
+                        :datetime="value"
+                    />
+                </template>
+                <template #value-keptUntil="{ value }">
+                    <VCTimeago
+                        v-if="value"
+                        :datetime="value"
+                    />
+                </template>
+                <template #value-id="{ value }">
+                    <span class="font-mono">{{ value }}</span>
+                </template>
+            </VCDescriptionList>
+        </VCFormSection>
+        <VCFormSection
+            title-tag="h2"
             :title="translations.actor"
             :description="translations.eventSectionActorHint"
         >
-            <dl
-                :class="factsClass"
+            <VCDescriptionList
+                class="vc-form-section-full"
+                :items="actorItems"
                 data-event-actor
             >
-                <div>
-                    <dt>{{ translations.actor }}</dt>
-                    <dd>
-                        <VCLink
-                            v-if="actorTo"
-                            :to="actorTo"
-                        >
-                            {{ entity.actorName ?? entity.actorId }}
-                        </VCLink>
-                        <span v-else>{{ entity.actorName ?? entity.actorId ?? '–' }}</span>
-                    </dd>
-                </div>
-                <div>
-                    <dt>{{ translations.type }}</dt>
-                    <dd>{{ entity.actorType ?? '–' }}</dd>
-                </div>
-                <div class="sm:col-span-2">
-                    <dt>{{ translations.session }}</dt>
-                    <dd>
-                        <VCLink
-                            v-if="sessionTo"
-                            :to="sessionTo"
-                            class="font-mono"
-                        >
-                            {{ entity.sessionId }}
-                        </VCLink>
-                        <span
-                            v-else
-                            class="font-mono"
-                        >{{ entity.sessionId ?? '–' }}</span>
-                    </dd>
-                </div>
-                <div>
-                    <dt>{{ translations.application }}</dt>
-                    <dd>
-                        <VCLink
-                            v-if="clientTo"
-                            :to="clientTo"
-                            class="font-mono"
-                        >
-                            {{ entity.clientId }}
-                        </VCLink>
-                        <span
-                            v-else
-                            class="font-mono"
-                        >{{ entity.clientId ?? '–' }}</span>
-                    </dd>
-                </div>
-            </dl>
-        </AFormSection>
-        <AFormSection
+                <template #value-actor="{ value }">
+                    <VCLink
+                        v-if="actorTo"
+                        :to="actorTo"
+                    >
+                        {{ value }}
+                    </VCLink>
+                </template>
+                <template #value-session="{ value }">
+                    <VCLink
+                        v-if="sessionTo"
+                        :to="sessionTo"
+                        class="font-mono"
+                    >
+                        {{ value }}
+                    </VCLink>
+                    <span
+                        v-else-if="value"
+                        class="font-mono"
+                    >{{ value }}</span>
+                </template>
+                <template #value-application="{ value }">
+                    <VCLink
+                        v-if="clientTo"
+                        :to="clientTo"
+                        class="font-mono"
+                    >
+                        {{ value }}
+                    </VCLink>
+                    <span
+                        v-else-if="value"
+                        class="font-mono"
+                    >{{ value }}</span>
+                </template>
+            </VCDescriptionList>
+        </VCFormSection>
+        <VCFormSection
+            title-tag="h2"
             :title="translations.request"
             :description="translations.eventSectionRequestHint"
         >
-            <dl
-                :class="factsClass"
+            <VCDescriptionList
+                class="vc-form-section-full"
+                :items="requestItems"
                 data-event-request
             >
-                <div class="sm:col-span-2">
-                    <dt>{{ translations.request }}</dt>
-                    <dd class="font-mono">
-                        {{ entity.requestPath ? `${entity.requestMethod ?? ''} ${entity.requestPath}`.trim() : '–' }}
-                    </dd>
-                </div>
-                <div>
-                    <dt>{{ translations.ipAddress }}</dt>
-                    <dd class="font-mono">
-                        {{ entity.requestIpAddress ?? '–' }}
-                    </dd>
-                </div>
-                <div>
-                    <dt>{{ translations.sessionDevice }}</dt>
-                    <dd
+                <template #value-request="{ value }">
+                    <span
+                        v-if="value"
+                        class="font-mono"
+                    >{{ value }}</span>
+                </template>
+                <template #value-ipAddress="{ value }">
+                    <span
+                        v-if="value"
+                        class="font-mono"
+                    >{{ value }}</span>
+                </template>
+                <template #value-device>
+                    <span
                         :title="entity.requestUserAgent ?? undefined"
                         data-event-device
-                    >
-                        {{ device ?? entity.requestUserAgent ?? '–' }}
-                    </dd>
-                </div>
-            </dl>
-        </AFormSection>
-        <AFormSection
+                    >{{ device ?? entity.requestUserAgent ?? '–' }}</span>
+                </template>
+            </VCDescriptionList>
+        </VCFormSection>
+        <VCFormSection
             v-if="changes.length > 0"
+            title-tag="h2"
             :title="translations.activityChanges"
             :description="translations.eventSectionChangesHint"
         >
             <div
-                class="a-form-section-full overflow-x-auto"
+                class="vc-form-section-full overflow-x-auto"
                 data-event-changes
             >
                 <table class="w-full text-sm">
@@ -407,7 +453,7 @@ export default defineComponent({
                     </tbody>
                 </table>
             </div>
-        </AFormSection>
+        </VCFormSection>
         <details
             v-if="dataFormatted"
             class="mt-4"

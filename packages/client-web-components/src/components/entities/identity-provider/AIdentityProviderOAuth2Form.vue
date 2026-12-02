@@ -25,7 +25,7 @@ import {
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { VCFormGroup, VCFormInput } from '@vuecs/forms';
+import { VCFormGroup, VCFormInput, VCFormSection } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import {
     extractValidupResultsFromChild,
@@ -35,7 +35,6 @@ import {
     useTranslations,
 } from '@authup/client-web-kit';
 import {
-    AFormSection,
     AFormSubmit,
     defineEntityManager,
     defineEntityVEmitOptions,
@@ -51,7 +50,7 @@ import { AIdentityProviderProtocol } from './AIdentityProviderProtocol.ts';
 
 export default defineComponent({
     components: {
-        AFormSection,
+        VCFormSection,
         AFormSubmit,
         AIdentityProviderBasicFields,
         AIdentityProviderEnrollmentFields,
@@ -323,8 +322,9 @@ export default defineComponent({
                     :is-invalid="isInvalid"
                     @submit="submit"
                 />
-                <AFormSection
+                <VCFormSection
                     v-else-if="key === 'general'"
+                    title-tag="h2"
                     data-section="general"
                     :title="translationsSection.formSectionGeneral"
                     :description="translationsSection.formSectionGeneralHint"
@@ -335,7 +335,7 @@ export default defineComponent({
                         :busy="busy"
                     >
                         <template v-if="isEditing">
-                            <VCFormGroup class="a-form-section-full">
+                            <VCFormGroup class="vc-form-section-full">
                                 <template #label>
                                     {{ translations.redirectUrl }}
                                 </template>
@@ -345,16 +345,17 @@ export default defineComponent({
                                 />
                             </VCFormGroup>
                         </template>
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <AIdentityProviderBasicFields
                                 :ref="setBasicFieldsRef"
                                 :entity="data"
                             />
                         </div>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'enrollment'"
+                    title-tag="h2"
                     data-section="enrollment"
                     :title="translationsSection.formSectionEnrollment"
                     :description="translationsSection.formSectionEnrollmentHint"
@@ -364,16 +365,17 @@ export default defineComponent({
                         :entity="data"
                         :busy="busy"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <AIdentityProviderEnrollmentFields
                                 :entity="data"
                                 :realm-id="realmId"
                             />
                         </div>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'security'"
+                    title-tag="h2"
                     data-section="security"
                     :title="translationsSection.formSectionSecurity"
                     :description="translationsSection.formSectionSecurityHint"
@@ -383,13 +385,14 @@ export default defineComponent({
                         :entity="data"
                         :busy="busy"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <AIdentityProviderOAuth2ClientFields :entity="data" />
                         </div>
                     </slot>
-                </AFormSection>
-                <AFormSection
+                </VCFormSection>
+                <VCFormSection
                     v-else-if="key === 'endpoints' && !presetEff"
+                    title-tag="h2"
                     data-section="endpoints"
                     :title="translationsSection.formSectionEndpoints"
                     :description="translationsSection.formSectionEndpointsHint"
@@ -399,14 +402,14 @@ export default defineComponent({
                         :entity="data"
                         :busy="busy"
                     >
-                        <div class="a-form-section-full">
+                        <div class="vc-form-section-full">
                             <AIdentityProviderOAuth2EndpointFields
                                 :entity="data"
                                 :discovery="oidcEnabled"
                             />
                         </div>
                     </slot>
-                </AFormSection>
+                </VCFormSection>
                 <slot
                     v-else-if="isCustom(key)"
                     :name="`section-${key}`"

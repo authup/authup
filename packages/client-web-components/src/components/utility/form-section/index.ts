@@ -5,7 +5,4 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-export { default as AFormSection } from './AFormSection.vue';
-export { default as AFormSwitchRow } from './AFormSwitchRow.vue';
 export * from './order.ts';
-export * from './types.ts';

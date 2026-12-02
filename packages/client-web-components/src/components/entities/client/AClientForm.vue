@@ -47,7 +47,12 @@ import {
 import { defineQuery } from '@rapiq/core';
 import { OAuth2TokenGrant } from '@authup/specs';
 import type { FormOption } from '@vuecs/forms';
-import { VCFormCheckbox, VCFormCheckboxGroup } from '@vuecs/forms';
+import {
+    VCFormCheckbox,
+    VCFormCheckboxGroup,
+    VCFormSection,
+    VCFormSwitchRow,
+} from '@vuecs/forms';
 import {
     ValidatorGroup,
     generateName,
@@ -59,9 +64,7 @@ import AFormPolicyPicker from '../policy/AFormPolicyPicker.vue';
 import AClientSecretRotate from './AClientSecretRotate.vue';
 import {
     AFormInputList,
-    AFormSection,
     AFormSubmit,
-    AFormSwitchRow,
     ANameInput,
     ASecretInput,
     defineEntityManager,
@@ -73,9 +76,9 @@ import { CLIENT_FORM_SECTIONS } from './constants.ts';
 
 export default defineComponent({
     components: {
-        AFormSwitchRow,
+        VCFormSwitchRow,
         AClientSecretRotate,
-        AFormSection,
+        VCFormSection,
         AFormSubmit,
         ANameInput,
         AFormPathPicker,
@@ -502,8 +505,9 @@ export default defineComponent({
                     @submit="submit"
                 />
             </div>
-            <AFormSection
+            <VCFormSection
                 v-else-if="key === 'general'"
+                title-tag="h2"
                 data-section="general"
                 :title="translationsApp.formSectionGeneral"
                 :description="translationsApp.formSectionGeneralHint"
@@ -513,7 +517,7 @@ export default defineComponent({
                     :fields="v.fields"
                     :busy="isBusy"
                 >
-                    <div class="a-form-section-full">
+                    <div class="vc-form-section-full">
                         <template v-if="data">
                             <VCFormGroup>
                                 <template #label>
@@ -558,7 +562,7 @@ export default defineComponent({
                             />
                         </VCFormGroup>
                     </IFieldValidation>
-                    <div class="a-form-section-full">
+                    <div class="vc-form-section-full">
                         <IFieldValidation
                             v-slot="{ value }"
                             :field="v.fields.description"
@@ -622,15 +626,16 @@ export default defineComponent({
                             </template>
                         </VCFormGroup>
                     </IFieldValidation>
-                    <AFormSwitchRow
+                    <VCFormSwitchRow
                         v-model="v.fields.active.$model.value"
                         :label="translationsClient.isActive"
                         :hint="translationsHint.clientActiveHint"
                     />
                 </slot>
-            </AFormSection>
-            <AFormSection
+            </VCFormSection>
+            <VCFormSection
                 v-else-if="key === 'authentication'"
+                title-tag="h2"
                 data-section="authentication"
                 :title="translationsApp.formSectionAuthentication"
                 :description="translationsApp.formSectionAuthenticationHint"
@@ -670,7 +675,7 @@ export default defineComponent({
                             />
                         </VCFormGroup>
                     </IFieldValidation>
-                    <div class="a-form-section-full">
+                    <div class="vc-form-section-full">
                         <template v-if="isTLSAuthentication && clientCertificateURI">
                             <VCFormGroup>
                                 <template #label>
@@ -686,7 +691,7 @@ export default defineComponent({
                             </VCFormGroup>
                         </template>
                     </div>
-                    <div class="a-form-section-full">
+                    <div class="vc-form-section-full">
                         <IFieldValidation
                             v-if="isSecretAuthentication && isSecretEditable"
                             v-slot="{ value }"
@@ -703,7 +708,7 @@ export default defineComponent({
                             </VCFormGroup>
                         </IFieldValidation>
                     </div>
-                    <div class="a-form-section-full">
+                    <div class="vc-form-section-full">
                         <template v-if="isSecretAuthentication && isSecretRotatable && data">
                             <VCFormGroup>
                                 <template
@@ -726,13 +731,13 @@ export default defineComponent({
                         </template>
                     </div>
                     <template v-if="isSecretAuthentication && !isEditing">
-                        <AFormSwitchRow
+                        <VCFormSwitchRow
                             v-model="v.fields.secretHashed.$model.value"
                             :label="translationsClient.hashSecret"
                             :hint="translationsHint.clientHashSecretHint"
                         />
                     </template>
-                    <div class="a-form-section-full">
+                    <div class="vc-form-section-full">
                         <IFieldValidation
                             v-slot="{ value }"
                             :field="v.fields.grantTypes"
@@ -760,9 +765,10 @@ export default defineComponent({
                         </IFieldValidation>
                     </div>
                 </slot>
-            </AFormSection>
-            <AFormSection
+            </VCFormSection>
+            <VCFormSection
                 v-else-if="key === 'urls'"
+                title-tag="h2"
                 data-section="urls"
                 :title="translationsApp.formSectionUrls"
                 :description="translationsApp.formSectionUrlsHint"
@@ -843,9 +849,10 @@ export default defineComponent({
                         </VCFormGroup>
                     </IFieldValidation>
                 </slot>
-            </AFormSection>
-            <AFormSection
+            </VCFormSection>
+            <VCFormSection
                 v-else-if="key === 'access'"
+                title-tag="h2"
                 data-section="access"
                 :title="translationsApp.formSectionAccess"
                 :description="translationsApp.formSectionAccessHint"
@@ -855,7 +862,7 @@ export default defineComponent({
                     :fields="v.fields"
                     :busy="isBusy"
                 >
-                    <div class="a-form-section-full">
+                    <div class="vc-form-section-full">
                         <IFieldValidation
                             v-slot="{ value }"
                             :field="v.fields.accessPolicyId"
@@ -880,7 +887,7 @@ export default defineComponent({
                         </IFieldValidation>
                     </div>
                 </slot>
-            </AFormSection>
+            </VCFormSection>
             <slot
                 v-else-if="isCustom(key)"
                 :name="`section-${key}`"
