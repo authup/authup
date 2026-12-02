@@ -78,6 +78,8 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.REDIRECT_URL]: 'Weiterleitungs-URL',
     [TranslatorTranslationAppKey.GENERATED_URL]: 'Generierte URL',
     [TranslatorTranslationAppKey.URL_GENERATOR_OPTIONS]: 'Optionen',
+    [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_UNMATCHED]: 'Keine registrierte Weiterleitungs-URI akzeptiert diese URL: die Autorisierung wird sie ablehnen.',
+    [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_PATTERNS]: 'Registrierte Muster: {{patterns}}',
     [TranslatorTranslationAppKey.CLIENT_AUTHORIZATION]: 'Autorisierung',
     [TranslatorTranslationAppKey.CLIENT_TEST]: 'Testlauf',
     [TranslatorTranslationAppKey.CLIENT_TEST_HINT]: 'Führe den Anmeldeablauf dieses Clients aus und prüfe, was er erhält.',

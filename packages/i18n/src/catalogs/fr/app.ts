@@ -78,6 +78,8 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.REDIRECT_URL]: 'URL de redirection',
     [TranslatorTranslationAppKey.GENERATED_URL]: 'URL générée',
     [TranslatorTranslationAppKey.URL_GENERATOR_OPTIONS]: 'Options',
+    [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_UNMATCHED]: 'Aucune URI de redirection enregistrée n\'accepte cette URL : l\'autorisation la refusera.',
+    [TranslatorTranslationAppKey.URL_GENERATOR_REDIRECT_PATTERNS]: 'Modèles enregistrés : {{patterns}}',
     [TranslatorTranslationAppKey.CLIENT_AUTHORIZATION]: 'Autorisation',
     [TranslatorTranslationAppKey.CLIENT_TEST]: 'Test',
     [TranslatorTranslationAppKey.CLIENT_TEST_HINT]: 'Exécutez le flux de connexion de ce client et examinez ce qu\'il reçoit.',

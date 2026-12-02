@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { buildURL } from '@authup/kit';
+import { buildURL, isSimpleURLMatch } from '@authup/kit';
 
 export type ClientAuthorizeURLInput = {
     apiUrl: string,
@@ -64,18 +64,22 @@ export function buildClientAuthorizeURL(input: ClientAuthorizeURLInput) : string
     return url.href;
 }
 
-/**
- * The redirect URIs a request may name verbatim, from the client's one
- * comma-joined column: a pattern is no redirect URI.
- */
-export function readClientRedirectURIs(value: string | null | undefined) : string[] {
+/** The client's registered redirect URIs and patterns: one comma-joined column. */
+export function readClientRedirectEntries(value: string | null | undefined) : string[] {
     if (!value) {
         return [];
     }
 
-    return value
-        .split(',')
-        .filter((entry) => entry.length > 0 && !entry.includes('*'));
+    return value.split(',').filter((entry) => entry.length > 0);
+}
+
+export function isRedirectPattern(entry: string) : boolean {
+    return entry.includes('*');
+}
+
+/** Whether a redirect URI is one the authorize endpoint would accept. */
+export function isClientRedirectURIAccepted(uri: string, entries: string[]) : boolean {
+    return entries.length > 0 && isSimpleURLMatch(uri, entries);
 }
 
 export async function copyToClipboard(value: string) : Promise<boolean> {
