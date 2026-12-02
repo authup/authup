@@ -7,6 +7,7 @@
 
 export * from './data-view/index.ts';
 export * from './filter-condition/index.ts';
+export * from './assignment-defaults/index.ts';
 export * from './filter-defaults/index.ts';
 export * from './filter-options/index.ts';
 export * from './path-delete/index.ts';

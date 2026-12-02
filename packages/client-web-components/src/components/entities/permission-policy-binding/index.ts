@@ -6,3 +6,4 @@
  */
 
 export { APermissionPolicyBindingButton } from './APermissionPolicyBindingButton.ts';
+export * from './types.ts';

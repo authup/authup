@@ -16,7 +16,12 @@ import {
     runInAppScope,
     useTranslation,
 } from '@authup/client-web-kit';
-import { buildFilterDefaults, buildVuecsInstallOptions, provideDataViewStore  } from '@authup/client-web-components';
+import {
+    buildAssignmentDefaults,
+    buildFilterDefaults,
+    buildVuecsInstallOptions,
+    provideDataViewStore,
+} from '@authup/client-web-components';
 import {
     DEFAULT_LOCALE, 
     LOCALE_CODES, 
@@ -136,6 +141,7 @@ app.use(vuecs, {
     defaults: {
         ...vuecsOptions.defaults,
         ...runInAppScope(app, () => buildFilterDefaults()),
+        ...runInAppScope(app, () => buildAssignmentDefaults()),
         // The breadcrumb `<nav>` landmark's accessible name. `@vuecs/navigation`
         // pins it to the English literal "Breadcrumb" and no page passes
         // `:label`, so without this a screen reader announces it in English

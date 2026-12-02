@@ -12,7 +12,8 @@ import vuecs from '@vuecs/core';
 import installOverlays from '@vuecs/overlays';
 import installTable from '@vuecs/table';
 import { flushPromises, mount } from '@vue/test-utils';
-import { VCFilterSelect, createMemoryFilterStore } from '@vuecs/filters';
+import { createMemoryFilterStore } from '@vuecs/filters';
+import { VCFormSelectSearch } from '@vuecs/forms';
 import { createPinia } from 'pinia';
 import {
     afterEach,
@@ -206,12 +207,11 @@ describe('AEventsView', () => {
         store.set({ actor: 'user' });
         await flushPromises();
 
-        const input = await vi.waitFor(() => wrapper.get('input[type="search"][data-performer-search]'));
+        const input = await vi.waitFor(() => wrapper.get('input[data-performer-search]'));
 
         await input.setValue('carol');
 
-        const select = () => wrapper.findAllComponents(VCFilterSelect)
-            .find((component) => component.props('label') === 'Performed by')!;
+        const select = () => wrapper.findComponent(VCFormSelectSearch);
 
         await vi.waitFor(() => expect(select().props('options')).toEqual([
             { value: FOREIGN_USER_ID, label: 'carol (foreign)' },
@@ -232,12 +232,11 @@ describe('AEventsView', () => {
         store.set({ actor: 'user' });
         await flushPromises();
 
-        const input = await vi.waitFor(() => wrapper.get('input[type="search"][data-performer-search]'));
+        const input = await vi.waitFor(() => wrapper.get('input[data-performer-search]'));
 
         await input.setValue('nobody-matches-this');
 
-        const select = () => wrapper.findAllComponents(VCFilterSelect)
-            .find((component) => component.props('label') === 'Performed by')!;
+        const select = () => wrapper.findComponent(VCFormSelectSearch);
 
         await vi.waitFor(() => expect(select().props('options')).toEqual([]));
 
@@ -252,14 +251,14 @@ describe('AEventsView', () => {
         store.set({ actor: 'user' });
         await flushPromises();
 
-        const input = await vi.waitFor(() => wrapper.get('input[type="search"][data-performer-search]'));
+        const input = await vi.waitFor(() => wrapper.get('input[data-performer-search]'));
 
         await input.setValue('carol');
 
         store.set({ actor: 'client' });
         await flushPromises();
 
-        const next = await vi.waitFor(() => wrapper.get<HTMLInputElement>('input[type="search"][data-performer-search]'));
+        const next = await vi.waitFor(() => wrapper.get<HTMLInputElement>('input[data-performer-search]'));
 
         expect(next.element.value).toEqual('');
     });
@@ -305,5 +304,48 @@ describe('AEventsView', () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain('Performed by');
+    });
+
+    it('should name the performer search after its field', async () => {
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
+
+        const { wrapper, store } = mountView();
+
+        store.set({ actor: 'user' });
+        await flushPromises();
+
+        const input = await vi.waitFor(() => wrapper.get('input[data-performer-search]'));
+
+        expect(input.attributes('aria-label')).toEqual('Performed by');
+        expect(input.attributes('role')).toEqual('combobox');
+    });
+
+    it('should clear the performer through the Any choice', async () => {
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
+
+        const { wrapper, store } = mountView();
+
+        store.set({ actor: 'user', performer: USER_ID });
+        await flushPromises();
+
+        const input = await vi.waitFor(() => wrapper.get('input[data-performer-search]'));
+
+        await input.trigger('focus');
+        await input.trigger('click');
+
+        const any = await vi.waitFor(() => {
+            const option = wrapper
+                .findAll('[role="option"]')
+                .find((item) => item.text() === 'Any');
+
+            expect(option).toBeDefined();
+
+            return option!;
+        });
+
+        await any.trigger('click');
+        await flushPromises();
+
+        expect(store.values.value.performer).toBeUndefined();
     });
 });

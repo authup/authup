@@ -36,6 +36,7 @@ import {
 import { TranslatorTranslationActionKey, TranslatorTranslationClientKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { injectHTTPClient, useEntityNameTranslator, useTranslation } from '@authup/client-web-kit';
 import { DEFAULT_BUTTON_SIZE, SlotName } from '../../../core/index.ts';
+import type { PermissionPolicyBindingSubmit } from './types.ts';
 import { hasOwnProperty } from '@authup/kit';
 import { APolicies } from '../policy/APolicies.ts';
 import APolicyInlineInfo from '../policy/APolicyInlineInfo.vue';
@@ -63,6 +64,12 @@ export const APermissionPolicyBindingButton = defineComponent({
         size: {
             type: String as PropType<ButtonSize>,
             default: DEFAULT_BUTTON_SIZE,
+        },
+        // Create mode only: hands the staged binding to the caller, which creates the
+        // junction, instead of creating it here.
+        submit: {
+            type: Function as PropType<PermissionPolicyBindingSubmit>,
+            default: undefined,
         },
     },
     emits: ['created', 'updated', 'failed'],
@@ -179,6 +186,25 @@ export const APermissionPolicyBindingButton = defineComponent({
         // switching the control to edit mode. The server caps the chosen scope.
         const handleCreate = async () => {
             if (busy.value || !isCreateMode() || !props.entity) {
+                return;
+            }
+
+            if (props.submit) {
+                busy.value = true;
+
+                try {
+                    const done = await props.submit({
+                        realmScope: currentRealmScope.value ?? undefined,
+                        policyId: currentPolicyId.value ?? undefined,
+                    });
+
+                    if (done) {
+                        modalOpen.value = false;
+                    }
+                } finally {
+                    busy.value = false;
+                }
+
                 return;
             }
 

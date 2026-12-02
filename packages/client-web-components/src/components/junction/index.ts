@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-export { default as AJunctionAssignDialog } from './AJunctionAssignDialog.vue';
 export { default as AJunctionAssignments } from './AJunctionAssignments.vue';
 export * from './definitions.ts';
 export * from './types.ts';

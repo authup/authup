@@ -349,7 +349,6 @@ export default defineComponent({
             :data-realm-count="card.key"
             class="min-w-0"
         >
-            <!-- Upstream: tada5hi/vuecs#1837 (slot props read with optional chaining until they are typed as passed) -->
             <VCStatCard
                 :as="card.to ? VCLink : 'div'"
                 :to="card.to"
@@ -358,14 +357,14 @@ export default defineComponent({
                 :value="card.total"
                 :subtitle="card.subtitle"
             >
-                <template #value="slotProps">
-                    <span data-count-total>{{ slotProps?.value ?? slotProps?.placeholder }}</span>
+                <template #value="{ value, placeholder }">
+                    <span data-count-total>{{ value ?? placeholder }}</span>
                 </template>
-                <template #subtitle="slotProps">
+                <template #subtitle="{ subtitle }">
                     <span
-                        v-if="slotProps?.subtitle"
+                        v-if="subtitle"
                         data-count-subtitle
-                    >{{ slotProps.subtitle }}</span>
+                    >{{ subtitle }}</span>
                 </template>
             </VCStatCard>
         </div>

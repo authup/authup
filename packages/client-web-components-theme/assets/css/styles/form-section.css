@@ -5,26 +5,21 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-/* Upstream: tada5hi/vuecs#1836 (local override until VCFormSection reads its heading width from a variable) */
-
-/*
- * A wide `aside` form section keeps a fixed 13rem heading column and gives
- * the fields the rest, instead of vuecs' one third for the heading. Same
- * selector and container query as the rule it overrides, in the same layer
- * and imported after it.
- */
 @layer components {
+    /*
+     * A wide `aside` form section keeps a fixed 13rem heading column and
+     * gives the fields the rest, instead of vuecs' one third for the heading.
+     */
+    .vc-form-section {
+        --vc-form-section-head-width: 13rem;
+        --vc-form-section-body-width: 1fr;
+    }
+
     /*
      * Fields are spaced by the theme's `formGroup` margin and switch rows by
      * their own padding and rule, so the body adds no row gap of its own.
      */
     .vc-form-section > .vc-form-section-inner > .vc-form-section-body {
         row-gap: 0;
-    }
-
-    @container (width >= 48rem) {
-        .vc-form-section[data-layout="aside"] > .vc-form-section-inner {
-            grid-template-columns: 13rem minmax(0, 1fr);
-        }
     }
 }

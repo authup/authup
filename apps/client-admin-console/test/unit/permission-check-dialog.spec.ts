@@ -380,7 +380,7 @@ describe('permission check dialog', () => {
 
         const { wrapper } = await mountPermissions();
 
-        await vi.waitFor(() => expect(wrapper.find('[data-assign-open]').exists()).toBe(true), { timeout: 10_000 });
+        await vi.waitFor(() => expect(wrapper.findAll('button').some((button) => button.text() === 'Assign')).toBe(true), { timeout: 10_000 });
         expect(wrapper.find('[data-check-open]').exists()).toBe(false);
 
         wrapper.unmount();
@@ -391,7 +391,7 @@ describe('permission check dialog', () => {
 
         const { wrapper } = await mountPermissions();
 
-        await vi.waitFor(() => expect(wrapper.find('[data-assign-open]').exists()).toBe(true), { timeout: 10_000 });
+        await vi.waitFor(() => expect(wrapper.findAll('button').some((button) => button.text() === 'Assign')).toBe(true), { timeout: 10_000 });
         expect(wrapper.find('[data-check-open]').exists()).toBe(false);
 
         wrapper.unmount();
@@ -402,7 +402,7 @@ describe('permission check dialog', () => {
 
         const { wrapper } = await mountPermissions(`/users/${USER_ID}/access/roles`);
 
-        await vi.waitFor(() => expect(wrapper.find('[data-assign-open]').exists()).toBe(true), { timeout: 10_000 });
+        await vi.waitFor(() => expect(wrapper.findAll('button').some((button) => button.text() === 'Assign')).toBe(true), { timeout: 10_000 });
         expect(wrapper.find('[data-check-open]').exists()).toBe(false);
 
         wrapper.unmount();

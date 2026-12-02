@@ -32,7 +32,7 @@ import {
     VCFilterSearch,
     VCFilterSelect,
 } from '@vuecs/filters';
-import { VCFormDateRange, VCFormInput } from '@vuecs/forms';
+import { VCFormDateRange, VCFormSelectSearch } from '@vuecs/forms';
 import type { FormOption } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import { VCLink } from '@vuecs/link';
@@ -92,7 +92,7 @@ export default defineComponent({
         VCFilterSearch,
         VCFilterSelect,
         VCFormDateRange,
-        VCFormInput,
+        VCFormSelectSearch,
         VCIcon,
         VCTimeago,
     },
@@ -248,7 +248,7 @@ export default defineComponent({
             performerTerm.value = value ?? '';
         };
 
-        const { options: performerOptions } = usePerformerSearchOptions({
+        const { options: performerOptions, busy: performerBusy } = usePerformerSearchOptions({
             type: performerType,
             term: performerTerm,
             selected: () => view.filter.values.value.performer || undefined,
@@ -269,6 +269,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ACTIVITY_CHANGES },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ANY },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.ACTIVITY },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SEARCH },
             {
@@ -384,7 +385,7 @@ export default defineComponent({
             handleFailed: (e: Error) => emit('failed', e),
             canReadPerformers,
             performerOptions,
-            performerTerm,
+            performerBusy,
             performerType,
             setPerformerTerm,
             query,
@@ -542,25 +543,25 @@ export default defineComponent({
                     @update:model-value="set({ actor: $event, performer: undefined })"
                 />
             </VCFilterField>
-            <!-- Upstream: tada5hi/vuecs#1821, #1840 (search input plus select until VCFormSelectSearch is an accessible combobox) -->
             <VCFilterField
                 v-if="performerType && (canReadPerformers || values.performer)"
                 :label="translations.performedBy"
             >
-                <VCFormInput
-                    v-if="canReadPerformers"
-                    :model-value="performerTerm"
-                    type="search"
-                    :placeholder="translations.search"
-                    :aria-label="translations.search"
-                    data-performer-search
-                    @update:model-value="setPerformerTerm"
-                />
-                <VCFilterSelect
-                    :model-value="values.performer"
+                <!-- remote: the typed term arrives debounced, the matches come from the server -->
+                <!-- keyed by the type: another type starts with an empty input -->
+                <VCFormSelectSearch
+                    :key="performerType"
+                    :model-value="values.performer ?? null"
                     :options="performerOptions"
-                    :label="translations.performedBy"
-                    @update:model-value="set({ performer: $event })"
+                    :busy="performerBusy"
+                    :placeholder="translations.search"
+                    :aria-label="translations.performedBy"
+                    :clear-label="translations.filterAny"
+                    clearable
+                    remote
+                    data-performer-search
+                    @update:search="setPerformerTerm"
+                    @update:model-value="set({ performer: typeof $event === 'string' && $event ? $event : undefined })"
                 />
             </VCFilterField>
             <VCFilterField

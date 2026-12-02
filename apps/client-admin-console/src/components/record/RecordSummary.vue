@@ -68,7 +68,6 @@ export default defineComponent({
         :data-record-summary="view.key"
         class="min-w-0"
     >
-        <!-- Upstream: tada5hi/vuecs#1837 (slot props read with optional chaining until they are typed as passed) -->
         <VCStatCard
             :as="url ? VCLink : 'div'"
             :to="url"
@@ -78,14 +77,14 @@ export default defineComponent({
             :value="loaded ? summary.total : undefined"
             :subtitle="summary.latest ? summary.latest.label : (summary.items.map((item) => item.label).join(', ') || undefined)"
         >
-            <template #value="slotProps">
-                <span data-count-total>{{ slotProps?.value ?? slotProps?.placeholder }}</span>
+            <template #value="{ value, placeholder }">
+                <span data-count-total>{{ value ?? placeholder }}</span>
             </template>
-            <template #subtitle="slotProps">
+            <template #subtitle="{ subtitle }">
                 <span
-                    v-if="slotProps?.subtitle"
+                    v-if="subtitle"
                     data-count-subtitle
-                >{{ slotProps.subtitle }}</span>
+                >{{ subtitle }}</span>
             </template>
             <template #timestamp>
                 <VCTimeago
