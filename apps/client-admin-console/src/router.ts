@@ -76,10 +76,12 @@ function recordTabRoutes(section: LayoutSection) : RouteRecordRaw[] {
                         beforeEnter: (to) => {
                             const { view, ...query } = to.query;
 
-                            const isTabView = typeof view === 'string' && tabViews.some((entry) => entry.key === view);
+                            const target = typeof view === 'string' ?
+                                tabViews.find((entry) => entry.key === view || entry.aliases?.includes(view)) :
+                                undefined;
 
-                            if (isTabView) {
-                                return { path: `${to.path.replace(/\/$/, '')}/${view}`, query };
+                            if (target) {
+                                return { path: `${to.path.replace(/\/$/, '')}/${target.key}`, query };
                             }
 
                             return true;
@@ -91,11 +93,19 @@ function recordTabRoutes(section: LayoutSection) : RouteRecordRaw[] {
                         props: { section, view: view.key },
                         meta: { recordView: view.key },
                     })),
+                    ...tabViews.flatMap((view) => (view.aliases ?? []).map((alias) : RouteRecordRaw => ({
+                        path: alias,
+                        redirect: (to) => ({
+                            path: `/${section}/${to.params.id}/${view.tab}/${view.key}`,
+                            query: to.query,
+                        }),
+                    }))),
                 ],
             };
         }),
-        ...views.map((view) : RouteRecordRaw => ({
-            path: view.key,
+        ...views.flatMap((view) => [view.key, ...(view.aliases ?? [])]
+            .map((path) => ({ view, path }))).map(({ view, path }) : RouteRecordRaw => ({
+            path,
             redirect: (to) => ({
                 path: `/${section}/${to.params.id}/${view.tab}/${view.key}`,
                 query: to.query,
@@ -153,6 +163,11 @@ export const routes : RouteRecordRaw[] = [
                 meta: auth([PermissionName.CLIENT_CREATE]),
             },
         ],
+    },
+    {
+        path: '/clients/test/callback',
+        component: () => import('./pages/clients/test/callback.vue'),
+        meta: auth(),
     },
     {
         path: '/clients/:id',
