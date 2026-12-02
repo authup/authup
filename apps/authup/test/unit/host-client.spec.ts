@@ -207,6 +207,16 @@ describe('createHostClient', () => {
             expiresAt: 61_000,
         });
     });
+
+    it('derives no expiry from a grant that names none', () => {
+        expect(tokensFromGrant({
+            access_token: 'opaque',
+            token_type: 'Bearer',
+        }, 1000)).toEqual({
+            accessToken: 'opaque',
+            refreshToken: undefined,
+        });
+    });
 });
 
 describe('openHost', () => {
