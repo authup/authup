@@ -190,4 +190,26 @@ describe('components/entities/realm/ARealmSwitcher', () => {
 
         expect(names()[0]).toEqual(current.name);
     });
+
+    it('should pin the current realm when it is beyond the page the list reads', async () => {
+        allowRealmRead(true);
+
+        const beyond = { id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2eff', name: 'zulu' } as Realm;
+
+        const { wrapper, store } = await mountSwitcher({
+            ...realmHandlers([MASTER, OTHER]),
+            'GET /realms/:id': () => ({ data: beyond, meta: {} }),
+        });
+
+        store.setRealmManagement(beyond);
+        await flushPromises();
+
+        await wrapper.find('button.a-realm-switcher-toggle').trigger('click');
+        await flushPromises();
+
+        const options = [...document.body.querySelectorAll('.a-realm-switcher-option')];
+
+        expect(options.map((option) => option.textContent?.trim())).toEqual(['zulu', 'master', 'Other']);
+        expect(options[0]!.getAttribute('aria-current')).toEqual('true');
+    });
 });

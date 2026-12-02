@@ -142,6 +142,17 @@ export default defineComponent({
 
                 if (match) {
                     pinned.value = match;
+                } else if (props.pinnedId && pinned.value?.id !== props.pinnedId) {
+                    // beyond the page the list reads: fetched on its own
+                    try {
+                        const { data } = await client.realm.getOne(props.pinnedId);
+
+                        if (current === generation) {
+                            pinned.value = data;
+                        }
+                    } catch {
+                        // listed unpinned
+                    }
                 }
 
                 if (!term && props.autoSelectSingle && items.value.length === 1) {

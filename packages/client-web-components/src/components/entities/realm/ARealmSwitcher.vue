@@ -6,7 +6,7 @@
   -->
 <script lang="ts">
 import type { Realm } from '@authup/core-kit';
-import { PermissionName } from '@authup/core-kit';
+import { EntityType, PermissionName } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationEntityKey,
@@ -30,6 +30,7 @@ import {
     useId,
     watch,
 } from 'vue';
+import { defineEntitySocketManager } from '../../utility/entity/socket/index.ts';
 import ARealmSwitcherList from './ARealmSwitcherList.vue';
 import type { RealmSwitcherMode, RealmSwitcherSlots } from './types.ts';
 
@@ -61,10 +62,10 @@ export default defineComponent({
         const canRead = usePermissionCheck({ name: PermissionName.REALM_READ });
         const several = ref(false);
 
-        watch(canRead, async (value) => {
-            several.value = false;
+        const probe = async () => {
+            if (!canRead.value) {
+                several.value = false;
 
-            if (!value) {
                 return;
             }
 
@@ -73,9 +74,19 @@ export default defineComponent({
 
                 several.value = response.data.length > 1;
             } catch {
-                // stays a label
+                // keeps the last verdict
             }
-        }, { immediate: true });
+        };
+
+        watch(canRead, probe, { immediate: true });
+
+        // A realm created or deleted while the sidebar stays mounted turns the
+        // label into a switcher or back; without realtime the next mount does.
+        defineEntitySocketManager({
+            type: EntityType.REALM,
+            onCreated: probe,
+            onDeleted: probe,
+        });
 
         const interactive = computed(() => canRead.value && several.value);
 
