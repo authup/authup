@@ -22,20 +22,12 @@ export type RealmPickerSlots = {
 /** `popover` floats the list under the toggle, `inline` expands it below. */
 export type RealmSwitcherMode = 'popover' | 'inline';
 
-/** A url or a route location, as `<VCLink :to>` takes it. */
-export type RealmSwitcherManageTarget = string | Record<string, any>;
-
 export type RealmSwitcherLabelSlotProps = {
     realm: RealmMinimal,
     caption: string,
     label: string,
 };
 
-export type RealmSwitcherManageSlotProps = {
-    label: string,
-};
-
 export type RealmSwitcherSlots = {
     label?: RealmSwitcherLabelSlotProps,
-    manage?: RealmSwitcherManageSlotProps,
 };

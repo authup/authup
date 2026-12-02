@@ -21,7 +21,6 @@ import { VCIcon } from '@vuecs/icon';
 import { storeToRefs } from 'pinia';
 import { computed, defineComponent } from 'vue';
 import { Navigation } from '../config/layout/index.ts';
-import { LayoutSection, buildSectionURLs } from '../config/layout/sections.ts';
 import PageSessionRow from './session-row.vue';
 
 export default defineComponent({
@@ -92,7 +91,6 @@ export default defineComponent({
             authenticated,
             tokenExpiresIn,
             docsUrl,
-            realmsUrl: buildSectionURLs(LayoutSection.REALMS).overviewUrl,
             sideItems,
             sideItemsWatch,
             translationsApp,
@@ -112,7 +110,6 @@ export default defineComponent({
             <ARealmSwitcher
                 class="sidebar-realm"
                 :mode="drawer ? 'inline' : 'popover'"
-                :manage-to="realmsUrl"
             />
 
             <div class="sidebar-body">

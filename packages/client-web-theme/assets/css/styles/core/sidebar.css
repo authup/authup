@@ -144,8 +144,7 @@
     --authup-realm-switcher-list-max-height: calc(8 * 44px);
 }
 
-.page-sidebar-drawer .a-realm-switcher-option,
-.page-sidebar-drawer .a-realm-switcher-manage {
+.page-sidebar-drawer .a-realm-switcher-option {
     min-height: 44px;
 }
 

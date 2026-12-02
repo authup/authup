@@ -115,7 +115,6 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.LIGHT_MODE]: 'Hell',
     [TranslatorTranslationAppKey.DARK_MODE]: 'Dunkel',
     [TranslatorTranslationAppKey.SWITCH_REALM]: 'Realm wechseln',
-    [TranslatorTranslationAppKey.MANAGE_REALMS]: 'Realms verwalten…',
 
     [TranslatorTranslationAppKey.SESSION_RENEW]: 'Die Sitzung wird erneuert in {countdown}.',
     [TranslatorTranslationAppKey.MINUTES]: 'Minute(n)',

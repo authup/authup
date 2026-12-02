@@ -27,6 +27,7 @@ const OTHER = {
     name: 'other',
     displayName: 'Other',
 } as Realm;
+const THIRD = { id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3c', name: 'third' } as Realm;
 
 function realmHandlers(realms: Realm[]) : FakeHandlerMap {
     return { 'GET /realms': () => ({ data: realms, meta: { total: realms.length } }) };
@@ -87,10 +88,10 @@ describe('components/entities/realm/ARealmSwitcher', () => {
         expect(wrapper.find('button').exists()).toBe(false);
     });
 
-    it('should list the realms in a popover, mark the current one and switch to the selected one', async () => {
+    it('should list the realms in a popover under a focused search, mark the current one and switch to the selected one', async () => {
         allowRealmRead(true);
 
-        const { wrapper, store } = await mountSwitcher(realmHandlers([MASTER, OTHER]), { manageTo: '/realms' });
+        const { wrapper, store } = await mountSwitcher(realmHandlers([MASTER, OTHER, THIRD]));
 
         const toggle = wrapper.find('button.a-realm-switcher-toggle');
 
@@ -102,9 +103,10 @@ describe('components/entities/realm/ARealmSwitcher', () => {
 
         const options = [...document.body.querySelectorAll<HTMLButtonElement>('.a-realm-switcher-option')];
 
-        expect(options.map((option) => option.textContent?.trim())).toEqual(['master', 'Other']);
-        expect(options.map((option) => option.getAttribute('aria-current'))).toEqual(['true', null]);
-        expect(document.body.querySelector('.a-realm-switcher-manage')?.getAttribute('href')).toEqual('/realms');
+        expect(options.map((option) => option.textContent?.trim())).toEqual(['master', 'Other', 'third']);
+        expect(options.map((option) => option.getAttribute('aria-current'))).toEqual(['true', null, null]);
+        expect(document.activeElement).toBe(document.body.querySelector('.a-realm-search-input'));
+        expect(document.body.querySelector('a')).toBeNull();
 
         options[1]!.click();
         await flushPromises();
@@ -119,7 +121,7 @@ describe('components/entities/realm/ARealmSwitcher', () => {
         expect(wrapper.find('.a-realm-switcher-name').text()).toEqual('Other');
     });
 
-    it('should expand the list inline and offer no manage link without a target', async () => {
+    it('should expand the list inline under the search', async () => {
         allowRealmRead(true);
 
         const { wrapper } = await mountSwitcher(realmHandlers([MASTER, OTHER]), { mode: 'inline' });
@@ -133,7 +135,7 @@ describe('components/entities/realm/ARealmSwitcher', () => {
 
         expect(toggle.attributes('aria-expanded')).toEqual('true');
         expect(wrapper.findAll('.a-realm-switcher-inline .a-realm-switcher-option')).toHaveLength(2);
-        expect(wrapper.find('.a-realm-switcher-manage').exists()).toBe(false);
+        expect(wrapper.find('.a-realm-switcher-inline .a-realm-search-input').exists()).toBe(true);
 
         await wrapper.findAll('.a-realm-switcher-option')[1]!.trigger('click');
         await flushPromises();
@@ -142,7 +144,7 @@ describe('components/entities/realm/ARealmSwitcher', () => {
         expect(wrapper.find('.a-realm-switcher-name').text()).toEqual('Other');
     });
 
-    it('should search on the server past the threshold, focused on open, with the current realm first', async () => {
+    it('should search on the server, with the current realm first', async () => {
         allowRealmRead(true);
 
         const many = 'abcdefghijkl'.split('').map((letter, index) => ({

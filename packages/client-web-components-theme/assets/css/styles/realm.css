@@ -313,9 +313,9 @@
     }
 
     /*
-     * Search and "Manage realms" stay put; the options between them scroll,
-     * at most about eight rows tall, and shrink further to keep the
-     * popover inside the viewport.
+     * The search stays put; the options below it scroll, at most about
+     * eight rows tall, and shrink further to keep the popover inside the
+     * viewport.
      */
     .a-realm-switcher-list,
     .a-realm-switcher-list .a-realm-select {
@@ -348,8 +348,7 @@
         gap: 0;
     }
 
-    .a-realm-switcher-option:focus-visible,
-    .a-realm-switcher-manage:focus-visible {
+    .a-realm-switcher-option:focus-visible {
         outline: 2px solid var(--authup-realm-switcher-check-color);
         outline-offset: -2px;
     }
@@ -361,8 +360,7 @@
         border-radius: 0.375rem;
     }
 
-    .a-realm-switcher-option,
-    .a-realm-switcher-manage {
+    .a-realm-switcher-option {
         display: flex;
         align-items: center;
         gap: 0.5rem;
@@ -378,8 +376,7 @@
         cursor: pointer;
     }
 
-    .a-realm-switcher-option:hover,
-    .a-realm-switcher-manage:hover {
+    .a-realm-switcher-option:hover {
         background-color: var(--authup-realm-switcher-hover-background);
     }
 
@@ -400,17 +397,6 @@
         color: var(--authup-realm-switcher-check-color);
     }
 
-    .a-realm-switcher-manage {
-        color: var(--authup-realm-switcher-color-muted);
-    }
 
-    .a-realm-switcher-manage:hover {
-        color: var(--authup-realm-switcher-color);
-    }
 
-    .a-realm-switcher-separator {
-        margin: 6px 0;
-        border: 0;
-        border-top: 1px solid color-mix(in oklab, var(--authup-realm-switcher-color-muted) 30%, transparent);
-    }
 }

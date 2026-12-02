@@ -31,7 +31,7 @@ import {
     watch,
 } from 'vue';
 import ARealmSwitcherList from './ARealmSwitcherList.vue';
-import type { RealmSwitcherManageTarget, RealmSwitcherMode, RealmSwitcherSlots } from './types.ts';
+import type { RealmSwitcherMode, RealmSwitcherSlots } from './types.ts';
 
 // The store's management realm, as a switcher when the session can read
 // more than one realm and as a plain label otherwise. Selecting a realm
@@ -49,11 +49,6 @@ export default defineComponent({
             type: String as PropType<RealmSwitcherMode>,
             default: 'popover',
             validator: (value: string) => value === 'popover' || value === 'inline',
-        },
-        // where "Manage realms" leads; no link without it
-        manageTo: {
-            type: [String, Object] as PropType<RealmSwitcherManageTarget>,
-            default: undefined,
         },
     },
     emits: { select: (realm: Realm) => !!realm },
@@ -99,7 +94,6 @@ export default defineComponent({
                 count: 1,
             },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.SWITCH_REALM },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.MANAGE_REALMS },
         ]);
 
         const toggleLabel = computed(() => `${translations.switchRealm}: ${label.value}`);
@@ -203,22 +197,9 @@ export default defineComponent({
                 :id="listId"
                 class="a-realm-switcher-inline"
                 :current-id="realmManagement.id"
-                :manage-to="manageTo"
-                :manage-label="translations.manageRealms"
                 @select="select"
-                @navigate="close"
                 @close="dismiss"
-            >
-                <template
-                    v-if="$slots.manage"
-                    #default="props"
-                >
-                    <slot
-                        name="manage"
-                        v-bind="props"
-                    />
-                </template>
-            </ARealmSwitcherList>
+            />
         </template>
 
         <VCPopover
@@ -258,21 +239,8 @@ export default defineComponent({
             >
                 <ARealmSwitcherList
                     :current-id="realmManagement.id"
-                    :manage-to="manageTo"
-                    :manage-label="translations.manageRealms"
                     @select="select"
-                    @navigate="close"
-                >
-                    <template
-                        v-if="$slots.manage"
-                        #default="props"
-                    >
-                        <slot
-                            name="manage"
-                            v-bind="props"
-                        />
-                    </template>
-                </ARealmSwitcherList>
+                />
             </VCPopoverContent>
         </VCPopover>
     </div>

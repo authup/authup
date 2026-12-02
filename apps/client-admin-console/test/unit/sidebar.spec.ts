@@ -98,11 +98,11 @@ async function mountSidebar(pinia = createPinia(), drawer = false) {
 }
 
 describe('components/sidebar', () => {
-    it('should open the realm switcher in a popover, leading to the realms section', async () => {
+    it('should open the realm switcher in a popover', async () => {
         const wrapper = await mountSidebar();
         const switcher = wrapper.findComponent(ARealmSwitcher);
 
-        expect(switcher.props()).toMatchObject({ mode: 'popover', manageTo: '/realms' });
+        expect(switcher.props()).toMatchObject({ mode: 'popover' });
         // pinned above the scrolling list
         expect(switcher.element.nextElementSibling?.classList.contains('sidebar-body')).toBe(true);
     });
@@ -110,7 +110,7 @@ describe('components/sidebar', () => {
     it('should expand the realm switcher inline in the drawer', async () => {
         const wrapper = await mountSidebar(createPinia(), true);
 
-        expect(wrapper.findComponent(ARealmSwitcher).props()).toMatchObject({ mode: 'inline', manageTo: '/realms' });
+        expect(wrapper.findComponent(ARealmSwitcher).props()).toMatchObject({ mode: 'inline' });
     });
 
     // The resolver awaits its permission checks, so only the watch list
