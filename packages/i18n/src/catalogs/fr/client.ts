@@ -179,7 +179,7 @@ export const TranslatorTranslationClientFrench : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.MFA_RECOVERY_NUDGE_GENERATE]: 'Générer des codes de récupération',
     [TranslatorTranslationClientKey.MFA_RECOVERY_NUDGE_SKIP]: 'Ignorer pour l\'instant',
     [TranslatorTranslationClientKey.LANDING_TITLE]: 'Identité et accès, au même endroit',
-    [TranslatorTranslationClientKey.LANDING_INTRO]: 'Choisissez où aller : votre compte, l\'administration ou les points de terminaison ci-dessous.',
+    [TranslatorTranslationClientKey.LANDING_INTRO]: 'Choisissez où aller. Tout commence ici.',
     [TranslatorTranslationClientKey.LANDING_SIGN_IN]: 'Se connecter',
     [TranslatorTranslationClientKey.LANDING_REGISTER]: 'S\'inscrire',
     [TranslatorTranslationClientKey.LANDING_ACCOUNT]: 'Compte',
