@@ -80,7 +80,7 @@ describe('ALanding', () => {
         expect(hrefs(wrapper).some((href) => href.endsWith('/register'))).toBe(false);
     });
 
-    it('should link the API reference only while the docs are served', () => {
+    it('should list the OpenAPI UI only while the docs are served', () => {
         const without = mountKitComponent(ALanding, { status: createStatus() });
 
         expect(hrefs(without.wrapper).some((href) => href.endsWith('/docs'))).toBe(false);
@@ -90,7 +90,7 @@ describe('ALanding', () => {
         expect(hrefs(withDocs.wrapper)).toContain('https://auth.example.com/docs');
     });
 
-    it('should list the endpoints, the OpenAPI document only while the docs are served', () => {
+    it('should list the endpoints, the OpenAPI document and UI only while the docs are served', () => {
         const urls = (status: ALandingStatus) => mountKitComponent(ALanding, { status }).wrapper
             .findAll('.a-landing-endpoint-url')
             .map((link) => link.text());
@@ -101,8 +101,13 @@ describe('ALanding', () => {
             'https://auth.example.com/realms',
         ]);
 
-        expect(urls(createStatus({ docs: 'https://auth.example.com/docs' })))
-            .toContain('https://auth.example.com/docs/openapi.json');
+        expect(urls(createStatus({ docs: 'https://auth.example.com/docs' }))).toEqual([
+            'https://auth.example.com',
+            'https://auth.example.com/.well-known/openid-configuration',
+            'https://auth.example.com/docs/openapi.json',
+            'https://auth.example.com/docs',
+            'https://auth.example.com/realms',
+        ]);
     });
 
     it('should name the version in the footer', () => {

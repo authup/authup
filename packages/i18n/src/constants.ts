@@ -268,7 +268,7 @@ export enum TranslatorTranslationClientKey {
     LANDING_BASE_URL = 'landingBaseUrl',
     LANDING_COPY = 'landingCopy',
     LANDING_OPENAPI_DOCUMENT = 'landingOpenapiDocument',
-    LANDING_API_REFERENCE = 'landingApiReference',
+    LANDING_OPENAPI_UI = 'landingOpenapiUi',
     LANDING_OPENID_CONFIGURATION = 'landingOpenidConfiguration',
     LANDING_REALMS = 'landingRealms',
 }

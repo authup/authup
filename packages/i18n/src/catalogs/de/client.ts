@@ -191,7 +191,7 @@ export const TranslatorTranslationClientGerman : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.LANDING_BASE_URL]: 'Basis-URL',
     [TranslatorTranslationClientKey.LANDING_COPY]: 'Kopieren',
     [TranslatorTranslationClientKey.LANDING_OPENAPI_DOCUMENT]: 'OpenAPI-Dokument',
-    [TranslatorTranslationClientKey.LANDING_API_REFERENCE]: 'API-Referenz',
+    [TranslatorTranslationClientKey.LANDING_OPENAPI_UI]: 'OpenAPI-Oberfläche',
     [TranslatorTranslationClientKey.LANDING_OPENID_CONFIGURATION]: 'OpenID-Konfiguration',
     [TranslatorTranslationClientKey.LANDING_REALMS]: 'Organisationen',
 

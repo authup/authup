@@ -194,27 +194,6 @@
         color: var(--authup-auth-surface-color-muted);
     }
 
-    .a-landing-developers-head {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 1rem;
-    }
-
-    .a-landing-docs-link {
-        display: inline-flex;
-        align-items: center;
-        min-height: 2.75rem;
-        font-size: 0.875rem;
-        font-weight: 600;
-        color: var(--authup-auth-accent);
-        text-decoration: none;
-    }
-
-    .a-landing-docs-link:hover {
-        color: var(--authup-auth-surface-color);
-    }
-
     .a-landing-endpoints {
         margin: 0;
         padding: 0;

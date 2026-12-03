@@ -191,7 +191,7 @@ export const TranslatorTranslationClientFrench : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.LANDING_BASE_URL]: 'URL de base',
     [TranslatorTranslationClientKey.LANDING_COPY]: 'Copier',
     [TranslatorTranslationClientKey.LANDING_OPENAPI_DOCUMENT]: 'Document OpenAPI',
-    [TranslatorTranslationClientKey.LANDING_API_REFERENCE]: 'Référence de l\'API',
+    [TranslatorTranslationClientKey.LANDING_OPENAPI_UI]: 'Interface OpenAPI',
     [TranslatorTranslationClientKey.LANDING_OPENID_CONFIGURATION]: 'Configuration OpenID',
     [TranslatorTranslationClientKey.LANDING_REALMS]: 'Domaines',
 

@@ -44,7 +44,7 @@ export default defineComponent({
             { namespace, key: TranslatorTranslationClientKey.LANDING_QUICK_LINKS },
             { namespace, key: TranslatorTranslationClientKey.LANDING_BASE_URL },
             { namespace, key: TranslatorTranslationClientKey.LANDING_COPY },
-            { namespace, key: TranslatorTranslationClientKey.LANDING_API_REFERENCE },
+            { namespace, key: TranslatorTranslationClientKey.LANDING_OPENAPI_UI },
             { namespace, key: TranslatorTranslationClientKey.LANDING_OPENID_CONFIGURATION },
             { namespace, key: TranslatorTranslationClientKey.LANDING_OPENAPI_DOCUMENT },
             { namespace, key: TranslatorTranslationClientKey.LANDING_REALMS },
@@ -60,8 +60,8 @@ export default defineComponent({
             return `${props.status.consoles.auth.replace(/\/+$/, '')}/register`;
         });
 
-        // The addresses a client is configured with. The OpenAPI document is
-        // listed only while the docs are served.
+        // The addresses a client is configured with. The OpenAPI document and
+        // its UI are listed only while the docs are served.
         const endpoints = computed(() => {
             const items = [
                 {
@@ -81,6 +81,14 @@ export default defineComponent({
                     key: 'openapi',
                     label: translations.landingOpenapiDocument,
                     url: props.status.endpoints.openapi,
+                });
+            }
+
+            if (props.status.endpoints.docs) {
+                items.push({
+                    key: 'docs',
+                    label: translations.landingOpenapiUi,
+                    url: props.status.endpoints.docs,
                 });
             }
 
@@ -224,16 +232,9 @@ export default defineComponent({
         </section>
 
         <section class="a-landing-developers">
-            <div class="a-landing-developers-head">
-                <h2 class="a-landing-section-title">
-                    {{ translations.landingQuickLinks }}
-                </h2>
-                <a
-                    v-if="status.endpoints.docs"
-                    class="a-landing-docs-link"
-                    :href="status.endpoints.docs"
-                >{{ translations.landingApiReference }} →</a>
-            </div>
+            <h2 class="a-landing-section-title">
+                {{ translations.landingQuickLinks }}
+            </h2>
             <ul class="a-landing-endpoints">
                 <li
                     v-for="endpoint in endpoints"
