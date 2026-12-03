@@ -23,7 +23,7 @@
 
 ## Where it fits
 
-The package renders the pages a person sees while signing in: `/authorize` (login, second factor, consent), `/register`, `/activate`, `/password-forgot`, `/password-reset`, `/device` (device verification) and `/logout`. It ships a built `dist/` plus the type file of its render contract, and no process. [`@authup/server-auth-console`](https://github.com/authup/authup/tree/master/apps/server-auth-console) depends on it, renders each request through `dist/server/server.js` with a per-request hydration payload, and serves `dist/client/assets`.
+The package renders the pages a person sees while signing in: `/` (the landing page a browser reaches at the API root), `/authorize` (login, second factor, consent), `/register`, `/activate`, `/password-forgot`, `/password-reset`, `/device` (device verification) and `/logout`. It ships a built `dist/` plus the type file of its render contract, and no process. [`@authup/server-auth-console`](https://github.com/authup/authup/tree/master/apps/server-auth-console) depends on it, renders each request through `dist/server/server.js` with a per-request hydration payload, and serves `dist/client/assets`.
 
 These pages cannot be hosted on their own: passkeys are bound to the identity provider's origin, the session cookies they read are first-party there, and every page has a `POST` twin on the same path of the API. Install this package directly only to build a replacement against its types.
 
@@ -61,7 +61,7 @@ The service checks `CONTRACT_VERSION` at boot and refuses any value other than t
 ```typescript
 import type { RenderContext, RenderFunction, RenderResult } from '@authup/client-auth-console';
 
-export const CONTRACT_VERSION = 5;
+export const CONTRACT_VERSION = 6;
 
 export const render: RenderFunction = async (ctx: RenderContext): Promise<RenderResult> => {
     const html = await renderPage(ctx.url, ctx.payload);
@@ -85,6 +85,7 @@ The render puts `payload` into its own output for the client half to hydrate fro
 | `3` | `federatedLogin` on `/authorize`: the page completes a login that returned from an external provider |
 | `4` | The `/device` page |
 | `5` | `federatedLogin` on `/device` |
+| `6` | The `/` landing page, with the deployment status (`LandingPayload`) as its data |
 
 ## Development
 
