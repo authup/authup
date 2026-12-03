@@ -220,4 +220,183 @@
             animation: none;
         }
     }
+
+    /*
+     * Realm switcher (<ARealmSwitcher>): a 44px toggle (icon tile, caption
+     * over the realm name, chevron), or the same block as a label, and the
+     * realm list in a popover or expanded below it.
+     */
+    .a-realm-switcher-toggle {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        width: 100%;
+        min-height: 44px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: 0.375rem;
+        background-color: transparent;
+        color: var(--authup-realm-switcher-color);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    button.a-realm-switcher-toggle:hover,
+    button.a-realm-switcher-toggle[aria-expanded="true"] {
+        background-color: var(--authup-realm-switcher-hover-background);
+    }
+
+    .a-realm-switcher-toggle--static {
+        cursor: default;
+    }
+
+    .a-realm-switcher-tile {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: 0.375rem;
+        background-color: color-mix(in oklab, var(--authup-realm-switcher-color-muted) 20%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    .a-realm-switcher-label {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+        line-height: 1.25;
+    }
+
+    .a-realm-switcher-caption {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--authup-realm-switcher-color-muted);
+    }
+
+    .a-realm-switcher-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+    }
+
+    .a-realm-switcher-chevron {
+        flex: none;
+        color: var(--authup-realm-switcher-color-muted);
+    }
+
+    /* `<VCPopoverContent>` (its theme classes replaced), as wide as the toggle */
+    .a-realm-switcher-popover {
+        z-index: 50;
+        width: var(--reka-popover-trigger-width, 224px);
+        display: flex;
+        flex-direction: column;
+        max-height: var(--reka-popover-content-available-height, 420px);
+        padding: 6px;
+        border: 1px solid var(--authup-realm-switcher-border-color);
+        border-radius: 0.375rem;
+        background-color: var(--authup-realm-switcher-popover-background);
+        color: var(--authup-realm-switcher-color);
+        font-size: 0.875rem;
+        box-shadow: 0 4px 12px -2px rgb(0 0 0 / 15%);
+        outline: none;
+    }
+
+    .a-realm-switcher-inline {
+        margin-top: 4px;
+    }
+
+    /*
+     * The search stays put; the options below it scroll, at most about
+     * eight rows tall, and shrink further to keep the popover inside the
+     * viewport.
+     */
+    .a-realm-switcher-list,
+    .a-realm-switcher-list .a-realm-select {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .a-realm-switcher-list .a-realm-list {
+        flex: 0 1 auto;
+        min-height: 0;
+        max-height: var(--authup-realm-switcher-list-max-height);
+        overflow-y: auto;
+    }
+
+    .a-realm-switcher-list .a-realm-search {
+        margin-bottom: 6px;
+    }
+
+    .a-realm-switcher-list .a-realm-search-input {
+        padding-top: 0.4rem;
+        padding-bottom: 0.4rem;
+        border-color: var(--authup-realm-switcher-border-color);
+        border-radius: 0.375rem;
+        background-color: transparent;
+        color: var(--authup-realm-switcher-color);
+    }
+
+    .a-realm-switcher-list .a-realm-list {
+        gap: 0;
+    }
+
+    .a-realm-switcher-option:focus-visible {
+        outline: 2px solid var(--authup-realm-switcher-check-color);
+        outline-offset: -2px;
+    }
+
+    .a-realm-switcher-list .a-realm-list-item--skeleton {
+        min-height: 36px;
+        margin-bottom: 4px;
+        border: 0;
+        border-radius: 0.375rem;
+    }
+
+    .a-realm-switcher-option {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        width: 100%;
+        min-height: 36px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 0.375rem;
+        background-color: transparent;
+        color: var(--authup-realm-switcher-color);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .a-realm-switcher-option:hover {
+        background-color: var(--authup-realm-switcher-hover-background);
+    }
+
+    .a-realm-switcher-option[aria-current="true"] {
+        font-weight: 600;
+    }
+
+    .a-realm-switcher-option-name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .a-realm-switcher-option-check {
+        flex: none;
+        color: var(--authup-realm-switcher-check-color);
+    }
+
+
+
 }

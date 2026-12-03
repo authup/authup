@@ -91,6 +91,15 @@
         --authup-realm-list-item-min-height:    3rem;
         --authup-realm-list-item-border-radius: 0.65rem;
 
+        /* realm switcher (.a-realm-switcher) ------------------------ */
+        --authup-realm-switcher-color:              var(--vc-color-fg);
+        --authup-realm-switcher-color-muted:        var(--vc-color-fg-muted);
+        --authup-realm-switcher-hover-background:   var(--vc-color-bg-muted);
+        --authup-realm-switcher-border-color:       var(--vc-color-border);
+        --authup-realm-switcher-popover-background: var(--vc-color-bg-elevated);
+        --authup-realm-switcher-check-color:        var(--vc-color-primary-600);
+        --authup-realm-switcher-list-max-height:    calc(8 * 36px);
+
         /* login (.a-login-provider-box) ------------------------------- */
         --authup-login-provider-min-width:      120px;
     }

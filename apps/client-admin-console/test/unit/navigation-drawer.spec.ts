@@ -55,6 +55,7 @@ vi.mock('@authup/client-web-components', async () => {
     const { defineComponent: define, h: render } = await import('vue');
 
     return {
+        ARealmSwitcher: { name: 'ARealmSwitcher', render: () => null },
         AColorModeSwitcher: { name: 'AColorModeSwitcher', template: '<button class="color-mode"><slot :dark="false" /></button>' },
         ALanguageSwitcherDropdown: define({
             name: 'ALanguageSwitcherDropdown',
@@ -112,6 +113,7 @@ async function mountDrawer(pinia = createPinia()) {
             plugins: [pinia, router, [vuecs, {}]],
             stubs: {
                 VCNavItems: { template: '<ul class="vc-nav-items" />' },
+                ARealmSwitcher: true,
                 VCCountdown: true,
                 VCIcon: true,
                 ITranslateT: true,

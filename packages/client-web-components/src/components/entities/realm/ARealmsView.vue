@@ -2,7 +2,6 @@
 import type { Realm } from '@authup/core-kit';
 import { EntityType, PermissionName } from '@authup/core-kit';
 import {
-    injectStore,
     useEntityNameSearch,
     usePermissionCheck,
     useTranslations,
@@ -26,7 +25,6 @@ import { VCLink } from '@vuecs/link';
 import { VCTimeago } from '@vuecs/timeago';
 import type { TableColumn } from '@vuecs/table';
 import { withSortableColumns } from '@vuecs/table';
-import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import { useEntityDataView } from '../../../composables/data-view/index.ts';
@@ -77,9 +75,6 @@ export default defineComponent({
     },
     emits: ['deleted'],
     setup(props, { emit }) {
-        const store = injectStore();
-        const { realmManagementId } = storeToRefs(store);
-
         const view = useEntityDataView({
             filters: FILTER_KEYS,
             sort: { allowed: SORT_KEYS, multiple: true },
@@ -113,7 +108,6 @@ export default defineComponent({
 
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.SET_MANAGEMENT_REALM },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
@@ -168,10 +162,8 @@ export default defineComponent({
             handleDeleted: (entity: Realm) => emit('deleted', entity),
             originOptions,
             query,
-            realmManagementId,
             searchFields,
             set: view.filter.set,
-            setRealmManagement: store.setRealmManagement,
             translations,
             values: view.filter.values,
             view,
@@ -199,19 +191,6 @@ export default defineComponent({
             <VCTimeago :datetime="row.updatedAt" />
         </template>
         <template #cell-options="{ row, deleted }">
-            <VCButton
-                v-if="realmManagementId !== row.id"
-                :aria-label="translations.setManagementRealm"
-                :title="translations.setManagementRealm"
-                size="sm"
-                color="primary"
-                class="me-1 border border-transparent"
-                @click.prevent="setRealmManagement(row)"
-            >
-                <template #leading>
-                    <VCIcon name="fa6-solid:check" />
-                </template>
-            </VCButton>
             <VCButton
                 v-if="recordTo"
                 :as="VCLink"

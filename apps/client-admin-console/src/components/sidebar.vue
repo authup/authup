@@ -16,6 +16,7 @@ import {
     injectTranslatorLocale,
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
+import { ARealmSwitcher } from '@authup/client-web-components';
 import { VCIcon } from '@vuecs/icon';
 import { storeToRefs } from 'pinia';
 import { computed, defineComponent } from 'vue';
@@ -24,6 +25,7 @@ import PageSessionRow from './session-row.vue';
 
 export default defineComponent({
     components: {
+        ARealmSwitcher,
         ITranslateT,
         PageSessionRow,
         VCIcon,
@@ -40,7 +42,6 @@ export default defineComponent({
         const {
             status,
             accessTokenExpireDate: tokenExpireDate,
-            realmManagement,
         } = storeToRefs(store);
 
         const authenticated = computed(() => status.value === StoreAuthStatus.AUTHENTICATED);
@@ -90,7 +91,6 @@ export default defineComponent({
             authenticated,
             tokenExpiresIn,
             docsUrl,
-            realmManagement,
             sideItems,
             sideItemsWatch,
             translationsApp,
@@ -102,22 +102,18 @@ export default defineComponent({
     <div>
         <div :class="drawer ? 'page-sidebar-drawer' : 'page-sidebar'">
             <!--
-                The list scrolls; the session row below it stays pinned to
-                the sidebar's foot. The drawer adds its top items above the
-                list (`top`) and its preferences above the session row
-                (`bottom`).
+                The list scrolls between the realm switcher pinned to the
+                sidebar's top and the session row pinned to its foot. The
+                drawer adds its top items above the list (`top`) and its
+                preferences above the session row (`bottom`).
             -->
+            <ARealmSwitcher
+                class="sidebar-realm"
+                :mode="drawer ? 'inline' : 'popover'"
+            />
+
             <div class="sidebar-body">
                 <slot name="top" />
-
-                <div
-                    v-if="realmManagement"
-                    class="sidebar-header"
-                >
-                    <div class="text-center">
-                        {{ realmManagement.name }}
-                    </div>
-                </div>
 
                 <!--
                 Vertical flex column for the side nav. (Previously
