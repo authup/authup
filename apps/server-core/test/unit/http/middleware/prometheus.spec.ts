@@ -81,8 +81,8 @@ describe('http/middleware/prometheus', () => {
         expect(body).not.toContain('no-such-route');
     });
 
-    it('should not meter the metrics self-scrape or the root status endpoint', async () => {
-        await httpRequest(suite, 'GET', '/');
+    it('should not meter the metrics self-scrape or the root', async () => {
+        await httpRequest(suite, 'GET', '/', { redirect: 'manual' });
         await httpRequest(suite, 'GET', '/metrics');
 
         const response = await httpRequest(suite, 'GET', '/metrics');

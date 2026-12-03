@@ -18,6 +18,8 @@ import { httpRequest } from '../../../utils/index.ts';
 
 const FOREIGN_ORIGIN = 'https://app.example.com';
 const ALLOWED_ORIGIN = 'https://allowed.example.com';
+// an anonymous route answering 200; `/` itself is a redirect
+const STATUS_PATH = '/.well-known/authup-configuration';
 
 function varyNames(response: Response) : string[] {
     return (response.headers.get('vary') ?? '')
@@ -49,14 +51,14 @@ describe('cors middleware', () => {
     });
 
     it('answers a foreign origin without credentials', async () => {
-        const response = await httpRequest(suite, 'GET', '/', { headers: { origin: FOREIGN_ORIGIN } });
+        const response = await httpRequest(suite, 'GET', STATUS_PATH, { headers: { origin: FOREIGN_ORIGIN } });
 
         expect(response.headers.get('access-control-allow-origin')).toEqual(FOREIGN_ORIGIN);
         expect(response.headers.get('access-control-allow-credentials')).toBeNull();
     });
 
     it('answers publicUrl\'s own origin with credentials', async () => {
-        const response = await httpRequest(suite, 'GET', '/', { headers: { origin: publicOrigin } });
+        const response = await httpRequest(suite, 'GET', STATUS_PATH, { headers: { origin: publicOrigin } });
 
         expect(response.headers.get('access-control-allow-origin')).toEqual(publicOrigin);
         expect(response.headers.get('access-control-allow-credentials')).toEqual('true');
@@ -86,7 +88,7 @@ describe('cors middleware', () => {
     // The reflected `Allow-Origin` depends on the request, so a shared cache
     // must key the response by `Origin`, also the one answered without it.
     it('varies by origin for a request carrying no origin', async () => {
-        const response = await httpRequest(suite, 'GET', '/');
+        const response = await httpRequest(suite, 'GET', STATUS_PATH);
 
         expect(varyNames(response)).toContain('origin');
     });
@@ -108,21 +110,21 @@ describe('cors middleware with an origin allow-list', () => {
     });
 
     it('varies by origin for a request carrying no origin', async () => {
-        const response = await httpRequest(suite, 'GET', '/');
+        const response = await httpRequest(suite, 'GET', STATUS_PATH);
 
         expect(response.headers.get('access-control-allow-origin')).toBeNull();
         expect(varyNames(response)).toContain('origin');
     });
 
     it('varies by origin for a rejected origin', async () => {
-        const response = await httpRequest(suite, 'GET', '/', { headers: { origin: FOREIGN_ORIGIN } });
+        const response = await httpRequest(suite, 'GET', STATUS_PATH, { headers: { origin: FOREIGN_ORIGIN } });
 
         expect(response.headers.get('access-control-allow-origin')).toBeNull();
         expect(varyNames(response)).toContain('origin');
     });
 
     it('varies by origin for an allowed origin', async () => {
-        const response = await httpRequest(suite, 'GET', '/', { headers: { origin: ALLOWED_ORIGIN } });
+        const response = await httpRequest(suite, 'GET', STATUS_PATH, { headers: { origin: ALLOWED_ORIGIN } });
 
         expect(response.headers.get('access-control-allow-origin')).toEqual(ALLOWED_ORIGIN);
         expect(varyNames(response)).toContain('origin');
