@@ -21,6 +21,24 @@ import type { EntityDataView, EntityDataViewOptions } from './types.ts';
 
 const DATA_VIEW_STORE_KEY : InjectionKey<FilterStore> = Symbol.for('AuthupDataViewStore');
 
+/** The store key of a data view's page (`?page=`), 1-based; page 1 is no key. */
+export const DATA_VIEW_PAGE_KEY = 'page';
+
+/** The rows of one page, the collection manager's own default. */
+export const DATA_VIEW_PAGE_LIMIT = 10;
+
+/** A page from the store: anything but a whole number above 1 is page 1. */
+export function readDataViewPage(value: string | undefined) : number {
+    const page = Number(value);
+
+    return Number.isSafeInteger(page) && page > 1 ? page : 1;
+}
+
+/** A page as its store value: page 1 is written empty, which removes the key. */
+export function writeDataViewPage(page: number) : string {
+    return page > 1 ? String(page) : '';
+}
+
 /**
  * Where the data views below (or of the whole app) keep their filters, sort
  * and folder. The admin console provides the route query, so a view can be

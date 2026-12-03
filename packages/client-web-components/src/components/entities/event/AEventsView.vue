@@ -56,6 +56,7 @@ import {
 } from '../../../composables/filter-condition/index.ts';
 import { useClientFilterOptions, usePerformerSearchOptions } from '../../../composables/filter-options/index.ts';
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
+import AFilterChoices from '../../data-view/AFilterChoices.vue';
 import { useDateRangeFilter } from '../../data-view/date-range.ts';
 import { buildEventSubjectCondition } from './subject.ts';
 import type { EventDataViewField, EventInvolvement, EventSubject } from './types.ts';
@@ -86,6 +87,7 @@ const SORT_KEYS = ['createdAt'];
 export default defineComponent({
     components: {
         AEntityDataView,
+        AFilterChoices,
         VCButton,
         VCFilterChoice,
         VCFilterField,
@@ -514,7 +516,7 @@ export default defineComponent({
                 v-if="shows.scope"
                 :label="translations.scope"
             >
-                <VCFilterChoice
+                <AFilterChoices
                     :model-value="values.scope"
                     :options="scopeOptions"
                     :label="translations.scope"
@@ -568,7 +570,7 @@ export default defineComponent({
                 v-if="refApplies"
                 :label="translations.ref"
             >
-                <VCFilterSelect
+                <AFilterChoices
                     :model-value="values.ref"
                     :options="refOptions"
                     :label="translations.ref"

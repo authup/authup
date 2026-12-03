@@ -6,5 +6,6 @@
  */
 
 export { default as AEntityDataView } from './AEntityDataView.vue';
+export { default as AFilterChoices } from './AFilterChoices.vue';
 export { default as APathScopeFilter } from './APathScopeFilter.vue';
 export * from './date-range.ts';

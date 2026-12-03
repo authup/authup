@@ -348,4 +348,43 @@ describe('AEventsView', () => {
 
         expect(store.values.value.performer).toBeUndefined();
     });
+
+    it('should filter by every scope a comma list names', async () => {
+        const { store, eventURLs } = mountView();
+
+        store.set({ scope: 'identity,entity' });
+        await flushPromises();
+
+        await vi.waitFor(() => expect(eventURLs().at(-1)!).toMatch(/in\(scope,.*identity.*entity/));
+    });
+
+    it('should read a negated scope as an exclusion', async () => {
+        const { store, eventURLs } = mountView();
+
+        store.set({ scope: '!entity' });
+        await flushPromises();
+
+        await vi.waitFor(() => expect(eventURLs().at(-1)!).toContain("not(eq(scope,'entity'))"));
+    });
+
+    it('should write the checked scopes as a comma list in option order', async () => {
+        const { wrapper, store } = mountView();
+
+        await flushPromises();
+
+        const check = async (label: string) => {
+            const option = wrapper
+                .get('[data-filter-choices]')
+                .findAll('.vc-form-checkbox-wrapper')
+                .find((item) => item.text() === label);
+
+            await option!.get('[role="checkbox"]').trigger('click');
+            await flushPromises();
+        };
+
+        await check('entity');
+        await check('identity');
+
+        expect(store.values.value.scope).toEqual('identity,entity');
+    });
 });

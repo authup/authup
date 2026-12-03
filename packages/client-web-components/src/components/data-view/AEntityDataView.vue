@@ -10,11 +10,19 @@ import { VCFilterLayout, VCFilterPanel } from '@vuecs/filters';
 import type { TableColumn } from '@vuecs/table';
 import type { Component, PropType } from 'vue';
 import {
+    computed,
     defineComponent,
+    onMounted,
     ref,
     watch,
 } from 'vue';
 import type { EntityDataView } from '../../composables/data-view/index.ts';
+import {
+    DATA_VIEW_PAGE_KEY,
+    DATA_VIEW_PAGE_LIMIT,
+    readDataViewPage,
+    writeDataViewPage,
+} from '../../composables/data-view/index.ts';
 import type { ReloadableCollection } from '../../composables/path-scope/index.ts';
 import { createCollectionReloader } from '../../composables/path-scope/index.ts';
 
@@ -79,13 +87,76 @@ export default defineComponent({
         // re-rendered, and a pre-flush reload would send the previous query.
         // A folder still resolving holds the reload, so the list is not
         // emptied and refilled on every selection.
-        watch(() => props.query, () => {
+        const { store } = props.view;
+        const page = computed(() => readDataViewPage(store.values.value[DATA_VIEW_PAGE_KEY]));
+
+        // The page the list shows, so a store write the list caused itself
+        // (a footer click, a reset) loads nothing twice.
+        let shown = 1;
+        // A page named in the URL is the first load's own: the list does
+        // not load page 1 on setup and then jump.
+        let awaiting = page.value > 1;
+
+        const loadPage = (next: number) => {
+            shown = next;
+            awaiting = false;
+
+            return collection.value?.load({
+                pagination: {
+                    limit: DATA_VIEW_PAGE_LIMIT,
+                    offset: (next - 1) * DATA_VIEW_PAGE_LIMIT,
+                },
+            });
+        };
+
+        onMounted(() => {
+            if (awaiting && !props.view.pending.value) {
+                void loadPage(page.value);
+            }
+        });
+
+        // A page from outside (back / forward, an edited URL).
+        watch(page, (next) => {
+            if (next !== shown && !awaiting) {
+                void loadPage(next);
+            }
+        });
+
+        // A view recomputes its query on any store write, a page write
+        // included, so the reload compares what it would send.
+        let sent = JSON.stringify(props.query);
+
+        watch(() => props.query, (query) => {
+            const next = JSON.stringify(query);
+
+            if (next === sent) {
+                return;
+            }
+
+            sent = next;
+
             if (props.view.pending.value) {
                 return;
             }
 
+            if (awaiting) {
+                void loadPage(page.value);
+
+                return;
+            }
+
+            // a changed filter or order lists from the first page
+            shown = 1;
+            store.set({ [DATA_VIEW_PAGE_KEY]: '' });
+
             reload();
         }, { flush: 'post' });
+
+        const turnPage = (data?: { pagination?: { offset?: number } }) => {
+            const offset = data?.pagination?.offset ?? 0;
+
+            store.set({ [DATA_VIEW_PAGE_KEY]: writeDataViewPage(Math.floor(offset / DATA_VIEW_PAGE_LIMIT) + 1) });
+        };
 
         // A function, not a computed: `slots` is not reactive, so a computed
         // would never pick up a cell slot the parent adds later.
@@ -108,6 +179,8 @@ export default defineComponent({
             filterReset: props.view.filter.reset,
             pending: props.view.pending,
             sort: props.view.sort,
+            loadOnSetup: () => !props.view.pending.value && !awaiting,
+            turnPage,
             translations,
         };
     },
@@ -121,7 +194,7 @@ export default defineComponent({
             :query="query"
             :body="{tag: 'div'}"
             :footer="true"
-            :load-on-setup="!pending"
+            :load-on-setup="loadOnSetup()"
             :realtime="realtime"
             @deleted="handleDeleted"
             @failed="handleFailed"
@@ -175,7 +248,7 @@ export default defineComponent({
                 <APagination
                     :busy="props.busy"
                     :meta="props.meta"
-                    :load="props.load"
+                    :load="turnPage"
                 />
             </template>
             <template #body="props">
