@@ -311,7 +311,7 @@ describe('createHandler server-side fetch', () => {
 
         app.use(defineCoreHandler({
             method: 'get',
-            path: '/',
+            path: '/.well-known/authup-configuration',
             fn: (event) => {
                 seen.push(new URL(event.request.url).pathname);
 
@@ -328,6 +328,7 @@ describe('createHandler server-side fetch', () => {
                     },
                     endpoints: {
                         openidConfiguration: 'https://example.com/.well-known/openid-configuration',
+                        authupConfiguration: 'https://example.com/.well-known/authup-configuration',
                         realms: 'https://example.com/realms',
                         docs: null,
                         openapi: null,
@@ -430,7 +431,7 @@ describe('createHandler server-side fetch', () => {
             const response = await fetch(`${url}/password-forgot`);
 
             expect(response.status).toEqual(200);
-            expect(seen).toContain('/');
+            expect(seen).toContain('/.well-known/authup-configuration');
 
             const body = await response.text();
 
@@ -516,7 +517,7 @@ describe('createHandler server-side fetch', () => {
             expect(body).toContain('render:https://idp.example.com/auth|' +
                 'https://idp.example.com/auth/identity-providers/11111111-1111-1111-1111-111111111111/authorize-out');
             expect(body).not.toContain(apiURL);
-            expect(seen).toContain('/');
+            expect(seen).toContain('/.well-known/authup-configuration');
         } finally {
             await local.close(true);
         }

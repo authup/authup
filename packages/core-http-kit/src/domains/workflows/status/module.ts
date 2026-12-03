@@ -12,7 +12,7 @@ import { buildRequestConfig } from '../../utils.ts';
 
 export class StatusAPI extends BaseAPI implements IStatusAPI {
     async get(options?: APIRequestOptions): Promise<StatusResponse> {
-        const response = await this.client.get('', buildRequestConfig(options));
+        const response = await this.client.get('.well-known/authup-configuration', buildRequestConfig(options));
 
         return response.data;
     }

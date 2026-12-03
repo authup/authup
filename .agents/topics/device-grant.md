@@ -134,8 +134,8 @@ reaches it. Ending the approver's browser session ends the device's access too.
   authup code, because `expired_token` is the 401 JWT code.
 - `DeviceVerificationThrottledError` (429): the kit guards on its marker, never
   on the status.
-- Discovery lists the device endpoint under `mtls_endpoint_aliases` too. `GET /`
-  and the realm `meta.endpoints` do not list it (they enumerate discovery
+- Discovery lists the device endpoint under `mtls_endpoint_aliases` too. The status
+  document and the realm `meta.endpoints` do not list it (they enumerate discovery
   documents).
 - `client.deviceAuthorization.create` drops the client-level `Authorization`
   header unless `authorizationHeaderInherit` is set, so an authenticated client

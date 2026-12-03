@@ -19,6 +19,7 @@ export type StatusResponseFeatures = {
  */
 export type StatusResponseEndpoints = {
     openidConfiguration: string,
+    authupConfiguration: string,
     realms: string,
     docs: string | null,
     openapi: string | null,

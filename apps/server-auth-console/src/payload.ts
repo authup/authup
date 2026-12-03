@@ -69,7 +69,7 @@ function failWithoutAddress(error: unknown) : never {
  * rather than defaulting to false.
  *
  * Read ONCE and held for the reader's lifetime, the same shape render.ts
- * keeps for the dist template, manifest and render entry: `GET /` reports
+ * keeps for the dist template, manifest and render entry: the status document reports
  * the version, the boot-config feature flags and urls, none of which changes
  * without a restart, so a TTL would be a number with nothing behind it.
  * Without it every workflow page render is an API call, and under the

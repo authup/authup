@@ -21,8 +21,8 @@ version and no error text.
 }
 ```
 
-`GET /` on the API stays the status document. It never checks a dependency,
-so do not probe it.
+The status document (`GET /.well-known/authup-configuration`) never checks a
+dependency, so do not probe it.
 
 ## What each role checks
 

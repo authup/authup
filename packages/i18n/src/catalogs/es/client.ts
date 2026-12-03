@@ -193,6 +193,7 @@ export const TranslatorTranslationClientSpanish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.LANDING_OPENAPI_DOCUMENT]: 'Documento OpenAPI',
     [TranslatorTranslationClientKey.LANDING_OPENAPI_UI]: 'Interfaz OpenAPI',
     [TranslatorTranslationClientKey.LANDING_OPENID_CONFIGURATION]: 'Configuración de OpenID',
+    [TranslatorTranslationClientKey.LANDING_AUTHUP_CONFIGURATION]: 'Configuración de Authup',
     [TranslatorTranslationClientKey.LANDING_REALMS]: 'Dominios',
 
     [TranslatorTranslationClientKey.MFA_USE_EMAIL]: 'Usar un código por correo',

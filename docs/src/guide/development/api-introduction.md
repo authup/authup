@@ -15,8 +15,9 @@ under the mount with that same page.
 
 ## Status endpoint
 
-`GET /` answers anonymously with what a client needs to find the rest of the
-deployment:
+`GET /.well-known/authup-configuration` answers anonymously with what a
+client needs to find the rest of the deployment (`client.status.get()` in
+`@authup/core-http-kit`):
 
 ```json
 {
@@ -32,6 +33,7 @@ deployment:
     },
     "endpoints": {
         "openidConfiguration": "https://auth.example.com/.well-known/openid-configuration",
+        "authupConfiguration": "https://auth.example.com/.well-known/authup-configuration",
         "realms": "https://auth.example.com/realms",
         "docs": "https://auth.example.com/docs",
         "openapi": "https://auth.example.com/docs/openapi.json"
@@ -52,6 +54,7 @@ deployment:
   provider metadata. Every realm's own document sits under `endpoints.realms`
   as `<realms>/<name>/.well-known/openid-configuration`, and the realm record
   read carries it too (see [OAuth2](./api-oauth2#discovery)).
+- `endpoints.authupConfiguration` is the address of this document.
 - `endpoints.docs` and `endpoints.openapi` are `null` while the swagger
   middleware is off (`core.middlewareSwagger`).
 - `consoles.admin` and `consoles.account` are `null` while that console is
@@ -59,6 +62,11 @@ deployment:
   says the same in boolean form. `consoles.auth` is always present, because
   the hosted login pages are the issuance surface and cannot be turned off.
 - `features` is unchanged from earlier releases.
+
+`GET /` serves no document of its own. A browser navigating to it is
+redirected to the landing page of the auth console, and every other client to
+`/.well-known/authup-configuration`, so a client that follows redirects and
+reads the document from `/` keeps working.
 
 ## What You'll Learn
 This section is structured as follows:

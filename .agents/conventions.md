@@ -137,7 +137,7 @@ Sort each runtime dependency of a published package by one question: **would a s
 ## Response Versioning
 
 - **A response never carries a contract version of its own shape.** API versioning is all-or-nothing for the whole surface, as a path prefix (`/v1/...`), never per endpoint.
-- `GET /` and `GET /schemas` are not precedents: they report the deployment's release (read from server-core's `package.json` by `resolveVersion`) so a cached document can be attributed. That is deployment metadata, not a shape version.
+- The status document and `GET /schemas` are not precedents: they report the deployment's release (server-core's `package.json`, `resolveVersion`) so a cached document can be attributed. That is deployment metadata, not a shape version.
 
 ## Interfaces & Types
 

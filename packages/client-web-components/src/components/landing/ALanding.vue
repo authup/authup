@@ -46,6 +46,7 @@ export default defineComponent({
             { namespace, key: TranslatorTranslationClientKey.LANDING_COPY },
             { namespace, key: TranslatorTranslationClientKey.LANDING_OPENAPI_UI },
             { namespace, key: TranslatorTranslationClientKey.LANDING_OPENID_CONFIGURATION },
+            { namespace, key: TranslatorTranslationClientKey.LANDING_AUTHUP_CONFIGURATION },
             { namespace, key: TranslatorTranslationClientKey.LANDING_OPENAPI_DOCUMENT },
             { namespace, key: TranslatorTranslationClientKey.LANDING_REALMS },
         ]);
@@ -73,6 +74,11 @@ export default defineComponent({
                     key: 'openidConfiguration',
                     label: translations.landingOpenidConfiguration,
                     url: props.status.endpoints.openidConfiguration,
+                },
+                {
+                    key: 'authupConfiguration',
+                    label: translations.landingAuthupConfiguration,
+                    url: props.status.endpoints.authupConfiguration,
                 },
             ];
 

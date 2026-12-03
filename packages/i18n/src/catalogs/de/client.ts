@@ -193,6 +193,7 @@ export const TranslatorTranslationClientGerman : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.LANDING_OPENAPI_DOCUMENT]: 'OpenAPI-Dokument',
     [TranslatorTranslationClientKey.LANDING_OPENAPI_UI]: 'OpenAPI-Oberfläche',
     [TranslatorTranslationClientKey.LANDING_OPENID_CONFIGURATION]: 'OpenID-Konfiguration',
+    [TranslatorTranslationClientKey.LANDING_AUTHUP_CONFIGURATION]: 'Authup-Konfiguration',
     [TranslatorTranslationClientKey.LANDING_REALMS]: 'Organisationen',
 
     [TranslatorTranslationClientKey.MFA_USE_EMAIL]: 'E-Mail-Code verwenden',

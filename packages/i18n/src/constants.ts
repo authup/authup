@@ -270,6 +270,7 @@ export enum TranslatorTranslationClientKey {
     LANDING_OPENAPI_DOCUMENT = 'landingOpenapiDocument',
     LANDING_OPENAPI_UI = 'landingOpenapiUi',
     LANDING_OPENID_CONFIGURATION = 'landingOpenidConfiguration',
+    LANDING_AUTHUP_CONFIGURATION = 'landingAuthupConfiguration',
     LANDING_REALMS = 'landingRealms',
 }
 

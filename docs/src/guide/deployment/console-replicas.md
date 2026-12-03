@@ -279,7 +279,7 @@ it injects into the console), `INTERNAL_URL`, its own section, and the
 this topology needs that a single container does not. The two static consoles
 hand `PUBLIC_URL` to the browser and make no call of their own; the auth
 console renders `/authorize` and the workflow pages on the server, from
-`GET /authorize/info` and `GET /`. Without it those calls leave the network for
+`GET /authorize/info` and `GET /.well-known/authup-configuration`. Without it those calls leave the network for
 `PUBLIC_URL` and come back through the ingress, which is a wasted round trip
 where it works at all: on a cluster whose ingress address does not resolve
 from inside, or behind a terminator presenting a certificate the process does

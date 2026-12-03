@@ -220,7 +220,7 @@ central PII write boundary.
   database-cascaded child deletes emit no row.
 - **Dashboard statistic.** `GET /events/@stats` is the event instance of the
   generic statistic. `meta.enabled` mirrors `eventLogEnabled`, which keeps
-  that fact off the anonymous `GET /`. Without `EVENT_READ` it counts own rows,
+  that fact off the anonymous status document. Without `EVENT_READ` it counts own rows,
   always from raw events.
 - **Admin UI** (`apps/client-admin-console`).
   - The dashboard (`src/pages/index.vue`) reads `useEventStats` /

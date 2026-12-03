@@ -40,8 +40,8 @@ import type { SchemaControllerContext, SchemaControllerOptions } from './types.t
  * Mounted flat and never under `/realms/:realmId` — a schema is
  * realm-independent policy, so a realm-scoped copy would advertise the same
  * document under a path that implies it varies. Never under `.well-known`
- * either (RFC 8615; authup's `.well-known` is the realm-scoped OIDC
- * surface), and never as a per-entity `/roles/schema`, which is a valid
+ * either (RFC 8615; authup's `.well-known` holds the discovery
+ * documents), and never as a per-entity `/roles/schema`, which is a valid
  * `GET /roles/:id` lookup today and would shadow a role actually named
  * `schema`.
  *

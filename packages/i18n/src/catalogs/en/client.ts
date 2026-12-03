@@ -193,6 +193,7 @@ export const TranslatorTranslationClientEnglish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.LANDING_OPENAPI_DOCUMENT]: 'OpenAPI document',
     [TranslatorTranslationClientKey.LANDING_OPENAPI_UI]: 'OpenAPI UI',
     [TranslatorTranslationClientKey.LANDING_OPENID_CONFIGURATION]: 'OpenID configuration',
+    [TranslatorTranslationClientKey.LANDING_AUTHUP_CONFIGURATION]: 'Authup configuration',
     [TranslatorTranslationClientKey.LANDING_REALMS]: 'Realms',
 
     [TranslatorTranslationClientKey.MFA_USE_EMAIL]: 'Use an email code',

@@ -30,7 +30,7 @@ It holds no credential, no database and no loopback. It fetches each page's data
 | Page | Hydrated from |
 |---|---|
 | `/authorize` | `GET /authorize/info` with the browser's query, plus the visitor's access token cookie so the first render shows the right step |
-| `/register`, `/activate`, `/password-forgot`, `/password-reset` | The feature flags on `GET /`, plus the page's own query |
+| `/register`, `/activate`, `/password-forgot`, `/password-reset` | The feature flags on `GET /.well-known/authup-configuration`, plus the page's own query |
 | `/device` | The feature flags, plus the `user_code` it was called with |
 | `/logout` | Nothing: the page drives the end-session call itself |
 

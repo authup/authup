@@ -7,12 +7,31 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.77)
 
+### The status document moves to `/.well-known/authup-configuration`
+
+The deployment status (version, public url, features, endpoints, consoles) is served at
+`GET /.well-known/authup-configuration`, next to `/.well-known/openid-configuration`.
+`client.status.get()` of `@authup/core-http-kit` reads the new path, and so does the auth
+console. The document lists its own address as `endpoints.authupConfiguration`, and the landing
+page links it.
+
+`GET /` no longer answers the JSON. A request that does not prefer `text/html` is redirected
+(`302`) to `<publicUrl>/.well-known/authup-configuration`, so a client of an earlier release that
+follows redirects (the `@authup/core-http-kit` client does) still reads the document.
+
+**Action required:** point any script, probe or client that reads the status JSON from `GET /`
+at `GET /.well-known/authup-configuration`, or let it follow the redirect (`curl -L`). Upgrade
+server-core before (or together with) a consumer built on the new `@authup/core-http-kit`: the
+new client does not fall back to `GET /`, so it answers `404` against a server that predates the
+route. In a split deployment, upgrade the API before the auth console.
+
 ### `GET /` sends a browser to a landing page
 
 A request to the API root that prefers `text/html` (a browser navigation) is redirected to the
 auth console's landing page at `<authConsole.url>/`, which links the enabled consoles and the API
 endpoints. Every other request (`Accept: application/json`, `*/*`, no `Accept` header, an API
-client's mixed header) gets the status JSON as before. Both answers carry `Vary: Accept`.
+client's mixed header) is redirected to the status document (see above). Both answers carry
+`Vary: Accept`.
 
 The render contract of `@authup/client-auth-console` is version `6`, which adds the `/` route. A
 substituted auth console package (`AUTH_CONSOLE_PATH`) built against version 5 is refused at boot;

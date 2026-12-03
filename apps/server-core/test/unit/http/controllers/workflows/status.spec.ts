@@ -54,6 +54,7 @@ describe('src/http/controllers/workflows/status/*.ts', () => {
         // the test application factory turns the swagger middleware off
         expect(response.endpoints).toEqual({
             openidConfiguration: new URL('.well-known/openid-configuration', config.publicUrl).href,
+            authupConfiguration: new URL('.well-known/authup-configuration', config.publicUrl).href,
             realms: new URL('realms', config.publicUrl).href,
             docs: null,
             openapi: null,
@@ -84,19 +85,34 @@ describe('src/http/controllers/workflows/status/*.ts', () => {
         ['*/*'],
         ['application/json, text/plain, */*'],
         ['text/html;q=0.5, application/json'],
-    ])('should answer json for Accept: %s', async (accept) => {
+        [undefined],
+    ])('should send any other client to the status document (Accept: %s)', async (accept) => {
+        const config = suite.container.resolve<Config>(ConfigInjectionKey);
+
         const response = await httpRequest(suite, 'GET', '/', {
-            headers: { Accept: accept },
+            headers: accept ? { Accept: accept } : {},
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(302);
+        expect(response.headers.get('location'))
+            .toEqual(new URL('.well-known/authup-configuration', config.publicUrl).href);
+        expect(response.headers.get('vary')).toMatch(/accept/i);
+    });
+
+    it('should answer the well-known document as json, even to a browser', async () => {
+        const response = await httpRequest(suite, 'GET', '/.well-known/authup-configuration', {
+            headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' },
             redirect: 'manual',
         });
 
         expect(response.status).toEqual(200);
         expect(response.headers.get('content-type')).toMatch(/application\/json/);
-        expect(response.headers.get('vary')).toMatch(/accept/i);
 
         const body = await response.json();
 
         expect(typeof body.version).toEqual('string');
+        expect(body.features.registration).toBe(true);
     });
 });
 
