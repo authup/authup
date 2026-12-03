@@ -9,7 +9,7 @@ import type { Client } from '@authup/core-http-kit';
 import { basic } from '@routup/basic';
 import { App, defineCoreHandler } from 'routup';
 import { describe, expect, it } from 'vitest';
-import { createFeaturesReader, readRenderCookies } from '../../src/payload.ts';
+import { createStatusReader, readRenderCookies } from '../../src/payload.ts';
 
 const FEATURES = {
     registration: true,
@@ -41,16 +41,16 @@ function createStatusClient() {
     return { client, calls };
 }
 
-describe('createFeaturesReader', () => {
+describe('createStatusReader', () => {
     it('should issue one GET / per reader rather than one per render', async () => {
         const { client, calls } = createStatusClient();
-        const readFeatures = createFeaturesReader(client);
+        const readStatus = createStatusReader(client);
 
-        const first = await readFeatures();
-        const second = await readFeatures();
+        const first = await readStatus();
+        const second = await readStatus();
 
-        expect(first).toEqual(FEATURES);
-        expect(second).toEqual(first);
+        expect(first.features).toEqual(FEATURES);
+        expect(second).toBe(first);
         expect(calls).toEqual(['GET /']);
     });
 
@@ -71,15 +71,19 @@ describe('createFeaturesReader', () => {
                 },
             },
         } as unknown as Client;
-        const readFeatures = createFeaturesReader(client);
+        const readStatus = createStatusReader(client);
 
-        const first = readFeatures();
-        const second = readFeatures();
+        const first = readStatus();
+        const second = readStatus();
 
         expect(calls).toEqual(['GET /']);
 
         release();
-        await expect(Promise.all([first, second])).resolves.toEqual([FEATURES, FEATURES]);
+
+        const [a, b] = await Promise.all([first, second]);
+
+        expect(a.features).toEqual(FEATURES);
+        expect(b).toBe(a);
     });
 
     it('should hold nothing across readers, so one handler cannot answer for another', async () => {
@@ -88,8 +92,8 @@ describe('createFeaturesReader', () => {
         const first = createStatusClient();
         const second = createStatusClient();
 
-        await createFeaturesReader(first.client)();
-        await createFeaturesReader(second.client)();
+        await createStatusReader(first.client)();
+        await createStatusReader(second.client)();
 
         expect(first.calls).toEqual(['GET /']);
         expect(second.calls).toEqual(['GET /']);
@@ -115,10 +119,10 @@ describe('createFeaturesReader', () => {
             },
         } as unknown as Client;
 
-        const readFeatures = createFeaturesReader(client);
+        const readStatus = createStatusReader(client);
 
-        await expect(readFeatures()).rejects.toThrow();
-        expect(await readFeatures()).toEqual(FEATURES);
+        await expect(readStatus()).rejects.toThrow();
+        expect((await readStatus()).features).toEqual(FEATURES);
         expect(attempts).toEqual(2);
     });
 });

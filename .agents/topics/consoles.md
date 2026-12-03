@@ -125,7 +125,10 @@ protocol: endpoints, issuer and every POST that mints or ends something.
   `{ version, date, publicUrl, features, endpoints, consoles }`, built once
   at boot in `createStatusController`). `docs` / `openapi` are null while
   `middlewareSwagger` is off; a disabled console is null; the auth console is
-  always present. `internalUrl` and `mtlsPublicUrl` never appear.
+  always present. `internalUrl` and `mtlsPublicUrl` never appear. A `GET /`
+  preferring `text/html` is the one hop to the console's landing page `/`;
+  anything else (`*/*`, none, an API client's mixed header) keeps the JSON,
+  since the service, probes and every SDK read it (#3999).
 - **Sub-path deployment.** A service's public path is the path of
   `<name>Console.url` (`getURLBasePath`); it feeds the router base,
   `useBasePath()` and the asset rebase. `redirect` / `requestPath` stay

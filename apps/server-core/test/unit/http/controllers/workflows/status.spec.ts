@@ -14,6 +14,7 @@ import {
 import type { Config } from '../../../../../src/index.ts';
 import { ConfigInjectionKey } from '../../../../../src/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
+import { httpRequest } from '../../../../utils/index.ts';
 
 describe('src/http/controllers/workflows/status/*.ts', () => {
     const suite = createTestApplication();
@@ -63,6 +64,39 @@ describe('src/http/controllers/workflows/status/*.ts', () => {
             account: config.accountConsole.url,
             auth: config.authConsole.url,
         });
+    });
+
+    it('should send a browser to the auth console landing page', async () => {
+        const config = suite.container.resolve<Config>(ConfigInjectionKey);
+
+        const response = await httpRequest(suite, 'GET', '/', {
+            headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' },
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(302);
+        expect(response.headers.get('location')).toEqual(`${config.authConsole.url.replace(/\/+$/, '')}/`);
+        expect(response.headers.get('vary')).toMatch(/accept/i);
+    });
+
+    it.each([
+        ['application/json'],
+        ['*/*'],
+        ['application/json, text/plain, */*'],
+        ['text/html;q=0.5, application/json'],
+    ])('should answer json for Accept: %s', async (accept) => {
+        const response = await httpRequest(suite, 'GET', '/', {
+            headers: { Accept: accept },
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(200);
+        expect(response.headers.get('content-type')).toMatch(/application\/json/);
+        expect(response.headers.get('vary')).toMatch(/accept/i);
+
+        const body = await response.json();
+
+        expect(typeof body.version).toEqual('string');
     });
 });
 

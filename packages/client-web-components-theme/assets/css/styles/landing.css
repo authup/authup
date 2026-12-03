@@ -1,0 +1,283 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+/*
+ * Landing page from @authup/client-web-components:
+ *
+ *   - <ALanding>: the page a browser reaches at the API root, rendered
+ *     by the auth console: the account and admin console boxes
+ *     and the developer endpoints.
+ *
+ * Surfaces reuse the --authup-auth-* tokens, so the page follows the
+ * operator theme of the hosted auth pages; layout knobs are the
+ * --authup-landing-* tokens (see ./tokens.css).
+ */
+@layer components {
+    .a-landing {
+        width: 100%;
+        max-width: var(--authup-landing-max-width);
+        margin: 0 auto;
+        /* narrow screens: stack below the fixed .a-auth-gadgets cluster */
+        padding: 4.25rem 1.25rem 2.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 2rem;
+        color: var(--authup-auth-surface-color);
+    }
+
+    @media (min-width: 48rem) {
+        .a-landing {
+            padding-top: 1rem;
+        }
+    }
+
+    .a-landing-header {
+        display: flex;
+        align-items: center;
+        min-height: 2.5rem;
+    }
+
+    .a-landing-logo {
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .a-landing-brand {
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+
+    .a-landing-intro {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .a-landing-title {
+        margin: 0;
+        font-size: 2.25rem;
+        line-height: 1.15;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+    }
+
+    .a-landing-lead {
+        margin: 0;
+        font-size: 1.0625rem;
+        color: var(--authup-auth-surface-color-muted);
+    }
+
+    .a-landing-muted {
+        margin: 0;
+        color: var(--authup-auth-surface-color-muted);
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+
+    .a-landing-mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        overflow-wrap: anywhere;
+    }
+
+    /* console boxes ----------------------------------------------------- */
+    .a-landing-consoles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .a-landing-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+    }
+
+    .a-landing-button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0 1.25rem;
+        border: 1px solid var(--authup-auth-surface-border-color);
+        border-radius: 0.625rem;
+        font-weight: 500;
+        color: var(--authup-auth-surface-color);
+        text-decoration: none;
+    }
+
+    .a-landing-button:hover {
+        border-color: var(--authup-auth-accent);
+    }
+
+    .a-landing-button--primary {
+        border-color: var(--vc-color-primary-600);
+        background: var(--vc-color-primary-600);
+        color: var(--vc-color-on-primary);
+        font-weight: 600;
+    }
+
+    .a-landing-button--primary:hover {
+        border-color: var(--vc-color-primary-700);
+        background: var(--vc-color-primary-700);
+    }
+
+    .a-landing-tile {
+        flex: 1 1 22rem;
+        min-width: 0;
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+        padding: 1.75rem;
+        border: 1px solid var(--authup-auth-surface-border-color);
+        border-radius: var(--authup-landing-card-border-radius);
+        background: var(--authup-auth-surface-background);
+        color: var(--authup-auth-surface-color);
+    }
+
+    /* the account box: sign-in and sign-up live here, so it carries the accent */
+    .a-landing-tile--primary {
+        border: 2px solid var(--authup-auth-accent);
+    }
+
+    .a-landing-tile-text {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+        min-width: 0;
+    }
+
+    .a-landing-tile-title {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+
+    .a-landing-icon {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 0.625rem;
+        background: color-mix(in oklab, var(--authup-auth-accent) 16%, transparent);
+        color: var(--authup-auth-accent);
+        font-size: 1.125rem;
+    }
+
+    .a-landing-icon--primary {
+        background: var(--vc-color-primary-600);
+        color: var(--vc-color-on-primary);
+    }
+
+    /* developer endpoints ----------------------------------------------- */
+    .a-landing-developers {
+        display: flex;
+        flex-direction: column;
+        gap: 0.875rem;
+    }
+
+    .a-landing-section-title {
+        margin: 0;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--authup-auth-surface-color-muted);
+    }
+
+    .a-landing-developers-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .a-landing-docs-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--authup-auth-accent);
+        text-decoration: none;
+    }
+
+    .a-landing-docs-link:hover {
+        color: var(--authup-auth-surface-color);
+    }
+
+    .a-landing-endpoints {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        border: 1px solid var(--authup-auth-surface-border-color);
+        border-radius: var(--authup-landing-card-border-radius);
+        background: var(--authup-auth-surface-background);
+        overflow: hidden;
+    }
+
+    .a-landing-endpoint {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 1rem;
+        padding: 0.75rem 1.125rem;
+    }
+
+    .a-landing-endpoint + .a-landing-endpoint {
+        border-top: 1px solid var(--authup-auth-surface-border-color);
+    }
+
+    .a-landing-endpoint-label {
+        flex: 0 0 12.5rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .a-landing-endpoint-url {
+        flex: 1 1 16rem;
+        min-width: 0;
+        font-size: 0.8125rem;
+        color: var(--authup-auth-surface-color-muted);
+        text-decoration: none;
+    }
+
+    .a-landing-endpoint-url:hover {
+        color: var(--authup-auth-surface-color);
+        text-decoration: underline;
+    }
+
+    .a-landing-copy {
+        margin-left: auto;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        height: 2.25rem;
+        border: 1px solid var(--authup-auth-surface-border-color);
+        border-radius: 0.5rem;
+        background: transparent;
+        color: var(--authup-auth-surface-color);
+        cursor: pointer;
+    }
+
+    .a-landing-copy:hover {
+        border-color: var(--authup-auth-accent);
+    }
+
+    .a-landing-footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.5rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--authup-auth-surface-border-color);
+        font-size: 0.8125rem;
+        color: var(--authup-auth-surface-color-muted);
+    }
+}

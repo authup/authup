@@ -12,12 +12,17 @@ import type {
     StatusResponseFeatures,
 } from '@authup/core-http-kit';
 import {
+    DContext,
     DController,
     DGet,
+    DReturns,
 } from '@routup/decorators';
 import { read } from 'locter';
 import path from 'node:path';
+import type { IAppEvent } from 'routup';
+import { getRequestAcceptableContentType } from 'routup';
 import { PACKAGE_PATH } from '../../../../../path.ts';
+import { redirectToAuthConsole } from '../auth-console.ts';
 
 export type StatusControllerOptions = {
     publicUrl: string,
@@ -52,7 +57,21 @@ export class StatusController {
     }
 
     @DGet('/', [])
-    async status(): Promise<StatusResponse> {
+    @DReturns<StatusResponse>(200)
+    async status(@DContext() event: IAppEvent): Promise<StatusResponse | Response> {
+        event.response.headers.append('vary', 'Accept');
+
+        // A browser asking for a page is sent to the auth console's landing
+        // page, which renders from this same answer. The page is chosen only
+        // when `text/html` is preferred, so a wildcard, a missing header and
+        // an API client's mixed header keep the JSON.
+
+        const type = getRequestAcceptableContentType(event, ['application/json', 'text/html']);
+
+        if (type === 'text/html') {
+            return redirectToAuthConsole(event, this.options.consoles.auth, '/');
+        }
+
         return {
             version: await this.resolveVersion(),
             date: new Date().toISOString(),

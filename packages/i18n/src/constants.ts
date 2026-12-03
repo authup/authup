@@ -254,6 +254,23 @@ export enum TranslatorTranslationClientKey {
     MFA_RECOVERY_NUDGE = 'mfaRecoveryNudge',
     MFA_RECOVERY_NUDGE_GENERATE = 'mfaRecoveryNudgeGenerate',
     MFA_RECOVERY_NUDGE_SKIP = 'mfaRecoveryNudgeSkip',
+
+    LANDING_TITLE = 'landingTitle',
+    LANDING_INTRO = 'landingIntro',
+    LANDING_SIGN_IN = 'landingSignIn',
+    LANDING_REGISTER = 'landingRegister',
+    LANDING_ACCOUNT = 'landingAccount',
+    LANDING_ACCOUNT_TEXT = 'landingAccountText',
+    LANDING_ADMIN = 'landingAdmin',
+    LANDING_ADMIN_TEXT = 'landingAdminText',
+    LANDING_ADMIN_OPEN = 'landingAdminOpen',
+    LANDING_DEVELOPERS = 'landingDevelopers',
+    LANDING_BASE_URL = 'landingBaseUrl',
+    LANDING_COPY = 'landingCopy',
+    LANDING_OPENAPI_DOCUMENT = 'landingOpenapiDocument',
+    LANDING_API_REFERENCE = 'landingApiReference',
+    LANDING_OPENID_CONFIGURATION = 'landingOpenidConfiguration',
+    LANDING_REALMS = 'landingRealms',
 }
 
 /**

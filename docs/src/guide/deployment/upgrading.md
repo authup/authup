@@ -7,6 +7,20 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.77)
 
+### `GET /` sends a browser to a landing page
+
+A request to the API root that prefers `text/html` (a browser navigation) is redirected to the
+auth console's landing page at `<authConsole.url>/`, which links the enabled consoles and the API
+endpoints. Every other request (`Accept: application/json`, `*/*`, no `Accept` header, an API
+client's mixed header) gets the status JSON as before. Both answers carry `Vary: Accept`.
+
+The render contract of `@authup/client-auth-console` is version `6`, which adds the `/` route. A
+substituted auth console package (`AUTH_CONSOLE_PATH`) built against version 5 is refused at boot;
+rebuild it against the current contract.
+
+**Action required:** only for a substituted auth console package (rebuild it), or for a probe or
+cache that requests `/` with a browser `Accept` header and expects JSON.
+
 ### Integer environment variables must be plain integers
 
 An integer variable (`PORT`, `TOKEN_ACCESS_MAX_AGE`, `RATE_LIMIT_*`, `PASSWORD_MIN_LENGTH`,
