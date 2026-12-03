@@ -81,12 +81,8 @@ export default defineComponent({
             () => props.view.pending.value,
         );
 
-        // The collection reads its `query` prop on every load but does not
-        // watch it, so a changed filter, sort or folder asks for the reload.
-        // POST flush: the prop is updated only once this component
-        // re-rendered, and a pre-flush reload would send the previous query.
-        // A folder still resolving holds the reload, so the list is not
-        // emptied and refilled on every selection.
+        // Upstream: tada5hi/vuecs#1848 (the page state below, until vuecs
+        // ships one over a FilterStore)
         const { store } = props.view;
         const page = computed(() => readDataViewPage(store.values.value[DATA_VIEW_PAGE_KEY]));
 
@@ -122,8 +118,14 @@ export default defineComponent({
             }
         });
 
-        // A view recomputes its query on any store write, a page write
-        // included, so the reload compares what it would send.
+        // The collection reads its `query` prop on every load but does not
+        // watch it, so a changed filter, sort or folder asks for the reload.
+        // POST flush: the prop is updated only once this component
+        // re-rendered, and a pre-flush reload would send the previous query.
+        // A folder still resolving holds the reload, so the list is not
+        // emptied and refilled on every selection. A view recomputes its
+        // query on any store write, a page write included, so the reload
+        // compares what it would send.
         let sent = JSON.stringify(props.query);
 
         watch(() => props.query, (query) => {

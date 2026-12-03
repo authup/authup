@@ -21,6 +21,8 @@ import type { EntityDataView, EntityDataViewOptions } from './types.ts';
 
 const DATA_VIEW_STORE_KEY : InjectionKey<FilterStore> = Symbol.for('AuthupDataViewStore');
 
+// Upstream: tada5hi/vuecs#1848 (local page state until vuecs ships one over a FilterStore)
+
 /** The store key of a data view's page (`?page=`), 1-based; page 1 is no key. */
 export const DATA_VIEW_PAGE_KEY = 'page';
 
