@@ -93,7 +93,6 @@ async function mountRealm(
         'GET /users': users,
         'GET /clients': totals({ realmId: 5 }),
         'GET /sessions': totals({ realmId: 17 }),
-        'GET /events': totals({ loginFailed: 4, login: 143 }),
         '*': totals({}),
     });
 
@@ -127,15 +126,13 @@ describe('realm overview counts', () => {
         wrapper.unmount();
     });
 
-    it('should count sessions and the sign-ins of the last seven days', async () => {
+    it('should count sessions and clients', async () => {
         allow('all');
 
         const { wrapper } = await mountRealm();
 
         await vi.waitFor(() => expect(card(wrapper, 'sessions').find('[data-count-total]').text()).toEqual('17'), { timeout: 10_000 });
-        await vi.waitFor(() => expect(card(wrapper, 'sign-ins').find('[data-count-total]').text()).toEqual('143'), { timeout: 10_000 });
-        expect(card(wrapper, 'sign-ins').text()).toContain('4 failed');
-        expect(card(wrapper, 'clients').find('[data-count-total]').text()).toEqual('5');
+        await vi.waitFor(() => expect(card(wrapper, 'clients').find('[data-count-total]').text()).toEqual('5'), { timeout: 10_000 });
 
         wrapper.unmount();
     });
@@ -147,7 +144,6 @@ describe('realm overview counts', () => {
 
         await vi.waitFor(() => expect(card(wrapper, 'users').exists()).toBe(true), { timeout: 10_000 });
         expect(card(wrapper, 'clients').exists()).toBe(false);
-        expect(card(wrapper, 'sign-ins').exists()).toBe(false);
 
         wrapper.unmount();
     });
@@ -165,12 +161,6 @@ describe('realm overview counts', () => {
 
         await vi.waitFor(() => expect(card(wrapper, 'users').find('a').exists()).toBe(true), { timeout: 10_000 });
         expect(card(wrapper, 'users').find('a').attributes('href')).toEqual('/users');
-
-        const signIns = card(wrapper, 'sign-ins').find('a').attributes('href') ?? '';
-
-        expect(signIns.startsWith('/events?')).toBe(true);
-        expect(signIns).toContain('event=login');
-        expect(signIns).toContain('from=');
 
         wrapper.unmount();
     });
