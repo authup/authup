@@ -27,7 +27,7 @@ function createStatusClient() {
     const client = {
         status: {
             get: async () => {
-                calls.push('GET /');
+                calls.push('GET /.well-known/authup-configuration');
 
                 return {
                     version: '1.0.0-beta.64',
@@ -42,7 +42,7 @@ function createStatusClient() {
 }
 
 describe('createStatusReader', () => {
-    it('should issue one GET / per reader rather than one per render', async () => {
+    it('should issue one status read per reader rather than one per render', async () => {
         const { client, calls } = createStatusClient();
         const readStatus = createStatusReader(client);
 
@@ -51,16 +51,16 @@ describe('createStatusReader', () => {
 
         expect(first.features).toEqual(FEATURES);
         expect(second).toBe(first);
-        expect(calls).toEqual(['GET /']);
+        expect(calls).toEqual(['GET /.well-known/authup-configuration']);
     });
 
-    it('should share one GET / across concurrent cache misses', async () => {
+    it('should share one status read across concurrent cache misses', async () => {
         const { promise: gate, resolve: release } = Promise.withResolvers<void>();
         const calls : string[] = [];
         const client = {
             status: {
                 get: async () => {
-                    calls.push('GET /');
+                    calls.push('GET /.well-known/authup-configuration');
                     await gate;
 
                     return {
@@ -76,7 +76,7 @@ describe('createStatusReader', () => {
         const first = readStatus();
         const second = readStatus();
 
-        expect(calls).toEqual(['GET /']);
+        expect(calls).toEqual(['GET /.well-known/authup-configuration']);
 
         release();
 
@@ -95,8 +95,8 @@ describe('createStatusReader', () => {
         await createStatusReader(first.client)();
         await createStatusReader(second.client)();
 
-        expect(first.calls).toEqual(['GET /']);
-        expect(second.calls).toEqual(['GET /']);
+        expect(first.calls).toEqual(['GET /.well-known/authup-configuration']);
+        expect(second.calls).toEqual(['GET /.well-known/authup-configuration']);
     });
 
     it('should retry after a failure rather than remembering the API as broken', async () => {

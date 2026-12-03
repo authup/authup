@@ -15,8 +15,9 @@ under the mount with that same page.
 
 ## Status endpoint
 
-`GET /` answers anonymously with what a client needs to find the rest of the
-deployment:
+`GET /.well-known/authup-configuration` answers anonymously with what a
+client needs to find the rest of the deployment (`client.status.get()` in
+`@authup/core-http-kit`):
 
 ```json
 {
@@ -59,6 +60,11 @@ deployment:
   says the same in boolean form. `consoles.auth` is always present, because
   the hosted login pages are the issuance surface and cannot be turned off.
 - `features` is unchanged from earlier releases.
+
+`GET /` answers the same document to every client that does not prefer
+`text/html`, so clients built against an earlier release keep working. That
+answer is deprecated and will be removed; read the well-known path. A browser
+navigating to `GET /` is sent to the landing page of the auth console.
 
 ## What You'll Learn
 This section is structured as follows:

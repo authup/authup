@@ -100,7 +100,7 @@ export type IdentityProviderCallbackPayload = {
 };
 
 /**
- * The payload of `/` (contract 6): `GET /` without its `date`, which the
+ * The payload of `/` (contract 6): the status document without its `date`, which the
  * host reads once and holds.
  */
 export type LandingPayload = Omit<StatusResponse, 'date'>;

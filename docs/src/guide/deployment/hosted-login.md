@@ -158,7 +158,7 @@ never an absolute URL.
 
 ## Feature flags
 
-Which of these flows are enabled is public. The status endpoint (`GET /`)
+Which of these flows are enabled is public. The status endpoint (`GET /.well-known/authup-configuration`)
 reports them under `features`, next to the console flags; see
 [API](../development/api-introduction#status-endpoint). The hosted pages read
 the same flags to decide which links to show.

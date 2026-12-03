@@ -66,7 +66,7 @@ all, and the API's two sign-in routes (`/console/admin/login/start`,
 `/console/admin/callback`) answer `404` rather than minting a session for a
 console nothing serves. `authup start console admin` refuses to start for the same
 reason. The flag is also reported in the `features` block of the public status
-endpoint (`GET /`).
+endpoint (`GET /.well-known/authup-configuration`).
 
 `adminConsole.cspEnabled` / `ADMIN_CONSOLE_CSP_ENABLED` (default `true`) sends
 the console page with a `Content-Security-Policy` admitting scripts from its

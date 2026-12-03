@@ -47,10 +47,12 @@ const COLLECTION_COVERAGE_EXCLUSIONS : string[] = ['eventReference'];
 
 /**
  * Routes the server answers but the document deliberately omits (`@DHidden`),
- * as `METHOD /template`. Empty: no controller hides a route. A hidden route
- * belongs here, and an entry the document does list fails.
+ * as `METHOD /template`. A hidden route belongs here, and an entry the
+ * document does list fails. `GET /` answers the status document for
+ * released clients only; it is documented at
+ * `/.well-known/authup-configuration` (#4003).
  */
-const HIDDEN_ROUTES : string[] = [];
+const HIDDEN_ROUTES : string[] = ['GET /'];
 
 type OpenAPIDocument = {
     paths?: Record<string, Record<string, any>>,

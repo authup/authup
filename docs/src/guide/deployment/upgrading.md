@@ -7,6 +7,23 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.77)
 
+### The status document moves to `/.well-known/authup-configuration`
+
+The deployment status (version, public url, features, endpoints, consoles) is served at
+`GET /.well-known/authup-configuration`, next to `/.well-known/openid-configuration`. The
+OpenAPI document lists it there and no longer lists `GET /`. `client.status.get()` of
+`@authup/core-http-kit` reads the new path, and so does the auth console.
+
+`GET /` still answers the same JSON to every request that does not prefer `text/html`, so a
+client built against an earlier release keeps working. That answer is deprecated and will be
+removed in a later release.
+
+**Action required:** point any script, probe or client that reads the status JSON from `GET /`
+at `GET /.well-known/authup-configuration`. Upgrade server-core before (or together with) a
+consumer built on the new `@authup/core-http-kit`: the new client does not fall back to `GET /`,
+so it answers `404` against a server that predates the route. In a split deployment, upgrade
+the API before the auth console.
+
 ### `GET /` sends a browser to a landing page
 
 A request to the API root that prefers `text/html` (a browser navigation) is redirected to the

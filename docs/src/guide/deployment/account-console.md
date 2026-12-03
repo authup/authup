@@ -113,7 +113,7 @@ ACCOUNT_CONSOLE_ENABLED=false
 (`accountConsole.enabled` / `ACCOUNT_CONSOLE_ENABLED`, default `true`.) The routes then serve
 a localized "not enabled" notice instead of the surface, so stale links do
 not dead-end. The flag is also reported in the `features` block of the
-public status endpoint (`GET /`).
+public status endpoint (`GET /.well-known/authup-configuration`).
 
 The console page is sent with a `Content-Security-Policy` admitting scripts
 from its own origin plus its injected configuration script (by hash), and

@@ -15,6 +15,7 @@ import {
     DContext,
     DController,
     DGet,
+    DHidden,
     DReturns,
 } from '@routup/decorators';
 import { read } from 'locter';
@@ -40,7 +41,7 @@ export class StatusController {
     protected options: StatusControllerOptions;
 
     // The version is constant for the process lifetime — read package.json
-    // once and memoize instead of on every GET /.
+    // once and memoize instead of on every read.
     protected versionPromise: Promise<string> | undefined;
 
     constructor(ctx: StatusControllerContext) {
@@ -56,15 +57,28 @@ export class StatusController {
         return this.versionPromise;
     }
 
-    @DGet('/', [])
+    @DGet('/.well-known/authup-configuration', [])
     @DReturns<StatusResponse>(200)
+    async configuration(): Promise<StatusResponse> {
+        return this.build();
+    }
+
+    /**
+     * The JSON answer of the API root is kept for released clients only and
+     * is therefore undocumented: the status document lives at
+     * `/.well-known/authup-configuration`.
+     */
+    @DGet('/', [])
+    // Upstream: routup/plugins#899 (DHidden() is typed as no decorator)
+    // @ts-expect-error TS1329
+    @DHidden()
     async status(@DContext() event: IAppEvent): Promise<StatusResponse | Response> {
         event.response.headers.append('vary', 'Accept');
 
         // A browser asking for a page is sent to the auth console's landing
-        // page, which renders from this same answer. The page is chosen only
-        // when `text/html` is preferred, so a wildcard, a missing header and
-        // an API client's mixed header keep the JSON.
+        // page, which renders from the status document. The page is chosen
+        // only when `text/html` is preferred, so a wildcard, a missing header
+        // and an API client's mixed header keep the JSON.
 
         const type = getRequestAcceptableContentType(event, ['application/json', 'text/html']);
 
@@ -72,6 +86,10 @@ export class StatusController {
             return redirectToAuthConsole(event, this.options.consoles.auth, '/');
         }
 
+        return this.build();
+    }
+
+    protected async build(): Promise<StatusResponse> {
         return {
             version: await this.resolveVersion(),
             date: new Date().toISOString(),

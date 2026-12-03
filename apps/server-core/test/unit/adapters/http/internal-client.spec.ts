@@ -83,7 +83,7 @@ describe('createInternalHttpClient', () => {
         await client.token.introspect({ token: 'token' }, { authorizationHeaderInherit: true })
             .catch(() => undefined);
 
-        expect(seen[0]).toEqual('/');
+        expect(seen[0]).toEqual('/.well-known/authup-configuration');
         expect(seen[1]?.startsWith('/realms?')).toBe(true);
         expect(seen[2]).toEqual('/token/introspect');
     });

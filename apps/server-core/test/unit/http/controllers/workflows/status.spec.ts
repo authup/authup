@@ -98,6 +98,30 @@ describe('src/http/controllers/workflows/status/*.ts', () => {
 
         expect(typeof body.version).toEqual('string');
     });
+
+    it('should answer the well-known document as json, even to a browser', async () => {
+        const response = await httpRequest(suite, 'GET', '/.well-known/authup-configuration', {
+            headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' },
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(200);
+        expect(response.headers.get('content-type')).toMatch(/application\/json/);
+
+        const body = await response.json();
+
+        expect(typeof body.version).toEqual('string');
+        expect(body.features.registration).toBe(true);
+    });
+
+    it('should keep answering the same document at the api root', async () => {
+        const wellKnown = await suite.client.status.get();
+
+        const response = await httpRequest(suite, 'GET', '/', { headers: { Accept: 'application/json' } });
+        const root = await response.json();
+
+        expect(root).toEqual({ ...wellKnown, date: expect.any(String) });
+    });
 });
 
 describe('src/http/controllers/workflows/status/*.ts (swagger enabled)', () => {

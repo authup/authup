@@ -56,7 +56,7 @@ protocol: endpoints, issuer and every POST that mints or ends something.
 - **No credential of its own; the visitor's session is forwarded on
   `/authorize` only** (handler `session: true`, `readRenderCookies`). Page
   data is anonymous: `/authorize` from `GET /authorize/info`, the workflow
-  pages from `GET /`, `/logout` from nothing. No loopback, no database.
+  pages from the status document, `/logout` from nothing. No loopback, no database.
   Render rules, each a hazard on its own:
   - never the refresh token: a render cannot hand a rotated pair back, so a
     server refresh makes the browser replay a spent token into family
@@ -119,16 +119,19 @@ protocol: endpoints, issuer and every POST that mints or ends something.
   the authorize request; `sanitizeRelativeRedirect`
   (`apps/server-auth-console/src/redirect.ts`) rejects absolute and
   protocol-relative values.
-- **Feature flags and `GET /`.** Pages render a localized disabled notice,
-  never a 404 (stale mail links). The service reads the flags from
-  `GET /` (`StatusController`, `StatusResponse`:
+- **Feature flags and the status document.** Pages render a localized
+  disabled notice, never a 404 (stale mail links). The service reads the
+  flags from `GET /.well-known/authup-configuration` (`client.status.get()`,
+  `StatusController`, `StatusResponse`:
   `{ version, date, publicUrl, features, endpoints, consoles }`, built once
   at boot in `createStatusController`). `docs` / `openapi` are null while
   `middlewareSwagger` is off; a disabled console is null; the auth console is
   always present. `internalUrl` and `mtlsPublicUrl` never appear. A `GET /`
   preferring `text/html` is the one hop to the console's landing page `/`;
-  anything else (`*/*`, none, an API client's mixed header) keeps the JSON,
-  since the service, probes and every SDK read it (#3999).
+  anything else (`*/*`, none, an API client's mixed header) gets the same
+  JSON, kept for released clients and `@DHidden` from the OpenAPI document
+  until a breaking release drops it (#3999, #4003). The well-known route
+  never negotiates: it is JSON for every `Accept`.
 - **Sub-path deployment.** A service's public path is the path of
   `<name>Console.url` (`getURLBasePath`); it feeds the router base,
   `useBasePath()` and the asset rebase. `redirect` / `requestPath` stay
@@ -189,7 +192,7 @@ cookie-mode routes.
 - **`accountConsole.enabled`** (`ACCOUNT_CONSOLE_ENABLED`, default true) is
   read by both sides: the service injects it into `features` (shell renders
   `AWorkflowDisabledNotice`), server-core answers 404 on the two cookie-mode
-  routes and reports it on `GET /`.
+  routes and reports it in the status document.
 - **Browser-side login** (standalone cross-origin only; a served console
   uses cookie mode, below): auth-code + PKCE against the per-realm
   `account-console` client, never reuse of a lingering kit session. A failed
