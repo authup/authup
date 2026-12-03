@@ -328,6 +328,7 @@ describe('createHandler server-side fetch', () => {
                     },
                     endpoints: {
                         openidConfiguration: 'https://example.com/.well-known/openid-configuration',
+                        authupConfiguration: 'https://example.com/.well-known/authup-configuration',
                         realms: 'https://example.com/realms',
                         docs: null,
                         openapi: null,

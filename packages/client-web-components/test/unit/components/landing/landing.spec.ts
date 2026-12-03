@@ -28,6 +28,7 @@ function createStatus(input: {
         },
         endpoints: {
             openidConfiguration: 'https://auth.example.com/.well-known/openid-configuration',
+            authupConfiguration: 'https://auth.example.com/.well-known/authup-configuration',
             realms: 'https://auth.example.com/realms',
             docs: input.docs ?? null,
             openapi: input.docs ? `${input.docs}/openapi.json` : null,
@@ -98,12 +99,14 @@ describe('ALanding', () => {
         expect(urls(createStatus())).toEqual([
             'https://auth.example.com',
             'https://auth.example.com/.well-known/openid-configuration',
+            'https://auth.example.com/.well-known/authup-configuration',
             'https://auth.example.com/realms',
         ]);
 
         expect(urls(createStatus({ docs: 'https://auth.example.com/docs' }))).toEqual([
             'https://auth.example.com',
             'https://auth.example.com/.well-known/openid-configuration',
+            'https://auth.example.com/.well-known/authup-configuration',
             'https://auth.example.com/docs/openapi.json',
             'https://auth.example.com/docs',
             'https://auth.example.com/realms',
@@ -119,6 +122,6 @@ describe('ALanding', () => {
     it('should give every endpoint a copy button', () => {
         const { wrapper } = mountKitComponent(ALanding, { status: createStatus() });
 
-        expect(wrapper.findAll('.a-landing-endpoint .a-landing-copy')).toHaveLength(3);
+        expect(wrapper.findAll('.a-landing-endpoint .a-landing-copy')).toHaveLength(4);
     });
 });

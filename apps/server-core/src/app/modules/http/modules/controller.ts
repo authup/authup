@@ -578,6 +578,7 @@ export class HTTPControllerModule {
                 features: this.buildUIFeatures(config),
                 endpoints: {
                     openidConfiguration: resolveURL(config.publicUrl, '.well-known/openid-configuration'),
+                    authupConfiguration: resolveURL(config.publicUrl, '.well-known/authup-configuration'),
                     realms: resolveURL(config.publicUrl, 'realms'),
                     docs: config.middlewareSwagger ? resolveURL(config.publicUrl, 'docs') : null,
                     openapi: config.middlewareSwagger ? resolveURL(config.publicUrl, 'docs/openapi.json') : null,

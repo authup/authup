@@ -54,6 +54,7 @@ describe('src/http/controllers/workflows/status/*.ts', () => {
         // the test application factory turns the swagger middleware off
         expect(response.endpoints).toEqual({
             openidConfiguration: new URL('.well-known/openid-configuration', config.publicUrl).href,
+            authupConfiguration: new URL('.well-known/authup-configuration', config.publicUrl).href,
             realms: new URL('realms', config.publicUrl).href,
             docs: null,
             openapi: null,

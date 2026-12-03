@@ -12,7 +12,8 @@ either requires operator action or deliberately changes behavior.
 The deployment status (version, public url, features, endpoints, consoles) is served at
 `GET /.well-known/authup-configuration`, next to `/.well-known/openid-configuration`. The
 OpenAPI document lists it there and no longer lists `GET /`. `client.status.get()` of
-`@authup/core-http-kit` reads the new path, and so does the auth console.
+`@authup/core-http-kit` reads the new path, and so does the auth console. The document lists its own
+address as `endpoints.authupConfiguration`, and the landing page links it.
 
 `GET /` still answers the same JSON to every request that does not prefer `text/html`, so a
 client built against an earlier release keeps working. That answer is deprecated and will be

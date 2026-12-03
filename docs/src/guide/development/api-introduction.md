@@ -33,6 +33,7 @@ client needs to find the rest of the deployment (`client.status.get()` in
     },
     "endpoints": {
         "openidConfiguration": "https://auth.example.com/.well-known/openid-configuration",
+        "authupConfiguration": "https://auth.example.com/.well-known/authup-configuration",
         "realms": "https://auth.example.com/realms",
         "docs": "https://auth.example.com/docs",
         "openapi": "https://auth.example.com/docs/openapi.json"
@@ -53,6 +54,7 @@ client needs to find the rest of the deployment (`client.status.get()` in
   provider metadata. Every realm's own document sits under `endpoints.realms`
   as `<realms>/<name>/.well-known/openid-configuration`, and the realm record
   read carries it too (see [OAuth2](./api-oauth2#discovery)).
+- `endpoints.authupConfiguration` is the address of this document.
 - `endpoints.docs` and `endpoints.openapi` are `null` while the swagger
   middleware is off (`core.middlewareSwagger`).
 - `consoles.admin` and `consoles.account` are `null` while that console is
