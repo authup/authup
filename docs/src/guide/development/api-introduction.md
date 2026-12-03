@@ -66,7 +66,8 @@ client needs to find the rest of the deployment (`client.status.get()` in
 `GET /` serves no document of its own. A browser navigating to it is
 redirected to the landing page of the auth console, and every other client to
 `/.well-known/authup-configuration`, so a client that follows redirects and
-reads the document from `/` keeps working.
+reads the document from `/` keeps working. From `v1.0.0`, `GET /` redirects
+every client to the landing page; read the well-known path.
 
 ## What You'll Learn
 This section is structured as follows:

@@ -17,7 +17,9 @@ page links it.
 
 `GET /` no longer answers the JSON. A request that does not prefer `text/html` is redirected
 (`302`) to `<publicUrl>/.well-known/authup-configuration`, so a client of an earlier release that
-follows redirects (the `@authup/core-http-kit` client does) still reads the document.
+follows redirects (the `@authup/core-http-kit` client does) still reads the document. This
+redirect is a transition: from `v1.0.0`, `GET /` sends every request to the landing page
+([#4008](https://github.com/authup/authup/issues/4008)).
 
 **Action required:** point any script, probe or client that reads the status JSON from `GET /`
 at `GET /.well-known/authup-configuration`, or let it follow the redirect (`curl -L`). Upgrade
