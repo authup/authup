@@ -9,6 +9,7 @@ import type { IApp } from 'routup';
 import { defineErrorHandler } from 'routup';
 import type { Logger } from '@authup/server-kit';
 import { ErrorCode, httpStatusFromCode, serializeError } from '@authup/errors';
+import { getStatusText } from '@ebec/http';
 import { isJWTErrorCode } from '@authup/specs';
 import { describeError, sanitizeError } from '../../../../utils/index.ts';
 import { setRequestErrorCode } from '../../request/index.ts';
@@ -41,7 +42,7 @@ export function registerErrorMiddleware(router: IApp, options: ErrorMiddlewareOp
                 options.logger.error(describeError(original));
             }
 
-            payload.message = 'An internal server error occurred.';
+            payload.message = getStatusText(status) ?? getStatusText(500);
         }
 
         // RFC 6750 §3: a 401 from a protected resource carries the Bearer
