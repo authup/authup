@@ -186,7 +186,7 @@ export const TranslatorTranslationClientEnglish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.LANDING_ACCOUNT_TEXT]: 'Sign in to manage your profile, password, MFA devices and sessions.',
     [TranslatorTranslationClientKey.LANDING_ADMIN]: 'Administration',
     [TranslatorTranslationClientKey.LANDING_ADMIN_TEXT]: 'Realms, users, clients, roles, permissions and events.',
-    [TranslatorTranslationClientKey.LANDING_ADMIN_OPEN]: 'Open admin console',
+    [TranslatorTranslationClientKey.LANDING_ADMIN_OPEN]: 'Open',
     [TranslatorTranslationClientKey.LANDING_DEVELOPERS]: 'For developers',
     [TranslatorTranslationClientKey.LANDING_BASE_URL]: 'Base URL',
     [TranslatorTranslationClientKey.LANDING_COPY]: 'Copy',

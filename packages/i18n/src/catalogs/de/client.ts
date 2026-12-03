@@ -186,7 +186,7 @@ export const TranslatorTranslationClientGerman : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.LANDING_ACCOUNT_TEXT]: 'Anmelden, um Profil, Passwort, MFA-Geräte und Sitzungen zu verwalten.',
     [TranslatorTranslationClientKey.LANDING_ADMIN]: 'Administration',
     [TranslatorTranslationClientKey.LANDING_ADMIN_TEXT]: 'Organisationen, Benutzer, Clients, Rollen, Berechtigungen und Ereignisse.',
-    [TranslatorTranslationClientKey.LANDING_ADMIN_OPEN]: 'Admin-Konsole öffnen',
+    [TranslatorTranslationClientKey.LANDING_ADMIN_OPEN]: 'Öffnen',
     [TranslatorTranslationClientKey.LANDING_DEVELOPERS]: 'Für Entwickler',
     [TranslatorTranslationClientKey.LANDING_BASE_URL]: 'Basis-URL',
     [TranslatorTranslationClientKey.LANDING_COPY]: 'Kopieren',

@@ -186,7 +186,7 @@ export const TranslatorTranslationClientFrench : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.LANDING_ACCOUNT_TEXT]: 'Connectez-vous pour gérer votre profil, votre mot de passe, vos appareils MFA et vos sessions.',
     [TranslatorTranslationClientKey.LANDING_ADMIN]: 'Administration',
     [TranslatorTranslationClientKey.LANDING_ADMIN_TEXT]: 'Domaines, utilisateurs, clients, rôles, permissions et événements.',
-    [TranslatorTranslationClientKey.LANDING_ADMIN_OPEN]: 'Ouvrir la console d\'administration',
+    [TranslatorTranslationClientKey.LANDING_ADMIN_OPEN]: 'Ouvrir',
     [TranslatorTranslationClientKey.LANDING_DEVELOPERS]: 'Pour les développeurs',
     [TranslatorTranslationClientKey.LANDING_BASE_URL]: 'URL de base',
     [TranslatorTranslationClientKey.LANDING_COPY]: 'Copier',
