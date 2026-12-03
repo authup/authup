@@ -264,7 +264,7 @@ export enum TranslatorTranslationClientKey {
     LANDING_ADMIN = 'landingAdmin',
     LANDING_ADMIN_TEXT = 'landingAdminText',
     LANDING_ADMIN_OPEN = 'landingAdminOpen',
-    LANDING_DEVELOPERS = 'landingDevelopers',
+    LANDING_QUICK_LINKS = 'landingQuickLinks',
     LANDING_BASE_URL = 'landingBaseUrl',
     LANDING_COPY = 'landingCopy',
     LANDING_OPENAPI_DOCUMENT = 'landingOpenapiDocument',

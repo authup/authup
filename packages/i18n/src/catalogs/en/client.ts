@@ -187,7 +187,7 @@ export const TranslatorTranslationClientEnglish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.LANDING_ADMIN]: 'Administration',
     [TranslatorTranslationClientKey.LANDING_ADMIN_TEXT]: 'Realms, users, clients, roles, permissions and events.',
     [TranslatorTranslationClientKey.LANDING_ADMIN_OPEN]: 'Open',
-    [TranslatorTranslationClientKey.LANDING_DEVELOPERS]: 'For developers',
+    [TranslatorTranslationClientKey.LANDING_QUICK_LINKS]: 'Quick links',
     [TranslatorTranslationClientKey.LANDING_BASE_URL]: 'Base URL',
     [TranslatorTranslationClientKey.LANDING_COPY]: 'Copy',
     [TranslatorTranslationClientKey.LANDING_OPENAPI_DOCUMENT]: 'OpenAPI document',

@@ -187,7 +187,7 @@ export const TranslatorTranslationClientFrench : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.LANDING_ADMIN]: 'Administration',
     [TranslatorTranslationClientKey.LANDING_ADMIN_TEXT]: 'Domaines, utilisateurs, clients, rôles, permissions et événements.',
     [TranslatorTranslationClientKey.LANDING_ADMIN_OPEN]: 'Ouvrir',
-    [TranslatorTranslationClientKey.LANDING_DEVELOPERS]: 'Pour les développeurs',
+    [TranslatorTranslationClientKey.LANDING_QUICK_LINKS]: 'Liens rapides',
     [TranslatorTranslationClientKey.LANDING_BASE_URL]: 'URL de base',
     [TranslatorTranslationClientKey.LANDING_COPY]: 'Copier',
     [TranslatorTranslationClientKey.LANDING_OPENAPI_DOCUMENT]: 'Document OpenAPI',

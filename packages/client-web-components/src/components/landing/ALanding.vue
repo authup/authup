@@ -41,7 +41,7 @@ export default defineComponent({
             { namespace, key: TranslatorTranslationClientKey.LANDING_ADMIN },
             { namespace, key: TranslatorTranslationClientKey.LANDING_ADMIN_TEXT },
             { namespace, key: TranslatorTranslationClientKey.LANDING_ADMIN_OPEN },
-            { namespace, key: TranslatorTranslationClientKey.LANDING_DEVELOPERS },
+            { namespace, key: TranslatorTranslationClientKey.LANDING_QUICK_LINKS },
             { namespace, key: TranslatorTranslationClientKey.LANDING_BASE_URL },
             { namespace, key: TranslatorTranslationClientKey.LANDING_COPY },
             { namespace, key: TranslatorTranslationClientKey.LANDING_API_REFERENCE },
@@ -226,7 +226,7 @@ export default defineComponent({
         <section class="a-landing-developers">
             <div class="a-landing-developers-head">
                 <h2 class="a-landing-section-title">
-                    {{ translations.landingDevelopers }}
+                    {{ translations.landingQuickLinks }}
                 </h2>
                 <a
                     v-if="status.endpoints.docs"
