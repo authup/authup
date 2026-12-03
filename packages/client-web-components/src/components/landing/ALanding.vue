@@ -267,7 +267,7 @@ export default defineComponent({
         </section>
 
         <footer class="a-landing-footer">
-            <span class="a-landing-version a-landing-mono">Authup v{{ status.version }}</span>
+            <span class="a-landing-version a-landing-mono">v{{ status.version }}</span>
         </footer>
     </div>
 </template>
