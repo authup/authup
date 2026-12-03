@@ -70,7 +70,34 @@ describe('registerErrorMiddleware', () => {
         const response = await dispatch(createUpstreamResponseError({ error: 'invalid_request' }));
 
         expect(response.status).toEqual(502);
-        await expect(response.json()).resolves.toMatchObject({ code: ErrorCode.UPSTREAM_ERROR });
+        await expect(response.json()).resolves.toMatchObject({
+            code: ErrorCode.UPSTREAM_ERROR,
+            message: 'Bad Gateway',
+        });
+    });
+
+    it('should answer an upstream failure behind a forbidding proxy with a bad gateway', async () => {
+        const response = await dispatch(createUpstreamResponseError('<html>403 Forbidden</html>', 403));
+
+        expect(response.status).toEqual(502);
+        await expect(response.json()).resolves.toMatchObject({
+            code: ErrorCode.UPSTREAM_ERROR,
+            message: 'Bad Gateway',
+        });
+    });
+
+    it('should answer an unrecognised failure with an internal server error', async () => {
+        const response = await dispatch(new Error('database password is hunter2'));
+
+        expect(response.status).toEqual(500);
+
+        const body = await response.text();
+
+        expect(JSON.parse(body)).toMatchObject({
+            code: ErrorCode.INTERNAL_ERROR,
+            message: 'Internal Server Error',
+        });
+        expect(body).not.toContain('hunter2');
     });
 
     it('should log the upstream status and body of a failed outbound call', async () => {
