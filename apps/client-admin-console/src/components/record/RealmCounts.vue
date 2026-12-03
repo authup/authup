@@ -6,7 +6,7 @@
   -->
 <script lang="ts">
 import type { IClient } from '@authup/core-http-kit';
-import { EventName, PermissionName } from '@authup/core-kit';
+import { PermissionName } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationEntityKey,
@@ -18,12 +18,6 @@ import {
     useTranslation,
     useTranslations,
 } from '@authup/client-web-kit';
-import {
-    and,
-    eq,
-    gte,
-    inArray,
-} from '@rapiq/core';
 import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
 import {
@@ -49,24 +43,6 @@ type CountDefinition = {
     to: () => string,
     load: (client: IClient, realmId: string) => Promise<Count>,
 };
-
-/**
- * Local midnight seven days ago, as the events page's date filter reads its
- * `from` input: the count and the list it links to share the boundary.
- */
-function weekStart() : { input: string, iso: string } {
-    const date = new Date();
-
-    date.setHours(0, 0, 0, 0);
-    date.setDate(date.getDate() - 7);
-
-    const pad = (value: number) => String(value).padStart(2, '0');
-
-    return {
-        input: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
-        iso: date.toISOString(),
-    };
-}
 
 /** A breakdown is optional: a failed one drops the subtitle, never the total. */
 async function optional(load: () => Promise<number>) : Promise<number | undefined> {
@@ -136,20 +112,6 @@ const DEFINITIONS : CountDefinition[] = [
         permission: PermissionName.KEY_READ,
         to: () => '/keys',
         load: async (client, realmId) => ({ total: await totalOf((q) => client.key.getMany(q), { realmId: [realmId, null] }) }),
-    },
-    {
-        key: 'sign-ins',
-        permission: PermissionName.EVENT_READ,
-        to: () => `/events?event=${EventName.LOGIN}&from=${weekStart().input}`,
-        load: async (client, realmId) => {
-            const since = gte('createdAt', weekStart().iso);
-            const [total, failed] = await Promise.all([
-                totalOf((q) => client.event.getMany(q), and(inArray('realmId', [realmId, null]), eq('name', EventName.LOGIN), since)),
-                optional(() => totalOf((q) => client.event.getMany(q), and(inArray('realmId', [realmId, null]), eq('name', EventName.LOGIN_FAILED), since))),
-            ]);
-
-            return { total, detail: failed };
-        },
     },
 ];
 
@@ -286,19 +248,12 @@ export default defineComponent({
                 key: TranslatorTranslationEntityKey.SESSION,
                 count: 2,
             },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_COUNT_SIGN_INS },
         ]);
 
         const inactive = useTranslation({
             namespace: TranslatorTranslationNamespace.APP,
             key: TranslatorTranslationAppKey.REALM_COUNT_INACTIVE,
             data: { total: computed(() => counts.users?.detail ?? 0) },
-        });
-
-        const failed = useTranslation({
-            namespace: TranslatorTranslationNamespace.APP,
-            key: TranslatorTranslationAppKey.REALM_COUNT_FAILED,
-            data: { total: computed(() => counts['sign-ins']?.detail ?? 0) },
         });
 
         const labels = computed<Record<string, string>>(() => ({
@@ -309,7 +264,6 @@ export default defineComponent({
             'identity-providers': translations.identityProvider,
             sessions: translations.session,
             keys: translations.key,
-            'sign-ins': translations.realmCountSignIns,
         }));
 
         const cards = computed(() => visible.value.map((definition) => {
@@ -318,10 +272,6 @@ export default defineComponent({
 
             if (definition.key === 'users' && count?.detail) {
                 subtitle = inactive.value;
-            }
-
-            if (definition.key === 'sign-ins' && count?.detail) {
-                subtitle = failed.value;
             }
 
             return {
