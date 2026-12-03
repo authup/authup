@@ -14,7 +14,7 @@
  * an implementation detail of the rendered app.
  */
 
-import type { IClient } from '@authup/core-http-kit';
+import type { IClient, StatusResponse } from '@authup/core-http-kit';
 
 /**
  * The runtime version of the contract described in this file, re-exported
@@ -29,10 +29,15 @@ import type { IClient } from '@authup/core-http-kit';
  * against an older contract would otherwise fail per request on
  * `/authorize` rather than at boot with an actionable message.
  */
-export const CONTRACT_VERSION = 5;
+export const CONTRACT_VERSION = 6;
 
 /*
  * History:
+ *
+ * 6 - the host renders `/`, the landing page server-core sends a browser
+ *     to from `GET /`, with a payload of the deployment status
+ *     (`LandingPayload`); a bundle built against 5 answers an empty
+ *     `<div id="app">` there, the version-2 precedent.
  *
  * 5 - the `/device` payload carries `federatedLogin: { providerId }` and the
  *     page has to complete it the way `/authorize` does (version 3), then
@@ -93,6 +98,12 @@ export type IdentityProviderCallbackPayload = {
         displayName: string | null
     }
 };
+
+/**
+ * The payload of `/` (contract 6): `GET /` without its `date`, which the
+ * host reads once and holds.
+ */
+export type LandingPayload = Omit<StatusResponse, 'date'>;
 
 export type RenderContext = {
     url: string,

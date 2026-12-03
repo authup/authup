@@ -63,13 +63,14 @@ function failWithoutAddress(error: unknown) : never {
 }
 
 /**
- * The feature flags every workflow page gates its form on. A page that
- * cannot reach them must not silently claim a workflow is disabled, so the
- * failure propagates rather than defaulting to false.
+ * The deployment status: the feature flags every workflow page gates its
+ * form on, and the urls the landing page links. A page that cannot reach it
+ * must not silently claim a workflow is disabled, so the failure propagates
+ * rather than defaulting to false.
  *
  * Read ONCE and held for the reader's lifetime, the same shape render.ts
  * keeps for the dist template, manifest and render entry: `GET /` reports
- * the version and the boot-config feature flags, none of which changes
+ * the version, the boot-config feature flags and urls, none of which changes
  * without a restart, so a TTL would be a number with nothing behind it.
  * Without it every workflow page render is an API call, and under the
  * composed `authup start` those all arrive over loopback on one shared
@@ -81,9 +82,9 @@ function failWithoutAddress(error: unknown) : never {
  * in one process must not share one, and a module slot would additionally
  * leak between test cases.
  */
-export function createFeaturesReader(client: Client) : () => Promise<StatusResponseFeatures> {
-    let cached : StatusResponseFeatures | undefined;
-    let pending : Promise<StatusResponseFeatures> | undefined;
+export function createStatusReader(client: Client) : () => Promise<StatusResponse> {
+    let cached : StatusResponse | undefined;
+    let pending : Promise<StatusResponse> | undefined;
 
     return () => {
         if (cached) {
@@ -96,7 +97,7 @@ export function createFeaturesReader(client: Client) : () => Promise<StatusRespo
 
         pending = client.status.get()
             .then((status: StatusResponse) => {
-                cached = status.features;
+                cached = status;
 
                 return cached;
             })

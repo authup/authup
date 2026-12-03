@@ -192,7 +192,7 @@ describe('createHandler', () => {
         const root = await writeBundle({
             'client/index.html': SHELL,
             'client/.vite/ssr-manifest.json': '{}',
-            'server/server.js': 'export const CONTRACT_VERSION = 5; export async function render() { return ["substituted-bundle", ""]; }',
+            'server/server.js': 'export const CONTRACT_VERSION = 6; export async function render() { return ["substituted-bundle", ""]; }',
         });
 
         const second = serve(
@@ -255,7 +255,7 @@ describe('createHandler bundle contract', () => {
         });
 
         await expect(createHandler(await resolveConfig({ publicUrl: 'https://example.com', path: root })))
-            .rejects.toThrow(/render-contract version 3, but this service requires 5/);
+            .rejects.toThrow(/render-contract version 3, but this service requires 6/);
     });
 
     it('reads a bundle without the export as version 1', async () => {
@@ -318,10 +318,24 @@ describe('createHandler server-side fetch', () => {
                 return {
                     version: '0.0.0',
                     date: '2026-01-01',
+                    publicUrl: 'https://example.com',
                     features: {
                         registration: true,
                         passwordRecovery: true,
                         emailVerification: false,
+                        accountConsole: true,
+                        adminConsole: false,
+                    },
+                    endpoints: {
+                        openidConfiguration: 'https://example.com/.well-known/openid-configuration',
+                        realms: 'https://example.com/realms',
+                        docs: null,
+                        openapi: null,
+                    },
+                    consoles: {
+                        admin: null,
+                        account: 'https://example.com/console/account',
+                        auth: 'https://example.com/console/auth',
                     },
                 };
             },
@@ -368,7 +382,7 @@ describe('createHandler server-side fetch', () => {
         const root = await writeBundle({
             'client/index.html': SHELL,
             'client/.vite/ssr-manifest.json': '{}',
-            'server/server.js': 'export const CONTRACT_VERSION = 5; ' +
+            'server/server.js': 'export const CONTRACT_VERSION = 6; ' +
                 'export async function render(ctx) { ' +
                 'return [`render:${JSON.stringify(ctx.cookies)}:${typeof ctx.httpClient}`, ""]; }',
         });
@@ -475,7 +489,7 @@ describe('createHandler server-side fetch', () => {
         const root = await writeBundle({
             'client/index.html': SHELL,
             'client/.vite/ssr-manifest.json': '{}',
-            'server/server.js': 'export const CONTRACT_VERSION = 5; ' +
+            'server/server.js': 'export const CONTRACT_VERSION = 6; ' +
                 'export async function render(ctx) { ' +
                 'await ctx.httpClient.status.get(); ' +
                 'return [`render:${ctx.httpClient.getBaseURL()}|' +
@@ -515,7 +529,7 @@ describe('createHandler server-side fetch', () => {
         const root = await writeBundle({
             'client/index.html': SHELL,
             'client/.vite/ssr-manifest.json': '{}',
-            'server/server.js': 'export const CONTRACT_VERSION = 5; ' +
+            'server/server.js': 'export const CONTRACT_VERSION = 6; ' +
                 'export async function render(ctx) { await ctx.httpClient.status.get(); return ["", ""]; }',
         });
 
@@ -673,6 +687,35 @@ describe('createHandler server-side fetch', () => {
             expect(body).not.toContain('<!--app-html-->');
             expect(body).toContain('"userCode":"BCDFGHJK"');
             expect(body).toContain('"baseURL":"https://example.com"');
+        } finally {
+            await local.close(true);
+        }
+    });
+
+    it('should render the landing page from the deployment status', async () => {
+        const config = {
+            ...await resolveConfig({ publicUrl: 'https://example.com' }),
+            apiInternalUrl: apiURL,
+        };
+
+        const local = serve(await createHandler(config), { port: 0, silent: true });
+
+        await local.ready();
+
+        try {
+            const url = (local.url ?? '').replace(/\/+$/, '');
+            const response = await fetch(`${url}/`);
+
+            expect(response.status).toEqual(200);
+            expect(response.headers.get('content-type')).toContain('text/html');
+
+            const body = await response.text();
+
+            expect(body).toContain('<div id="app">');
+            expect(body).toContain('href="https://example.com/console/account"');
+            expect(body).toContain('href="https://example.com/.well-known/openid-configuration"');
+            expect(body).not.toContain('/console/admin');
+            expect(body).not.toContain('"date"');
         } finally {
             await local.close(true);
         }

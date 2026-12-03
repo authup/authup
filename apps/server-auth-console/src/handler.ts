@@ -22,7 +22,7 @@ import { ASSETS_PATH, HEALTH_PATH } from './constants.ts';
 import {
     buildWorkflowPageData,
     createAPIClient,
-    createFeaturesReader,
+    createStatusReader,
     readAuthorizeInfo,
     readDeviceError,
     readDeviceFederatedLogin,
@@ -65,7 +65,8 @@ export async function createHandler(
 
     const app = new App();
     const client = createAPIClient(config);
-    const readFeatures = createFeaturesReader(client);
+    const readStatus = createStatusReader(client);
+    const readFeatures = async () => (await readStatus()).features;
 
     // The shell is stamped from the vc-locale / vc-color-mode cookies, and
     // without the plugin every cookie read answers undefined, which is a
@@ -93,6 +94,34 @@ export async function createHandler(
     if (theme) {
         app.use(THEME_ASSET_MOUNT_PATH, createThemeAssetsHandler(theme));
     }
+
+    // The landing page server-core sends a browser to from `GET /`. It
+    // renders the deployment status, so it reaches nothing else.
+    app.use(defineCoreHandler({
+        method: 'get',
+        path: '/',
+        fn: async (event) => {
+            const {
+                version,
+                publicUrl,
+                features,
+                endpoints,
+                consoles,
+            } = await readStatus();
+
+            return renderPage(event, config, {
+                url: '/',
+                data: {
+                    version,
+                    publicUrl,
+                    features,
+                    endpoints,
+                    consoles,
+                },
+                theme,
+            });
+        },
+    }));
 
     app.use(defineCoreHandler({
         method: 'get',

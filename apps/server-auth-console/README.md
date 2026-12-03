@@ -76,7 +76,7 @@ await application.setup();
 
 ### Replace the pages
 
-Set `authConsole.path` (`AUTH_CONSOLE_PATH`) to the directory of a package that fulfills the render contract of `@authup/client-auth-console`: a `dist/client/index.html`, a `dist/client/.vite/ssr-manifest.json` and a `dist/server/server.js` exporting `render` and `CONTRACT_VERSION`. At boot the service refuses a bundle whose `CONTRACT_VERSION` (missing counts as `1`) is not `5`.
+Set `authConsole.path` (`AUTH_CONSOLE_PATH`) to the directory of a package that fulfills the render contract of `@authup/client-auth-console`: a `dist/client/index.html`, a `dist/client/.vite/ssr-manifest.json` and a `dist/server/server.js` exporting `render` and `CONTRACT_VERSION`. At boot the service refuses a bundle whose `CONTRACT_VERSION` (missing counts as `1`) is not `6`.
 
 ## Configuration
 

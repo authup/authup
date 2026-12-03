@@ -46,6 +46,7 @@ import Activate from './pages/activate.vue';
 import Authorize from './pages/authorize.vue';
 import Device from './pages/device.vue';
 import IdentityProviderCallback from './pages/identity-provider-callback.vue';
+import Landing from './pages/landing.vue';
 import Logout from './pages/logout.vue';
 import PasswordForgot from './pages/password-forgot.vue';
 import PasswordReset from './pages/password-reset.vue';
@@ -92,6 +93,10 @@ export function createApp(payload: HydrationPayload, options: CreateAppOptions =
             createWebHistory(basePath) :
             createMemoryHistory(basePath),
         routes: [
+            {
+                component: Landing,
+                path: '/',
+            },
             {
                 component: Authorize,
                 path: '/authorize',
