@@ -113,6 +113,46 @@ export default defineComponent({
         // matches of a newer one.
         let generation = 0;
 
+        let pinGeneration = 0;
+
+        const pin = async (candidates: Realm[]) => {
+            const current = ++pinGeneration;
+            const id = props.pinnedId;
+
+            if (!id) {
+                pinned.value = null;
+
+                return;
+            }
+
+            const match = candidates.find((realm) => realm.id === id);
+
+            if (match) {
+                pinned.value = match;
+
+                return;
+            }
+
+            if (pinned.value?.id === id) {
+                return;
+            }
+
+            pinned.value = null;
+
+            // beyond the page the list reads: fetched on its own
+            try {
+                const { data } = await client.realm.getOne(id);
+
+                if (current === pinGeneration) {
+                    pinned.value = data;
+                }
+            } catch {
+                // listed unpinned
+            }
+        };
+
+        watch(() => props.pinnedId, () => pin(items.value));
+
         const load = async (term = '') => {
             const current = ++generation;
 
@@ -136,24 +176,7 @@ export default defineComponent({
                     total.value = response.meta?.total ?? response.data.length;
                 }
 
-                const match = props.pinnedId ?
-                    response.data.find((realm) => realm.id === props.pinnedId) :
-                    undefined;
-
-                if (match) {
-                    pinned.value = match;
-                } else if (props.pinnedId && pinned.value?.id !== props.pinnedId) {
-                    // beyond the page the list reads: fetched on its own
-                    try {
-                        const { data } = await client.realm.getOne(props.pinnedId);
-
-                        if (current === generation) {
-                            pinned.value = data;
-                        }
-                    } catch {
-                        // listed unpinned
-                    }
-                }
+                await pin(response.data);
 
                 if (!term && props.autoSelectSingle && items.value.length === 1) {
                     redirecting.value = true;

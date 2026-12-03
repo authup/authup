@@ -62,7 +62,12 @@ export default defineComponent({
         const canRead = usePermissionCheck({ name: PermissionName.REALM_READ });
         const several = ref(false);
 
+        // Latest wins: a slow read never replaces a newer verdict.
+        let generation = 0;
+
         const probe = async () => {
+            const current = ++generation;
+
             if (!canRead.value) {
                 several.value = false;
 
@@ -72,7 +77,9 @@ export default defineComponent({
             try {
                 const response = await client.realm.getMany({ pagination: { limit: 2 } });
 
-                several.value = response.data.length > 1;
+                if (current === generation) {
+                    several.value = response.data.length > 1;
+                }
             } catch {
                 // keeps the last verdict
             }

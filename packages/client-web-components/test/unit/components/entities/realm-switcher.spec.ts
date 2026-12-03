@@ -19,6 +19,7 @@ import {
     vi,
 } from 'vitest';
 import { ARealmSwitcher } from '../../../../src/index.ts';
+import type { EntitySocketManagerCreateContext } from '../../../../src/components/utility/entity/socket/type.ts';
 import { mountKitComponent } from '../../../utils/index.ts';
 
 const MASTER = { id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3a', name: 'master' } as Realm;
@@ -28,6 +29,21 @@ const OTHER = {
     displayName: 'Other',
 } as Realm;
 const THIRD = { id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3c', name: 'third' } as Realm;
+
+const socket = vi.hoisted(() => ({ ctx: undefined as Record<string, any> | undefined }));
+
+vi.mock('../../../../src/components/utility/entity/socket/index.ts', async (importOriginal) => {
+    const original = await importOriginal<Record<string, any>>();
+
+    return {
+        ...original,
+        defineEntitySocketManager: (ctx: EntitySocketManagerCreateContext<any, any>) => {
+            socket.ctx = ctx;
+
+            return original.defineEntitySocketManager(ctx);
+        },
+    };
+});
 
 function realmHandlers(realms: Realm[]) : FakeHandlerMap {
     return { 'GET /realms': () => ({ data: realms, meta: { total: realms.length } }) };
@@ -211,5 +227,37 @@ describe('components/entities/realm/ARealmSwitcher', () => {
 
         expect(options.map((option) => option.textContent?.trim())).toEqual(['zulu', 'master', 'Other']);
         expect(options[0]!.getAttribute('aria-current')).toEqual('true');
+    });
+
+    it('should keep the verdict of the newest realm-count read', async () => {
+        allowRealmRead(true);
+
+        const slow = Promise.withResolvers<void>();
+        let reads = 0;
+
+        const { wrapper } = await mountSwitcher({
+            'GET /realms': async () => {
+                reads += 1;
+
+                if (reads === 2) {
+                    await slow.promise;
+
+                    return { data: [MASTER], meta: { total: 1 } };
+                }
+
+                return { data: [MASTER, OTHER], meta: { total: 2 } };
+            },
+        });
+
+        const probe = () => socket.ctx!.onCreated() as Promise<void>;
+
+        const stale = probe();
+
+        await probe();
+        slow.resolve();
+        await stale;
+        await flushPromises();
+
+        expect(wrapper.find('button.a-realm-switcher-toggle').exists()).toBe(true);
     });
 });

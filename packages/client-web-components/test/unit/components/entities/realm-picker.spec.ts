@@ -87,4 +87,57 @@ describe('components/entities/realm/ARealmPicker', () => {
 
         expect(wrapper.emitted('select')![0]![0]).toMatchObject({ id: 'r1' });
     });
+
+    it('should follow the pinned realm when the prop changes', async () => {
+        const three = [...realms, {
+            id: 'r3',
+            name: 'gamma',
+            displayName: null,
+        }];
+        const { wrapper } = mountKitComponent(ARealmPicker, { layout: 'list', pinnedId: 'r3' }, { 'GET /realms': () => ({ data: three, meta: { total: three.length } }) });
+
+        await flushPromises();
+
+        const names = () => wrapper.findAll('.a-realm-list-item-name').map((row) => row.text());
+
+        expect(names()).toEqual(['gamma', 'Alpha', 'beta']);
+
+        await wrapper.setProps({ pinnedId: 'r2' });
+        await flushPromises();
+
+        expect(names()).toEqual(['beta', 'Alpha', 'gamma']);
+
+        await wrapper.setProps({ pinnedId: undefined });
+        await flushPromises();
+
+        expect(names()).toEqual(['Alpha', 'beta', 'gamma']);
+    });
+
+    it('should drop a pin response for a realm that is no longer pinned', async () => {
+        const slow = Promise.withResolvers<void>();
+        const { wrapper } = mountKitComponent(ARealmPicker, { layout: 'list', pinnedId: 'r1' }, {
+            ...handlers,
+            'GET /realms/:id': async () => {
+                await slow.promise;
+
+                return {
+                    data: {
+                        id: 'r9',
+                        name: 'zulu',
+                        displayName: null,
+                    },
+                    meta: {},
+                };
+            },
+        });
+
+        await flushPromises();
+
+        await wrapper.setProps({ pinnedId: 'r9' });
+        await wrapper.setProps({ pinnedId: 'r2' });
+        slow.resolve();
+        await flushPromises();
+
+        expect(wrapper.findAll('.a-realm-list-item-name').map((row) => row.text())).toEqual(['beta', 'Alpha']);
+    });
 });
