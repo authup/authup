@@ -181,7 +181,7 @@ export const TranslatorTranslationClientFrench : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.LANDING_TITLE]: 'Un seul compte pour toutes vos applications',
     [TranslatorTranslationClientKey.LANDING_INTRO]: 'Gestion des identités et des accès pour {{host}}.',
     [TranslatorTranslationClientKey.LANDING_SIGN_IN]: 'Se connecter',
-    [TranslatorTranslationClientKey.LANDING_REGISTER]: 'Créer un compte',
+    [TranslatorTranslationClientKey.LANDING_REGISTER]: 'S\'inscrire',
     [TranslatorTranslationClientKey.LANDING_ACCOUNT]: 'Compte',
     [TranslatorTranslationClientKey.LANDING_ACCOUNT_TEXT]: 'Connectez-vous pour gérer votre profil, votre mot de passe, vos appareils MFA et vos sessions.',
     [TranslatorTranslationClientKey.LANDING_ADMIN]: 'Administration',

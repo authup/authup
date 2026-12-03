@@ -181,7 +181,7 @@ export const TranslatorTranslationClientEnglish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.LANDING_TITLE]: 'One account for all your applications',
     [TranslatorTranslationClientKey.LANDING_INTRO]: 'Identity and access management for {{host}}.',
     [TranslatorTranslationClientKey.LANDING_SIGN_IN]: 'Sign in',
-    [TranslatorTranslationClientKey.LANDING_REGISTER]: 'Create an account',
+    [TranslatorTranslationClientKey.LANDING_REGISTER]: 'Sign up',
     [TranslatorTranslationClientKey.LANDING_ACCOUNT]: 'Account',
     [TranslatorTranslationClientKey.LANDING_ACCOUNT_TEXT]: 'Sign in to manage your profile, password, MFA devices and sessions.',
     [TranslatorTranslationClientKey.LANDING_ADMIN]: 'Administration',

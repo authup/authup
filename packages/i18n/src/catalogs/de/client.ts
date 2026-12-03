@@ -181,7 +181,7 @@ export const TranslatorTranslationClientGerman : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.LANDING_TITLE]: 'Ein Konto für alle Anwendungen',
     [TranslatorTranslationClientKey.LANDING_INTRO]: 'Identitäts- und Zugriffsverwaltung für {{host}}.',
     [TranslatorTranslationClientKey.LANDING_SIGN_IN]: 'Anmelden',
-    [TranslatorTranslationClientKey.LANDING_REGISTER]: 'Konto erstellen',
+    [TranslatorTranslationClientKey.LANDING_REGISTER]: 'Registrieren',
     [TranslatorTranslationClientKey.LANDING_ACCOUNT]: 'Konto',
     [TranslatorTranslationClientKey.LANDING_ACCOUNT_TEXT]: 'Anmelden, um Profil, Passwort, MFA-Geräte und Sitzungen zu verwalten.',
     [TranslatorTranslationClientKey.LANDING_ADMIN]: 'Administration',
