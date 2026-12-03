@@ -261,7 +261,8 @@ describe('readSchemaFromEnv', () => {
 
         try {
             expect(readSchemaFromEnv(SCHEMA, createSource({}))).toEqual({ core: {}, adminConsole: {} });
-            expect(readSchemaFromEnv(SCHEMA)).toEqual({ core: { port: 4999 }, adminConsole: {} });
+            // only PORT is controlled here: HOST or ADMIN_CONSOLE_HOST may be inherited
+            expect(readSchemaFromEnv(SCHEMA)).toMatchObject({ core: { port: 4999 } });
         } finally {
             if (typeof previous === 'undefined') {
                 delete process.env.PORT;
