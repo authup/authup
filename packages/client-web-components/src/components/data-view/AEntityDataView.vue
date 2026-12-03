@@ -12,6 +12,7 @@ import type { Component, PropType } from 'vue';
 import {
     computed,
     defineComponent,
+    nextTick,
     onMounted,
     ref,
     watch,
@@ -86,16 +87,30 @@ export default defineComponent({
         const { store } = props.view;
         const page = computed(() => readDataViewPage(store.values.value[DATA_VIEW_PAGE_KEY]));
 
+        // The store's values but the page. A query change with these equal
+        // and the page moved is a page turn, not a narrowing: a view's query
+        // recomputes on every store write, and one taking the time when it
+        // is composed (expiring sessions) differs on every recompute.
+        const signature = () => {
+            const values = store.values.value;
+
+            return JSON.stringify(Object.keys(values)
+                .filter((key) => key !== DATA_VIEW_PAGE_KEY)
+                .sort()
+                .map((key) => [key, values[key]]));
+        };
+
         // The page the list shows, so a store write the list caused itself
         // (a footer click, a reset) loads nothing twice.
         let shown = 1;
-        // A page named in the URL is the first load's own: the list does
-        // not load page 1 on setup and then jump.
-        let awaiting = page.value > 1;
+        // The first load is owed while a folder resolves or a page named in
+        // the URL waits for it: the collection does not load on setup then,
+        // so the list does not load page 1 and jump.
+        let owed = props.view.pending.value || page.value > 1;
 
         const loadPage = (next: number) => {
             shown = next;
-            awaiting = false;
+            owed = false;
 
             return collection.value?.load({
                 pagination: {
@@ -105,49 +120,60 @@ export default defineComponent({
             });
         };
 
-        onMounted(() => {
-            if (awaiting && !props.view.pending.value) {
+        const settle = () => {
+            if (owed && !props.view.pending.value) {
                 void loadPage(page.value);
             }
+        };
+
+        onMounted(settle);
+
+        // A folder that settles without changing the query (read denied, a
+        // truncated tree) still owes the list its first load. After the
+        // tick, so the query watch below goes first when the query moved.
+        watch(() => props.view.pending.value, () => {
+            void nextTick(settle);
         });
 
         // A page from outside (back / forward, an edited URL).
         watch(page, (next) => {
-            if (next !== shown && !awaiting) {
+            if (!owed && next !== shown) {
                 void loadPage(next);
             }
         });
+
+        let lastSignature = signature();
+        let lastPage = page.value;
 
         // The collection reads its `query` prop on every load but does not
         // watch it, so a changed filter, sort or folder asks for the reload.
         // POST flush: the prop is updated only once this component
         // re-rendered, and a pre-flush reload would send the previous query.
         // A folder still resolving holds the reload, so the list is not
-        // emptied and refilled on every selection. A view recomputes its
-        // query on any store write, a page write included, so the reload
-        // compares what it would send.
-        let sent = JSON.stringify(props.query);
+        // emptied and refilled on every selection.
+        watch(() => props.query, () => {
+            const nextSignature = signature();
+            const pageOnly = nextSignature === lastSignature && page.value !== lastPage;
 
-        watch(() => props.query, (query) => {
-            const next = JSON.stringify(query);
-
-            if (next === sent) {
-                return;
-            }
-
-            sent = next;
+            lastSignature = nextSignature;
+            lastPage = page.value;
 
             if (props.view.pending.value) {
                 return;
             }
 
-            if (awaiting) {
-                void loadPage(page.value);
+            if (owed) {
+                settle();
 
                 return;
             }
 
-            // a changed filter or order lists from the first page
+            // the page watch loads a turned page
+            if (pageOnly) {
+                return;
+            }
+
+            // a changed filter, order or realm lists from the first page
             shown = 1;
             store.set({ [DATA_VIEW_PAGE_KEY]: '' });
 
@@ -181,7 +207,7 @@ export default defineComponent({
             filterReset: props.view.filter.reset,
             pending: props.view.pending,
             sort: props.view.sort,
-            loadOnSetup: () => !props.view.pending.value && !awaiting,
+            loadOnSetup: () => !owed,
             turnPage,
             translations,
         };
