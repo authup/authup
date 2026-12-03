@@ -85,19 +85,19 @@ describe('src/http/controllers/workflows/status/*.ts', () => {
         ['*/*'],
         ['application/json, text/plain, */*'],
         ['text/html;q=0.5, application/json'],
-    ])('should answer json for Accept: %s', async (accept) => {
+        [undefined],
+    ])('should send any other client to the status document (Accept: %s)', async (accept) => {
+        const config = suite.container.resolve<Config>(ConfigInjectionKey);
+
         const response = await httpRequest(suite, 'GET', '/', {
-            headers: { Accept: accept },
+            headers: accept ? { Accept: accept } : {},
             redirect: 'manual',
         });
 
-        expect(response.status).toEqual(200);
-        expect(response.headers.get('content-type')).toMatch(/application\/json/);
+        expect(response.status).toEqual(302);
+        expect(response.headers.get('location'))
+            .toEqual(new URL('.well-known/authup-configuration', config.publicUrl).href);
         expect(response.headers.get('vary')).toMatch(/accept/i);
-
-        const body = await response.json();
-
-        expect(typeof body.version).toEqual('string');
     });
 
     it('should answer the well-known document as json, even to a browser', async () => {
@@ -113,15 +113,6 @@ describe('src/http/controllers/workflows/status/*.ts', () => {
 
         expect(typeof body.version).toEqual('string');
         expect(body.features.registration).toBe(true);
-    });
-
-    it('should keep answering the same document at the api root', async () => {
-        const wellKnown = await suite.client.status.get();
-
-        const response = await httpRequest(suite, 'GET', '/', { headers: { Accept: 'application/json' } });
-        const root = await response.json();
-
-        expect(root).toEqual({ ...wellKnown, date: expect.any(String) });
     });
 });
 

@@ -63,10 +63,10 @@ client needs to find the rest of the deployment (`client.status.get()` in
   the hosted login pages are the issuance surface and cannot be turned off.
 - `features` is unchanged from earlier releases.
 
-`GET /` answers the same document to every client that does not prefer
-`text/html`, so clients built against an earlier release keep working. That
-answer is deprecated and will be removed; read the well-known path. A browser
-navigating to `GET /` is sent to the landing page of the auth console.
+`GET /` serves no document of its own. A browser navigating to it is
+redirected to the landing page of the auth console, and every other client to
+`/.well-known/authup-configuration`, so a client that follows redirects and
+reads the document from `/` keeps working.
 
 ## What You'll Learn
 This section is structured as follows:
