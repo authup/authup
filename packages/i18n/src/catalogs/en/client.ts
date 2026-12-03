@@ -179,7 +179,7 @@ export const TranslatorTranslationClientEnglish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.MFA_RECOVERY_NUDGE_GENERATE]: 'Generate recovery codes',
     [TranslatorTranslationClientKey.MFA_RECOVERY_NUDGE_SKIP]: 'Skip for now',
     [TranslatorTranslationClientKey.LANDING_TITLE]: 'One account for all your applications',
-    [TranslatorTranslationClientKey.LANDING_INTRO]: 'Identity and access management for {{host}}.',
+    [TranslatorTranslationClientKey.LANDING_INTRO]: 'Identity and access management.',
     [TranslatorTranslationClientKey.LANDING_SIGN_IN]: 'Sign in',
     [TranslatorTranslationClientKey.LANDING_REGISTER]: 'Sign up',
     [TranslatorTranslationClientKey.LANDING_ACCOUNT]: 'Account',

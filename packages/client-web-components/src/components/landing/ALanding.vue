@@ -30,22 +30,10 @@ export default defineComponent({
         },
     },
     setup(props) {
-        const host = computed(() => {
-            try {
-                return new URL(props.status.publicUrl).host;
-            } catch {
-                return props.status.publicUrl;
-            }
-        });
-
         const namespace = TranslatorTranslationNamespace.CLIENT;
         const translations = useTranslations([
             { namespace, key: TranslatorTranslationClientKey.LANDING_TITLE },
-            {
-                namespace,
-                key: TranslatorTranslationClientKey.LANDING_INTRO,
-                data: { host },
-            },
+            { namespace, key: TranslatorTranslationClientKey.LANDING_INTRO },
             { namespace, key: TranslatorTranslationClientKey.LANDING_SIGN_IN },
             { namespace, key: TranslatorTranslationClientKey.LANDING_REGISTER },
             { namespace, key: TranslatorTranslationClientKey.LANDING_ACCOUNT },
@@ -132,7 +120,6 @@ export default defineComponent({
             copiedKey,
             copy,
             endpoints,
-            host,
             registerUrl,
             translations,
         };
