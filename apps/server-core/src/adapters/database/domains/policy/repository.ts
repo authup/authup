@@ -6,7 +6,7 @@
  */
 
 import type { BasePolicy } from '@authup/access';
-import type { Policy, PolicyAttribute } from '@authup/core-kit';
+import type { Policy } from '@authup/core-kit';
 import type { DataSource, EntityManager, FindTreeOptions } from 'typeorm';
 import { EntityNotFoundError } from 'typeorm';
 import { EATreeRepository } from '../../extra-attribute-repository/index.ts';
@@ -41,7 +41,7 @@ function sortChildren(policy: Policy): void {
     }
 }
 
-export class PolicyRepository extends EATreeRepository<Policy, PolicyAttribute> {
+export class PolicyRepository extends EATreeRepository<Policy, PolicyAttributeEntity> {
     constructor(instance: DataSource | EntityManager) {
         super(instance, {
             attributeProperties: (input, parent) => {

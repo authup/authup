@@ -6,14 +6,15 @@
  */
 
 import type { RoleAttribute } from '@authup/core-kit';
+import { AttributeKind } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
 import type { Repository } from 'typeorm';
 import { EntityRelationLookupError } from 'typeorm-extension';
 import type { IRoleAttributeRepository } from '../../../../../core/index.ts';
 import { RoleAttributeEntity } from '../../../../../adapters/database/domains/index.ts';
-import { EntityRepositoryAdapter } from '../entity/index.ts';
+import { AttributeRepositoryAdapter } from '../attribute/index.ts';
 
-export class RoleAttributeRepositoryAdapter extends EntityRepositoryAdapter<RoleAttribute> implements IRoleAttributeRepository {
+export class RoleAttributeRepositoryAdapter extends AttributeRepositoryAdapter<RoleAttribute> implements IRoleAttributeRepository {
     constructor(repository: Repository<RoleAttribute>) {
         super(repository, {
             alias: 'roleAttribute',
@@ -21,6 +22,10 @@ export class RoleAttributeRepositoryAdapter extends EntityRepositoryAdapter<Role
             entity: 'role attribute',
             realmScope: {},
         });
+    }
+
+    protected resolveKind(_row: RoleAttribute): `${AttributeKind}` {
+        return AttributeKind.CUSTOM;
     }
 
     override async validateJoinColumns(data: Partial<RoleAttribute>): Promise<void> {
