@@ -161,6 +161,7 @@ export class OAuth2EndSessionService implements IOAuth2EndSessionService {
                 subKind,
                 realmId: hintRealmId,
                 sessionId,
+                ...(client ? { hintClientId: client.id } : {}),
             } : {}),
             ...(clientId ? { clientId } : {}),
             ...(clientName ? { clientName } : {}),
@@ -168,7 +169,7 @@ export class OAuth2EndSessionService implements IOAuth2EndSessionService {
         };
     }
 
-    async revoke(sessionId: string, sub: string, subKind: string, realmId: string): Promise<boolean> {
+    async revoke(sessionId: string, sub: string, subKind: string, realmId: string, clientId?: string): Promise<boolean> {
         const session = await this.sessionManager.findOneById(sessionId);
 
         // Never revoke a session that does not belong to the hint's subject
@@ -188,7 +189,7 @@ export class OAuth2EndSessionService implements IOAuth2EndSessionService {
             name: EventName.LOGOUT,
             refType: EventRefType.SESSION,
             refId: sessionId,
-            references: [{ refType: EntityType.CLIENT, refId: session.clientId }],
+            references: [{ refType: EntityType.CLIENT, refId: session.clientId ?? clientId ?? null }],
             sessionId,
             actorType: session.subKind as `${IdentityType}`,
             actorId: session.sub,

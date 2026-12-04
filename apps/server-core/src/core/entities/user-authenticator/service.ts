@@ -1599,7 +1599,10 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             name,
             refType: EventRefType.USER,
             refId: userId,
-            references: [],
+            references: [
+                { refType: EntityType.CLIENT, refId: ctx.clientId ?? null },
+                { refType: EntityType.USER_AUTHENTICATOR, refId: entity?.id ?? null },
+            ],
             actorType: IdentityType.USER,
             actorId: userId,
             clientId: ctx.clientId ?? null,
