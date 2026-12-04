@@ -27,6 +27,7 @@ import {
     readDeviceError,
     readDeviceFederatedLogin,
     readDeviceUserCode,
+    readRealmFeatures,
 } from './payload.ts';
 import { assertRenderContract, createRenderPage } from './render.ts';
 import { resolveDistPath } from './resolve.ts';
@@ -143,11 +144,15 @@ export async function createHandler(
             method: 'get',
             path: page.url,
             fn: async (event) => {
-                const features = await readFeatures();
+                const data = buildWorkflowPageData(event, await readFeatures(), page);
+
+                if (typeof data.realmId === 'string') {
+                    data.features = await readRealmFeatures(client, data.realmId, data.features);
+                }
 
                 return renderPage(event, config, {
                     url: page.url,
-                    data: buildWorkflowPageData(event, features, page),
+                    data,
                     theme,
                 });
             },

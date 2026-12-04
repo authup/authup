@@ -24,12 +24,18 @@ import {
     AttributeKind,
     AttributeValueType,
     EntityType,
+    REALM_PROPERTIES,
     UserAttributeName,
     decodeAttributeValue,
     encodeAttributeValue,
+    getPropertyNames,
 } from '@authup/core-kit';
 import { hasOwnProperty, isObject } from '@authup/kit';
-import { RoleAttributeEntity, UserAttributeEntity } from '../../../../../adapters/database/domains/index.ts';
+import {
+    RealmAttributeEntity,
+    RoleAttributeEntity,
+    UserAttributeEntity,
+} from '../../../../../adapters/database/domains/index.ts';
 
 /**
  * The wildcard prefix an entity's custom attributes are served under
@@ -311,13 +317,24 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
     entity: T,
 ) : Promise<T> {
     const input = { ...entity } as Record<string, unknown>;
+    const written = getAttributeStoreKeys(store).some((key) => typeof input[key] !== 'undefined');
+
+    // a write of the store alone changes no column, so typeorm would issue
+    // no UPDATE: no domain event, no audit row, no new `updatedAt`. The
+    // parent is touched so the change is recorded like any other.
+    const { updateDateColumn } = repository.metadata;
+
+    if (written && updateDateColumn && input.id) {
+        (entity as Record<string, unknown>)[updateDateColumn.propertyName] = new Date().toISOString();
+    }
 
     const write = async (manager: EntityManager) => {
         const saved = await manager.save(repository.target, entity);
 
         await writeAttributeStore(manager, store, {
             id: saved.id,
-            realmId: saved.realmId ?? null,
+            // a realm is its own parent: its rows carry its id as their realm
+            realmId: store.foreignKey === 'realmId' ? saved.id : saved.realmId ?? null,
         }, input);
 
         return saved;
@@ -329,9 +346,9 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
         await write(manager) :
         await manager.transaction(write);
 
-    const written = getAttributeStoreKeys(store).some((key) => hasOwnProperty(input, key));
+    const carried = getAttributeStoreKeys(store).some((key) => hasOwnProperty(input, key));
 
-    if (written) {
+    if (carried) {
         await hydrateAttributeStore(repository.manager, store, [saved], { attributes: true });
     }
 
@@ -343,6 +360,12 @@ export const USER_ATTRIBUTE_STORE : AttributeStore = {
     foreignKey: 'userId',
     properties: Object.values(UserAttributeName),
     attributes: true,
+};
+
+export const REALM_ATTRIBUTE_STORE : AttributeStore = {
+    target: RealmAttributeEntity,
+    foreignKey: 'realmId',
+    properties: getPropertyNames(REALM_PROPERTIES),
 };
 
 export const ROLE_ATTRIBUTE_STORE : AttributeStore = {

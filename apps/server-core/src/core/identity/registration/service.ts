@@ -12,6 +12,7 @@ import {
     IdentityType,
     UserValidator,
 } from '@authup/core-kit';
+import { resolveRealmFeature } from '../../entities/realm/settings.ts';
 import { createNanoID } from '@authup/kit';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import { RegistrationDisabledError } from './error.ts';
@@ -68,11 +69,26 @@ export class RegistrationService implements IRegistrationService {
 
         await this.repository.validateJoinColumns(validated);
 
+        // the realm may narrow what the deployment allows (#4002)
+        const realm = await this.realmRepository.resolve(validated.realmId, true);
+
+        await this.realmRepository.loadSettings([realm]);
+
+        if (!resolveRealmFeature(realm, 'registrationEnabled', this.options.registrationEnabled)) {
+            throw new RegistrationDisabledError();
+        }
+
+        const emailVerificationEnabled = resolveRealmFeature(
+            realm,
+            'emailVerificationEnabled',
+            this.options.emailVerificationEnabled,
+        );
+
         // the code is mailed, only its digest is stored, so reading the table
         // yields nothing that activates an account.
         let activateCode : string | undefined;
 
-        if (this.options.emailVerificationEnabled) {
+        if (emailVerificationEnabled) {
             validated.active = false;
             activateCode = randomBytes(32).toHex();
             validated.activateHash = digestSHA256(activateCode);
@@ -87,13 +103,11 @@ export class RegistrationService implements IRegistrationService {
         entity.password = entity.password || createNanoID(64);
         entity.password = await credentialsService.protect(entity.password);
 
-        const realm = await this.realmRepository.resolve(entity.realmId, true);
-
         entity.realmId = realm.id;
 
         await this.repository.save(entity);
 
-        if (this.options.emailVerificationEnabled) {
+        if (emailVerificationEnabled) {
             try {
                 const activateUrl = this.options.publicUrl ?
                     `${this.options.publicUrl.replace(/\/+$/, '')}/activate?token=${activateCode}` :

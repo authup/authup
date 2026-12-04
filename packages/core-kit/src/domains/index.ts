@@ -26,6 +26,7 @@ export * from './identity-provider-attribute-mapping/index.ts';
 export * from './identity-provider-permission-mapping/index.ts';
 export * from './identity-provider-role-mapping/index.ts';
 export * from './path/index.ts';
+export * from './property/index.ts';
 export * from './permission/index.ts';
 export * from './permission-policy/index.ts';
 export * from './policy/index.ts';

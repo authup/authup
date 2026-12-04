@@ -34,6 +34,12 @@ export interface IRealmRepository extends IEntityRepository<Realm> {
      * @throws ValidationError when the key references no existing realm.
      */
     resolveOrFail(key: string): Promise<Realm>;
+
+    /**
+     * Load the realm settings (#4004) onto realms read for a caller. The
+     * lookups above never carry them.
+     */
+    loadSettings(entities: Realm[]): Promise<void>;
 }
 
 export interface IRealmService {

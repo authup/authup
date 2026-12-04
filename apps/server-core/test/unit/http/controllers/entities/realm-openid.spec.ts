@@ -31,7 +31,14 @@ function createController(realm: Realm, baseURL = 'https://auth.example.com') {
     };
 
     return new RealmController({
-        options: { baseURL },
+        options: {
+            baseURL,
+            features: {
+                registrationEnabled: false,
+                passwordRecoveryEnabled: false,
+                emailVerificationEnabled: false,
+            },
+        },
         service,
         keyRepository: {} as Repository<KeyEntity>,
         statsService: { getMany: notImplemented },
