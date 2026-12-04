@@ -428,11 +428,6 @@ describe('core/entities/role-attribute/service', () => {
     });
 
     describe('name and value shape', () => {
-        const reserved = () => new RoleAttributeService({
-            repository,
-            reservedNames: new Set(['name', 'description']),
-        });
-
         it.each([
             ['an array', ['name']],
             ['a number', 1],
@@ -441,7 +436,7 @@ describe('core/entities/role-attribute/service', () => {
             ['an empty string', ' '.repeat(3)],
             ['an overlong string', 'a'.repeat(256)],
         ])('should refuse %s as the name on create', async (_label, name) => {
-            await expect(reserved().create({
+            await expect(service.create({
                 name,
                 value: 'v',
                 roleId: createRole(null),
@@ -453,14 +448,6 @@ describe('core/entities/role-attribute/service', () => {
         it('should refuse a missing name on create', async () => {
             await expect(service.create({ value: 'v', roleId: createRole(null) }, createAllowAllActor()))
                 .rejects.toBeInstanceOf(ValidupError);
-        });
-
-        it('should check a padded name against the reserved names after trimming it', async () => {
-            await expect(reserved().create({
-                name: ' name ',
-                value: 'v',
-                roleId: createRole(null),
-            }, createAllowAllActor())).rejects.toThrow(/collides with a Role entity column/);
         });
 
         it('should store the trimmed name', async () => {
@@ -481,17 +468,24 @@ describe('core/entities/role-attribute/service', () => {
             const entity = repository.seed(createFakeRoleAttribute({ name: 'own', value: 'v' }));
             const snapshot = { ...entity };
 
-            await expect(reserved().update(entity.id, { name }, createAllowAllActor()))
+            await expect(service.update(entity.id, { name }, createAllowAllActor()))
                 .rejects.toBeInstanceOf(ValidupError);
 
             expect(await repository.findOneBy({ id: entity.id })).toEqual(snapshot);
+        });
+
+        it('should refuse null as the value', async () => {
+            await expect(service.create({
+                name: 'attr',
+                value: null,
+                roleId: createRole(null),
+            }, createAllowAllActor())).rejects.toBeInstanceOf(ValidupError);
         });
 
         it.each([
             ['a string', 'v'],
             ['a number', 1],
             ['a boolean', false],
-            ['null', null],
             ['an array', ['a', 'b']],
             ['an object', { a: 1 }],
         ])('should keep accepting %s as the value', async (_label, value) => {

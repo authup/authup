@@ -106,28 +106,24 @@ Core 3.1.2.1; `ui_color_mode` is authup's own (`light|dark|system`, singular).
 
 ### The account-level UI preference: `locale` and `color_mode`
 
-Two reserved user attributes, `UserAttributeName.LOCALE` (`locale`) and
+Two user properties, `UserAttributeName.LOCALE` (`locale`) and
 `UserAttributeName.COLOR_MODE` (`colorMode`), served as the claims `locale` and
 `color_mode` (not `ui_color_mode`, which is the hint). The browser cookie is a
 cache of the account value: the kit seeds the cookie refs from introspection on
 every `resolve()` (account wins), writes switcher changes back, and on a first
 sign-in with an empty account bootstraps an explicit browser value upward.
 
-- **Server**: `OAuth2OpenIDClaimsBuilder.userMap` maps them like columns,
-  because `UserIdentityRepository.find` ends in `extendOneWithEA`. An absent
-  row is an absent claim, never `null` (#3518). They reach the id_token and
-  both introspection routes only; `/userinfo` uses the attribute names.
+- **Server**: internal rows of the user's attribute store, written through
+  the user (`{ locale }`, `null` clears). `OAuth2OpenIDClaimsBuilder.userMap`
+  maps them like columns; a missing value is an absent claim, never `null`
+  (#3518).
 - **Introspection is the reader** because it rebuilds claims on every call.
-  The by-id identity cache holds the user row only; attribute rows are
-  re-read uncached on every call. Caching the attribute read would break the
-  "visible on next introspection" guarantee.
-- **Value validation is per name**: `assertPreferenceValue`
-  (`core/entities/user-attribute/preferences.ts`) runs in
-  `UserAttributeService.create` and `update` over the resulting pair
-  (`data.name ?? entity.name`, `data.value ?? entity.value`), so neither a
-  rename nor a name-less body slips past. `locale`: BCP47 shape, bounded by
-  `LOCALE_MAX_LENGTH` (it rides every signed token; the column is unbounded),
-  never narrowed to a catalog. `colorMode`: an `OAuth2UIColorMode`.
+  The by-id identity cache holds the user row only; the store is re-read
+  uncached on every call, which is the "visible on next introspection"
+  guarantee.
+- **`UserValidator` checks the values**: `locale` a BCP47 shape within
+  `USER_LOCALE_MAX_LENGTH` (it rides every signed token), never narrowed to a
+  catalog; `colorMode` an `OAuth2UIColorMode`.
   `IdentityProviderAccountManager.saveUser` drops a refused mapped value
   instead of failing the login.
 - **`create` takes only the id of a body-supplied `user` object** (`userId`

@@ -8,7 +8,7 @@
 import type { IQuery } from '@rapiq/core';
 import { Query, hasFieldConditions } from '@rapiq/core';
 import { applyFieldConditions } from '@rapiq/adapter-memory';
-import type { TypeormGroupedOutput } from '@rapiq/adapter-typeorm';
+import type { TypeormGroupedOutput, TypeormKeyValueTable } from '@rapiq/adapter-typeorm';
 import { TypeormAdapter } from '@rapiq/adapter-typeorm';
 import type { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import type { EntityRepositoryPaginationMeta } from '@authup/server-kit';
@@ -34,12 +34,31 @@ import type { EntityRepositoryPaginationMeta } from '@authup/server-kit';
  * nor fail open on missing operands); the fetching adapter then reads
  * the rows through `fetchMany`, which is what runs the redaction.
  */
+export type ApplyQueryOptions = {
+    /**
+     * Side tables serving names of the root entity (internal properties)
+     * or a key-value relation (custom `attributes`).
+     */
+    keyValueTables?: TypeormKeyValueTable<any>[],
+};
+
+export type ApplyQueryOutput = {
+    pagination: EntityRepositoryPaginationMeta,
+    /**
+     * Loads the key-value names the query requested onto fetched rows;
+     * `fetchMany` / `fetchOne` call it.
+     */
+    hydrate: (entities: ObjectLiteral[]) => Promise<void>,
+};
+
 export function applyQuery(
     queryBuilder: SelectQueryBuilder<any>,
     query?: IQuery,
-) : { pagination: EntityRepositoryPaginationMeta } {
+    options: ApplyQueryOptions = {},
+) : ApplyQueryOutput {
     const adapter = new TypeormAdapter({
         queryBuilder,
+        keyValueTables: options.keyValueTables,
         relations: {
             onJoin: (_path, alias, qb) => {
                 if (qb.expressionMap.groupBys.length > 0) {
@@ -49,9 +68,9 @@ export function applyQuery(
         },
     });
 
-    const { pagination } = adapter.execute(query ?? new Query({}));
+    const { pagination, hydrate } = adapter.execute(query ?? new Query({}));
 
-    return { pagination };
+    return { pagination, hydrate };
 }
 
 /**
@@ -64,8 +83,9 @@ export function applyQuery(
 export function applyGroupedQuery(
     queryBuilder: SelectQueryBuilder<any>,
     query: IQuery,
+    options: ApplyQueryOptions = {},
 ) : TypeormGroupedOutput {
-    const adapter = new TypeormAdapter({ queryBuilder });
+    const adapter = new TypeormAdapter({ queryBuilder, keyValueTables: options.keyValueTables });
 
     return adapter.executeGrouped(query);
 }
@@ -84,8 +104,13 @@ export function applyGroupedQuery(
 export async function fetchMany<T extends ObjectLiteral>(
     queryBuilder: SelectQueryBuilder<T>,
     query?: IQuery,
+    hydrate?: ApplyQueryOutput['hydrate'],
 ) : Promise<{ data: T[], total: number }> {
     const [entities, total] = await queryBuilder.getManyAndCount();
+
+    if (hydrate) {
+        await hydrate(entities);
+    }
 
     return {
         data: redactFieldConditions(query, entities),
@@ -100,11 +125,16 @@ export async function fetchMany<T extends ObjectLiteral>(
 export async function fetchOne<T extends ObjectLiteral>(
     queryBuilder: SelectQueryBuilder<T>,
     query?: IQuery,
+    hydrate?: ApplyQueryOutput['hydrate'],
 ) : Promise<T | null> {
     const entity = await queryBuilder.getOne();
 
     if (!entity) {
         return null;
+    }
+
+    if (hydrate) {
+        await hydrate([entity]);
     }
 
     const [redacted] = redactFieldConditions(query, [entity]);

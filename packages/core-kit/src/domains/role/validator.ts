@@ -9,6 +9,7 @@ import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
 import { ValidatorGroup } from '@authup/kit';
+import { createAttributesSchema } from '../attribute/index.ts';
 import type { Role } from './entity.ts';
 import { isRoleNameValid } from './utils.ts';
 
@@ -81,6 +82,12 @@ export class RoleValidator extends Container<
                 optional: true,
             },
             createValidator(z.boolean()),
+        );
+
+        this.mount(
+            'attributes',
+            { optional: true },
+            createValidator(createAttributesSchema()),
         );
     }
 }

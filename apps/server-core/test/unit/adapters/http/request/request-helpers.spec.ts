@@ -46,14 +46,8 @@ describe('RequestIdentity', () => {
         expect(identity.realmId).toEqual('r1');
     });
 
-    it('should derive a non-client clientId from the clientId field', () => {
-        const identity = new RequestIdentity(userIdentity({ id: 'u1', clientId: 'c9' }));
-
-        expect(identity.clientId).toEqual('c9');
-    });
-
-    it('should return null clientId when clientId is null', () => {
-        const identity = new RequestIdentity(userIdentity({ id: 'u1', clientId: null }));
+    it('should never take a clientId from user data', () => {
+        const identity = new RequestIdentity(userIdentity({ id: 'u1', clientId: 'c9' } as Partial<User>));
 
         expect(identity.clientId).toBeNull();
     });

@@ -22,6 +22,7 @@ import {
 import { translateWhereConditions } from '../helpers.ts';
 import { loadBoundPermissions, loadBoundRoles } from '../bindings.ts';
 import type { IQueryCache } from '../../cache/index.ts';
+import { USER_ATTRIBUTE_STORE } from '../attribute/store.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { RealmRepositoryAdapter } from '../realm/repository.ts';
 
@@ -50,17 +51,10 @@ export class UserRepositoryAdapter extends EntityRepositoryAdapter<User, UserRep
             realmScope: { extraColumns: ['id'] },
             realmRepository: new RealmRepositoryAdapter(ctx.realmRepository, cache),
             lockRows: options.lockRows,
+            attributes: USER_ATTRIBUTE_STORE,
         });
 
         this.cache = cache;
-    }
-
-    protected override async extendOne(entity: User): Promise<void> {
-        await this.repository.extendOneWithEA(entity);
-    }
-
-    protected override async extendMany(entities: User[]): Promise<void> {
-        await this.repository.extendManyWithEA(entities);
     }
 
     async findOne(id: string, query?: IQuery, realmKey?: string): Promise<User | null> {

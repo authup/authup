@@ -74,18 +74,22 @@ import {
     PermissionPolicyRepositoryAdapter,
     PermissionRepositoryAdapter,
     PolicyRepositoryAdapter,
+    ROLE_ATTRIBUTE_STORE,
     RealmRepositoryAdapter,
     RoleAttributeRepositoryAdapter,
     RolePermissionRepositoryAdapter,
     RoleRepositoryAdapter,
     ScopeRepositoryAdapter,
     TrustAnchorRepositoryAdapter,
+    USER_ATTRIBUTE_STORE,
     UserAttributeRepositoryAdapter,
     UserAuthenticatorRepositoryAdapter,
     UserPermissionRepositoryAdapter,
     UserRepositoryAdapter,
     UserRoleRepositoryAdapter,
+    buildAttributeKeyValueTables,
 } from '../../database/index.ts';
+import type { AttributeStore } from '../../database/index.ts';
 import {
     ClientController,
     ClientPermissionController,
@@ -845,7 +849,7 @@ export class HTTPControllerModule {
                 type: EntityType.ROLE,
                 schema: roleSchema,
                 scope: (query, actor) => service.scopeRead(query, actor),
-            }),
+            }, ROLE_ATTRIBUTE_STORE),
         });
     }
 
@@ -897,17 +901,10 @@ export class HTTPControllerModule {
     }
 
     createRoleAttributeController(container: IContainer) {
-        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
         const repository = new RoleAttributeRepositoryAdapter(
             container.resolve<Repository<RoleAttribute>>(RoleAttributeEntity),
         );
-        const reservedNames = new Set(
-            [
-                ...dataSource.getMetadata(RoleEntity).columns.map((c) => c.propertyName),
-                ...dataSource.getMetadata(RoleEntity).relations.map((r) => r.propertyName),
-            ],
-        );
-        const service = new RoleAttributeService({ repository, reservedNames });
+        const service = new RoleAttributeService({ repository });
 
         return new RoleAttributeController({ service });
     }
@@ -1227,6 +1224,7 @@ export class HTTPControllerModule {
         container: IContainer,
         target: EntityTarget<ObjectLiteral>,
         definition: Omit<EntityStatsDefinition, 'repository'>,
+        attributes?: AttributeStore,
     ): EntityStatsService<G, M> {
         return new EntityStatsService<G, M>({
             definition: {
@@ -1235,6 +1233,7 @@ export class HTTPControllerModule {
                     container.resolve(DatabaseInjectionKey.DataSource),
                     target,
                     definition.type,
+                    attributes ? buildAttributeKeyValueTables(attributes) : undefined,
                 ),
             },
             cache: container.resolve(CacheInjectionKey),
@@ -1313,7 +1312,7 @@ export class HTTPControllerModule {
                 type: EntityType.USER,
                 schema: userSchema,
                 scope: (query, actor) => service.scopeRead(query, actor),
-            }),
+            }, USER_ATTRIBUTE_STORE),
         });
     }
 
@@ -1332,17 +1331,10 @@ export class HTTPControllerModule {
     }
 
     createUserAttributeController(container: IContainer) {
-        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
         const repository = new UserAttributeRepositoryAdapter(
             container.resolve<Repository<UserAttribute>>(UserAttributeEntity),
         );
-        const reservedNames = new Set(
-            [
-                ...dataSource.getMetadata(UserEntity).columns.map((c) => c.propertyName),
-                ...dataSource.getMetadata(UserEntity).relations.map((r) => r.propertyName),
-            ],
-        );
-        const service = new UserAttributeService({ repository, reservedNames });
+        const service = new UserAttributeService({ repository });
 
         return new UserAttributeController({ service });
     }

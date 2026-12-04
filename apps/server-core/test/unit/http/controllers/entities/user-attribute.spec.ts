@@ -34,6 +34,13 @@ describe('src/http/controllers/user-attribute', () => {
         await suite.teardown();
     });
 
+    async function readUserAttributes(userId: string) : Promise<Record<string, unknown>> {
+        const response = await httpRequest(suite, 'GET', `/users/${userId}?include=attributes`, { headers: { authorization: `Basic ${Buffer.from('admin:start123').toBase64()}` } });
+        const body = await response.json();
+
+        return body.data.attributes;
+    }
+
     it('should create, read, update, delete resource', async () => {
         const attribute = createFakeUserAttribute();
         const { data: response } = await suite.client.userAttribute.create(attribute);
@@ -51,13 +58,7 @@ describe('src/http/controllers/user-attribute', () => {
 
         expect(read.value).toBe('123');
 
-        const { data: user } = await suite.client.user.getOne(created.userId);
-
-        expect((user as Record<string, any>)[name]).toBe('123');
-
-        const userInfo = await suite.client.userInfo.get<Record<string, any>>();
-
-        expect(userInfo[name]).toBe('123');
+        expect((await readUserAttributes(created.userId))[name]).toBe('123');
 
         await suite.client.userAttribute.delete(created.id);
     });
@@ -81,9 +82,7 @@ describe('src/http/controllers/user-attribute', () => {
         expect(read.value).toEqual(value);
         expect(read.valueType).toEqual(valueType);
 
-        const { data: user } = await suite.client.user.getOne(created.userId);
-
-        expect((user as Record<string, any>)[name]).toEqual(value);
+        expect((await readUserAttributes(created.userId))[name]).toEqual(value);
 
         await suite.client.userAttribute.delete(created.id);
     });
@@ -103,7 +102,7 @@ describe('src/http/controllers/user-attribute', () => {
         await suite.client.userAttribute.delete(created.id);
     });
 
-    it('re-encodes and re-classifies a row on update', async () => {
+    it('re-encodes a row on update', async () => {
         const name = `updated_${Date.now()}`;
         const { data: created } = await suite.client.userAttribute.create({ name, value: 'x' });
 
@@ -116,9 +115,10 @@ describe('src/http/controllers/user-attribute', () => {
 
         expect(read.value).toEqual({ a: 1 });
 
-        const { data: renamed } = await suite.client.userAttribute.update(created.id, { name: 'colorMode', value: 'dark' });
-
-        expect(renamed.kind).toEqual('internal');
+        await expectClientError(
+            () => suite.client.userAttribute.update(created.id, { name: 'colorMode', value: 'dark' }),
+            { status: 400 },
+        );
 
         await suite.client.userAttribute.delete(created.id);
     });
@@ -135,12 +135,18 @@ describe('src/http/controllers/user-attribute', () => {
         await suite.client.userAttribute.delete(created.id);
     });
 
-    it('stores a name authup reads itself as internal', async () => {
-        const { data: created } = await suite.client.userAttribute.create({ name: 'locale', value: 'de' });
+    it('refuses a row named like a property and writes the property through the user', async () => {
+        await expectClientError(
+            () => suite.client.userAttribute.create({ name: 'locale', value: 'de' }),
+            { status: 400 },
+        );
 
-        expect(created.kind).toEqual('internal');
+        const { data: me } = await suite.client.user.getOne('admin');
+        const { data: updated } = await suite.client.user.update(me.id, { locale: 'de' });
 
-        await suite.client.userAttribute.delete(created.id);
+        expect(updated.locale).toEqual('de');
+
+        await suite.client.user.update(me.id, { locale: null });
     });
 
     /**
@@ -295,13 +301,17 @@ describe('src/http/controllers/user-attribute', () => {
             await expectForeignUntouched();
         });
 
-        it('refuses a name that is a relation of the user', async () => {
+        it('keeps a name that is a relation of the user under attributes', async () => {
             const response = await send('/user-attributes', {
                 name: 'realm',
                 value: 'shadowed',
             });
 
-            expect(response.status).toEqual(400);
+            expect(response.status).toEqual(201);
+
+            const { data: user } = await suite.client.user.getOne(self.id);
+
+            expect(user.realm).toBeUndefined();
         });
 
         it('refuses a name that is not a string', async () => {

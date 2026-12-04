@@ -136,7 +136,7 @@ Port interface names follow `I{Entity}Repository` (no "HTTP" or "Database" prefi
 | **CRUD + uniqueness** | role, scope | `checkUniqueness()` |
 | **Junction/association** | client-permission, client-role, user-role | None (base is sufficient) |
 | **Complex with secrets** | client | `checkUniqueness()`, `findOneWithSecret()` |
-| **Complex with EA** | user, policy, identity-provider | `checkUniqueness()`, `saveWithEA()`, `deleteFromTree()`, `findByProtocol()` |
+| **Complex with EA** | policy, identity-provider | `checkUniqueness()`, `saveWithEA()`, `deleteFromTree()`, `findByProtocol()` |
 
 EA = Extra Attributes (key-value pairs stored in a separate table, dynamically loaded onto the entity).
 
@@ -560,7 +560,7 @@ threads instances through constructor/context args:
 
 ### Extra Attributes (EA) Entities
 
-Entities like user, policy, and identity-provider store dynamic key-value pairs in a separate table.
+Policy and identity-provider store dynamic key-value pairs in a separate table. User and role use an attribute store instead (`EntityRepositoryAdapterOptions.attributes`): user properties (`locale`, `colorMode`) load outside the query on every read, since rapiq serves a side-table field on the root only and `user` is reached through many relations (tada5hi/rapiq#1040); custom data is the `attributes` key-value relation, written as a map whose `null` deletes a key (#3485).
 
 **A row stores `kind`, `value_type` and the canonical text of its type (#4004).** `kind` is `internal` (a property authup defines) or `custom` (operator data). `value` holds a string as is, a number or boolean as its literal, anything else as JSON, through `encodeAttributeValue` / `decodeAttributeValue` from `@authup/core-kit`. Nothing does that implicitly: the EA adapter and the user-/role-attribute repository adapters encode on write and decode on read, and the subscribers decode the event payload (`present`), so a new reader or writer of these tables must call the codec too. A TypeORM subscriber encoding rows was rejected: it mutates entities around `save()`. The legacy JSON-quoted form (#3671) was migrated by its `destr` reading, so a query on `value` (`countBlobReferences`) matches the raw text.
 

@@ -23,3 +23,16 @@ export enum AttributeValueType {
     BOOLEAN = 'boolean',
     JSON = 'json',
 }
+
+/**
+ * At most this many custom attributes per entity.
+ */
+export const ATTRIBUTE_CUSTOM_KEYS_MAX = 100;
+
+/**
+ * The stored text of one attribute value (its encoded form) is at most
+ * this long.
+ */
+export const ATTRIBUTE_VALUE_LENGTH_MAX = 4096;
+
+export const ATTRIBUTE_KEY_LENGTH_MAX = 255;

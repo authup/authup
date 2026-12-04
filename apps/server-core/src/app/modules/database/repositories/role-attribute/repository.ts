@@ -6,7 +6,6 @@
  */
 
 import type { RoleAttribute } from '@authup/core-kit';
-import { AttributeKind } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
 import type { Repository } from 'typeorm';
 import { EntityRelationLookupError } from 'typeorm-extension';
@@ -21,11 +20,7 @@ export class RoleAttributeRepositoryAdapter extends AttributeRepositoryAdapter<R
             target: RoleAttributeEntity,
             entity: 'role attribute',
             realmScope: {},
-        });
-    }
-
-    protected resolveKind(_row: RoleAttribute): `${AttributeKind}` {
-        return AttributeKind.CUSTOM;
+        }, 'roleId');
     }
 
     override async validateJoinColumns(data: Partial<RoleAttribute>): Promise<void> {
