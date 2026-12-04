@@ -150,6 +150,8 @@ async function removeDependentsOf(
  * own: a failure leaves the parent with fewer dependents, every removed one
  * recorded, and repeating the delete finishes the job. The caller removes
  * the parent last.
+ *
+ * Upstream: tada5hi/typeorm-extension#1531 (local copy until typeorm-extension ships it)
  */
 export async function removeEntityDependents(
     manager: EntityManager,
