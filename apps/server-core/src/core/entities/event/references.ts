@@ -14,6 +14,8 @@ import type { EventReferenceInput } from './types.ts';
  * A write to the row is findable under each of them.
  */
 export const EVENT_REFERENCE_KEYS : Partial<Record<`${EntityType}`, Record<string, `${EntityType}`>>> = {
+    [EntityType.ROLE]: { clientId: EntityType.CLIENT },
+    [EntityType.PERMISSION]: { clientId: EntityType.CLIENT },
     [EntityType.USER_ROLE]: { userId: EntityType.USER, roleId: EntityType.ROLE },
     [EntityType.USER_PERMISSION]: { userId: EntityType.USER, permissionId: EntityType.PERMISSION },
     [EntityType.USER_ATTRIBUTE]: { userId: EntityType.USER },
@@ -52,13 +54,10 @@ export const EVENT_REFERENCE_EXCLUDED_KEYS = new Set<string>([
 
 /**
  * Foreign keys left unmapped on one entity type only (the same key is mapped
- * on another): the owner client of a role or permission, a junction's
- * narrowing policy, the policy gating client access, the client a token was
- * issued to.
+ * on another): a junction's narrowing policy, the policy gating client
+ * access, the client a token was issued to.
  */
 export const EVENT_REFERENCE_EXCLUDED_TYPE_KEYS : Partial<Record<`${EntityType}`, string[]>> = {
-    [EntityType.ROLE]: ['clientId'],
-    [EntityType.PERMISSION]: ['clientId'],
     [EntityType.ROLE_PERMISSION]: ['policyId'],
     [EntityType.CLIENT_PERMISSION]: ['policyId'],
     [EntityType.USER_PERMISSION]: ['policyId'],

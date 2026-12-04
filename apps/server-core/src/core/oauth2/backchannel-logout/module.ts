@@ -7,7 +7,12 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Client, IdentityType, Session } from '@authup/core-kit';
-import { EventName, EventRefType, EventScope } from '@authup/core-kit';
+import {
+    EntityType,
+    EventName,
+    EventRefType,
+    EventScope,
+} from '@authup/core-kit';
 import type { Logger } from '@authup/server-kit';
 import type { OAuth2TokenPayload } from '@authup/specs';
 import { OAuth2TokenKind } from '@authup/specs';
@@ -148,6 +153,7 @@ export class OAuth2BackchannelLogoutNotifier implements ISessionRevokeNotifier {
                 EventName.BACKCHANNEL_LOGOUT,
             refType: EventRefType.CLIENT,
             refId: client.id,
+            references: [{ refType: EntityType.SESSION, refId: session.id }],
             clientId: client.id,
             sessionId: session.id,
             actorType: session.subKind as `${IdentityType}`,

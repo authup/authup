@@ -134,6 +134,7 @@ export class LogoutController {
                 result.sub,
                 result.subKind,
                 result.realmId,
+                result.hintClientId,
             );
         }
 

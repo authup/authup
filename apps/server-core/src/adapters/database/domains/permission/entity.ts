@@ -81,7 +81,7 @@ export class PermissionEntity {
     clientId: Client['id'] | null;
 
     @ManyToOne(() => ClientEntity, {
-        onDelete: 'SET NULL',
+        onDelete: 'CASCADE',
         nullable: true,
     })
     @JoinColumn({ name: 'client_id' })

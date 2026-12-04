@@ -151,6 +151,7 @@ export class TokenController {
                 clientAuthenticator: ctx.oauth2ClientAuthenticator,
                 sessionManager: ctx.sessionManager,
                 realmRepository: ctx.realmRepository,
+                identityResolver: ctx.identityResolver,
                 eventService: ctx.eventService,
                 metrics: ctx.metrics,
                 loginThrottleService: ctx.loginThrottleService,

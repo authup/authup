@@ -7,7 +7,12 @@
 
 import type { User } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
-import { EventName, EventScope } from '@authup/core-kit';
+import {
+    EntityType,
+    EventName,
+    EventScope,
+    IdentityType,
+} from '@authup/core-kit';
 import { isEntityCredentialsInvalidError, isEntityInactiveError } from '@authup/errors';
 import type { OAuth2TokenConfirmation, OAuth2TokenGrantResponse } from '@authup/specs';
 import { OAuth2MfaRequiredError, OAuth2RequestError, OAuth2TokenGrant } from '@authup/specs';
@@ -16,6 +21,7 @@ import type { IAppEvent } from 'routup';
 import { getRequestHeader, getRequestIP } from 'routup';
 import type {
     ICredentialsAuthenticator,
+    IIdentityResolver,
     ILoginThrottleService,
     IRealmRepository,
     IUserAuthenticatorService,
@@ -44,6 +50,8 @@ export class HTTPPasswordGrant extends PasswordGrantType implements IHTTPOAuth2G
 
     protected loginThrottleService? : ILoginThrottleService;
 
+    protected identityResolver? : IIdentityResolver;
+
     protected userAuthenticatorService? : IUserAuthenticatorService;
 
     protected certificateSource: CertificateSource;
@@ -55,6 +63,7 @@ export class HTTPPasswordGrant extends PasswordGrantType implements IHTTPOAuth2G
         this.clientAuthenticator = ctx.clientAuthenticator;
         this.realmRepository = ctx.realmRepository;
         this.loginThrottleService = ctx.loginThrottleService;
+        this.identityResolver = ctx.identityResolver;
         this.userAuthenticatorService = ctx.userAuthenticatorService;
         this.certificateSource = ctx.certificateSource ?? 'disabled';
     }
@@ -116,6 +125,10 @@ export class HTTPPasswordGrant extends PasswordGrantType implements IHTTPOAuth2G
                 await this.eventService?.record({
                     scope: EventScope.OAUTH2,
                     name: EventName.LOGIN_FAILED,
+                    references: [
+                        { refType: EntityType.USER, refId: await this.resolveAttemptedUserId(username, realm.id) },
+                        { refType: EntityType.CLIENT, refId: client?.id ?? null },
+                    ],
                     actorType: null,
                     actorId: null,
                     actorName: identifier,
@@ -156,6 +169,25 @@ export class HTTPPasswordGrant extends PasswordGrantType implements IHTTPOAuth2G
                 userAgent,
             },
         );
+    }
+
+    /**
+     * The user a failed login targeted, when the identifier names one, for
+     * the audit row only. Every failed attempt pays the lookup, a known
+     * identifier or not, so it adds no signal about which one it was.
+     */
+    protected async resolveAttemptedUserId(key: string, realmId: string): Promise<string | null> {
+        if (!this.identityResolver) {
+            return null;
+        }
+
+        try {
+            const identity = await this.identityResolver.resolve(IdentityType.USER, key, realmId);
+
+            return identity && identity.type === IdentityType.USER ? identity.data.id : null;
+        } catch {
+            return null;
+        }
     }
 
     /**

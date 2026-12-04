@@ -12,7 +12,12 @@ import {
     OAuth2TokenKind,
     isJWTError,
 } from '@authup/specs';
-import { EventName, EventRefType, EventScope } from '@authup/core-kit';
+import {
+    EntityType,
+    EventName,
+    EventRefType,
+    EventScope,
+} from '@authup/core-kit';
 import type { Logger } from '@authup/server-kit';
 import type { IEventService } from '../../entities/index.ts';
 import type { IAuthFlowMetrics } from '../../metrics/index.ts';
@@ -148,7 +153,7 @@ export class OAuth2RefreshTokenGrant extends OAuth2BaseGrant<string | OAuth2Toke
             const withinGrace = await this.isWithinGraceWindow(payload.jti, now);
 
             if (!withinGrace) {
-                await this.revokeFamily(row.sessionId, payload.jti, nowISO);
+                await this.revokeFamily(row.sessionId, payload, nowISO);
 
                 throw OAuth2GrantError.invalid('refresh token replay detected; session revoked');
             }
@@ -270,7 +275,9 @@ export class OAuth2RefreshTokenGrant extends OAuth2BaseGrant<string | OAuth2Toke
      * blocklist their jtis in the cache, and delete the session so its access
      * tokens stop verifying on authup's own API.
      */
-    protected async revokeFamily(sessionId: string, jti: string, at: string) : Promise<void> {
+    protected async revokeFamily(sessionId: string, payload: OAuth2TokenPayload, at: string) : Promise<void> {
+        const { jti } = payload;
+
         this.logger?.warn('OAuth2 refresh token replay detected; revoking session', {
             sessionId,
             jti,
@@ -281,6 +288,10 @@ export class OAuth2RefreshTokenGrant extends OAuth2BaseGrant<string | OAuth2Toke
             name: EventName.REFRESH_REPLAY_DETECTED,
             refType: EventRefType.SESSION,
             refId: sessionId,
+            references: [
+                { refType: payload.sub_kind as `${EntityType}`, refId: payload.sub ?? null },
+                { refType: EntityType.CLIENT, refId: payload.client_id ?? null },
+            ],
             sessionId,
             data: { jti },
         });

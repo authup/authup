@@ -20,7 +20,7 @@ import {
     isUUID,
     removeObjectProperty,
 } from '@authup/kit';
-import { EntityNotFoundError, ValidationError } from '@authup/errors';
+import { EntityConflictError, EntityNotFoundError, ValidationError } from '@authup/errors';
 import {
     PermissionName,
     PolicyValidator,
@@ -472,6 +472,14 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                     }
 
                     assertRowUnchanged(snapshot, descendant);
+                }
+
+                // detaching a policy would widen what it narrows: a grant or
+                // a permission bound to it, or a client's access gate
+                const uses = await repository.countUses([current.id, ...fresh.map((descendant) => descendant.id)]);
+
+                if (uses > 0) {
+                    throw new EntityConflictError(`The policy is still in use (${uses} reference${uses === 1 ? '' : 's'}).`);
                 }
 
                 await repository.deleteFromTree(current);

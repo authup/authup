@@ -342,6 +342,7 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
             name,
             refType: EntityType.TRUST_ANCHOR,
             refId: entity.id,
+            references: [],
             realmId: entity.realmId ?? null,
             actorType: actor.identity?.type ?? null,
             actorId: actor.identity?.data.id ?? null,

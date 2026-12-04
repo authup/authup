@@ -14,7 +14,7 @@ import {
     scopeReadQuery,
 } from '@authup/access';
 import { ValidatorGroup, isPropertySet, isUUID } from '@authup/kit';
-import { EntityNotFoundError, ValidationError } from '@authup/errors';
+import { EntityNotFoundError, InternalError, ValidationError } from '@authup/errors';
 import { eq } from '@rapiq/core';
 import type { IQuery } from '@rapiq/core';
 import {
@@ -602,6 +602,15 @@ export class UserService extends AbstractEntityService implements IUserService {
         });
 
         const { id: entityId } = entity;
+
+        // before the row goes: the cascade would drop the sessions without
+        // the back-channel logout and the cache drop a revoke performs; a
+        // session left unrevoked keeps the user, so a repeat retries it
+        const failed = await this.sessionManager?.revokeByOwner({ sub: entityId, subKind: 'user' }) ?? [];
+
+        if (failed.length > 0) {
+            throw new InternalError(`${failed.length} session(s) of the user could not be revoked, so the user was not deleted.`);
+        }
 
         await this.repository.remove(entity);
         entity.id = entityId;
