@@ -23,8 +23,6 @@ export const ENTITY_DEPENDENTS_REMOVE_CHUNK_SIZE = 500;
 
 const ALIAS = 'dependent';
 
-const cache = new WeakMap<DataSource, Map<EntityMetadata, EntityDependent[]>>();
-
 function readAuditedTargets(dataSource: DataSource) : Set<unknown> {
     const output = new Set<unknown>();
 
@@ -37,88 +35,83 @@ function readAuditedTargets(dataSource: DataSource) : Set<unknown> {
     return output;
 }
 
+type EntityDependentGraph = Map<EntityMetadata, EntityDependent[]>;
+
 /**
- * The rows that `ON DELETE CASCADE` would remove along with a row of
- * `metadata`, restricted to entities whose removal is observed by a
- * subscriber, directly or through a dependent of their own. The rest
+ * For every entity, the rows that `ON DELETE CASCADE` would remove along
+ * with one of its rows, restricted to entities whose removal is observed by
+ * a subscriber, directly or through a dependent of their own. The rest
  * (session tokens, event references, ...) stays with the database cascade.
  * A self reference (policy and path trees) is left to its adapter.
  */
-function resolveDependents(dataSource: DataSource, metadata: EntityMetadata) : EntityDependent[] {
-    let byMetadata = cache.get(dataSource);
+function buildDependentGraph(dataSource: DataSource) : EntityDependentGraph {
+    const audited = readAuditedTargets(dataSource);
+    const direct : EntityDependentGraph = new Map();
 
-    if (!byMetadata) {
-        const audited = readAuditedTargets(dataSource);
-        const direct = new Map<EntityMetadata, EntityDependent[]>();
+    for (const candidate of dataSource.entityMetadatas) {
+        for (const relation of candidate.manyToOneRelations) {
+            const parent = relation.inverseEntityMetadata;
 
-        for (const candidate of dataSource.entityMetadatas) {
-            for (const relation of candidate.manyToOneRelations) {
-                const parent = relation.inverseEntityMetadata;
-
-                if (
-                    parent === candidate ||
-                    relation.onDelete !== 'CASCADE' ||
-                    relation.joinColumns.length !== 1
-                ) {
-                    continue;
-                }
-
-                const items = direct.get(parent) || [];
-
-                items.push({
-                    metadata: candidate,
-                    columnName: relation.joinColumns[0].databaseName,
-                });
-                direct.set(parent, items);
+            if (
+                parent === candidate ||
+                relation.onDelete !== 'CASCADE' ||
+                relation.joinColumns.length !== 1
+            ) {
+                continue;
             }
+
+            const items = direct.get(parent) || [];
+
+            items.push({
+                metadata: candidate,
+                columnName: relation.joinColumns[0].databaseName,
+            });
+            direct.set(parent, items);
         }
-
-        const observed = new Map<EntityMetadata, boolean>();
-        const isObserved = (entity: EntityMetadata, path: Set<EntityMetadata>) : boolean => {
-            const known = observed.get(entity);
-
-            if (typeof known !== 'undefined') {
-                return known;
-            }
-
-            if (path.has(entity)) {
-                return false;
-            }
-
-            path.add(entity);
-
-            const result = audited.has(entity.target) ||
-                (direct.get(entity) || []).some((dependent) => isObserved(dependent.metadata, path));
-
-            path.delete(entity);
-            observed.set(entity, result);
-
-            return result;
-        };
-
-        byMetadata = new Map();
-
-        for (const [parent, items] of direct) {
-            byMetadata.set(parent, items.filter((item) => isObserved(item.metadata, new Set())));
-        }
-
-        cache.set(dataSource, byMetadata);
     }
 
-    return byMetadata.get(metadata) || [];
+    const observed = new Map<EntityMetadata, boolean>();
+    const isObserved = (entity: EntityMetadata, path: Set<EntityMetadata>) : boolean => {
+        const known = observed.get(entity);
+
+        if (typeof known !== 'undefined') {
+            return known;
+        }
+
+        if (path.has(entity)) {
+            return false;
+        }
+
+        path.add(entity);
+
+        const result = audited.has(entity.target) ||
+            (direct.get(entity) || []).some((dependent) => isObserved(dependent.metadata, path));
+
+        path.delete(entity);
+        observed.set(entity, result);
+
+        return result;
+    };
+
+    const graph : EntityDependentGraph = new Map();
+
+    for (const [parent, items] of direct) {
+        graph.set(parent, items.filter((item) => isObserved(item.metadata, new Set())));
+    }
+
+    return graph;
 }
 
 async function removeDependentsOf(
     manager: EntityManager,
+    graph: EntityDependentGraph,
     metadata: EntityMetadata,
     id: string,
     chunkSize: number,
 ) : Promise<void> {
-    const dependents = resolveDependents(manager.connection, metadata);
-
-    for (const dependent of dependents) {
+    for (const dependent of graph.get(metadata) || []) {
         const repository = manager.getRepository<ObjectLiteral>(dependent.metadata.target);
-        const hasDependents = resolveDependents(manager.connection, dependent.metadata).length > 0;
+        const hasDependents = (graph.get(dependent.metadata) || []).length > 0;
 
         for (;;) {
             const qb = repository.createQueryBuilder(ALIAS);
@@ -135,7 +128,7 @@ async function removeDependentsOf(
 
             if (hasDependents) {
                 for (const row of rows) {
-                    await removeDependentsOf(manager, dependent.metadata, row.id, chunkSize);
+                    await removeDependentsOf(manager, graph, dependent.metadata, row.id, chunkSize);
                 }
             }
 
@@ -166,5 +159,11 @@ export async function removeEntityDependents(
 ) : Promise<void> {
     const chunkSize = resolveSweepBatchSize(options.chunkSize, ENTITY_DEPENDENTS_REMOVE_CHUNK_SIZE);
 
-    await removeDependentsOf(manager, manager.connection.getMetadata(target), id, chunkSize);
+    await removeDependentsOf(
+        manager,
+        buildDependentGraph(manager.connection),
+        manager.connection.getMetadata(target),
+        id,
+        chunkSize,
+    );
 }
