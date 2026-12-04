@@ -119,13 +119,16 @@ export default defineComponent({
         // resolving holds the load, so the list is not emptied and refilled
         // on every selection.
         watch([() => props.query, pagination.page], () => {
-            const outside = storeChanges === storeChangesSeen;
-
-            storeChangesSeen = storeChanges;
-
+            // A folder still resolving holds the store's writes unseen: the
+            // query its lookup settles into belongs to the write that started
+            // it (back / forward to another folder and its page).
             if (props.view.pending.value) {
                 return;
             }
+
+            const outside = storeChanges === storeChangesSeen;
+
+            storeChangesSeen = storeChanges;
 
             if (owed) {
                 settle();

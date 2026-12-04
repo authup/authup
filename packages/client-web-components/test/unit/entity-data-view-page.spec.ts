@@ -186,6 +186,33 @@ describe('AEntityDataView page', () => {
         expect(offsets(loads)).toEqual([20, 0]);
     });
 
+    it('should keep the page a navigation names once its folder resolves', async () => {
+        const store = createMemoryFilterStore({ path: 'sales' });
+        const pending = ref(false);
+        const ids = ref(['a']);
+        const { loads } = mountDataView({
+            store,
+            pending,
+            query: () => ({ filters: { path: store.values.value.path, ids: ids.value } }),
+        });
+
+        await flushPromises();
+
+        // back / forward to another folder and its page: the write starts
+        // a folder lookup
+        store.set({ path: 'hr', page: '3' });
+        pending.value = true;
+        await flushPromises();
+
+        // the lookup settles: a query change with no store write
+        ids.value = ['b'];
+        pending.value = false;
+        await flushPromises();
+
+        expect(store.values.value.page).toEqual('3');
+        expect(offsets(loads)).toEqual(['setup', 20]);
+    });
+
     it('should list from the first page when a filter changes', async () => {
         const store = createMemoryFilterStore({ page: '2' });
         const { loads, view } = mountDataView({
