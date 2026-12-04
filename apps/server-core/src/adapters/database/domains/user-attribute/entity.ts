@@ -18,11 +18,11 @@ import {
 } from 'typeorm';
 import { dateToISOStringTransformer } from '../../helpers/index.ts';
 import type { Realm, User, UserAttribute } from '@authup/core-kit';
-import { deserialize, serialize } from '@authup/kit';
+import { AttributeKind, AttributeValueType } from '@authup/core-kit';
 import { RealmEntity } from '../realm/index.ts';
 import { UserEntity } from '../user/entity.ts';
 
-@Unique(['name', 'userId'])
+@Unique(['name', 'userId', 'kind'])
 @Entity({ name: 'auth_user_attributes' })
 export class UserAttributeEntity implements UserAttribute {
     @PrimaryGeneratedColumn('uuid')
@@ -35,16 +35,27 @@ export class UserAttributeEntity implements UserAttribute {
     name: string;
 
     @Column({
+        type: 'varchar',
+        length: 16,
+        default: AttributeKind.CUSTOM,
+    })
+    kind: `${AttributeKind}`;
+
+    @Column({
+        name: 'value_type',
+        type: 'varchar',
+        length: 16,
+        default: AttributeValueType.STRING,
+    })
+    valueType: `${AttributeValueType}`;
+
+    /**
+     * The canonical text of `valueType` (`encodeAttributeValue`): the
+     * repository adapters encode on write and decode on read.
+     */
+    @Column({
         type: 'text',
         nullable: true,
-        transformer: {
-            to(value: any): any {
-                return serialize(value);
-            },
-            from(value: any): any {
-                return deserialize(value);
-            },
-        },
     })
     value: string | null;
 

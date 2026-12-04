@@ -7,13 +7,18 @@
 
 import type { Realm } from '../realm/index.ts';
 import type { Role } from '../role/index.ts';
+import type { AttributeKind, AttributeValue, AttributeValueType } from '../attribute/index.ts';
 
 export interface RoleAttribute {
     id: string;
 
     name: string;
 
-    value: string | null;
+    kind: `${AttributeKind}`;
+
+    valueType: `${AttributeValueType}`;
+
+    value: AttributeValue;
 
     // ------------------------------------------------------------------
 
