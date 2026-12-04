@@ -102,31 +102,12 @@ export function createStorePreferenceSync(ctx: StorePreferenceSyncContext) {
 
     /**
      * The no-choice sentinel is not a value the account holds: a preference
-     * moved back to it has its row removed, so the account reports nothing
-     * and every device falls back to its own default.
+     * moved back to it is cleared, so the account reports nothing and every
+     * device falls back to its own default.
      */
     const write = async (preference: Preference, value: string, userId: string) : Promise<boolean> => {
         try {
-            const { data: [existing] } = await ctx.client.userAttribute.getMany({
-                filters: {
-                    userId,
-                    name: preference.name,
-                },
-            });
-
-            if (value === preference.unset) {
-                if (existing) {
-                    await ctx.client.userAttribute.delete(existing.id);
-                }
-            } else if (existing) {
-                await ctx.client.userAttribute.update(existing.id, { value });
-            } else {
-                await ctx.client.userAttribute.create({
-                    userId,
-                    name: preference.name,
-                    value,
-                });
-            }
+            await ctx.client.user.update(userId, { [preference.name]: value === preference.unset ? null : value });
 
             return true;
         } catch (e) {

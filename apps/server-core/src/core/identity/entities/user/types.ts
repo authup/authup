@@ -16,6 +16,10 @@ export interface IUserIdentityRepository {
 
     savePermissions(user: User, items: IdentityProviderMapperElement[]) : Promise<void>;
     saveRoles(user: User, items: IdentityProviderMapperElement[]) : Promise<void>;
-    saveOneWithEA(user: Partial<User>, extraAttributes: Record<string, any>) : Promise<User>;
+    /**
+     * Save the user row, its properties (`locale`, `colorMode`) and the
+     * `attributes` map it carries, merged into the stored ones.
+     */
+    save(user: Partial<User>) : Promise<User>;
     remove(user: User) : Promise<void>;
 }

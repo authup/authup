@@ -22,11 +22,13 @@ export class RequestIdentity {
     get clientId() {
         const { raw } = this;
 
+        // a user names no client: a user-written attribute must not pass
+        // for one
         if (raw.type === IdentityType.CLIENT) {
             return raw.data.id;
         }
 
-        return raw.data.clientId || null;
+        return null;
     }
 
     get data() {

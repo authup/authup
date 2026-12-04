@@ -47,7 +47,7 @@ export class FakeUserIdentityRepository implements IUserIdentityRepository {
         // unused by the entity service
     }
 
-    async saveOneWithEA(): Promise<User> {
+    async save(): Promise<User> {
         throw new Error('not implemented');
     }
 

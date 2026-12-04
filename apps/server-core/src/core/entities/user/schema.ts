@@ -16,7 +16,10 @@ const schemaMapping = {
     path: EntityType.PATH,
 };
 
-export const userSchema = defineSchema<User>({
+// Upstream: tada5hi/rapiq#1039 (a map-typed key-value relation is no relation key of a typed schema)
+type UserSchemaRecord = Omit<User, 'attributes'> & { attributes?: { name: string, value: unknown }[] };
+
+export const userSchema = defineSchema<UserSchemaRecord>({
     name: EntityType.USER,
     indexes: [
         ['id'],
@@ -51,11 +54,24 @@ export const userSchema = defineSchema<User>({
     },
     filters: {
         arrays: [],
-        allowed: ['id', 'name', 'displayName', 'realmId', 'pathId', 'active', 'createdAt', 'updatedAt'],
+        allowed: [
+            'id',
+            'name',
+            'displayName',
+            'realmId',
+            'pathId',
+            'active',
+            'createdAt',
+            'updatedAt',
+        ],
         indexed: true,
         validate: createTimestampFiltersGate(),
     },
-    relations: { allowed: ['realm', 'path'], validate: createRelationsReadGate(schemaMapping) },
+    relations: {
+        allowed: ['realm', 'path', 'attributes'],
+        keyValue: ['attributes'],
+        validate: createRelationsReadGate(schemaMapping),
+    },
     sorts: { allowed: ['id', 'name', 'displayName', 'createdAt', 'updatedAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },

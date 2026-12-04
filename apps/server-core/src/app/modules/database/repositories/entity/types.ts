@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { AttributeStore } from '../attribute/store.ts';
 import type { EntityTarget, ObjectLiteral } from 'typeorm';
 import type { IRealmRepository } from '../../../../../core/index.ts';
 
@@ -59,4 +60,12 @@ export type EntityRepositoryAdapterOptions = {
      * instance a transaction hands its callback.
      */
     lockRows?: boolean,
+    /**
+     * The side table of the entity's attribute rows: internal properties
+     * served as top-level fields, custom attributes as the `attributes`
+     * key-value relation. A query read loads what the query requests, a
+     * read by id or name loads all of it, and `create` / `save` carry and
+     * write it.
+     */
+    attributes?: AttributeStore,
 };
