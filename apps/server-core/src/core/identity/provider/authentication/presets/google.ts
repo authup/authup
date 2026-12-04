@@ -27,7 +27,7 @@ export class IdentityProviderGoogleAuthenticator extends IdentityProviderOAuth2A
     protected async buildIdentityWithTokenGrantResponse(input: TokenGrantResponse): Promise<IdentityProviderIdentity> {
         const payload = extractTokenPayload(input.access_token);
 
-        const attributeCandidates : Record<keyof User, unknown[]> = {};
+        const attributeCandidates : Partial<Record<keyof User, unknown[]>> = {};
         let data : Record<string, any> = payload;
 
         /**

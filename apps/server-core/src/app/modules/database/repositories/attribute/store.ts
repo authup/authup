@@ -1,0 +1,352 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import type { KeyValueOperand } from '@rapiq/adapter-sql';
+import { flatKeyValueMount, nestedKeyValueMount } from '@rapiq/adapter-sql';
+import type { TypeormKeyValueTable } from '@rapiq/adapter-typeorm';
+import { defineQuery, eq, inArray } from '@rapiq/core';
+import type {
+    EntityManager,
+    EntityTarget,
+    ObjectLiteral,
+    Repository,
+} from 'typeorm';
+import { In } from 'typeorm';
+import { isRowLockSupported } from 'typeorm-extension';
+import { ValidationError } from '@authup/errors';
+import {
+    ATTRIBUTE_CUSTOM_KEYS_MAX,
+    AttributeKind,
+    AttributeValueType,
+    UserAttributeName,
+    decodeAttributeValue,
+    encodeAttributeValue,
+} from '@authup/core-kit';
+import { hasOwnProperty, isObject } from '@authup/kit';
+import { RoleAttributeEntity, UserAttributeEntity } from '../../../../../adapters/database/domains/index.ts';
+import { applyQuery } from '../query.ts';
+
+/**
+ * The key-value relation an entity's custom attributes are served under
+ * (`include=attributes`, `filter[attributes.<key>]`, `attributes` in a
+ * write body).
+ */
+export const ATTRIBUTES_RELATION = 'attributes';
+
+type AttributeRow = {
+    id: string,
+    name: string,
+    kind: `${AttributeKind}`,
+    valueType: `${AttributeValueType}`,
+    value: string | null,
+    realmId: string | null,
+};
+
+/**
+ * The side table holding an entity's attribute rows, and what the entity
+ * exposes from it: internal `properties` as top-level fields, custom rows
+ * as the `attributes` map.
+ */
+export type AttributeStore = {
+    target: EntityTarget<AttributeRow>,
+    foreignKey: string,
+    properties?: string[],
+    attributes?: boolean,
+};
+
+export type AttributeStoreParent = {
+    id: string,
+    realmId: string | null,
+};
+
+function decode(row: AttributeRow) : unknown {
+    return decodeAttributeValue(row.valueType, row.value);
+}
+
+/**
+ * A filter operand of a string property: the parser hands a numeric- or
+ * boolean-looking operand over coerced, so its text is compared.
+ */
+function encodeProperty(operand: unknown) : KeyValueOperand | undefined {
+    if (operand === null || typeof operand === 'object') {
+        return undefined;
+    }
+
+    return {
+        value: `${operand}`,
+        condition: eq('valueType', AttributeValueType.STRING),
+    };
+}
+
+/**
+ * A filter operand of a custom attribute. A string matches string rows. A
+ * number or boolean the parser may have coerced from text matches rows of
+ * its type and string rows of the same text, since the request cannot tell
+ * `123` from `"123"`. A JSON value is never matched.
+ */
+function encodeAttribute(operand: unknown) : KeyValueOperand | undefined {
+    if (typeof operand === 'string') {
+        return { value: operand, condition: eq('valueType', AttributeValueType.STRING) };
+    }
+
+    if (typeof operand === 'number' && Number.isFinite(operand)) {
+        return {
+            value: `${operand}`,
+            condition: inArray('valueType', [AttributeValueType.NUMBER, AttributeValueType.STRING]),
+        };
+    }
+
+    if (typeof operand === 'boolean') {
+        return {
+            value: operand ? 'true' : 'false',
+            condition: inArray('valueType', [AttributeValueType.BOOLEAN, AttributeValueType.STRING]),
+        };
+    }
+
+    return undefined;
+}
+
+function buildPropertiesTable(store: AttributeStore, properties: string[]) : TypeormKeyValueTable<AttributeRow> {
+    return {
+        target: store.target,
+        foreignKey: store.foreignKey,
+        condition: eq('kind', AttributeKind.INTERNAL),
+        mount: flatKeyValueMount(properties),
+        decode,
+        encode: encodeProperty,
+    };
+}
+
+function buildAttributesTable(store: AttributeStore) : TypeormKeyValueTable<AttributeRow> {
+    return {
+        target: store.target,
+        foreignKey: store.foreignKey,
+        condition: eq('kind', AttributeKind.CUSTOM),
+        mount: nestedKeyValueMount(ATTRIBUTES_RELATION),
+        decode,
+        encode: encodeAttribute,
+    };
+}
+
+/**
+ * The key-value tables a query of the entity resolves: the `attributes`
+ * relation. The properties are no query field: rapiq serves a side-table
+ * field on the query's root only, so a property in the schema would break
+ * every query reaching the entity through a relation (`include=user`).
+ */
+// Upstream: tada5hi/rapiq#1040 (served flat names reached through a relation)
+export function buildAttributeKeyValueTables(store: AttributeStore) : TypeormKeyValueTable<AttributeRow>[] {
+    return store.attributes ? [buildAttributesTable(store)] : [];
+}
+
+/**
+ * The keys of an entity object the store owns: its properties and the
+ * `attributes` map.
+ */
+export function getAttributeStoreKeys(store: AttributeStore) : string[] {
+    return [
+        ...(store.properties ?? []),
+        ...(store.attributes ? [ATTRIBUTES_RELATION] : []),
+    ];
+}
+
+async function writeKind(
+    manager: EntityManager,
+    store: AttributeStore,
+    parent: AttributeStoreParent,
+    kind: `${AttributeKind}`,
+    input: Record<string, unknown>,
+) : Promise<void> {
+    const names = Object.keys(input).filter((name) => typeof input[name] !== 'undefined');
+
+    if (names.length === 0) {
+        return;
+    }
+
+    const repository = manager.getRepository(store.target);
+    const where = { [store.foreignKey]: parent.id, kind } as Record<string, unknown>;
+    const existing = await repository.findBy({ ...where, name: In(names) } as any);
+    const byName = new Map(existing.map((row) => [row.name, row]));
+
+    const removals : AttributeRow[] = [];
+    const writes : Partial<AttributeRow>[] = [];
+
+    for (const name of names) {
+        const row = byName.get(name);
+        const value = input[name];
+
+        if (value === null) {
+            if (row) {
+                removals.push(row);
+            }
+
+            continue;
+        }
+
+        writes.push({
+            ...row,
+            ...where,
+            name,
+            realmId: parent.realmId,
+            ...encodeAttributeValue(value),
+        });
+    }
+
+    if (kind === AttributeKind.CUSTOM) {
+        const added = writes.filter((row) => !row.id).length;
+
+        if (added > 0) {
+            const count = await repository.countBy(where as any);
+
+            if (count - removals.length + added > ATTRIBUTE_CUSTOM_KEYS_MAX) {
+                throw new ValidationError(`An entity holds at most ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.`);
+            }
+        }
+    }
+
+    if (removals.length > 0) {
+        await repository.remove(removals);
+    }
+
+    if (writes.length > 0) {
+        await repository.save(writes as AttributeRow[]);
+    }
+}
+
+/**
+ * Write the store's keys of an entity write: each property and each
+ * `attributes` key holding `null` deletes its row, `undefined` leaves it,
+ * any other value sets it. Keys the input does not carry are left alone.
+ */
+export async function writeAttributeStore(
+    manager: EntityManager,
+    store: AttributeStore,
+    parent: AttributeStoreParent,
+    input: Record<string, unknown>,
+) : Promise<void> {
+    if (store.properties) {
+        const properties : Record<string, unknown> = {};
+
+        for (const name of store.properties) {
+            if (hasOwnProperty(input, name)) {
+                properties[name] = input[name];
+            }
+        }
+
+        await writeKind(manager, store, parent, AttributeKind.INTERNAL, properties);
+    }
+
+    const attributes = store.attributes ? input[ATTRIBUTES_RELATION] : undefined;
+
+    if (isObject(attributes)) {
+        await writeKind(manager, store, parent, AttributeKind.CUSTOM, attributes);
+    }
+}
+
+/**
+ * Load the store onto rows: every property always, the whole `attributes`
+ * map when asked for (a query read loads it through the query instead).
+ */
+export async function hydrateAttributeStore<T extends ObjectLiteral>(
+    repository: Repository<T>,
+    alias: string,
+    store: AttributeStore,
+    entities: T[],
+    options: { attributes?: boolean } = {},
+) : Promise<void> {
+    if (entities.length === 0) {
+        return;
+    }
+
+    const tables : TypeormKeyValueTable<AttributeRow>[] = [];
+
+    if (store.properties && store.properties.length > 0) {
+        tables.push(buildPropertiesTable(store, store.properties));
+    }
+
+    const attributes = !!options.attributes && !!store.attributes;
+
+    if (attributes) {
+        tables.push(buildAttributesTable(store));
+    }
+
+    if (tables.length === 0) {
+        return;
+    }
+
+    const { hydrate } = applyQuery(
+        repository.createQueryBuilder(alias),
+        defineQuery({ relations: attributes ? [ATTRIBUTES_RELATION] : [] }),
+        { keyValueTables: tables },
+    );
+
+    await hydrate(entities);
+
+    // rapiq mounts `null` for a property without a row: an unset property
+    // is absent instead, so a `fields=` projection gains nothing it did not
+    // ask for
+    for (const entity of entities) {
+        for (const name of store.properties ?? []) {
+            if (entity[name] === null) {
+                delete (entity as Record<string, unknown>)[name];
+            }
+        }
+    }
+}
+
+/**
+ * Save an entity row and the store's keys it carries in one transaction:
+ * joined when one is open on the manager, none on better-sqlite3, whose
+ * one shared query runner would nest it (the `isRowLockSupported` rule).
+ * Afterwards the entity carries its current properties and `attributes`.
+ */
+export async function saveWithAttributeStore<T extends ObjectLiteral>(
+    repository: Repository<T>,
+    alias: string,
+    store: AttributeStore,
+    entity: T,
+) : Promise<T> {
+    const input = { ...entity } as Record<string, unknown>;
+
+    const write = async (manager: EntityManager) => {
+        const saved = await manager.save(repository.target, entity);
+
+        await writeAttributeStore(manager, store, {
+            id: saved.id,
+            realmId: saved.realmId ?? null,
+        }, input);
+
+        return saved;
+    };
+
+    const { manager } = repository;
+
+    const saved = manager.queryRunner?.isTransactionActive || !isRowLockSupported(manager) ?
+        await write(manager) :
+        await manager.transaction(write);
+
+    const written = getAttributeStoreKeys(store).some((key) => hasOwnProperty(input, key));
+
+    if (written) {
+        await hydrateAttributeStore(repository, alias, store, [saved], { attributes: true });
+    }
+
+    return saved;
+}
+
+export const USER_ATTRIBUTE_STORE : AttributeStore = {
+    target: UserAttributeEntity,
+    foreignKey: 'userId',
+    properties: Object.values(UserAttributeName),
+    attributes: true,
+};
+
+export const ROLE_ATTRIBUTE_STORE : AttributeStore = {
+    target: RoleAttributeEntity,
+    foreignKey: 'roleId',
+    attributes: true,
+};

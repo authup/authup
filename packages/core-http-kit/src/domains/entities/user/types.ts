@@ -23,7 +23,10 @@ type UserOptionalFields = Pick<User, 'nameLocked' |
     'realmId' |
     'pathId' |
     'status' |
-    'statusMessage'>;
+    'statusMessage' |
+    'locale' |
+    'colorMode' |
+    'attributes'>;
 
 export type UserCreatePayload = Pick<User, 'name' | 'email'> &
     Partial<UserOptionalFields>;

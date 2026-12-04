@@ -208,32 +208,79 @@ describe('app/modules/database/repositories/entity', () => {
         });
     });
 
-    describe('extra attributes', () => {
-        it('should extend reads that answer a caller, never the read a write loads through', async () => {
+    describe('attribute store', () => {
+        it('should load properties on every read, attributes by id or name and on request, never for a write', async () => {
             const user = await createUser();
-            const attribute = await userAttributes.save(userAttributes.create({
+            const rows = suite.dataSource.getRepository(UserAttributeEntity);
+            const custom = await rows.save(rows.create({
                 name: 'favoriteColor',
                 value: 'green',
                 userId: user.id,
                 realmId: realm.id,
             }));
+            const property = await rows.save(rows.create({
+                name: 'locale',
+                kind: 'internal',
+                value: 'de',
+                userId: user.id,
+                realmId: realm.id,
+            }));
 
-            created.push({ target: UserAttributeEntity, id: attribute.id });
+            created.push({ target: UserAttributeEntity, id: custom.id });
+            created.push({ target: UserAttributeEntity, id: property.id });
 
-            const byId = await users.findOneById(user.id) as Record<string, any>;
-            const byName = await users.findOneByName(user.name, realm.id) as Record<string, any>;
+            const byId = await users.findOneById(user.id);
+            const byName = await users.findOneByName(user.name, realm.id);
             const list = await users.findMany(await decodeQuery(
                 { filter: { id: user.id } },
                 { schema: EntityType.USER },
             ));
+            const listWithAttributes = await users.findMany(await decodeQuery(
+                { filter: { id: user.id }, include: 'attributes' },
+                { schema: EntityType.USER },
+            ));
 
-            expect(byId.favoriteColor).toEqual('green');
-            expect(byName.favoriteColor).toEqual('green');
-            expect((list.data[0] as Record<string, any>).favoriteColor).toEqual('green');
+            expect(byId?.locale).toEqual('de');
+            expect(byId?.attributes).toEqual({ favoriteColor: 'green' });
+            expect(byName?.attributes).toEqual({ favoriteColor: 'green' });
 
-            const forWrite = await users.findOneBy({ id: user.id }) as Record<string, any>;
+            expect(list.data[0].locale).toEqual('de');
+            expect(list.data[0].attributes).toBeUndefined();
+            expect(listWithAttributes.data[0].attributes).toEqual({ favoriteColor: 'green' });
 
-            expect(forWrite.favoriteColor).toBeUndefined();
+            const forWrite = await users.findOneBy({ id: user.id });
+
+            expect(forWrite?.locale).toBeUndefined();
+            expect(forWrite?.attributes).toBeUndefined();
+        });
+
+        it('should write properties and merge attributes on save', async () => {
+            const user = await createUser();
+
+            const saved = await users.save(Object.assign(user, {
+                colorMode: 'dark',
+                attributes: { team: 'a', level: 3 },
+            }));
+
+            expect(saved.colorMode).toEqual('dark');
+            expect(saved.attributes).toEqual({ team: 'a', level: 3 });
+
+            const merged = await users.save(Object.assign(await users.findOneBy({ id: user.id }) as typeof user, {
+                colorMode: null,
+                attributes: { team: null, region: 'eu' },
+            }));
+
+            expect(merged.colorMode).toBeUndefined();
+            expect(merged.attributes).toEqual({ level: 3, region: 'eu' });
+
+            const rows = await suite.dataSource.getRepository(UserAttributeEntity).findBy({ userId: user.id });
+
+            created.push(...rows.map((row) => ({ target: UserAttributeEntity, id: row.id })));
+
+            expect(rows.map((row) => [row.kind, row.name]).sort()).toEqual([
+                ['custom', 'level'],
+                ['custom', 'region'],
+            ]);
         });
     });
 

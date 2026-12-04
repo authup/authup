@@ -16,15 +16,7 @@ export function toIdentityPolicyData(identity: Identity | undefined): IdentityPo
 
     const { type, data } = identity;
 
-    let clientId: string | null;
-
-    if (type === IdentityType.CLIENT) {
-        clientId = data.id;
-    } else if ('clientId' in data) {
-        clientId = data.clientId ?? null;
-    } else {
-        clientId = null;
-    }
+    const clientId = type === IdentityType.CLIENT ? data.id : null;
 
     let realmId: string | null = data.realmId ?? null;
 

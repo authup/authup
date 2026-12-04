@@ -70,13 +70,12 @@ export class OAuth2OpenIDClaimsBuilder {
         email: 'email',
         email_verified: 'emailVerified',
 
-        // The two reserved user attributes (`UserAttributeName`), flattened
-        // onto the entity by `extendOneWithEA` on the identity read. An
-        // absent row is an absent own property, so the claim is omitted, the
-        // OIDC shape for "not available". Introspection rebuilds the claims
-        // from the row on every call and therefore answers the CURRENT
-        // value; a token carries the value at issuance, like every claim
-        // here.
+        // The two user properties (`UserAttributeName`), loaded onto the
+        // entity by the identity read. An unset property is an absent own
+        // property, so the claim is omitted, the OIDC shape for "not
+        // available". Introspection rebuilds the claims on every call and
+        // therefore answers the CURRENT value; a token carries the value at
+        // issuance, like every claim here.
         locale: UserAttributeName.LOCALE,
         color_mode: UserAttributeName.COLOR_MODE,
     };

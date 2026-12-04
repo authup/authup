@@ -103,13 +103,7 @@ export class IdentityProviderOAuth2Authenticator implements IOAuth2Authenticator
         // the builder, and a preset must not be able to skip the gate.
         assertIdentityProviderAssurance(this.provider, token.id_token);
 
-        const identity = await this.buildIdentityWithTokenGrantResponse(token);
-
-        if (this.options.clientId) {
-            identity.clientId = this.options.clientId;
-        }
-
-        return identity;
+        return this.buildIdentityWithTokenGrantResponse(token);
     }
 
     async authenticate(params: OAuth2AuthorizationCodeGrantPayload): Promise<User> {
