@@ -5,8 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AttributeKind, UserAttribute  } from '@authup/core-kit';
-import { getUserAttributeKind } from '@authup/core-kit';
+import type { UserAttribute } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
 import type { Repository } from 'typeorm';
 import { EntityRelationLookupError } from 'typeorm-extension';
@@ -21,11 +20,7 @@ export class UserAttributeRepositoryAdapter extends AttributeRepositoryAdapter<U
             target: UserAttributeEntity,
             entity: 'user attribute',
             realmScope: { extraColumns: ['userId'] },
-        });
-    }
-
-    protected resolveKind(row: UserAttribute): `${AttributeKind}` {
-        return getUserAttributeKind(row.name);
+        }, 'userId');
     }
 
     override async validateJoinColumns(data: Partial<UserAttribute>): Promise<void> {

@@ -17,7 +17,6 @@ import {
     CLIENT_ADMIN_CONSOLE_NAME,
     PermissionName,
     REALM_MASTER_NAME,
-    UserAttributeName,
     buildUserFakeEmail,
 } from '@authup/core-kit';
 import { ClientAuthenticationHook, Client as HTTPClient } from '@authup/core-http-kit';
@@ -431,16 +430,7 @@ describe('token-introspect', () => {
                 password: 'start123',
             });
 
-        const { data: locale } = await suite.client.userAttribute.create({
-            userId: admin.id,
-            name: UserAttributeName.LOCALE,
-            value: 'fr-CA',
-        });
-        const { data: colorMode } = await suite.client.userAttribute.create({
-            userId: admin.id,
-            name: UserAttributeName.COLOR_MODE,
-            value: 'dark',
-        });
+        await suite.client.user.update(admin.id, { locale: 'fr-CA', colorMode: 'dark' });
 
         try {
             const introspection = await suite.client
@@ -451,8 +441,8 @@ describe('token-introspect', () => {
             expect(introspection.locale).toEqual('fr-CA');
             expect(introspection.color_mode).toEqual('dark');
 
-            // a value the row no longer holds is not served either
-            await suite.client.userAttribute.update(locale.id, { value: 'de' });
+            // a value the account no longer holds is not served either
+            await suite.client.user.update(admin.id, { locale: 'de' });
 
             const updated = await suite.client
                 .token
@@ -460,8 +450,7 @@ describe('token-introspect', () => {
 
             expect(updated.locale).toEqual('de');
         } finally {
-            await suite.client.userAttribute.delete(locale.id);
-            await suite.client.userAttribute.delete(colorMode.id);
+            await suite.client.user.update(admin.id, { locale: null, colorMode: null });
         }
     });
 

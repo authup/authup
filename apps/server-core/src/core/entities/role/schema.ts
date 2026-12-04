@@ -13,7 +13,10 @@ import { createTimestampFiltersGate } from '../../query/filters.ts';
 
 const schemaMapping = { realm: EntityType.REALM };
 
-export const roleSchema = defineSchema<Role>({
+// Upstream: tada5hi/rapiq#1039 (a map-typed key-value relation is no relation key of a typed schema)
+type RoleSchemaRecord = Omit<Role, 'attributes'> & { attributes?: { name: string, value: unknown }[] };
+
+export const roleSchema = defineSchema<RoleSchemaRecord>({
     name: EntityType.ROLE,
     indexes: [
         ['id'],
@@ -46,7 +49,11 @@ export const roleSchema = defineSchema<Role>({
         indexed: true,
         validate: createTimestampFiltersGate(),
     },
-    relations: { allowed: ['realm'], validate: createRelationsReadGate(schemaMapping) },
+    relations: {
+        allowed: ['realm', 'attributes'],
+        keyValue: ['attributes'],
+        validate: createRelationsReadGate(schemaMapping),
+    },
     sorts: { allowed: ['id', 'name', 'updatedAt', 'createdAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },

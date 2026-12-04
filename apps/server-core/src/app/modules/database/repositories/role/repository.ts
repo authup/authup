@@ -16,6 +16,7 @@ import {
 } from '../../../../../adapters/database/domains/index.ts';
 import { loadBoundPermissions } from '../bindings.ts';
 import type { IQueryCache } from '../../cache/index.ts';
+import { ROLE_ATTRIBUTE_STORE } from '../attribute/store.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { RealmRepositoryAdapter } from '../realm/repository.ts';
 
@@ -35,6 +36,7 @@ export class RoleRepositoryAdapter extends EntityRepositoryAdapter<Role> impleme
             // the per-row gate reads `realmId` (issue #3574) and the owning client (#3907)
             realmScope: { extraColumns: ['clientId'] },
             realmRepository: new RealmRepositoryAdapter(ctx.realmRepository, cache),
+            attributes: ROLE_ATTRIBUTE_STORE,
         });
 
         this.cache = cache;

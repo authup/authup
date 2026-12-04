@@ -7,6 +7,32 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.77)
 
+### Custom user and role attributes move under `attributes`
+
+Operator data on users (the rows of `/user-attributes`, including those an identity provider
+mapping writes) is no longer merged into the user record. It is a map under `attributes`, read
+with `include=attributes` and filterable per key (`GET /users?filter[attributes.department]=sales`).
+Roles gain the same map. Both are written as `attributes: { key: value }` in the user or role
+body; a `null` value deletes the key, and keys the body does not name are kept. `locale` and
+`colorMode` stay top-level user fields and are written through the user
+(`POST /users/:id` with `{ locale }`); a `/user-attributes` row named `locale` or `colorMode` is
+refused with `400`. Stored values read exactly as before. A string stored before the upgrade
+in its JSON-quoted form (most values written since beta.66) is matched by an attribute filter only
+once it is written again.
+
+A custom attribute key consists of dot-separated segments of letters, digits and `_`, with `-` and
+`:` inside a segment; a value is any JSON value but `null`; an entity holds at most 100 keys of at
+most 4096 characters each. Writes outside these rules answer `400`; a stored key outside them stays
+readable but cannot be filtered. A user's identity no longer carries a `clientId`, which was read
+from such a row.
+
+**Action required:** read custom user data from `attributes` (with `include=attributes`) instead of
+the top level of `GET /users`, `GET /users/:id` and `/userinfo`. A policy that matched a custom
+user key at the top level of a user record (an `attributes` policy on `department`, say) no longer
+sees it there.
+Upgrade clients built on `@authup/client-web-kit` together with server-core, since the kit writes
+the preferences through the user.
+
 ### The status document moves to `/.well-known/authup-configuration`
 
 The deployment status (version, public url, features, endpoints, consoles) is served at

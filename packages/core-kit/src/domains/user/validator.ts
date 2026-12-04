@@ -9,7 +9,9 @@ import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
 import { ValidatorGroup } from '@authup/kit';
-import { USER_PASSWORD_MAX_LENGTH, USER_PASSWORD_MIN_LENGTH } from './constants.ts';
+import { OAuth2UIColorMode } from '@authup/specs';
+import { createAttributesSchema } from '../attribute/index.ts';
+import { USER_LOCALE_MAX_LENGTH, USER_PASSWORD_MAX_LENGTH, USER_PASSWORD_MIN_LENGTH } from './constants.ts';
 import type { User } from './entity.ts';
 import type { UserValidatorOptions } from './types.ts';
 import { isUserNameValid } from './utils.ts';
@@ -188,6 +190,24 @@ export class UserValidator extends Container<User> {
             'statusMessage',
             { optional: true },
             createValidator(z.string().min(3).max(256).nullable()),
+        );
+
+        this.mount(
+            'locale',
+            { optional: true },
+            createValidator(z.string().max(USER_LOCALE_MAX_LENGTH).regex(/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{1,8})*$/).nullable()),
+        );
+
+        this.mount(
+            'colorMode',
+            { optional: true },
+            createValidator(z.enum(OAuth2UIColorMode).nullable()),
+        );
+
+        this.mount(
+            'attributes',
+            { optional: true },
+            createValidator(createAttributesSchema()),
         );
     }
 }

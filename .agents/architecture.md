@@ -136,7 +136,7 @@ Port interface names follow `I{Entity}Repository` (no "HTTP" or "Database" prefi
 | **CRUD + uniqueness** | role, scope | `checkUniqueness()` |
 | **Junction/association** | client-permission, client-role, user-role | None (base is sufficient) |
 | **Complex with secrets** | client | `checkUniqueness()`, `findOneWithSecret()` |
-| **Complex with EA** | user, policy, identity-provider | `checkUniqueness()`, `saveWithEA()`, `deleteFromTree()`, `findByProtocol()` |
+| **Complex with EA** | policy, identity-provider | `checkUniqueness()`, `saveWithEA()`, `deleteFromTree()`, `findByProtocol()` |
 
 EA = Extra Attributes (key-value pairs stored in a separate table, dynamically loaded onto the entity).
 
@@ -160,7 +160,7 @@ export class UserRoleRepositoryAdapter extends EntityRepositoryAdapter<UserRole>
 The options (`EntityRepositoryAdapterOptions`): `alias`, `target`, `entity`; `realmScope` (`column`, default `realmId`, plus `extraColumns`: what the per-row realm gate reads, force-selected after `applyQuery`; unset for a list with no per-row gate, i.e. identity provider); `realmRepository` (the entity has names; without it `findOneByName` answers `null` and `findOneByIdOrName` is a lookup by id, which is every junction and attribute table); `nameColumn` (default `name`; the path adapter looks up by `path`); `lockRows` (the instance a `transaction()` hands its callback reads `FOR UPDATE`). What the base guarantees, once for all of them:
 
 - **`findMany`** groups by id, executes the decoded IR through `applyQuery`, force-selects the `realmScope` columns and reads through `fetchMany`, the only fetch the field redaction runs on (#3329). **`findOneWithQuery`**, the record read that applies a `fields=` projection (`UserService.getOne` via the user adapter's `findOne`), force-selects them too, plus `id`: `GET /users/:id?fields=name` otherwise returned a foreign-realm user to a `realm_admin`, since the stripped `realmId` left the per-row realm check nothing to match (pinned in `realm-isolation-field-projection.spec.ts`). The client record read is gated on realm reach for every foreign row, so its adapter sets `realmScope` too.
-- **Extension runs on reads that answer a caller, never on the read a write loads through.** `findMany`, `findOneById`, `findOneByName` and the protected `findOneWithQuery` call the overridable `extendMany` / `extendOne` (no-ops by default); `findOneBy` and `findManyBy` never do. That is the extra-attribute read/write rule as structure rather than convention: policy and user load their attributes there, identity-provider loads and decrypts its secrets on single reads only, since its list is the anonymous login surface.
+- **Extension runs on reads that answer a caller, never on the read a write loads through.** `findMany`, `findOneById`, `findOneByName` and the protected `findOneWithQuery` call the overridable `extendMany` / `extendOne` (no-ops by default); `findOneBy` and `findManyBy` never do. That is the extra-attribute read/write rule as structure: policy loads its attributes there, identity-provider its decrypted secrets on single reads only (its list is the anonymous login surface), and an attribute store hydrates the same reads.
 - **A name lookup scoped to an unknown realm matches nothing** (`IRealmRepository.resolveId`, fail closed), and a non-uuid id is "no row" before the query (`hasUnmatchableId`, #3650: every by-id lookup returns `null` for it, so every dialect answers 404 where postgres would otherwise refuse the bind with `22P02`; filter operands get the same treatment from the rapiq adapter, #3647).
 - **Every write answers a unique-index refusal with `EntityConflictError` (409)**, the losing side of a race `checkUniqueness` cannot close. `save` runs through the protected `persist(write)`, and so does every write an adapter adds besides it (policy and identity-provider `saveWithEA`, which the services and the policy provisioner write through); a new write that skips `persist` answers the race with a 500 again. Recognizable by `isEntityConflictError`, which `ensurePath` and the federated account manager rely on to re-read the winner. `checkUniqueness` throws the same error, so a caller sees one conflict type whichever of the two caught the duplicate.
 - `validateJoinColumns` / `checkUniqueness` run over `target`; an adapter overriding one calls `super` (the attribute adapters refuse a non-uuid owner first). `checkUniqueness` is typeorm-extension's `isEntityUnique`: a column of a unique key the input does not carry takes the stored row's value, so an update (whose payload never carries `realmId`) is checked in the stored row's realm and client, and a global row of the same name does not conflict with a realm row keeping its name.
@@ -560,7 +560,7 @@ threads instances through constructor/context args:
 
 ### Extra Attributes (EA) Entities
 
-Entities like user, policy, and identity-provider store dynamic key-value pairs in a separate table.
+Policy and identity-provider keep key-value pairs in a separate table. User and role use an attribute store (`EntityRepositoryAdapterOptions.attributes`, #3485): properties load outside the query (rapiq serves side-table fields on the root only, tada5hi/rapiq#1040), custom data is the `attributes` key-value relation.
 
 **A row stores `kind`, `value_type` and the canonical text of its type (#4004).** `kind` is `internal` (a property authup defines) or `custom` (operator data). `value` holds a string as is, a number or boolean as its literal, anything else as JSON (`encodeAttributeValue` / `decodeAttributeValue`, `@authup/core-kit`). Nothing does that implicitly: the EA adapter and the user-/role-attribute repository adapters encode on write and decode on read, the subscribers decode the event payload (`present`), and a new reader or writer must call the codec too. A subscriber encoding rows was rejected: it mutates entities around `save()`. Older rows are `legacy` (the column default): decoded with `deserialize` and typed on their next write, so a query on `value` must accept the JSON-quoted form too (`countBlobReferences`). The migration converts nothing: data conversion in SQL was rejected as too much to go wrong.
 
@@ -570,13 +570,10 @@ Entities like user, policy, and identity-provider store dynamic key-value pairs 
 of.** Every existing attribute row whose name is not an own-property of the
 input is deleted, so an update that simply says nothing about a key removes it.
 That is right for the policy PROVISIONING synchronizer (reasserting a built-in
-policy's full set on every boot is how a dropped key disappears) and wrong for
-an HTTP update, whose payload is partial by contract: automation written before
-`requiredAmr` / `requiredAcr` existed silently turned the upstream assurance
-gate off just by updating an OAuth2 provider (issue #3487 finding 4). The
-adapter already carries `keepAll` for exactly this; the identity-provider port
-now forwards it and the controller sets it on the UPDATE branch only (create has
-no rows to keep). A caller CLEARS an attribute by sending it as `null`, which
+policy's full set on every boot drops a removed key) and wrong for a partial
+HTTP update: an OAuth2 provider update silently turned the upstream assurance
+gate off (issue #3487 finding 4). So the identity-provider controller passes
+`keepAll` on the UPDATE branch only (create has no rows to keep). A caller CLEARS an attribute by sending it as `null`, which
 survives validation (`null` is not "optional" under validup's default
 `optionalValue: 'undefined'`) and is what the console submits for a blank field.
 A protocol switch is the one exception and replaces: the previous protocol's

@@ -12,7 +12,7 @@ import type { Role } from '@authup/core-kit';
 
 // Mirrors `RoleValidator` mounts in @authup/core-kit.
 export type RoleCreatePayload = Pick<Role, 'name'> &
-    Partial<Pick<Role, 'displayName' | 'description' | 'clientId' | 'realmId'>>;
+    Partial<Pick<Role, 'displayName' | 'description' | 'clientId' | 'realmId' | 'attributes'>>;
 export type RoleUpdatePayload = Partial<RoleCreatePayload>;
 export type RoleSavePayload = RoleCreatePayload;
 
