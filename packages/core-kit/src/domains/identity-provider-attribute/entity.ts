@@ -7,13 +7,18 @@
 
 import type { IdentityProvider } from '../identity-provider/index.ts';
 import type { Realm } from '../realm/index.ts';
+import type { AttributeKind, AttributeValue, AttributeValueType } from '../attribute/index.ts';
 
 export interface IdentityProviderAttribute {
     id: string;
 
     name: string;
 
-    value: string | null;
+    kind: `${AttributeKind}`;
+
+    valueType: `${AttributeValueType}`;
+
+    value: AttributeValue;
 
     // ------------------------------------------------------------------
 

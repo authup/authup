@@ -18,14 +18,11 @@ import {
 } from 'typeorm';
 import { dateToISOStringTransformer } from '../../helpers/index.ts';
 import type { Policy, PolicyAttribute, Realm } from '@authup/core-kit';
-import {
-    deserialize,
-    serialize,
-} from '@authup/kit';
+import { AttributeKind, AttributeValueType } from '@authup/core-kit';
 import { PolicyEntity } from '../policy/entity.ts';
 import { RealmEntity } from '../realm/index.ts';
 
-@Unique(['name', 'policyId'])
+@Unique(['name', 'policyId', 'kind'])
 @Entity({ name: 'auth_policy_attributes' })
 export class PolicyAttributeEntity implements PolicyAttribute {
     @PrimaryGeneratedColumn('uuid')
@@ -38,16 +35,27 @@ export class PolicyAttributeEntity implements PolicyAttribute {
     name: string;
 
     @Column({
+        type: 'varchar',
+        length: 16,
+        default: AttributeKind.INTERNAL,
+    })
+    kind: `${AttributeKind}`;
+
+    @Column({
+        name: 'value_type',
+        type: 'varchar',
+        length: 16,
+        default: AttributeValueType.LEGACY,
+    })
+    valueType: `${AttributeValueType}`;
+
+    /**
+     * The canonical text of `valueType` (`encodeAttributeValue`): the
+     * repository adapters encode on write and decode on read.
+     */
+    @Column({
         type: 'text',
         nullable: true,
-        transformer: {
-            to(value: any): any {
-                return serialize(value);
-            },
-            from(value: any): any {
-                return deserialize(value);
-            },
-        },
     })
     value: string | null;
 

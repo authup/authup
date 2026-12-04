@@ -15,4 +15,9 @@ export type EntitySubscriberContext<T extends ObjectLiteral> = {
     target: Function,
     destinations: (data: T) => DomainEventDestinations,
     publisher?: IDomainEventPublisher,
+    /**
+     * The payload shape of a stored row, when it differs from it (an
+     * attribute row is stored encoded). Runs on a copy.
+     */
+    present?: (data: T) => T,
 };

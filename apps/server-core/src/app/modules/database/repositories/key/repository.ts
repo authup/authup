@@ -460,13 +460,11 @@ export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
         const [authenticators, clients, providerAttributes] = await Promise.all([
             this.dataSource.getRepository(UserAuthenticatorEntity).countBy({ secret: pattern }),
             this.dataSource.getRepository(ClientEntity).countBy({ secret: pattern }),
-            // raw parameters: a find operator would run through the column
-            // transformer, and the value is stored bare (legacy) or
-            // JSON-quoted (#3671).
+            // a legacy row (#4004) holds the secret JSON-quoted (#3671)
             this.dataSource.getRepository(IdentityProviderAttributeEntity)
                 .createQueryBuilder('attribute')
-                .where('attribute.value LIKE :bare OR attribute.value LIKE :quoted', {
-                    bare: `${prefix}%`,
+                .where('attribute.value LIKE :raw OR attribute.value LIKE :quoted', {
+                    raw: `${prefix}%`,
                     quoted: `"${prefix}%`,
                 })
                 .getCount(),
