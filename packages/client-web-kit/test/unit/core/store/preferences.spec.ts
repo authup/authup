@@ -21,15 +21,8 @@ import { createStore, createStoreDispatcher } from '../../../../src/core/store/i
 // The debounce the store applies before a change goes up.
 const WRITE_DELAY = 300;
 
-type AttributeRow = {
-    id: string,
-    name: string,
-    value: string
-};
-
 type BuildOptions = {
     claims?: Record<string, string>,
-    rows?: AttributeRow[],
     locale?: string,
     colorMode?: string,
     handlers?: FakeHandlerMap
@@ -38,7 +31,6 @@ type BuildOptions = {
 function buildStore(options: BuildOptions = {}) {
     const locale = ref(options.locale ?? 'auto');
     const colorMode = ref(options.colorMode ?? 'system');
-    const rows = options.rows ?? [];
 
     const httpClient = createFakeClient({
         handlers: {
@@ -53,22 +45,8 @@ function buildStore(options: BuildOptions = {}) {
                 permissions: [],
                 ...options.claims,
             }),
-            'GET /user-attributes': (request) => {
-                const filter = decodeURIComponent(request.url);
-                const data = rows.filter((row) => filter.includes(`eq(name,'${row.name}')`));
-
-                return { data, meta: { total: data.length } };
-            },
-            'POST /user-attributes': (request) => ({
-                data: { id: 'attr-created', ...(request.body as Record<string, unknown>) },
-                meta: {},
-            }),
-            'POST /user-attributes/:id': (request) => ({
+            'POST /users/:id': (request) => ({
                 data: { id: request.params.id, ...(request.body as Record<string, unknown>) },
-                meta: {},
-            }),
-            'DELETE /user-attributes/:id': (request) => ({
-                data: { id: request.params.id },
                 meta: {},
             }),
             'POST /token/revoke': () => ({}),
@@ -90,10 +68,14 @@ function buildStore(options: BuildOptions = {}) {
     };
 }
 
-function attributeRequests(httpClient: FakeClient) : FakeRequest[] {
+function preferenceRequests(httpClient: FakeClient) : FakeRequest[] {
     return httpClient.requests.filter(
-        (request) => new URL(request.url, 'http://localhost').pathname.startsWith('/user-attributes'),
+        (request) => new URL(request.url, 'http://localhost').pathname.startsWith('/users/'),
     );
+}
+
+function pathname(request: FakeRequest) : string {
+    return new URL(request.url, 'http://localhost').pathname;
 }
 
 describe('core/store/preferences', () => {
@@ -124,7 +106,7 @@ describe('core/store/preferences', () => {
         // account's own value must not echo straight back up.
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        expect(attributeRequests(httpClient)).toHaveLength(0);
+        expect(preferenceRequests(httpClient)).toHaveLength(0);
     });
 
     it('writes an explicit browser value up once when the account holds none', async () => {
@@ -134,19 +116,12 @@ describe('core/store/preferences', () => {
         await store.resolve();
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        const requests = attributeRequests(httpClient);
+        const requests = preferenceRequests(httpClient);
 
-        expect(requests).toHaveLength(2);
-        expect(requests[0].method).toEqual('GET');
-        expect(decodeURIComponent(requests[0].url)).toContain("eq(name,'locale')");
-        expect(decodeURIComponent(requests[0].url)).toContain("eq(userId,'user-1')");
-        expect(requests[1].method).toEqual('POST');
-        expect(new URL(requests[1].url, 'http://localhost').pathname).toEqual('/user-attributes');
-        expect(requests[1].body).toEqual({
-            userId: 'user-1',
-            name: 'locale',
-            value: 'fr',
-        });
+        expect(requests).toHaveLength(1);
+        expect(requests[0].method).toEqual('POST');
+        expect(pathname(requests[0])).toEqual('/users/user-1');
+        expect(requests[0].body).toEqual({ locale: 'fr' });
 
         // a second commit that still reports no value does not write again
         store.applyTokenGrantResponse({
@@ -157,7 +132,7 @@ describe('core/store/preferences', () => {
         await store.resolve();
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        expect(attributeRequests(httpClient)).toHaveLength(2);
+        expect(preferenceRequests(httpClient)).toHaveLength(1);
     });
 
     it('never writes the no-choice sentinel up', async () => {
@@ -167,23 +142,16 @@ describe('core/store/preferences', () => {
         await store.resolve();
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        expect(attributeRequests(httpClient)).toHaveLength(0);
+        expect(preferenceRequests(httpClient)).toHaveLength(0);
     });
 
-    it('updates the row a change has and creates the one it lacks', async () => {
+    it('writes a change onto the user and coalesces a rapid toggle', async () => {
         const {
             store,
             httpClient,
             locale,
             colorMode,
-        } = buildStore({
-            claims: { locale: 'de' },
-            rows: [{
-                id: 'attr-1',
-                name: 'locale',
-                value: 'de',
-            }],
-        });
+        } = buildStore({ claims: { locale: 'de' } });
 
         store.accessToken.value = 'abc';
         await store.resolve();
@@ -191,13 +159,12 @@ describe('core/store/preferences', () => {
         locale.value = 'fr';
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        let requests = attributeRequests(httpClient);
+        let requests = preferenceRequests(httpClient);
 
-        expect(requests).toHaveLength(2);
-        expect(requests[0].method).toEqual('GET');
-        expect(requests[1].method).toEqual('POST');
-        expect(new URL(requests[1].url, 'http://localhost').pathname).toEqual('/user-attributes/attr-1');
-        expect(requests[1].body).toEqual({ value: 'fr' });
+        expect(requests).toHaveLength(1);
+        expect(requests[0].method).toEqual('POST');
+        expect(pathname(requests[0])).toEqual('/users/user-1');
+        expect(requests[0].body).toEqual({ locale: 'fr' });
 
         // a rapid toggle is one write of what the ref holds at the end
         colorMode.value = 'dark';
@@ -207,17 +174,11 @@ describe('core/store/preferences', () => {
         colorMode.value = 'dark';
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        requests = attributeRequests(httpClient).slice(2);
-        expect(requests).toHaveLength(2);
-        expect(requests[0].method).toEqual('GET');
-        expect(decodeURIComponent(requests[0].url)).toContain("eq(name,'colorMode')");
-        expect(requests[1].method).toEqual('POST');
-        expect(new URL(requests[1].url, 'http://localhost').pathname).toEqual('/user-attributes');
-        expect(requests[1].body).toEqual({
-            userId: 'user-1',
-            name: 'colorMode',
-            value: 'dark',
-        });
+        requests = preferenceRequests(httpClient).slice(1);
+        expect(requests).toHaveLength(1);
+        expect(requests[0].method).toEqual('POST');
+        expect(pathname(requests[0])).toEqual('/users/user-1');
+        expect(requests[0].body).toEqual({ colorMode: 'dark' });
     });
 
     it('keeps a change in flight ahead of the value a commit still reports', async () => {
@@ -250,14 +211,11 @@ describe('core/store/preferences', () => {
 
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        const requests = attributeRequests(httpClient);
+        const requests = preferenceRequests(httpClient);
 
-        expect(requests).toHaveLength(2);
-        expect(requests[1].body).toEqual({
-            userId: 'user-1',
-            name: 'colorMode',
-            value: 'dark',
-        });
+        expect(requests).toHaveLength(1);
+        expect(pathname(requests[0])).toEqual('/users/user-1');
+        expect(requests[0].body).toEqual({ colorMode: 'dark' });
     });
 
     it('does nothing for a change while signed out', async () => {
@@ -279,7 +237,7 @@ describe('core/store/preferences', () => {
         const { store, locale } = buildStore({
             claims: { locale: 'de' },
             handlers: {
-                'POST /user-attributes': () => {
+                'POST /users/:id': () => {
                     throw new Error('boom');
                 },
             },
@@ -301,7 +259,7 @@ describe('core/store/preferences', () => {
         const { store, httpClient } = buildStore({
             locale: 'fr',
             handlers: {
-                'POST /user-attributes': () => {
+                'POST /users/:id': () => {
                     throw new Error('forbidden');
                 },
             },
@@ -311,11 +269,11 @@ describe('core/store/preferences', () => {
         await store.resolve();
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        expect(attributeRequests(httpClient)).toHaveLength(2);
+        expect(preferenceRequests(httpClient)).toHaveLength(1);
         expect(warn).toHaveBeenCalledTimes(1);
 
         // the cookie-mode consoles commit on every navigation: the same
-        // doomed GET + POST pair must not fire again
+        // doomed POST must not fire again
         store.applyTokenGrantResponse({
             access_token: 'abc',
             token_type: 'Bearer',
@@ -324,22 +282,17 @@ describe('core/store/preferences', () => {
         await store.resolve();
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        expect(attributeRequests(httpClient)).toHaveLength(2);
+        expect(preferenceRequests(httpClient)).toHaveLength(1);
         expect(warn).toHaveBeenCalledTimes(1);
     });
 
-    it('removes the account row when a preference goes back to its sentinel', async () => {
+    it('clears the account value when a preference goes back to its sentinel', async () => {
         let claims : Record<string, string> = { locale: 'de' };
         const {
             store,
             httpClient,
             locale,
         } = buildStore({
-            rows: [{
-                id: 'attr-1',
-                name: 'locale',
-                value: 'de',
-            }],
             handlers: {
                 'POST /token/introspect': () => ({
                     active: true,
@@ -361,12 +314,12 @@ describe('core/store/preferences', () => {
         locale.value = 'auto';
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        const requests = attributeRequests(httpClient);
+        const requests = preferenceRequests(httpClient);
 
-        expect(requests).toHaveLength(2);
-        expect(requests[0].method).toEqual('GET');
-        expect(requests[1].method).toEqual('DELETE');
-        expect(new URL(requests[1].url, 'http://localhost').pathname).toEqual('/user-attributes/attr-1');
+        expect(requests).toHaveLength(1);
+        expect(requests[0].method).toEqual('POST');
+        expect(pathname(requests[0])).toEqual('/users/user-1');
+        expect(requests[0].body).toEqual({ locale: null });
 
         // the account now reports nothing, and a later commit leaves the
         // sentinel alone rather than bootstrapping it back up
@@ -379,7 +332,7 @@ describe('core/store/preferences', () => {
         await store.resolve();
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        expect(attributeRequests(httpClient)).toHaveLength(2);
+        expect(preferenceRequests(httpClient)).toHaveLength(1);
         expect(locale.value).toEqual('auto');
     });
 
@@ -428,21 +381,17 @@ describe('core/store/preferences', () => {
         // pending change, and that change is never written onto user-2
         expect(colorMode.value).toEqual('light');
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
-        expect(attributeRequests(httpClient)).toHaveLength(0);
+        expect(preferenceRequests(httpClient)).toHaveLength(0);
 
         // a change user-2 makes goes up for user-2
         colorMode.value = 'dark';
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        const requests = attributeRequests(httpClient);
+        const requests = preferenceRequests(httpClient);
 
-        expect(requests).toHaveLength(2);
-        expect(decodeURIComponent(requests[0].url)).toContain("eq(userId,'user-2')");
-        expect(requests[1].body).toEqual({
-            userId: 'user-2',
-            name: 'colorMode',
-            value: 'dark',
-        });
+        expect(requests).toHaveLength(1);
+        expect(pathname(requests[0])).toEqual('/users/user-2');
+        expect(requests[0].body).toEqual({ colorMode: 'dark' });
     });
 
     it('keeps a write of the previous subject from touching the new one', async () => {
@@ -465,9 +414,9 @@ describe('core/store/preferences', () => {
                     permissions: [],
                     ...(sub === 'user-2' ? { locale: 'de' } : {}),
                 }),
-                'POST /user-attributes': (request) => new Promise((resolve) => {
+                'POST /users/:id': (request) => new Promise((resolve) => {
                     release = () => resolve({
-                        data: { id: 'attr-created', ...(request.body as Record<string, unknown>) },
+                        data: { id: request.params.id, ...(request.body as Record<string, unknown>) },
                         meta: {},
                     });
                 }),
@@ -480,7 +429,7 @@ describe('core/store/preferences', () => {
         // user-1's change is in flight (the POST has not answered yet)
         locale.value = 'fr';
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
-        expect(attributeRequests(httpClient)).toHaveLength(2);
+        expect(preferenceRequests(httpClient)).toHaveLength(1);
 
         sub = 'user-2';
         store.applyTokenGrantResponse({
@@ -497,14 +446,15 @@ describe('core/store/preferences', () => {
         // a change back to it is still written for user-2
         release();
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
-        expect(attributeRequests(httpClient)).toHaveLength(2);
+        expect(preferenceRequests(httpClient)).toHaveLength(1);
 
         locale.value = 'fr';
         await vi.advanceTimersByTimeAsync(WRITE_DELAY);
 
-        const requests = attributeRequests(httpClient).slice(2);
+        const requests = preferenceRequests(httpClient).slice(1);
 
-        expect(requests).toHaveLength(2);
-        expect(decodeURIComponent(requests[0].url)).toContain("eq(userId,'user-2')");
+        expect(requests).toHaveLength(1);
+        expect(pathname(requests[0])).toEqual('/users/user-2');
+        expect(requests[0].body).toEqual({ locale: 'fr' });
     });
 });

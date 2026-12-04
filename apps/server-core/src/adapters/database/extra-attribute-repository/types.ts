@@ -19,11 +19,6 @@ export type EARepositoryOptions<
     attributeEntity: EntityTarget<A>,
     attributeForeignColumn: keyof A,
     attributeProperties?: EARepositoryPropertiesModifyFn<T, A>,
-    /**
-     * The kind of a row by its name. Unset, a row takes the column default
-     * of its table.
-     */
-    attributeKind?: (name: string) => `${AttributeKind}`,
 };
 
 export type EARepositoryEntityBase = {

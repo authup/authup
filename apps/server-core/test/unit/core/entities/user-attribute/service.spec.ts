@@ -222,43 +222,24 @@ describe('core/entities/user-attribute/service', () => {
     });
 
     describe('create', () => {
-        // The two reserved rows are served as the `locale` / `color_mode`
-        // claims and seed every device, so their VALUE is the one thing the
-        // attribute service checks; every other name keeps taking any string.
-        it.each([
-            ['locale', 'fr-CA'],
-            ['locale', 'de'],
-            ['locale', 'zh-Hant-CN'],
-            ['colorMode', 'dark'],
-            ['colorMode', 'system'],
-            ['theme', 'anything at all'],
-        ])('should accept %s = %s', async (name, value) => {
-            const result = await service.create({
+        // a property is a user field: a row of its name would never reach the
+        // claims, so an old client writing the preference as a row is told
+        it.each(['locale', 'colorMode'])('should refuse a row named %s', async (name) => {
+            await expect(service.create({
                 name,
-                value,
+                value: 'dark',
+                userId: randomUUID(),
+            }, createAllowAllActor())).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+        });
+
+        it('should accept any other name', async () => {
+            const result = await service.create({
+                name: 'theme',
+                value: 'anything at all',
                 userId: randomUUID(),
             }, createAllowAllActor());
 
-            expect(result.value).toBe(value);
-        });
-
-        it.each([
-            ['locale', 'banana!'],
-            ['locale', 'f'],
-            ['locale', 42],
-            // a subtag longer than the eight characters BCP47 allows, and a
-            // tag longer than the 35 characters a buffer is sized for: both
-            // would ride every signed token of the subject
-            ['locale', `en-${'a'.repeat(9)}`],
-            ['locale', `en${'-abcdefgh'.repeat(4)}`],
-            ['colorMode', 'purple'],
-            ['colorMode', 'DARK'],
-        ])('should refuse %s = %s', async (name, value) => {
-            await expect(service.create({
-                name,
-                value,
-                userId: randomUUID(),
-            }, createAllowAllActor())).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+            expect(result.value).toBe('anything at all');
         });
 
         it('should never take the id or timestamps from the body on create', async () => {
@@ -318,7 +299,7 @@ describe('core/entities/user-attribute/service', () => {
             userRealms.set(targetId, targetRealmId);
 
             const result = await service.create({
-                name: 'locale',
+                name: 'language',
                 value: 'de',
                 user: {
                     id: targetId,
@@ -339,7 +320,7 @@ describe('core/entities/user-attribute/service', () => {
             userRealms.set(targetId, targetRealmId);
 
             const result = await service.create({
-                name: 'locale',
+                name: 'language',
                 value: 'de',
                 userId: targetId,
                 user: { id: randomUUID() },
@@ -355,7 +336,7 @@ describe('core/entities/user-attribute/service', () => {
             const actor = createUserActor(randomUUID(), randomUUID());
 
             await expect(service.create({
-                name: 'locale',
+                name: 'language',
                 value: 'de',
                 user: { realmId: randomUUID() },
             }, actor)).rejects.toThrow(ValidationError);
@@ -371,7 +352,7 @@ describe('core/entities/user-attribute/service', () => {
             userRealms.set(targetId, targetRealmId);
 
             const result = await service.create({
-                name: 'locale',
+                name: 'language',
                 value: 'de',
                 userId: targetId,
             }, actor);
@@ -442,7 +423,7 @@ describe('core/entities/user-attribute/service', () => {
 
             const attributes = selfManageCalls[0].data?.get('attributes');
 
-            expect(attributes).toEqual({ theme: 'dark' });
+            expect(attributes).toEqual({ attributes: { theme: 'dark' } });
         });
 
         it('should take the self-manage path when userId names the actor', async () => {
@@ -470,7 +451,7 @@ describe('core/entities/user-attribute/service', () => {
 
             const attributes = selfManageCalls[0].data?.get('attributes');
 
-            expect(attributes).toEqual({ theme: 'dark' });
+            expect(attributes).toEqual({ attributes: { theme: 'dark' } });
         });
 
         it('should evaluate USER_UPDATE for non-self-create even with user identity', async () => {
@@ -498,80 +479,9 @@ describe('core/entities/user-attribute/service', () => {
 
             expect(selfManageCalls).toHaveLength(0);
         });
-
-        it('should reject creating user-attribute with name colliding with User column', async () => {
-            const reservedNames = new Set(['email', 'password', 'firstName']);
-            const localService = new UserAttributeService({
-                repository,
-                reservedNames,
-            });
-
-            await expect(
-                localService.create({
-                    name: 'email',
-                    value: 'foo@bar.com',
-                }, createAllowAllActor()),
-            ).rejects.toThrow(/collides with a User entity column/);
-        });
     });
 
     describe('update', () => {
-        // A value-only update is checked against the ROW's name, so a reserved
-        // row cannot be fed a bad value by a body that omits the name.
-        it('should refuse a bad value on a reserved row even when the name is omitted', async () => {
-            const entity = repository.create(createFakeUserAttribute({ name: 'colorMode', value: 'dark' }));
-
-            await repository.save(entity);
-
-            await expect(service.update(entity.id, { value: 'purple' }, createAllowAllActor()))
-                .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
-        });
-
-        it('should accept a good value on a reserved row', async () => {
-            const entity = repository.create(createFakeUserAttribute({
-                name: 'locale',
-                value: 'de',
-                realmId: randomUUID(),
-            }));
-
-            await repository.save(entity);
-
-            const result = await service.update(entity.id, { value: 'fr' }, createAllowAllActor());
-
-            expect(result.value).toBe('fr');
-        });
-
-        // A rename is checked against the value the row will hold, so an
-        // unchecked row cannot be renamed into a reserved one to slip its
-        // value past the check.
-        it('should refuse renaming an unchecked row into a reserved name when its value fails', async () => {
-            const entity = repository.create(createFakeUserAttribute({
-                name: 'theme',
-                value: 'purple',
-                realmId: randomUUID(),
-            }));
-
-            await repository.save(entity);
-
-            await expect(service.update(entity.id, { name: 'colorMode' }, createAllowAllActor()))
-                .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
-        });
-
-        it('should check a rename against the value it carries along', async () => {
-            const entity = repository.create(createFakeUserAttribute({
-                name: 'theme',
-                value: 'purple',
-                realmId: randomUUID(),
-            }));
-
-            await repository.save(entity);
-
-            await expect(service.update(entity.id, { name: 'colorMode', value: 'dark' }, createAllowAllActor()))
-                .resolves.toMatchObject({ name: 'colorMode', value: 'dark' });
-            await expect(service.update(entity.id, { name: 'locale', value: 'dark' }, createAllowAllActor()))
-                .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
-        });
-
         it('should update an existing attribute', async () => {
             const entity = repository.seed(createFakeUserAttribute({
                 name: 'old',
@@ -587,9 +497,9 @@ describe('core/entities/user-attribute/service', () => {
         it('should keep the route row id when the body names another', async () => {
             const ownerId = randomUUID();
             const entity = repository.seed(createFakeUserAttribute({
-                name: 'own', 
-                value: 'v', 
-                userId: ownerId, 
+                name: 'own',
+                value: 'v',
+                userId: ownerId,
             }));
             const foreign = repository.seed(createFakeUserAttribute({
                 name: 'foreign',
@@ -748,11 +658,6 @@ describe('core/entities/user-attribute/service', () => {
     });
 
     describe('name and value shape', () => {
-        const reserved = () => new UserAttributeService({
-            repository,
-            reservedNames: new Set(['email', 'password']),
-        });
-
         it.each([
             ['an array', ['email']],
             ['a number', 1],
@@ -761,21 +666,9 @@ describe('core/entities/user-attribute/service', () => {
             ['an empty string', ' '.repeat(3)],
             ['an overlong string', 'a'.repeat(256)],
         ])('should refuse %s as the name on create', async (_label, name) => {
-            await expect(reserved().create({
+            await expect(service.create({
                 name,
                 value: 'foo@bar.com',
-                userId: randomUUID(),
-            }, createAllowAllActor())).rejects.toBeInstanceOf(ValidupError);
-
-            expect(repository.getAll()).toHaveLength(0);
-        });
-
-        // A one-element array was never matched by the string-only preference
-        // check, so a reserved name smuggled in that way kept any value.
-        it('should refuse an array naming a preference', async () => {
-            await expect(service.create({
-                name: ['colorMode'],
-                value: 'purple',
                 userId: randomUUID(),
             }, createAllowAllActor())).rejects.toBeInstanceOf(ValidupError);
 
@@ -785,22 +678,6 @@ describe('core/entities/user-attribute/service', () => {
         it('should refuse a missing name on create', async () => {
             await expect(service.create({ value: 'v', userId: randomUUID() }, createAllowAllActor()))
                 .rejects.toBeInstanceOf(ValidupError);
-        });
-
-        it('should check a padded name against the reserved names after trimming it', async () => {
-            await expect(reserved().create({
-                name: ' email ',
-                value: 'foo@bar.com',
-                userId: randomUUID(),
-            }, createAllowAllActor())).rejects.toThrow(/collides with a User entity column/);
-        });
-
-        it('should check a padded preference name after trimming it', async () => {
-            await expect(service.create({
-                name: ' colorMode',
-                value: 'purple',
-                userId: randomUUID(),
-            }, createAllowAllActor())).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
         });
 
         it.each([
@@ -815,17 +692,24 @@ describe('core/entities/user-attribute/service', () => {
             }));
             const snapshot = { ...entity };
 
-            await expect(reserved().update(entity.id, { name }, createAllowAllActor()))
+            await expect(service.update(entity.id, { name }, createAllowAllActor()))
                 .rejects.toBeInstanceOf(ValidupError);
 
             expect(await repository.findOneBy({ id: entity.id })).toEqual(snapshot);
+        });
+
+        it('should refuse null as the value', async () => {
+            await expect(service.create({
+                name: 'attr',
+                value: null,
+                userId: randomUUID(),
+            }, createAllowAllActor())).rejects.toBeInstanceOf(ValidupError);
         });
 
         it.each([
             ['a string', 'v'],
             ['a number', 1],
             ['a boolean', false],
-            ['null', null],
             ['an array', ['a', 'b']],
             ['an object', { a: 1 }],
         ])('should keep accepting %s as the value', async (_label, value) => {

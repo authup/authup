@@ -67,6 +67,18 @@ describe('http/controllers/user (self-manage)', () => {
 
     // ---- User entity column edits (denylist semantics) -----------------
 
+    it('should let a user write its own preferences and custom attributes', async () => {
+        const { data: response } = await selfClient.user.update(entity.id, {
+            locale: 'fr',
+            attributes: { team: 'blue' },
+        });
+
+        expect(response.locale).toEqual('fr');
+        expect(response.attributes).toEqual({ team: 'blue' });
+
+        await selfClient.user.update(entity.id, { locale: null, attributes: { team: null } });
+    });
+
     it('should allow user to update their own displayName (not in denylist)', async () => {
         const { data: response } = await selfClient.user.update(entity.id, { displayName: 'self-renamed' });
 
@@ -173,13 +185,19 @@ describe('http/controllers/user (self-manage)', () => {
         expect(updated.realmId).toBe(entity.realmId);
     });
 
-    it('should reject creating a UserAttribute with a key that shadows a User column (reserved-name filter)', async () => {
-        await expect(
-            selfClient.userAttribute.create({
-                name: 'email',
-                value: 'foo@bar.test',
-            }),
-        ).rejects.toThrow();
+    // a custom attribute lives under `attributes`, so a key named like a
+    // column neither shadows it nor reaches the self-manage denylist
+    it('should keep a UserAttribute named like a User column apart from the column', async () => {
+        const { data: created } = await selfClient.userAttribute.create({
+            name: 'email',
+            value: 'foo@bar.test',
+        });
+
+        const { data: user } = await suite.client.user.getOne(created.userId, { fields: ['+email'] });
+
+        expect(user.email).not.toEqual('foo@bar.test');
+
+        await selfClient.userAttribute.delete(created.id);
     });
 
     // a self-edit is matched against the user's own realm, and `none`
@@ -223,14 +241,24 @@ describe('http/controllers/user (self-manage)', () => {
         expect(current.displayName).not.toBe('none-renamed');
     });
 
-    it('should reject creating a UserAttribute with a denylisted key (active is a User column)', async () => {
-        // `active` is in the policy denylist AND is a User column, so the
-        // reserved-name filter rejects first; either way the write fails.
-        await expect(
-            selfClient.userAttribute.create({
-                name: 'active',
-                value: 'false',
-            }),
-        ).rejects.toThrow();
+    it('should keep a UserAttribute named like a denylisted column off the column', async () => {
+        const { data: created } = await selfClient.userAttribute.create({
+            name: 'active',
+            value: false,
+        });
+
+        const { data: user } = await suite.client.user.getOne(created.userId);
+
+        expect(user.active).toBe(true);
+
+        await selfClient.userAttribute.delete(created.id);
+    });
+
+    it('should still refuse a denylisted column on the user itself', async () => {
+        const { data: created } = await selfClient.userAttribute.create({ name: 'probe', value: 1 });
+
+        await expect(selfClient.user.update(created.userId, { active: false })).rejects.toThrow();
+
+        await selfClient.userAttribute.delete(created.id);
     });
 });

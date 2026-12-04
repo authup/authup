@@ -7,7 +7,7 @@
 
 import type { User, UserPermission, UserRole } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
-import { isUUID } from '@authup/kit';
+import { hasOwnProperty, isUUID } from '@authup/kit';
 import { buildCollectionTag, buildRecordTag } from '@rapiq/cache';
 import type { Repository } from 'typeorm';
 import { In } from 'typeorm';
@@ -15,6 +15,12 @@ import type { IRealmRepository, IUserIdentityRepository, IdentityProviderMapperE
 import { IdentityProviderMapperOperation } from '../../../../core/index.ts';
 import type { UserEntity, UserRepository } from '../../../../adapters/database/domains/index.ts';
 import type { IQueryCache } from '../../database/index.ts';
+import {
+    USER_ATTRIBUTE_STORE,
+    getAttributeStoreKeys,
+    hydrateAttributeStore,
+    saveWithAttributeStore,
+} from '../../database/repositories/attribute/store.ts';
 import { buildIdentityQuery, findIdentityByName } from './helpers.ts';
 
 export type UserIdentityRepositoryContext = {
@@ -89,7 +95,7 @@ export class UserIdentityRepository implements IUserIdentityRepository {
             { manager: this.repository.manager },
         );
 
-        return entity ? this.repository.extendOneWithEA(entity) : null;
+        return entity ? this.hydrate(entity) : null;
     }
 
     private async findByName(name: string, realmKey?: string) : Promise<User | null> {
@@ -99,17 +105,34 @@ export class UserIdentityRepository implements IUserIdentityRepository {
             realmRepository: this.realmRepository,
         }, name, realmKey);
 
-        return entity ? this.repository.extendOneWithEA(entity) : null;
+        return entity ? this.hydrate(entity) : null;
+    }
+
+    /**
+     * Outside the cache, like the extension it replaces: a preference or a
+     * custom attribute written through its own table reaches the claims
+     * and the policy data on the next read.
+     */
+    private async hydrate(entity: User) : Promise<User> {
+        await hydrateAttributeStore(this.repository, 'user', USER_ATTRIBUTE_STORE, [entity], { attributes: true });
+
+        return entity;
     }
 
     private buildQuery() {
         return buildIdentityQuery(this.repository, 'user');
     }
 
-    async saveOneWithEA(user: Partial<User>, extraAttributes: Record<string, any>): Promise<User> {
+    async save(user: Partial<User>): Promise<User> {
         const entity = this.repository.create(user);
 
-        return this.repository.saveOneWithEA(entity, extraAttributes);
+        for (const key of getAttributeStoreKeys(USER_ATTRIBUTE_STORE)) {
+            if (hasOwnProperty(user, key)) {
+                (entity as unknown as Record<string, unknown>)[key] = user[key as keyof User];
+            }
+        }
+
+        return saveWithAttributeStore(this.repository, 'user', USER_ATTRIBUTE_STORE, entity);
     }
 
     async remove(user: User): Promise<void> {

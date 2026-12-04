@@ -12,6 +12,7 @@ import type {
     ObjectLiteral,
     Repository,
 } from 'typeorm';
+import type { TypeormKeyValueTable } from '@rapiq/adapter-typeorm';
 import type { IEntityStatsRepository } from '../../../../../core/index.ts';
 import { applyGroupedQuery, applyQuery } from '../query.ts';
 
@@ -26,14 +27,22 @@ export class EntityStatsRepositoryAdapter<T extends ObjectLiteral> implements IE
 
     private readonly alias: string;
 
-    constructor(dataSource: DataSource, target: EntityTarget<T>, alias: string) {
+    private readonly keyValueTables: TypeormKeyValueTable<any>[] | undefined;
+
+    constructor(
+        dataSource: DataSource,
+        target: EntityTarget<T>,
+        alias: string,
+        keyValueTables?: TypeormKeyValueTable<any>[],
+    ) {
         this.repository = dataSource.getRepository(target);
         this.alias = alias;
+        this.keyValueTables = keyValueTables;
     }
 
     async aggregate(query: IQuery): Promise<Record<string, unknown>[]> {
         const qb = this.repository.createQueryBuilder(this.alias);
-        const { normalize } = applyGroupedQuery(qb, query);
+        const { normalize } = applyGroupedQuery(qb, query, { keyValueTables: this.keyValueTables });
 
         return normalize(await qb.getRawMany());
     }
@@ -41,7 +50,7 @@ export class EntityStatsRepositoryAdapter<T extends ObjectLiteral> implements IE
     async count(query: IQuery): Promise<number> {
         const qb = this.repository.createQueryBuilder(this.alias);
 
-        applyQuery(qb, query);
+        applyQuery(qb, query, { keyValueTables: this.keyValueTables });
 
         return qb.getCount();
     }

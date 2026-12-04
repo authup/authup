@@ -5,28 +5,44 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AttributeKind } from '@authup/core-kit';
-import { decodeAttributeRow, encodeAttributeValue } from '@authup/core-kit';
-import type { Repository, SelectQueryBuilder } from 'typeorm';
+import {
+    ATTRIBUTE_CUSTOM_KEYS_MAX,
+    AttributeKind,
+    decodeAttributeRow,
+    encodeAttributeValue,
+} from '@authup/core-kit';
+import { ValidationError } from '@authup/errors';
+import type { FindOptionsWhere, Repository, SelectQueryBuilder } from 'typeorm';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import type { EntityRepositoryAdapterOptions } from '../entity/index.ts';
 import type { AttributeRow } from './types.ts';
 
 /**
- * An attribute row is stored as canonical text plus its type and read back
- * decoded: every read a caller gets passes `decodeAttributeValue`, and
- * `save` writes the encoded form of the row it is handed while that row
- * keeps its decoded value.
+ * The rows of an entity's custom attributes (`/<entity>-attributes`): the
+ * internal rows of the same table (properties) are not served. A row is
+ * stored as canonical text plus its type and read back decoded: every read
+ * a caller gets passes `decodeAttributeValue`, and `save` writes the
+ * encoded form of the row it is handed while that row keeps its decoded
+ * value.
  */
 export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends EntityRepositoryAdapter<T> {
-    protected constructor(repository: Repository<T>, options: EntityRepositoryAdapterOptions) {
+    /**
+     * The column naming the parent entity.
+     */
+    protected readonly foreignKey: keyof T & string;
+
+    protected constructor(
+        repository: Repository<T>,
+        options: EntityRepositoryAdapterOptions,
+        foreignKey: keyof T & string,
+    ) {
         super(repository, options);
+
+        this.foreignKey = foreignKey;
     }
 
-    protected abstract resolveKind(row: T): `${AttributeKind}`;
-
     override async findOneBy(where: Record<string, any>): Promise<T | null> {
-        const entity = await super.findOneBy(where);
+        const entity = await super.findOneBy({ ...where, kind: AttributeKind.CUSTOM });
 
         if (entity) {
             decodeAttributeRow(entity);
@@ -36,7 +52,7 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
     }
 
     override async findManyBy(where: Record<string, any>): Promise<T[]> {
-        const entities = await super.findManyBy(where);
+        const entities = await super.findManyBy({ ...where, kind: AttributeKind.CUSTOM });
 
         for (const entity of entities) {
             decodeAttributeRow(entity);
@@ -46,10 +62,21 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
     }
 
     override async save(entity: T): Promise<T> {
+        if (!(entity as { id?: string }).id) {
+            const count = await this.repository.countBy({
+                [this.foreignKey]: entity[this.foreignKey],
+                kind: AttributeKind.CUSTOM,
+            } as FindOptionsWhere<T>);
+
+            if (count >= ATTRIBUTE_CUSTOM_KEYS_MAX) {
+                throw new ValidationError(`An entity holds at most ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.`);
+            }
+        }
+
         const stored = await super.save({
             ...entity,
             ...encodeAttributeValue(entity.value),
-            kind: this.resolveKind(entity),
+            kind: AttributeKind.CUSTOM,
         });
 
         return Object.assign(entity, stored, { value: entity.value });
@@ -59,6 +86,10 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
         for (const entity of entities) {
             decodeAttributeRow(entity);
         }
+    }
+
+    protected override applyScope(qb: SelectQueryBuilder<T>): void {
+        qb.andWhere(`${this.options.alias}.kind = :kind`, { kind: AttributeKind.CUSTOM });
     }
 
     /**

@@ -22,6 +22,7 @@ export * from './permission-provider/index.ts';
 export * from './policy/index.ts';
 export * from './realm/index.ts';
 export * from './role/index.ts';
+export * from './attribute/index.ts';
 export * from './role-attribute/index.ts';
 export * from './role-permission/index.ts';
 export * from './scope/index.ts';

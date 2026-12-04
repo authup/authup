@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AttributeKind } from '@authup/core-kit';
 import { decodeAttributeValue, encodeAttributeValue } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import { hasOwnProperty } from '@authup/kit';
@@ -41,8 +40,6 @@ export class ExtraAttributesRepositoryAdapter<
 
     protected extra : EARepositoryPropertiesModifyFn<T, A>;
 
-    protected kind : ((name: string) => `${AttributeKind}`) | undefined;
-
     protected entityProperties : ReadonlySet<string> | undefined;
 
     // ------------------------------------------------------------------------------
@@ -57,7 +54,6 @@ export class ExtraAttributesRepositoryAdapter<
         }
 
         this.extra = extra;
-        this.kind = ctx.attributeKind;
 
         this.repository = ctx.repository;
         this.primaryColumn = ctx.entityPrimaryColumn;
@@ -306,7 +302,7 @@ export class ExtraAttributesRepositoryAdapter<
 
         for (const item of items) {
             if (hasOwnProperty(input, item.name)) {
-                Object.assign(item, this.encode(item.name, input[item.name]));
+                Object.assign(item, this.encode(input[item.name]));
                 item[foreignColumn] = foreignColumnValue;
 
                 itemsToUpdate.push(this.extra(item, parent));
@@ -336,7 +332,7 @@ export class ExtraAttributesRepositoryAdapter<
             if (keyIndex === -1) {
                 itemsToAdd.push(this.extra({
                     name: key,
-                    ...this.encode(key, input[key]),
+                    ...this.encode(input[key]),
                     [foreignColumn]: foreignColumnValue,
                 } as A, parent));
             }
@@ -349,17 +345,10 @@ export class ExtraAttributesRepositoryAdapter<
 
     /**
      * The stored form of one attribute: the value as canonical text with
-     * its type, plus the row's kind when the table distinguishes kinds by
-     * name.
+     * its type. The row keeps its table's default kind.
      */
-    protected encode(name: string, value: unknown) : Partial<A> {
-        const output = encodeAttributeValue(value) as Partial<A>;
-
-        if (this.kind) {
-            output.kind = this.kind(name);
-        }
-
-        return output;
+    protected encode(value: unknown) : Partial<A> {
+        return encodeAttributeValue(value) as Partial<A>;
     }
 
     getPrimaryKeyValues(entities: T[]) : T[keyof T][] {

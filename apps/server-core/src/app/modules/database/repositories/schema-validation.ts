@@ -10,6 +10,12 @@ import { assertSchemaMatchesEntity } from '@rapiq/adapter-typeorm';
 import type { DataSource, EntityMetadata, EntityTarget } from 'typeorm';
 import { EntityType } from '@authup/core-kit';
 import { schemaRegistry } from '../../../../core/index.ts';
+import type { AttributeStore } from './attribute/store.ts';
+import {
+    ROLE_ATTRIBUTE_STORE,
+    USER_ATTRIBUTE_STORE,
+    buildAttributeKeyValueTables,
+} from './attribute/store.ts';
 import {
     ClientEntity,
     ClientPermissionEntity,
@@ -80,6 +86,17 @@ export const SCHEMA_ENTITY_TARGETS : Record<string, EntityTarget<ObjectLiteral>>
 };
 
 /**
+ * The attribute store per schema whose properties and `attributes` map a
+ * side table serves: the assert accepts the served names, refuses them in
+ * `sorts` and `indexes`, and requires every key-value relation to be
+ * served.
+ */
+const SCHEMA_ATTRIBUTE_STORES : Record<string, AttributeStore> = {
+    [EntityType.USER]: USER_ATTRIBUTE_STORE,
+    [EntityType.ROLE]: ROLE_ATTRIBUTE_STORE,
+};
+
+/**
  * Selectable columns deliberately kept out of a schema's field
  * allow-list. `select: false` columns are skipped automatically (the
  * entity already declares them hidden); everything listed here is a
@@ -144,7 +161,9 @@ export function validateEntitySchemas(dataSource: DataSource) : void {
         const schema = schemaRegistry.getOrFail(name);
         const metadata = dataSource.getMetadata(target);
 
-        assertSchemaMatchesEntity(schema, metadata);
+        const attributes = SCHEMA_ATTRIBUTE_STORES[name];
+
+        assertSchemaMatchesEntity(schema, metadata, { ...(attributes ? { keyValueTables: buildAttributeKeyValueTables(attributes) } : {}) });
         assertSchemaFieldsCoverEntity(name, schema, metadata);
     }
 }
