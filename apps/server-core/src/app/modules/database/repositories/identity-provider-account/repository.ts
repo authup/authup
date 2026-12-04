@@ -41,7 +41,7 @@ export class IdentityProviderAccountRepositoryAdapter implements IIdentityProvid
     ): Promise<EntityRepositoryFindManyResult<IdentityProviderAccount>> {
         const qb = this.repository.createQueryBuilder('identityProviderAccount');
 
-        const { pagination } = applyQuery(qb, query);
+        const { pagination, hydrate } = applyQuery(qb, query);
 
         // plan-039 force-select: the residual per-row gate reads the owner
         // realm (`userRealmId`, this entity carries no `realmId`) and the
@@ -60,7 +60,7 @@ export class IdentityProviderAccountRepositoryAdapter implements IIdentityProvid
             qb.andWhere('identityProviderAccount.userRealmId = :ownerRealmId', { ownerRealmId: options.realmId });
         }
 
-        const { data: entities, total } = await fetchMany(qb, query);
+        const { data: entities, total } = await fetchMany(qb, query, hydrate);
 
         return {
             data: entities,

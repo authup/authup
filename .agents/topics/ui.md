@@ -73,8 +73,8 @@ any other stable string still answers 200, since the default `d=` generates a
 fallback image from whatever hash it is given: the page looks right and shows
 the wrong person. Recovering it by re-introspecting per render repeats the
 round-trip this shape exists to remove. It is not the `user` COOKIE coming
-back. That was an unbounded record (`extendOneWithEA` flattens every user
-attribute onto `/userinfo` after the projection) riding the Cookie header on
+back. That was an unbounded record (`/userinfo` can carry the whole
+`attributes` map) riding the Cookie header on
 every request to the origin, static assets included. The address is not new to
 the browser either: the id_token spreads the SAME claims
 (`OAuth2OpenIDTokenIssuer.issueWithIdentity`) and the kit persists it under
@@ -153,9 +153,8 @@ account chooser is written for exactly this state (a settled non-user session
 renders the "use another account" escape hatch).
 
 **The user record is deliberately NOT persisted** either. It was the verbatim
-`/userinfo` body, and `extendOneWithEA` flattens every user attribute onto that
-response AFTER the query projection, so the value was bounded by nothing: one
-operator-defined attribute is enough to push the cookie past the 4096-byte
+`/userinfo` body, which can carry the whole `attributes` map, so the value was
+bounded by nothing: one operator-defined attribute is enough to push the cookie past the 4096-byte
 limit, where the browser drops it silently. It also carried the email and both
 names into the header of every request on the origin, static assets included.
 Copies an earlier version wrote are not swept: they carry no `maxAge`, so they

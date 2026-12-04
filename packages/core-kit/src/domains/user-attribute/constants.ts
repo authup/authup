@@ -6,14 +6,10 @@
  */
 
 /**
- * User attributes with a meaning authup itself reads.
- *
- * Any name is a legal attribute, and these two are ordinary rows under the
- * user's own `USER_SELF_MANAGE`: what makes them reserved is that the claims
- * builder maps them onto the `locale` / `color_mode` claims, the kit store
- * seeds the browser from them and writes a switcher change back, and the
- * attribute service validates their VALUES (a BCP47 tag, an
- * `OAuth2UIColorMode`), which it does for no other name.
+ * The user properties stored as attribute rows (`kind = 'internal'`): the
+ * fields `locale` and `colorMode`, served as the `locale` / `color_mode`
+ * claims. They are written through the user; a custom attribute row of
+ * the same name is refused.
  */
 export enum UserAttributeName {
     LOCALE = 'locale',

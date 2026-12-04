@@ -38,6 +38,8 @@ describe('src/http/controllers/entities (query schema meta)', () => {
         expect(meta.schema!.name).toEqual('role');
         expect(meta.schema!.fields!.allowed).toContain('name');
         expect(meta.schema!.filters!.allowed).toContain('name');
+        expect(meta.schema!.fields!.allowed).toContain('attributes.*');
+        expect(meta.schema!.filters!.allowed).toContain('attributes.*');
         expect(meta.schema!.sorts!.allowed).toContain('name');
         expect(meta.schema!.pagination!.maxLimit).toEqual(50);
         expect(meta.schema!.relations).toEqual({

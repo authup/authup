@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isUUID } from '@authup/kit';
+import { hasOwnProperty, isUUID } from '@authup/kit';
 import { EntityConflictError } from '@authup/errors';
 import type { IQuery } from '@rapiq/core';
 import type { EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
@@ -15,13 +15,22 @@ import type {
     Repository,
     SelectQueryBuilder,
 } from 'typeorm';
-import { isDatabaseUniqueViolationError, isEntityUnique, validateEntityJoinColumns } from 'typeorm-extension';
+import {
+    isDatabaseUniqueViolationError,
+    isEntityUnique,
+    validateEntityJoinColumns,
+} from 'typeorm-extension';
 import {
     applyJunctionRealmScopeSelect,
     hasUnmatchableId,
     translateWhereConditions,
 } from '../helpers.ts';
 import { applyQuery, fetchMany, fetchOne } from '../query.ts';
+import {
+    getAttributeStoreKeys,
+    hydrateAttributeStore,
+    saveWithAttributeStore,
+} from '../attribute/store.ts';
 import type { EntityRepositoryAdapterOptions } from './types.ts';
 
 /**
@@ -54,11 +63,13 @@ export abstract class EntityRepositoryAdapter<
 
         qb.groupBy(`${alias}.id`);
 
-        const { pagination } = applyQuery(qb, query);
+        this.applyScope(qb);
+
+        const { pagination, hydrate } = applyQuery(qb, query);
 
         this.applyRealmScopeSelect(qb);
 
-        const { data, total } = await fetchMany(qb, query);
+        const { data, total } = await fetchMany(qb, query, hydrate);
 
         await this.extendMany(data);
 
@@ -75,6 +86,7 @@ export abstract class EntityRepositoryAdapter<
         const entity = await this.findOneBy({ id });
 
         if (entity) {
+            await this.hydrateKeyValues([entity], { attributes: true });
             await this.extendOne(entity);
         }
 
@@ -95,6 +107,7 @@ export abstract class EntityRepositoryAdapter<
         const entity = await qb.getOne();
 
         if (entity) {
+            await this.hydrateKeyValues([entity], { attributes: true });
             await this.extendOne(entity);
         }
 
@@ -133,15 +146,41 @@ export abstract class EntityRepositoryAdapter<
     }
 
     create(data: Partial<T>): T {
-        return this.repository.create(data as DeepPartial<T>);
+        return this.carryAttributeStore(this.repository.create(data as DeepPartial<T>), data);
     }
 
     merge(entity: T, data: Partial<T>): T {
-        return this.repository.merge(entity, data as DeepPartial<T>);
+        return this.carryAttributeStore(this.repository.merge(entity, data as DeepPartial<T>), data);
     }
 
+    /**
+     * typeorm's `create` and `merge` copy columns only: the attribute
+     * store's keys ride along to `save` here.
+     */
+    protected carryAttributeStore(entity: T, data: Partial<T>): T {
+        if (this.options.attributes) {
+            for (const key of getAttributeStoreKeys(this.options.attributes)) {
+                if (hasOwnProperty(data, key)) {
+                    (entity as Record<string, unknown>)[key] = (data as Record<string, unknown>)[key];
+                }
+            }
+        }
+
+        return entity;
+    }
+
+    /**
+     * With an attribute store, the parent row and its attribute rows are
+     * written in one transaction (`saveWithAttributeStore`).
+     */
     async save(entity: T): Promise<T> {
-        return this.persist(() => this.repository.save(entity));
+        const store = this.options.attributes;
+
+        if (!store) {
+            return this.persist(() => this.repository.save(entity));
+        }
+
+        return this.persist(() => saveWithAttributeStore(this.repository, store, entity));
     }
 
     async remove(entity: T): Promise<void> {
@@ -179,6 +218,7 @@ export abstract class EntityRepositoryAdapter<
             const qb = this.repository.createQueryBuilder(alias);
 
             qb.where(`${alias}.id = :id`, { id: idOrName });
+            this.applyScope(qb);
 
             const entity = await this.fetchOneWithQuery(qb, query);
 
@@ -199,12 +239,13 @@ export abstract class EntityRepositoryAdapter<
     }
 
     private async fetchOneWithQuery(qb: SelectQueryBuilder<T>, query?: IQuery): Promise<T | null> {
-        applyQuery(qb, query);
+        const { hydrate } = applyQuery(qb, query);
+
         // the record read is checked per row as well, and `id` tells the
         // caller whether the row is its own (issue #3667)
         this.applyRealmScopeSelect(qb, ['id']);
 
-        const entity = await fetchOne(qb, query);
+        const entity = await fetchOne(qb, query, hydrate);
 
         if (entity) {
             await this.extendOne(entity);
@@ -276,6 +317,24 @@ export abstract class EntityRepositoryAdapter<
 
             throw e;
         }
+    }
+
+    /**
+     * Load the attribute store onto a row read by id or name, outside a
+     * query: every property and the whole `attributes` map.
+     */
+    protected async hydrateKeyValues(entities: T[], options: { attributes?: boolean } = {}): Promise<void> {
+        if (this.options.attributes) {
+            await hydrateAttributeStore(this.repository.manager, this.options.attributes, entities, options);
+        }
+    }
+
+    /**
+     * Narrow a query read to the rows the adapter serves. Every row by
+     * default.
+     */
+    protected applyScope(_qb: SelectQueryBuilder<T>): void {
+        // every row by default
     }
 
     protected async extendOne(_entity: T): Promise<void> {

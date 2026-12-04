@@ -182,12 +182,12 @@ export class SessionTokenRepositoryAdapter implements ISessionTokenRepository {
     async findMany(query: IQuery): Promise<EntityRepositoryFindManyResult<SessionToken>> {
         const qb = this.repository.createQueryBuilder('sessionToken');
 
-        const { pagination } = applyQuery(qb, query);
+        const { pagination, hydrate } = applyQuery(qb, query);
 
         this.joinSessionForGate(qb);
         this.joinClientSummary(qb);
 
-        const { data: entities, total } = await fetchMany(qb, query);
+        const { data: entities, total } = await fetchMany(qb, query, hydrate);
 
         return {
             data: entities,

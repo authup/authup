@@ -63,9 +63,9 @@ export class RealmRepositoryAdapter implements IRealmRepository {
 
         qb.groupBy('realm.id');
 
-        const { pagination } = applyQuery(qb, query);
+        const { pagination, hydrate } = applyQuery(qb, query);
 
-        const { data: entities, total } = await fetchMany(qb, query);
+        const { data: entities, total } = await fetchMany(qb, query, hydrate);
 
         return {
             data: entities,

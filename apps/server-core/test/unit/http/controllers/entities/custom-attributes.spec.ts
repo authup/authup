@@ -1,0 +1,261 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import {
+    afterAll,
+    beforeAll,
+    describe,
+    expect,
+    it,
+} from 'vitest';
+import type { AttributeValue } from '@authup/core-kit';
+import { UserAttributeEntity } from '../../../../../src/adapters/database/domains/index.ts';
+import { createTestApplication } from '../../../../app/index.ts';
+import {
+    createFakeRole,
+    createFakeUser,
+    expectClientError,
+    httpRequest,
+} from '../../../../utils/index.ts';
+
+describe('src/http/controllers (custom attributes)', () => {
+    const suite = createTestApplication();
+
+    beforeAll(async () => {
+        await suite.setup();
+    });
+
+    afterAll(async () => {
+        await suite.teardown();
+    });
+
+    async function get(path: string) : Promise<{ status: number, body: Record<string, any> }> {
+        const response = await httpRequest(suite, 'GET', path, { headers: { authorization: `Basic ${Buffer.from('admin:start123').toBase64()}` } });
+
+        return { status: response.status, body: await response.json() };
+    }
+
+    async function findUserIds(query: string, ids: string[]) : Promise<string[]> {
+        const { status, body } = await get(`/users?${query}&filter[id]=${ids.join(',')}`);
+
+        expect(status).toEqual(200);
+
+        return (body.data as { id: string }[]).map((row) => row.id).sort();
+    }
+
+    it('should write, merge and delete user attributes through the user body', async () => {
+        const { data: created } = await suite.client.user.create({
+            ...createFakeUser(),
+            attributes: {
+                department: 'sales',
+                level: 3,
+                tags: ['a', 'b'],
+            },
+        });
+
+        expect(created.attributes).toEqual({
+            department: 'sales',
+            level: 3,
+            tags: ['a', 'b'],
+        });
+
+        const { data: updated } = await suite.client.user.update(created.id, { attributes: { level: null, region: 'eu' } });
+
+        expect(updated.attributes).toEqual({
+            department: 'sales',
+            tags: ['a', 'b'],
+            region: 'eu',
+        });
+
+        const { body } = await get(`/users/${created.id}?fields=%2Battributes`);
+
+        expect(body.data.attributes).toEqual({
+            department: 'sales',
+            tags: ['a', 'b'],
+            region: 'eu',
+        });
+        expect(body.data.department).toBeUndefined();
+
+        const { body: list } = await get(`/users?filter[id]=${created.id}`);
+
+        expect(list.data[0].attributes).toBeUndefined();
+
+        await suite.client.user.delete(created.id);
+    });
+
+    it('should filter users by attribute, one condition per key', async () => {
+        const sets : Record<string, AttributeValue>[] = [
+            { department: 'sales', location: 'berlin' },
+            { department: 'sales', location: 'paris' },
+            {
+                department: 'it',
+                location: 'berlin',
+                'app.theme': 'dark',
+            },
+            { level: 3 },
+            { level: '3' },
+        ];
+        const users = await Promise.all(sets.map(async (attributes) => (await suite.client.user.create({ ...createFakeUser(), attributes })).data));
+        const ids = users.map((user) => user.id);
+
+        expect(await findUserIds('filter[attributes.department]=sales', ids))
+            .toEqual([users[0].id, users[1].id].sort());
+        expect(await findUserIds('filter[attributes.department]=sales&filter[attributes.location]=berlin', ids))
+            .toEqual([users[0].id]);
+        expect(await findUserIds('filter[attributes.app.theme]=dark', ids))
+            .toEqual([users[2].id]);
+        // a coerced number matches the number and the same text
+        expect(await findUserIds('filter[attributes.level]=3', ids))
+            .toEqual([users[3].id, users[4].id].sort());
+
+        const lower = encodeURIComponent(`>=${new Date(Date.now() - 86_400_000).toISOString()}`);
+        const stats = await get(
+            `/users/@stats?filter[attributes.department]=sales&filter[id]=${ids.join(',')}` +
+            `&filter[createdAt]=${lower}&group=bucket(createdAt,day)&aggregate=count`,
+        );
+
+        expect(stats.status).toEqual(200);
+        expect(stats.body.meta.total).toEqual(2);
+
+        await Promise.all(ids.map((id) => suite.client.user.delete(id)));
+    });
+
+    it('should read legacy rows as before and filter a bare one', async () => {
+        const { data: user } = await suite.client.user.create(createFakeUser());
+        const rows = suite.dataSource.getRepository(UserAttributeEntity);
+
+        // rows from before value types: no type, so the column default `legacy`
+        await rows.insert([
+            {
+                name: 'team',
+                value: 'sales',
+                userId: user.id,
+                realmId: user.realmId,
+            },
+            {
+                name: 'quoted',
+                value: '"x"',
+                userId: user.id,
+                realmId: user.realmId,
+            },
+            {
+                name: 'flag',
+                value: 'true',
+                userId: user.id,
+                realmId: user.realmId,
+            },
+        ]);
+
+        const { body } = await get(`/users/${user.id}?fields=%2Battributes`);
+
+        expect(body.data.attributes).toEqual({
+            team: 'sales',
+            quoted: 'x',
+            flag: true,
+        });
+        expect(await findUserIds('filter[attributes.team]=sales', [user.id])).toEqual([user.id]);
+
+        await suite.client.user.delete(user.id);
+    });
+
+    it('should refuse an invalid attribute key and drop a sort on an attribute', async () => {
+        await expectClientError(
+            () => suite.client.user.create({ ...createFakeUser(), attributes: { 'a b': 1 } }),
+            { status: 400 },
+        );
+
+        // a map has no order: the sort is dropped like any key not allowed
+        const { status } = await get('/users?sort=attributes.department');
+
+        expect(status).toEqual(200);
+    });
+
+    it('should hold an entity to 100 custom attributes', async () => {
+        const full = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, i]));
+        const { data: created } = await suite.client.user.create({ ...createFakeUser(), attributes: full });
+
+        expect(Object.keys(created.attributes ?? {})).toHaveLength(100);
+
+        await expectClientError(
+            () => suite.client.user.update(created.id, { attributes: { extra: 1 } }),
+            { status: 400 },
+        );
+
+        // replacing one key stays within the bound
+        const { data: swapped } = await suite.client.user.update(created.id, { attributes: { k0: null, extra: 1 } });
+
+        expect(swapped.attributes?.extra).toEqual(1);
+
+        await suite.client.user.delete(created.id);
+    });
+
+    it('should write and validate the user preferences as fields', async () => {
+        const { data: created } = await suite.client.user.create({
+            ...createFakeUser(),
+            locale: 'de-DE',
+            colorMode: 'dark',
+        });
+
+        expect(created.locale).toEqual('de-DE');
+        expect(created.colorMode).toEqual('dark');
+
+        const { data: read } = await suite.client.user.getOne(created.id);
+
+        expect(read.locale).toEqual('de-DE');
+
+        await expectClientError(
+            () => suite.client.user.update(created.id, { locale: 'not a tag' }),
+            { status: 400 },
+        );
+
+        const { data: cleared } = await suite.client.user.update(created.id, { locale: null });
+
+        expect(cleared.locale).toBeNull();
+        expect(cleared.colorMode).toEqual('dark');
+
+        await suite.client.user.delete(created.id);
+    });
+
+    it('should filter the preferences and serve them through a relation', async () => {
+        const { data: user } = await suite.client.user.create({
+            ...createFakeUser(),
+            locale: 'fr',
+            attributes: { team: 'ops' },
+        });
+        const { data: other } = await suite.client.user.create(createFakeUser());
+        const { data: role } = await suite.client.role.create(createFakeRole());
+        const { data: userRole } = await suite.client.userRole.create({ userId: user.id, roleId: role.id });
+
+        expect(await findUserIds('filter[locale]=fr', [user.id, other.id])).toEqual([user.id]);
+
+        const { status, body } = await get(`/user-roles?filter[id]=${userRole.id}&include=user`);
+
+        expect(status).toEqual(200);
+        expect(body.data[0].user.locale).toEqual('fr');
+
+        await suite.client.userRole.delete(userRole.id);
+        await suite.client.role.delete(role.id);
+        await suite.client.user.delete(other.id);
+        await suite.client.user.delete(user.id);
+    });
+
+    it('should write and filter role attributes', async () => {
+        const { data: role } = await suite.client.role.create({
+            ...createFakeRole(),
+            attributes: { tier: 'gold' },
+        });
+
+        expect(role.attributes).toEqual({ tier: 'gold' });
+
+        const { body } = await get(`/roles?filter[attributes.tier]=gold&filter[id]=${role.id}&fields=%2Battributes`);
+
+        expect(body.data).toHaveLength(1);
+        expect(body.data[0].attributes).toEqual({ tier: 'gold' });
+
+        await suite.client.role.delete(role.id);
+    });
+});

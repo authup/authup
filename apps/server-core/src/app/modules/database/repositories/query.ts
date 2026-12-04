@@ -8,10 +8,13 @@
 import type { IQuery } from '@rapiq/core';
 import { Query, hasFieldConditions } from '@rapiq/core';
 import { applyFieldConditions } from '@rapiq/adapter-memory';
-import type { TypeormGroupedOutput } from '@rapiq/adapter-typeorm';
+import type { TypeormAdapterOptions, TypeormGroupedOutput } from '@rapiq/adapter-typeorm';
 import { TypeormAdapter } from '@rapiq/adapter-typeorm';
-import type { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import type { EntityTarget, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import type { EntityRepositoryPaginationMeta } from '@authup/server-kit';
+import { schemaRegistry } from '../../../../core/index.ts';
+import { ATTRIBUTE_KEY_RESOLVERS } from './attribute/store.ts';
+import { SCHEMA_ENTITY_TARGETS } from './schema-validation.ts';
 
 /**
  * Apply a decoded rapiq query (IR) to the given TypeORM query builder.
@@ -34,12 +37,50 @@ import type { EntityRepositoryPaginationMeta } from '@authup/server-kit';
  * nor fail open on missing operands); the fetching adapter then reads
  * the rows through `fetchMany`, which is what runs the redaction.
  */
+let schemaNames : Map<EntityTarget<ObjectLiteral>, string> | undefined;
+
+/**
+ * The schema of the builder's root entity, its relations resolved through
+ * the registry: the attribute stores serve their keys on the entities of
+ * their schemas wherever a query reaches them (`include=user`).
+ */
+function buildAdapterOptions(queryBuilder: SelectQueryBuilder<any>) : Pick<TypeormAdapterOptions, 'schema' | 'registry' | 'keyResolvers'> {
+    if (!schemaNames) {
+        schemaNames = new Map(Object.entries(SCHEMA_ENTITY_TARGETS).map(([name, target]) => [target, name]));
+    }
+
+    const { mainAlias } = queryBuilder.expressionMap;
+    const schema = mainAlias && mainAlias.hasMetadata ?
+        schemaNames.get(mainAlias.metadata.target as EntityTarget<ObjectLiteral>) :
+        undefined;
+
+    if (!schema) {
+        return {};
+    }
+
+    return {
+        schema,
+        registry: schemaRegistry,
+        keyResolvers: ATTRIBUTE_KEY_RESOLVERS,
+    };
+}
+
+export type ApplyQueryOutput = {
+    pagination: EntityRepositoryPaginationMeta,
+    /**
+     * Loads the resolver-served keys the query requested onto fetched rows;
+     * `fetchMany` / `fetchOne` call it.
+     */
+    hydrate: (entities: ObjectLiteral[]) => Promise<void>,
+};
+
 export function applyQuery(
     queryBuilder: SelectQueryBuilder<any>,
     query?: IQuery,
-) : { pagination: EntityRepositoryPaginationMeta } {
+) : ApplyQueryOutput {
     const adapter = new TypeormAdapter({
         queryBuilder,
+        ...buildAdapterOptions(queryBuilder),
         relations: {
             onJoin: (_path, alias, qb) => {
                 if (qb.expressionMap.groupBys.length > 0) {
@@ -49,9 +90,9 @@ export function applyQuery(
         },
     });
 
-    const { pagination } = adapter.execute(query ?? new Query({}));
+    const { pagination, hydrate } = adapter.execute(query ?? new Query({}));
 
-    return { pagination };
+    return { pagination, hydrate };
 }
 
 /**
@@ -65,7 +106,7 @@ export function applyGroupedQuery(
     queryBuilder: SelectQueryBuilder<any>,
     query: IQuery,
 ) : TypeormGroupedOutput {
-    const adapter = new TypeormAdapter({ queryBuilder });
+    const adapter = new TypeormAdapter({ queryBuilder, ...buildAdapterOptions(queryBuilder) });
 
     return adapter.executeGrouped(query);
 }
@@ -83,9 +124,12 @@ export function applyGroupedQuery(
  */
 export async function fetchMany<T extends ObjectLiteral>(
     queryBuilder: SelectQueryBuilder<T>,
-    query?: IQuery,
+    query: IQuery | undefined,
+    hydrate: ApplyQueryOutput['hydrate'],
 ) : Promise<{ data: T[], total: number }> {
     const [entities, total] = await queryBuilder.getManyAndCount();
+
+    await hydrate(entities);
 
     return {
         data: redactFieldConditions(query, entities),
@@ -99,13 +143,16 @@ export async function fetchMany<T extends ObjectLiteral>(
  */
 export async function fetchOne<T extends ObjectLiteral>(
     queryBuilder: SelectQueryBuilder<T>,
-    query?: IQuery,
+    query: IQuery | undefined,
+    hydrate: ApplyQueryOutput['hydrate'],
 ) : Promise<T | null> {
     const entity = await queryBuilder.getOne();
 
     if (!entity) {
         return null;
     }
+
+    await hydrate([entity]);
 
     const [redacted] = redactFieldConditions(query, [entity]);
 

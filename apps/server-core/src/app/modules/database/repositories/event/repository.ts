@@ -103,7 +103,7 @@ export class EventRepositoryAdapter implements IEventRepository {
     ): Promise<EntityRepositoryFindManyResult<Event>> {
         const qb = this.repository.createQueryBuilder('event');
 
-        const { pagination } = applyQuery(qb, query);
+        const { pagination, hydrate } = applyQuery(qb, query);
 
         applyRealmScopeSelect(qb, 'event', ['id', 'actorId', 'actorType']);
 
@@ -143,7 +143,7 @@ export class EventRepositoryAdapter implements IEventRepository {
             qb.andWhere(`(${constraints.length > 0 ? constraints.join(' OR ') : '1 = 0'})`, parameters);
         }
 
-        const { data: entities, total } = await fetchMany(qb, query);
+        const { data: entities, total } = await fetchMany(qb, query, hydrate);
 
         return {
             data: entities,

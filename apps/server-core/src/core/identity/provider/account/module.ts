@@ -7,24 +7,32 @@
 
 import { BuiltInPolicyType, PolicyData } from '@authup/access';
 import type {
+    AttributeValue,
     IdentityProvider,
     IdentityProviderAccount,
     IdentityProviderEnrollmentAttributes,
     User,
 } from '@authup/core-kit';
 import {
+    UserAttributeName,
     UserValidator,
     buildUserFakeEmail,
+    createAttributeValueSchema,
+    isAttributeKeyValid,
     isUserFakeEmail,
     joinPath,
 } from '@authup/core-kit';
-import { ValidatorGroup, createNanoID, extendObject } from '@authup/kit';
+import {
+    ValidatorGroup,
+    createNanoID,
+    extendObject,
+    hasOwnProperty,
+} from '@authup/kit';
 import { ValidationError, isEntityConflictError } from '@authup/errors';
 import { isValidupError, stringifyPath } from 'validup';
 import type { Logger } from '@authup/server-kit';
 import { describeError } from '../../../../utils/index.ts';
 import { ensurePath } from '../../../entities/path/helpers.ts';
-import { assertPreferenceValue } from '../../../entities/user-attribute/preferences.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
 import type { IOAuth2AccessPolicyEvaluator } from '../../../oauth2/access-policy/types.ts';
 import type { IUserIdentityRepository } from '../../entities/index.ts';
@@ -51,6 +59,8 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
 
     protected userValidator : UserValidator;
 
+    protected attributeValueValidator : ReturnType<typeof createAttributeValueSchema>;
+
     protected enrollmentPolicyEvaluator?: Pick<IOAuth2AccessPolicyEvaluator, 'evaluateData'>;
 
     protected logger?: Logger;
@@ -66,6 +76,7 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
         this.logger = ctx.logger;
 
         this.userValidator = new UserValidator();
+        this.attributeValueValidator = createAttributeValueSchema();
     }
 
     async save(identity: IdentityProviderIdentity): Promise<IdentityProviderAccount> {
@@ -316,7 +327,19 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
             entity.realmId = identity.provider.realmId;
             entity.active = true;
             entity.nameLocked = true;
-            entity.clientId = identity.clientId || null;
+        }
+
+        // The account preferences ride every signed token of the subject, so
+        // a mapped value they would refuse is dropped rather than failing the
+        // validation below: a cosmetic claim never fails the login.
+        for (const key of Object.values(UserAttributeName)) {
+            if (hasOwnProperty(entity, key)) {
+                try {
+                    await this.userValidator.run({ [key]: entity[key] }, { group: ValidatorGroup.UPDATE });
+                } catch {
+                    delete entity[key];
+                }
+            }
         }
 
         const attributesSelf = await this.validateAttributes(entity, identity, 10);
@@ -366,30 +389,21 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
             await this.assertEnrollment(identity.provider, attributesSelf);
         }
 
-        const attributesSelfKeys = Object.keys(attributesSelf);
+        // Every mapped key the user record does not know is a custom
+        // attribute, merged into the stored ones. A key or value the custom
+        // attribute rules refuse is dropped and logged, never failing the
+        // login.
+        const custom : Record<string, AttributeValue> = {};
 
-        const attributesExtra : Record<string, any> = {};
-
-        const entityKeys = Object.keys(entity);
-
-        for (const entityKey of entityKeys) {
-            const index = attributesSelfKeys.indexOf(entityKey);
-
-            if (index !== -1) {
+        for (const [key, value] of Object.entries(entity)) {
+            if (value === null || typeof value === 'undefined' || hasOwnProperty(attributesSelf, key)) {
                 continue;
             }
 
-            attributesExtra[entityKey] = entity[entityKey];
-        }
-
-        // The reserved preference attributes ride every signed token of the
-        // subject, so a mapped value they would refuse is dropped rather than
-        // stored. A cosmetic claim never fails the login.
-        for (const key of Object.keys(attributesExtra)) {
-            try {
-                assertPreferenceValue(key, attributesExtra[key]);
-            } catch {
-                delete attributesExtra[key];
+            if (isAttributeKeyValid(key) && this.attributeValueValidator.safeParse(value).success) {
+                custom[key] = value as AttributeValue;
+            } else {
+                this.logger?.warn(`The mapped attribute ${JSON.stringify(key)} of identity provider ${identity.provider.name} was dropped.`);
             }
         }
 
@@ -430,8 +444,9 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
 
         while (attempts > 0) {
             try {
-                // todo: we also need to remove existing ones via idp login flow ( but not other attributes!)
-                return await this.userRepository.saveOneWithEA(output, attributesExtra);
+                return await this.userRepository.save(
+                    Object.keys(custom).length > 0 ? { ...output, attributes: { ...output.attributes, ...custom } } : output,
+                );
             } catch (e) {
                 // A linked user keeps its name: only a first login may pick
                 // another candidate, so an update failure fails the login.

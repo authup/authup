@@ -10,6 +10,7 @@ import { assertSchemaMatchesEntity } from '@rapiq/adapter-typeorm';
 import type { DataSource, EntityMetadata, EntityTarget } from 'typeorm';
 import { EntityType } from '@authup/core-kit';
 import { schemaRegistry } from '../../../../core/index.ts';
+import { ATTRIBUTE_KEY_RESOLVERS } from './attribute/store.ts';
 import {
     ClientEntity,
     ClientPermissionEntity,
@@ -144,7 +145,7 @@ export function validateEntitySchemas(dataSource: DataSource) : void {
         const schema = schemaRegistry.getOrFail(name);
         const metadata = dataSource.getMetadata(target);
 
-        assertSchemaMatchesEntity(schema, metadata);
+        assertSchemaMatchesEntity(schema, metadata, { keyResolvers: ATTRIBUTE_KEY_RESOLVERS });
         assertSchemaFieldsCoverEntity(name, schema, metadata);
     }
 }

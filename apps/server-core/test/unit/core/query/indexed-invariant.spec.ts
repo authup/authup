@@ -19,6 +19,11 @@ import { decodeQuery } from '../../../../src/core/query/index.ts';
 // Schemas reached only through a relation of another schema: no sort, no own collection.
 const INCLUDE_ONLY = new Set(['eventReference']);
 
+// Keys an attribute store serves: no column, so no index of the schema can
+// lead them, and a filter on one alone is refused until an indexed key anchors it.
+// Upstream: tada5hi/rapiq#1085 (index policy for keys served by a key resolver)
+const SERVED = new Set(['user.locale', 'user.colorMode', 'user.attributes.*', 'role.attributes.*']);
+
 /**
  * The invariant the index declarations rest on: every allowed filter key
  * and every allowed sort key must LEAD a declared index.
@@ -49,7 +54,7 @@ describe('core/query (indexed invariant)', () => {
                     continue;
                 }
 
-                if (!leading.has(key)) {
+                if (!leading.has(key) && !SERVED.has(`${description.name}.${key}`)) {
                     offenders.push(`${description.name}.${key}`);
                 }
             }
@@ -107,7 +112,7 @@ describe('core/query (indexed invariant)', () => {
             const leading = new Set((description.indexes || []).map((index: string[]) => index[0]));
 
             for (const key of description.sorts?.allowed || []) {
-                if (!leading.has(key)) {
+                if (!leading.has(key) && !SERVED.has(`${description.name}.${key}`)) {
                     offenders.push(`${description.name}.${key}`);
                 }
             }

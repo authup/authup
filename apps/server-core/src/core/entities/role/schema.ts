@@ -13,6 +13,19 @@ import { createTimestampFiltersGate } from '../../query/filters.ts';
 
 const schemaMapping = { realm: EntityType.REALM };
 
+const fields = [
+    'id',
+    'builtIn',
+    'name',
+    'displayName',
+    'target',
+    'description',
+    'clientId',
+    'realmId',
+    'createdAt',
+    'updatedAt',
+] as const;
+
 export const roleSchema = defineSchema<Role>({
     name: EntityType.ROLE,
     indexes: [
@@ -27,26 +40,19 @@ export const roleSchema = defineSchema<Role>({
         ['updatedAt'],
     ],
     fields: {
-        allowed: [
-            'id',
-            'builtIn',
-            'name',
-            'displayName',
-            'target',
-            'description',
-            'clientId',
-            'realmId',
-            'createdAt',
-            'updatedAt',
-        ],
+        default: [...fields],
+        allowed: [...fields, 'attributes.*'],
     },
     filters: {
         arrays: [],
-        allowed: ['id', 'builtIn', 'name', 'displayName', 'target', 'clientId', 'realmId', 'createdAt', 'updatedAt'],
+        allowed: ['id', 'builtIn', 'name', 'displayName', 'target', 'clientId', 'realmId', 'createdAt', 'updatedAt', 'attributes.*'],
         indexed: true,
         validate: createTimestampFiltersGate(),
     },
-    relations: { allowed: ['realm'], validate: createRelationsReadGate(schemaMapping) },
+    relations: {
+        allowed: ['realm'],
+        validate: createRelationsReadGate(schemaMapping),
+    },
     sorts: { allowed: ['id', 'name', 'updatedAt', 'createdAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },

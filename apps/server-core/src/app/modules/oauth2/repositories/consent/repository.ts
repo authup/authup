@@ -40,7 +40,7 @@ export class ConsentRepositoryAdapter implements IConsentRepository {
     ): Promise<EntityRepositoryFindManyResult<Consent>> {
         const qb = this.repository.createQueryBuilder('consent');
 
-        const { pagination } = applyQuery(qb, query);
+        const { pagination, hydrate } = applyQuery(qb, query);
 
         applyRealmScopeSelect(qb, 'consent', ['sub', 'subKind']);
 
@@ -75,7 +75,7 @@ export class ConsentRepositoryAdapter implements IConsentRepository {
             qb.andWhere('consent.realmId = :realmId', { realmId: options.realmId });
         }
 
-        const { data: entities, total } = await fetchMany(qb, query);
+        const { data: entities, total } = await fetchMany(qb, query, hydrate);
 
         return {
             data: entities,
