@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { PaginationState } from '@vuecs/pagination';
 import { VCPagination } from '@vuecs/pagination';
 import type { PropType } from 'vue';
 import { defineComponent, h } from 'vue';
@@ -26,12 +27,17 @@ export const APagination = defineComponent({
         meta: { type: Object as PropType<Record<string, any>> },
         busy: { type: Boolean },
         load: { type: Function as PropType<PaginationLoadFn> },
+        /**
+         * Page state from `usePaginationState`: a page change is written to
+         * it, and the owner loads the page from there.
+         */
+        state: { type: Object as PropType<PaginationState> },
     },
     setup(props) {
         return () => {
             const total = props.meta?.total ?? props.total ?? 0;
-            const limit = props.meta?.pagination?.limit ?? 0;
-            const offset = props.meta?.pagination?.offset ?? 0;
+            const limit = props.state?.limit.value ?? props.meta?.pagination?.limit ?? 0;
+            const offset = props.state?.offset.value ?? props.meta?.pagination?.offset ?? 0;
             const busy = props.meta?.busy ?? props.busy ?? false;
 
             return h('div', { class: 'flex justify-center' }, [
@@ -40,6 +46,7 @@ export const APagination = defineComponent({
                     limit,
                     offset,
                     busy,
+                    state: props.state,
                     // `hideDisabled` unrenders edge controls (First / Prev
                     // on page 1, Next / Last on the last page) instead of
                     // rendering them disabled.

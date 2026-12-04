@@ -5,9 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { eq } from '@rapiq/core';
+import { Filter, eq } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
-import { composeFilters } from '../../src/index.ts';
+import {
+    buildFilterValueCondition,
+    composeFilters,
+} from '../../src/index.ts';
 
 describe('composeFilters', () => {
     it('should send no filter for an empty base and no condition', () => {
@@ -25,5 +28,21 @@ describe('composeFilters', () => {
         const base = { realmId: 'r1' };
 
         expect(composeFilters(base, [undefined])).toBe(base);
+    });
+});
+
+describe('buildFilterValueCondition', () => {
+    it.each([
+        ['identity', 'eq', 'identity'],
+        ['identity,entity', 'in', ['identity', 'entity']],
+        ['!entity', 'ne', 'entity'],
+        ['!identity,entity', 'nin', ['identity', 'entity']],
+    ])('should read %j as %s', (value, operator, expected) => {
+        expect(buildFilterValueCondition('scope', value)).toEqual(new Filter(operator, 'scope', expected));
+    });
+
+    it('should read no value and a value that decodes to nothing as no condition', () => {
+        expect(buildFilterValueCondition('scope', '')).toBeUndefined();
+        expect(buildFilterValueCondition('scope', '!')).toBeUndefined();
     });
 });

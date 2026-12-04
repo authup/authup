@@ -7,8 +7,9 @@
 
 import type { FilterStore } from '@vuecs/filters';
 import { createMemoryFilterStore, useFilterState } from '@vuecs/filters';
+import { usePaginationState } from '@vuecs/pagination';
 import type { TableSortState } from '@vuecs/table';
-import { useTableSort } from '@vuecs/table';
+import { useTableSortState } from '@vuecs/table';
 import type { App, InjectionKey } from 'vue';
 import {
     computed,
@@ -20,6 +21,9 @@ import { PATH_SCOPE_QUERY_KEY, usePathScope } from '../path-scope/index.ts';
 import type { EntityDataView, EntityDataViewOptions } from './types.ts';
 
 const DATA_VIEW_STORE_KEY : InjectionKey<FilterStore> = Symbol.for('AuthupDataViewStore');
+
+/** The rows of one page, the collection manager's own default. */
+export const DATA_VIEW_PAGE_LIMIT = 10;
 
 /**
  * Where the data views below (or of the whole app) keep their filters, sort
@@ -62,8 +66,13 @@ export function toQuerySorts(state: TableSortState) : Record<string, 'ASC' | 'DE
  */
 export function useEntityDataView<K extends string>(
     options: EntityDataViewOptions<K>,
-    store: FilterStore = injectDataViewStore(),
+    source: FilterStore = injectDataViewStore(),
 ) : EntityDataView<K> {
+    // Every write below goes through the pagination's store, so a changed
+    // filter, sort or folder returns to page 1 in the same write.
+    const pagination = usePaginationState(source, { limit: DATA_VIEW_PAGE_LIMIT });
+    const { store } = pagination;
+
     const pathScope = options.pathScope ?
         usePathScope({ ...options.pathScope, store }) :
         undefined;
@@ -72,7 +81,7 @@ export function useEntityDataView<K extends string>(
     // too and count it as an active filter.
     const filter = useFilterState(store, options.filters, { extra: pathScope ? [PATH_SCOPE_QUERY_KEY] : [] });
 
-    const { state } = useTableSort(store, {
+    const { state } = useTableSortState(store, {
         allowed: options.sort.allowed,
         fallback: options.sort.fallback ?? [],
         multiple: options.sort.multiple,
@@ -80,6 +89,7 @@ export function useEntityDataView<K extends string>(
 
     return {
         store,
+        pagination,
         filter,
         sort: state,
         sorts: computed(() => toQuerySorts(state.value)),

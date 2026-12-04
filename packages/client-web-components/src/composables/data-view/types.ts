@@ -6,6 +6,7 @@
  */
 
 import type { FilterState, FilterStore } from '@vuecs/filters';
+import type { PaginationState } from '@vuecs/pagination';
 import type { TableSortState } from '@vuecs/table';
 import type { ComputedRef, WritableComputedRef } from 'vue';
 import type { PathScope, PathScopeContext } from '../path-scope/index.ts';
@@ -35,7 +36,10 @@ export type EntityDataViewOptions<K extends string> = {
 };
 
 export type EntityDataView<K extends string> = {
+    /** The view's store; a write of any key but the page returns to page 1. */
     store: FilterStore,
+    /** The page (`?page=`) over the same store. */
+    pagination: PaginationState,
     filter: FilterState<K>,
     /** The table's `v-model:sort`. */
     sort: WritableComputedRef<TableSortState>,

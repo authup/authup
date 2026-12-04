@@ -11,13 +11,16 @@ import vuecs from '@vuecs/core';
 import installOverlays from '@vuecs/overlays';
 import installTable from '@vuecs/table';
 import { flushPromises, mount } from '@vue/test-utils';
+import type { FilterStore } from '@vuecs/filters';
+import { createMemoryFilterStore } from '@vuecs/filters';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
-import { AUsersView } from '../../src/index.ts';
+import type { App } from 'vue';
+import { AUsersView, provideDataViewStore } from '../../src/index.ts';
 
 const noop = () => undefined;
 
-function mountView() {
+function mountView(store?: FilterStore) {
     const urls : string[] = [];
     const pinia = createPinia();
     const httpClient = createFakeClient({
@@ -33,7 +36,7 @@ function mountView() {
                         updatedAt: '2026-01-01T00:00:00.000Z',
                     }],
                     meta: {
-                        total: 1,
+                        total: 35,
                         limit: 10,
                         offset: 0,
                     },
@@ -62,6 +65,9 @@ function mountView() {
                     cookieSet: noop,
                     cookieUnset: noop,
                 }],
+                ...(store ?
+                    [{ install: (app: App) => provideDataViewStore(store, app) }] :
+                    []),
             ],
         },
     });
@@ -83,5 +89,60 @@ describe('AUsersView', () => {
 
         expect(urls).toHaveLength(2);
         expect(urls[1]).toContain('active');
+    });
+});
+
+describe('data view page', () => {
+    it('should load the page the store names first, and only it', async () => {
+        const { urls } = mountView(createMemoryFilterStore({ page: '3' }));
+
+        await flushPromises();
+
+        expect(urls).toHaveLength(1);
+        expect(urls[0]).toContain('page[offset]=20');
+    });
+
+    it('should write a footer page change to the store and load it', async () => {
+        const store = createMemoryFilterStore();
+        const { wrapper, urls } = mountView(store);
+
+        await flushPromises();
+
+        const two = wrapper.findAll('nav button').find((button) => button.text() === '2');
+
+        await two!.trigger('click');
+        await flushPromises();
+
+        expect(store.values.value.page).toEqual('2');
+        expect(urls).toHaveLength(2);
+        expect(urls[1]).toContain('page[offset]=10');
+    });
+
+    it('should load a page written from outside, e.g. back navigation', async () => {
+        const store = createMemoryFilterStore({ page: '2' });
+        const { urls } = mountView(store);
+
+        await flushPromises();
+
+        store.set({ page: '' });
+        await flushPromises();
+
+        expect(urls).toHaveLength(2);
+        expect(urls[1]).not.toContain('page[offset]=10');
+    });
+
+    it('should drop the page when a filter changes', async () => {
+        const store = createMemoryFilterStore({ page: '2' });
+        const { wrapper, urls } = mountView(store);
+
+        await flushPromises();
+
+        await wrapper.get('[role="radio"][value="false"]').trigger('click');
+        await flushPromises();
+
+        expect(store.values.value.page).toBeUndefined();
+        expect(urls).toHaveLength(2);
+        expect(urls[1]).toContain('active');
+        expect(urls[1]).not.toContain('page[offset]=10');
     });
 });

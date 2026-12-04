@@ -515,6 +515,7 @@ export default defineComponent({
                 :label="translations.scope"
             >
                 <VCFilterChoice
+                    multiple
                     :model-value="values.scope"
                     :options="scopeOptions"
                     :label="translations.scope"
@@ -569,6 +570,7 @@ export default defineComponent({
                 :label="translations.ref"
             >
                 <VCFilterSelect
+                    multiple
                     :model-value="values.ref"
                     :options="refOptions"
                     :label="translations.ref"

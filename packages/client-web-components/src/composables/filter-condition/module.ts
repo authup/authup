@@ -9,6 +9,7 @@ import { buildEntitySearchCondition } from '../../components/utility/entity/coll
 import type { ObjectLiteral } from '@authup/kit';
 import type { FiltersBuildInput, ICondition } from '@rapiq/core';
 import {
+    Filter,
     and,
     contains,
     defineFilters,
@@ -16,6 +17,7 @@ import {
     gte,
     lte,
 } from '@rapiq/core';
+import { decodeFilterWireValue } from '@rapiq/parser-simple';
 import { fromDateInput } from '@vuecs/forms';
 
 /** The "Search in" fields of every entity whose default search covers both. */
@@ -83,9 +85,24 @@ export function buildFilterBooleanCondition(field: string, value: string) : ICon
     return undefined;
 }
 
-/** A plain value from the route as an equality, `''` as none. */
+/**
+ * A value from the route in rapiq's simple filter syntax, the one
+ * `filter[<field>]=` takes on the API: `a` is an equality, `a,b` any of
+ * them, `!a` / `!a,b` their negation. `''` and a value that decodes to
+ * nothing are no condition.
+ */
 export function buildFilterValueCondition(field: string, value: string) : ICondition | undefined {
-    return value ? eq(field, value) : undefined;
+    if (!value) {
+        return undefined;
+    }
+
+    const result = decodeFilterWireValue(value);
+
+    if (!result.success) {
+        return undefined;
+    }
+
+    return new Filter(result.condition.operator, field, result.condition.value);
 }
 
 /** The owner filter's value for a definition no client owns. */

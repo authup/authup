@@ -11,6 +11,8 @@ import type { TableColumn } from '@vuecs/table';
 import type { Component, PropType } from 'vue';
 import {
     defineComponent,
+    nextTick,
+    onMounted,
     ref,
     watch,
 } from 'vue';
@@ -68,23 +70,81 @@ export default defineComponent({
     emits: ['deleted', 'failed'],
     setup(props, { emit, slots }) {
         const collection = ref<ReloadableCollection | null>(null);
+        const { pagination } = props.view;
+
         const reload = createCollectionReloader(
             () => collection.value,
             () => props.view.pending.value,
+            () => ({ limit: pagination.limit.value, offset: pagination.offset.value }),
         );
 
+        // The first load is owed while a folder resolves or a page named in
+        // the URL waits for it: the collection does not load on setup then,
+        // so the list does not load page 1 and jump.
+        let owed = props.view.pending.value || pagination.page.value > 1;
+
+        const settle = () => {
+            if (!owed || props.view.pending.value) {
+                return;
+            }
+
+            owed = false;
+            void reload();
+        };
+
+        onMounted(settle);
+
+        // A folder that settles without changing the query (read denied, a
+        // truncated tree) still owes the list its first load. After the
+        // tick, so the watch below goes first when the query moved.
+        watch(() => props.view.pending.value, () => {
+            void nextTick(settle);
+        });
+
+        // Store writes, counted: a query that changes with none narrows from
+        // outside the store (the realm switcher, a reactive base filter).
+        let storeChanges = 0;
+        let storeChangesSeen = 0;
+
+        watch(props.view.store.values, () => {
+            storeChanges += 1;
+        }, { deep: true, flush: 'sync' });
+
         // The collection reads its `query` prop on every load but does not
-        // watch it, so a changed filter, sort or folder asks for the reload.
-        // POST flush: the prop is updated only once this component
-        // re-rendered, and a pre-flush reload would send the previous query.
-        // A folder still resolving holds the reload, so the list is not
-        // emptied and refilled on every selection.
-        watch(() => props.query, () => {
+        // watch it, so a changed filter, sort, folder or page asks for the
+        // load. A filter, sort or folder write clears the page in the same
+        // write (`usePaginationState`), so both arrive in one flush. POST
+        // flush: the prop is updated only once this component re-rendered,
+        // and a pre-flush load would send the previous query. A folder still
+        // resolving holds the load, so the list is not emptied and refilled
+        // on every selection.
+        watch([() => props.query, pagination.page], () => {
+            // A folder still resolving holds the store's writes unseen: the
+            // query its lookup settles into belongs to the write that started
+            // it (back / forward to another folder and its page).
             if (props.view.pending.value) {
                 return;
             }
 
-            reload();
+            const outside = storeChanges === storeChangesSeen;
+
+            storeChangesSeen = storeChanges;
+
+            if (owed) {
+                settle();
+
+                return;
+            }
+
+            // A narrowing from outside lists from page 1 too; the page
+            // write runs this watch again, which loads.
+            if (outside && pagination.page.value > 1) {
+                void pagination.set(1);
+
+                return;
+            }
+
+            void reload();
         }, { flush: 'post' });
 
         // A function, not a computed: `slots` is not reactive, so a computed
@@ -108,6 +168,8 @@ export default defineComponent({
             filterReset: props.view.filter.reset,
             pending: props.view.pending,
             sort: props.view.sort,
+            loadOnSetup: () => !owed,
+            pagination,
             translations,
         };
     },
@@ -121,7 +183,7 @@ export default defineComponent({
             :query="query"
             :body="{tag: 'div'}"
             :footer="true"
-            :load-on-setup="!pending"
+            :load-on-setup="loadOnSetup()"
             :realtime="realtime"
             @deleted="handleDeleted"
             @failed="handleFailed"
@@ -175,7 +237,7 @@ export default defineComponent({
                 <APagination
                     :busy="props.busy"
                     :meta="props.meta"
-                    :load="props.load"
+                    :state="pagination"
                 />
             </template>
             <template #body="props">

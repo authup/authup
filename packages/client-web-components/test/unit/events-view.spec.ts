@@ -12,7 +12,7 @@ import vuecs from '@vuecs/core';
 import installOverlays from '@vuecs/overlays';
 import installTable from '@vuecs/table';
 import { flushPromises, mount } from '@vue/test-utils';
-import { createMemoryFilterStore } from '@vuecs/filters';
+import { VCFilterChoice, createMemoryFilterStore } from '@vuecs/filters';
 import { VCFormSelectSearch } from '@vuecs/forms';
 import { createPinia } from 'pinia';
 import {
@@ -347,5 +347,44 @@ describe('AEventsView', () => {
         await flushPromises();
 
         expect(store.values.value.performer).toBeUndefined();
+    });
+
+    it('should filter by every scope a comma list names', async () => {
+        const { store, eventURLs } = mountView();
+
+        store.set({ scope: 'identity,entity' });
+        await flushPromises();
+
+        await vi.waitFor(() => expect(eventURLs().at(-1)!).toMatch(/in\(scope,.*identity.*entity/));
+    });
+
+    it('should read a negated scope as an exclusion', async () => {
+        const { store, eventURLs } = mountView();
+
+        store.set({ scope: '!entity' });
+        await flushPromises();
+
+        await vi.waitFor(() => expect(eventURLs().at(-1)!).toContain("not(eq(scope,'entity'))"));
+    });
+
+    it('should write the checked scopes as a comma list in option order', async () => {
+        const { wrapper, store } = mountView();
+
+        await flushPromises();
+
+        const check = async (label: string) => {
+            const option = wrapper
+                .findComponent(VCFilterChoice)
+                .findAll('[role="checkbox"]')
+                .find((item) => item.text() === label);
+
+            await option!.trigger('click');
+            await flushPromises();
+        };
+
+        await check('entity');
+        await check('identity');
+
+        expect(store.values.value.scope).toEqual('identity,entity');
     });
 });
