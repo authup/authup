@@ -23,24 +23,24 @@
 
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-const TABLES = [
-    'auth_identity_provider_attributes',
-    'auth_policy_attributes',
-    'auth_role_attributes',
-    'auth_user_attributes',
+const TABLES : [table: string, parent: string][] = [
+    ['auth_identity_provider_attributes', 'provider_id'],
+    ['auth_policy_attributes', 'policy_id'],
+    ['auth_role_attributes', 'role_id'],
+    ['auth_user_attributes', 'user_id'],
 ];
 
 async function backfill(queryRunner: QueryRunner, table: string): Promise<void> {
     const target = `\`${table}\``;
     const pending = '`value_type` = \'string\'';
 
-    await queryRunner.query(`DELETE FROM ${target} WHERE LOWER(TRIM(\`value\`)) = 'undefined'`);
+    await queryRunner.query(`DELETE FROM ${target} WHERE CAST(LOWER(TRIM(\`value\`)) AS BINARY) = 'undefined'`);
     await queryRunner.query(
-        `UPDATE ${target} SET \`value_type\` = 'json', \`value\` = 'null' WHERE \`value\` IS NULL OR LOWER(TRIM(\`value\`)) = 'null'`,
+        `UPDATE ${target} SET \`value_type\` = 'json', \`value\` = 'null' WHERE \`value\` IS NULL OR CAST(LOWER(TRIM(\`value\`)) AS BINARY) = 'null'`,
     );
     await queryRunner.query(
         `UPDATE ${target} SET \`value_type\` = 'boolean', \`value\` = LOWER(TRIM(\`value\`)) ` +
-        `WHERE ${pending} AND LOWER(TRIM(\`value\`)) IN ('true', 'false')`,
+        `WHERE ${pending} AND CAST(LOWER(TRIM(\`value\`)) AS BINARY) IN ('true', 'false')`,
     );
     await queryRunner.query(
         `UPDATE ${target} SET \`value_type\` = 'number', \`value\` = TRIM(\`value\`) ` +
@@ -86,6 +86,40 @@ async function requote(queryRunner: QueryRunner, table: string): Promise<void> {
         `UPDATE \`${table}\` SET \`value\` = CONCAT(CHAR(34), ${buildEscapedValue()}, CHAR(34)) ` +
         'WHERE `value_type` = \'string\' AND LOCATE(CHAR(92), `value`) > 0',
     );
+}
+
+/**
+ * A downgrade restores the unique key without the kind and quotes the
+ * strings again. Both can fail half way, and mysql commits its DDL as it
+ * goes, so every conflict is reported before anything changes.
+ */
+async function assertDowngradable(queryRunner: QueryRunner): Promise<void> {
+    const issues : string[] = [];
+
+    for (const [table, parent] of TABLES) {
+        const rows: { name: string, parent: string }[] = await queryRunner.query(
+            `SELECT \`name\`, \`${parent}\` AS \`parent\` FROM \`${table}\` ` +
+            `GROUP BY \`name\`, \`${parent}\` HAVING COUNT(*) > 1 LIMIT 10`,
+        );
+
+        issues.push(...rows.map((row) => `${table}: ${row.parent} ${row.name} (an internal and a custom row)`));
+    }
+
+    // \`value\` is a TEXT column: a string the requote would grow past it
+    // would fail (strict mode) or be cut (otherwise) after earlier tables
+    // were already rewritten
+    for (const [table, parent] of TABLES) {
+        const rows: { name: string, parent: string }[] = await queryRunner.query(
+            `SELECT \`name\`, \`${parent}\` AS \`parent\` FROM \`${table}\` WHERE \`value_type\` = 'string' AND ` +
+            `LENGTH(IF(LOCATE(CHAR(92), \`value\`) > 0, ${buildEscapedValue()}, \`value\`)) + 2 > 65535 LIMIT 10`,
+        );
+
+        issues.push(...rows.map((row) => `${table}: ${row.parent} ${row.name} (too long to quote)`));
+    }
+
+    if (issues.length > 0) {
+        throw new Error(`The attribute value types cannot be reverted; resolve these rows first: ${issues.join(', ')}.`);
+    }
 }
 
 export class AttributeValueTypes1796387490328 implements MigrationInterface {
@@ -150,16 +184,18 @@ export class AttributeValueTypes1796387490328 implements MigrationInterface {
         `);
 
         await queryRunner.query(
-            'UPDATE `auth_user_attributes` SET `kind` = \'internal\' WHERE `name` IN (\'locale\', \'colorMode\')',
+            'UPDATE `auth_user_attributes` SET `kind` = \'internal\' WHERE CAST(`name` AS BINARY) IN (\'locale\', \'colorMode\')',
         );
 
-        for (const table of TABLES) {
+        for (const [table] of TABLES) {
             await backfill(queryRunner, table);
         }
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        for (const table of TABLES) {
+        await assertDowngradable(queryRunner);
+
+        for (const [table] of TABLES) {
             await requote(queryRunner, table);
         }
 

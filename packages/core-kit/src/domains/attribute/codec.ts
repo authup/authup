@@ -20,10 +20,16 @@ function replace(_key: string, value: unknown) : unknown {
  * Encode a value into its stored form. A string is stored as is, a finite
  * number and a boolean as their literal, everything else (null, an array,
  * an object) as JSON. `undefined` is stored as null; a bigint, a RegExp and
- * a number JSON cannot represent (NaN, Infinity) as their string form.
+ * a number JSON cannot represent (NaN, Infinity) as their string form; a
+ * string holding U+0000 as JSON.
  */
 export function encodeAttributeValue(input: unknown): AttributeStoredValue {
     if (typeof input === 'string') {
+        // postgres text holds no U+0000: such a string is stored escaped
+        if (input.includes('\0')) {
+            return { valueType: AttributeValueType.JSON, value: JSON.stringify(input) };
+        }
+
         return { valueType: AttributeValueType.STRING, value: input };
     }
 
@@ -50,6 +56,21 @@ export function encodeAttributeValue(input: unknown): AttributeStoredValue {
 }
 
 /**
+ * Drop the keys a later merge could turn into prototype pollution, as the
+ * legacy reading (destr) did.
+ */
+function revive(key: string, value: unknown) : unknown {
+    if (
+        key === '__proto__' ||
+        (key === 'constructor' && !!value && typeof value === 'object' && 'prototype' in value)
+    ) {
+        return undefined;
+    }
+
+    return value;
+}
+
+/**
  * Decode a stored value by its type. An unknown type or unreadable JSON
  * reads as the stored text, and a value that is no text (already decoded)
  * is returned as it is.
@@ -73,7 +94,7 @@ export function decodeAttributeValue(
             return value === 'true';
         case AttributeValueType.JSON:
             try {
-                return JSON.parse(value) as AttributeValue;
+                return JSON.parse(value, revive) as AttributeValue;
             } catch {
                 return value;
             }

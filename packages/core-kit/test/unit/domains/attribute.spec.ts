@@ -60,6 +60,24 @@ describe('src/domains/attribute', () => {
         expect(decodeAttributeValue(AttributeValueType.JSON, ['a'])).toEqual(['a']);
     });
 
+    it('should store a string holding U+0000 as JSON', () => {
+        const stored = encodeAttributeValue('a\0b');
+
+        expect(stored).toEqual({ valueType: AttributeValueType.JSON, value: '"a\\u0000b"' });
+        expect(stored.value.includes('\0')).toBe(false);
+        expect(decodeAttributeValue(stored.valueType, stored.value)).toEqual('a\0b');
+    });
+
+    it('should drop prototype keys from JSON', () => {
+        const value = decodeAttributeValue(
+            AttributeValueType.JSON,
+            '{"__proto__":{"polluted":true},"constructor":{"prototype":{}},"kept":1}',
+        ) as Record<string, unknown>;
+
+        expect(Object.keys(value)).toEqual(['kept']);
+        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    });
+
     it('should read a missing value as null', () => {
         expect(decodeAttributeValue(AttributeValueType.STRING, null)).toBeNull();
     });
