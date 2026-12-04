@@ -281,6 +281,7 @@ export class OAuth2RefreshTokenGrant extends OAuth2BaseGrant<string | OAuth2Toke
             name: EventName.REFRESH_REPLAY_DETECTED,
             refType: EventRefType.SESSION,
             refId: sessionId,
+            references: [],
             sessionId,
             data: { jti },
         });

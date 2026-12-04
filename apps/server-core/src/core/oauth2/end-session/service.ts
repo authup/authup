@@ -7,7 +7,12 @@
 
 import { isSimpleURLMatch, isUUID } from '@authup/kit';
 import type { Client, IdentityType } from '@authup/core-kit';
-import { EventName, EventRefType, EventScope } from '@authup/core-kit';
+import {
+    EntityType,
+    EventName,
+    EventRefType,
+    EventScope,
+} from '@authup/core-kit';
 import type { OAuth2TokenPayload } from '@authup/specs';
 import { OAuth2TokenKind } from '@authup/specs';
 import type { IEventService, IRealmRepository } from '../../entities/index.ts';
@@ -183,6 +188,7 @@ export class OAuth2EndSessionService implements IOAuth2EndSessionService {
             name: EventName.LOGOUT,
             refType: EventRefType.SESSION,
             refId: sessionId,
+            references: [{ refType: EntityType.CLIENT, refId: session.clientId }],
             sessionId,
             actorType: session.subKind as `${IdentityType}`,
             actorId: session.sub,

@@ -819,6 +819,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             name: EventName.CLIENT_SECRET_ROTATED,
             refType: EntityType.CLIENT,
             refId: entity.id,
+            references: [],
             realmId: entity.realmId ?? null,
             actorType: actor.identity?.type ?? null,
             actorId: actor.identity?.data.id ?? null,

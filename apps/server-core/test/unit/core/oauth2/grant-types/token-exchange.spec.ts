@@ -13,6 +13,7 @@ import type {
 } from '@authup/core-kit';
 import {
     ClientTokenExchangeRealmScope,
+    EntityType,
     EventName,
     EventRefType,
     EventScope,
@@ -227,6 +228,7 @@ describe('OAuth2TokenExchangeGrant', () => {
                 name: EventName.TOKEN_EXCHANGED,
                 refType: EventRefType.CLIENT,
                 refId: client.id,
+                references: [{ refType: EntityType.USER, refId: subjectId }],
                 clientId: client.id,
                 actorType: IdentityType.CLIENT,
                 actorId: client.id,
