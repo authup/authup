@@ -60,9 +60,31 @@ async function backfill(queryRunner: QueryRunner, table: string): Promise<void> 
     );
 }
 
+/**
+ * The legacy reading (destr) slices a quoted value without a backslash
+ * verbatim, so such a string is only wrapped. One with a backslash goes
+ * through JSON.parse and is escaped in full: the backslash and the quote,
+ * then every control character as `\u00XX`. `CHAR()` spells every special
+ * character, since a mysql literal reads `\` as an escape.
+ */
+function buildEscapedValue() : string {
+    let expression = 'REPLACE(REPLACE(`value`, CHAR(92), CONCAT(CHAR(92), CHAR(92))), CHAR(34), CONCAT(CHAR(92), CHAR(34)))';
+
+    for (let code = 0; code < 32; code++) {
+        expression = `REPLACE(${expression}, CHAR(${code}), CONCAT(CHAR(92), 'u00${code.toString(16).padStart(2, '0')}'))`;
+    }
+
+    return expression;
+}
+
 async function requote(queryRunner: QueryRunner, table: string): Promise<void> {
     await queryRunner.query(
-        `UPDATE \`${table}\` SET \`value\` = CONCAT(CHAR(34), REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(\`value\`, CHAR(92), CONCAT(CHAR(92), CHAR(92))), CHAR(34), CONCAT(CHAR(92), CHAR(34))), CHAR(10), CONCAT(CHAR(92), 'n')), CHAR(13), CONCAT(CHAR(92), 'r')), CHAR(9), CONCAT(CHAR(92), 't')), CHAR(34)) WHERE \`value_type\` = 'string'`,
+        `UPDATE \`${table}\` SET \`value\` = CONCAT(CHAR(34), \`value\`, CHAR(34)) ` +
+        'WHERE `value_type` = \'string\' AND LOCATE(CHAR(92), `value`) = 0',
+    );
+    await queryRunner.query(
+        `UPDATE \`${table}\` SET \`value\` = CONCAT(CHAR(34), ${buildEscapedValue()}, CHAR(34)) ` +
+        'WHERE `value_type` = \'string\' AND LOCATE(CHAR(92), `value`) > 0',
     );
 }
 

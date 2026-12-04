@@ -60,9 +60,30 @@ async function backfill(queryRunner: QueryRunner, table: string): Promise<void> 
     );
 }
 
+/**
+ * The legacy reading (destr) slices a quoted value without a backslash
+ * verbatim, so such a string is only wrapped. One with a backslash goes
+ * through JSON.parse and is escaped in full: the backslash and the quote,
+ * then every control character as `\u00XX` (text holds no U+0000).
+ */
+function buildEscapedValue() : string {
+    let expression = 'REPLACE(REPLACE("value", chr(92), chr(92) || chr(92)), chr(34), chr(92) || chr(34))';
+
+    for (let code = 1; code < 32; code++) {
+        expression = `REPLACE(${expression}, chr(${code}), '\\u00${code.toString(16).padStart(2, '0')}')`;
+    }
+
+    return expression;
+}
+
 async function requote(queryRunner: QueryRunner, table: string): Promise<void> {
     await queryRunner.query(
-        `UPDATE "${table}" SET "value" = chr(34) || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE("value", chr(92), chr(92) || chr(92)), chr(34), chr(92) || chr(34)), chr(10), chr(92) || 'n'), chr(13), chr(92) || 'r'), chr(9), chr(92) || 't') || chr(34) WHERE "value_type" = 'string'`,
+        `UPDATE "${table}" SET "value" = chr(34) || "value" || chr(34) ` +
+        'WHERE "value_type" = \'string\' AND POSITION(chr(92) IN "value") = 0',
+    );
+    await queryRunner.query(
+        `UPDATE "${table}" SET "value" = chr(34) || ${buildEscapedValue()} || chr(34) ` +
+        'WHERE "value_type" = \'string\' AND POSITION(chr(92) IN "value") > 0',
     );
 }
 
