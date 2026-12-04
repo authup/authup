@@ -43,6 +43,7 @@ import { FakePathRepository } from '../path/fake-repository.ts';
 import { FakeClientRepository } from './fake-repository.ts';
 import { FakeClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/fake-repository.ts';
 import { FakeEventService } from '../../helpers/fake-event-service.ts';
+import { FakeSessionManager } from '../../helpers/fake-session-manager.ts';
 import { createFakeRealmCipher } from '../../helpers/realm-cipher.ts';
 import { isRealmCipherBlob } from '../../../../../src/core/key/index.ts';
 import { createFakeClient, createFakePath } from '../../../../utils/domains/index.ts';
@@ -1606,6 +1607,25 @@ describe('core/entities/client/service', () => {
             const result = await service.delete(entity.id, createAllowAllActor());
 
             expect(result.id).toBe(entity.id);
+        });
+
+        it('should revoke every session of the client before removing it', async () => {
+            const sessionManager = new FakeSessionManager();
+            const entity = repository.seed(createFakeClient());
+            const session = await sessionManager.create({ sub: entity.id, subKind: 'client' });
+
+            service = new ClientService({
+                tokenExchangeCapabilityRepository: capabilityRepository,
+                repository,
+                realmRepository,
+                cipher,
+                sessionManager,
+            });
+
+            await service.delete(entity.id, createAllowAllActor());
+
+            expect(sessionManager.revokeByOwnerCalls).toEqual([{ sub: entity.id, subKind: 'client' }]);
+            expect(await sessionManager.findOneById(session.id)).toBeNull();
         });
 
         it('should throw NotFoundError when entity does not exist', async () => {

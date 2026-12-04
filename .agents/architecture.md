@@ -345,7 +345,7 @@ controller factories. Un-threaded `UserValidator` sites (IdP account
 provisioning, file provisioning, the kit's client-side form) keep the
 default 10. No composition rules: length only (NIST 800-63B).
 
-**A new password or a deactivation ends the subject's sessions.**
+**A new password, a deactivation or a delete ends the subject's sessions.**
 `PasswordRecoveryService.resetPassword` revokes every session of the user after
 the save, and `UserService.save` does the same on an update carrying
 `password`, keeping only the session the user changed its own password with
@@ -364,8 +364,8 @@ is inactive or its session is gone. The revocation above goes through
 `ISessionManager.revokeByOwner` (batched and failure-isolated, see
 *Back-channel logout*), so the refresh tokens
 (cascade) and the back-channel logout follow, and it runs after the write,
-never inside the #3526 transaction. The session manager is an optional ctx
-member, so the fake-backed specs construct the services without one. A
+never inside the #3526 transaction; a delete revokes BEFORE the removal,
+whose cascade would skip both. The session manager is an optional ctx member. A
 resource server verifying tokens locally against the JWKS still accepts an
 issued access token until its `exp`.
 

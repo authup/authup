@@ -603,6 +603,10 @@ export class UserService extends AbstractEntityService implements IUserService {
 
         const { id: entityId } = entity;
 
+        // before the row goes: the cascade would drop the sessions without
+        // the back-channel logout and the cache drop a revoke performs
+        await this.sessionManager?.revokeByOwner({ sub: entityId, subKind: 'user' });
+
         await this.repository.remove(entity);
         entity.id = entityId;
 
