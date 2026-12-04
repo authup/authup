@@ -124,10 +124,10 @@ export class EntitySubscriber<T extends ObjectLiteral> implements EntitySubscrib
             return;
         }
 
-        data = this.withoutHiddenColumns(data);
+        data = this.toPayload(data);
 
         if (dataPrevious) {
-            dataPrevious = this.withoutHiddenColumns(dataPrevious);
+            dataPrevious = this.toPayload(dataPrevious);
         }
 
         await this.publisher.safePublish({
@@ -140,6 +140,12 @@ export class EntitySubscriber<T extends ObjectLiteral> implements EntitySubscrib
             ...(dataPrevious ? { dataPrevious } : {}),
             transaction,
         });
+    }
+
+    protected toPayload(data: T) : T {
+        const output = this.withoutHiddenColumns(data);
+
+        return this.ctx.present ? this.ctx.present({ ...output }) : output;
     }
 
     protected withoutHiddenColumns(data: T) : T {

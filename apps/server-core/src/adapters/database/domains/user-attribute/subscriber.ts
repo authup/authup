@@ -6,7 +6,7 @@
  */
 
 import type { UserAttribute } from '@authup/core-kit';
-import { EntityType } from '@authup/core-kit';
+import { EntityType, decodeAttributeRow } from '@authup/core-kit';
 import { EventSubscriber } from 'typeorm';
 import { EntitySubscriber, buildEntityDestinations } from '../../subscriber/index.ts';
 import { UserAttributeEntity } from './entity.ts';
@@ -18,6 +18,7 @@ export class UserAttributeSubscriber extends EntitySubscriber<UserAttribute> {
             type: EntityType.USER_ATTRIBUTE,
             target: UserAttributeEntity,
             destinations: buildEntityDestinations(EntityType.USER_ATTRIBUTE, (data) => [data.realmId]),
+            present: decodeAttributeRow,
         });
     }
 }
