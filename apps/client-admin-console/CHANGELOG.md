@@ -1,5 +1,56 @@
 # Change Log
 
+## [1.0.0-beta.77](https://github.com/authup/authup/compare/v1.0.0-beta.77...v1.0.0-beta.77) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **client-web-kit:** the function returned by useTranslator() behaves like @ilingo/vue's useTranslate(). It honors ctx.locale instead of always forcing the active locale; a missing key resolves to `<namespace>.<key>` instead of `ctx.key`; an empty-string translation also resolves to `<namespace>.<key>` instead of being kept as ''. useTranslator() also accepts an optional `app` argument.
+* **client-web-components:** AJunctionAssignDialog is no longer exported; the assign dialog of AJunctionAssignments comes from @vuecs/assignments, which is a new peer dependency together with @vuecs/table-card. A host translates its labels by spreading buildAssignmentDefaults() into the defaults of app.use(vuecs, ...).
+* **client-web-components:** the per-junction assignment components are gone from @authup/client-web-components and are not restored. Replace them as follows (`entity` is the owner record `{ id, realmId }`):
+* **client-admin-console:** @authup/i18n drops the unused TranslatorTranslationCommonKey members LOCKED, NOT_LOCKED and EMAIL_NOT_VERIFIED.
+* **client-admin-console:** A<X>Assignments and A<X>Assignment for client-permission, client-role, client-scope, permission-client, permission-policy, permission-role, permission-user, role-client, role-permission, role-user, scope-client, user-permission and user-role are removed. Use the entity data views (A<Entity>DataView) with a junction filter instead. AIdentityProviderRoleAssignments stays: a role mapping carries a claim condition the data views cannot edit.
+* components, buildVuecsInstallOptions, the form defaults and the components option of install() are no longer exported by @authup/client-web-kit. Import them from @authup/client-web-components and register global components with its install(app, { components }). Replace @authup/client-web-kit-theme with @authup/client-web-components-theme (clientWebKitTheme is now clientWebComponentsTheme).
+* **client-web-kit:** syncTranslatorLocaleFromManager is removed from @authup/client-web-kit. Call syncLocale(app, { match: matchLocale }) from @ilingo/vuecs instead.
+
+### Features
+
+* add a filter rail and sortable columns to the admin console ([#3939](https://github.com/authup/authup/issues/3939)) ([cbb9f23](https://github.com/authup/authup/commit/cbb9f23ea63ecc4beb163d6eb4729a4f53c104a7))
+* adopt routup, hapic, nuxt and vuecs features ([#3933](https://github.com/authup/authup/issues/3933)) ([35bfa2e](https://github.com/authup/authup/commit/35bfa2e5d4493ecfb74d32e1b84e84c0e349cb27))
+* bump dependencies and adopt their new features ([#3914](https://github.com/authup/authup/issues/3914)) ([aaf787b](https://github.com/authup/authup/commit/aaf787b98e6409c8f3e68e54a051d37f3093f551))
+* **client-admin-console:** adopt vuecs features and rework header and navigation ([#3995](https://github.com/authup/authup/issues/3995)) ([1b530ef](https://github.com/authup/authup/commit/1b530ef0c2c6e1d301a5c8f208af5f957a6f2693))
+* **client-admin-console:** check permissions and section the record overviews ([#3962](https://github.com/authup/authup/issues/3962)) ([33448df](https://github.com/authup/authup/commit/33448dfc3fc199954a538a08428db6f5981d1580))
+* **client-admin-console:** give every record view its own route ([#3961](https://github.com/authup/authup/issues/3961)) ([9c087d8](https://github.com/authup/authup/commit/9c087d882f8a8eef44371c4982528550e03aeaf3))
+* **client-admin-console:** group record pages into overview, access, security and activity ([#3945](https://github.com/authup/authup/issues/3945)) ([489eac4](https://github.com/authup/authup/commit/489eac42217fdc7bc19a598a02f678a25d411fff))
+* **client-admin-console:** live URL generator, cross-realm performer filter, permission check data ([#3971](https://github.com/authup/authup/issues/3971)) ([9cb5081](https://github.com/authup/authup/commit/9cb50818440bb182fc50a79a9fe60d6b1c2490a5))
+* **client-admin-console:** record pages for sessions and events, one activity view ([#3969](https://github.com/authup/authup/issues/3969)) ([8c7522e](https://github.com/authup/authup/commit/8c7522e3bac436abb25bf9334f4ca7ceffb0f899))
+* **client-admin-console:** remove the sign-ins count from the realm overview ([#4009](https://github.com/authup/authup/issues/4009)) ([8464426](https://github.com/authup/authup/commit/84644261de9301dab6bbf770f565dacec705dff2))
+* **client-admin-console:** test a client's sign-in flow from its authorization view ([#3977](https://github.com/authup/authup/issues/3977)) ([84d4a9f](https://github.com/authup/authup/commit/84d4a9f02c7f88d874ea73a71f9060729ed68b81))
+* **client-web-admin-kit:** add the admin kit with the filter rail blocks ([#3943](https://github.com/authup/authup/issues/3943)) ([a4b902d](https://github.com/authup/authup/commit/a4b902d84cb4be814d49cb22ee0efbb5be322650)), closes [#3942](https://github.com/authup/authup/issues/3942)
+* **client-web-admin-kit:** embeddable entity data views on @vuecs/filters ([#3951](https://github.com/authup/authup/issues/3951)) ([34ad662](https://github.com/authup/authup/commit/34ad6629e40f5109bce8c85904a59fdd9e9d8f03))
+* **client-web-components:** host-defined form section layout and order ([#3984](https://github.com/authup/authup/issues/3984)) ([affef3d](https://github.com/authup/authup/commit/affef3dece17fdfe16ffeaf2a010c618f0bacab2))
+* **client-web-components:** realm switcher at the top of the admin sidebar ([#3998](https://github.com/authup/authup/issues/3998)) ([0d1893a](https://github.com/authup/authup/commit/0d1893a1531fa02404b605f8eb2fa1db37010cb7))
+* **client-web-components:** reusable junction assignment views ([#3978](https://github.com/authup/authup/issues/3978)) ([1c5312b](https://github.com/authup/authup/commit/1c5312b3e643c78e2a14b33c33e41ee9c1303022))
+* **client-web-components:** reusable record views with a link resolver ([#3981](https://github.com/authup/authup/issues/3981)) ([82245d3](https://github.com/authup/authup/commit/82245d3500e3f4d0485a3ff56a344bb6849ca454))
+* **client-web-kit:** adopt @vuecs/data 1.0, translated toast labels and a pagination landmark ([#3953](https://github.com/authup/authup/issues/3953)) ([f4b9895](https://github.com/authup/authup/commit/f4b9895f2358342fe32fb649db4d3eed2f93caae)), closes [#3955](https://github.com/authup/authup/issues/3955)
+* **client-web-kit:** adopt new vuecs and ilingo locale and pagination features ([#3938](https://github.com/authup/authup/issues/3938)) ([58990a5](https://github.com/authup/authup/commit/58990a563be0a0a8c3859b7e6ede82019f42ab4c))
+* rapiq filter syntax and url page state in data views, bump vuecs ([#4010](https://github.com/authup/authup/issues/4010)) ([e74e0bb](https://github.com/authup/authup/commit/e74e0bbaeb5d3178de495b486a87d9f7100e14cb))
+* split the components out of client-web-kit into client-web-components ([#3960](https://github.com/authup/authup/issues/3960)) ([2d439d3](https://github.com/authup/authup/commit/2d439d394c2afcc3497694fe17114d93e3f1c372))
+
+
+### Bug Fixes
+
+* **client-admin-console:** give a record opened by its name the URL of its id ([#3990](https://github.com/authup/authup/issues/3990)) ([24b5693](https://github.com/authup/authup/commit/24b5693cc22838df0b05620fcf798c0461243a02))
+* **client-admin-console:** space the record view switch buttons ([43af820](https://github.com/authup/authup/commit/43af82089a998d48cb1e3f8f35970b603c0e94f8))
+* **client-web-admin-kit:** never compose an empty and() filter ([#3958](https://github.com/authup/authup/issues/3958)) ([a232dd9](https://github.com/authup/authup/commit/a232dd98f06c1cbe845c3f54842371c0798964e8))
+* **deps:** bump the minorandpatch group across 1 directory with 15 updates ([#3972](https://github.com/authup/authup/issues/3972)) ([47966fc](https://github.com/authup/authup/commit/47966fc1501d606164beb1e5f28d69946506fb77))
+
+
+### Code Refactoring
+
+* **client-web-components:** adopt the released vuecs components ([#3987](https://github.com/authup/authup/issues/3987)) ([2a31cd6](https://github.com/authup/authup/commit/2a31cd633929a7187108f5f090d629c3cc2fa4c2))
+* **client-web-kit:** replace useTranslator with @ilingo/vue useTranslate ([#3991](https://github.com/authup/authup/issues/3991)) ([db81b61](https://github.com/authup/authup/commit/db81b61f4c1fbc76f775eb9c2294493ce2da3db2))
+
 ## [1.0.0-beta.77](https://github.com/authup/authup/compare/v1.0.0-beta.76...v1.0.0-beta.77) (2026-11-23)
 
 
