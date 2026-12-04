@@ -5,13 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { User, UserAttribute } from '@authup/core-kit';
+import type { User } from '@authup/core-kit';
+import { getUserAttributeKind } from '@authup/core-kit';
 import type { DataSource, EntityManager } from 'typeorm';
 import { EARepository } from '../../extra-attribute-repository/index.ts';
 import { UserAttributeEntity } from '../user-attribute/index.ts';
 import { UserEntity } from './entity.ts';
 
-export class UserRepository extends EARepository<User, UserAttribute> {
+export class UserRepository extends EARepository<User, UserAttributeEntity> {
     constructor(instance: DataSource | EntityManager) {
         super(instance, {
             attributeProperties: (input, parent) => {
@@ -24,6 +25,7 @@ export class UserRepository extends EARepository<User, UserAttribute> {
             entityPrimaryColumn: 'id',
             attributeEntity: UserAttributeEntity,
             attributeForeignColumn: 'userId',
+            attributeKind: getUserAttributeKind,
         });
     }
 }

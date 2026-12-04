@@ -4,6 +4,7 @@
  * For the full copyright and license information,
  * view the LICENSE file that was distributed with this source code.
  */
+import type { AttributeKind, AttributeValueType } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import type { FindManyOptions, FindOneOptions, Repository } from 'typeorm';
 import type { EntityTarget } from 'typeorm/common/EntityTarget.js';
@@ -17,12 +18,19 @@ export type EARepositoryOptions<
 
     attributeEntity: EntityTarget<A>,
     attributeForeignColumn: keyof A,
-    attributeProperties?: EARepositoryPropertiesModifyFn<T, A>
+    attributeProperties?: EARepositoryPropertiesModifyFn<T, A>,
+    /**
+     * The kind of a row by its name. Unset, a row takes the column default
+     * of its table.
+     */
+    attributeKind?: (name: string) => `${AttributeKind}`,
 };
 
 export type EARepositoryEntityBase = {
     name: string,
-    value: any,
+    value: string | null,
+    valueType?: `${AttributeValueType}`,
+    kind?: `${AttributeKind}`,
     [key: string]: any
 };
 

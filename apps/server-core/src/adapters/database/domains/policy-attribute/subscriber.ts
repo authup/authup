@@ -6,7 +6,7 @@
  */
 
 import type { PolicyAttribute } from '@authup/core-kit';
-import { EntityType } from '@authup/core-kit';
+import { EntityType, decodeAttributeRow } from '@authup/core-kit';
 import { EventSubscriber } from 'typeorm';
 import { EntitySubscriber, buildEntityDestinations } from '../../subscriber/index.ts';
 import { PolicyAttributeEntity } from './entity.ts';
@@ -18,6 +18,7 @@ export class PolicyAttributeSubscriber extends EntitySubscriber<PolicyAttribute>
             type: EntityType.POLICY_ATTRIBUTE,
             target: PolicyAttributeEntity,
             destinations: buildEntityDestinations(EntityType.POLICY_ATTRIBUTE, (data) => [data.realmId]),
+            present: decodeAttributeRow,
         });
     }
 }

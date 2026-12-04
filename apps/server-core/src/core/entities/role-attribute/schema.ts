@@ -28,6 +28,8 @@ export const roleAttributeSchema = defineSchema<RoleAttribute>({
         default: [
             'id',
             'name',
+            'kind',
+            'valueType',
             'value',
             'roleId',
             'realmId',
