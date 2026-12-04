@@ -10,8 +10,6 @@ import { describe, expect, it } from 'vitest';
 import {
     buildFilterValueCondition,
     composeFilters,
-    readFilterValues,
-    writeFilterValues,
 } from '../../src/index.ts';
 
 describe('composeFilters', () => {
@@ -46,23 +44,5 @@ describe('buildFilterValueCondition', () => {
     it('should read no value and a value that decodes to nothing as no condition', () => {
         expect(buildFilterValueCondition('scope', '')).toBeUndefined();
         expect(buildFilterValueCondition('scope', '!')).toBeUndefined();
-    });
-});
-
-describe('readFilterValues / writeFilterValues', () => {
-    it('should read a plain value and a comma list as the selection', () => {
-        expect(readFilterValues('')).toEqual([]);
-        expect(readFilterValues('identity')).toEqual(['identity']);
-        expect(readFilterValues('identity,entity')).toEqual(['identity', 'entity']);
-    });
-
-    it('should select nothing for a value that is not a plain list', () => {
-        expect(readFilterValues('!entity')).toEqual([]);
-        expect(readFilterValues('~ent')).toEqual([]);
-    });
-
-    it('should write a selection as a comma list, none as empty', () => {
-        expect(writeFilterValues(['identity', 'entity'])).toEqual('identity,entity');
-        expect(writeFilterValues([])).toEqual('');
     });
 });

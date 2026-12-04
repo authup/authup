@@ -11,6 +11,7 @@ import vuecs from '@vuecs/core';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { FilterStore } from '@vuecs/filters';
 import { createMemoryFilterStore } from '@vuecs/filters';
+import { usePaginationState } from '@vuecs/pagination';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import type { Ref } from 'vue';
@@ -61,9 +62,11 @@ function mountDataView(options: {
     const loads : Load[] = [];
     const pending = options.pending ?? ref(false);
     const pinia = createPinia();
+    const pagination = usePaginationState(options.store, { limit: 10 });
 
     const view = {
-        store: options.store,
+        store: pagination.store,
+        pagination,
         filter: { active: computed(() => false), reset: () => undefined },
         sort: ref([]),
         sorts: computed(() => ({})),
@@ -101,7 +104,7 @@ function mountDataView(options: {
         },
     });
 
-    return { loads };
+    return { loads, view };
 }
 
 const offsets = (loads: Load[]) => loads.map((load) => ('setup' in load ? 'setup' : load.pagination?.offset));
@@ -167,14 +170,15 @@ describe('AEntityDataView page', () => {
 
     it('should list from the first page when a filter changes', async () => {
         const store = createMemoryFilterStore({ page: '2' });
-        const { loads } = mountDataView({
+        const { loads, view } = mountDataView({
             store,
             query: () => ({ filters: { active: store.values.value.active } }),
         });
 
         await flushPromises();
 
-        store.set({ active: 'false' });
+        // a filter write goes through the view's store, which clears the page
+        await view.store.set({ active: 'false' });
         await flushPromises();
 
         expect(store.values.value.page).toBeUndefined();

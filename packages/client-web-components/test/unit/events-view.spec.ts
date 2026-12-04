@@ -12,7 +12,7 @@ import vuecs from '@vuecs/core';
 import installOverlays from '@vuecs/overlays';
 import installTable from '@vuecs/table';
 import { flushPromises, mount } from '@vue/test-utils';
-import { createMemoryFilterStore } from '@vuecs/filters';
+import { VCFilterChoice, createMemoryFilterStore } from '@vuecs/filters';
 import { VCFormSelectSearch } from '@vuecs/forms';
 import { createPinia } from 'pinia';
 import {
@@ -374,11 +374,11 @@ describe('AEventsView', () => {
 
         const check = async (label: string) => {
             const option = wrapper
-                .get('[data-filter-choices]')
-                .findAll('.vc-form-checkbox-wrapper')
+                .findComponent(VCFilterChoice)
+                .findAll('[role="checkbox"]')
                 .find((item) => item.text() === label);
 
-            await option!.get('[role="checkbox"]').trigger('click');
+            await option!.trigger('click');
             await flushPromises();
         };
 

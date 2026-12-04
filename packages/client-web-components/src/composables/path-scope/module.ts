@@ -133,10 +133,14 @@ const RELOAD_POLL_INTERVAL = 50;
  * exist instead — `load` clears `busy` in a `finally`, so a collection
  * that is busy becomes idle, and an unmounted page hands back no collection
  * at all.
+ *
+ * `pagination` names the page to load, read when the load is sent; the
+ * first page by default.
  */
 export function createCollectionReloader<T extends ObjectLiteral>(
     get: () => ReloadableCollection<T> | null,
     hold: () => boolean = () => false,
+    pagination: () => { limit?: number, offset: number } = () => ({ offset: 0 }),
 ) : () => Promise<void> {
     let current = 0;
 
@@ -160,9 +164,9 @@ export function createCollectionReloader<T extends ObjectLiteral>(
             }
 
             if (!collection.busy) {
-                // Back to the first page: the narrowed set is shorter, so the
-                // retained offset would ask for rows past its end.
-                await collection.load({ pagination: { offset: 0 } });
+                // Never the retained offset: a narrowed set is shorter, so it
+                // would ask for rows past its end.
+                await collection.load({ pagination: pagination() });
 
                 return;
             }

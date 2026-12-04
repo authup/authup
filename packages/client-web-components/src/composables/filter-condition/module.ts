@@ -105,36 +105,6 @@ export function buildFilterValueCondition(field: string, value: string) : ICondi
     return new Filter(result.condition.operator, field, result.condition.value);
 }
 
-/** The values a multi-select filter shows as selected: a plain list only. */
-export function readFilterValues(value: string) : string[] {
-    if (!value) {
-        return [];
-    }
-
-    const result = decodeFilterWireValue(value);
-
-    if (!result.success) {
-        return [];
-    }
-
-    const { operator, value: decoded } = result.condition;
-
-    if (operator === 'eq') {
-        return [String(decoded)];
-    }
-
-    if (operator === 'in' && Array.isArray(decoded)) {
-        return decoded.map((item) => String(item));
-    }
-
-    return [];
-}
-
-/** A multi-select filter's selection as its route value, none as `''`. */
-export function writeFilterValues(values: readonly string[]) : string {
-    return values.join(',');
-}
-
 /** The owner filter's value for a definition no client owns. */
 export const FILTER_OWNER_NONE = 'none';
 
