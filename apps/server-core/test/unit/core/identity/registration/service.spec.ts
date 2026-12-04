@@ -57,6 +57,58 @@ describe('core/identity/registration/service', () => {
             ).rejects.toMatchObject({ code: ErrorCode.REGISTRATION_DISABLED });
         });
 
+        it('should throw when the realm disables registration', async () => {
+            Object.assign(realmRepository.getMasterRealm(), { registrationEnabled: false });
+
+            const service = new RegistrationService({
+                options: { registrationEnabled: true },
+                mailClient,
+                mailTemplateRenderer,
+                repository,
+                realmRepository,
+            });
+
+            await expect(
+                service.register(createValidRegistrationData()),
+            ).rejects.toMatchObject({ code: ErrorCode.REGISTRATION_DISABLED });
+        });
+
+        it('should not let a realm enable what the deployment disables', async () => {
+            Object.assign(realmRepository.getMasterRealm(), { registrationEnabled: true });
+
+            const service = new RegistrationService({
+                options: { registrationEnabled: false },
+                mailClient,
+                mailTemplateRenderer,
+                repository,
+                realmRepository,
+            });
+
+            await expect(
+                service.register(createValidRegistrationData()),
+            ).rejects.toMatchObject({ code: ErrorCode.REGISTRATION_DISABLED });
+        });
+
+        it('should skip email verification when the realm switches it off', async () => {
+            Object.assign(realmRepository.getMasterRealm(), { emailVerificationEnabled: false });
+
+            const service = new RegistrationService({
+                options: {
+                    registrationEnabled: true,
+                    emailVerificationEnabled: true,
+                },
+                mailClient,
+                mailTemplateRenderer,
+                repository,
+                realmRepository,
+            });
+
+            const result = await service.register(createValidRegistrationData());
+
+            expect(result.active).toBe(true);
+            expect(mailClient.sent).toHaveLength(0);
+        });
+
         it('should create an active user when email verification is disabled', async () => {
             const service = new RegistrationService({
                 options: {

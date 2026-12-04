@@ -64,6 +64,10 @@ export class FakeRealmRepository extends FakeEntityRepository<Realm> implements 
         return null;
     }
 
+    async loadSettings(): Promise<void> {
+        // the fake keeps settings on the realm object itself
+    }
+
     async resolveOrFail(key: string): Promise<Realm> {
         const entity = await this.resolve(key);
 

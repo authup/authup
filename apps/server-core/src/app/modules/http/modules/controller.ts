@@ -340,6 +340,10 @@ export class HTTPControllerModule {
 
             consentService: this.createConsentService(container),
             logger: container.resolve(LoggerInjectionKey),
+            realmRepository: new RealmRepositoryAdapter(
+                container.resolve<Repository<Realm>>(RealmEntity),
+                container.resolve(DatabaseInjectionKey.QueryCache),
+            ),
         });
     }
 
@@ -1465,6 +1469,11 @@ export class HTTPControllerModule {
                 baseURL: config.publicUrl,
                 mtlsBaseURL: config.mtlsPublicUrl,
                 clientCertificatesEnabled: config.certificateSource !== 'disabled',
+                features: {
+                    registrationEnabled: config.registrationEnabled,
+                    passwordRecoveryEnabled: config.passwordRecoveryEnabled,
+                    emailVerificationEnabled: config.emailVerificationEnabled,
+                },
             },
             service,
             keyRepository,

@@ -53,6 +53,7 @@ import {
     PolicyAttributeSubscriber,
     PolicyEntity,
     PolicySubscriber,
+    RealmAttributeEntity,
     RealmEntity,
     RealmSubscriber,
     RoleAttributeEntity,
@@ -213,6 +214,7 @@ export class DataSourceOptionsBuilder {
 
 
                 RoleEntity,
+                RealmAttributeEntity,
                 RoleAttributeEntity,
                 RolePermissionEntity,
 

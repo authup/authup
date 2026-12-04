@@ -272,3 +272,27 @@ export function readRenderCookies(event: IAppEvent) : Record<string, string> {
 
     return accessToken ? { [CookieName.ACCESS_TOKEN]: accessToken } : {};
 }
+
+/**
+ * The deployment flags narrowed by a realm's settings (#4002), for a page
+ * that knows its realm. An unknown or unreadable realm keeps the deployment
+ * flags: the workflow itself refuses what the realm disables.
+ */
+export async function readRealmFeatures(
+    client: Client,
+    realmId: string,
+    features: StatusResponseFeatures,
+) : Promise<StatusResponseFeatures> {
+    try {
+        const { meta } = await client.realm.getOne(realmId);
+
+        return {
+            ...features,
+            registration: meta.features.registrationEnabled,
+            passwordRecovery: meta.features.passwordRecoveryEnabled,
+            emailVerification: meta.features.emailVerificationEnabled,
+        };
+    } catch {
+        return features;
+    }
+}

@@ -120,8 +120,11 @@ protocol: endpoints, issuer and every POST that mints or ends something.
   (`apps/server-auth-console/src/redirect.ts`) rejects absolute and
   protocol-relative values.
 - **Feature flags and the status document.** Pages render a localized
-  disabled notice, never a 404 (stale mail links). The service reads the
-  flags from `GET /.well-known/authup-configuration` (`client.status.get()`,
+  disabled notice, never a 404 (stale mail links). A realm narrows the
+  workflow flags (#4002): `/authorize/info` answers them for the client's
+  realm, a workflow page with `realmId` reads `meta.features` of that realm,
+  and the services refuse what the realm disables either way. The deployment
+  flags come from `GET /.well-known/authup-configuration` (`client.status.get()`,
   `StatusController`, `StatusResponse`:
   `{ version, date, publicUrl, features, endpoints, consoles }`, built once
   at boot in `createStatusController`). `docs` / `openapi` are null while
