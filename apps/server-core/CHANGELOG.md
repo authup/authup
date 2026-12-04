@@ -1,5 +1,48 @@
 # Change Log
 
+## [1.0.0-beta.77](https://github.com/authup/authup/compare/v1.0.0-beta.77...v1.0.0-beta.77) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **client-admin-console:** @authup/i18n drops the unused TranslatorTranslationCommonKey members LOCKED, NOT_LOCKED and EMAIL_NOT_VERIFIED.
+* **client-admin-console:** A<X>Assignments and A<X>Assignment for client-permission, client-role, client-scope, permission-client, permission-policy, permission-role, permission-user, role-client, role-permission, role-user, scope-client, user-permission and user-role are removed. Use the entity data views (A<Entity>DataView) with a junction filter instead. AIdentityProviderRoleAssignments stays: a role mapping carries a claim condition the data views cannot edit.
+* **client-web-kit:** syncTranslatorLocaleFromManager is removed from @authup/client-web-kit. Call syncLocale(app, { match: matchLocale }) from @ilingo/vuecs instead.
+* the image no longer strips a leading server/core from the container command, and the worker answers GET / with 404.
+
+### Features
+
+* add a filter rail and sortable columns to the admin console ([#3939](https://github.com/authup/authup/issues/3939)) ([cbb9f23](https://github.com/authup/authup/commit/cbb9f23ea63ecc4beb163d6eb4729a4f53c104a7))
+* adopt routup body media types, upsert responses and route coverage ([#3920](https://github.com/authup/authup/issues/3920)) ([64cc972](https://github.com/authup/authup/commit/64cc972fd306a55effbf2b17051fdf981d27fc3b))
+* adopt routup, hapic, nuxt and vuecs features ([#3933](https://github.com/authup/authup/issues/3933)) ([35bfa2e](https://github.com/authup/authup/commit/35bfa2e5d4493ecfb74d32e1b84e84c0e349cb27))
+* bump dependencies and adopt their new features ([#3914](https://github.com/authup/authup/issues/3914)) ([aaf787b](https://github.com/authup/authup/commit/aaf787b98e6409c8f3e68e54a051d37f3093f551))
+* **client-admin-console:** check permissions and section the record overviews ([#3962](https://github.com/authup/authup/issues/3962)) ([33448df](https://github.com/authup/authup/commit/33448dfc3fc199954a538a08428db6f5981d1580))
+* **client-admin-console:** group record pages into overview, access, security and activity ([#3945](https://github.com/authup/authup/issues/3945)) ([489eac4](https://github.com/authup/authup/commit/489eac42217fdc7bc19a598a02f678a25d411fff))
+* **client-admin-console:** live URL generator, cross-realm performer filter, permission check data ([#3971](https://github.com/authup/authup/issues/3971)) ([9cb5081](https://github.com/authup/authup/commit/9cb50818440bb182fc50a79a9fe60d6b1c2490a5))
+* **client-web-kit:** adopt new vuecs and ilingo locale and pagination features ([#3938](https://github.com/authup/authup/issues/3938)) ([58990a5](https://github.com/authup/authup/commit/58990a563be0a0a8c3859b7e6ede82019f42ab4c))
+* clientMatch policy and client_admin role ([#3913](https://github.com/authup/authup/issues/3913)) ([29b08be](https://github.com/authup/authup/commit/29b08be9bfc970248dab41ae6f376bd3f13a689f))
+* **core-http-kit:** realm for createClientTokenCreator ([#3912](https://github.com/authup/authup/issues/3912)) ([cafe55f](https://github.com/authup/authup/commit/cafe55ffd380df90f91ac1234d9a96a60f9b1d72)), closes [#3908](https://github.com/authup/authup/issues/3908)
+* **core-kit:** give client and identity-provider validation failures their own codes ([#3994](https://github.com/authup/authup/issues/3994)) ([0ec9ee5](https://github.com/authup/authup/commit/0ec9ee5f83b3ea1695fcaa9c86d8e9f6a1b5cbbe)), closes [#3948](https://github.com/authup/authup/issues/3948)
+* entity change feed for durable delivery of domain events ([#3919](https://github.com/authup/authup/issues/3919)) ([287ec70](https://github.com/authup/authup/commit/287ec70c3757e99a9d061f0ab10fb8a889ba4ba0))
+* remove the image's server/core prefix and the worker's GET / ([#3936](https://github.com/authup/authup/issues/3936)) ([94405b8](https://github.com/authup/authup/commit/94405b8ee1ae9b5901bd34cf2b2ef9ad12e7b371))
+* serve a landing page to browsers at GET / ([#4006](https://github.com/authup/authup/issues/4006)) ([57a86b9](https://github.com/authup/authup/commit/57a86b95eae89efe7cb61cdad24fd8598d841744))
+* serve the deployment status at /.well-known/authup-configuration ([#4007](https://github.com/authup/authup/issues/4007)) ([41c5997](https://github.com/authup/authup/commit/41c5997d19ba0bf5d8d11dd367344cf557f33c8e))
+* **server-core:** find audit events by every entity they touch ([#3944](https://github.com/authup/authup/issues/3944)) ([ff03149](https://github.com/authup/authup/commit/ff031497ddf7aa8d35c1fcd8f183bbf0189cc080))
+* **server-core:** mint entity ids as UUIDv7 ([#3923](https://github.com/authup/authup/issues/3923)) ([2ffe117](https://github.com/authup/authup/commit/2ffe11725bde51fc8764d0c9a9eee3c428ea106c)), closes [#3918](https://github.com/authup/authup/issues/3918)
+
+
+### Bug Fixes
+
+* adopt envix 2 and typeorm-extension 4.7 ([#3959](https://github.com/authup/authup/issues/3959)) ([6c43e73](https://github.com/authup/authup/commit/6c43e737759bf52c546a4fbdab13773fa3444a04))
+* beta.77 review follow-ups (delegation spec, upgrade notes, release config) ([#3901](https://github.com/authup/authup/issues/3901)) ([091464b](https://github.com/authup/authup/commit/091464be7f1202c6766bffbaff6e0a31d2620fc9))
+* **deps:** bump tada5hi/monoship from 2.2.1 to 2.3.0 ([#4021](https://github.com/authup/authup/issues/4021)) ([51b9910](https://github.com/authup/authup/commit/51b9910c94cfadd0b29b7914e60c1a618366882e))
+* **deps:** bump the minorandpatch group across 1 directory with 15 updates ([#3972](https://github.com/authup/authup/issues/3972)) ([47966fc](https://github.com/authup/authup/commit/47966fc1501d606164beb1e5f28d69946506fb77))
+* **server-core:** answer a server error with its status text ([#4005](https://github.com/authup/authup/issues/4005)) ([4eab9d4](https://github.com/authup/authup/commit/4eab9d466af09c1d96706dbb5b8fa9041cfb3381))
+* **server-core:** complete event references and audit cascaded deletes ([#4014](https://github.com/authup/authup/issues/4014)) ([c6856d2](https://github.com/authup/authup/commit/c6856d2c1aff41fdea5a0fe777de5812e3afcc3c))
+* **server-core:** give event references an id primary key ([#3950](https://github.com/authup/authup/issues/3950)) ([9220496](https://github.com/authup/authup/commit/9220496ab5b36d07ad4756df2470dd7a9e71a2f8))
+* **server-core:** stamp iat and exp of an exchanged token from one clock read ([3722b67](https://github.com/authup/authup/commit/3722b67671624c5daab2fbe29fc9bedf3584077d))
+* **specs:** make OAuth2TokenGrantResponse.expires_in optional ([#3993](https://github.com/authup/authup/issues/3993)) ([13fbff3](https://github.com/authup/authup/commit/13fbff37ff5c8fbb9a648855980f262f32ec420c)), closes [#3988](https://github.com/authup/authup/issues/3988)
+
 ## [1.0.0-beta.77](https://github.com/authup/authup/compare/v1.0.0-beta.76...v1.0.0-beta.77) (2026-11-23)
 
 
