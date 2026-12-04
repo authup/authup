@@ -16,7 +16,7 @@ import {
 } from '@authup/access';
 import { OAuth2TokenGrant } from '@authup/specs';
 import { ValidatorGroup, isPropertySet, isUUID } from '@authup/kit';
-import { EntityNotFoundError, ValidationError } from '@authup/errors';
+import { EntityNotFoundError, InternalError, ValidationError } from '@authup/errors';
 import {
     CLIENT_RESERVED_NAMES,
     ClientAuthMethod,
@@ -854,8 +854,13 @@ export class ClientService extends AbstractEntityService implements IClientServi
         const { id: entityId } = entity;
 
         // before the row goes: the cascade would drop the sessions without
-        // the back-channel logout and the cache drop a revoke performs
-        await this.sessionManager?.revokeByOwner({ sub: entityId, subKind: 'client' });
+        // the back-channel logout and the cache drop a revoke performs; a
+        // session left unrevoked keeps the client, so a repeat retries it
+        const failed = await this.sessionManager?.revokeByOwner({ sub: entityId, subKind: 'client' }) ?? [];
+
+        if (failed.length > 0) {
+            throw new InternalError(`${failed.length} session(s) of the client could not be revoked, so the client was not deleted.`);
+        }
 
         await this.repository.remove(entity);
         entity.id = entityId;

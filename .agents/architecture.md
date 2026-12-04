@@ -365,7 +365,7 @@ is inactive or its session is gone. The revocation above goes through
 *Back-channel logout*), so the refresh tokens
 (cascade) and the back-channel logout follow, and it runs after the write,
 never inside the #3526 transaction; a delete revokes BEFORE the removal,
-whose cascade would skip both. The session manager is an optional ctx member. A
+whose cascade would skip both, and refuses while one failed. A
 resource server verifying tokens locally against the JWKS still accepts an
 issued access token until its `exp`.
 

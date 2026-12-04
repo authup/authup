@@ -1628,6 +1628,24 @@ describe('core/entities/client/service', () => {
             expect(await sessionManager.findOneById(session.id)).toBeNull();
         });
 
+        it('should keep the client when a session could not be revoked', async () => {
+            const sessionManager = new FakeSessionManager();
+            const entity = repository.seed(createFakeClient());
+
+            sessionManager.revokeByOwnerFailures = ['f3b0dc71-0000-4000-8000-000000000001'];
+
+            service = new ClientService({
+                tokenExchangeCapabilityRepository: capabilityRepository,
+                repository,
+                realmRepository,
+                cipher,
+                sessionManager,
+            });
+
+            await expect(service.delete(entity.id, createAllowAllActor())).rejects.toThrow(/could not be revoked/);
+            expect(await repository.findOneById(entity.id)).not.toBeNull();
+        });
+
         it('should throw NotFoundError when entity does not exist', async () => {
             await expect(service.delete('non-existent-id', createAllowAllActor())).rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
         });

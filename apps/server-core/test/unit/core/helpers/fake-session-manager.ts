@@ -31,6 +31,11 @@ export class FakeSessionManager implements ISessionManager {
     }[] = [];
 
     /**
+     * Session ids revokeByOwner reports as not revoked.
+     */
+    public revokeByOwnerFailures: string[] = [];
+
+    /**
      * Set to make `verify` reject, i.e. model an expired or already-swept
      * session. The real manager throws (and drops the row) there.
      */
@@ -105,6 +110,6 @@ export class FakeSessionManager implements ISessionManager {
             }
         }
 
-        return [];
+        return [...this.revokeByOwnerFailures];
     }
 }
