@@ -7,8 +7,18 @@
 
 import type { Policy, Realm } from '@authup/core-kit';
 import type { Repository } from 'typeorm';
+import { In } from 'typeorm';
 import type { IPolicyRepository } from '../../../../../core/index.ts';
-import { PolicyEntity, PolicyRepository, RealmEntity } from '../../../../../adapters/database/domains/index.ts';
+import {
+    ClientEntity,
+    ClientPermissionEntity,
+    PermissionPolicyEntity,
+    PolicyEntity,
+    PolicyRepository,
+    RealmEntity,
+    RolePermissionEntity,
+    UserPermissionEntity,
+} from '../../../../../adapters/database/domains/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
 import { EntityRepositoryAdapter, removeEntityDependents } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
@@ -94,6 +104,28 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
         }
 
         return output;
+    }
+
+    async countUses(ids: string[]): Promise<number> {
+        const { manager } = this.repository;
+
+        let total = 0;
+
+        for (let i = 0; i < ids.length; i += DESCENDANT_CHUNK_SIZE) {
+            const part = In(ids.slice(i, i + DESCENDANT_CHUNK_SIZE));
+
+            const counts = await Promise.all([
+                manager.getRepository(RolePermissionEntity).countBy({ policyId: part }),
+                manager.getRepository(UserPermissionEntity).countBy({ policyId: part }),
+                manager.getRepository(ClientPermissionEntity).countBy({ policyId: part }),
+                manager.getRepository(PermissionPolicyEntity).countBy({ policyId: part }),
+                manager.getRepository(ClientEntity).countBy({ accessPolicyId: part }),
+            ]);
+
+            total += counts.reduce((sum, count) => sum + count, 0);
+        }
+
+        return total;
     }
 
     /**

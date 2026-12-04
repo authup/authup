@@ -190,7 +190,8 @@ central PII write boundary.
     subscriber observes are walked; the rest (sessions, session tokens,
     authenticators, event tables) stay with the cascade. A realm delete keeps
     the plain cascade, since walking a realm's content would audit every row
-    in it. `SET NULL` relations still change rows unaudited.
+    in it. The one `SET NULL` left, `pathId`, is unwound by the path delete,
+    unaudited.
 - **The audit row rides the write's own transaction (#3539).** Subscriber
   hooks run inside TypeORM's persist transaction; a save through the
   DataSource there takes a SECOND pooled connection and ten concurrent writes

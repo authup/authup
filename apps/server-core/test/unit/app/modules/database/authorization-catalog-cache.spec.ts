@@ -267,7 +267,7 @@ describe('app/modules/database/repositories/permission-provider (cache, #3599, #
         expect(Object.keys(value.trees).sort()).toEqual([...bound].sort());
     });
 
-    it('sees a permission unowned by deleting its client', async () => {
+    it('sees the permissions of a deleted client disappear', async () => {
         const permissions = suite.dataSource.getRepository(PermissionEntity);
         const { data: client } = await suite.client.client.create(createFakeClient());
 
@@ -280,7 +280,7 @@ describe('app/modules/database/repositories/permission-provider (cache, #3599, #
 
         await suite.client.client.delete(client.id);
 
-        expect((await find())?.[0].clientId).toBeNull();
+        expect(await find()).toBeUndefined();
     });
 
     it('sees the permissions of a deleted realm disappear', async () => {

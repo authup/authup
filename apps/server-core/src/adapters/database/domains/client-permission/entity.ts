@@ -42,7 +42,7 @@ export class ClientPermissionEntity implements ClientPermission {
     policyId: string | null;
 
     @ManyToOne(() => PolicyEntity, {
-        onDelete: 'SET NULL',
+        onDelete: 'RESTRICT',
         nullable: true,
     })
     @JoinColumn({ name: 'policy_id' })

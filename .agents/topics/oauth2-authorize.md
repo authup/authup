@@ -334,7 +334,7 @@ no userinfo, `null` = no push. The validator's `.max(2000)` matches the
 
 ## Application Access Policy
 
-`Client.accessPolicyId` (FK to `auth_policies`, `ON DELETE SET NULL`) gates who
+`Client.accessPolicyId` (FK to `auth_policies`, `ON DELETE RESTRICT`) gates who
 may obtain a token for the client via the interactive flows. `null` allows. A
 failure is `access_denied` (400, neutral message, no oracle).
 

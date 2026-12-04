@@ -125,7 +125,7 @@ describe('event (cascaded deletes)', () => {
             .toEqual([mapping.id]);
     });
 
-    it('records every policy of a deleted subtree and what hangs off it', async () => {
+    it('records every policy of a deleted subtree and its attributes', async () => {
         const { data: parent } = await suite.client.policy.createBuiltIn({
             name: 'cascade-parent',
             type: BuiltInPolicyType.COMPOSITE,
@@ -133,11 +133,6 @@ describe('event (cascaded deletes)', () => {
             children: [createFakeTimePolicy({ name: 'cascade-child' })],
         });
         const { data: [child] } = await suite.client.policy.getMany({ filters: { parentId: parent.id } });
-        const { data: permission } = await suite.client.permission.create(createFakePermission());
-        const { data: permissionPolicy } = await suite.client.permissionPolicy.create({
-            permissionId: permission.id,
-            policyId: child.id,
-        });
 
         await suite.client.policy.delete(parent.id);
 
@@ -145,8 +140,6 @@ describe('event (cascaded deletes)', () => {
 
         expect(deletedOf(childEvents, EntityType.POLICY)).toEqual([child.id]);
         expect(deletedOf(childEvents, EntityType.POLICY_ATTRIBUTE).length).toBeGreaterThan(0);
-        expect(deletedOf(await listBy(EntityType.PERMISSION, permission.id), EntityType.PERMISSION_POLICY))
-            .toEqual([permissionPolicy.id]);
     });
 
     it('leaves the content of a deleted realm to the database', async () => {
