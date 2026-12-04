@@ -22,6 +22,7 @@ import {
     translateWhereConditions,
 } from '../helpers.ts';
 import { applyQuery, fetchMany, fetchOne } from '../query.ts';
+import { removeEntityDependents } from './dependents.ts';
 import type { EntityRepositoryAdapterOptions } from './types.ts';
 
 /**
@@ -144,7 +145,15 @@ export abstract class EntityRepositoryAdapter<
         return this.persist(() => this.repository.save(entity));
     }
 
+    /**
+     * The rows the database would cascade to go first, through typeorm, so
+     * each of them is audited (see `removeEntityDependents`).
+     */
     async remove(entity: T): Promise<void> {
+        if (typeof entity.id === 'string') {
+            await removeEntityDependents(this.repository.manager, this.options.target, entity.id);
+        }
+
         await this.repository.remove(entity);
     }
 
