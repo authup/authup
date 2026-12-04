@@ -18,14 +18,11 @@ import {
 } from 'typeorm';
 import { dateToISOStringTransformer } from '../../helpers/index.ts';
 import type { IdentityProvider, IdentityProviderAttribute, Realm } from '@authup/core-kit';
-import {
-    deserialize,
-    serialize,
-} from '@authup/kit';
+import { AttributeKind, AttributeValueType } from '@authup/core-kit';
 import { IdentityProviderEntity } from '../identity-provider/entity.ts';
 import { RealmEntity } from '../realm/index.ts';
 
-@Unique(['name', 'providerId'])
+@Unique(['name', 'providerId', 'kind'])
 @Entity({ name: 'auth_identity_provider_attributes' })
 export class IdentityProviderAttributeEntity implements IdentityProviderAttribute {
     @PrimaryGeneratedColumn('uuid')
@@ -38,16 +35,27 @@ export class IdentityProviderAttributeEntity implements IdentityProviderAttribut
     name: string;
 
     @Column({
+        type: 'varchar',
+        length: 16,
+        default: AttributeKind.INTERNAL,
+    })
+    kind: `${AttributeKind}`;
+
+    @Column({
+        name: 'value_type',
+        type: 'varchar',
+        length: 16,
+        default: AttributeValueType.LEGACY,
+    })
+    valueType: `${AttributeValueType}`;
+
+    /**
+     * The canonical text of `valueType` (`encodeAttributeValue`): the
+     * repository adapters encode on write and decode on read.
+     */
+    @Column({
         type: 'text',
         nullable: true,
-        transformer: {
-            to(value: any): any {
-                return serialize(value);
-            },
-            from(value: any): any {
-                return deserialize(value);
-            },
-        },
     })
     value: string | null;
 

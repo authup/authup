@@ -16,7 +16,12 @@ import { RealmScope } from '@authup/access';
 import type { User, UserAttribute } from '@authup/core-kit';
 import { PermissionName, REALM_MASTER_NAME } from '@authup/core-kit';
 import { createTestApplication } from '../../../../app/index.ts';
-import { createFakeUser, createFakeUserAttribute, httpRequest } from '../../../../utils/index.ts';
+import {
+    createFakeUser,
+    createFakeUserAttribute,
+    expectClientError,
+    httpRequest,
+} from '../../../../utils/index.ts';
 
 describe('src/http/controllers/user-attribute', () => {
     const suite = createTestApplication();
@@ -53,6 +58,87 @@ describe('src/http/controllers/user-attribute', () => {
         const userInfo = await suite.client.userInfo.get<Record<string, any>>();
 
         expect(userInfo[name]).toBe('123');
+
+        await suite.client.userAttribute.delete(created.id);
+    });
+
+    it.each([
+        [true, 'boolean'],
+        [42, 'number'],
+        [['dev', 'ops'], 'json'],
+        [{ team: 'a' }, 'json'],
+        ['true', 'string'],
+    ])('keeps the type of %j on every read', async (value, valueType) => {
+        const name = `typed_${Date.now()}_${valueType}`;
+        const { data: created } = await suite.client.userAttribute.create({ name, value });
+
+        expect(created.value).toEqual(value);
+        expect(created.valueType).toEqual(valueType);
+        expect(created.kind).toEqual('custom');
+
+        const { data: read } = await suite.client.userAttribute.getOne(created.id);
+
+        expect(read.value).toEqual(value);
+        expect(read.valueType).toEqual(valueType);
+
+        const { data: user } = await suite.client.user.getOne(created.userId);
+
+        expect((user as Record<string, any>)[name]).toEqual(value);
+
+        await suite.client.userAttribute.delete(created.id);
+    });
+
+    it('decodes a value a fields projection selects without its type', async () => {
+        const name = `projected_${Date.now()}`;
+        const { data: created } = await suite.client.userAttribute.create({ name, value: 42 });
+
+        const { data: rows } = await suite.client.userAttribute.getMany({
+            fields: ['name', 'value'],
+            filters: { id: created.id },
+        });
+
+        expect(rows).toHaveLength(1);
+        expect(rows[0].value).toBe(42);
+
+        await suite.client.userAttribute.delete(created.id);
+    });
+
+    it('re-encodes and re-classifies a row on update', async () => {
+        const name = `updated_${Date.now()}`;
+        const { data: created } = await suite.client.userAttribute.create({ name, value: 'x' });
+
+        const { data: retyped } = await suite.client.userAttribute.update(created.id, { value: { a: 1 } });
+
+        expect(retyped.value).toEqual({ a: 1 });
+        expect(retyped.valueType).toEqual('json');
+
+        const { data: read } = await suite.client.userAttribute.getOne(created.id);
+
+        expect(read.value).toEqual({ a: 1 });
+
+        const { data: renamed } = await suite.client.userAttribute.update(created.id, { name: 'colorMode', value: 'dark' });
+
+        expect(renamed.kind).toEqual('internal');
+
+        await suite.client.userAttribute.delete(created.id);
+    });
+
+    it('refuses a second row of the same name', async () => {
+        const name = `duplicate_${Date.now()}`;
+        const { data: created } = await suite.client.userAttribute.create({ name, value: 1 });
+
+        await expectClientError(
+            () => suite.client.userAttribute.create({ name, value: 2 }),
+            { status: 409 },
+        );
+
+        await suite.client.userAttribute.delete(created.id);
+    });
+
+    it('stores a name authup reads itself as internal', async () => {
+        const { data: created } = await suite.client.userAttribute.create({ name: 'locale', value: 'de' });
+
+        expect(created.kind).toEqual('internal');
 
         await suite.client.userAttribute.delete(created.id);
     });

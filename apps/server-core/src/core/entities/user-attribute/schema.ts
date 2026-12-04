@@ -28,6 +28,8 @@ export const userAttributeSchema = defineSchema<UserAttribute>({
         default: [
             'id',
             'name',
+            'kind',
+            'valueType',
             'value',
             'userId',
             'realmId',

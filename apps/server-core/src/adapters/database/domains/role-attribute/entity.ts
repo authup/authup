@@ -18,14 +18,11 @@ import {
 } from 'typeorm';
 import { dateToISOStringTransformer } from '../../helpers/index.ts';
 import type { Realm, Role, RoleAttribute } from '@authup/core-kit';
-import {
-    deserialize,
-    serialize,
-} from '@authup/kit';
+import { AttributeKind, AttributeValueType } from '@authup/core-kit';
 import { RealmEntity } from '../realm/index.ts';
 import { RoleEntity } from '../role/entity.ts';
 
-@Unique(['name', 'roleId'])
+@Unique(['name', 'roleId', 'kind'])
 @Entity({ name: 'auth_role_attributes' })
 export class RoleAttributeEntity implements RoleAttribute {
     @PrimaryGeneratedColumn('uuid')
@@ -38,16 +35,27 @@ export class RoleAttributeEntity implements RoleAttribute {
     name: string;
 
     @Column({
+        type: 'varchar',
+        length: 16,
+        default: AttributeKind.CUSTOM,
+    })
+    kind: `${AttributeKind}`;
+
+    @Column({
+        name: 'value_type',
+        type: 'varchar',
+        length: 16,
+        default: AttributeValueType.LEGACY,
+    })
+    valueType: `${AttributeValueType}`;
+
+    /**
+     * The canonical text of `valueType` (`encodeAttributeValue`): the
+     * repository adapters encode on write and decode on read.
+     */
+    @Column({
         type: 'text',
         nullable: true,
-        transformer: {
-            to(value: any): any {
-                return serialize(value);
-            },
-            from(value: any): any {
-                return deserialize(value);
-            },
-        },
     })
     value: string | null;
 

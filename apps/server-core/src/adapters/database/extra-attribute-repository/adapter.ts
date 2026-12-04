@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { AttributeKind } from '@authup/core-kit';
+import { decodeAttributeValue, encodeAttributeValue } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import { hasOwnProperty } from '@authup/kit';
 import type {
@@ -39,6 +41,8 @@ export class ExtraAttributesRepositoryAdapter<
 
     protected extra : EARepositoryPropertiesModifyFn<T, A>;
 
+    protected kind : ((name: string) => `${AttributeKind}`) | undefined;
+
     protected entityProperties : ReadonlySet<string> | undefined;
 
     // ------------------------------------------------------------------------------
@@ -53,6 +57,7 @@ export class ExtraAttributesRepositoryAdapter<
         }
 
         this.extra = extra;
+        this.kind = ctx.attributeKind;
 
         this.repository = ctx.repository;
         this.primaryColumn = ctx.entityPrimaryColumn;
@@ -206,7 +211,7 @@ export class ExtraAttributesRepositoryAdapter<
 
             output[element as string] = entityAttributes
                 .reduce((acc, curr) => {
-                    acc[curr.name as keyof E] = curr.value as E[keyof E];
+                    acc[curr.name as keyof E] = decodeAttributeValue(curr.valueType, curr.value) as E[keyof E];
 
                     return acc;
                 }, {} as E);
@@ -293,9 +298,15 @@ export class ExtraAttributesRepositoryAdapter<
 
         const keysProcessed : string[] = [];
 
+        // an own key set to `undefined` says nothing about the attribute:
+        // it is absent, like a key the input does not carry
+        input = Object.fromEntries(
+            Object.entries(input).filter(([, value]) => typeof value !== 'undefined'),
+        );
+
         for (const item of items) {
             if (hasOwnProperty(input, item.name)) {
-                item.value = input[item.name];
+                Object.assign(item, this.encode(item.name, input[item.name]));
                 item[foreignColumn] = foreignColumnValue;
 
                 itemsToUpdate.push(this.extra(item, parent));
@@ -325,7 +336,7 @@ export class ExtraAttributesRepositoryAdapter<
             if (keyIndex === -1) {
                 itemsToAdd.push(this.extra({
                     name: key,
-                    value: input[key],
+                    ...this.encode(key, input[key]),
                     [foreignColumn]: foreignColumnValue,
                 } as A, parent));
             }
@@ -334,6 +345,21 @@ export class ExtraAttributesRepositoryAdapter<
         if (itemsToAdd.length > 0) {
             await attributeRepository.insert(itemsToAdd);
         }
+    }
+
+    /**
+     * The stored form of one attribute: the value as canonical text with
+     * its type, plus the row's kind when the table distinguishes kinds by
+     * name.
+     */
+    protected encode(name: string, value: unknown) : Partial<A> {
+        const output = encodeAttributeValue(value) as Partial<A>;
+
+        if (this.kind) {
+            output.kind = this.kind(name);
+        }
+
+        return output;
     }
 
     getPrimaryKeyValues(entities: T[]) : T[keyof T][] {
