@@ -18,6 +18,7 @@ import { isUUID } from '@authup/kit';
 import { useRequestQuery } from '@routup/basic/query';
 import type {
     OAuth2AuthorizationCodeRequest,
+    Realm,
     Scope,
 } from '@authup/core-kit';
 import type {
@@ -25,6 +26,7 @@ import type {
     AuthorizeInfoError,
     ClientSummary,
     RealmSummary,
+    StatusResponseFeatures,
 } from '@authup/core-http-kit';
 import {
     OAuth2AccessDeniedError,
@@ -37,7 +39,7 @@ import { HTTPOAuth2Authorizer } from '../../../adapters/index.ts';
 import { redirectToAuthConsole } from '../auth-console.ts';
 import { readFromLocations } from '../../../request/index.ts';
 import type { IOAuth2AuthorizationCodeRequestVerifier } from '../../../../../core/index.ts';
-import { OAuth2AuthorizationCodeRequestValidator } from '../../../../../core/index.ts';
+import { OAuth2AuthorizationCodeRequestValidator, resolveRealmFeature } from '../../../../../core/index.ts';
 import type { AuthorizeControllerContext, AuthorizeControllerOptions } from './types.ts';
 import { sanitizeError } from '../../../../../utils/index.ts';
 
@@ -56,8 +58,11 @@ export class AuthorizeController {
 
     // ---------------------------------------------------------
 
+    protected realmRepository: AuthorizeControllerContext['realmRepository'];
+
     constructor(ctx: AuthorizeControllerContext) {
         this.options = ctx.options;
+        this.realmRepository = ctx.realmRepository;
 
         this.codeRequestVerifier = ctx.codeRequestVerifier;
 
@@ -262,8 +267,30 @@ export class AuthorizeController {
             realm,
             redirectUriVerified,
             federatedLogin,
-            features: this.options.features,
+            features: await this.resolveFeatures(realm),
             requestPath: `${requestURL.pathname}${requestURL.search}`,
+        };
+    }
+
+    /**
+     * The deployment flags, narrowed by the target realm's settings (#4002).
+     */
+    protected async resolveFeatures(realm: RealmSummary | undefined) : Promise<StatusResponseFeatures> {
+        const { features } = this.options;
+
+        if (!realm || !this.realmRepository) {
+            return features;
+        }
+
+        const settings = { id: realm.id } as Realm;
+
+        await this.realmRepository.loadSettings([settings]);
+
+        return {
+            ...features,
+            registration: resolveRealmFeature(settings, 'registrationEnabled', features.registration),
+            passwordRecovery: resolveRealmFeature(settings, 'passwordRecoveryEnabled', features.passwordRecovery),
+            emailVerification: resolveRealmFeature(settings, 'emailVerificationEnabled', features.emailVerification),
         };
     }
 }

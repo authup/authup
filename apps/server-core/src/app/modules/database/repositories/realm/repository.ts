@@ -10,7 +10,7 @@ import type { IQuery } from '@rapiq/core';
 import { EntityType, REALM_MASTER_NAME } from '@authup/core-kit';
 import { buildRecordTag } from '@rapiq/cache';
 import { InternalError, ValidationError } from '@authup/errors';
-import { isUUID } from '@authup/kit';
+import { hasOwnProperty, isUUID } from '@authup/kit';
 import type { Repository } from 'typeorm';
 import { validateEntityJoinColumns } from 'typeorm-extension';
 import { applyQuery, fetchMany } from '../query.ts';
@@ -19,6 +19,12 @@ import type { IRealmRepository } from '../../../../../core/index.ts';
 import { RealmEntity } from '../../../../../adapters/database/domains/index.ts';
 import { hasUnmatchableId, translateWhereConditions } from '../helpers.ts';
 import { runPathTransaction, unwindPaths } from '../path/unwind.ts';
+import {
+    REALM_ATTRIBUTE_STORE,
+    getAttributeStoreKeys,
+    hydrateAttributeStore,
+    saveWithAttributeStore,
+} from '../attribute/store.ts';
 import { QueryCache } from '../../cache/module.ts';
 import type { IQueryCache } from '../../cache/index.ts';
 
@@ -105,15 +111,40 @@ export class RealmRepositoryAdapter implements IRealmRepository {
     }
 
     create(data: Partial<Realm>): Realm {
-        return this.repository.create(data);
+        return this.carrySettings(this.repository.create(data), data);
     }
 
     merge(entity: Realm, data: Partial<Realm>): Realm {
-        return this.repository.merge(entity, data);
+        return this.carrySettings(this.repository.merge(entity, data), data);
     }
 
+    /**
+     * The settings are written with the realm row, in its transaction; the
+     * saved realm carries them afterwards.
+     */
     async save(entity: Realm): Promise<Realm> {
-        return this.repository.save(entity);
+        return saveWithAttributeStore(this.repository, 'realm', REALM_ATTRIBUTE_STORE, entity);
+    }
+
+    /**
+     * Load the settings onto realms read for a caller. Never part of the
+     * cached lookups, which nearly every request runs.
+     */
+    async loadSettings(entities: Realm[]): Promise<void> {
+        await hydrateAttributeStore(this.repository, 'realm', REALM_ATTRIBUTE_STORE, entities);
+    }
+
+    /**
+     * typeorm's `create` and `merge` copy columns only.
+     */
+    private carrySettings(entity: Realm, data: Partial<Realm>): Realm {
+        for (const key of getAttributeStoreKeys(REALM_ATTRIBUTE_STORE)) {
+            if (hasOwnProperty(data, key)) {
+                (entity as unknown as Record<string, unknown>)[key] = (data as Record<string, unknown>)[key];
+            }
+        }
+
+        return entity;
     }
 
     async remove(entity: Realm): Promise<void> {

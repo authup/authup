@@ -36,6 +36,8 @@ import type { IEventService, IRealmRepository, IUserRepository } from '../../ent
 import type { IdentityWorkflowContext } from '../types.ts';
 import type { ISessionManager } from '../../authentication/session/types.ts';
 import { PASSWORD_RESET_EXPIRES_IN_MINUTES } from './constants.ts';
+import type { Realm } from '@authup/core-kit';
+import { resolveRealmFeature } from '../../entities/realm/settings.ts';
 
 export class PasswordRecoveryService implements IPasswordRecoveryService {
     protected options: PasswordRecoveryServiceOptions;
@@ -74,6 +76,8 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
         const validated = await this.runForgotPasswordValidator(data);
 
         const realm = await this.realmRepository.resolve(validated.realmId, true);
+
+        await this.assertRealmAllows(realm, true);
 
         const where: Record<string, any> = {
             ...(validated.name ? { name: validated.name } : {}),
@@ -163,6 +167,8 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
 
         const realm = await this.realmRepository.resolve(validated.realmId, true);
 
+        await this.assertRealmAllows(realm, false);
+
         const where: Record<string, any> = {
             ...(validated.name ? { name: validated.name } : {}),
             ...(validated.email ? { email: validated.email } : {}),
@@ -206,6 +212,25 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
         });
 
         return { resetAt: merged.resetAt! };
+    }
+
+    /**
+     * The realm may narrow what the deployment allows (#4002). A reset
+     * request also needs verified mail; completing one only the recovery.
+     */
+    protected async assertRealmAllows(realm: Realm, request: boolean) : Promise<void> {
+        await this.realmRepository.loadSettings([realm]);
+
+        if (!resolveRealmFeature(realm, 'passwordRecoveryEnabled', this.options.passwordRecoveryEnabled)) {
+            throw new PasswordRecoveryDisabledError();
+        }
+
+        if (
+            request &&
+            !resolveRealmFeature(realm, 'emailVerificationEnabled', this.options.emailVerificationEnabled)
+        ) {
+            throw new EmailVerificationRequiredError('Email verification is not enabled, but required to reset a password.');
+        }
     }
 
     private async runForgotPasswordValidator(data: Record<string, any>) {

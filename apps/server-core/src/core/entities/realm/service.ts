@@ -53,7 +53,11 @@ export class RealmService extends AbstractEntityService implements IRealmService
     async getMany(
         query: Record<string, any>,
     ): Promise<EntityRepositoryFindManyResult<Realm>> {
-        return this.repository.findMany(await decodeQuery(query, { schema: realmSchema }));
+        const result = await this.repository.findMany(await decodeQuery(query, { schema: realmSchema }));
+
+        await this.repository.loadSettings(result.data);
+
+        return result;
     }
 
     async getOne(
@@ -64,6 +68,8 @@ export class RealmService extends AbstractEntityService implements IRealmService
         if (!entity) {
             throw new EntityNotFoundError();
         }
+
+        await this.repository.loadSettings([entity]);
 
         return entity;
     }

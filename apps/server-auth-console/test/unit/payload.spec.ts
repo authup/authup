@@ -9,7 +9,7 @@ import type { Client } from '@authup/core-http-kit';
 import { basic } from '@routup/basic';
 import { App, defineCoreHandler } from 'routup';
 import { describe, expect, it } from 'vitest';
-import { createStatusReader, readRenderCookies } from '../../src/payload.ts';
+import { createStatusReader, readRealmFeatures, readRenderCookies } from '../../src/payload.ts';
 
 const FEATURES = {
     registration: true,
@@ -151,5 +151,43 @@ describe('readRenderCookies', () => {
     it('forwards nothing for a visitor without a session', async () => {
         await expect(read('refresh_token=rt-1')).resolves.toEqual({});
         await expect(read()).resolves.toEqual({});
+    });
+});
+
+describe('readRealmFeatures', () => {
+    it('should narrow the deployment flags by the realm', async () => {
+        const client = {
+            realm: {
+                getOne: async () => ({
+                    data: {},
+                    meta: {
+                        features: {
+                            registrationEnabled: false,
+                            passwordRecoveryEnabled: true,
+                            emailVerificationEnabled: true,
+                        },
+                    },
+                }),
+            },
+        } as unknown as Client;
+
+        expect(await readRealmFeatures(client, 'acme', FEATURES)).toEqual({
+            ...FEATURES,
+            registration: false,
+            passwordRecovery: true,
+            emailVerification: true,
+        });
+    });
+
+    it('should keep the deployment flags for a realm it cannot read', async () => {
+        const client = {
+            realm: {
+                getOne: async () => {
+                    throw new Error('not found');
+                },
+            },
+        } as unknown as Client;
+
+        expect(await readRealmFeatures(client, 'unknown', FEATURES)).toEqual(FEATURES);
     });
 });

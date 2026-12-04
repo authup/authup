@@ -10,16 +10,22 @@ import type {
     APIRequestOptions,
     DomainEntityID,
     EntityRecordMeta,
-    EntityRecordResponse, 
-    IEntityAPI, 
+    EntityRecordResponse,
+    IEntityAPI,
 } from '../../types-base.ts';
 import type { EntityQueryInput } from '../../../helpers/index.ts';
 
-import type { Realm } from '@authup/core-kit';
+import type { Realm, RealmFeatures, RealmSettings } from '@authup/core-kit';
 
 // Mirrors `RealmValidator` mounts in @authup/core-kit.
+/**
+ * A realm as the realm routes answer it: its columns and its settings.
+ */
+export type RealmWithSettings = Realm & RealmSettings;
+
 export type RealmCreatePayload = Pick<Realm, 'name'> &
-    Partial<Pick<Realm, 'displayName' | 'description'>>;
+    Partial<Pick<Realm, 'displayName' | 'description'>> &
+    RealmSettings;
 export type RealmUpdatePayload = Partial<RealmCreatePayload>;
 export type RealmSavePayload = RealmCreatePayload;
 
@@ -36,13 +42,18 @@ export type RealmEndpoints = {
 
 export type RealmRecordMeta = EntityRecordMeta & {
     endpoints: RealmEndpoints,
+    /**
+     * The effective settings: the realm's own value where it narrows the
+     * deployment, else the deployment value (#4004).
+     */
+    features: RealmFeatures,
 };
 
-export type RealmRecordResponse = EntityRecordResponse<Realm, RealmRecordMeta>;
+export type RealmRecordResponse = EntityRecordResponse<RealmWithSettings, RealmRecordMeta>;
 
-export interface IRealmAPI extends IEntityAPI<Realm, RealmCreatePayload, RealmUpdatePayload>,
+export interface IRealmAPI extends IEntityAPI<RealmWithSettings, RealmCreatePayload, RealmUpdatePayload>,
     IEntitySchemaAPI, IEntityStatsAPI<Realm> {
     getOne(id: DomainEntityID<Realm>, record?: EntityQueryInput<Realm>, options?: APIRequestOptions) : Promise<RealmRecordResponse>;
 
-    createOrUpdate(idOrName: string, data: RealmSavePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<Realm>>;
+    createOrUpdate(idOrName: string, data: RealmSavePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<RealmWithSettings>>;
 }

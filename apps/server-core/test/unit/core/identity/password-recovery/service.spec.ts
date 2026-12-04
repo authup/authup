@@ -69,6 +69,38 @@ describe('core/identity/password-recovery/service', () => {
             ).rejects.toMatchObject({ code: ErrorCode.EMAIL_VERIFICATION_REQUIRED });
         });
 
+        it('should throw when the realm disables password recovery', async () => {
+            Object.assign(realmRepository.getMasterRealm(), { passwordRecoveryEnabled: false });
+
+            const service = new PasswordRecoveryService({
+                options: { passwordRecoveryEnabled: true, emailVerificationEnabled: true },
+                mailClient,
+                mailTemplateRenderer,
+                repository,
+                realmRepository,
+            });
+
+            await expect(
+                service.forgotPassword({ email: faker.internet.email().toLowerCase() }),
+            ).rejects.toMatchObject({ code: ErrorCode.PASSWORD_RECOVERY_DISABLED });
+        });
+
+        it('should throw when the realm switches email verification off', async () => {
+            Object.assign(realmRepository.getMasterRealm(), { emailVerificationEnabled: false });
+
+            const service = new PasswordRecoveryService({
+                options: { passwordRecoveryEnabled: true, emailVerificationEnabled: true },
+                mailClient,
+                mailTemplateRenderer,
+                repository,
+                realmRepository,
+            });
+
+            await expect(
+                service.forgotPassword({ email: faker.internet.email().toLowerCase() }),
+            ).rejects.toMatchObject({ code: ErrorCode.EMAIL_VERIFICATION_REQUIRED });
+        });
+
         it('should answer an unknown user like a known one, without mail', async () => {
             const service = new PasswordRecoveryService({
                 options: {
@@ -279,6 +311,26 @@ describe('core/identity/password-recovery/service', () => {
     });
 
     describe('resetPassword', () => {
+        it('should throw when the realm disables password recovery', async () => {
+            Object.assign(realmRepository.getMasterRealm(), { passwordRecoveryEnabled: false });
+
+            const service = new PasswordRecoveryService({
+                options: { passwordRecoveryEnabled: true, emailVerificationEnabled: true },
+                mailClient,
+                mailTemplateRenderer,
+                repository,
+                realmRepository,
+            });
+
+            await expect(
+                service.resetPassword({
+                    email: faker.internet.email().toLowerCase(),
+                    token: 'abc',
+                    password: 'newpass123',
+                }),
+            ).rejects.toMatchObject({ code: ErrorCode.PASSWORD_RECOVERY_DISABLED });
+        });
+
         it('should throw when password recovery is not enabled', async () => {
             const service = new PasswordRecoveryService({
                 options: { passwordRecoveryEnabled: false },
