@@ -42,6 +42,8 @@ describe('src/http/controllers/entities (query schema meta)', () => {
         expect(meta.schema!.pagination!.maxLimit).toEqual(50);
         expect(meta.schema!.relations).toEqual({
             allowed: ['realm'],
+            default: null,
+            keyValue: null,
             schemas: { realm: 'realm' },
         });
     });
@@ -82,6 +84,11 @@ describe('src/http/controllers/entities (query schema meta)', () => {
 
         // realmSchema pins relations `allowed: []` — nothing includable,
         // distinct from an undeclared (null) allow-list in the normalized shape
-        expect(meta.schema!.relations).toEqual({ allowed: [], schemas: {} });
+        expect(meta.schema!.relations).toEqual({
+            allowed: [],
+            default: null,
+            keyValue: null,
+            schemas: {},
+        });
     });
 });
