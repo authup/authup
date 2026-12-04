@@ -101,6 +101,15 @@ export default defineComponent({
             void nextTick(settle);
         });
 
+        // Store writes, counted: a query that changes with none narrows from
+        // outside the store (the realm switcher, a reactive base filter).
+        let storeChanges = 0;
+        let storeChangesSeen = 0;
+
+        watch(props.view.store.values, () => {
+            storeChanges += 1;
+        }, { deep: true, flush: 'sync' });
+
         // The collection reads its `query` prop on every load but does not
         // watch it, so a changed filter, sort, folder or page asks for the
         // load. A filter, sort or folder write clears the page in the same
@@ -110,11 +119,28 @@ export default defineComponent({
         // resolving holds the load, so the list is not emptied and refilled
         // on every selection.
         watch([() => props.query, pagination.page], () => {
+            const outside = storeChanges === storeChangesSeen;
+
+            storeChangesSeen = storeChanges;
+
             if (props.view.pending.value) {
                 return;
             }
 
-            owed = false;
+            if (owed) {
+                settle();
+
+                return;
+            }
+
+            // A narrowing from outside lists from page 1 too; the page
+            // write runs this watch again, which loads.
+            if (outside && pagination.page.value > 1) {
+                void pagination.set(1);
+
+                return;
+            }
+
             void reload();
         }, { flush: 'post' });
 

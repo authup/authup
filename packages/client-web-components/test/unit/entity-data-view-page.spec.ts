@@ -168,6 +168,24 @@ describe('AEntityDataView page', () => {
         expect(offsets(loads)).toEqual(['setup', 10]);
     });
 
+    it('should list from the first page when the query changes outside the store', async () => {
+        const store = createMemoryFilterStore({ page: '3' });
+        // like the realm switcher: a query input that is no store key
+        const realm = ref('master');
+        const { loads } = mountDataView({
+            store,
+            query: () => ({ filters: { realmId: realm.value } }),
+        });
+
+        await flushPromises();
+
+        realm.value = 'other';
+        await flushPromises();
+
+        expect(store.values.value.page).toBeUndefined();
+        expect(offsets(loads)).toEqual([20, 0]);
+    });
+
     it('should list from the first page when a filter changes', async () => {
         const store = createMemoryFilterStore({ page: '2' });
         const { loads, view } = mountDataView({
