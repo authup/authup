@@ -11,6 +11,7 @@ import {
     appendQueryConditions,
     evaluateRecord,
     reachesRecord,
+    reachesRecordOneOf,
 } from '@authup/access';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import { eq, inArray, or } from '@rapiq/core';
@@ -31,6 +32,8 @@ import { userAttributeSchema } from './schema.ts';
 import { EntityAttributeValidator } from '../attribute/index.ts';
 
 const PROPERTY_NAMES : ReadonlySet<unknown> = new Set(Object.values(UserAttributeName));
+
+const READ_PERMISSION_NAMES : string[] = [PermissionName.USER_READ, PermissionName.USER_UPDATE];
 
 /**
  * `locale` and `colorMode` are user fields written through the user: a
@@ -65,7 +68,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
     ): Promise<EntityRepositoryFindManyResult<UserAttribute>> {
         await actor.permissionEvaluator.preEvaluateOneOf({
             name: [
-                PermissionName.USER_UPDATE,
+                ...READ_PERMISSION_NAMES,
                 PermissionName.USER_SELF_MANAGE,
             ],
         });
@@ -73,12 +76,12 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         const parsed = await decodeQuery(query, { schema: userAttributeSchema, actor });
 
         // Compile the foreign-row gate into a row condition (#3286 phase 3),
-        // mirroring canReadUserAttribute: own rows (the actor's userId) are
-        // always readable, foreign rows require USER_UPDATE. USER_SELF_MANAGE
-        // is deliberately not compiled — its ATTRIBUTE_NAMES denylist policy is
-        // non-lowerable, and the self leg is the ownership term anyway. A
-        // non-expressible USER_UPDATE policy falls back to the per-row loop.
-        const compiled = await actor.permissionEvaluator.compile({ name: PermissionName.USER_UPDATE });
+        // mirroring canReachUserAttribute: own rows (the actor's userId) are
+        // always readable, foreign rows require USER_READ or USER_UPDATE.
+        // USER_SELF_MANAGE is deliberately not compiled: its ATTRIBUTE_NAMES
+        // denylist policy is non-lowerable, and the self leg is the ownership
+        // term anyway. A non-expressible policy falls back to the per-row loop.
+        const compiled = await actor.permissionEvaluator.compile({ name: READ_PERMISSION_NAMES });
 
         if (compiled.verdict !== 'post') {
             const self = actor.identity && actor.identity.type === 'user' ?
@@ -111,9 +114,10 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         const data: UserAttribute[] = [];
 
         for (const entity of entities) {
-            const canRead = await this.canReadUserAttribute(
+            const canRead = await this.canReachUserAttribute(
                 actor,
                 entity,
+                READ_PERMISSION_NAMES,
                 readResponseAttributeNames(entity, widened),
             );
 
@@ -134,7 +138,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
     ): Promise<UserAttribute> {
         await actor.permissionEvaluator.preEvaluateOneOf({
             name: [
-                PermissionName.USER_UPDATE,
+                ...READ_PERMISSION_NAMES,
                 PermissionName.USER_SELF_MANAGE,
             ],
         });
@@ -145,7 +149,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             throw new EntityNotFoundError();
         }
 
-        const canRead = await this.canReadUserAttribute(actor, entity);
+        const canRead = await this.canReachUserAttribute(actor, entity, READ_PERMISSION_NAMES);
 
         if (!canRead) {
             throw new PermissionError();
@@ -334,9 +338,9 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             throw new EntityNotFoundError();
         }
 
-        const canRead = await this.canReadUserAttribute(actor, entity);
+        const canDelete = await this.canReachUserAttribute(actor, entity, PermissionName.USER_UPDATE);
 
-        if (!canRead) {
+        if (!canDelete) {
             throw new PermissionError();
         }
 
@@ -348,9 +352,10 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         return entity;
     }
 
-    private async canReadUserAttribute(
+    private async canReachUserAttribute(
         actor: ActorContext,
         entity: UserAttribute,
+        name: string | string[],
         attributeNames?: string[],
     ): Promise<boolean> {
         const isMe = actor.identity &&
@@ -361,13 +366,17 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             return true;
         }
 
-        return reachesRecord(actor.permissionEvaluator, {
-            name: PermissionName.USER_UPDATE,
+        const ctx = {
+            name,
             realm: entity.realmId,
             data: {
                 [BuiltInPolicyType.ATTRIBUTES]: entity,
                 ...(attributeNames ? { [BuiltInPolicyType.ATTRIBUTE_NAMES]: attributeNames } : {}),
             },
-        });
+        };
+
+        return Array.isArray(name) ?
+            reachesRecordOneOf(actor.permissionEvaluator, ctx) :
+            reachesRecord(actor.permissionEvaluator, ctx);
     }
 }
