@@ -6,6 +6,7 @@
  */
 
 import type {
+    KeyValidationScope,
     KeyValidationVerdict,
     KeyValidationVerdictRecord,
     KeyValidatorMany,
@@ -30,7 +31,10 @@ import type { QueryDecodeContext } from './types.ts';
  * (`eq(x, true)`) plus an outer presence guard (`ne('realmId', null)`)
  * over negated trees.
  */
-export type FieldReadGate = (actor: ActorContext) => Promise<KeyValidationVerdict> | KeyValidationVerdict;
+export type FieldReadGate = (
+    actor: ActorContext,
+    scope: KeyValidationScope,
+) => Promise<KeyValidationVerdict> | KeyValidationVerdict;
 
 /**
  * Build a rapiq `fields.validateMany` hook gating individual columns on
@@ -56,7 +60,7 @@ export type FieldReadGate = (actor: ActorContext) => Promise<KeyValidationVerdic
 export function createFieldsReadGate(
     gates: Record<string, FieldReadGate>,
 ) : KeyValidatorMany<QueryDecodeContext | undefined> {
-    return async (names, context) => {
+    return async (names, context, scope) => {
         const record : KeyValidationVerdictRecord = {};
 
         for (const name of names) {
@@ -69,7 +73,7 @@ export function createFieldsReadGate(
             }
 
             try {
-                record[name] = await gate(context.actor);
+                record[name] = await gate(context.actor, scope);
             } catch {
                 record[name] = false;
             }

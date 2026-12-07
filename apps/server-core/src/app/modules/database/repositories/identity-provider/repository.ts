@@ -61,6 +61,16 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
     }
 
     /**
+     * A list serves the settings a query asked for and the schema gate let
+     * through: a secret among them is decrypted.
+     */
+    protected override async extendMany(entities: IdentityProvider[]): Promise<void> {
+        for (const entity of entities) {
+            await this.reveal(entity);
+        }
+    }
+
+    /**
      * The secrets are encrypted for the write; the entity hands back the
      * stored settings, the secrets decrypted. A protocol switch deletes the
      * settings no key of the new protocol names.
@@ -79,7 +89,7 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
         let replace : ((name: string) => boolean) | undefined;
 
         if (options.protocolSwitch) {
-            const names = entity.protocol ? IDENTITY_PROVIDER_PROPERTY_NAMES[entity.protocol] : [];
+            const names : readonly string[] = entity.protocol ? IDENTITY_PROVIDER_PROPERTY_NAMES[entity.protocol] : [];
 
             replace = (name) => !names.includes(name);
         }
@@ -156,7 +166,8 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
                 continue;
             }
 
-            if (!this.cipher) {
+            // a projection may leave the realm out, whose key the blob is bound to
+            if (!this.cipher || !entity.realmId) {
                 Reflect.deleteProperty(record, name);
 
                 continue;

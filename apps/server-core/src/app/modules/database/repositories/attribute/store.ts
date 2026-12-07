@@ -574,4 +574,5 @@ export const ATTRIBUTE_KEY_RESOLVERS : KeyResolverMap<TypeormKeyResolver> = defi
     [EntityType.USER]: buildAttributeKeyResolvers(USER_ATTRIBUTE_STORE),
     [EntityType.ROLE]: buildAttributeKeyResolvers(ROLE_ATTRIBUTE_STORE),
     [EntityType.REALM]: buildAttributeKeyResolvers(REALM_ATTRIBUTE_STORE),
+    [EntityType.IDENTITY_PROVIDER]: buildAttributeKeyResolvers(IDENTITY_PROVIDER_ATTRIBUTE_STORE),
 });
