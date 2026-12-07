@@ -16,7 +16,7 @@ import { Container } from 'validup';
  * The keys of a policy body that are the policy's own columns (or its
  * children), never options of its type.
  */
-const POLICY_KEYS = new Set<string>([
+export const POLICY_KEYS = new Set<string>([
     'id',
     'builtIn',
     'type',

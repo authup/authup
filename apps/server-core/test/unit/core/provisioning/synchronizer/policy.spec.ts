@@ -98,6 +98,34 @@ describe('core/provisioning/synchronizer/policy', () => {
         });
     });
 
+    describe('options', () => {
+        it('should never write an option key onto a policy column', async () => {
+            const input: PolicyProvisioningEntity = {
+                attributes: {
+                    name: 'system.attributes',
+                    type: BuiltInPolicyType.ATTRIBUTES,
+                    builtIn: true,
+                    realmId: null,
+                },
+                extraAttributes: {
+                    name: 'other',
+                    builtIn: false,
+                    query: { active: { $eq: true } },
+                },
+            };
+
+            await synchronizer.synchronize(input);
+            await synchronizer.synchronize(input);
+
+            const all = policyRepository.getAll();
+
+            expect(all).toHaveLength(1);
+            expect(all[0]!.name).toEqual('system.attributes');
+            expect(all[0]!.builtIn).toEqual(true);
+            expect((all[0] as Record<string, any>).query).toEqual({ active: { $eq: true } });
+        });
+    });
+
     describe('stale child cleanup', () => {
         it('should not treat a mixed-case declared child as stale', async () => {
             await synchronizer.synchronize({
