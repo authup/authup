@@ -148,6 +148,15 @@ describe('src/http/controllers/policy (query)', () => {
         expect(root.type).toEqual(BuiltInPolicyType.COMPOSITE);
     });
 
+    it('should carry the options of an included child', async () => {
+        const [root] = await rows(`?filter%5Bid%5D=${unanimous.id}&include=children`);
+
+        expect(root.decisionStrategy).toEqual('unanimous');
+        expect(root.children).toHaveLength(1);
+        expect(root.children[0].type).toEqual(BuiltInPolicyType.IDENTITY);
+        expect(root.children[0].types).toEqual(['client']);
+    });
+
     it('should never match a policy outside the reader\'s realm by an option filter', async () => {
         const data = await rows('?filter%5Btype%5D=composite&filter%5BdecisionStrategy%5D=unanimous', realmReader);
         const ids = data.map((row) => row.id);
