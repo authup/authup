@@ -7,30 +7,14 @@
 
 import type { IdentityProvider } from '@authup/core-kit';
 import type { DataSource, EntityManager } from 'typeorm';
-import { InstanceChecker } from 'typeorm';
-import { EARepository } from '../../extra-attribute-repository/index.ts';
+import { InstanceChecker, Repository } from 'typeorm';
 import { IdentityProviderEntity } from './entity.ts';
-import { IdentityProviderAttributeEntity } from '../identity-provider-attribute/index.ts';
 
-export class IdentityProviderRepository extends EARepository<
-    IdentityProvider,
-    IdentityProviderAttributeEntity
-> {
+export class IdentityProviderRepository extends Repository<IdentityProvider> {
     constructor(instance: DataSource | EntityManager) {
         super(
+            IdentityProviderEntity,
             InstanceChecker.isDataSource(instance) ? instance.manager : instance,
-            {
-                attributeProperties: (entity, parent) => {
-                    entity.providerId = parent.id;
-                    entity.realmId = parent.realmId;
-
-                    return entity;
-                },
-                entity: IdentityProviderEntity,
-                entityPrimaryColumn: 'id',
-                attributeEntity: IdentityProviderAttributeEntity,
-                attributeForeignColumn: 'providerId',
-            },
         );
     }
 }

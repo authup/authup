@@ -12,10 +12,10 @@ import type {
     IIdentityProviderAccountLinkStore,
     IIdentityProviderAccountManager,
     IIdentityProviderRepository,
+    IIdentityProviderService,
     IOAuth2AuthorizationCodeRequestVerifier,
     IOAuth2AuthorizationStateManager,
     IOAuth2FederatedLoginService,
-    IRealmRepository,
 } from '../../../../../core/index.ts';
 
 export type IdentityProviderControllerOptions = {
@@ -33,7 +33,7 @@ export type IdentityProviderControllerContext = {
     options: IdentityProviderControllerOptions,
 
     repository: IIdentityProviderRepository,
-    realmRepository: Pick<IRealmRepository, 'resolveOrFail'>,
+    service: IIdentityProviderService,
 
     accountManager: IIdentityProviderAccountManager,
     linkStore: IIdentityProviderAccountLinkStore,

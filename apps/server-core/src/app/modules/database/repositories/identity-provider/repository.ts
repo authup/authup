@@ -7,7 +7,12 @@
 
 import type { IdentityProvider, IdentityProviderProtocol, Realm } from '@authup/core-kit';
 import type { Repository } from 'typeorm';
-import type { IIdentityProviderRepository, IRealmCipher } from '../../../../../core/index.ts';
+import { IDENTITY_PROVIDER_PROPERTY_NAMES } from '@authup/core-kit';
+import type {
+    IIdentityProviderRepository,
+    IRealmCipher,
+    IdentityProviderSaveOptions,
+} from '../../../../../core/index.ts';
 import {
     IDENTITY_PROVIDER_SECRET_ATTRIBUTES,
     isRealmCipherBlob,
@@ -15,6 +20,7 @@ import {
 } from '../../../../../core/index.ts';
 import type { IdentityProviderRepository } from '../../../../../adapters/database/domains/index.ts';
 import { IdentityProviderEntity } from '../../../../../adapters/database/domains/index.ts';
+import { IDENTITY_PROVIDER_ATTRIBUTE_STORE, saveWithAttributeStore } from '../attribute/store.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
 
@@ -40,65 +46,54 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
             target: IdentityProviderEntity,
             entity: 'identity provider',
             realmRepository: createRealmNameResolver(ctx.realmRepository),
+            attributes: IDENTITY_PROVIDER_ATTRIBUTE_STORE,
         });
 
         this.cipher = ctx.cipher;
     }
 
     /**
-     * Only a single read carries the extra attributes: the list is the
-     * anonymous login surface and must not ship them (issue #3480).
+     * A row read by id or name carries its settings, hydrated by the
+     * base class, with the secrets decrypted.
      */
     protected override async extendOne(entity: IdentityProvider): Promise<void> {
-        await this.extendOneWithEA(entity);
+        await this.reveal(entity);
     }
 
-
-
-
-    async saveWithEA(
-        entity: IdentityProvider,
-        attributes?: Record<string, any>,
-        options?: { keepAll?: boolean },
-    ): Promise<IdentityProvider> {
+    /**
+     * The secrets are encrypted for the write; the entity hands back the
+     * stored settings, the secrets decrypted. A protocol switch deletes the
+     * settings no key of the new protocol names.
+     */
+    override async save(entity: IdentityProvider, options: IdentityProviderSaveOptions = {}): Promise<IdentityProvider> {
         const record = entity as unknown as Record<string, unknown>;
-        const stored = attributes ? { ...attributes } : undefined;
-        // the extra-attribute adapter also lifts every non-column property
-        // off the entity into the attribute rows, so a secret that rides
-        // the entity is protected in place and its plaintext put back below
-        const own: Record<string, string> = {};
 
         for (const name of IDENTITY_PROVIDER_SECRET_ATTRIBUTES) {
-            if (stored && typeof stored[name] === 'string' && stored[name].length > 0) {
-                stored[name] = await this.protect(stored[name], entity.realmId);
-            }
-
             const value = record[name];
 
             if (typeof value === 'string' && value.length > 0) {
-                own[name] = value;
                 record[name] = await this.protect(value, entity.realmId);
             }
         }
 
-        await this.persist(() => this.repository.saveOneWithEA(entity, stored, options));
+        let replace : ((name: string) => boolean) | undefined;
 
-        // the adapter hands the stored values back onto the entity; the
-        // caller, and the response built from it, gets the plaintext it gave
-        for (const name of IDENTITY_PROVIDER_SECRET_ATTRIBUTES) {
-            if (attributes && typeof attributes[name] === 'string') {
-                record[name] = attributes[name];
-            } else if (name in own) {
-                record[name] = own[name];
-            }
+        if (options.protocolSwitch) {
+            const names = entity.protocol ? IDENTITY_PROVIDER_PROPERTY_NAMES[entity.protocol] : [];
+
+            replace = (name) => !names.includes(name);
         }
 
-        return entity;
-    }
+        const saved = await this.persist(() => saveWithAttributeStore(
+            this.repository,
+            IDENTITY_PROVIDER_ATTRIBUTE_STORE,
+            entity,
+            { replace },
+        ));
 
-    async extendOneWithEA(entity: IdentityProvider): Promise<void> {
-        await this.repository.extendOneWithEA(entity);
-        await this.reveal(entity);
+        await this.reveal(saved);
+
+        return saved;
     }
 
     async findByProtocol(protocol: IdentityProviderProtocol, realmKey?: string): Promise<IdentityProvider[]> {
@@ -118,7 +113,7 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
 
         const entities = await qb.getMany();
 
-        await this.repository.extendManyWithEA(entities);
+        await this.hydrateKeyValues(entities);
 
         for (const entity of entities) {
             await this.reveal(entity);
@@ -144,7 +139,7 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
     }
 
     /**
-     * Decrypt the secret-bearing attributes a read extended onto the
+     * Decrypt the secret-bearing settings a read loaded onto the
      * entity. A legacy plaintext passes through untouched and is encrypted
      * by the next save. A blob the cipher cannot open (an unknown, disabled
      * or foreign key) is dropped: the provider stays readable, the secret is

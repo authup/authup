@@ -45,3 +45,55 @@ export enum IdentityProviderMappingSyncMode {
      */
     INHERIT = 'inherit',
 }
+
+const IDENTITY_PROVIDER_ENROLLMENT_PROPERTY_NAMES = [
+    'enrollmentEnabled',
+    'enrollmentPolicyId',
+];
+
+const IDENTITY_PROVIDER_OAUTH2_PROPERTY_NAMES = [
+    'clientId',
+    'clientSecret',
+    'tokenUrl',
+    'tokenRevokeUrl',
+    'authorizeUrl',
+    'userInfoUrl',
+    'scope',
+    'requiredAmr',
+    'requiredAcr',
+    ...IDENTITY_PROVIDER_ENROLLMENT_PROPERTY_NAMES,
+];
+
+/**
+ * The settings of each protocol, stored next to the provider row
+ * rather than as columns.
+ */
+export const IDENTITY_PROVIDER_PROPERTY_NAMES : Record<`${IdentityProviderProtocol}`, string[]> = {
+    [IdentityProviderProtocol.OAUTH2]: IDENTITY_PROVIDER_OAUTH2_PROPERTY_NAMES,
+    [IdentityProviderProtocol.OIDC]: IDENTITY_PROVIDER_OAUTH2_PROPERTY_NAMES,
+    [IdentityProviderProtocol.LDAP]: [
+        'url',
+        'timeout',
+        'startTls',
+        'tls',
+        'baseDn',
+        'user',
+        'password',
+        'userBaseDn',
+        'userFilter',
+        'userNameAttribute',
+        'userMailAttribute',
+        'userDisplayNameAttribute',
+        'groupBaseDn',
+        'groupFilter',
+        'groupNameAttribute',
+        'groupClass',
+        'groupMemberAttribute',
+        'groupMemberUserAttribute',
+        ...IDENTITY_PROVIDER_ENROLLMENT_PROPERTY_NAMES,
+    ],
+};
+
+export const IDENTITY_PROVIDER_PROPERTY_NAMES_ALL : string[] = [
+    ...new Set(Object.values(IDENTITY_PROVIDER_PROPERTY_NAMES).flat()),
+];

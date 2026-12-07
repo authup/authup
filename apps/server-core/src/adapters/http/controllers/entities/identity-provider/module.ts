@@ -6,18 +6,10 @@
  */
 
 import {
-    BuiltInPolicyType,
-    evaluateRecord,
-    evaluateRecordOneOf,
-    evaluateRecordUpdate,
-} from '@authup/access';
-import {
-    ValidatorGroup,
     base64URLDecode,
     createNanoID,
     getURLBasePath,
     isObject,
-    isUUID,
 } from '@authup/kit';
 import {
     DBody,
@@ -51,10 +43,7 @@ import {
     EventName,
     EventRefType,
     EventScope,
-    IdentityProviderAttributesValidator,
-    IdentityProviderValidator,
     IdentityType,
-    PermissionName,
     isOAuth2IdentityProvider,
     isOpenIDIdentityProvider,
 } from '@authup/core-kit';
@@ -84,10 +73,10 @@ import type {
     IIdentityProviderAccountLinkStore,
     IIdentityProviderAccountManager,
     IIdentityProviderRepository,
+    IIdentityProviderService,
     IOAuth2AuthorizationCodeRequestVerifier,
     IOAuth2AuthorizationStateManager,
     IOAuth2FederatedLoginService,
-    IRealmRepository,
     IdentityProviderIdentity,
     OAuth2AuthorizationState,
     OAuth2AuthorizationStateLink,
@@ -99,7 +88,6 @@ import {
     RECORD_QUERY_PARAMETERS,
     STATS_QUERY_PARAMETERS,
     createIdentityProviderOAuth2Authenticator,
-    decodeQuery,
     describeQuerySchema,
     formatDeviceUserCode,
     identityProviderSchema,
@@ -109,20 +97,16 @@ import {
 import {
     applyRouteRealmIDToBody,
     buildActorContext,
-    getRequestParamID,
     getRequestRealmID,
     isSameOriginRequest,
     useRequestEventContext,
-    useRequestIdentity,
     useRequestIdentityOrFail,
     useRequestParamID,
-    useRequestPermissionEvaluator,
 } from '../../../request/index.ts';
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import type { IdentityProviderControllerContext, IdentityProviderControllerOptions } from './types.ts';
 import { serveEntityStats } from '../stats.ts';
-import { findOneByIdOrNameKey } from '../../../../../core/entities/id-or-name.ts';
 
 @DTags('identity')
 @DConsumes('application/json', 'application/x-www-form-urlencoded')
@@ -132,7 +116,7 @@ export class IdentityProviderController {
 
     protected repository: IIdentityProviderRepository;
 
-    protected realmRepository: Pick<IRealmRepository, 'resolveOrFail'>;
+    protected service: IIdentityProviderService;
 
     protected accountManager: IIdentityProviderAccountManager;
 
@@ -158,7 +142,7 @@ export class IdentityProviderController {
         this.statsService = ctx.statsService;
         this.options = ctx.options;
         this.repository = ctx.repository;
-        this.realmRepository = ctx.realmRepository;
+        this.service = ctx.service;
         this.accountManager = ctx.accountManager;
         this.linkStore = ctx.linkStore;
         this.codeRequestVerifier = ctx.codeRequestVerifier;
@@ -172,10 +156,9 @@ export class IdentityProviderController {
     // ---------------------------------------------------------
 
     // Deliberately anonymous and ungated: the hosted login page lists a
-    // realm's providers before anyone signs in. Safe only because findMany
-    // does not extend with extra attributes, so the response is the schema's
-    // fields.default projection. The record read below carries them and is
-    // gated for exactly that reason.
+    // realm's providers before anyone signs in. The settings are opt-in
+    // fields gated per row by the schema, so an anonymous list is the
+    // schema's fields.default projection.
     /**
      * Declared before the record read on purpose: `/:id` would otherwise
      * take the `@stats` segment as an id.
@@ -197,15 +180,7 @@ export class IdentityProviderController {
     async getProviders(
         @DContext() event: IAppEvent,
     ): Promise<EntityCollectionResponse<IdentityProvider>> {
-        const {
-            data,
-            meta,
-        } = await this.repository.findMany(
-            await decodeQuery(useRequestQuery(event), {
-                schema: identityProviderSchema,
-                actor: buildActorContext(event),
-            }),
-        );
+        const { data, meta } = await this.service.getMany(useRequestQuery(event), buildActorContext(event));
 
         return {
             data,
@@ -222,26 +197,11 @@ export class IdentityProviderController {
         @DPath('id') id: string,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<IdentityProvider>> {
-        const paramId = useRequestParamID(event, { isUUID: false });
-
-        const entity = await this.repository.findOneByIdOrName(
-            paramId,
+        const entity = await this.service.getOne(
+            useRequestParamID(event, { isUUID: false }),
+            buildActorContext(event),
             getRequestRealmID(event),
         );
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        await evaluateRecordOneOf(useRequestPermissionEvaluator(event), {
-            name: [
-                PermissionName.IDENTITY_PROVIDER_READ,
-                PermissionName.IDENTITY_PROVIDER_UPDATE,
-                PermissionName.IDENTITY_PROVIDER_DELETE,
-            ],
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
 
         return { data: entity, meta: { schema: describeQuerySchema(identityProviderSchema, RECORD_QUERY_PARAMETERS) } };
     }
@@ -250,10 +210,18 @@ export class IdentityProviderController {
     @DStatus(202)
     async editProvider(
         @DPath('id') id: string,
-        @DBody() user: IdentityProviderUpdatePayload,
+        @DBody() data: IdentityProviderUpdatePayload,
         @DContext() event: IAppEvent,
     ) : Promise<EntityRecordResponse<IdentityProvider>> {
-        return this.write(event, { updateOnly: true });
+        applyRouteRealmIDToBody(event, data);
+
+        const entity = await this.service.update(
+            useRequestParamID(event, { isUUID: false }),
+            data,
+            buildActorContext(event),
+        );
+
+        return { data: entity, meta: {} };
     }
 
     @DPut('/:id', [ForceLoggedInMiddleware])
@@ -261,10 +229,20 @@ export class IdentityProviderController {
     @DReturns<EntityRecordResponse<IdentityProvider>>(202)
     async put(
         @DPath('id') id: string,
-        @DBody() user: IdentityProviderSavePayload,
+        @DBody() data: IdentityProviderSavePayload,
         @DContext() event: IAppEvent,
     ) : Promise<EntityRecordResponse<IdentityProvider>> {
-        return this.write(event);
+        applyRouteRealmIDToBody(event, data);
+
+        const { entity, created } = await this.service.save(
+            useRequestParamID(event, { isUUID: false }),
+            data,
+            buildActorContext(event),
+        );
+
+        event.response.status = created ? 201 : 202;
+
+        return { data: entity, meta: {} };
     }
 
     @DDelete('/:id', [ForceLoggedInMiddleware])
@@ -273,29 +251,7 @@ export class IdentityProviderController {
         @DPath('id') id: string,
         @DContext() event: IAppEvent,
     ) : Promise<EntityRecordResponse<IdentityProvider>> {
-        const paramId = useRequestParamID(event);
-
-        const permissionEvaluator = useRequestPermissionEvaluator(event);
-
-        await permissionEvaluator.preEvaluate({ name: PermissionName.IDENTITY_PROVIDER_DELETE });
-
-        const entity = await this.repository.findOneBy({ id: paramId });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        await evaluateRecord(permissionEvaluator, {
-            name: PermissionName.IDENTITY_PROVIDER_DELETE,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
-
-        const { id: entityId } = entity;
-
-        await this.repository.remove(entity);
-
-        entity.id = entityId;
+        const entity = await this.service.delete(useRequestParamID(event), buildActorContext(event));
 
         return { data: entity, meta: {} };
     }
@@ -303,10 +259,14 @@ export class IdentityProviderController {
     @DPost('', [ForceLoggedInMiddleware])
     @DStatus(201)
     async addProvider(
-        @DBody() user: IdentityProviderCreatePayload,
+        @DBody() data: IdentityProviderCreatePayload,
         @DContext() event: IAppEvent,
     ) : Promise<EntityRecordResponse<IdentityProvider>> {
-        return this.write(event);
+        applyRouteRealmIDToBody(event, data);
+
+        const entity = await this.service.create(data, buildActorContext(event));
+
+        return { data: entity, meta: {} };
     }
 
     // ---------------------------------------------------------
@@ -575,155 +535,6 @@ export class IdentityProviderController {
             pendingLoginId,
             providerId: id,
         });
-    }
-
-    // ---------------------------------------------------------
-
-    private async write(event: IAppEvent, options: {
-        updateOnly?: boolean
-    } = {}): Promise<EntityRecordResponse<IdentityProvider>> {
-        let group: string;
-        const id = getRequestParamID(event, { isUUID: false });
-        const body = await readRequestBody(event);
-
-        applyRouteRealmIDToBody(event, body);
-
-        let entity: IdentityProvider | null | undefined;
-
-        if (id) {
-            // A realm key that does not resolve is refused: dropping the
-            // predicate would address a row of whichever realm holds the
-            // name. Resolved once, before the id and the name lookup.
-            const realm = typeof body.realmId === 'string' ?
-                await this.realmRepository.resolveOrFail(body.realmId) :
-                undefined;
-
-            if (realm) {
-                // a realm named by a (possibly uuid-shaped) name is stored by its id
-                body.realmId = realm.id;
-            }
-
-            entity = await findOneByIdOrNameKey(id, this.repository, async (key) => {
-                const where: Record<string, any> = { ...key };
-
-                if (realm) {
-                    where.realmId = realm.id;
-
-                    return await this.repository.findOneBy(where);
-                }
-
-                if (where.id) {
-                    // A UUID key names one specific row and needs no realm.
-                    return await this.repository.findOneBy(where);
-                }
- 
-                // Without a realm a name key addresses the row a create with
-                // the same body would write: the actor's realm. An actor
-                // without one cannot create here either, so it matches
-                // nothing.
-                const actorRealmId = useRequestIdentity(event)?.realmId;
-
-                return actorRealmId ?
-                    await this.repository.findOneBy({ ...where, realmId: actorRealmId }) :
-                    null;
-            });
-
-            // Only a NAME key may upsert-create. A uuid key matching neither
-            // an id nor a name is a 404 (creating would write a different id).
-            if (!entity && (options.updateOnly || isUUID(id))) {
-                throw new EntityNotFoundError();
-            }
-        } else if (options.updateOnly) {
-            throw new EntityNotFoundError();
-        }
-
-        const permissionEvaluator = useRequestPermissionEvaluator(event);
-
-        if (entity) {
-            await permissionEvaluator.preEvaluate({ name: PermissionName.IDENTITY_PROVIDER_UPDATE });
-
-            group = ValidatorGroup.UPDATE;
-        } else {
-            await permissionEvaluator.preEvaluate({ name: PermissionName.IDENTITY_PROVIDER_CREATE });
-
-            group = ValidatorGroup.CREATE;
-        }
-
-        const validator = new IdentityProviderValidator();
-        const data = await validator.run(body, { group });
-
-        const attributesValidator = new IdentityProviderAttributesValidator();
-        const attributes = await attributesValidator.run(body);
-
-        // A provider is realm-bound, so null is "no value" like an absent
-        // key: the actor realm fills it below. Dropping it also keeps the
-        // join-column lookup off a null on a non-nullable column.
-        if (data.realmId === null) {
-            const input: Partial<IdentityProvider> = data;
-
-            delete input.realmId;
-        }
-
-        await this.repository.validateJoinColumns(data);
-
-        if (entity) {
-            // The stored row and the merged row must both pass (#3654).
-            const next = { ...entity, ...data };
-
-            await evaluateRecordUpdate(permissionEvaluator, {
-                name: PermissionName.IDENTITY_PROVIDER_UPDATE,
-                current: {
-                    realm: entity.realmId,
-                    data: { [BuiltInPolicyType.ATTRIBUTES]: { ...entity } },
-                },
-                next: {
-                    realm: next.realmId,
-                    data: { [BuiltInPolicyType.ATTRIBUTES]: next },
-                },
-            });
-        } else {
-            if (!data.realmId) {
-                const identity = useRequestIdentityOrFail(event);
-
-                data.realmId = identity.realmId;
-            }
-
-            await evaluateRecord(permissionEvaluator, {
-                name: PermissionName.IDENTITY_PROVIDER_CREATE,
-                realm: data.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: data },
-            });
-        }
-
-        await this.repository.checkUniqueness(data, entity || undefined);
-
-        if (entity) {
-            // A partial update must not delete attributes it never mentioned.
-            // The payload is partial by contract, so automation written before
-            // `requiredAmr` / `requiredAcr` existed would otherwise turn the
-            // upstream assurance gate off by saying nothing about it. A caller
-            // clears an attribute by sending it as `null`, which is what the
-            // console submits for a blank field.
-            //
-            // A protocol switch is the exception and still replaces: the old
-            // protocol's rows (an LDAP bind password) are dead configuration
-            // no code reads any more, and keeping them leaves a secret behind.
-            const keepAll = entity.protocol === data.protocol;
-
-            entity = this.repository.merge(entity, data);
-            await this.repository.saveWithEA(entity, attributes, { keepAll });
-
-            event.response.status = 202;
-
-            return { data: entity, meta: {} };
-        }
-
-        entity = this.repository.create(data);
-        await this.repository.saveWithEA(entity, attributes);
-
-        event.response.status = 201;
-
-        return { data: entity, meta: {} };
     }
 
     // ---------------------------------------------------------

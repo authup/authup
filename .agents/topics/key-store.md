@@ -124,7 +124,7 @@ verifies/decrypts, `disabled` neither. Imported signature keys may carry a
   secrets (clients.md), identity-provider secrets.
 - **Identity-provider secrets:** `IdentityProviderRepositoryAdapter` encrypts
   exactly `IDENTITY_PROVIDER_SECRET_ATTRIBUTES` (OAuth2/OIDC `clientSecret`,
-  LDAP `password`) in `saveWithEA` and decrypts after extension. Writes never
+  LDAP `password`) in `save` and decrypts after every read. Writes never
   sniff: every written value is encrypted, `v1.`-prefixed ones included
   (nothing legitimately echoes a blob, and keeping prefixed values raw would
   bypass encryption). Reads use the prefix: legacy plaintext passes through and

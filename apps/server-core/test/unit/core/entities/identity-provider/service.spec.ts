@@ -1,0 +1,231 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import { randomUUID } from 'node:crypto';
+import type { IdentityProvider, OAuth2IdentityProvider } from '@authup/core-kit';
+import { IdentityProviderProtocol, PermissionName } from '@authup/core-kit';
+import { ErrorCode } from '@authup/errors';
+import {
+    createAllowAllActor,
+    createDenyAllActor,
+    createNonMasterRealmActor,
+} from '@authup/server-test-kit';
+import {
+    beforeEach,
+    describe,
+    expect,
+    it,
+} from 'vitest';
+import { IdentityProviderService } from '../../../../../src/core/entities/identity-provider/service.ts';
+import { readEvaluatedRecordRealms } from '../../helpers/index.ts';
+import { createFakeLdapIdentityProvider, createFakeOAuth2IdentityProvider } from '../../../../utils/index.ts';
+import { FakeRealmRepository } from '../realm/fake-repository.ts';
+import { FakeIdentityProviderRepository } from './fake-repository.ts';
+
+const READ_PERMISSION_NAMES = [
+    PermissionName.IDENTITY_PROVIDER_READ,
+    PermissionName.IDENTITY_PROVIDER_UPDATE,
+    PermissionName.IDENTITY_PROVIDER_DELETE,
+];
+
+describe('core/entities/identity-provider/service', () => {
+    let repository: FakeIdentityProviderRepository;
+    let service: IdentityProviderService;
+
+    beforeEach(() => {
+        repository = new FakeIdentityProviderRepository();
+        service = new IdentityProviderService({
+            repository,
+            realmRepository: new FakeRealmRepository(),
+        });
+    });
+
+    function seed(data: Partial<IdentityProvider> = {}) : IdentityProvider {
+        const input : Record<string, any> = createFakeOAuth2IdentityProvider();
+
+        delete input.clientSecret;
+
+        return repository.seed({
+            ...input,
+            realmId: randomUUID(),
+            ...data,
+        } as Partial<IdentityProvider>);
+    }
+
+    describe('getMany', () => {
+        it('should list without a permission (the login page lists anonymously)', async () => {
+            seed();
+
+            const result = await service.getMany({}, createDenyAllActor());
+
+            expect(result.data).toHaveLength(1);
+        });
+    });
+
+    describe('getOne', () => {
+        it('should evaluate a read permission on the record realm', async () => {
+            const entity = seed();
+            const actor = createAllowAllActor();
+
+            await expect(service.getOne(entity.id, actor)).resolves.toEqual(entity);
+
+            expect(actor.permissionEvaluator.evaluateOneOfCalls).toHaveLength(1);
+            expect(actor.permissionEvaluator.evaluateOneOfCalls[0].name).toEqual(READ_PERMISSION_NAMES);
+        });
+
+        it('should refuse without a read permission', async () => {
+            const entity = seed();
+
+            await expect(service.getOne(entity.id, createDenyAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+        });
+
+        it('should answer an unknown provider with not found', async () => {
+            await expect(service.getOne(randomUUID(), createAllowAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+        });
+    });
+
+    describe('create', () => {
+        it('should default the realm to the actor\'s and carry the settings to the save', async () => {
+            const actor = createNonMasterRealmActor();
+            const input = createFakeOAuth2IdentityProvider();
+
+            const entity = await service.create({ ...input }, actor) as OAuth2IdentityProvider;
+
+            expect(entity.realmId).toEqual(actor.identity!.data.realmId);
+            expect(actor.permissionEvaluator.preEvaluateCalls)
+                .toContainEqual({ name: PermissionName.IDENTITY_PROVIDER_CREATE });
+            expect(readEvaluatedRecordRealms(actor.permissionEvaluator, PermissionName.IDENTITY_PROVIDER_CREATE))
+                .toEqual([actor.identity!.data.realmId]);
+
+            expect(repository.saveCalls).toHaveLength(1);
+            expect(repository.saveCalls[0].options?.protocolSwitch).toBeFalsy();
+            expect(repository.saveCalls[0].entity).toMatchObject({
+                clientId: input.clientId,
+                clientSecret: input.clientSecret,
+                tokenUrl: input.tokenUrl,
+            });
+        });
+
+        it('should refuse without the create permission and save nothing', async () => {
+            await expect(service.create(createFakeOAuth2IdentityProvider(), createDenyAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+
+            expect(repository.saveCalls).toHaveLength(0);
+        });
+
+        it('should refuse settings of another protocol', async () => {
+            await expect(service.create({
+                ...createFakeLdapIdentityProvider(),
+                protocol: IdentityProviderProtocol.OAUTH2,
+            }, createNonMasterRealmActor())).rejects.toBeDefined();
+
+            expect(repository.saveCalls).toHaveLength(0);
+        });
+    });
+
+    describe('update', () => {
+        it('should evaluate the stored and the updated row and keep omitted settings', async () => {
+            const entity = seed();
+            const actor = createAllowAllActor();
+
+            await service.update(entity.id, {
+                protocol: IdentityProviderProtocol.OAUTH2,
+                displayName: 'renamed',
+                clientId: 'client',
+                tokenUrl: 'https://example.com/token',
+                authorizeUrl: 'https://example.com/authorize',
+            }, actor);
+
+            expect(actor.permissionEvaluator.preEvaluateCalls)
+                .toContainEqual({ name: PermissionName.IDENTITY_PROVIDER_UPDATE });
+            expect(readEvaluatedRecordRealms(actor.permissionEvaluator, PermissionName.IDENTITY_PROVIDER_UPDATE))
+                .toEqual([entity.realmId, entity.realmId]);
+
+            expect(repository.saveCalls).toHaveLength(1);
+            expect(repository.saveCalls[0].options).toEqual({ protocolSwitch: false });
+            expect(repository.saveCalls[0].entity).not.toHaveProperty('clientSecret');
+        });
+
+        it('should flag a protocol switch to the repository', async () => {
+            const entity = seed();
+            const ldap : Record<string, any> = createFakeLdapIdentityProvider();
+
+            delete ldap.name;
+
+            await service.update(entity.id, ldap, createAllowAllActor());
+
+            expect(repository.saveCalls[0].options).toEqual({ protocolSwitch: true });
+            expect(repository.saveCalls[0].entity.protocol).toEqual(IdentityProviderProtocol.LDAP);
+        });
+
+        it('should refuse without the update permission', async () => {
+            const entity = seed();
+
+            await expect(service.update(entity.id, { protocol: entity.protocol }, createDenyAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+
+            expect(repository.saveCalls).toHaveLength(0);
+        });
+
+        it('should answer an unknown provider with not found', async () => {
+            await expect(service.update(randomUUID(), { protocol: 'oauth2' }, createAllowAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+        });
+    });
+
+    describe('save', () => {
+        it('should create a provider a name key matches none of in the actor realm', async () => {
+            const actor = createNonMasterRealmActor();
+            const { name, ...input } = createFakeOAuth2IdentityProvider();
+
+            const { entity, created } = await service.save(name, { ...input, name }, actor);
+
+            expect(created).toBe(true);
+            expect(entity.realmId).toEqual(actor.identity!.data.realmId);
+        });
+
+        it('should update the provider of the actor realm a name key matches', async () => {
+            const actor = createNonMasterRealmActor();
+            const entity = seed({ realmId: actor.identity!.data.realmId });
+
+            const { created } = await service.save(entity.name, {
+                protocol: IdentityProviderProtocol.OAUTH2,
+                clientId: 'client',
+                tokenUrl: 'https://example.com/token',
+                authorizeUrl: 'https://example.com/authorize',
+            }, actor);
+
+            expect(created).toBe(false);
+        });
+    });
+
+    describe('delete', () => {
+        it('should evaluate the delete permission on the record realm', async () => {
+            const entity = seed();
+            const actor = createAllowAllActor();
+
+            await service.delete(entity.id, actor);
+
+            expect(actor.permissionEvaluator.preEvaluateCalls)
+                .toContainEqual({ name: PermissionName.IDENTITY_PROVIDER_DELETE });
+            expect(readEvaluatedRecordRealms(actor.permissionEvaluator, PermissionName.IDENTITY_PROVIDER_DELETE))
+                .toEqual([entity.realmId]);
+            expect(repository.getAll()).toHaveLength(0);
+        });
+
+        it('should refuse without the delete permission', async () => {
+            const entity = seed();
+
+            await expect(service.delete(entity.id, createDenyAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+
+            expect(repository.getAll()).toHaveLength(1);
+        });
+    });
+});

@@ -152,6 +152,7 @@ import {
     EntityStatsService,
     IdentityProviderAccountService,
     IdentityProviderRoleMappingService,
+    IdentityProviderService,
     KeyProvisioner,
     KeyService,
     LoginThrottleService,
@@ -711,7 +712,10 @@ export class HTTPControllerModule {
             },
 
             repository,
-            realmRepository: new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache)),
+            service: new IdentityProviderService({
+                repository,
+                realmRepository: new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache)),
+            }),
             accountManager,
             linkStore,
 

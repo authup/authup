@@ -25,6 +25,7 @@ import {
     AttributeKind,
     AttributeValueType,
     EntityType,
+    IDENTITY_PROVIDER_PROPERTY_NAMES_ALL,
     RealmAttributeName,
     UserAttributeName,
     decodeAttributeValue,
@@ -32,6 +33,7 @@ import {
 } from '@authup/core-kit';
 import { hasOwnProperty, isObject } from '@authup/kit';
 import {
+    IdentityProviderAttributeEntity,
     RealmAttributeEntity,
     RoleAttributeEntity,
     UserAttributeEntity,
@@ -555,6 +557,12 @@ export const ROLE_ATTRIBUTE_STORE : AttributeStore = {
     target: RoleAttributeEntity,
     foreignKey: 'roleId',
     attributes: true,
+};
+
+export const IDENTITY_PROVIDER_ATTRIBUTE_STORE : AttributeStore = {
+    target: IdentityProviderAttributeEntity,
+    foreignKey: 'providerId',
+    properties: IDENTITY_PROVIDER_PROPERTY_NAMES_ALL,
 };
 
 /**
