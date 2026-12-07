@@ -92,14 +92,13 @@ export function buildConfigReadGates() : Record<string, FieldReadGate> {
 /**
  * A filter on a setting matches only the rows the actor may read the
  * setting of, and is refused when it may read none: an anonymous filter
- * would otherwise tell which providers hold a value.
+ * would otherwise tell which providers hold a value. Through a relation
+ * the hook sees the provider's own key name, and the decoder rebases the
+ * condition onto the relation.
  */
 export function createConfigFiltersGate() : Validator<QueryDecodeContext | undefined> {
     return async (input: IFilter, context) => {
-        const segments = input.field.split('.');
-        const name = segments[segments.length - 1];
-
-        if (!context || !context.actor || !SETTINGS.includes(name)) {
+        if (!context || !context.actor || !SETTINGS.includes(input.field)) {
             return input;
         }
 
@@ -109,8 +108,7 @@ export function createConfigFiltersGate() : Validator<QueryDecodeContext | undef
             return input;
         }
 
-        // a condition reads the provider row, which a relation path is not
-        if (!verdict || segments.length > 1) {
+        if (!verdict) {
             throw new FiltersParseError({
                 message: `The key ${input.field} can not be filtered by.`,
                 code: ErrorCode.KEY_VALIDATE_REJECTED,

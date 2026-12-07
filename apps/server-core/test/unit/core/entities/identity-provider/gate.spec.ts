@@ -31,11 +31,6 @@ describe('core/entities/identity-provider/gate', () => {
         expect(JSON.stringify(output)).toContain('realm');
     });
 
-    it('should refuse a setting filter below a relation under a conditional reach', async () => {
-        await expect(gate(new Filter('eq', 'provider.clientId', 'foo'), { actor: conditionalActor() }))
-            .rejects.toBeDefined();
-    });
-
     it('should refuse a secret below a relation and gate it at the root', async () => {
         const gates = buildConfigReadGates();
         const actor = createAllowAllActor();

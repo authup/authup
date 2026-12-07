@@ -193,6 +193,8 @@ describe('src/http/controllers/identity-provider (query)', () => {
     });
 
     describe('through a relation', () => {
+        let partialReach: string;
+
         async function mappings(path: string, authorization: string) : Promise<Record<string, any>[]> {
             const response = await httpRequest(suite, 'GET', `/identity-provider-role-mappings${path}`, { headers: { authorization } });
 
@@ -211,21 +213,7 @@ describe('src/http/controllers/identity-provider (query)', () => {
 
             await suite.client.identityProviderRoleMapping.create({ providerId: foreign.id, roleId: foreignRole.id });
             await suite.client.identityProviderRoleMapping.create({ providerId: own.id, roleId: ownRole.id });
-        });
 
-        it('should never serve a secret through a relation, not even to an admin', async () => {
-            const data = await mappings(
-                `?filter%5BproviderId%5D=${foreign.id}&include=provider&fields%5Bprovider%5D=%2BclientSecret,%2BclientId`,
-                ADMIN,
-            );
-
-            expect(data).toHaveLength(1);
-            expect(data[0].provider.id).toEqual(foreign.id);
-            expect(data[0].provider.clientId).toEqual('query-foreign');
-            expect(data[0].provider).not.toHaveProperty('clientSecret');
-        });
-
-        it('should serve the settings of a provider the reader reaches only', async () => {
             // lists every mapping, but reaches the providers of its own realm alone
             const secret = 'identity-provider-relation-secret';
             const { data: client } = await suite.client.client.create({
@@ -256,7 +244,23 @@ describe('src/http/controllers/identity-provider (query)', () => {
                 client_secret: secret,
             });
 
-            const data = await mappings('?include=provider&fields%5Bprovider%5D=%2BtokenUrl', `Bearer ${token.access_token}`);
+            partialReach = `Bearer ${token.access_token}`;
+        });
+
+        it('should never serve a secret through a relation, not even to an admin', async () => {
+            const data = await mappings(
+                `?filter%5BproviderId%5D=${foreign.id}&include=provider&fields%5Bprovider%5D=%2BclientSecret,%2BclientId`,
+                ADMIN,
+            );
+
+            expect(data).toHaveLength(1);
+            expect(data[0].provider.id).toEqual(foreign.id);
+            expect(data[0].provider.clientId).toEqual('query-foreign');
+            expect(data[0].provider).not.toHaveProperty('clientSecret');
+        });
+
+        it('should serve the settings of a provider the reader reaches only', async () => {
+            const data = await mappings('?include=provider&fields%5Bprovider%5D=%2BtokenUrl', partialReach);
 
             const ownRow = data.find((row) => row.providerId === own.id);
             const foreignRow = data.find((row) => row.providerId === foreign.id);
@@ -264,6 +268,38 @@ describe('src/http/controllers/identity-provider (query)', () => {
             expect(ownRow!.provider.tokenUrl).toEqual('https://own.example.com/token');
             expect(foreignRow).toBeDefined();
             expect(foreignRow!.provider ?? {}).not.toHaveProperty('tokenUrl');
+        });
+
+        it('should narrow a filter on a setting through a relation to the providers the reader reaches', async () => {
+            const foreignValue = await mappings(
+                '?include=provider&filter%5Bprovider.tokenUrl%5D=https://foreign.example.com/token',
+                partialReach,
+            );
+
+            expect(foreignValue).toEqual([]);
+
+            const ownValue = await mappings(
+                '?include=provider&filter%5Bprovider.tokenUrl%5D=https://own.example.com/token',
+                partialReach,
+            );
+
+            expect(ownValue.map((row) => row.providerId)).toEqual([own.id]);
+
+            // without a narrowing reach the filter needs an anchor
+            const admin = await mappings(
+                `?include=provider&filter%5BproviderId%5D=${foreign.id}&filter%5Bprovider.tokenUrl%5D=https://foreign.example.com/token`,
+                ADMIN,
+            );
+
+            expect(admin.map((row) => row.providerId)).toEqual([foreign.id]);
+        });
+
+        it('should filter by a list-valued assurance setting, stored as text', async () => {
+            const { data: provider } = await suite.client.identityProvider.create(createFakeOAuth2IdentityProvider({ requiredAmr: 'mfa otp' }));
+
+            const data = await rows(`?filter%5Bid%5D=${provider.id}&filter%5BrequiredAmr%5D=mfa%20otp&fields=%2BrequiredAmr`, ADMIN);
+
+            expect(data.map((row) => row.requiredAmr)).toEqual(['mfa otp']);
         });
     });
 });
