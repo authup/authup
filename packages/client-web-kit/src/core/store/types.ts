@@ -39,6 +39,12 @@ export type StorePreferences = {
     colorMode?: Ref<string>
 };
 
+/**
+ * A user record handed to the store (`setUser`): the preferences it carries,
+ * when it carries them, are what the account holds.
+ */
+export type StorePreferenceRecord = Pick<User, 'id'> & Partial<Pick<User, 'locale' | 'colorMode'>>;
+
 export type StorePreferenceSyncContext = {
     client: IClient,
     preferences: StorePreferences,

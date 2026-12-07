@@ -11,7 +11,7 @@ import type { OAuth2TokenIntrospectionResponse } from '@authup/specs';
 import type { Ref } from 'vue';
 import { watch } from 'vue';
 import { COLOR_MODE_UNSET, LOCALE_UNSET } from '../cookie.ts';
-import type { StorePreferenceSyncContext } from './types.ts';
+import type { StorePreferenceRecord, StorePreferenceSyncContext } from './types.ts';
 
 /**
  * How long a switcher may keep moving before its value goes up, so a rapid
@@ -21,6 +21,7 @@ const WRITE_DELAY = 300;
 
 type Preference = {
     name: UserAttributeName,
+    field: 'locale' | 'colorMode',
     claim: 'locale' | 'color_mode',
     unset: string,
     ref: Ref<string>,
@@ -57,6 +58,7 @@ export function createStorePreferenceSync(ctx: StorePreferenceSyncContext) {
     if (ctx.preferences.locale) {
         preferences.push({
             name: UserAttributeName.LOCALE,
+            field: 'locale',
             claim: 'locale',
             unset: LOCALE_UNSET,
             ref: ctx.preferences.locale,
@@ -68,6 +70,7 @@ export function createStorePreferenceSync(ctx: StorePreferenceSyncContext) {
     if (ctx.preferences.colorMode) {
         preferences.push({
             name: UserAttributeName.COLOR_MODE,
+            field: 'colorMode',
             claim: 'color_mode',
             unset: COLOR_MODE_UNSET,
             ref: ctx.preferences.colorMode,
@@ -228,6 +231,32 @@ export function createStorePreferenceSync(ctx: StorePreferenceSyncContext) {
         }
     };
 
+    /**
+     * A saved user record of the signed-in subject (the account console's
+     * profile form) states what the account holds now: the refs and `known`
+     * follow it like a seed, so nothing echoes back up and a later switch is
+     * written as usual. A record that does not carry a preference leaves it.
+     */
+    const apply = (input: StorePreferenceRecord) => {
+        if (!subject || input.id !== subject) {
+            return;
+        }
+
+        for (const preference of preferences) {
+            const value = input[preference.field];
+
+            if (typeof value === 'undefined') {
+                continue;
+            }
+
+            clearTimeout(preference.timer);
+            preference.timer = undefined;
+
+            preference.known = value || preference.unset;
+            preference.ref.value = preference.known;
+        }
+    };
+
     const reset = () => {
         subject = undefined;
         invalidate();
@@ -235,6 +264,7 @@ export function createStorePreferenceSync(ctx: StorePreferenceSyncContext) {
 
     return {
         seed,
+        apply,
         reset,
     };
 }
