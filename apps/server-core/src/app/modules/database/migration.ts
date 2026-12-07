@@ -31,18 +31,7 @@ export async function withMigrationLock<T>(
     dataSource: DataSource,
     fn: (queryRunner: QueryRunner) => Promise<T>,
 ): Promise<T> {
-    const queryRunner = dataSource.createQueryRunner();
-
-    try {
-        return await withDatabaseLock(
-            queryRunner,
-            MIGRATION_DATABASE_LOCK,
-            () => fn(queryRunner),
-            DATABASE_LOCK_OPTIONS,
-        );
-    } finally {
-        await queryRunner.release();
-    }
+    return withDatabaseLock(dataSource, MIGRATION_DATABASE_LOCK, fn, DATABASE_LOCK_OPTIONS);
 }
 
 function hasConfiguredMigrations(dataSource: DataSource): boolean {

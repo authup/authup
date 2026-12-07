@@ -17,7 +17,7 @@ import {
 } from 'vitest';
 import { RoleEntity, UserRoleEntity } from '../../../../../src/adapters/database/domains/index.ts';
 import { DatabaseInjectionKey } from '../../../../../src/app/modules/database/index.ts';
-import { removeEntityDependents } from '../../../../../src/app/modules/database/repositories/entity/index.ts';
+import { removeAuditedEntityDependents } from '../../../../../src/app/modules/database/repositories/entity/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeClient,
@@ -171,7 +171,7 @@ describe('event (cascaded deletes)', () => {
 
         const dataSource = suite.container.resolve(DatabaseInjectionKey.DataSource);
 
-        await removeEntityDependents(dataSource.manager, RoleEntity, role.id, { chunkSize: 2 });
+        await removeAuditedEntityDependents(dataSource.manager, RoleEntity, role.id, { chunkSize: 2 });
 
         expect(await dataSource.getRepository(UserRoleEntity).countBy({ roleId: role.id })).toEqual(0);
         expect(await dataSource.getRepository(RoleEntity).countBy({ id: role.id })).toEqual(1);
