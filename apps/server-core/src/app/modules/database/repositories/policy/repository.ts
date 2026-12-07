@@ -94,8 +94,9 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
 
     /**
      * Every node of the tree is saved on its own with its options (REPLACE:
-     * an option the node does not carry is deleted), never by cascade, in
-     * one transaction.
+     * an option the node does not carry is deleted), never by cascade. On
+     * mysql and postgres the tree is written in one transaction; on
+     * better-sqlite3 node by node, since that driver shares one query runner.
      */
     override async save(entity: Policy): Promise<Policy> {
         const { manager } = this.repository;
