@@ -6,6 +6,8 @@
  */
 
 import { defineSchema } from '@rapiq/core';
+import { POLICY_OPTION_NAMES } from '@authup/access';
+import type { PolicyOptionName } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
@@ -13,7 +15,17 @@ import { createTimestampFiltersGate } from '../../query/filters.ts';
 
 const schemaMapping = { children: EntityType.POLICY, realm: EntityType.REALM };
 
-export const policySchema = defineSchema<Policy>({
+type PolicyRecord = Policy & Partial<Record<PolicyOptionName, string>>;
+
+/**
+ * The options lead no index: their values are text, which no
+ * `(kind, name, value)` index of the attribute table can hold. A filter
+ * on one is anchored by another key (`type`, `realmId`, `parentId`).
+ * The JSON options, which no operand matches, are not filterable.
+ */
+const FILTER_OPTIONS = POLICY_OPTION_NAMES.filter((name) => name !== 'query' && name !== 'names' && name !== 'types');
+
+export const policySchema = defineSchema<PolicyRecord>({
     name: EntityType.POLICY,
     indexes: [
         ['id'],
@@ -40,10 +52,11 @@ export const policySchema = defineSchema<Policy>({
             'createdAt',
             'updatedAt',
         ],
+        allowed: [...POLICY_OPTION_NAMES],
     },
     filters: {
         arrays: [],
-        allowed: ['id', 'name', 'displayName', 'type', 'parentId', 'realmId', 'builtIn', 'createdAt', 'updatedAt'],
+        allowed: ['id', 'name', 'displayName', 'type', 'parentId', 'realmId', 'builtIn', 'createdAt', 'updatedAt', ...FILTER_OPTIONS],
         indexed: true,
         validate: createTimestampFiltersGate(),
     },

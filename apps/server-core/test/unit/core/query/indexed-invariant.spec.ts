@@ -13,6 +13,7 @@ import {
     or,
 } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
+import { POLICY_OPTION_NAMES } from '@authup/access';
 import { IDENTITY_PROVIDER_PROPERTY_NAMES_ALL } from '@authup/core-kit';
 import { queryCodec, schemas } from '../../../../src/core/query/module.ts';
 import { decodeQuery } from '../../../../src/core/query/index.ts';
@@ -21,7 +22,10 @@ import { decodeQuery } from '../../../../src/core/query/index.ts';
 const INCLUDE_ONLY = new Set(['eventReference']);
 
 // Text settings of an attribute table without a value index: anchored by another key, see the spec below.
-const UNINDEXED = new Set(IDENTITY_PROVIDER_PROPERTY_NAMES_ALL.map((name) => `identityProvider.${name}`));
+const UNINDEXED = new Set([
+    ...IDENTITY_PROVIDER_PROPERTY_NAMES_ALL.map((name) => `identityProvider.${name}`),
+    ...POLICY_OPTION_NAMES.map((name) => `policy.${name}`),
+]);
 
 /**
  * The invariant the index declarations rest on: every allowed filter key
@@ -65,6 +69,11 @@ describe('core/query (indexed invariant)', () => {
     it('should decode an identity provider setting with an anchor and refuse it alone', async () => {
         await expect(decodeQuery({ filter: { protocol: 'oauth2', clientId: 'foo' } }, { schema: 'identityProvider' })).resolves.toBeDefined();
         await expect(decodeQuery({ filter: { clientId: 'foo' } }, { schema: 'identityProvider' })).rejects.toBeDefined();
+    });
+
+    it('should decode a policy option with an anchor and refuse it alone', async () => {
+        await expect(decodeQuery({ filter: { type: 'composite', decisionStrategy: 'unanimous' } }, { schema: 'policy' })).resolves.toBeDefined();
+        await expect(decodeQuery({ filter: { decisionStrategy: 'unanimous' } }, { schema: 'policy' })).rejects.toBeDefined();
     });
 
     /**

@@ -31,6 +31,7 @@ import {
     decodeAttributeValue,
     encodeAttributeValue,
 } from '@authup/core-kit';
+import { POLICY_OPTION_NAMES } from '@authup/access';
 import { hasOwnProperty, isObject } from '@authup/kit';
 import {
     IdentityProviderAttributeEntity,
@@ -691,4 +692,5 @@ export const ATTRIBUTE_KEY_RESOLVERS : KeyResolverMap<TypeormKeyResolver> = defi
     [EntityType.ROLE]: buildAttributeKeyResolvers(ROLE_ATTRIBUTE_STORE),
     [EntityType.REALM]: buildAttributeKeyResolvers(REALM_ATTRIBUTE_STORE),
     [EntityType.IDENTITY_PROVIDER]: buildAttributeKeyResolvers(IDENTITY_PROVIDER_ATTRIBUTE_STORE),
+    [EntityType.POLICY]: buildAttributeKeyResolvers(POLICY_ATTRIBUTE_STORE, [...POLICY_OPTION_NAMES]),
 });
