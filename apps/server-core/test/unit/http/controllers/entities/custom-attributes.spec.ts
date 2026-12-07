@@ -155,17 +155,16 @@ describe('src/http/controllers (custom attributes)', () => {
         await Promise.all(ids.map((id) => suite.client.user.delete(id)));
     });
 
-    it('should read legacy rows as before and filter a bare one', async () => {
+    it('should read legacy rows as before and filter one once written again', async () => {
         const { data: user } = await suite.client.user.create(createFakeUser());
         const rows = suite.dataSource.getRepository(UserAttributeEntity);
 
         // rows from before value types: no type, so the column default
-        // `legacy`, hashed by the migration's backfill
+        // `legacy`, and no hash until their next write
         await rows.insert([
             {
                 name: 'team',
                 value: 'sales',
-                valueHash: hashAttributeValue('sales'),
                 userId: user.id,
                 realmId: user.realmId,
             },
@@ -190,6 +189,10 @@ describe('src/http/controllers (custom attributes)', () => {
             quoted: 'x',
             flag: true,
         });
+        expect(await findUserIds('filter[attributes.team]=sales', [user.id])).toEqual([]);
+
+        await suite.client.user.update(user.id, { attributes: { team: 'sales' } });
+
         expect(await findUserIds('filter[attributes.team]=sales', [user.id])).toEqual([user.id]);
 
         await suite.client.user.delete(user.id);

@@ -19,84 +19,14 @@
  *   as a boolean or number.
  * - Every attribute table gains `value_hash` and a `(kind, name, value_hash)`
  *   index: a filter on an attribute (`attributes.<key>`, `locale`) compares
- *   the hash, since `value` stays `text` of any length. The hash is SHA-256
- *   of the lowercased value, computed in node: the backfill below reads the
- *   rows in batches and hashes them in JavaScript, because the databases'
- *   `lower` disagrees with JavaScript's on some non-ASCII text. The
- *   identity-provider secrets (`clientSecret`, `password`) get no hash.
+ *   the hash, since `value` stays `text` of any length. The hash is computed
+ *   in node on write, so an existing row gets it on its next write and is
+ *   not matched by a filter until then.
  * - `auth_realm_attributes`: the settings of a realm (#4004), one row per set
  *   property, shaped like the other attribute tables.
  */
 
-import { createHash } from 'node:crypto';
 import type { MigrationInterface, QueryRunner } from 'typeorm';
-
-const BATCH_SIZE = 500;
-
-const TABLES : { name: string, unhashed: string[] }[] = [
-    { name: 'auth_user_attributes', unhashed: [] },
-    { name: 'auth_role_attributes', unhashed: [] },
-    { name: 'auth_policy_attributes', unhashed: [] },
-    { name: 'auth_identity_provider_attributes', unhashed: ['clientSecret', 'password'] },
-];
-
-function hashValue(value: string) : string {
-    return createHash('sha256').update(value.toLowerCase()).digest('hex');
-}
-
-async function backfillValueHashes(
-    queryRunner: QueryRunner,
-    quote: (name: string) => string,
-    param: (index: number) => string,
-) {
-    for (const table of TABLES) {
-        let last : string | undefined;
-
-        while (true) {
-            const rows : {
-                id: string,
-                name: string,
-                value: string
-            }[] = await queryRunner.query(
-                `SELECT ${quote('id')}, ${quote('name')}, ${quote('value')} FROM ${quote(table.name)} ` +
-                `WHERE ${quote('value')} IS NOT NULL${last ? ` AND ${quote('id')} > ${param(1)}` : ''} ` +
-                `ORDER BY ${quote('id')} LIMIT ${BATCH_SIZE}`,
-                last ? [last] : [],
-            );
-
-            // one statement per batch: `CASE id WHEN ? THEN ? ... END`
-            const hashed = rows.filter((row) => !table.unhashed.includes(row.name));
-
-            if (hashed.length > 0) {
-                const parameters : string[] = [];
-                const cases : string[] = [];
-
-                for (const row of hashed) {
-                    parameters.push(row.id, hashValue(row.value));
-                    cases.push(`WHEN ${param(parameters.length - 1)} THEN ${param(parameters.length)}`);
-                }
-
-                const ids = hashed.map((row) => {
-                    parameters.push(row.id);
-
-                    return param(parameters.length);
-                });
-
-                await queryRunner.query(
-                    `UPDATE ${quote(table.name)} SET ${quote('value_hash')} = CASE ${quote('id')} ${cases.join(' ')} END ` +
-                    `WHERE ${quote('id')} IN (${ids.join(', ')})`,
-                    parameters,
-                );
-            }
-
-            if (rows.length < BATCH_SIZE) {
-                break;
-            }
-
-            last = rows[rows.length - 1].id;
-        }
-    }
-}
 
 export class TypedAttributesAndRealmSettings1796394905962 implements MigrationInterface {
     name = 'TypedAttributesAndRealmSettings1796394905962';
@@ -219,8 +149,6 @@ export class TypedAttributesAndRealmSettings1796394905962 implements MigrationIn
         await queryRunner.query(`
             UPDATE "auth_user_attributes" SET "kind" = 'internal' WHERE "name" IN ('locale', 'colorMode')
         `);
-
-        await backfillValueHashes(queryRunner, (name) => `"${name}"`, (index) => `$${index}`);
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {

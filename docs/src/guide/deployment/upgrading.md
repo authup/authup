@@ -17,9 +17,9 @@ Roles gain the same map. Both are written as `attributes: { key: value }` in the
 body; a `null` value deletes the key, and keys the body does not name are kept. `locale` and
 `colorMode` stay top-level user fields and are written through the user
 (`POST /users/:id` with `{ locale }`); a `/user-attributes` row named `locale` or `colorMode` is
-refused with `400`. Stored values read exactly as before. A string stored before the upgrade
-in its JSON-quoted form (most values written since beta.66) is matched by an attribute filter only
-once it is written again.
+refused with `400`. Stored values read exactly as before, but a value stored before the upgrade is
+matched by an attribute filter (`filter[attributes.<key>]`, `filter[locale]`) only once it is
+written again; a negated filter (`!value`) does not exclude it until then.
 
 A custom attribute key consists of dot-separated segments of letters, digits and `_`, with `-` and
 `:` inside a segment; a value is any JSON value but `null`, at most 4096 characters as stored (a
