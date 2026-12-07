@@ -52,78 +52,72 @@ export class EventAggregateRepositoryAdapter implements IEventAggregateRepositor
     }
 
     protected async recomputeLocked(day: string): Promise<void> {
-        const queryRunner = this.dataSource.createQueryRunner();
+        await withDatabaseLock(this.dataSource, EVENT_AGGREGATE_DATABASE_LOCK, async () => {
+            const next = new Date(`${day}T00:00:00.000Z`);
 
-        try {
-            await withDatabaseLock(queryRunner, EVENT_AGGREGATE_DATABASE_LOCK, async () => {
-                const next = new Date(`${day}T00:00:00.000Z`);
+            next.setUTCDate(next.getUTCDate() + 1);
 
-                next.setUTCDate(next.getUTCDate() + 1);
+            const qb = this.dataSource.getRepository(EventEntity).createQueryBuilder('event');
+            const { normalize } = applyGroupedQuery(qb, defineQuery<Event>({
+                filters: and(
+                    gte('createdAt', `${day}T00:00:00.000Z`),
+                    lt('createdAt', next.toISOString()),
+                ),
+                groups: ['realmId', 'scope', 'name', 'refType'],
+                aggregates: ['count'],
+            }));
+            let rows = normalize(await qb.getRawMany());
 
-                const qb = this.dataSource.getRepository(EventEntity).createQueryBuilder('event');
-                const { normalize } = applyGroupedQuery(qb, defineQuery<Event>({
-                    filters: and(
-                        gte('createdAt', `${day}T00:00:00.000Z`),
-                        lt('createdAt', next.toISOString()),
-                    ),
-                    groups: ['realmId', 'scope', 'name', 'refType'],
-                    aggregates: ['count'],
-                }));
-                let rows = normalize(await qb.getRawMany());
+            // auth_events outlives its realms (no foreign key), the
+            // rollups do not: a gone realm's events are dropped, except
+            // the rows about the realm itself, which are the deployment's
+            // history of realms and are kept as global
+            const realmIds = [...new Set(rows.map((row) => row.realmId).filter(Boolean))] as string[];
 
-                // auth_events outlives its realms (no foreign key), the
-                // rollups do not: a gone realm's events are dropped, except
-                // the rows about the realm itself, which are the deployment's
-                // history of realms and are kept as global
-                const realmIds = [...new Set(rows.map((row) => row.realmId).filter(Boolean))] as string[];
-
-                if (realmIds.length > 0) {
-                    const realms = await this.dataSource.getRepository(RealmEntity).find({
-                        select: { id: true },
-                        where: { id: In(realmIds) },
-                    });
-                    const existing = new Set(realms.map((realm) => realm.id));
-
-                    // several gone realms may then share a key: every
-                    // reader sums the counts, so the rows need no merge
-                    rows = rows.flatMap((row) => {
-                        if (!row.realmId || existing.has(row.realmId as string)) {
-                            return [row];
-                        }
-
-                        return row.refType === EntityType.REALM ? { ...row, realmId: null } : [];
-                    });
-                }
-
-                // written with the process clock: a day whose rollup was
-                // written before the day ended is provisional (findDays)
-                const createdAt = new Date().toISOString();
-
-                // the grouped read runs outside the transaction, so the
-                // transaction never waits on a second pooled connection (#3526)
-                await this.dataSource.transaction(async (manager) => {
-                    await manager.delete(EventAggregateEntity, { date: day });
-
-                    // one statement binds at most 65535 values on postgres
-                    // (32766 on sqlite), 7 per row, and insert() never chunks; sqlite
-                    // also reloads the generated ids through one expression of
-                    // at most 1000 terms
-                    for (let i = 0; i < rows.length; i += EVENT_AGGREGATE_INSERT_CHUNK) {
-                        await manager.insert(EventAggregateEntity, rows.slice(i, i + EVENT_AGGREGATE_INSERT_CHUNK).map((row) => ({
-                            createdAt,
-                            date: day,
-                            realmId: row.realmId as string | null,
-                            scope: row.scope as Event['scope'],
-                            name: row.name as string,
-                            refType: row.refType as string | null,
-                            count: Number(row.count),
-                        })));
-                    }
+            if (realmIds.length > 0) {
+                const realms = await this.dataSource.getRepository(RealmEntity).find({
+                    select: { id: true },
+                    where: { id: In(realmIds) },
                 });
-            }, DATABASE_LOCK_OPTIONS);
-        } finally {
-            await queryRunner.release();
-        }
+                const existing = new Set(realms.map((realm) => realm.id));
+
+                // several gone realms may then share a key: every
+                // reader sums the counts, so the rows need no merge
+                rows = rows.flatMap((row) => {
+                    if (!row.realmId || existing.has(row.realmId as string)) {
+                        return [row];
+                    }
+
+                    return row.refType === EntityType.REALM ? { ...row, realmId: null } : [];
+                });
+            }
+
+            // written with the process clock: a day whose rollup was
+            // written before the day ended is provisional (findDays)
+            const createdAt = new Date().toISOString();
+
+            // the grouped read runs outside the transaction, so the
+            // transaction never waits on a second pooled connection (#3526)
+            await this.dataSource.transaction(async (manager) => {
+                await manager.delete(EventAggregateEntity, { date: day });
+
+                // one statement binds at most 65535 values on postgres
+                // (32766 on sqlite), 7 per row, and insert() never chunks; sqlite
+                // also reloads the generated ids through one expression of
+                // at most 1000 terms
+                for (let i = 0; i < rows.length; i += EVENT_AGGREGATE_INSERT_CHUNK) {
+                    await manager.insert(EventAggregateEntity, rows.slice(i, i + EVENT_AGGREGATE_INSERT_CHUNK).map((row) => ({
+                        createdAt,
+                        date: day,
+                        realmId: row.realmId as string | null,
+                        scope: row.scope as Event['scope'],
+                        name: row.name as string,
+                        refType: row.refType as string | null,
+                        count: Number(row.count),
+                    })));
+                }
+            });
+        }, DATABASE_LOCK_OPTIONS);
     }
 
     /**

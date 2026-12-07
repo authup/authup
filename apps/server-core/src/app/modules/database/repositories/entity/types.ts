@@ -6,7 +6,7 @@
  */
 
 import type { AttributeStore } from '../attribute/store.ts';
-import type { EntityMetadata, EntityTarget, ObjectLiteral } from 'typeorm';
+import type { EntityTarget, ObjectLiteral } from 'typeorm';
 import type { IRealmRepository } from '../../../../../core/index.ts';
 
 export type EntityRepositoryAdapterRealmScope = {
@@ -68,21 +68,4 @@ export type EntityRepositoryAdapterOptions = {
      * write it.
      */
     attributes?: AttributeStore,
-};
-
-export type EntityDependent = {
-    metadata: EntityMetadata,
-    /**
-     * The database name of the dependent's foreign key column.
-     */
-    columnName: string,
-};
-
-export type EntityDependentsRemoveOptions = {
-    /**
-     * Rows removed per batch, each batch committed on its own.
-     *
-     * default: ENTITY_DEPENDENTS_REMOVE_CHUNK_SIZE
-     */
-    chunkSize?: number,
 };

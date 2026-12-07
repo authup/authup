@@ -20,7 +20,7 @@ import {
 } from '../../../../../adapters/database/domains/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
 import { POLICY_ATTRIBUTE_STORE, carryAttributeStoreKeys, saveWithAttributeStore } from '../attribute/store.ts';
-import { EntityRepositoryAdapter, removeEntityDependents } from '../entity/index.ts';
+import { EntityRepositoryAdapter, removeAuditedEntityDependents } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
 import { updateClosureTable } from './closure.ts';
 import { PolicyRepository } from './tree.ts';
@@ -200,7 +200,7 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
         const descendants = await this.findDescendants(entity);
 
         for (const node of [...descendants].reverse().concat(entity)) {
-            await removeEntityDependents(manager, PolicyEntity, node.id);
+            await removeAuditedEntityDependents(manager, PolicyEntity, node.id);
             await treeRepository.remove(node);
         }
     }
