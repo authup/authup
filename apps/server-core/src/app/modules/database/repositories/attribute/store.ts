@@ -24,11 +24,10 @@ import {
     AttributeKind,
     AttributeValueType,
     EntityType,
-    REALM_PROPERTIES,
+    RealmAttributeName,
     UserAttributeName,
     decodeAttributeValue,
     encodeAttributeValue,
-    getPropertyNames,
 } from '@authup/core-kit';
 import { hasOwnProperty, isObject } from '@authup/kit';
 import {
@@ -439,7 +438,7 @@ export const USER_ATTRIBUTE_STORE : AttributeStore = {
 export const REALM_ATTRIBUTE_STORE : AttributeStore = {
     target: RealmAttributeEntity,
     foreignKey: 'realmId',
-    properties: getPropertyNames(REALM_PROPERTIES),
+    properties: Object.values(RealmAttributeName),
 };
 
 export const ROLE_ATTRIBUTE_STORE : AttributeStore = {

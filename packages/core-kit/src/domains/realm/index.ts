@@ -8,5 +8,5 @@
 export * from './constants.ts';
 export * from './entity.ts';
 export * from './helpers.ts';
+export * from './types.ts';
 export * from './validator.ts';
-export * from './properties.ts';

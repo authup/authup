@@ -9,24 +9,17 @@ import type { IEntitySchemaAPI, IEntityStatsAPI } from '../../stats/index.ts';
 import type {
     APIRequestOptions,
     DomainEntityID,
-    EntityCollectionResponse,
     EntityRecordMeta,
     EntityRecordResponse,
     IEntityAPI,
 } from '../../types-base.ts';
 import type { EntityQueryInput } from '../../../helpers/index.ts';
 
-import type { Realm, RealmFeatures, RealmSettings } from '@authup/core-kit';
+import type { Realm, RealmAttributeName, RealmFeatures } from '@authup/core-kit';
 
 // Mirrors `RealmValidator` mounts in @authup/core-kit.
-/**
- * A realm as the realm routes answer it: its columns and its settings.
- */
-export type RealmWithSettings = Realm & RealmSettings;
-
 export type RealmCreatePayload = Pick<Realm, 'name'> &
-    Partial<Pick<Realm, 'displayName' | 'description'>> &
-    RealmSettings;
+    Partial<Pick<Realm, 'displayName' | 'description' | `${RealmAttributeName}`>>;
 export type RealmUpdatePayload = Partial<RealmCreatePayload>;
 export type RealmSavePayload = RealmCreatePayload;
 
@@ -50,14 +43,11 @@ export type RealmRecordMeta = EntityRecordMeta & {
     features: RealmFeatures,
 };
 
-export type RealmRecordResponse = EntityRecordResponse<RealmWithSettings, RealmRecordMeta>;
+export type RealmRecordResponse = EntityRecordResponse<Realm, RealmRecordMeta>;
 
-export interface IRealmAPI extends IEntityAPI<RealmWithSettings, RealmCreatePayload, RealmUpdatePayload>,
+export interface IRealmAPI extends IEntityAPI<Realm, RealmCreatePayload, RealmUpdatePayload>,
     IEntitySchemaAPI, IEntityStatsAPI<Realm> {
-    // a query names realm columns only: the settings are no query key
-    getMany(data?: EntityQueryInput<Realm>, options?: APIRequestOptions) : Promise<EntityCollectionResponse<RealmWithSettings>>;
-
     getOne(id: DomainEntityID<Realm>, record?: EntityQueryInput<Realm>, options?: APIRequestOptions) : Promise<RealmRecordResponse>;
 
-    createOrUpdate(idOrName: string, data: RealmSavePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<RealmWithSettings>>;
+    createOrUpdate(idOrName: string, data: RealmSavePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<Realm>>;
 }

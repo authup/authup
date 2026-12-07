@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Realm, RealmFeatures, RealmSettings } from '@authup/core-kit';
-import { REALM_PROPERTIES, flattenProperties } from '@authup/core-kit';
+import type { Realm, RealmFeatures } from '@authup/core-kit';
+import { RealmAttributeName } from '@authup/core-kit';
 
 /**
  * The effective settings of a realm. A `narrow` setting only switches off
@@ -15,22 +15,18 @@ import { REALM_PROPERTIES, flattenProperties } from '@authup/core-kit';
  * deployment disables.
  */
 export function resolveRealmFeature(
-    realm: Partial<Realm> & RealmSettings,
+    realm: Partial<Realm>,
     key: keyof RealmFeatures,
     deployment: boolean | undefined,
 ) : boolean {
     return !!deployment && realm[key] !== false;
 }
 
-export function resolveRealmFeatures(realm: Partial<Realm> & RealmSettings, deployment: RealmFeatures) : RealmFeatures {
+export function resolveRealmFeatures(realm: Partial<Realm>, deployment: RealmFeatures) : RealmFeatures {
     const output = { ...deployment };
 
-    for (const [key, definition] of Object.entries(flattenProperties(REALM_PROPERTIES))) {
-        if (definition.fallback === 'narrow') {
-            const name = key as keyof RealmFeatures;
-
-            output[name] = resolveRealmFeature(realm, name, deployment[name]);
-        }
+    for (const name of Object.values(RealmAttributeName)) {
+        output[name] = resolveRealmFeature(realm, name, deployment[name]);
     }
 
     return output;

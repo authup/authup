@@ -19,7 +19,6 @@ import type {
     RealmRecordResponse,
     RealmSavePayload,
     RealmUpdatePayload,
-    RealmWithSettings,
 } from './types.ts';
 import { buildRequestConfig } from '../../utils.ts';
 
@@ -36,7 +35,7 @@ export class RealmAPI extends BaseAPI implements IRealmAPI {
         return response.data;
     }
 
-    async getMany(data?: EntityQueryInput<Realm>, options?: APIRequestOptions): Promise<EntityCollectionResponse<RealmWithSettings>> {
+    async getMany(data?: EntityQueryInput<Realm>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Realm>> {
         const response = await this.client.get(`realms${buildQueryString(data)}`, buildRequestConfig(options));
 
         return response.data;
@@ -48,19 +47,19 @@ export class RealmAPI extends BaseAPI implements IRealmAPI {
         return response.data;
     }
 
-    async delete(id: Realm['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<RealmWithSettings>> {
+    async delete(id: Realm['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Realm>> {
         const response = await this.client.delete(`realms/${encodePathSegment(id)}`, buildRequestConfig(options));
 
         return response.data;
     }
 
-    async create(data: RealmCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<RealmWithSettings>> {
+    async create(data: RealmCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Realm>> {
         const response = await this.client.post('realms', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
 
         return response.data;
     }
 
-    async update(realmId: Realm['id'], data: RealmUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<RealmWithSettings>> {
+    async update(realmId: Realm['id'], data: RealmUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Realm>> {
         const response = await this.client.post(`realms/${encodePathSegment(realmId)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
 
         return response.data;
@@ -70,7 +69,7 @@ export class RealmAPI extends BaseAPI implements IRealmAPI {
         idOrName: string,
         data: RealmSavePayload,
         options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<RealmWithSettings>> {
+    ): Promise<EntityRecordResponse<Realm>> {
         const response = await this.client.put(`realms/${encodePathSegment(idOrName)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
 
         return response.data;

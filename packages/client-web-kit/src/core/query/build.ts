@@ -24,25 +24,27 @@ import {
 
 /**
  * Depth-bounded rapiq build inputs for component props. The library
- * defaults (depth 5) explode TypeScript's inferred-type serialization
- * for self-recursive entities (e.g. Policy.children); UI queries never
- * address more than three relation segments.
+ * default (depth 5) explodes TypeScript's inferred-type serialization for
+ * self-recursive entities (e.g. Policy.children), and at depth 3 the key
+ * union of an entity reaching `realm` through several relations
+ * (`client.user.realm`) passes the compiler's union limit (TS2590). UI
+ * queries never address more than two relation segments.
  */
 export type QueryFiltersInput<
     T extends ObjectLiteral = ObjectLiteral,
-> = FiltersBuildInput<T, 3>;
+> = FiltersBuildInput<T, 2>;
 
 export type QueryFieldsInput<
     T extends ObjectLiteral = ObjectLiteral,
-> = FieldsBuildInput<T, 3>;
+> = FieldsBuildInput<T, 2>;
 
 export type QueryRelationsInput<
     T extends ObjectLiteral = ObjectLiteral,
-> = RelationsBuildInput<T, 3>;
+> = RelationsBuildInput<T, 2>;
 
 export type QuerySortInput<
     T extends ObjectLiteral = ObjectLiteral,
-> = SortsBuildInput<T, 3>;
+> = SortsBuildInput<T, 2>;
 
 /**
  * Typed authoring input for component props and manager contexts:
@@ -53,7 +55,7 @@ export type QuerySortInput<
  */
 export type QueryInput<
     T extends ObjectLiteral = ObjectLiteral,
-> = QueryBuildInput<T, 3>;
+> = QueryBuildInput<T, 2>;
 
 /**
  * Accepted query shape wherever the kit takes a query from the outside:

@@ -6,7 +6,7 @@
  */
 
 import type { Realm } from '@authup/core-kit';
-import { REALM_PROPERTIES, getPropertyNames } from '@authup/core-kit';
+import { RealmAttributeName } from '@authup/core-kit';
 import { hasOwnProperty, pickRecord } from '@authup/kit';
 import type { IRealmRepository } from '../../../entities/index.ts';
 import type { ClientProvisioningEntity, ScopeProvisioningEntity } from '../../entities/index.ts';
@@ -81,7 +81,7 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
                     input.attributes.id = attributes.id;
 
                     // a replace clears the settings the file leaves out
-                    for (const name of getPropertyNames(REALM_PROPERTIES)) {
+                    for (const name of Object.values(RealmAttributeName)) {
                         if (!hasOwnProperty(input.attributes, name)) {
                             (input.attributes as Record<string, unknown>)[name] = null;
                         }
