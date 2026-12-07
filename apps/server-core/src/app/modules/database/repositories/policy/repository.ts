@@ -14,14 +14,16 @@ import {
     ClientPermissionEntity,
     PermissionPolicyEntity,
     PolicyEntity,
-    PolicyRepository,
     RealmEntity,
     RolePermissionEntity,
     UserPermissionEntity,
 } from '../../../../../adapters/database/domains/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
+import { POLICY_ATTRIBUTE_STORE, carryAttributeStoreKeys, saveWithAttributeStore } from '../attribute/store.ts';
 import { EntityRepositoryAdapter, removeEntityDependents } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
+import { updateClosureTable } from './closure.ts';
+import { PolicyRepository } from './tree.ts';
 
 /**
  * Well below the 65535 bound parameters postgres allows per statement.
@@ -47,22 +49,82 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
             realmScope: {},
             realmRepository: createRealmNameResolver(ctx.realmRepository),
             lockRows: options.lockRows,
+            attributes: POLICY_ATTRIBUTE_STORE,
         });
     }
 
-    protected override async extendOne(entity: Policy): Promise<void> {
-        await this.repository.extendOneWithEA(entity);
-    }
-
+    /**
+     * A listed policy carries every option, like a policy read by id or name.
+     */
     protected override async extendMany(entities: Policy[]): Promise<void> {
-        await this.repository.extendManyWithEA(entities);
+        await this.hydrateKeyValues(entities);
     }
 
-    async saveWithEA(entity: Policy, data?: Record<string, any>): Promise<Policy> {
-        await this.persist(() => this.repository.saveOneWithEA(entity, data));
-        await this.repository.updateClosureTable(entity, this.repository.manager);
+    /**
+     * typeorm builds each nested child from columns and relations alone:
+     * the options of every node are carried over, not only the root's.
+     */
+    protected override carryAttributeStore(entity: Policy, data: Partial<Policy>): Policy {
+        carryAttributeStoreKeys(this.repository.manager, POLICY_ATTRIBUTE_STORE, entity, data);
+
+        if (Array.isArray(entity.children) && Array.isArray(data.children)) {
+            for (const [i, child] of entity.children.entries()) {
+                if (child && data.children[i]) {
+                    this.carryAttributeStore(child, data.children[i]);
+                }
+            }
+        }
 
         return entity;
+    }
+
+    /**
+     * Every node of the tree is saved on its own with its options (REPLACE:
+     * an option the node does not carry is deleted), never by cascade, in
+     * one transaction.
+     */
+    override async save(entity: Policy): Promise<Policy> {
+        const { manager } = this.repository;
+
+        const write = async (repository: PolicyRepository) => {
+            await this.saveNode(repository, entity);
+            await updateClosureTable(repository, entity, repository.manager);
+        };
+
+        await this.persist(() => (manager.queryRunner?.isTransactionActive || !isRowLockSupported(manager) ?
+            write(this.repository) :
+            manager.transaction((transaction) => write(new PolicyRepository(transaction)))));
+
+        return entity;
+    }
+
+    private async saveNode(repository: PolicyRepository, entity: Policy, parent?: Policy): Promise<void> {
+        const { children } = entity;
+
+        delete (entity as Partial<Policy>).children;
+
+        try {
+            if (parent) {
+                entity.parent = parent;
+                entity.parentId = parent.id;
+            }
+
+            await saveWithAttributeStore(repository, POLICY_ATTRIBUTE_STORE, entity, { replace: true });
+
+            if (parent) {
+                delete (entity as Partial<Policy>).parent;
+            }
+
+            if (Array.isArray(children)) {
+                for (const child of children) {
+                    await this.saveNode(repository, child, entity);
+                }
+            }
+        } finally {
+            if (typeof children !== 'undefined') {
+                entity.children = children;
+            }
+        }
     }
 
     /**

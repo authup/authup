@@ -24,13 +24,13 @@ import {
     ClientEntity,
     ConsentEntity,
     PermissionEntity,
-    PolicyRepository,
     RealmEntity,
     RoleEntity,
     SessionEntity,
     UserEntity,
     UserRoleEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
+import { PolicyRepository } from '../../../../../src/app/modules/database/repositories/policy/index.ts';
 import {
     CacheModule,
     ConfigModule,
@@ -267,20 +267,9 @@ describe('app/modules/database/cache (#3688)', () => {
             repository: new PolicyRepository(suite.dataSource),
             realmRepository: suite.dataSource.getRepository(RealmEntity),
         });
-        const {
-            start,
-            end,
-            invert,
-            ...data
-        } = createFakeTimePolicy({ realmId: master.id });
-        const input : Partial<Policy> = { ...data, type: BuiltInPolicyType.TIME };
-        const entity = adapter.create(input);
+        const input : Partial<Policy> = { ...createFakeTimePolicy({ realmId: master.id }), type: BuiltInPolicyType.TIME };
 
-        await adapter.saveWithEA(entity, {
-            start,
-            end,
-            invert,
-        });
+        await adapter.save(adapter.create(input));
 
         await cache.remember('p', () => [EntityType.POLICY_ATTRIBUTE], read);
         expect(read).toHaveBeenCalledTimes(2);

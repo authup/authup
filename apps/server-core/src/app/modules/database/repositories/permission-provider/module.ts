@@ -32,10 +32,10 @@ import {
     ClientPermissionEntity,
     PermissionEntity,
     PermissionPolicyEntity,
-    PolicyRepository,
     RolePermissionEntity,
     UserPermissionEntity,
 } from '../../../../../adapters/database/domains/index.ts';
+import { PolicyRepository } from '../policy/index.ts';
 import type { IQueryCache } from '../../cache/index.ts';
 import { loadPolicyTrees } from '../bindings.ts';
 

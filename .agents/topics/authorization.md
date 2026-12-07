@@ -647,11 +647,11 @@ properties without calling `compile()` (its realm is `session.realmId`, a relati
 `post` is only reached when a grant carries a non-lowerable policy; default `admin` /
 `realm_admin` grants are policy-free and compile `conditional`.
 
-### EA loading on tree roots
+### Options on tree roots
 
-`AttributeNamesPolicyValidator` reads `names` from extra attributes. A policy bound to a
+`AttributeNamesPolicyValidator` reads `names` from the policy's options. A policy bound to a
 permission is loaded as the root of a closure-table tree, and
-`EATreeRepository.findDescendantsTree()` must call `extendOneWithEA` on the root
-(`adapters/database/extra-attribute-repository/tree/repository.ts`); without it the root's
-EA fields stay unloaded and validation fails `value_invalid`. Both Layer 1
-(`PermissionDatabaseProvider`) and Layer 2 (`bindings.ts`) depend on it.
+`PolicyRepository.findDescendantsTree()` (`app/modules/database/repositories/policy/tree.ts`)
+must hydrate the root object it was handed, which is another reference than the closure's own
+copy; without it the root's options stay unloaded and validation fails `value_invalid`. Both
+Layer 1 (`PermissionDatabaseProvider`) and Layer 2 (`bindings.ts`) depend on it.

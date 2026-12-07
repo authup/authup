@@ -34,6 +34,7 @@ import {
 import { hasOwnProperty, isObject } from '@authup/kit';
 import {
     IdentityProviderAttributeEntity,
+    PolicyAttributeEntity,
     RealmAttributeEntity,
     RoleAttributeEntity,
     UserAttributeEntity,
@@ -89,6 +90,14 @@ export type AttributeStoreSaveOptions = {
 
 function decode(row: AttributeRow) : unknown {
     return decodeAttributeValue(row.valueType, row.value);
+}
+
+function isRowCurrent(row: AttributeRow, value: unknown, realmId: string | null) : boolean {
+    const encoded = encodeAttributeValue(value);
+
+    return row.valueType === encoded.valueType &&
+        row.value === encoded.value &&
+        row.realmId === realmId;
 }
 
 /**
@@ -319,6 +328,10 @@ async function writeKind(
             continue;
         }
 
+        if (row && isRowCurrent(row, value, parent.realmId)) {
+            continue;
+        }
+
         writes.push({
             ...row,
             ...where,
@@ -380,16 +393,9 @@ export async function writeAttributeStore(
     input: Record<string, unknown>,
     options: Pick<AttributeStoreSaveOptions, 'replace'> = {},
 ) : Promise<void> {
-    if (store.properties) {
-        const metadata = getParentMetadata(manager, store);
-        const properties : Record<string, unknown> = {};
+    const { properties, attributes } = splitAttributeStoreInput(manager, store, input);
 
-        for (const [name, value] of Object.entries(input)) {
-            if (isPropertyKey(store, metadata, name)) {
-                properties[name] = value;
-            }
-        }
-
+    if (properties) {
         await writeKind(manager, store, parent, AttributeKind.INTERNAL, properties);
 
         if (options.replace) {
@@ -397,11 +403,110 @@ export async function writeAttributeStore(
         }
     }
 
-    const attributes = store.attributes ? input[ATTRIBUTES_RELATION] : undefined;
-
-    if (isObject(attributes)) {
+    if (attributes) {
         await writeKind(manager, store, parent, AttributeKind.CUSTOM, attributes);
     }
+}
+
+function splitAttributeStoreInput(
+    manager: EntityManager,
+    store: AttributeStore,
+    input: Record<string, unknown>,
+) : { properties?: Record<string, unknown>, attributes?: Record<string, unknown> } {
+    let properties : Record<string, unknown> | undefined;
+
+    if (store.properties) {
+        const metadata = getParentMetadata(manager, store);
+
+        properties = {};
+
+        for (const [name, value] of Object.entries(input)) {
+            if (isPropertyKey(store, metadata, name)) {
+                properties[name] = value;
+            }
+        }
+    }
+
+    const attributes = store.attributes ? input[ATTRIBUTES_RELATION] : undefined;
+
+    return {
+        properties,
+        attributes: isObject(attributes) ? attributes : undefined,
+    };
+}
+
+/**
+ * Whether writing the input would add, change or delete a stored row.
+ */
+async function isAttributeStoreChanged(
+    manager: EntityManager,
+    store: AttributeStore,
+    parent: AttributeStoreParent,
+    input: Record<string, unknown>,
+    options: Pick<AttributeStoreSaveOptions, 'replace'>,
+) : Promise<boolean> {
+    const { properties, attributes } = splitAttributeStoreInput(manager, store, input);
+    const repository = manager.getRepository(store.target);
+
+    const isKindChanged = (rows: AttributeRow[], values: Record<string, unknown>) => {
+        const byName = new Map(rows.map((row) => [row.name, row]));
+
+        return Object.keys(values).some((name) => {
+            const value = values[name];
+            const row = byName.get(name);
+
+            if (typeof value === 'undefined') {
+                return false;
+            }
+
+            if (value === null) {
+                return !!row;
+            }
+
+            return !row || !isRowCurrent(row, value, parent.realmId);
+        });
+    };
+
+    if (properties) {
+        const rows = await repository.findBy({
+            [store.foreignKey]: parent.id,
+            kind: AttributeKind.INTERNAL,
+        } as any);
+
+        if (isKindChanged(rows, properties)) {
+            return true;
+        }
+
+        const { replace } = options;
+        const replaced = !!replace && rows.some((row) => {
+            if (typeof properties[row.name] !== 'undefined' && properties[row.name] !== null) {
+                return false;
+            }
+
+            return replace === true || replace(row.name);
+        });
+
+        if (replaced) {
+            return true;
+        }
+    }
+
+    if (attributes) {
+        const names = Object.keys(attributes);
+        const rows = names.length > 0 ?
+            await repository.findBy({
+                [store.foreignKey]: parent.id,
+                kind: AttributeKind.CUSTOM,
+                name: In(names),
+            } as any) :
+            [];
+
+        if (isKindChanged(rows, attributes)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -483,36 +588,41 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
     options: AttributeStoreSaveOptions = {},
 ) : Promise<T> {
     const input = { ...entity } as Record<string, unknown>;
-    const written = !!options.replace ||
-        pickAttributeStoreKeys(repository.manager, store, input).some((key) => typeof input[key] !== 'undefined');
 
-    // a write of the store alone changes no column, so typeorm would issue
-    // no UPDATE: no domain event, no audit row, no new `updatedAt`. The
-    // parent is touched so the change is recorded like any other.
-    const { updateDateColumn } = repository.metadata;
-
-    if (written && updateDateColumn && input.id) {
-        // later than the stored value, also within one millisecond
-        const stored = Date.parse(String(input[updateDateColumn.propertyName] ?? ''));
-        const now = Date.now();
-
-        (entity as Record<string, unknown>)[updateDateColumn.propertyName] = new Date(
-            Number.isNaN(stored) ? now : Math.max(now, stored + 1),
-        ).toISOString();
-    }
+    // a realm is its own parent: its rows carry its id as their realm
+    const parentOf = (row: Record<string, any>) : AttributeStoreParent => ({
+        id: row.id,
+        realmId: store.foreignKey === 'realmId' ? row.id : row.realmId ?? null,
+    });
 
     const write = async (manager: EntityManager) => {
         if (typeof entity.id === 'string' && store.attributes) {
             await preflightCustomAttributes(manager, store, entity.id, input[ATTRIBUTES_RELATION]);
         }
 
+        // a write of the store alone changes no column, so typeorm would
+        // issue no UPDATE: no domain event, no audit row, no new
+        // `updatedAt`. The parent is touched so the change is recorded like
+        // any other; a write changing no row touches nothing.
+        const { updateDateColumn } = repository.metadata;
+
+        if (
+            updateDateColumn &&
+            typeof entity.id === 'string' &&
+            await isAttributeStoreChanged(manager, store, parentOf(input), input, options)
+        ) {
+            // later than the stored value, also within one millisecond
+            const stored = Date.parse(String(input[updateDateColumn.propertyName] ?? ''));
+            const now = Date.now();
+
+            (entity as Record<string, unknown>)[updateDateColumn.propertyName] = new Date(
+                Number.isNaN(stored) ? now : Math.max(now, stored + 1),
+            ).toISOString();
+        }
+
         const saved = await manager.save(repository.target, entity);
 
-        await writeAttributeStore(manager, store, {
-            id: saved.id,
-            // a realm is its own parent: its rows carry its id as their realm
-            realmId: store.foreignKey === 'realmId' ? saved.id : saved.realmId ?? null,
-        }, input, options);
+        await writeAttributeStore(manager, store, parentOf(saved), input, options);
 
         return saved;
     };
@@ -557,6 +667,12 @@ export const ROLE_ATTRIBUTE_STORE : AttributeStore = {
     target: RoleAttributeEntity,
     foreignKey: 'roleId',
     attributes: true,
+};
+
+export const POLICY_ATTRIBUTE_STORE : AttributeStore = {
+    target: PolicyAttributeEntity,
+    foreignKey: 'policyId',
+    properties: 'all',
 };
 
 export const IDENTITY_PROVIDER_ATTRIBUTE_STORE : AttributeStore = {

@@ -16,7 +16,7 @@ import type { BasePolicy, PermissionPolicyBinding } from '@authup/access';
 import { RealmScope } from '@authup/access';
 import type { EntityType, Permission, Role } from '@authup/core-kit';
 import { defineQuery } from '@rapiq/core';
-import { PolicyRepository } from '../../../../adapters/database/domains/policy/index.ts';
+import { PolicyRepository } from './policy/index.ts';
 import type { IQueryCache } from '../cache/index.ts';
 
 type LoadBoundOptions<E extends ObjectLiteral> = {

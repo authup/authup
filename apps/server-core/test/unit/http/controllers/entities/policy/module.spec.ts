@@ -14,7 +14,7 @@ import {
 } from 'vitest';
 import { BuiltInPolicyType } from '@authup/access';
 import type { DataSource } from 'typeorm';
-import { PolicyRepository } from '../../../../../../src/adapters/database/domains/index.ts';
+import { PolicyRepository } from '../../../../../../src/app/modules/database/repositories/policy/index.ts';
 import { DatabaseInjectionKey } from '../../../../../../src/app/index.ts';
 import { createTestApplication } from '../../../../../app/index.ts';
 import { expectClientError } from '../../../../../utils/index.ts';

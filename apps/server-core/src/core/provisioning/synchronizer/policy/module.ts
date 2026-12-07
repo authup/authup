@@ -62,11 +62,12 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
                 mergeData.invert = input.attributes.invert;
             }
 
-            entity = this.repository.merge(entity, mergeData);
-            await this.repository.saveWithEA(entity, input.extraAttributes);
+            // the declared options replace the stored ones
+            entity = this.repository.merge(entity, { ...input.extraAttributes, ...mergeData });
+            await this.repository.save(entity);
         } else {
-            entity = this.repository.create(input.attributes);
-            await this.repository.saveWithEA(entity, input.extraAttributes);
+            entity = this.repository.create({ ...input.extraAttributes, ...input.attributes });
+            await this.repository.save(entity);
         }
 
         await this.synchronizeChildren(entity.id, input.children || []);
@@ -134,7 +135,10 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
         }, Promise.resolve());
     }
 
-    private async cleanupStaleChild(child: Policy): Promise<void> {
+    private async cleanupStaleChild(stale: Policy): Promise<void> {
+        // read with its options, which the detaching save would otherwise drop
+        const child = await this.repository.findOneById(stale.id) ?? stale;
+
         const referencingJunctions = await this.permissionPolicyRepository.findManyBy({ policyId: child.id });
         const descendants = await this.repository.findDescendants(child);
         const uses = await this.repository.countUses([child, ...descendants].map((policy) => policy.id));
@@ -148,7 +152,7 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
                 builtIn: false,
             });
 
-            await this.repository.saveWithEA(detached);
+            await this.repository.save(detached);
         }
     }
 }

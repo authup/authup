@@ -39,9 +39,9 @@ import {
 import { SystemPolicyName } from '@authup/access';
 import {
     PermissionPolicyEntity,
-    PolicyRepository,
     UserRepository,
 } from '../../../adapters/database/domains/index.ts';
+import { PolicyRepository } from '../database/repositories/policy/index.ts';
 import type { IContainer } from 'eldin';
 import {
     ClientProvisioningSynchronizer,

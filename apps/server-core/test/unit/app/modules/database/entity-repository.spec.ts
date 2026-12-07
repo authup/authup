@@ -6,7 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Realm } from '@authup/core-kit';
+import type { Policy, Realm } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { isEntityConflictError } from '@authup/errors';
 import {
@@ -18,7 +18,6 @@ import {
 } from 'vitest';
 import {
     PolicyEntity,
-    PolicyRepository,
     RealmEntity,
     RoleEntity,
     UserAttributeEntity,
@@ -26,6 +25,7 @@ import {
     UserRepository,
     UserRoleEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
+import { PolicyRepository } from '../../../../../src/app/modules/database/repositories/policy/index.ts';
 import { decodeQuery } from '../../../../../src/core/query/index.ts';
 import { DatabaseInjectionKey } from '../../../../../src/app/modules/database/constants.ts';
 import {
@@ -300,21 +300,25 @@ describe('app/modules/database/repositories/entity', () => {
             expect(error.message).toEqual('The user already exists.');
         });
 
-        it('should answer a duplicate key on an extra-attribute write with a conflict', async () => {
+        it('should answer a duplicate key on a policy tree write with a conflict', async () => {
             const name = `policy-${randomUUID()}`;
-            const policy = await policies.saveWithEA(policies.create({
+            const policy = await policies.save(policies.create({
                 name,
                 type: 'time',
                 realmId: realm.id,
-            }), { start: '08:00', end: '16:00' });
+                start: '08:00',
+                end: '16:00',
+            } as Partial<Policy>));
 
             created.push({ target: PolicyEntity, id: policy.id });
 
-            const error = await policies.saveWithEA(policies.create({
+            const error = await policies.save(policies.create({
                 name,
                 type: 'time',
                 realmId: realm.id,
-            }), { start: '08:00', end: '16:00' }).then(() => undefined, (e) => e);
+                start: '08:00',
+                end: '16:00',
+            } as Partial<Policy>)).then(() => undefined, (e) => e);
 
             expect(isEntityConflictError(error)).toBeTruthy();
             expect(error.message).toEqual('The policy already exists.');

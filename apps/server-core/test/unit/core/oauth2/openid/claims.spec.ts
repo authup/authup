@@ -40,7 +40,7 @@ describe('OAuth2OpenIDClaimsBuilder', () => {
     });
 
     // The two reserved attributes reach the builder flattened onto the user
-    // by extendOneWithEA. An absent row is an absent own property, so the
+    // by the attribute store. An absent row is an absent own property, so the
     // claim is omitted rather than answered as null (the #3518 rule).
     describe('fromUser preferences', () => {
         it('should serve the two reserved attributes as locale and color_mode', () => {

@@ -310,7 +310,7 @@ export abstract class EntityRepositoryAdapter<
      * Run a write, answering a unique index refusing the row with a conflict
      * rather than a server error: it is the losing side of a race
      * `checkUniqueness` can not close. Every write an adapter adds besides
-     * `save` (e.g. `saveWithEA`) goes through here too.
+     * `save` (e.g. a tree save) goes through here too.
      */
     protected async persist<O>(write: () => Promise<O>): Promise<O> {
         try {

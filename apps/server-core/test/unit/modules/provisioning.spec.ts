@@ -14,6 +14,7 @@ import type {
     Client,
     ClientScope,
     ClientTokenExchangeCapability,
+    Event,
     Permission,
     PermissionPolicy,
     Realm,
@@ -25,11 +26,13 @@ import {
     CLIENT_ADMIN_CONSOLE_NAME,
     ClientAuthMethod,
     ClientTokenBindingMethod,
+    EntityType,
+    EventScope,
     REALM_MASTER_NAME,
     ROLE_CLIENT_ADMIN_NAME,
 } from '@authup/core-kit';
 import type { DataSource, Repository } from 'typeorm';
-import { IsNull } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 import {
     afterAll,
     beforeAll,
@@ -47,10 +50,12 @@ import {
     ConfigInjectionKey,
     ConfigModule,
     DefaultProvisioningSource,
+    EventEntity,
     FileProvisioningSource,
     LoggerModule,
     PermissionEntity,
     PermissionPolicyEntity,
+    PolicyEntity,
     ProvisionerModule,
     RealmEntity,
     RoleEntity,
@@ -63,7 +68,7 @@ import type { IContainer } from 'eldin';
 import { PolicyProvisioningSynchronizer, SYSTEM_CLIENT_SCOPE_NAMES } from '../../../src/core/index.ts';
 import type { PolicyProvisioningEntity } from '../../../src/core/provisioning/entities/policy/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../src/core/provisioning/strategy/index.ts';
-import { PolicyRepository } from '../../../src/adapters/database/domains/index.ts';
+import { PolicyRepository } from '../../../src/app/modules/database/repositories/policy/index.ts';
 import {
     PermissionPolicyRepositoryAdapter,
     PolicyRepositoryAdapter,
@@ -904,6 +909,7 @@ describe('app/modules/provisioning', () => {
                             builtIn: true,
                             realmId: null,
                         },
+                        extraAttributes: { types: ['user'] },
                     },
                 ],
             };
@@ -938,6 +944,27 @@ describe('app/modules/provisioning', () => {
             expect(detached).toBeDefined();
             expect(detached!.parentId).toBeNull();
             expect(detached!.builtIn).toBe(false);
+            expect((detached as Record<string, any>).types).toEqual(['user']);
+        });
+
+        it('should write no policy and record no policy event on a repeated boot', async () => {
+            const events = dataSource.getRepository<Event>(EventEntity);
+            const count = () => events.countBy({
+                scope: EventScope.ENTITY,
+                refType: In([EntityType.POLICY, EntityType.POLICY_ATTRIBUTE]),
+            });
+            const updatedAt = async () => (await dataSource.getRepository(PolicyEntity).find({ order: { id: 'ASC' } }))
+                .map((policy) => `${policy.id}:${policy.updatedAt}`);
+
+            await new ProvisionerModule([new DefaultProvisioningSource()]).setup(di);
+
+            const before = await count();
+            const stored = await updatedAt();
+
+            await new ProvisionerModule([new DefaultProvisioningSource()]).setup(di);
+
+            expect(await count()).toEqual(before);
+            expect(await updatedAt()).toEqual(stored);
         });
 
         // ---------------------------------------------------------------

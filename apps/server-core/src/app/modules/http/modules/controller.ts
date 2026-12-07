@@ -43,7 +43,6 @@ import {
     PermissionEntity,
     PermissionPolicyEntity,
     PolicyEntity,
-    PolicyRepository,
     RealmEntity,
     RoleAttributeEntity,
     RoleEntity,
@@ -58,6 +57,7 @@ import {
     UserRepository,
     UserRoleEntity,
 } from '../../../../adapters/database/domains/index.ts';
+import { PolicyRepository } from '../../database/repositories/policy/index.ts';
 import {
     ClientPermissionRepositoryAdapter,
     ClientRepositoryAdapter,
