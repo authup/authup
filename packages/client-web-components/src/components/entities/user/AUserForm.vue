@@ -55,6 +55,7 @@ import {
     defineEntityManager,
     defineEntityVEmitOptions,
     useFormSectionOrder,
+    useStoredAttributes,
 } from '../../utility/index.ts';
 import type { AttributesEditorChange } from '../../utility/index.ts';
 import { USER_FORM_SECTIONS } from './constants.ts';
@@ -361,7 +362,7 @@ export default defineComponent({
             v.fields.colorMode.$model.value = match ?? null;
         };
 
-        const storedAttributes = computed(() => manager.data.value?.attributes);
+        const storedAttributes = useStoredAttributes(manager.data);
 
         return {
             onAttributesChange,

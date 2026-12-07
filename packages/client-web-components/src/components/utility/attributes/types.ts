@@ -44,3 +44,9 @@ export type AttributesEditorState = AttributesEditorChange & {
     issues: Record<number, AttributeEditorRowIssues>,
     tooMany: boolean,
 };
+
+/** A record the editor reads its stored attributes from. */
+export type AttributesRecord = {
+    id?: string,
+    attributes?: Record<string, AttributeValue>,
+};

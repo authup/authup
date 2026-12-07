@@ -44,6 +44,7 @@ import {
     ANameInput,
     defineEntityManager,
     defineEntityVEmitOptions,
+    useStoredAttributes,
 } from '../../utility/index.ts';
 import type { AttributesEditorChange } from '../../utility/index.ts';
 import { AFormRealmPicker } from '../realm/index.ts';
@@ -107,7 +108,7 @@ export default defineComponent({
         };
 
         const isInvalid = computed(() => v.$invalid.value || !attributes.value.valid);
-        const storedAttributes = computed(() => manager.data.value?.attributes);
+        const storedAttributes = useStoredAttributes(manager.data);
 
         const store = injectStore();
         const storeRefs = storeToRefs(store);
