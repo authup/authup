@@ -6,26 +6,15 @@
  */
 
 import type { User } from '@authup/core-kit';
-import { getUserAttributeKind } from '@authup/core-kit';
 import type { DataSource, EntityManager } from 'typeorm';
-import { EARepository } from '../../extra-attribute-repository/index.ts';
-import { UserAttributeEntity } from '../user-attribute/index.ts';
+import { InstanceChecker, Repository } from 'typeorm';
 import { UserEntity } from './entity.ts';
 
-export class UserRepository extends EARepository<User, UserAttributeEntity> {
+export class UserRepository extends Repository<User> {
     constructor(instance: DataSource | EntityManager) {
-        super(instance, {
-            attributeProperties: (input, parent) => {
-                input.userId = parent.id;
-                input.realmId = parent.realmId;
-
-                return input;
-            },
-            entity: UserEntity,
-            entityPrimaryColumn: 'id',
-            attributeEntity: UserAttributeEntity,
-            attributeForeignColumn: 'userId',
-            attributeKind: getUserAttributeKind,
-        });
+        super(
+            UserEntity,
+            InstanceChecker.isDataSource(instance) ? instance.manager : instance,
+        );
     }
 }

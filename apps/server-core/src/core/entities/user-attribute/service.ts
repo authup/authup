@@ -14,7 +14,7 @@ import {
 } from '@authup/access';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import { eq, inArray, or } from '@rapiq/core';
-import { PermissionName } from '@authup/core-kit';
+import { PermissionName, UserAttributeName } from '@authup/core-kit';
 import type { UserAttribute } from '@authup/core-kit';
 import { ValidatorGroup, isObject } from '@authup/kit';
 import { buildErrorMessageForAttribute } from 'validup';
@@ -27,19 +27,29 @@ import {
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
-import { assertPreferenceValue } from './preferences.ts';
 import { userAttributeSchema } from './schema.ts';
 import { EntityAttributeValidator } from '../attribute/index.ts';
 
+const PROPERTY_NAMES : ReadonlySet<unknown> = new Set(Object.values(UserAttributeName));
+
+/**
+ * `locale` and `colorMode` are user fields written through the user: a
+ * custom row of the same name would never reach the claims, so a client
+ * still writing the preferences as rows is told instead of answered with a
+ * row nothing reads.
+ */
+function assertNoPropertyName(name: unknown) : void {
+    if (PROPERTY_NAMES.has(name)) {
+        throw new ValidationError(`'${name}' is a user field: write it through the user, not as an attribute.`);
+    }
+}
+
 export type UserAttributeServiceContext = {
     repository: IUserAttributeRepository;
-    reservedNames?: ReadonlySet<string>;
 };
 
 export class UserAttributeService extends AbstractEntityService implements IUserAttributeService {
     protected repository: IUserAttributeRepository;
-
-    protected reservedNames: ReadonlySet<string>;
 
     protected validator: EntityAttributeValidator;
 
@@ -47,7 +57,6 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         super();
         this.repository = ctx.repository;
         this.validator = new EntityAttributeValidator();
-        this.reservedNames = ctx.reservedNames ?? new Set();
     }
 
     async getMany(
@@ -195,13 +204,9 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         Object.assign(data, await this.validator.run(data, { group: ValidatorGroup.CREATE }));
 
+        assertNoPropertyName(data.name);
+
         await this.repository.validateJoinColumns(data);
-
-        if (typeof data.name === 'string' && this.reservedNames.has(data.name)) {
-            throw new ValidationError(`The user-attribute name '${data.name}' collides with a User entity column.`);
-        }
-
-        assertPreferenceValue(data.name, data.value);
 
         if (data.user) {
             data.realmId = data.user.realmId;
@@ -226,7 +231,10 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             await evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_SELF_MANAGE,
                 realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: { [data.name]: data.value } },
+                // the write as it changes the user: one key of its custom
+                // attributes, so the self-manage denylist of user columns
+                // never matches an operator key that shares a column name
+                data: { [BuiltInPolicyType.ATTRIBUTES]: { attributes: { [data.name]: data.value } } },
             });
         } else {
             await evaluateRecord(actor.permissionEvaluator, {
@@ -248,24 +256,14 @@ export class UserAttributeService extends AbstractEntityService implements IUser
     ): Promise<UserAttribute> {
         Object.assign(data, await this.validator.run(data, { group: ValidatorGroup.UPDATE }));
 
-        await this.repository.validateJoinColumns(data);
+        assertNoPropertyName(data.name);
 
-        if (typeof data.name === 'string' && this.reservedNames.has(data.name)) {
-            throw new ValidationError(`The user-attribute name '${data.name}' collides with a User entity column.`);
-        }
+        await this.repository.validateJoinColumns(data);
 
         let entity = await this.repository.findOneBy({ id });
 
         if (!entity) {
             throw new EntityNotFoundError();
-        }
-
-        // The pair the row will hold is what is checked: a value-only update
-        // is checked against the row's own name, and a rename is checked
-        // against the value it carries along or the row's current one, so an
-        // unchecked row cannot be renamed into a reserved one either.
-        if (typeof data.name !== 'undefined' || typeof data.value !== 'undefined') {
-            assertPreferenceValue(data.name ?? entity.name, data.value ?? entity.value);
         }
 
         const isSelfTarget = !!actor.identity &&
@@ -308,7 +306,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             await evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_SELF_MANAGE,
                 realm: before.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: { [entity.name]: entity.value } },
+                data: { [BuiltInPolicyType.ATTRIBUTES]: { attributes: { [entity.name]: entity.value } } },
             });
         } else {
             await this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, entity, { realm: (row) => row.realmId });

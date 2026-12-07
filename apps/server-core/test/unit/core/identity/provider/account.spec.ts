@@ -595,6 +595,92 @@ describe('core/identity/provider/account', () => {
         });
     });
 
+    it('should map unknown keys into attributes and drop the ones the rules refuse', async () => {
+        const mappings = suite.dataSource.getRepository(IdentityProviderAttributeMappingEntity);
+        const created = await mappings.save([
+            mappings.create({
+                synchronizationMode: 'always',
+                targetName: 'department',
+                targetValue: 'sales',
+                providerId: provider.id,
+                providerRealmId: provider.realmId,
+            }),
+            mappings.create({
+                synchronizationMode: 'always',
+                targetName: 'not a key',
+                targetValue: 'x',
+                providerId: provider.id,
+                providerRealmId: provider.realmId,
+            }),
+        ]);
+
+        const account = await accountManager.save({
+            data: claims,
+            id: 'custom-attributes',
+            attributeCandidates: { name: ['custom-attributes'] },
+            provider,
+        });
+
+        const user = await accountManagerContext.userRepository.findOneById(account.user.id);
+
+        expect(user?.attributes).toEqual({ department: 'sales' });
+
+        await mappings.remove(created);
+    });
+
+    it('should drop a new mapped key past the custom attribute limit, never failing the login', async () => {
+        const mappings = suite.dataSource.getRepository(IdentityProviderAttributeMappingEntity);
+        const created = await mappings.save([
+            mappings.create({
+                synchronizationMode: 'always',
+                targetName: 'department',
+                targetValue: 'sales',
+                providerId: provider.id,
+                providerRealmId: provider.realmId,
+            }),
+            mappings.create({
+                synchronizationMode: 'always',
+                targetName: 'team',
+                targetValue: 'ops',
+                providerId: provider.id,
+                providerRealmId: provider.realmId,
+            }),
+        ]);
+
+        const identity = {
+            data: claims,
+            id: 'custom-attributes-full',
+            attributeCandidates: { name: ['custom-attributes-full'] },
+            provider,
+        };
+
+        const first = await accountManager.save(identity);
+        const linked = await accountManagerContext.userRepository.findOneById(first.user.id);
+
+        expect(linked).toBeTruthy();
+
+        // fill the user to the limit, `department` included, `team` not
+        const full = Object.fromEntries(Array.from({ length: 99 }, (_, i) => [`k${i}`, i]));
+
+        await accountManagerContext.userRepository.save({
+            ...linked!,
+            attributes: {
+                ...full,
+                department: 'legal',
+                team: null,
+            },
+        });
+
+        const second = await accountManager.save(identity);
+        const user = await accountManagerContext.userRepository.findOneById(second.user.id);
+
+        expect(Object.keys(user?.attributes ?? {})).toHaveLength(100);
+        expect(user?.attributes?.department).toEqual('sales');
+        expect(user?.attributes?.team).toBeUndefined();
+
+        await mappings.remove(created);
+    });
+
     it('should drop a mapped locale that is not a BCP47 tag', async () => {
         const mappings = suite.dataSource.getRepository(IdentityProviderAttributeMappingEntity);
         const created = await mappings.save([
@@ -624,8 +710,8 @@ describe('core/identity/provider/account', () => {
         const user = await accountManagerContext.userRepository.findOneById(account.user.id);
 
         expect(user).toBeDefined();
-        expect((user as Record<string, any>).locale).toBeUndefined();
-        expect((user as Record<string, any>).colorMode).toEqual('dark');
+        expect(user!.locale).toBeUndefined();
+        expect(user!.colorMode).toEqual('dark');
 
         await mappings.remove(created);
     });
@@ -640,7 +726,7 @@ describe('core/identity/provider/account', () => {
 
         expect(account.user.name).toEqual('rename-guard');
 
-        const spy = vi.spyOn(accountManagerContext.userRepository, 'saveOneWithEA')
+        const spy = vi.spyOn(accountManagerContext.userRepository, 'save')
             .mockRejectedValueOnce(new Error('transient'));
 
         try {

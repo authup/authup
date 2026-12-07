@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { AttributeValue } from '../attribute/index.ts';
 import type { Client } from '../client/index.ts';
 import type { Realm } from '../realm/index.ts';
 
@@ -37,4 +38,12 @@ export interface Role {
     createdAt: string;
 
     updatedAt: string;
+
+    // ------------------------------------------------------------------
+
+    /**
+     * Operator data: read with `fields=+attributes`, written as a map whose
+     * `null` values delete their key.
+     */
+    attributes?: Record<string, AttributeValue>;
 }

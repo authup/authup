@@ -340,11 +340,11 @@ export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
 
         qb.groupBy('keyEntity.id');
 
-        const { pagination } = applyQuery(qb, query);
+        const { pagination, hydrate } = applyQuery(qb, query);
 
         applyRealmScopeSelect(qb, 'keyEntity');
 
-        const { data: entities, total } = await fetchMany(qb, query);
+        const { data: entities, total } = await fetchMany(qb, query, hydrate);
 
         return {
             data: entities,

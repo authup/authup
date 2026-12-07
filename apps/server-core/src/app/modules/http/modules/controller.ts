@@ -897,17 +897,10 @@ export class HTTPControllerModule {
     }
 
     createRoleAttributeController(container: IContainer) {
-        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
         const repository = new RoleAttributeRepositoryAdapter(
             container.resolve<Repository<RoleAttribute>>(RoleAttributeEntity),
         );
-        const reservedNames = new Set(
-            [
-                ...dataSource.getMetadata(RoleEntity).columns.map((c) => c.propertyName),
-                ...dataSource.getMetadata(RoleEntity).relations.map((r) => r.propertyName),
-            ],
-        );
-        const service = new RoleAttributeService({ repository, reservedNames });
+        const service = new RoleAttributeService({ repository });
 
         return new RoleAttributeController({ service });
     }
@@ -1332,17 +1325,10 @@ export class HTTPControllerModule {
     }
 
     createUserAttributeController(container: IContainer) {
-        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
         const repository = new UserAttributeRepositoryAdapter(
             container.resolve<Repository<UserAttribute>>(UserAttributeEntity),
         );
-        const reservedNames = new Set(
-            [
-                ...dataSource.getMetadata(UserEntity).columns.map((c) => c.propertyName),
-                ...dataSource.getMetadata(UserEntity).relations.map((r) => r.propertyName),
-            ],
-        );
-        const service = new UserAttributeService({ repository, reservedNames });
+        const service = new UserAttributeService({ repository });
 
         return new UserAttributeController({ service });
     }

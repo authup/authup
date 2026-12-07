@@ -19,24 +19,22 @@ import {
     PolicyRepository,
     UserAttributeEntity,
     UserEntity,
-    UserRepository,
 } from '../../../../src/adapters/database/domains/index.ts';
+import { USER_ATTRIBUTE_STORE, hydrateAttributeStore } from '../../../../src/app/modules/database/index.ts';
 import { createTestApplication } from '../../../app/index.ts';
 import { createFakeUser } from '../../../utils/index.ts';
 
-// An attribute row named like a column or relation of its parent (written
-// before the services refused such a name, or by anything bypassing them)
-// must never replace that column on the read that flattens the attributes
-// onto the entity: the identity read serves the result as claims.
+// An attribute row named like a column or relation of its parent must never
+// replace that column: the identity read serves the result as claims. A
+// custom row lands under `attributes`; the extra-attribute splice of
+// policies and identity providers skips the name.
 describe('adapters/database/extra-attribute-repository (column shadowing)', () => {
     const suite = createTestApplication();
 
-    let repository: UserRepository;
     let user: User;
 
     beforeAll(async () => {
         await suite.setup();
-        repository = new UserRepository(suite.dataSource);
 
         const { data } = await suite.client.user.create({
             ...createFakeUser(),
@@ -74,22 +72,25 @@ describe('adapters/database/extra-attribute-repository (column shadowing)', () =
             .getOneOrFail();
     }
 
-    it('should keep the columns and relations of a single entity', async () => {
-        const entity = await repository.extendOneWithEA<Record<string, any>>(await load());
+    it('should serve custom rows under attributes, never over the columns', async () => {
+        const entity = await load();
+
+        await hydrateAttributeStore(
+            suite.dataSource.manager,
+            USER_ATTRIBUTE_STORE,
+            [entity],
+            { attributes: true },
+        );
 
         expect(entity.email).toEqual('owner@example.com');
         expect(entity.name).toEqual(user.name);
         expect(entity.realm).toBeUndefined();
-        expect(entity.theme).toEqual('dark');
-    });
-
-    it('should keep the columns and relations of every entity', async () => {
-        const [entity] = await repository.extendManyWithEA<Record<string, any>>([await load()]);
-
-        expect(entity.email).toEqual('owner@example.com');
-        expect(entity.name).toEqual(user.name);
-        expect(entity.realm).toBeUndefined();
-        expect(entity.theme).toEqual('dark');
+        expect((entity as User).attributes).toEqual({
+            email: 'attacker@example.com',
+            name: 'shadowed',
+            realm: 'shadowed',
+            theme: 'dark',
+        });
     });
 
     it('should keep the columns of a policy read through the tree', async () => {

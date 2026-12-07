@@ -489,11 +489,9 @@ Defaults (declared in `app/modules/provisioning/sources/default/module.ts`):
 ### Unified user-namespace policy
 
 - `USER_SELF_MANAGE` governs User column edits AND UserAttribute writes:
-  `UserAttributeService` maps `(name, value)` to `{ [name]: value }` before evaluation, so
-  arbitrary keys are allowed except denylisted ones. An actor with `USER_UPDATE` takes that
-  path instead and is not subject to the denylist.
-- A UserAttribute named like a User column is refused with `BadRequestError` (no shadowing
-  of real columns, independent of the denylist).
+  `UserAttributeService` evaluates `{ attributes: { [name]: value } }`, so a custom key
+  never meets the column denylist and never shadows a column. An actor with
+  `USER_UPDATE` takes that path instead and is not subject to the denylist.
 
 ### Service flow
 

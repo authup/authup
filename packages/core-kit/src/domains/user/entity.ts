@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { OAuth2UIColorMode } from '@authup/specs';
+import type { AttributeValue } from '../attribute/index.ts';
 import type { Path } from '../path/index.ts';
 import type { Realm } from '../realm/index.ts';
 
@@ -76,5 +78,19 @@ export interface User {
 
     // ------------------------------------------------------------------
 
-    [key: string]: any
+    /**
+     * The account's UI locale (a BCP 47 tag), the `locale` claim.
+     */
+    locale?: string | null;
+
+    /**
+     * The account's UI color mode, the `color_mode` claim.
+     */
+    colorMode?: `${OAuth2UIColorMode}` | null;
+
+    /**
+     * Operator data: read with `fields=+attributes`, written as a map whose
+     * `null` values delete their key.
+     */
+    attributes?: Record<string, AttributeValue>;
 }

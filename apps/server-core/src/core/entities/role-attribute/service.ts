@@ -32,13 +32,10 @@ import { EntityAttributeValidator } from '../attribute/index.ts';
 
 export type RoleAttributeServiceContext = {
     repository: IRoleAttributeRepository;
-    reservedNames?: ReadonlySet<string>;
 };
 
 export class RoleAttributeService extends AbstractEntityService implements IRoleAttributeService {
     protected repository: IRoleAttributeRepository;
-
-    protected reservedNames: ReadonlySet<string>;
 
     protected validator: EntityAttributeValidator;
 
@@ -46,7 +43,6 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         super();
         this.repository = ctx.repository;
         this.validator = new EntityAttributeValidator();
-        this.reservedNames = ctx.reservedNames ?? new Set();
     }
 
     async getMany(
@@ -176,10 +172,6 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
 
         await this.repository.validateJoinColumns(data);
 
-        if (typeof data.name === 'string' && this.reservedNames.has(data.name)) {
-            throw new ValidationError(`The role-attribute name '${data.name}' collides with a Role entity column.`);
-        }
-
         if (!isObject(data.role)) {
             throw new EntityNotFoundError();
         }
@@ -196,7 +188,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.ROLE_UPDATE,
             realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: { [data.name]: data.value } },
+            data: { [BuiltInPolicyType.ATTRIBUTES]: { attributes: { [data.name]: data.value } } },
         });
 
         await this.repository.save(entity);
@@ -215,10 +207,6 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
 
         await this.repository.validateJoinColumns(data);
 
-        if (typeof data.name === 'string' && this.reservedNames.has(data.name)) {
-            throw new ValidationError(`The role-attribute name '${data.name}' collides with a Role entity column.`);
-        }
-
         let entity = await this.repository.findOneBy({ id });
 
         if (!entity) {
@@ -231,7 +219,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         // realmId would pick the realm ROLE_UPDATE is gated against, and a
         // body id would retarget the save onto another row. To move an
         // attribute, delete + recreate.
-        const current = { [entity.name]: entity.value };
+        const current = { attributes: { [entity.name]: entity.value } };
 
         const patch: Partial<RoleAttribute> = {};
 
@@ -251,7 +239,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
             actor,
             PermissionName.ROLE_UPDATE,
             current,
-            { [entity.name]: entity.value },
+            { attributes: { [entity.name]: entity.value } },
             { realm: () => realmId },
         );
 

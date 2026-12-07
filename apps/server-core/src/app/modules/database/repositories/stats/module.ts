@@ -26,7 +26,11 @@ export class EntityStatsRepositoryAdapter<T extends ObjectLiteral> implements IE
 
     private readonly alias: string;
 
-    constructor(dataSource: DataSource, target: EntityTarget<T>, alias: string) {
+    constructor(
+        dataSource: DataSource,
+        target: EntityTarget<T>,
+        alias: string,
+    ) {
         this.repository = dataSource.getRepository(target);
         this.alias = alias;
     }

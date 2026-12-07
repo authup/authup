@@ -118,7 +118,7 @@ export class UserAuthenticatorRepositoryAdapter implements IUserAuthenticatorRep
     ): Promise<EntityRepositoryFindManyResult<UserAuthenticator>> {
         const qb = this.repository.createQueryBuilder('userAuthenticator');
 
-        const { pagination } = applyQuery(qb, query);
+        const { pagination, hydrate } = applyQuery(qb, query);
 
         applyRealmScopeSelect(qb, 'userAuthenticator', ['userId']);
 
@@ -134,7 +134,7 @@ export class UserAuthenticatorRepositoryAdapter implements IUserAuthenticatorRep
             qb.andWhere('userAuthenticator.userId = :ownerUserId', { ownerUserId: options.owner.userId });
         }
 
-        const { data: entities, total } = await fetchMany(qb, query);
+        const { data: entities, total } = await fetchMany(qb, query, hydrate);
 
         return {
             data: entities,

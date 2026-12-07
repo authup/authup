@@ -98,7 +98,7 @@ export class SessionRepository implements ISessionRepository {
     ): Promise<EntityRepositoryFindManyResult<Session>> {
         const qb = this.repository.createQueryBuilder('session');
 
-        const { pagination } = applyQuery(qb, query);
+        const { pagination, hydrate } = applyQuery(qb, query);
 
         applyRealmScopeSelect(qb, 'session', ['sub', 'subKind']);
 
@@ -110,7 +110,7 @@ export class SessionRepository implements ISessionRepository {
             });
         }
 
-        const { data: entities, total } = await fetchMany(qb, query);
+        const { data: entities, total } = await fetchMany(qb, query, hydrate);
 
         return {
             data: entities,

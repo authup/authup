@@ -24,6 +24,12 @@ const RANGE_OPERATORS: string[] = [
 export const TIMESTAMP_FILTER_KEYS = ['createdAt', 'updatedAt'];
 
 /**
+ * Key-value maps whose keys are operator-defined (`attributes.createdAt`
+ * is a custom attribute, no timestamp column).
+ */
+const MAP_PREFIXES = ['attributes'];
+
+/**
  * Filters validate hook that admits a timestamp column under the range
  * operators only (`lt`, `lte`, `gt`, `gte`) and refuses every other
  * operator with a 400.
@@ -37,14 +43,16 @@ export const TIMESTAMP_FILTER_KEYS = ['createdAt', 'updatedAt'];
  * than returning `undefined`: under rapiq's default dropping policy a
  * rejected leaf is removed, which would widen the result to every row.
  *
- * Every other leaf passes through untouched.
+ * A key below a key-value map (`attributes.createdAt`) and every other
+ * leaf pass through untouched.
  */
 export function createTimestampFiltersGate(keys: string[] = TIMESTAMP_FILTER_KEYS): Validator {
     return (input: IFilter) => {
         const segments = input.field.split('.');
         const name = segments[segments.length - 1];
+        const isMapKey = segments.slice(0, -1).some((segment) => MAP_PREFIXES.includes(segment));
 
-        if (!keys.includes(name) || RANGE_OPERATORS.includes(input.operator)) {
+        if (isMapKey || !keys.includes(name) || RANGE_OPERATORS.includes(input.operator)) {
             return input;
         }
 

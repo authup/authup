@@ -28,3 +28,18 @@ export enum AttributeValueType {
      */
     LEGACY = 'legacy',
 }
+
+/**
+ * At most this many custom attributes per entity.
+ */
+export const ATTRIBUTE_CUSTOM_KEYS_MAX = 100;
+
+/**
+ * The stored text of one attribute value (its encoded form) is at most
+ * this long. The value column is part of the `(kind, name, value)` index a
+ * filter on a key reads, which bounds it: mysql refuses an index key over
+ * 3072 bytes and postgres a B-tree entry over about 2704.
+ */
+export const ATTRIBUTE_VALUE_LENGTH_MAX = 255;
+
+export const ATTRIBUTE_KEY_LENGTH_MAX = 255;
