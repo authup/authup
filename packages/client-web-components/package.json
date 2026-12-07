@@ -101,6 +101,7 @@
         "happy-dom": "^21.0.4",
         "ilingo": "^6.2.3",
         "pinia": "^4.1.0",
+        "unplugin-vue": "^8.0.1",
         "validup": "^2.0.2",
         "vitest": "^5.1.1",
         "vue": "^3.5.47",
