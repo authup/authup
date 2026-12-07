@@ -198,6 +198,37 @@ describe('src/http/controllers (custom attributes)', () => {
         await suite.client.user.delete(user.id);
     });
 
+    it('should hash a legacy value over the cap when its row is written without a value', async () => {
+        const { data: user } = await suite.client.user.create(createFakeUser());
+        const long = 'y'.repeat(5000);
+
+        await suite.dataSource.getRepository(UserAttributeEntity).insert({
+            name: 'essay',
+            value: long,
+            userId: user.id,
+            realmId: user.realmId,
+        });
+
+        await expectClientError(
+            () => suite.client.user.update(user.id, { attributes: { essay: long } }),
+            { status: 400 },
+        );
+
+        const { data: rows } = await suite.client.userAttribute.getMany({ filters: { userId: user.id, name: 'essay' } });
+
+        expect(rows).toHaveLength(1);
+
+        await suite.client.userAttribute.update(rows[0].id, {});
+
+        expect(await findUserIds(`filter[attributes.essay]=${long}`, [user.id])).toEqual([user.id]);
+
+        const { body } = await get(`/users/${user.id}?fields=%2Battributes`);
+
+        expect(body.data.attributes.essay).toEqual(long);
+
+        await suite.client.user.delete(user.id);
+    });
+
     it('should refuse an invalid attribute key and drop a sort on an attribute', async () => {
         await expectClientError(
             () => suite.client.user.create({ ...createFakeUser(), attributes: { 'a b': 1 } }),

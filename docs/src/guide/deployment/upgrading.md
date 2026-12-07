@@ -19,7 +19,9 @@ body; a `null` value deletes the key, and keys the body does not name are kept. 
 (`POST /users/:id` with `{ locale }`); a `/user-attributes` row named `locale` or `colorMode` is
 refused with `400`. Stored values read exactly as before, but a value stored before the upgrade is
 matched by an attribute filter (`filter[attributes.<key>]`, `filter[locale]`) only once it is
-written again; a negated filter (`!value`) does not exclude it until then.
+written again; a negated filter (`!value`) does not exclude it until then. A stored value longer
+than the 4096-character limit cannot be sent again through the user or role body: write its row
+through `POST /user-attributes/:id` (or `/role-attributes/:id`) without a `value` to keep it as is.
 
 A custom attribute key consists of dot-separated segments of letters, digits and `_`, with `-` and
 `:` inside a segment; a value is any JSON value but `null`, at most 4096 characters as stored (a

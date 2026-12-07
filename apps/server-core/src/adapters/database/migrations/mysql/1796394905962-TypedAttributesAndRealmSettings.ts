@@ -12,8 +12,9 @@
  *   `custom`: operator data) and `value_type` (#4004, #3485). Every existing
  *   row takes the type `legacy` by default: it reads as it always did and is
  *   typed on its next write. The user rows `locale` / `colorMode` are the
- *   user's properties. A downgrade drops a custom user row of either name,
- *   which the old unique key cannot hold next to the property, and leaves
+ *   user's properties. A downgrade drops a custom user row the old unique
+ *   key cannot hold next to a property (by its collation, so `Locale` next
+ *   to `locale` on a case-insensitive mysql), and leaves
  *   the values as they are: a string written after the upgrade is stored
  *   unquoted, so the old version reads one that looks like `true` or `123`
  *   as a boolean or number.
@@ -145,7 +146,10 @@ export class TypedAttributesAndRealmSettings1796394905962 implements MigrationIn
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
-            DELETE FROM \`auth_user_attributes\` WHERE \`kind\` = 'custom' AND CAST(\`name\` AS BINARY) IN ('locale', 'colorMode')
+            DELETE \`custom\` FROM \`auth_user_attributes\` \`custom\`
+            INNER JOIN \`auth_user_attributes\` \`internal\`
+                ON \`internal\`.\`user_id\` = \`custom\`.\`user_id\` AND \`internal\`.\`name\` = \`custom\`.\`name\` AND \`internal\`.\`kind\` = 'internal'
+            WHERE \`custom\`.\`kind\` = 'custom'
         `);
         await queryRunner.query(`
             ALTER TABLE \`auth_realm_attributes\` DROP FOREIGN KEY \`FK_a798707e6aa69dc0bdef7da5a93\`
