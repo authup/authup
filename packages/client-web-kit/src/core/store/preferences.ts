@@ -235,18 +235,24 @@ export function createStorePreferenceSync(ctx: StorePreferenceSyncContext) {
      * A saved user record of the signed-in subject (the account console's
      * profile form) states what the account holds now: the refs and `known`
      * follow it like a seed, so nothing echoes back up and a later switch is
-     * written as usual. A record that does not carry a preference leaves it.
+     * written as usual. A record that does not carry a preference leaves it,
+     * unless it is `complete`: a saved record carries every preference the
+     * account holds, so one it lacks is unset.
      */
-    const apply = (input: StorePreferenceRecord) => {
+    const apply = (input: StorePreferenceRecord, complete?: boolean) => {
         if (!subject || input.id !== subject) {
             return;
         }
 
         for (const preference of preferences) {
-            const value = input[preference.field];
+            let value = input[preference.field];
 
             if (typeof value === 'undefined') {
-                continue;
+                if (!complete) {
+                    continue;
+                }
+
+                value = null;
             }
 
             clearTimeout(preference.timer);

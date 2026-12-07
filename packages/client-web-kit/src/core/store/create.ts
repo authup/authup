@@ -38,6 +38,7 @@ import type {
     StoreLoginContext,
     StoreLogoutOptions,
     StorePreferenceRecord,
+    StoreSetUserOptions,
     StoreTokenGrantAcquisition,
     UserMinimal,
 } from './types.ts';
@@ -165,7 +166,7 @@ export function createStore(context: StoreCreateContext) {
     // Narrowed at the sink like `setRealmManagement`: callers hand over whole
     // entity rows (the account console re-seeds it from the profile form's
     // response), and the ref is what the SSR payload carries.
-    const setUser = (input: (UserMinimal & StorePreferenceRecord) | null) => {
+    const setUser = (input: (UserMinimal & StorePreferenceRecord) | null, options: StoreSetUserOptions = {}) => {
         user.value = input ? {
             id: input.id,
             name: input.name,
@@ -174,7 +175,7 @@ export function createStore(context: StoreCreateContext) {
         } : null;
 
         if (input) {
-            preferenceSync.apply(input);
+            preferenceSync.apply(input, options.saved);
         }
 
         context.dispatcher.emit(StoreDispatcherEventName.USER_UPDATED, user.value);

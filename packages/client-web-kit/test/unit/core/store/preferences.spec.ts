@@ -468,15 +468,15 @@ describe('core/store/preferences', () => {
         store.accessToken.value = 'abc';
         await store.resolve();
 
-        // the account console's profile form saved new preferences
+        // the account console's profile form saved a new locale and cleared
+        // the color mode: the response omits a cleared preference
         store.setUser({
             id: 'user-1',
             name: 'admin',
             displayName: null,
             email: 'admin@example.com',
             locale: 'fr',
-            colorMode: null,
-        });
+        }, { saved: true });
 
         expect(locale.value).toEqual('fr');
         expect(colorMode.value).toEqual('system');
