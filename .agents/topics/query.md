@@ -157,6 +157,13 @@ and decoding, adapters only execute.
   enforcement never rejects what the allow-lists permit. Adding a key to an
   allow-list therefore requires a backing entity index and its generated
   migration; otherwise an unanchored filter on it is a 400.
+- **A key an attribute store serves is indexed by its side table**: the user
+  and role schemas declare `locale`, `colorMode`, `attributes.*` in `indexes`,
+  backed by `(kind, name, value)` (rapiq checks it at boot). That index is why
+  a value is at most `ATTRIBUTE_VALUE_LENGTH_MAX` (255) characters: raising it
+  overflows the mysql key (3072 bytes) and the postgres B-tree entry. Change
+  the column type in place (`MODIFY` / `ALTER ... TYPE`), never by a generated
+  migration, which drops and re-adds the column.
 - A multi-key sort with no matching composite prefix is dropped whole (no
   schema has a sort default, so the query decodes unsorted).
 - **A missing `sorts` block is a 500, not fail-soft**: rapiq falls back to a

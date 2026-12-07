@@ -560,7 +560,7 @@ threads instances through constructor/context args:
 
 ### Extra Attributes (EA) Entities
 
-Policy and identity-provider keep key-value pairs in a separate table. User and role use an attribute store (`EntityRepositoryAdapterOptions.attributes`, #3485): rapiq key resolvers serve it to every query, through relations too: properties as fields (`locale`), custom data as the `attributes.*` map. Reads outside a query load it directly.
+Policy and identity-provider keep key-value pairs in a separate table. User, role and realm use an attribute store (`EntityRepositoryAdapterOptions.attributes`, #3485): rapiq key resolvers serve it to every query and relation: properties as fields (`locale`), custom data as the `attributes.*` map. Reads outside a query load it directly.
 
 **A row stores `kind`, `value_type` and the canonical text of its type (#4004).** `kind` is `internal` (a property authup defines) or `custom` (operator data). `value` holds a string as is, a number or boolean as its literal, anything else as JSON (`encodeAttributeValue` / `decodeAttributeValue`, `@authup/core-kit`). Nothing does that implicitly: the EA adapter and the user-/role-attribute repository adapters encode on write and decode on read, the subscribers decode the event payload (`present`), and a new reader or writer must call the codec too. A subscriber encoding rows was rejected: it mutates entities around `save()`. Older rows are `legacy` (the column default): decoded with `deserialize` and typed on their next write, so a query on `value` must accept the JSON-quoted form too (`countBlobReferences`). The migration converts nothing: data conversion in SQL was rejected as too much to go wrong.
 

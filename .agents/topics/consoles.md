@@ -122,8 +122,11 @@ protocol: endpoints, issuer and every POST that mints or ends something.
 - **Feature flags and the status document.** Pages render a localized
   disabled notice, never a 404 (stale mail links). A realm narrows the
   workflow flags (#4002): `/authorize/info` answers them for the client's
-  realm, a workflow page with `realmId` reads `meta.features` of that realm,
-  and the services refuse what the realm disables either way. The deployment
+  realm, a realm-aware workflow page reads `meta.features` of its `realmId`,
+  or of `master` without one (the services' fallback realm), and the services
+  refuse what the realm disables either way. A forgot-password entry point
+  needs `passwordRecovery` AND `emailVerification`, since requesting a reset
+  requires both; the displayed flags must match the enforced ones. The deployment
   flags come from `GET /.well-known/authup-configuration` (`client.status.get()`,
   `StatusController`, `StatusResponse`:
   `{ version, date, publicUrl, features, endpoints, consoles }`, built once

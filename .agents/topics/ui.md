@@ -404,9 +404,10 @@ there are no render-function builders (`buildForm*`, `buildList`) (#3139).
   components construct via `defineQuery<T>({...})` (NestedKeys checking
   at construction); the `query` prop / manager-context accepts
   `QueryInput<T> | IQuery` (rapiq's native `isQuery` guard; `QueryInput`
-  is `QueryBuildInput<T, 3>`: needs rapiq ≥ 2.0.0-beta.3, where the
-  DEPTH parameter is threaded into the string-key arms; on beta.2 the
-  self-recursive entities tripped vue-tsc's TS2590, tada5hi/rapiq#790)
+  is `QueryBuildInput<T, 2>`: at depth 3 the key union of an entity
+  reaching `realm` through several relations (`client.user.realm`) trips
+  vue-tsc's TS2590, so a field added to `Realm` is a type-check cost
+  for every component; tada5hi/rapiq#790)
   and is desugared at the boundary. Per load, **every** parameter merges
   via `mergeQueries` (left priority: load input ▷ retained interactive
   state ▷ meta pagination ▷ base query). The per-parameter replace decides
