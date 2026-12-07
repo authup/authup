@@ -263,6 +263,8 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT]: 'Enrollment',
     [TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT_HINT]: 'Whether new accounts are created on first sign-in, and how.',
     [TranslatorTranslationAppKey.FORM_SECTION_REALM_ENDPOINTS_HINT]: 'The issuer and discovery URLs of this realm, for relying parties.',
+    [TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES]: 'Preferences',
+    [TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES_HINT]: 'Language and color mode. Default follows the device.',
     [TranslatorTranslationAppKey.REALM_COUNT_INACTIVE]: '{{total}} inactive',
     [TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED]: 'Name locked',
     [TranslatorTranslationAppKey.USER_STATUS_ACTIVE_HINT]: 'An inactive account cannot sign in, and its sessions end.',

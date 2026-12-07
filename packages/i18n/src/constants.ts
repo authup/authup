@@ -556,6 +556,8 @@ export enum TranslatorTranslationAppKey {
     FORM_SECTION_ENROLLMENT = 'formSectionEnrollment',
     FORM_SECTION_ENROLLMENT_HINT = 'formSectionEnrollmentHint',
     FORM_SECTION_REALM_ENDPOINTS_HINT = 'formSectionRealmEndpointsHint',
+    FORM_SECTION_PREFERENCES = 'formSectionPreferences',
+    FORM_SECTION_PREFERENCES_HINT = 'formSectionPreferencesHint',
     REALM_COUNT_INACTIVE = 'realmCountInactive',
     USER_STATUS_NAME_LOCKED = 'userStatusNameLocked',
     USER_STATUS_ACTIVE_HINT = 'userStatusActiveHint',
@@ -720,6 +722,8 @@ export enum TranslatorTranslationFieldKey {
     PRIORITY = 'priority',
     SIGNATURE_ALGORITHM = 'signatureAlgorithm',
     CERTIFICATE = 'certificate',
+    LOCALE = 'locale',
+    COLOR_MODE = 'colorMode',
 }
 
 /**
@@ -789,4 +793,8 @@ export enum TranslatorTranslationCommonKey {
     DATA = 'data',
     BREADCRUMB = 'breadcrumb',
     LOAD_FAILED = 'loadFailed',
+    DEFAULT = 'default',
+    LIGHT = 'light',
+    DARK = 'dark',
+    SYSTEM = 'system',
 }

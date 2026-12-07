@@ -263,6 +263,8 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT]: 'Registrierung',
     [TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT_HINT]: 'Ob neue Konten bei der ersten Anmeldung angelegt werden, und wie.',
     [TranslatorTranslationAppKey.FORM_SECTION_REALM_ENDPOINTS_HINT]: 'Issuer- und Discovery-URLs dieses Realms, für Relying Parties.',
+    [TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES]: 'Einstellungen',
+    [TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES_HINT]: 'Sprache und Farbmodus. Standard folgt dem Gerät.',
     [TranslatorTranslationAppKey.REALM_COUNT_INACTIVE]: '{{total}} inaktiv',
     [TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED]: 'Name gesperrt',
     [TranslatorTranslationAppKey.USER_STATUS_ACTIVE_HINT]: 'Ein inaktives Konto kann sich nicht anmelden, seine Sitzungen enden.',

@@ -40,4 +40,8 @@ export const TranslatorTranslationCommonFrench : NamespaceTranslations<`${Transl
     [TranslatorTranslationCommonKey.DATA]: 'Données',
     [TranslatorTranslationCommonKey.BREADCRUMB]: 'Fil d\'Ariane',
     [TranslatorTranslationCommonKey.LOAD_FAILED]: "Le contenu n'a pas pu être chargé.",
+    [TranslatorTranslationCommonKey.DEFAULT]: 'Par défaut',
+    [TranslatorTranslationCommonKey.LIGHT]: 'Clair',
+    [TranslatorTranslationCommonKey.DARK]: 'Sombre',
+    [TranslatorTranslationCommonKey.SYSTEM]: 'Système',
 };

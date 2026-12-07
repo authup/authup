@@ -263,6 +263,8 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT]: 'Alta',
     [TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT_HINT]: 'Si se crean cuentas nuevas en el primer inicio de sesión, y cómo.',
     [TranslatorTranslationAppKey.FORM_SECTION_REALM_ENDPOINTS_HINT]: 'Las URL de emisor y descubrimiento de este realm, para las partes de confianza.',
+    [TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES]: 'Preferencias',
+    [TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES_HINT]: 'Idioma y modo de color. Predeterminado sigue al dispositivo.',
     [TranslatorTranslationAppKey.REALM_COUNT_INACTIVE]: '{{total}} inactivos',
     [TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED]: 'Nombre bloqueado',
     [TranslatorTranslationAppKey.USER_STATUS_ACTIVE_HINT]: 'Una cuenta inactiva no puede iniciar sesión y sus sesiones terminan.',

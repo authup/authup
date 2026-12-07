@@ -10,6 +10,7 @@ import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { FakeClient, FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises, mount } from '@vue/test-utils';
 import vuecs from '@vuecs/core';
+import { VCFormSelect } from '@vuecs/forms';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import AUserForm from '../../../../../src/components/entities/user/AUserForm.vue';
@@ -254,12 +255,12 @@ function readOrder(wrapper: ReturnType<typeof mountForm>['wrapper']) : string[] 
 }
 
 describe('AUserForm sections', () => {
-    it('should render General and Status, then the submit button', async () => {
+    it('should render General, Preferences and Status, then the submit button', async () => {
         const { wrapper } = mountForm(createEntity(), true);
 
         await flushPromises();
 
-        expect(readOrder(wrapper)).toEqual(['general', 'status', 'submit']);
+        expect(readOrder(wrapper)).toEqual(['general', 'preferences', 'status', 'submit']);
     });
 
     it('should follow the given order, place a custom section after the button, and hide what it omits', async () => {
@@ -292,5 +293,65 @@ describe('AUserForm sections', () => {
 
         expect(general.find('.custom-general').text()).toEqual('bound');
         expect(general.find('.name-input-stub').exists()).toBe(false);
+    });
+});
+
+function readOptionValues(select: ReturnType<typeof findPreferenceSelects>[number] | undefined) : unknown[] {
+    return (select?.props('options') ?? []).map((option) => ('value' in option ? option.value : undefined));
+}
+
+function findPreferenceSelects(wrapper: ReturnType<typeof mountForm>['wrapper']) {
+    return wrapper.findAllComponents(VCFormSelect)
+        .filter((select) => !!select.element.closest('[data-section="preferences"]'));
+}
+
+describe('AUserForm preferences', () => {
+    it('should show the stored locale and color mode, and Default for none', async () => {
+        const { wrapper } = mountForm({
+            ...createEntity(),
+            locale: 'de',
+            colorMode: null,
+        }, true);
+
+        await flushPromises();
+
+        const selects = findPreferenceSelects(wrapper);
+
+        expect(selects.map((select) => select.props('modelValue'))).toEqual(['de', 'default']);
+        expect(readOptionValues(selects[0])).toEqual(['default', 'en', 'de', 'fr', 'es']);
+        expect(readOptionValues(selects[1])).toEqual(['default', 'light', 'dark', 'system']);
+    });
+
+    it('should keep a stored locale it has no catalog for as an option', async () => {
+        const { wrapper } = mountForm({ ...createEntity(), locale: 'pt-BR' }, true);
+
+        await flushPromises();
+
+        const [locale] = findPreferenceSelects(wrapper);
+
+        expect(locale!.props('modelValue')).toEqual('pt-BR');
+        expect(readOptionValues(locale)).toContain('pt-BR');
+    });
+
+    it.each([true, false])('should submit the chosen values and null for Default (canManage: %s)', async (canManage) => {
+        const { wrapper, httpClient } = mountForm({
+            ...createEntity(),
+            locale: 'de',
+            colorMode: null,
+        }, canManage);
+
+        await flushPromises();
+
+        const [locale, colorMode] = findPreferenceSelects(wrapper);
+
+        await locale!.vm.$emit('update:modelValue', 'default');
+        await colorMode!.vm.$emit('update:modelValue', 'dark');
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        expect(findUpdateRequest(httpClient)?.body).toMatchObject({
+            locale: null,
+            colorMode: 'dark',
+        });
     });
 });

@@ -14,11 +14,13 @@ import {
 } from '@authup/core-kit';
 import { ValidatorGroup, generateName, omitRecord } from '@authup/kit';
 import {
+    LOCALES,
     TranslatorTranslationAppKey,
     TranslatorTranslationCommonKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
+import { OAuth2UIColorMode } from '@authup/specs';
 import { defineQuery } from '@rapiq/core';
 import {
     useIsEditing,
@@ -41,8 +43,10 @@ import {
     VCFormGroup,
     VCFormInput,
     VCFormSection,
+    VCFormSelect,
     VCFormSwitchRow,
 } from '@vuecs/forms';
+import type { FormOption } from '@vuecs/forms';
 import {
     AFormSubmit,
     ANameInput,
@@ -61,7 +65,10 @@ import { IFieldValidation } from '@ilingo/validup-vue';
 // keys, so every `v.fields.<key>` degrades to `FieldState<any> | undefined`
 // (tada5hi/validup#455). Pinning the composable to an index-signature-free
 // projection restores typed field access.
-type UserFormState = Pick<User, 'active' | 'name' | 'nameLocked' | 'displayName' | 'email' | 'emailVerified' | 'pathId' | 'realmId'>;
+type UserFormState = Pick<User, 'active' | 'name' | 'nameLocked' | 'displayName' | 'email' | 'emailVerified' | 'pathId' | 'realmId' | 'locale' | 'colorMode'>;
+
+// the select value of "no preference", which the record stores as null
+const PREFERENCE_DEFAULT = 'default';
 
 export default defineComponent({
     components: {
@@ -74,6 +81,7 @@ export default defineComponent({
         AToggleButton,
         VCFormGroup,
         VCFormInput,
+        VCFormSelect,
 
         IFieldValidation,
     },
@@ -116,6 +124,8 @@ export default defineComponent({
             emailVerified: false,
             pathId: null,
             realmId: '',
+            locale: null,
+            colorMode: null,
         });
 
         const manager = defineEntityManager({
@@ -161,6 +171,10 @@ export default defineComponent({
         const pathQuery = computed(() => defineQuery<Path>({ filters: { realmId: [resolvedRealmId.value] } }));
 
         function initForm() {
+            // a refreshed record without a preference shows Default again
+            form.locale = null;
+            form.colorMode = null;
+
             if (
                 !!manager.data.value &&
                 typeof manager.data.value.nameLocked !== 'undefined'
@@ -282,8 +296,56 @@ export default defineComponent({
             TranslatorTranslationNamespace.APP,
             [
                 { key: TranslatorTranslationAppKey.PATH_HINT },
+                { key: TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES },
+                { key: TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES_HINT },
             ],
         );
+
+        const translationsPreferences = useTranslations([
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.LOCALE },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.COLOR_MODE },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.DEFAULT },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.LIGHT },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.DARK },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SYSTEM },
+        ]);
+
+        const localeOptions = computed<FormOption[]>(() => {
+            const options : FormOption[] = [
+                { value: PREFERENCE_DEFAULT, label: translationsPreferences.default },
+                ...LOCALES.map((locale) => ({ value: locale.code, label: locale.nativeName })),
+            ];
+
+            // a stored tag authup has no catalog for stays selectable
+            const current = v.fields.locale.$model.value;
+
+            const known = options.some((option) => option.value === current);
+
+            if (current && !known) {
+                options.push({ value: current, label: current });
+            }
+
+            return options;
+        });
+
+        const colorModeOptions = computed<FormOption[]>(() => [
+            { value: PREFERENCE_DEFAULT, label: translationsPreferences.default },
+            { value: OAuth2UIColorMode.LIGHT, label: translationsPreferences.light },
+            { value: OAuth2UIColorMode.DARK, label: translationsPreferences.dark },
+            { value: OAuth2UIColorMode.SYSTEM, label: translationsPreferences.system },
+        ]);
+
+        const toPreferenceChoice = (value: string | null | undefined) : string => value || PREFERENCE_DEFAULT;
+
+        const onLocaleChange = (value: unknown) => {
+            v.fields.locale.$model.value = typeof value === 'string' && value !== PREFERENCE_DEFAULT ? value : null;
+        };
+
+        const onColorModeChange = (value: unknown) => {
+            const match = Object.values(OAuth2UIColorMode).find((mode) => mode === value);
+
+            v.fields.colorMode.$model.value = match ?? null;
+        };
 
         return {
             isCustom,
@@ -298,6 +360,12 @@ export default defineComponent({
             showRealmPicker,
             translationsApp,
             translationsDefault,
+            translationsPreferences,
+            localeOptions,
+            colorModeOptions,
+            toPreferenceChoice,
+            onLocaleChange,
+            onColorModeChange,
             onNameChange,
             submit,
         };
@@ -429,6 +497,52 @@ export default defineComponent({
                                 </template>
                             </ARealms>
                         </div>
+                    </slot>
+                </VCFormSection>
+                <VCFormSection
+                    v-else-if="key === 'preferences'"
+                    title-tag="h2"
+                    data-section="preferences"
+                    :title="translationsApp.formSectionPreferences"
+                    :description="translationsApp.formSectionPreferencesHint"
+                >
+                    <slot
+                        name="section-preferences"
+                        :fields="v.fields"
+                        :busy="busy"
+                    >
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.locale"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translationsPreferences.locale }}
+                                </template>
+                                <VCFormSelect
+                                    :model-value="toPreferenceChoice(v.fields.locale.$model.value)"
+                                    :disabled="busy"
+                                    :options="localeOptions"
+                                    @update:model-value="onLocaleChange"
+                                />
+                            </VCFormGroup>
+                        </IFieldValidation>
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.colorMode"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translationsPreferences.colorMode }}
+                                </template>
+                                <VCFormSelect
+                                    :model-value="toPreferenceChoice(v.fields.colorMode.$model.value)"
+                                    :disabled="busy"
+                                    :options="colorModeOptions"
+                                    @update:model-value="onColorModeChange"
+                                />
+                            </VCFormGroup>
+                        </IFieldValidation>
                     </slot>
                 </VCFormSection>
                 <VCFormSection

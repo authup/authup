@@ -94,4 +94,6 @@ export const TranslatorTranslationFieldGerman : NamespaceTranslations<`${Transla
     [TranslatorTranslationFieldKey.PRIORITY]: 'Priorität',
     [TranslatorTranslationFieldKey.SIGNATURE_ALGORITHM]: 'Signaturalgorithmus',
     [TranslatorTranslationFieldKey.CERTIFICATE]: 'Zertifikat',
+    [TranslatorTranslationFieldKey.LOCALE]: 'Sprache',
+    [TranslatorTranslationFieldKey.COLOR_MODE]: 'Farbmodus',
 };

@@ -263,6 +263,8 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT]: 'Inscription',
     [TranslatorTranslationAppKey.FORM_SECTION_ENROLLMENT_HINT]: 'Si de nouveaux comptes sont créés à la première connexion, et comment.',
     [TranslatorTranslationAppKey.FORM_SECTION_REALM_ENDPOINTS_HINT]: 'Les URL d’émetteur et de découverte de ce realm, pour les parties de confiance.',
+    [TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES]: 'Préférences',
+    [TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES_HINT]: 'Langue et mode de couleur. Par défaut, l’appareil décide.',
     [TranslatorTranslationAppKey.REALM_COUNT_INACTIVE]: '{{total}} inactifs',
     [TranslatorTranslationAppKey.USER_STATUS_NAME_LOCKED]: 'Nom verrouillé',
     [TranslatorTranslationAppKey.USER_STATUS_ACTIVE_HINT]: 'Un compte inactif ne peut pas se connecter et ses sessions prennent fin.',
