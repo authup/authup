@@ -354,6 +354,63 @@ describe('AUserForm preferences', () => {
             colorMode: 'dark',
         });
     });
+
+    it('should keep the saved preference when the saved record is fed back', async () => {
+        const entity = {
+            ...createEntity(),
+            locale: 'de',
+            colorMode: null,
+        };
+        const { wrapper, httpClient } = mountForm(entity, true);
+
+        await flushPromises();
+
+        const [locale, colorMode] = findPreferenceSelects(wrapper);
+
+        await locale!.vm.$emit('update:modelValue', 'fr');
+        await colorMode!.vm.$emit('update:modelValue', 'dark');
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        await wrapper.setProps({
+            entity: {
+                ...entity,
+                locale: 'fr',
+                colorMode: 'dark',
+                updatedAt: '2026-01-02T00:00:00.000Z',
+            },
+        });
+        await flushPromises();
+
+        expect(findPreferenceSelects(wrapper).map((select) => select.props('modelValue'))).toEqual(['fr', 'dark']);
+
+        httpClient.requests.length = 0;
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        expect(findUpdateRequest(httpClient)?.body).toMatchObject({ locale: 'fr', colorMode: 'dark' });
+    });
+
+    it('should show Default again when a refreshed record has no preference', async () => {
+        const entity = {
+            ...createEntity(),
+            locale: 'de',
+            colorMode: 'dark' as const,
+        };
+        const { wrapper } = mountForm(entity, true);
+
+        await flushPromises();
+
+        const refreshed : User = { ...entity, updatedAt: '2026-01-03T00:00:00.000Z' };
+
+        delete refreshed.locale;
+        delete refreshed.colorMode;
+
+        await wrapper.setProps({ entity: refreshed });
+        await flushPromises();
+
+        expect(findPreferenceSelects(wrapper).map((select) => select.props('modelValue'))).toEqual(['default', 'default']);
+    });
 });
 
 describe('AUserForm attributes', () => {

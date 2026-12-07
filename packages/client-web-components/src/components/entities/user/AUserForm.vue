@@ -182,9 +182,18 @@ export default defineComponent({
         const pathQuery = computed(() => defineQuery<Path>({ filters: { realmId: [resolvedRealmId.value] } }));
 
         function initForm() {
-            // a refreshed record without a preference shows Default again
-            form.locale = null;
-            form.colorMode = null;
+            // a refreshed record without a preference shows Default again,
+            // unless the field holds an edit of its own
+            const record = manager.data.value;
+            const preferences = ['locale', 'colorMode'] as const;
+
+            for (const key of preferences) {
+                const stored = !!record && Object.prototype.hasOwnProperty.call(record, key);
+
+                if (!stored && !v.fields.at(key).$dirty.value) {
+                    form[key] = null;
+                }
+            }
 
             if (
                 !!manager.data.value &&
