@@ -166,6 +166,19 @@ describe('AAttributesEditor', () => {
         expect(editor.lastChange()).toEqual({ patch: { k: { a: 1 } }, valid: true });
     });
 
+    it.each(['1e400', '{"a":[1e400]}'])('should refuse JSON holding a number out of range (%s)', async (text) => {
+        const editor = await mountEditor({});
+
+        await editor.add();
+        await editor.setKey(0, 'k');
+        await editor.setType(0, 'json');
+        await editor.setText(0, text);
+        await flushPromises();
+
+        expect(editor.lastChange()?.valid).toBe(false);
+        expect(editor.issues()).toEqual(['Enter valid JSON.']);
+    });
+
     it('should refuse a value whose stored text is too long', async () => {
         const editor = await mountEditor({});
 

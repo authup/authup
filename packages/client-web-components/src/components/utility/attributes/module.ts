@@ -60,6 +60,18 @@ export function isAttributeEditorRowBlank(row: AttributeEditorRow) : boolean {
         !row.flag;
 }
 
+function hasNonFiniteNumber(value: unknown) : boolean {
+    if (typeof value === 'number') {
+        return !Number.isFinite(value);
+    }
+
+    if (value !== null && typeof value === 'object') {
+        return Object.values(value).some((item) => hasNonFiniteNumber(item));
+    }
+
+    return false;
+}
+
 export function readAttributeEditorRowValue(row: AttributeEditorRow) : RowValue {
     let value : AttributeValue;
 
@@ -86,8 +98,9 @@ export function readAttributeEditorRowValue(row: AttributeEditorRow) : RowValue 
                 return { issue: 'jsonInvalid' };
             }
 
-            // null is how a write deletes a key
-            if (value === null) {
+            // null is how a write deletes a key; a number JSON can not hold
+            // (1e400 parses as Infinity) would be sent as null
+            if (value === null || hasNonFiniteNumber(value)) {
                 return { issue: 'jsonInvalid' };
             }
 
