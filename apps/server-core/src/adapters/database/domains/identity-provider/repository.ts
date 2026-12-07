@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IdentityProvider, IdentityProviderAttribute } from '@authup/core-kit';
+import type { IdentityProvider } from '@authup/core-kit';
 import type { DataSource, EntityManager } from 'typeorm';
 import { InstanceChecker } from 'typeorm';
 import { EARepository } from '../../extra-attribute-repository/index.ts';
@@ -14,7 +14,7 @@ import { IdentityProviderAttributeEntity } from '../identity-provider-attribute/
 
 export class IdentityProviderRepository extends EARepository<
     IdentityProvider,
-    IdentityProviderAttribute
+    IdentityProviderAttributeEntity
 > {
     constructor(instance: DataSource | EntityManager) {
         super(
