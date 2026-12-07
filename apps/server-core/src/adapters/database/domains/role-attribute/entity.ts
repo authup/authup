@@ -23,6 +23,7 @@ import { RealmEntity } from '../realm/index.ts';
 import { RoleEntity } from '../role/entity.ts';
 
 @Unique(['name', 'roleId', 'kind'])
+@Index(['kind', 'name', 'value'])
 @Entity({ name: 'auth_role_attributes' })
 export class RoleAttributeEntity implements RoleAttribute {
     @PrimaryGeneratedColumn('uuid')
@@ -54,7 +55,8 @@ export class RoleAttributeEntity implements RoleAttribute {
      * repository adapters encode on write and decode on read.
      */
     @Column({
-        type: 'text',
+        type: 'varchar',
+        length: 255,
         nullable: true,
     })
     value: string | null;

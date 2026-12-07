@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     ATTRIBUTE_CUSTOM_KEYS_MAX,
+    ATTRIBUTE_VALUE_LENGTH_MAX,
     AttributeValueType,
     RoleValidator,
     UserValidator,
@@ -148,7 +149,8 @@ describe('src/domains/attribute', () => {
         const validator = new RoleValidator();
 
         await expect(validator.run({ attributes: { 'a b': 1 } }, { group: 'update' })).rejects.toThrow();
-        await expect(validator.run({ attributes: { big: 'x'.repeat(4097) } }, { group: 'update' })).rejects.toThrow();
+        await expect(validator.run({ attributes: { big: 'x'.repeat(ATTRIBUTE_VALUE_LENGTH_MAX) } }, { group: 'update' })).resolves.toBeDefined();
+        await expect(validator.run({ attributes: { big: 'x'.repeat(ATTRIBUTE_VALUE_LENGTH_MAX + 1) } }, { group: 'update' })).rejects.toThrow();
 
         const many = Object.fromEntries(Array.from({ length: ATTRIBUTE_CUSTOM_KEYS_MAX + 1 }, (_, i) => [`k${i}`, i]));
 
