@@ -21,6 +21,7 @@ import { DatabaseInjectionKey } from '../../../../../../src/app/modules/database
 import { createTestApplication } from '../../../../../app/index.ts';
 import {
     createFakeClient,
+    createFakeLdapIdentityProvider,
     createFakeOAuth2IdentityProvider,
     createFakeRealm,
     createFakeRole,
@@ -190,6 +191,28 @@ describe('src/http/controllers/identity-provider (query)', () => {
 
         expect(row.clientId).toEqual((broken as Record<string, any>).clientId);
         expect(row).not.toHaveProperty('clientSecret');
+    });
+
+    it('should decrypt a secret in a replace projection for an admin', async () => {
+        const [row] = await rows(`?filter%5Bid%5D=${foreign.id}&fields=id,clientSecret`, ADMIN);
+
+        // the realm the secret is decrypted under is force-selected, like
+        // the realm of every per-row gated entity
+        expect(row).toEqual({
+            id: foreign.id,
+            realmId: foreign.realmId,
+            clientSecret: (foreign as Record<string, any>).clientSecret,
+        });
+
+        const input = createFakeLdapIdentityProvider();
+        const { data: ldap } = await suite.client.identityProvider.create(input);
+        const [ldapRow] = await rows(`?filter%5Bid%5D=${ldap.id}&fields=id,password`, ADMIN);
+
+        expect(ldapRow).toEqual({
+            id: ldap.id,
+            realmId: ldap.realmId,
+            password: input.password,
+        });
     });
 
     describe('through a relation', () => {
