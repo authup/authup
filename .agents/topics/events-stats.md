@@ -183,11 +183,14 @@ central PII write boundary.
     client); a null id is dropped.
   - **A database cascade fires no subscriber**, so a delete removes the rows
     an `ON DELETE CASCADE` would take through typeorm first
-    (`removeEntityDependents`, derived from the relation metadata, called by
-    `EntityRepositoryAdapter.remove` and the policy `deleteFromTree`), in
-    chunks each committed on its own: a failed delete leaves the parent with
-    fewer, all audited, dependents and a repeat finishes it. Only entities a
-    subscriber observes are walked; the rest (sessions, session tokens,
+    (`removeAuditedEntityDependents` over typeorm-extension's
+    `removeEntityDependents`, called by `EntityRepositoryAdapter.remove` and
+    the policy `deleteFromTree`), in chunks each committed on its own outside
+    a transaction: a failed delete leaves the parent with fewer, all audited,
+    dependents and a repeat finishes it. Only entities an authup
+    `EntitySubscriber` observes are walked (the library default also counts
+    the cache invalidation subscriber, which listens to every entity); the
+    rest (sessions, session tokens,
     authenticators, event tables) stay with the cascade. A realm delete keeps
     the plain cascade, since walking a realm's content would audit every row
     in it. The one `SET NULL` left, `pathId`, is unwound by the path delete,

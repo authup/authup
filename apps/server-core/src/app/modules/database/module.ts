@@ -17,8 +17,8 @@ import { CacheInvalidationSubscriber } from '@rapiq/cache/typeorm';
 import type { DataSourceOptions } from 'typeorm';
 import { DataSource, InstanceChecker } from 'typeorm';
 import {
-    checkDatabase,
     createDatabase,
+    hasDatabase,
 } from 'typeorm-extension';
 import {
     DataSourceOptionsBuilder,
@@ -172,9 +172,7 @@ export class DatabaseModule implements IModule {
     protected async setupDatabase(container: IContainer, options: DataSourceOptions): Promise<void> {
         const logger = container.resolve(LoggerInjectionKey);
 
-        const check = await checkDatabase({ options });
-
-        if (check.exists) {
+        if (await hasDatabase({ options })) {
             return;
         }
 

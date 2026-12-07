@@ -31,7 +31,7 @@ import {
     hydrateAttributeStore,
     saveWithAttributeStore,
 } from '../attribute/store.ts';
-import { removeEntityDependents } from './dependents.ts';
+import { removeAuditedEntityDependents } from './dependents.ts';
 import type { EntityRepositoryAdapterOptions } from './types.ts';
 
 /**
@@ -186,11 +186,11 @@ export abstract class EntityRepositoryAdapter<
 
     /**
      * The rows the database would cascade to go first, through typeorm, so
-     * each of them is audited (see `removeEntityDependents`).
+     * each of them is audited (see `removeAuditedEntityDependents`).
      */
     async remove(entity: T): Promise<void> {
         if (typeof entity.id === 'string') {
-            await removeEntityDependents(this.repository.manager, this.options.target, entity.id);
+            await removeAuditedEntityDependents(this.repository.manager, this.options.target, entity.id);
         }
 
         await this.repository.remove(entity);
