@@ -121,18 +121,12 @@ export class ProvisionerModule implements IModule {
     async setup(container: IContainer): Promise<void> {
         const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
 
-        const queryRunner = dataSource.createQueryRunner();
-
-        try {
-            await withDatabaseLock(
-                queryRunner,
-                PROVISIONING_DATABASE_LOCK,
-                () => this.provision(container),
-                DATABASE_LOCK_OPTIONS,
-            );
-        } finally {
-            await queryRunner.release();
-        }
+        await withDatabaseLock(
+            dataSource,
+            PROVISIONING_DATABASE_LOCK,
+            () => this.provision(container),
+            DATABASE_LOCK_OPTIONS,
+        );
     }
 
     protected async provision(container: IContainer): Promise<void> {

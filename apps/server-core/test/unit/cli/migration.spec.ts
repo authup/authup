@@ -29,15 +29,25 @@ const lock = vi.hoisted(() => ({
 // real one.
 vi.mock('typeorm-extension', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
-    withDatabaseLock: async (queryRunner: unknown, name: string, fn: () => Promise<unknown>) => {
+    withDatabaseLock: async (
+        source: DataSource | QueryRunner,
+        name: string,
+        fn: (queryRunner: QueryRunner) => Promise<unknown>,
+    ) => {
+        const queryRunner = source instanceof DataSource ? source.createQueryRunner() : source;
+
         lock.names.push(name);
         lock.held = true;
         lock.runner = queryRunner;
 
         try {
-            return await fn();
+            return await fn(queryRunner);
         } finally {
             lock.held = false;
+
+            if (queryRunner !== source) {
+                await queryRunner.release();
+            }
         }
     },
 }));
