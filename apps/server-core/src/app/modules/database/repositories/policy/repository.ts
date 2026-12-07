@@ -54,10 +54,24 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
     }
 
     /**
-     * A listed policy carries every option, like a policy read by id or name.
+     * A listed policy carries every option, like a policy read by id or name,
+     * and so does every child an include loaded onto it.
      */
     protected override async extendMany(entities: Policy[]): Promise<void> {
-        await this.hydrateKeyValues(entities);
+        const nodes : Policy[] = [];
+        const visit = (items: Policy[]) => {
+            for (const item of items) {
+                nodes.push(item);
+
+                if (Array.isArray(item.children)) {
+                    visit(item.children);
+                }
+            }
+        };
+
+        visit(entities);
+
+        await this.hydrateKeyValues(nodes);
     }
 
     /**
