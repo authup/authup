@@ -12,13 +12,14 @@ import type { KeyResolverMap } from '@rapiq/core';
 import { defineKeyResolvers, eq, inArray } from '@rapiq/core';
 import type {
     EntityManager,
+    EntityMetadata,
     EntityTarget,
     ObjectLiteral,
     Repository,
 } from 'typeorm';
 import { In } from 'typeorm';
-import { isRowLockSupported } from 'typeorm-extension';
-import { ValidationError } from '@authup/errors';
+import { isDatabaseUniqueViolationError, isRowLockSupported } from 'typeorm-extension';
+import { EntityConflictError, ValidationError } from '@authup/errors';
 import {
     ATTRIBUTE_CUSTOM_KEYS_MAX,
     AttributeKind,
@@ -55,18 +56,33 @@ type AttributeRow = {
 /**
  * The side table holding an entity's attribute rows, and what the entity
  * exposes from it: internal `properties` as top-level fields, custom rows
- * as the `attributes` map.
+ * as the `attributes` map. `properties: 'all'` makes every internal row a
+ * property, and every key of a write that is no column or relation of the
+ * parent.
  */
 export type AttributeStore = {
     target: EntityTarget<AttributeRow>,
     foreignKey: string,
-    properties?: string[],
+    properties?: string[] | 'all',
     attributes?: boolean,
 };
 
 export type AttributeStoreParent = {
     id: string,
     realmId: string | null,
+};
+
+export type AttributeStoreSaveOptions = {
+    /**
+     * `true` deletes every internal row whose name the write does not
+     * carry; a predicate deletes the internal rows it names. A row the
+     * write carries is never deleted.
+     */
+    replace?: boolean | ((name: string) => boolean),
+    /**
+     * Answer a unique violation with a conflict of this entity.
+     */
+    entity?: string,
 };
 
 function decode(row: AttributeRow) : unknown {
@@ -122,16 +138,18 @@ function encodeAttribute(operand: unknown) : KeyValueOperand | undefined {
 
 /**
  * The key resolvers serving the store on the entity's schema: each
- * property as a flat field, the custom rows as the `attributes.*` map.
+ * property as a flat field, the custom rows as the `attributes.*` map. A
+ * store of `properties: 'all'` serves the `keys` named.
  */
-export function buildAttributeKeyResolvers(store: AttributeStore) : TypeormKeyResolver[] {
+export function buildAttributeKeyResolvers(store: AttributeStore, keys?: string[]) : TypeormKeyResolver[] {
     const resolvers : TypeormKeyResolver[] = [];
+    const properties = store.properties === 'all' ? keys : store.properties;
 
-    if (store.properties && store.properties.length > 0) {
+    if (properties && properties.length > 0) {
         resolvers.push(keyTableResolver<AttributeRow>({
             target: store.target,
             foreignKey: store.foreignKey,
-            keys: store.properties,
+            keys: properties,
             condition: eq('kind', AttributeKind.INTERNAL),
             decode,
             encode: encodeProperty,
@@ -153,14 +171,70 @@ export function buildAttributeKeyResolvers(store: AttributeStore) : TypeormKeyRe
 }
 
 /**
- * The keys of an entity object the store owns: its properties and the
- * `attributes` map.
+ * The metadata of the entity the store's rows belong to: the target of
+ * the relation behind `foreignKey`.
  */
-export function getAttributeStoreKeys(store: AttributeStore) : string[] {
-    return [
-        ...(store.properties ?? []),
-        ...(store.attributes ? [ATTRIBUTES_RELATION] : []),
-    ];
+function getParentMetadata(manager: EntityManager, store: AttributeStore) : EntityMetadata {
+    const metadata = manager.connection.getMetadata(store.target);
+    const column = metadata.findColumnWithPropertyName(store.foreignKey);
+    const relation = metadata.manyToOneRelations.find(
+        (candidate) => candidate.joinColumns.some((joinColumn) => joinColumn.databaseName === column?.databaseName),
+    );
+
+    if (!relation) {
+        throw new Error(`The attribute store column ${store.foreignKey} references no entity.`);
+    }
+
+    return relation.inverseEntityMetadata;
+}
+
+function isParentKey(metadata: EntityMetadata, name: string) : boolean {
+    return !!metadata.findColumnWithPropertyName(name) ||
+        !!metadata.findRelationWithPropertyPath(name);
+}
+
+/**
+ * Whether a key of the parent entity is one of the store's properties.
+ */
+function isPropertyKey(store: AttributeStore, parent: EntityMetadata, name: string) : boolean {
+    if (store.properties === 'all') {
+        return name !== ATTRIBUTES_RELATION && !isParentKey(parent, name);
+    }
+
+    return !!store.properties && store.properties.includes(name);
+}
+
+/**
+ * The own keys of an entity object the store owns: its properties and
+ * the `attributes` map.
+ */
+export function pickAttributeStoreKeys(
+    manager: EntityManager,
+    store: AttributeStore,
+    input: Record<string, any>,
+) : string[] {
+    const parent = getParentMetadata(manager, store);
+
+    return Object.keys(input).filter((name) => (name === ATTRIBUTES_RELATION ?
+        !!store.attributes :
+        isPropertyKey(store, parent, name)));
+}
+
+/**
+ * typeorm's `create` and `merge` copy columns only: the store's keys of
+ * `data` are carried onto `entity` here.
+ */
+export function carryAttributeStoreKeys<T extends ObjectLiteral>(
+    manager: EntityManager,
+    store: AttributeStore,
+    entity: T,
+    data: Partial<T>,
+) : T {
+    for (const key of pickAttributeStoreKeys(manager, store, data)) {
+        (entity as Record<string, unknown>)[key] = (data as Record<string, unknown>)[key];
+    }
+
+    return entity;
 }
 
 /**
@@ -280,27 +354,60 @@ async function writeKind(
     }
 }
 
+async function replaceProperties(
+    manager: EntityManager,
+    store: AttributeStore,
+    parent: AttributeStoreParent,
+    carried: Record<string, unknown>,
+    replace: true | ((name: string) => boolean),
+) : Promise<void> {
+    const repository = manager.getRepository(store.target);
+    const rows = await repository.findBy({
+        [store.foreignKey]: parent.id,
+        kind: AttributeKind.INTERNAL,
+    } as any);
+
+    const removals = rows.filter((row) => {
+        if (typeof carried[row.name] !== 'undefined' && carried[row.name] !== null) {
+            return false;
+        }
+
+        return replace === true || replace(row.name);
+    });
+
+    if (removals.length > 0) {
+        await repository.remove(removals);
+    }
+}
+
 /**
  * Write the store's keys of an entity write: each property and each
  * `attributes` key holding `null` deletes its row, `undefined` leaves it,
- * any other value sets it. Keys the input does not carry are left alone.
+ * any other value sets it. Keys the input does not carry are left alone,
+ * unless `replace` deletes the internal rows among them.
  */
 export async function writeAttributeStore(
     manager: EntityManager,
     store: AttributeStore,
     parent: AttributeStoreParent,
     input: Record<string, unknown>,
+    options: Pick<AttributeStoreSaveOptions, 'replace'> = {},
 ) : Promise<void> {
     if (store.properties) {
+        const metadata = getParentMetadata(manager, store);
         const properties : Record<string, unknown> = {};
 
-        for (const name of store.properties) {
-            if (hasOwnProperty(input, name)) {
-                properties[name] = input[name];
+        for (const [name, value] of Object.entries(input)) {
+            if (isPropertyKey(store, metadata, name)) {
+                properties[name] = value;
             }
         }
 
         await writeKind(manager, store, parent, AttributeKind.INTERNAL, properties);
+
+        if (options.replace) {
+            await replaceProperties(manager, store, parent, properties, options.replace);
+        }
     }
 
     const attributes = store.attributes ? input[ATTRIBUTES_RELATION] : undefined;
@@ -321,17 +428,19 @@ export async function hydrateAttributeStore<T extends ObjectLiteral>(
     entities: T[],
     options: { attributes?: boolean } = {},
 ) : Promise<void> {
-    const properties = store.properties ?? [];
+    const hasProperties = store.properties === 'all' || (!!store.properties && store.properties.length > 0);
     const attributes = !!options.attributes && !!store.attributes;
     // a projection may leave the id out: nothing to load for such a row
     const targets = entities.filter((entity) => typeof entity.id === 'string');
 
-    if (targets.length === 0 || (!attributes && properties.length === 0)) {
+    if (targets.length === 0 || (!attributes && !hasProperties)) {
         return;
     }
 
+    const parent = getParentMetadata(manager, store);
+
     const kinds = [
-        ...(properties.length > 0 ? [AttributeKind.INTERNAL] : []),
+        ...(hasProperties ? [AttributeKind.INTERNAL] : []),
         ...(attributes ? [AttributeKind.CUSTOM] : []),
     ];
 
@@ -350,13 +459,17 @@ export async function hydrateAttributeStore<T extends ObjectLiteral>(
         for (const row of byParent.get(record.id as string) ?? []) {
             if (row.kind === AttributeKind.CUSTOM) {
                 map[row.name] = decode(row);
-            } else if (properties.includes(row.name)) {
+            } else if (isPropertyKey(store, parent, row.name)) {
                 record[row.name] = decode(row);
                 set.add(row.name);
             }
         }
 
         // an unset property is absent, also on an object a write cleared it on
+        const properties = store.properties === 'all' ?
+            Object.keys(record).filter((name) => isPropertyKey(store, parent, name)) :
+            store.properties ?? [];
+
         for (const name of properties) {
             if (!set.has(name)) {
                 delete record[name];
@@ -380,9 +493,11 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
     repository: Repository<T>,
     store: AttributeStore,
     entity: T,
+    options: AttributeStoreSaveOptions = {},
 ) : Promise<T> {
     const input = { ...entity } as Record<string, unknown>;
-    const written = getAttributeStoreKeys(store).some((key) => typeof input[key] !== 'undefined');
+    const written = !!options.replace ||
+        pickAttributeStoreKeys(repository.manager, store, input).some((key) => typeof input[key] !== 'undefined');
 
     // a write of the store alone changes no column, so typeorm would issue
     // no UPDATE: no domain event, no audit row, no new `updatedAt`. The
@@ -410,16 +525,26 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
             id: saved.id,
             // a realm is its own parent: its rows carry its id as their realm
             realmId: store.foreignKey === 'realmId' ? saved.id : saved.realmId ?? null,
-        }, input);
+        }, input, options);
 
         return saved;
     };
 
     const { manager } = repository;
 
-    const saved = manager.queryRunner?.isTransactionActive || !isRowLockSupported(manager) ?
-        await write(manager) :
-        await manager.transaction(write);
+    let saved : T;
+
+    try {
+        saved = manager.queryRunner?.isTransactionActive || !isRowLockSupported(manager) ?
+            await write(manager) :
+            await manager.transaction(write);
+    } catch (e) {
+        if (options.entity && isDatabaseUniqueViolationError(e)) {
+            throw new EntityConflictError({ entity: options.entity });
+        }
+
+        throw e;
+    }
 
     // the saved row carries its stored properties whatever the write
     // named; the `attributes` map when the write named it

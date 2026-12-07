@@ -10,7 +10,7 @@ import type { IQuery } from '@rapiq/core';
 import { EntityType, REALM_MASTER_NAME } from '@authup/core-kit';
 import { buildRecordTag } from '@rapiq/cache';
 import { InternalError, ValidationError } from '@authup/errors';
-import { hasOwnProperty, isUUID } from '@authup/kit';
+import { isUUID } from '@authup/kit';
 import type { Repository } from 'typeorm';
 import { validateEntityJoinColumns } from 'typeorm-extension';
 import { applyQuery, fetchMany } from '../query.ts';
@@ -21,7 +21,7 @@ import { hasUnmatchableId, translateWhereConditions } from '../helpers.ts';
 import { runPathTransaction, unwindPaths } from '../path/unwind.ts';
 import {
     REALM_ATTRIBUTE_STORE,
-    getAttributeStoreKeys,
+    carryAttributeStoreKeys,
     hydrateAttributeStore,
     saveWithAttributeStore,
 } from '../attribute/store.ts';
@@ -112,11 +112,11 @@ export class RealmRepositoryAdapter implements IRealmRepository {
     }
 
     create(data: Partial<Realm>): Realm {
-        return this.carrySettings(this.repository.create(data), data);
+        return carryAttributeStoreKeys(this.repository.manager, REALM_ATTRIBUTE_STORE, this.repository.create(data), data);
     }
 
     merge(entity: Realm, data: Partial<Realm>): Realm {
-        return this.carrySettings(this.repository.merge(entity, data), data);
+        return carryAttributeStoreKeys(this.repository.manager, REALM_ATTRIBUTE_STORE, this.repository.merge(entity, data), data);
     }
 
     /**
@@ -133,19 +133,6 @@ export class RealmRepositoryAdapter implements IRealmRepository {
      */
     async loadSettings(entities: Realm[]): Promise<void> {
         await hydrateAttributeStore(this.repository.manager, REALM_ATTRIBUTE_STORE, entities);
-    }
-
-    /**
-     * typeorm's `create` and `merge` copy columns only.
-     */
-    private carrySettings(entity: Realm, data: Partial<Realm>): Realm {
-        for (const key of getAttributeStoreKeys(REALM_ATTRIBUTE_STORE)) {
-            if (hasOwnProperty(data, key)) {
-                (entity as unknown as Record<string, unknown>)[key] = (data as Record<string, unknown>)[key];
-            }
-        }
-
-        return entity;
     }
 
     async remove(entity: Realm): Promise<void> {
