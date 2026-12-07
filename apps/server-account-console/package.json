@@ -58,10 +58,10 @@
         "@authup/server-config-kit": "^1.0.0-beta.77",
         "@authup/server-console-kit": "^1.0.0-beta.77",
         "@ebec/http": "^4.3.2",
-        "@routup/assets": "^6.2.0",
-        "@routup/basic": "^3.2.0",
+        "@routup/assets": "^6.3.0",
+        "@routup/basic": "^3.3.0",
         "orkos": "^1.1.1",
-        "routup": "^6.5.1",
+        "routup": "^6.7.0",
         "validup": "^2.0.2",
         "zod": "^4.6.7"
     },
