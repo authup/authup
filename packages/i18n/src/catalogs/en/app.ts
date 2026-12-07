@@ -209,7 +209,7 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.REALM_REGISTRATION]: 'Registration',
     [TranslatorTranslationAppKey.REALM_PASSWORD_RECOVERY]: 'Password recovery',
     [TranslatorTranslationAppKey.REALM_EMAIL_VERIFICATION]: 'Email verification',
-    [TranslatorTranslationAppKey.REALM_SETTING_INHERIT]: 'Deployment default',
+    [TranslatorTranslationAppKey.REALM_SETTING_INHERIT]: 'Default',
     [TranslatorTranslationAppKey.REALM_SETTING_ON]: 'On',
     [TranslatorTranslationAppKey.REALM_SETTING_OFF]: 'Off',
     [TranslatorTranslationAppKey.FORM_SECTION_URLS]: 'URLs',
