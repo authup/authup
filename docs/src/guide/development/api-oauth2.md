@@ -549,8 +549,8 @@ outside the master realm. A UUID resolves globally. The request accepts no
 {
     "device_code": "DEVICE_CODE",
     "user_code": "BCDF-GHJK",
-    "verification_uri": "http://localhost:3000/device",
-    "verification_uri_complete": "http://localhost:3000/device?user_code=BCDF-GHJK",
+    "verification_uri": "http://localhost:3000/device?realmId=REALM_ID",
+    "verification_uri_complete": "http://localhost:3000/device?realmId=REALM_ID&user_code=BCDF-GHJK",
     "expires_in": 600,
     "interval": 5
 }
@@ -561,6 +561,8 @@ reaches a browser. `user_code` is eight consonants shown to the person; case
 and dashes do not matter when it is typed. Both expire after `expires_in`
 seconds (10 minutes). `verification_uri_complete` pre-fills the code, for a QR
 code or a clickable link; the page still displays the code for confirmation.
+Both carry the client's realm as `realmId`, so the page offers sign-up and
+password recovery as that realm configures them.
 Failures: `invalid_request` (mixed credentials, a secret without a
 `client_id`, an over-long `scope`),
 `invalid_client` (`401`: an unknown or inactive client, a wrong or missing

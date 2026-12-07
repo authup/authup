@@ -301,6 +301,9 @@ describe('createHandler bundle contract', () => {
  * every hosted auth page answered 502 while `/logout` -- which drives its own
  * call from the browser -- still rendered.
  */
+const CLOSED_REALM_ID = '44444444-4444-4444-8444-444444444444';
+const UNKNOWN_REALM_ID = '55555555-5555-4555-9555-555555555555';
+
 describe('createHandler server-side fetch', () => {
     let api : ReturnType<typeof serve>;
     let apiURL : string;
@@ -354,11 +357,17 @@ describe('createHandler server-side fetch', () => {
             fn: (event) => {
                 seen.push(new URL(event.request.url).pathname);
 
+                if (event.params.id === UNKNOWN_REALM_ID) {
+                    event.response.status = 404;
+
+                    return { code: 'entity_not_found' };
+                }
+
                 return {
-                    data: { id: 'master', name: 'master' },
+                    data: { id: event.params.id, name: 'master' },
                     meta: {
                         features: {
-                            registrationEnabled: true,
+                            registrationEnabled: event.params.id !== CLOSED_REALM_ID,
                             passwordRecoveryEnabled: true,
                             emailVerificationEnabled: false,
                         },
@@ -583,7 +592,7 @@ describe('createHandler server-side fetch', () => {
         // /authorize renders the realm's providers server-side
         const providerId = '22222222-2222-2222-2222-222222222222';
         const realmId = '33333333-3333-3333-3333-333333333333';
-        const clientId = '44444444-4444-4444-4444-444444444444';
+        const clientId = '44444444-4444-4444-8444-444444444444';
         const requested : string[] = [];
 
         const app = new App();
@@ -710,6 +719,89 @@ describe('createHandler server-side fetch', () => {
             expect(body).not.toContain('<!--app-html-->');
             expect(body).toContain('"userCode":"BCDFGHJK"');
             expect(body).toContain('"baseURL":"https://example.com"');
+        } finally {
+            await local.close(true);
+        }
+    });
+
+    it('should render the device page with the flags of the realm the link names', async () => {
+        const config = {
+            ...await resolveConfig({ publicUrl: 'https://example.com' }),
+            apiInternalUrl: apiURL,
+        };
+
+        const local = serve(await createHandler(config), { port: 0, silent: true });
+
+        await local.ready();
+
+        try {
+            const url = (local.url ?? '').replace(/\/+$/, '');
+            const response = await fetch(`${url}/device?realmId=${CLOSED_REALM_ID}&user_code=bcdf-ghjk`);
+
+            expect(response.status).toEqual(200);
+            expect(seen).toContain(`/realms/${CLOSED_REALM_ID}`);
+
+            const body = await response.text();
+
+            expect(body).toContain('"registration":false');
+            expect(body).toContain(`"realmId":"${CLOSED_REALM_ID}"`);
+        } finally {
+            await local.close(true);
+        }
+    });
+
+    it('should render the device page with the deployment flags for an unknown or missing realm', async () => {
+        const config = {
+            ...await resolveConfig({ publicUrl: 'https://example.com' }),
+            apiInternalUrl: apiURL,
+        };
+
+        const local = serve(await createHandler(config), { port: 0, silent: true });
+
+        await local.ready();
+
+        try {
+            const url = (local.url ?? '').replace(/\/+$/, '');
+
+            const unknown = await fetch(`${url}/device?realmId=${UNKNOWN_REALM_ID}`);
+
+            expect(unknown.status).toEqual(200);
+            expect(seen).toContain(`/realms/${UNKNOWN_REALM_ID}`);
+            expect(await unknown.text()).toContain('"registration":true');
+
+            const bare = await fetch(`${url}/device`);
+            const bareBody = await bare.text();
+
+            expect(bare.status).toEqual(200);
+            expect(bareBody).toContain('"registration":true');
+            expect(bareBody).not.toContain('"realmId"');
+        } finally {
+            await local.close(true);
+        }
+    });
+
+    it('should neither read nor render a realm id that is not a uuid', async () => {
+        const config = {
+            ...await resolveConfig({ publicUrl: 'https://example.com' }),
+            apiInternalUrl: apiURL,
+        };
+
+        const local = serve(await createHandler(config), { port: 0, silent: true });
+
+        await local.ready();
+
+        try {
+            const url = (local.url ?? '').replace(/\/+$/, '');
+            const injected = encodeURIComponent('../users/</script><script>alert(1)</script>');
+            const response = await fetch(`${url}/device?realmId=${injected}`);
+
+            expect(response.status).toEqual(200);
+            expect(seen.some((entry) => entry.includes('alert'))).toBe(false);
+
+            const body = await response.text();
+
+            expect(body).not.toContain('"realmId"');
+            expect(body).not.toContain('alert(1)');
         } finally {
             await local.close(true);
         }

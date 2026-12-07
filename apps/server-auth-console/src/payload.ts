@@ -250,6 +250,18 @@ export function readDeviceFederatedLogin(event: IAppEvent) : { providerId: strin
 }
 
 /**
+ * The realm server-core stamps into the verification uri (#4028). It only
+ * selects which realm's public workflow flags the page shows; the code is
+ * still resolved by the lookup, whatever the link says. Anything that is not
+ * a uuid is dropped, since server-core only ever writes one.
+ */
+export function readDeviceRealmId(event: IAppEvent) : string | undefined {
+    const { realmId } = useRequestQuery(event);
+
+    return typeof realmId === 'string' && isUUID(realmId) ? realmId : undefined;
+}
+
+/**
  * The refusal marker the federated callback may attach. A closed set of one,
  * so nothing request-derived is rendered.
  */

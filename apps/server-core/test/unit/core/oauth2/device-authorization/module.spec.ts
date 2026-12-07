@@ -337,8 +337,8 @@ describe('OAuth2DeviceAuthorizationService', () => {
 
             expect(response.device_code).toMatch(/^[0-9a-f]{64}$/);
             expect(response.user_code).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/);
-            expect(response.verification_uri).toEqual(VERIFICATION_URI);
-            expect(response.verification_uri_complete).toEqual(`${VERIFICATION_URI}?user_code=${response.user_code}`);
+            expect(response.verification_uri).toEqual(`${VERIFICATION_URI}?realmId=${client.realmId}`);
+            expect(response.verification_uri_complete).toEqual(`${VERIFICATION_URI}?realmId=${client.realmId}&user_code=${response.user_code}`);
             expect(response.expires_in).toEqual(OAUTH2_DEVICE_CODE_MAX_AGE);
             expect(response.interval).toEqual(OAUTH2_DEVICE_CODE_INTERVAL);
 
@@ -353,6 +353,29 @@ describe('OAuth2DeviceAuthorizationService', () => {
             });
             expect(repository.saveCalls[0].expires_at).toBeGreaterThan(now());
             expect(eventService.recordCalls).toHaveLength(0);
+        });
+
+        it('should keep a query the configured verification uri already carries', async () => {
+            scopeRepository.scopes = [buildScope(ScopeName.OPEN_ID)];
+
+            const client = buildClient();
+            const service = new OAuth2DeviceAuthorizationService({
+                repository,
+                clientRepository,
+                scopeRepository,
+                gate: new OAuth2AuthorizationGate({ sessionManager, accessPolicyEvaluator }),
+                consentService,
+                eventService,
+                metrics,
+                requestContext: () => requestContext,
+                options: { verificationUri: `${VERIFICATION_URI}?tenant=a%20b` },
+            });
+
+            const response = await service.issue(client, buildRealm(), {});
+
+            expect(response.verification_uri).toEqual(`${VERIFICATION_URI}?tenant=a+b&realmId=${client.realmId}`);
+            expect(response.verification_uri_complete)
+                .toEqual(`${VERIFICATION_URI}?tenant=a+b&realmId=${client.realmId}&user_code=${response.user_code}`);
         });
 
         it('should refuse a scope the client does not hold', async () => {
