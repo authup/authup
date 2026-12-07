@@ -205,7 +205,7 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.FORM_SECTION_GENERAL]: 'Allgemein',
     [TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT]: 'Wie es heißt und beschrieben wird.',
     [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS]: 'Abläufe',
-    [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS_HINT]: 'Was die Benutzer selbst tun dürfen. Ein Realm kann nur abschalten, was die Installation erlaubt. Die Passwort-Wiederherstellung braucht die E-Mail-Bestätigung, und ohne Bestätigung ist eine Registrierung sofort aktiv.',
+    [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS_HINT]: 'Was die Benutzer selbst tun dürfen. Ein Realm kann nur abschalten, was die Installation erlaubt. Eine Passwort-Zurücksetzung anzufordern braucht die E-Mail-Bestätigung, und ohne Bestätigung ist eine Registrierung sofort aktiv.',
     [TranslatorTranslationAppKey.REALM_REGISTRATION]: 'Registrierung',
     [TranslatorTranslationAppKey.REALM_PASSWORD_RECOVERY]: 'Passwort-Wiederherstellung',
     [TranslatorTranslationAppKey.REALM_EMAIL_VERIFICATION]: 'E-Mail-Bestätigung',

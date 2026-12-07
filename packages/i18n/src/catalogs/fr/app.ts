@@ -205,7 +205,7 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.FORM_SECTION_GENERAL]: 'Général',
     [TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT]: 'Comment il est nommé et décrit.',
     [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS]: 'Parcours',
-    [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS_HINT]: 'Ce que ses utilisateurs peuvent faire eux-mêmes. Un realm peut seulement désactiver ce que le déploiement autorise. La récupération du mot de passe exige la vérification de l’e-mail, et sans vérification une inscription est active immédiatement.',
+    [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS_HINT]: 'Ce que ses utilisateurs peuvent faire eux-mêmes. Un realm peut seulement désactiver ce que le déploiement autorise. Demander la réinitialisation du mot de passe exige la vérification de l’e-mail, et sans vérification une inscription est active immédiatement.',
     [TranslatorTranslationAppKey.REALM_REGISTRATION]: 'Inscription',
     [TranslatorTranslationAppKey.REALM_PASSWORD_RECOVERY]: 'Récupération du mot de passe',
     [TranslatorTranslationAppKey.REALM_EMAIL_VERIFICATION]: 'Vérification de l’e-mail',

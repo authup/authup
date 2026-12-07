@@ -75,7 +75,8 @@ export default defineComponent({
         ));
 
         const passwordForgotLink = computed(() => (
-            payload.data.features && payload.data.features.passwordRecovery ?
+            // a reset request also needs verified mail
+            payload.data.features && payload.data.features.passwordRecovery && payload.data.features.emailVerification ?
                 buildWorkflowLink('/password-forgot') :
                 undefined
         ));

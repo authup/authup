@@ -53,4 +53,32 @@ describe('ARealmForm (workflow settings)', () => {
             emailVerificationEnabled: null,
         });
     });
+
+    it('should show inherit again when a refreshed record no longer carries a setting', async () => {
+        const entity = {
+            id: ENTITY_ID,
+            name: 'acme',
+            displayName: null,
+            description: null,
+            builtIn: false,
+            registrationEnabled: false,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+        };
+
+        const { wrapper } = mountKitComponent(ARealmForm, { entity });
+
+        await flushPromises();
+
+        const { registrationEnabled, ...cleared } = entity;
+
+        expect(registrationEnabled).toBe(false);
+
+        await wrapper.setProps({ entity: { ...cleared, updatedAt: '2026-01-02T00:00:00.000Z' } });
+        await flushPromises();
+
+        const selects = wrapper.findAllComponents(VCFormSelect);
+
+        expect(selects.map((select) => select.props('modelValue'))).toEqual(['inherit', 'inherit', 'inherit']);
+    });
 });

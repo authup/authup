@@ -83,6 +83,26 @@ describe('src/http/controllers/realm (settings)', () => {
         await suite.client.realm.delete(created.id);
     });
 
+    it('should answer the stored settings on an update of columns only', async () => {
+        const { data: created } = await suite.client.realm.create({
+            ...createFakeRealm(),
+            registrationEnabled: false,
+        });
+
+        const { data: updated } = await suite.client.realm.update(created.id, { displayName: 'Updated realm' });
+
+        expect(updated.displayName).toEqual('Updated realm');
+        expect(updated.registrationEnabled).toBe(false);
+        expect(updated.passwordRecoveryEnabled).toBeUndefined();
+
+        // a projection without the id answers the columns it names
+        const { data: projected } = await suite.client.realm.getMany({ fields: ['name'], filters: { id: created.id } });
+
+        expect(projected).toEqual([{ name: created.name }]);
+
+        await suite.client.realm.delete(created.id);
+    });
+
     it('should refuse a setting of the wrong type', async () => {
         const invalid : Record<string, unknown> = { ...createFakeRealm(), registrationEnabled: 'yes' };
 

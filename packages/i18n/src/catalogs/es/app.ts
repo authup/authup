@@ -205,7 +205,7 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.FORM_SECTION_GENERAL]: 'General',
     [TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT]: 'Cómo se llama y se describe.',
     [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS]: 'Flujos',
-    [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS_HINT]: 'Lo que sus usuarios pueden hacer por sí mismos. Un realm solo puede desactivar lo que la instalación permite. La recuperación de contraseña requiere la verificación de correo, y sin verificación un registro queda activo de inmediato.',
+    [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS_HINT]: 'Lo que sus usuarios pueden hacer por sí mismos. Un realm solo puede desactivar lo que la instalación permite. Solicitar el restablecimiento de la contraseña requiere la verificación de correo, y sin verificación un registro queda activo de inmediato.',
     [TranslatorTranslationAppKey.REALM_REGISTRATION]: 'Registro',
     [TranslatorTranslationAppKey.REALM_PASSWORD_RECOVERY]: 'Recuperación de contraseña',
     [TranslatorTranslationAppKey.REALM_EMAIL_VERIFICATION]: 'Verificación de correo',

@@ -9,6 +9,7 @@ import type { IEntitySchemaAPI, IEntityStatsAPI } from '../../stats/index.ts';
 import type {
     APIRequestOptions,
     DomainEntityID,
+    EntityCollectionResponse,
     EntityRecordMeta,
     EntityRecordResponse,
     IEntityAPI,
@@ -53,6 +54,9 @@ export type RealmRecordResponse = EntityRecordResponse<RealmWithSettings, RealmR
 
 export interface IRealmAPI extends IEntityAPI<RealmWithSettings, RealmCreatePayload, RealmUpdatePayload>,
     IEntitySchemaAPI, IEntityStatsAPI<Realm> {
+    // a query names realm columns only: the settings are no query key
+    getMany(data?: EntityQueryInput<Realm>, options?: APIRequestOptions) : Promise<EntityCollectionResponse<RealmWithSettings>>;
+
     getOne(id: DomainEntityID<Realm>, record?: EntityQueryInput<Realm>, options?: APIRequestOptions) : Promise<RealmRecordResponse>;
 
     createOrUpdate(idOrName: string, data: RealmSavePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<RealmWithSettings>>;

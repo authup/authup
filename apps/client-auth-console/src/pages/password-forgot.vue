@@ -62,7 +62,7 @@ export default defineComponent({
 </script>
 <template>
     <AAuthShell>
-        <template v-if="data.features && data.features.passwordRecovery">
+        <template v-if="data.features && data.features.passwordRecovery && data.features.emailVerification">
             <APasswordForgotForm
                 :realm-id="data.realmId"
                 :back-link="data.redirect ? { href: withBasePath(data.redirect) } : undefined"

@@ -91,6 +91,11 @@ export default defineComponent({
             manager.data.value.name === REALM_MASTER_NAME);
 
         function initForm() {
+            // an unset setting is absent from the record: start from inherit
+            form.registrationEnabled = null;
+            form.passwordRecoveryEnabled = null;
+            form.emailVerificationEnabled = null;
+
             assignFormProperties(form, manager.data.value, { fields: v.fields });
 
             if (form.name.length === 0) {

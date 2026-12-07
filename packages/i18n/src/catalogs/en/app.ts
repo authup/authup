@@ -205,7 +205,7 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.FORM_SECTION_GENERAL]: 'General',
     [TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT]: 'How it is named and described.',
     [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS]: 'Workflows',
-    [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS_HINT]: 'What its users may do on their own. A realm can only switch off what the deployment allows. Password recovery needs email verification, and without verification a registration is active at once.',
+    [TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS_HINT]: 'What its users may do on their own. A realm can only switch off what the deployment allows. Requesting a password reset needs email verification, and without verification a registration is active at once.',
     [TranslatorTranslationAppKey.REALM_REGISTRATION]: 'Registration',
     [TranslatorTranslationAppKey.REALM_PASSWORD_RECOVERY]: 'Password recovery',
     [TranslatorTranslationAppKey.REALM_EMAIL_VERIFICATION]: 'Email verification',

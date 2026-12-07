@@ -146,8 +146,10 @@ export async function createHandler(
             fn: async (event) => {
                 const data = buildWorkflowPageData(event, await readFeatures(), page);
 
-                if (typeof data.realmId === 'string') {
-                    data.features = await readRealmFeatures(client, data.realmId, data.features);
+                // a realm-aware workflow without a realm runs against the
+                // master realm (the services' fallback): show its settings
+                if (page.realmAware) {
+                    data.features = await readRealmFeatures(client, data.realmId ?? 'master', data.features);
                 }
 
                 return renderPage(event, config, {

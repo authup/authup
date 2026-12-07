@@ -324,8 +324,10 @@ export async function hydrateAttributeStore<T extends ObjectLiteral>(
 ) : Promise<void> {
     const properties = store.properties ?? [];
     const attributes = !!options.attributes && !!store.attributes;
+    // a projection may leave the id out: nothing to load for such a row
+    const targets = entities.filter((entity) => typeof entity.id === 'string');
 
-    if (entities.length === 0 || (!attributes && properties.length === 0)) {
+    if (targets.length === 0 || (!attributes && properties.length === 0)) {
         return;
     }
 
@@ -335,13 +337,13 @@ export async function hydrateAttributeStore<T extends ObjectLiteral>(
     ];
 
     const rows = await manager.getRepository(store.target).findBy({
-        [store.foreignKey]: In(entities.map((entity) => entity.id)),
+        [store.foreignKey]: In(targets.map((entity) => entity.id)),
         kind: In(kinds),
     } as any);
 
     const byParent = Map.groupBy(rows, (row) => (row as Record<string, unknown>)[store.foreignKey] as string);
 
-    for (const entity of entities) {
+    for (const entity of targets) {
         const record = entity as Record<string, unknown>;
         const map : Record<string, unknown> = {};
         const set = new Set<string>();
@@ -372,7 +374,8 @@ export async function hydrateAttributeStore<T extends ObjectLiteral>(
  * Save an entity row and the store's keys it carries in one transaction:
  * joined when one is open on the manager, none on better-sqlite3, whose
  * one shared query runner would nest it (the `isRowLockSupported` rule).
- * Afterwards the entity carries its current properties and `attributes`.
+ * Afterwards the entity carries its stored properties, and its
+ * `attributes` when the write named them.
  */
 export async function saveWithAttributeStore<T extends ObjectLiteral>(
     repository: Repository<T>,
@@ -388,7 +391,13 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
     const { updateDateColumn } = repository.metadata;
 
     if (written && updateDateColumn && input.id) {
-        (entity as Record<string, unknown>)[updateDateColumn.propertyName] = new Date().toISOString();
+        // later than the stored value, also within one millisecond
+        const stored = Date.parse(String(input[updateDateColumn.propertyName] ?? ''));
+        const now = Date.now();
+
+        (entity as Record<string, unknown>)[updateDateColumn.propertyName] = new Date(
+            Number.isNaN(stored) ? now : Math.max(now, stored + 1),
+        ).toISOString();
     }
 
     const write = async (manager: EntityManager) => {
@@ -413,11 +422,9 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
         await write(manager) :
         await manager.transaction(write);
 
-    const carried = getAttributeStoreKeys(store).some((key) => hasOwnProperty(input, key));
-
-    if (carried) {
-        await hydrateAttributeStore(repository.manager, store, [saved], { attributes: true });
-    }
+    // the saved row carries its stored properties whatever the write
+    // named; the `attributes` map when the write named it
+    await hydrateAttributeStore(repository.manager, store, [saved], { attributes: hasOwnProperty(input, ATTRIBUTES_RELATION) });
 
     return saved;
 }
