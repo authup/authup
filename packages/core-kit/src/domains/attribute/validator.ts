@@ -32,7 +32,8 @@ export function createAttributesSchema() {
         z.string().refine(isAttributeKeyValid, { message: 'The custom attribute key is invalid.' }),
         z.union([z.null(), createAttributeValueSchema()]),
     ).refine(
-        (value) => Object.keys(value).length <= ATTRIBUTE_CUSTOM_KEYS_MAX,
+        // a deletion (`null`) adds no key; the store checks the stored total
+        (value) => Object.values(value).filter((item) => item !== null).length <= ATTRIBUTE_CUSTOM_KEYS_MAX,
         { message: `At most ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.` },
     );
 }

@@ -164,6 +164,68 @@ export function getAttributeStoreKeys(store: AttributeStore) : string[] {
     ];
 }
 
+/**
+ * Refuse a write that leaves an entity holding more than
+ * `ATTRIBUTE_CUSTOM_KEYS_MAX` custom attributes.
+ */
+async function assertCustomAttributeCapacity(
+    manager: EntityManager,
+    store: AttributeStore,
+    parentId: string,
+    added: number,
+    removed: number,
+) : Promise<void> {
+    if (added === 0) {
+        return;
+    }
+
+    const count = await manager.getRepository(store.target).countBy({
+        [store.foreignKey]: parentId,
+        kind: AttributeKind.CUSTOM,
+    } as any);
+
+    if (count - removed + added > ATTRIBUTE_CUSTOM_KEYS_MAX) {
+        throw new ValidationError(`An entity holds at most ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.`);
+    }
+}
+
+/**
+ * The capacity check of a custom attributes write, ahead of the parent's
+ * save: without a transaction (better-sqlite3) a refusal after it would
+ * leave the parent's changes stored.
+ */
+async function preflightCustomAttributes(
+    manager: EntityManager,
+    store: AttributeStore,
+    parentId: string,
+    input: unknown,
+) : Promise<void> {
+    if (!isObject(input)) {
+        return;
+    }
+
+    const names = Object.keys(input).filter((name) => typeof input[name] !== 'undefined');
+
+    if (names.length === 0) {
+        return;
+    }
+
+    const existing = await manager.getRepository(store.target).findBy({
+        [store.foreignKey]: parentId,
+        kind: AttributeKind.CUSTOM,
+        name: In(names),
+    } as any);
+    const stored = new Set(existing.map((row) => row.name));
+
+    await assertCustomAttributeCapacity(
+        manager,
+        store,
+        parentId,
+        names.filter((name) => input[name] !== null && !stored.has(name)).length,
+        names.filter((name) => input[name] === null && stored.has(name)).length,
+    );
+}
+
 async function writeKind(
     manager: EntityManager,
     store: AttributeStore,
@@ -207,15 +269,7 @@ async function writeKind(
     }
 
     if (kind === AttributeKind.CUSTOM) {
-        const added = writes.filter((row) => !row.id).length;
-
-        if (added > 0) {
-            const count = await repository.countBy(where as any);
-
-            if (count - removals.length + added > ATTRIBUTE_CUSTOM_KEYS_MAX) {
-                throw new ValidationError(`An entity holds at most ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.`);
-            }
-        }
+        await assertCustomAttributeCapacity(manager, store, parent.id, writes.filter((row) => !row.id).length, removals.length);
     }
 
     if (removals.length > 0) {
@@ -260,7 +314,7 @@ export async function writeAttributeStore(
 /**
  * Load the store onto rows read outside a query (a read by id or name, the
  * saved row): every property set, the whole `attributes` map when asked
- * for. An unset property stays absent.
+ * for. An unset property is absent.
  */
 export async function hydrateAttributeStore<T extends ObjectLiteral>(
     manager: EntityManager,
@@ -290,12 +344,21 @@ export async function hydrateAttributeStore<T extends ObjectLiteral>(
     for (const entity of entities) {
         const record = entity as Record<string, unknown>;
         const map : Record<string, unknown> = {};
+        const set = new Set<string>();
 
         for (const row of byParent.get(record.id as string) ?? []) {
             if (row.kind === AttributeKind.CUSTOM) {
                 map[row.name] = decode(row);
             } else if (properties.includes(row.name)) {
                 record[row.name] = decode(row);
+                set.add(row.name);
+            }
+        }
+
+        // an unset property is absent, also on an object a write cleared it on
+        for (const name of properties) {
+            if (!set.has(name)) {
+                delete record[name];
             }
         }
 
@@ -329,6 +392,10 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
     }
 
     const write = async (manager: EntityManager) => {
+        if (typeof entity.id === 'string' && store.attributes) {
+            await preflightCustomAttributes(manager, store, entity.id, input[ATTRIBUTES_RELATION]);
+        }
+
         const saved = await manager.save(repository.target, entity);
 
         await writeAttributeStore(manager, store, {

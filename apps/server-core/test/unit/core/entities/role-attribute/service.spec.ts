@@ -511,8 +511,8 @@ describe('core/entities/role-attribute/service', () => {
                     return;
                 }
 
-                const attributes = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTES) ?? {};
-                const hasForeignAttribute = Object.keys(attributes).some((key) => !key.startsWith('team-'));
+                const record : { attributes?: Record<string, unknown> } = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTES) ?? {};
+                const hasForeignAttribute = Object.keys(record.attributes ?? {}).some((key) => !key.startsWith('team-'));
 
                 if (hasForeignAttribute) {
                     throw PermissionError.denied('reach');

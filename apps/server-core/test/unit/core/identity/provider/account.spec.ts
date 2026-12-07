@@ -628,6 +628,59 @@ describe('core/identity/provider/account', () => {
         await mappings.remove(created);
     });
 
+    it('should drop a new mapped key past the custom attribute limit, never failing the login', async () => {
+        const mappings = suite.dataSource.getRepository(IdentityProviderAttributeMappingEntity);
+        const created = await mappings.save([
+            mappings.create({
+                synchronizationMode: 'always',
+                targetName: 'department',
+                targetValue: 'sales',
+                providerId: provider.id,
+                providerRealmId: provider.realmId,
+            }),
+            mappings.create({
+                synchronizationMode: 'always',
+                targetName: 'team',
+                targetValue: 'ops',
+                providerId: provider.id,
+                providerRealmId: provider.realmId,
+            }),
+        ]);
+
+        const identity = {
+            data: claims,
+            id: 'custom-attributes-full',
+            attributeCandidates: { name: ['custom-attributes-full'] },
+            provider,
+        };
+
+        const first = await accountManager.save(identity);
+        const linked = await accountManagerContext.userRepository.findOneById(first.user.id);
+
+        expect(linked).toBeTruthy();
+
+        // fill the user to the limit, `department` included, `team` not
+        const full = Object.fromEntries(Array.from({ length: 99 }, (_, i) => [`k${i}`, i]));
+
+        await accountManagerContext.userRepository.save({
+            ...linked!,
+            attributes: {
+                ...full,
+                department: 'legal',
+                team: null,
+            },
+        });
+
+        const second = await accountManager.save(identity);
+        const user = await accountManagerContext.userRepository.findOneById(second.user.id);
+
+        expect(Object.keys(user?.attributes ?? {})).toHaveLength(100);
+        expect(user?.attributes?.department).toEqual('sales');
+        expect(user?.attributes?.team).toBeUndefined();
+
+        await mappings.remove(created);
+    });
+
     it('should drop a mapped locale that is not a BCP47 tag', async () => {
         const mappings = suite.dataSource.getRepository(IdentityProviderAttributeMappingEntity);
         const created = await mappings.save([

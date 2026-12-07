@@ -219,7 +219,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         // realmId would pick the realm ROLE_UPDATE is gated against, and a
         // body id would retarget the save onto another row. To move an
         // attribute, delete + recreate.
-        const current = { [entity.name]: entity.value };
+        const current = { attributes: { [entity.name]: entity.value } };
 
         const patch: Partial<RoleAttribute> = {};
 
@@ -239,7 +239,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
             actor,
             PermissionName.ROLE_UPDATE,
             current,
-            { [entity.name]: entity.value },
+            { attributes: { [entity.name]: entity.value } },
             { realm: () => realmId },
         );
 

@@ -11,6 +11,8 @@ import { hasOwnProperty, isUUID } from '@authup/kit';
 import { buildCollectionTag, buildRecordTag } from '@rapiq/cache';
 import type { Repository } from 'typeorm';
 import { In } from 'typeorm';
+import { isDatabaseUniqueViolationError } from 'typeorm-extension';
+import { EntityConflictError } from '@authup/errors';
 import type { IRealmRepository, IUserIdentityRepository, IdentityProviderMapperElement } from '../../../../core/index.ts';
 import { IdentityProviderMapperOperation } from '../../../../core/index.ts';
 import type { UserEntity, UserRepository } from '../../../../adapters/database/domains/index.ts';
@@ -132,7 +134,15 @@ export class UserIdentityRepository implements IUserIdentityRepository {
             }
         }
 
-        return saveWithAttributeStore(this.repository, USER_ATTRIBUTE_STORE, entity);
+        try {
+            return await saveWithAttributeStore(this.repository, USER_ATTRIBUTE_STORE, entity);
+        } catch (e) {
+            if (isDatabaseUniqueViolationError(e)) {
+                throw new EntityConflictError({ entity: 'user' });
+            }
+
+            throw e;
+        }
     }
 
     async remove(user: User): Promise<void> {

@@ -270,7 +270,7 @@ describe('app/modules/database/repositories/entity', () => {
                 attributes: { team: null, region: 'eu' },
             }));
 
-            expect(merged.colorMode).toBeNull();
+            expect(merged.colorMode).toBeUndefined();
             expect(merged.attributes).toEqual({ level: 3, region: 'eu' });
 
             const rows = await suite.dataSource.getRepository(UserAttributeEntity).findBy({ userId: user.id });
