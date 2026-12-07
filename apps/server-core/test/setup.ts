@@ -10,8 +10,8 @@ import { createConnection } from 'node:net';
 import { wait } from '@authup/kit';
 
 import type { TestProject } from 'vitest/node';
-import type { StartedTestContainer } from 'testcontainers';
-import { GenericContainer } from 'testcontainers';
+import type { StartedTestContainer, WaitStrategy } from 'testcontainers';
+import { GenericContainer, Wait } from 'testcontainers';
 import { Redis } from 'ioredis';
 import { ApplicationBuilder, DefaultProvisioningSource, ProvisionerModule } from '../src/index.ts';
 import { TEST_REDIS_KEY_PREFIX, createTestDatabaseModuleForSetup } from './app/index.ts';
@@ -37,6 +37,7 @@ type ContainerConfig = {
     image: string,
     port: number,
     environment: Record<string, string>,
+    waitStrategy?: WaitStrategy,
 };
 
 type DatabaseContainerConfig = ContainerConfig & {
@@ -61,6 +62,8 @@ const DATABASE_CONTAINERS: Record<string, DatabaseContainerConfig> = {
     postgres: {
         image: 'postgres:18',
         port: 5432,
+        // The image starts a temporary server for initialization before the final server.
+        waitStrategy: Wait.forLogMessage(/database system is ready to accept connections/, 2),
         environment: {
             POSTGRES_DB: 'app',
             POSTGRES_PASSWORD: 'start123',
@@ -116,6 +119,7 @@ async function startContainer(config: ContainerConfig): Promise<StartedTestConta
     const container = await new GenericContainer(config.image)
         .withExposedPorts(config.port)
         .withEnvironment(config.environment)
+        .withWaitStrategy(config.waitStrategy ?? Wait.forListeningPorts())
         .start();
 
     containers.push(container);

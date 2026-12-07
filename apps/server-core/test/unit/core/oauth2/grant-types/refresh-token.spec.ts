@@ -309,6 +309,10 @@ describe('OAuth2RefreshTokenGrant', () => {
         expect(record.refId).toEqual(sessionId);
         expect(record.sessionId).toEqual(sessionId);
         expect(record.data).toEqual({ jti: refreshJti });
+        expect(record.references).toEqual([
+            { refType: 'user', refId: userId },
+            { refType: 'client', refId: clientId },
+        ]);
 
         expect(metrics.refreshReplayCalls).toEqual(1);
     });

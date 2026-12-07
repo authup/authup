@@ -19,6 +19,12 @@ export interface IPolicyRepository extends IEntityRepository<Policy> {
      */
     findDescendants(entity: Policy): Promise<Policy[]>;
 
+    /**
+     * How many grants (`policyId`), client access gates (`accessPolicyId`)
+     * and permission bindings reference one of the given policies.
+     */
+    countUses(ids: string[]): Promise<number>;
+
     deleteFromTree(entity: Policy): Promise<void>;
 
     /**

@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ClientTokenExchangeCapability } from '@authup/core-kit';
+import type { ClientTokenExchangeCapability, EntityType } from '@authup/core-kit';
 import {
     CLIENT_TOKEN_EXCHANGE_AUDIENCE_MAX_LENGTH,
     ClientTokenExchangeRealmScope,
@@ -137,6 +137,7 @@ export class OAuth2TokenExchangeGrant {
             name: EventName.TOKEN_EXCHANGED,
             refType: EventRefType.CLIENT,
             refId: client.id,
+            references: [{ refType: subject.sub_kind as `${EntityType}`, refId: subject.sub }],
             clientId: client.id,
             actorType: IdentityType.CLIENT,
             actorId: client.id,

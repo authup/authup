@@ -8,6 +8,7 @@
 import type { OAuth2TokenGrantResponse, OAuth2TokenPayload } from '@authup/specs';
 import { OAuth2GrantError, OAuth2SubKind, OAuth2TokenGrant } from '@authup/specs';
 import {
+    EntityType,
     EventName,
     EventRefType,
     EventScope,
@@ -153,6 +154,7 @@ export class OAuth2MfaLoginService implements IOAuth2MfaLoginService {
             name: EventName.LOGIN,
             refType: EventRefType.SESSION,
             refId: session.id,
+            references: [{ refType: EntityType.CLIENT, refId: ticket.client_id ?? null }],
             clientId: ticket.client_id ?? null,
             sessionId: session.id,
             actorType: IdentityType.USER,

@@ -13,6 +13,7 @@ import type {
     IAuthFlowMetrics,
     ICredentialsAuthenticator,
     IEventService,
+    IIdentityResolver,
     ILoginThrottleService,
     IOAuth2AccessPolicyEvaluator,
     IOAuth2AuthorizationCodeVerifier,
@@ -69,6 +70,11 @@ export type HTTPOAuth2PasswordGrantContext = OAuth2PasswordGrantContext & {
     clientAuthenticator: OAuth2ClientAuthenticator,
     realmRepository: IRealmRepository,
     loginThrottleService?: ILoginThrottleService,
+    /**
+     * Names the user a failed login targeted, so the audit row is findable
+     * under that user (absent = the row names none).
+     */
+    identityResolver?: IIdentityResolver,
     userAuthenticatorService?: IUserAuthenticatorService,
     certificateSource: CertificateSource,
 };

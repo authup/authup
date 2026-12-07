@@ -100,7 +100,10 @@ export type EventDeleteExpiredOptions = {
 
 export type EventReferenceInput = {
     refType: `${EntityType}`,
-    refId: string,
+    /**
+     * A reference without an id is dropped, so an optional entity is named as is.
+     */
+    refId: string | null,
 };
 
 export type EventRecordInput = {
@@ -110,8 +113,10 @@ export type EventRecordInput = {
     refId?: string | null,
     /**
      * Further entities the event is findable under, besides refType/refId.
+     * Required so every emit site states what it touches; an empty list
+     * says it touches nothing else.
      */
-    references?: EventReferenceInput[],
+    references: EventReferenceInput[],
     clientId?: string | null,
     sessionId?: string | null,
     actorType?: `${IdentityType}` | null,

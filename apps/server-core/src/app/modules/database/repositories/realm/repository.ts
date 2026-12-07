@@ -25,6 +25,7 @@ import {
     hydrateAttributeStore,
     saveWithAttributeStore,
 } from '../attribute/store.ts';
+import { detachRealmPolicies } from '../policy/detach.ts';
 import { QueryCache } from '../../cache/module.ts';
 import type { IQueryCache } from '../../cache/index.ts';
 
@@ -152,6 +153,7 @@ export class RealmRepositoryAdapter implements IRealmRepository {
         // holding filed users or deep folders exceeds mysql's cascade limits
         await runPathTransaction(this.repository.manager, async (manager) => {
             await unwindPaths(manager, { realmId: entity.id });
+            await detachRealmPolicies(manager, entity.id);
             await manager.getRepository(RealmEntity).remove(entity);
         });
     }

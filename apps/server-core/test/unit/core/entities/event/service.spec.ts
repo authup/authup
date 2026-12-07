@@ -90,6 +90,7 @@ describe('EventService', () => {
             await service.record({
                 scope: EventScope.OAUTH2,
                 name: EventName.LOGIN,
+                references: [],
                 actorType: IdentityType.USER,
                 actorId: userId,
                 actorName: 'test-user',
@@ -114,6 +115,7 @@ describe('EventService', () => {
             await service.record({
                 scope: EventScope.OAUTH2,
                 name: EventName.LOGIN,
+                references: [],
                 actorType: IdentityType.USER,
                 actorId: userId,
                 sessionId: 'f3b0dc71-0000-4000-8000-000000000001',
@@ -127,6 +129,7 @@ describe('EventService', () => {
             await service.record({
                 scope: EventScope.OAUTH2,
                 name: EventName.LOGIN,
+                references: [],
                 actorType: IdentityType.USER,
                 actorId: userId,
                 realmId,
@@ -139,6 +142,7 @@ describe('EventService', () => {
             await service.record({
                 scope: EventScope.OAUTH2,
                 name: EventName.LOGIN_FAILED,
+                references: [],
                 data: {
                     grantType: 'password',
                     errorCode: 'entity_credentials_invalid',
@@ -160,6 +164,7 @@ describe('EventService', () => {
             await buildService({ retentionDays }).record({
                 scope: EventScope.OAUTH2,
                 name: EventName.LOGIN,
+                references: [],
             });
 
             const [row] = repository.rows;
@@ -177,6 +182,7 @@ describe('EventService', () => {
             await service.record({
                 scope: EventScope.OAUTH2,
                 name: EventName.LOGIN,
+                references: [],
             });
 
             const [row] = repository.rows;
@@ -195,6 +201,7 @@ describe('EventService', () => {
             await buildService({ retentionDays: 365 }).record({
                 scope: EventScope.ENTITY,
                 name: EventName.CREATED,
+                references: [],
                 retentionDays,
             });
 
@@ -213,6 +220,7 @@ describe('EventService', () => {
             await buildService({ retentionDays: 365 }).record({
                 scope: EventScope.ENTITY,
                 name: EventName.CREATED,
+                references: [],
                 retentionDays: 0,
             });
 
@@ -226,6 +234,7 @@ describe('EventService', () => {
             await buildService({ retentionDays: 0 }).record({
                 scope: EventScope.OAUTH2,
                 name: EventName.LOGIN,
+                references: [],
             });
 
             expect(repository.rows).toHaveLength(1);
@@ -237,6 +246,7 @@ describe('EventService', () => {
             await buildService({ enabled: false }).record({
                 scope: EventScope.OAUTH2,
                 name: EventName.LOGIN,
+                references: [],
             });
 
             expect(repository.rows).toHaveLength(0);
@@ -307,6 +317,7 @@ describe('EventService', () => {
             await expect(service.record({
                 scope: EventScope.OAUTH2,
                 name: EventName.LOGIN,
+                references: [],
             })).resolves.toBeUndefined();
 
             expect(repository.rows).toHaveLength(0);

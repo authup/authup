@@ -8,6 +8,7 @@
 import { isSafeRedirectURLScheme } from '@authup/kit';
 import type { User } from '@authup/core-kit';
 import {
+    EntityType,
     EventName,
     EventRefType,
     EventScope,
@@ -218,6 +219,7 @@ export class OAuth2FederatedLoginService implements IOAuth2FederatedLoginService
                 await this.eventService?.record({
                     scope: EventScope.OAUTH2,
                     name: EventName.LOGIN_FAILED,
+                    references: [{ refType: EntityType.IDENTITY_PROVIDER, refId: provider.id }],
                     actorType: null,
                     actorId: null,
                     actorName: null,
@@ -301,6 +303,7 @@ export class OAuth2FederatedLoginService implements IOAuth2FederatedLoginService
                     name: EventName.AUTHORIZE_FAILED,
                     refType: EventRefType.CLIENT,
                     refId: verified.client.id,
+                    references: [{ refType: EntityType.IDENTITY_PROVIDER, refId: provider.id }],
                     clientId: verified.client.id,
                     sessionId: null,
                     actorType: IdentityType.USER,
@@ -424,6 +427,7 @@ export class OAuth2FederatedLoginService implements IOAuth2FederatedLoginService
             name: EventName.LOGIN,
             refType: EventRefType.SESSION,
             refId: session.id,
+            references: [{ refType: EntityType.IDENTITY_PROVIDER, refId: pending.providerId }],
             clientId: null,
             sessionId: session.id,
             actorType: IdentityType.USER,

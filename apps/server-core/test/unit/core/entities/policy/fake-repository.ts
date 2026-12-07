@@ -38,6 +38,16 @@ export class FakePolicyRepository extends FakeEntityRepository<Policy> implement
         return output;
     }
 
+    /**
+     * References per policy id, standing in for grants, client access gates
+     * and permission bindings.
+     */
+    uses = new Map<string, number>();
+
+    async countUses(ids: string[]): Promise<number> {
+        return ids.reduce((sum, id) => sum + (this.uses.get(id) ?? 0), 0);
+    }
+
     transactionCalls = 0;
 
     /**
