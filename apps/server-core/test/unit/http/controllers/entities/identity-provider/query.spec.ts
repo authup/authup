@@ -6,6 +6,7 @@
  */
 
 import type { IdentityProvider, Realm } from '@authup/core-kit';
+import { RealmScope } from '@authup/access';
 import { PermissionName } from '@authup/core-kit';
 import type { DataSource } from 'typeorm';
 import {
@@ -22,6 +23,7 @@ import {
     createFakeClient,
     createFakeOAuth2IdentityProvider,
     createFakeRealm,
+    createFakeRole,
     expectClientError,
     httpRequest,
 } from '../../../../../utils/index.ts';
@@ -188,5 +190,80 @@ describe('src/http/controllers/identity-provider (query)', () => {
 
         expect(row.clientId).toEqual((broken as Record<string, any>).clientId);
         expect(row).not.toHaveProperty('clientSecret');
+    });
+
+    describe('through a relation', () => {
+        async function mappings(path: string, authorization: string) : Promise<Record<string, any>[]> {
+            const response = await httpRequest(suite, 'GET', `/identity-provider-role-mappings${path}`, { headers: { authorization } });
+
+            expect(response.status).toEqual(200);
+
+            const body = await response.text();
+
+            expect(body).not.toMatch(/"v1\.[0-9a-f-]{36}\./);
+
+            return JSON.parse(body).data;
+        }
+
+        beforeAll(async () => {
+            const { data: foreignRole } = await suite.client.role.create(createFakeRole());
+            const { data: ownRole } = await suite.client.role.create(createFakeRole({ realmId: realm.id }));
+
+            await suite.client.identityProviderRoleMapping.create({ providerId: foreign.id, roleId: foreignRole.id });
+            await suite.client.identityProviderRoleMapping.create({ providerId: own.id, roleId: ownRole.id });
+        });
+
+        it('should never serve a secret through a relation, not even to an admin', async () => {
+            const data = await mappings(
+                `?filter%5BproviderId%5D=${foreign.id}&include=provider&fields%5Bprovider%5D=%2BclientSecret,%2BclientId`,
+                ADMIN,
+            );
+
+            expect(data).toHaveLength(1);
+            expect(data[0].provider.id).toEqual(foreign.id);
+            expect(data[0].provider.clientId).toEqual('query-foreign');
+            expect(data[0].provider).not.toHaveProperty('clientSecret');
+        });
+
+        it('should serve the settings of a provider the reader reaches only', async () => {
+            // lists every mapping, but reaches the providers of its own realm alone
+            const secret = 'identity-provider-relation-secret';
+            const { data: client } = await suite.client.client.create({
+                ...createFakeClient(),
+                realmId: realm.id,
+                authMethod: 'secret',
+                tokenBindingMethod: 'none',
+                secret,
+                secretHashed: false,
+                secretEncrypted: false,
+            });
+
+            for (const [name, realmScope] of [
+                [PermissionName.IDENTITY_PROVIDER_READ, RealmScope.OWN],
+                [PermissionName.IDENTITY_PROVIDER_ROLE_READ, RealmScope.ANY],
+            ] as const) {
+                const { data: permission } = await suite.client.permission.getOne(name);
+
+                await suite.client.clientPermission.create({
+                    clientId: client.id,
+                    permissionId: permission.id,
+                    realmScope,
+                });
+            }
+
+            const token = await suite.client.token.createWithClientCredentials({
+                client_id: client.id,
+                client_secret: secret,
+            });
+
+            const data = await mappings('?include=provider&fields%5Bprovider%5D=%2BtokenUrl', `Bearer ${token.access_token}`);
+
+            const ownRow = data.find((row) => row.providerId === own.id);
+            const foreignRow = data.find((row) => row.providerId === foreign.id);
+
+            expect(ownRow!.provider.tokenUrl).toEqual('https://own.example.com/token');
+            expect(foreignRow).toBeDefined();
+            expect(foreignRow!.provider ?? {}).not.toHaveProperty('tokenUrl');
+        });
     });
 });

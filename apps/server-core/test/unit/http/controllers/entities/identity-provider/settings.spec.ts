@@ -6,7 +6,7 @@
  */
 
 import type { LdapIdentityProvider, OAuth2IdentityProvider } from '@authup/core-kit';
-import { AttributeKind, IdentityProviderProtocol } from '@authup/core-kit';
+import { AttributeKind, AttributeValueType, IdentityProviderProtocol } from '@authup/core-kit';
 import type { DataSource } from 'typeorm';
 import {
     afterAll,
@@ -206,5 +206,97 @@ describe('src/http/controllers/identity-provider (settings)', () => {
         expect(provider).toBeDefined();
         expect(provider).not.toHaveProperty('clientSecret');
         expect((provider as OAuth2IdentityProvider).clientId).toEqual(input.clientId);
+    });
+
+    it('should decode the rows a release before the attribute store wrote', async () => {
+        const oauth2 = createFakeOAuth2IdentityProvider({ enrollmentEnabled: false });
+        const { data: createdOAuth2 } = await suite.client.identityProvider.create(oauth2);
+        const ldap = createFakeLdapIdentityProvider({
+            timeout: 30,
+            startTls: true,
+            tls: { rejectUnauthorized: false },
+        });
+        const { data: createdLdap } = await suite.client.identityProvider.create(ldap);
+
+        const repository = dataSource.getRepository(IdentityProviderAttributeEntity);
+
+        // what the extra-attribute repository left behind: untyped rows,
+        // strings JSON-quoted (#3671), the bind password blob stored bare
+        // as before the quoting
+        async function legacy(providerId: string, name: string, quote: boolean) {
+            const row = await repository.findOneByOrFail({ providerId, name });
+            const value = quote && row.valueType === AttributeValueType.STRING ?
+                JSON.stringify(row.value) :
+                row.value;
+
+            await repository.update({ id: row.id }, { valueType: AttributeValueType.LEGACY, value });
+        }
+
+        for (const name of ['clientId', 'clientSecret', 'tokenUrl', 'authorizeUrl', 'scope', 'enrollmentEnabled']) {
+            await legacy(createdOAuth2.id, name, true);
+        }
+
+        for (const name of ['url', 'user', 'baseDn', 'userNameAttribute', 'timeout', 'startTls', 'tls']) {
+            await legacy(createdLdap.id, name, true);
+        }
+
+        await legacy(createdLdap.id, 'password', false);
+
+        expect(await repository.countBy({ providerId: createdOAuth2.id, valueType: AttributeValueType.LEGACY }))
+            .toEqual(6);
+
+        const expectedOAuth2 = {
+            clientId: oauth2.clientId,
+            clientSecret: oauth2.clientSecret,
+            tokenUrl: oauth2.tokenUrl,
+            authorizeUrl: oauth2.authorizeUrl,
+            scope: oauth2.scope,
+            enrollmentEnabled: false,
+        };
+        const expectedLdap = {
+            url: ldap.url,
+            user: ldap.user,
+            password: ldap.password,
+            baseDn: ldap.baseDn,
+            userNameAttribute: ldap.userNameAttribute,
+            timeout: 30,
+            startTls: true,
+            tls: { rejectUnauthorized: false },
+        };
+
+        const { data: readOAuth2 } = await suite.client.identityProvider.getOne(createdOAuth2.id);
+        const { data: readLdap } = await suite.client.identityProvider.getOne(createdLdap.id);
+
+        expect(readOAuth2).toMatchObject(expectedOAuth2);
+        expect(readLdap).toMatchObject(expectedLdap);
+
+        const providers = suite.container.resolve(IdentityInjectionKey.ProviderRepository);
+        const [byProtocol] = (await providers.findByProtocol(IdentityProviderProtocol.LDAP, createdLdap.realmId))
+            .filter((entity) => entity.id === createdLdap.id);
+
+        expect(byProtocol).toMatchObject(expectedLdap);
+
+        const { data: projected } = await suite.client.identityProvider.getMany({
+            filters: { id: createdOAuth2.id },
+            fields: ['+clientId', '+clientSecret', '+scope', '+enrollmentEnabled'],
+        } as Parameters<typeof suite.client.identityProvider.getMany>[0]);
+
+        expect(projected[0]).toMatchObject({
+            clientId: oauth2.clientId,
+            clientSecret: oauth2.clientSecret,
+            scope: oauth2.scope,
+            enrollmentEnabled: false,
+        });
+
+        const { data: projectedLdap } = await suite.client.identityProvider.getMany({
+            filters: { id: createdLdap.id },
+            fields: ['+password', '+timeout', '+tls'],
+        } as Parameters<typeof suite.client.identityProvider.getMany>[0]);
+
+        expect(projectedLdap[0]).toMatchObject({
+            password: ldap.password,
+            timeout: 30,
+            tls: { rejectUnauthorized: false },
+        });
     });
 });
