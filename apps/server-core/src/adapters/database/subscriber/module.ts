@@ -64,12 +64,24 @@ export class EntitySubscriber<T extends ObjectLiteral> implements EntitySubscrib
      */
     protected hiddenColumns : string[];
 
+    protected storedKeys? : Set<string>;
+
     constructor(ctx: EntitySubscriberContext<T>) {
         this.ctx = ctx;
         this.publisher = ctx.publisher;
-        this.hiddenColumns = getMetadataArgsStorage().columns
+
+        const storage = getMetadataArgsStorage();
+
+        this.hiddenColumns = storage.columns
             .filter((column) => column.target === ctx.target && column.options.select === false)
             .map((column) => column.propertyName);
+
+        if (ctx.columnsOnly) {
+            this.storedKeys = new Set([
+                ...storage.columns.filter((column) => column.target === ctx.target),
+                ...storage.relations.filter((relation) => relation.target === ctx.target),
+            ].map((item) => item.propertyName));
+        }
     }
 
     setPublisher(publisher: IDomainEventPublisher) : void {
@@ -149,7 +161,9 @@ export class EntitySubscriber<T extends ObjectLiteral> implements EntitySubscrib
     }
 
     protected withoutHiddenColumns(data: T) : T {
-        if (this.hiddenColumns.length === 0) {
+        const { storedKeys } = this;
+
+        if (!storedKeys && this.hiddenColumns.length === 0) {
             return data;
         }
 
@@ -157,6 +171,14 @@ export class EntitySubscriber<T extends ObjectLiteral> implements EntitySubscrib
 
         for (const column of this.hiddenColumns) {
             delete output[column];
+        }
+
+        if (storedKeys) {
+            for (const key of Object.keys(output)) {
+                if (!storedKeys.has(key)) {
+                    delete output[key];
+                }
+            }
         }
 
         return output;
