@@ -167,6 +167,14 @@ describe('src/http/controllers/realm (settings)', () => {
         expect(selected[0].registrationEnabled).toBe(false);
         expect(selected[0].passwordRecoveryEnabled).toBeUndefined();
 
+        const { data: columns } = await suite.client.realm.getMany({
+            fields: ['id', 'name'],
+            filters: { id: created.id },
+        });
+
+        expect(columns[0].registrationEnabled).toBeUndefined();
+        expect(columns[0].passwordRecoveryEnabled).toBeUndefined();
+
         const { data: plain } = await suite.client.realm.getMany({ filters: { id: created.id } });
 
         expect(plain[0].registrationEnabled).toBe(false);

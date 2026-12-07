@@ -107,6 +107,9 @@ function isRowCurrent(row: AttributeRow, value: unknown, realmId: string | null)
  * matches rows of its type and string rows of the same text, since the
  * request cannot tell `123` from `"123"`. A JSON value is never matched. A legacy row matches by
  * its text: a bare one like a string, a JSON-quoted string once rewritten.
+ *
+ * Upstream: tada5hi/rapiq#1102 (several operands per value would match the
+ * JSON-quoted legacy form too)
  */
 function encodeOperand(operand: unknown) : KeyValueOperand | undefined {
     if (typeof operand === 'string') {
