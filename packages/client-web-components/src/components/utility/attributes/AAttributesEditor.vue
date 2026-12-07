@@ -21,7 +21,6 @@ import {
 import { useTranslations } from '@authup/client-web-kit';
 import { VCButton } from '@vuecs/button';
 import {
-    VCFormCheckbox,
     VCFormInput,
     VCFormSelect,
     VCFormTextarea,
@@ -53,7 +52,6 @@ const TYPES : AttributeEditorType[] = [
 export default defineComponent({
     components: {
         VCButton,
-        VCFormCheckbox,
         VCFormInput,
         VCFormSelect,
         VCFormTextarea,
@@ -162,6 +160,11 @@ export default defineComponent({
             { value: AttributeValueType.JSON, label: translations.attributeTypeJson },
         ]);
 
+        const booleanOptions : FormOption[] = [
+            { value: 'true', label: 'true' },
+            { value: 'false', label: 'false' },
+        ];
+
         const messages = computed<Record<AttributeEditorIssue, string>>(() => ({
             keyInvalid: translations.attributeKeyInvalid,
             keyDuplicate: translations.attributeKeyDuplicate,
@@ -191,6 +194,7 @@ export default defineComponent({
             setType,
             readMessages,
             typeOptions,
+            booleanOptions,
             translations,
         };
     },
@@ -235,19 +239,15 @@ export default defineComponent({
                     />
                 </div>
                 <div class="min-w-0 flex-1">
-                    <div
+                    <VCFormSelect
                         v-if="row.type === 'boolean'"
-                        class="flex h-9.5 items-center"
-                    >
-                        <VCFormCheckbox
-                            data-attribute-value
-                            :model-value="row.flag"
-                            :label="false"
-                            :aria-label="translations.value"
-                            :disabled="disabled"
-                            @update:model-value="(next: unknown) => { row.flag = next === true; }"
-                        />
-                    </div>
+                        data-attribute-value
+                        :model-value="row.flag ? 'true' : 'false'"
+                        :options="booleanOptions"
+                        :aria-label="translations.value"
+                        :disabled="disabled"
+                        @update:model-value="(next: unknown) => { row.flag = next === 'true'; }"
+                    />
                     <VCFormTextarea
                         v-else-if="row.type === 'json'"
                         v-model="row.text"
