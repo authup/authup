@@ -117,18 +117,16 @@ export class OAuth2DeviceAuthorizationService implements IOAuth2DeviceAuthorizat
             if (saved) {
                 const formatted = formatDeviceUserCode(userCode);
 
-                const verificationUri = new URL(this.options.verificationUri);
+                // the user types the plain uri, so it stays short (RFC 8628 3.3)
+                const verificationUriComplete = new URL(this.options.verificationUri);
 
-                verificationUri.searchParams.set('realmId', client.realmId);
-
-                const verificationUriComplete = new URL(verificationUri);
-
+                verificationUriComplete.searchParams.set('realmId', client.realmId);
                 verificationUriComplete.searchParams.set('user_code', formatted);
 
                 return {
                     device_code: id,
                     user_code: formatted,
-                    verification_uri: verificationUri.href,
+                    verification_uri: this.options.verificationUri,
                     verification_uri_complete: verificationUriComplete.href,
                     expires_in: OAUTH2_DEVICE_CODE_MAX_AGE,
                     interval: OAUTH2_DEVICE_CODE_INTERVAL,

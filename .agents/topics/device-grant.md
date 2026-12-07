@@ -144,8 +144,8 @@ reaches it. Ending the approver's browser session ends the device's access too.
 **The hosted page.** server-core's `GET /device` hands over to
 `@authup/server-auth-console` (render contract 5). `readDeviceUserCode` caps the
 code at 16 characters; `federatedLogin` is set only for a uuid `provider`; the
-`error` marker set is `access_denied` alone. Both verification uris carry the
-client's `realmId` (#4028); the page reads it (uuid only) for that realm's public
+`error` marker set is `access_denied` alone. `verification_uri_complete` carries the
+client's `realmId` (#4028), the typed `verification_uri` stays bare (§3.3); the page reads it (uuid only) for that realm's public
 workflow flags and links, never to resolve the code, so no anonymous user-code
 lookup exists (§5.1). `ADeviceVerifyForm` is a ladder on
 its own `step`: code (always rendered, §3.3.1), login, lookup, MFA when

@@ -56,9 +56,9 @@ A setting cleared with `null` is absent from the response and from later reads, 
 A `/user-attributes` row of another user is readable with `user_read` (before: `user_update`
 only). Writing it still requires `user_update`.
 
-The device authorization response carries the client's realm in both verification URIs
-(`/device?realmId=<id>`), so the hosted page shows that realm's sign-up and password-recovery
-options.
+The device authorization response carries the client's realm in `verification_uri_complete`
+(`/device?realmId=<id>&user_code=<code>`), so the hosted page shows that realm's sign-up and
+password-recovery options. `verification_uri` stays the configured address.
 
 **Action required:** none, unless a client compares a stored identity-provider setting against
 `null` after an update (check for its absence instead) or builds the verification URI itself.
