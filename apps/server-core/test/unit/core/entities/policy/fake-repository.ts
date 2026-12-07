@@ -19,10 +19,6 @@ export class FakePolicyRepository extends FakeEntityRepository<Policy> implement
         // no-op
     }
 
-    async saveWithEA(entity: Policy): Promise<Policy> {
-        return this.save(entity);
-    }
-
     async findDescendants(entity: Policy): Promise<Policy[]> {
         const output: Policy[] = [];
         const queue = [entity.id];

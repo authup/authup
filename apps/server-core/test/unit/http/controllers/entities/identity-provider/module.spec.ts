@@ -461,10 +461,9 @@ describe('src/http/controllers/identity-provider', () => {
         expect(response.id).toBeDefined();
     });
 
-    // The update payload is partial by contract, and the EA save replaces the
-    // whole attribute set, so automation written before `requiredAmr` existed
-    // silently turned the upstream assurance gate off by saying nothing about
-    // it.
+    // The update payload is partial by contract: automation written before
+    // `requiredAmr` existed must not turn the upstream assurance gate off by
+    // saying nothing about it.
     it('should keep an assurance allow-list an update never mentioned', async () => {
         const entity = createFakeOAuth2IdentityProvider({ requiredAmr: 'mfa' });
         const { data: created } = await suite.client.identityProvider.create(entity);

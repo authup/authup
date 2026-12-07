@@ -24,7 +24,7 @@ export type BuiltInPolicyResponse<
 > = Omit<Policy, 'type'> & BuiltInPolicies<T>;
 
 // Mirrors `PolicyValidator` mounts in @authup/core-kit. Policies carry dynamic per-type
-// attributes loaded as extra-attributes; the `& Record<string, any>` keeps those open.
+// options stored as attribute rows; the `& Record<string, any>` keeps those open.
 type PolicyValidatedFields = Pick<Policy, 'name' | 'type'> &
     Partial<Pick<Policy, 'displayName' | 'invert' | 'parentId' | 'realmId'>>;
 export type PolicyCreatePayload = PolicyValidatedFields & Record<string, any>;

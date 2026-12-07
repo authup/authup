@@ -39,7 +39,7 @@ per-row drop loop on `post`. `getOne` runs `evaluateRecordOneOf` with the row's
   `GET /<entity>/<uuid>` still returns, which makes a reader wrongly believe the
   entity is isolated. It also closes the UUID path on the dual mounts, whose
   `findOneByIdOrName` scopes the by-NAME branch only.
-- `policy` matters most: `extendManyWithEA` runs after the projection, so an
+- `policy` matters most: its list hydrates every option after the projection, so an
   ungated list would ship every realm's policy configuration outside any field
   gate.
 - `own` excludes null, and every built-in row is global, so a role holding

@@ -6,11 +6,18 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Client, User } from '@authup/core-kit';
+import type {
+    Client,
+    Policy,
+    Realm,
+    User,
+} from '@authup/core-kit';
 import type { DomainEventPublishContext, IDomainEventPublisher } from '@authup/server-kit';
 import type { InsertEvent, UpdateEvent } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 import { ClientSubscriber } from '../../../../src/adapters/database/domains/client/subscriber.ts';
+import { PolicySubscriber } from '../../../../src/adapters/database/domains/policy/subscriber.ts';
+import { RealmSubscriber } from '../../../../src/adapters/database/domains/realm/subscriber.ts';
 import { UserSubscriber } from '../../../../src/adapters/database/domains/user/subscriber.ts';
 
 function createPublisherSpy() {
@@ -91,5 +98,47 @@ describe('EntitySubscriber hidden columns', () => {
 
         expect(ctx.content.data.name).toEqual('alice');
         expect(JSON.stringify(ctx)).not.toMatch(/hash-|reset-|activate-|@example\.com/);
+    });
+
+    it('publishes the columns of a policy, not the options its attribute store holds', async () => {
+        const { calls, publisher } = createPublisherSpy();
+
+        const subscriber = new PolicySubscriber();
+
+        subscriber.setPublisher(publisher);
+
+        const entity = {
+            id: randomUUID(),
+            realmId: null,
+            name: 'policy',
+            type: 'attributes',
+            invert: false,
+            query: { name: 'admin' },
+        } as unknown as Policy;
+
+        await subscriber.afterInsert({ entity, connection: {} } as unknown as InsertEvent<Policy>);
+
+        expect(calls).toHaveLength(1);
+        expect(calls[0].content.data.name).toEqual('policy');
+        expect(calls[0].content.data.query).toBeUndefined();
+        expect((entity as Policy & { query: unknown }).query).toEqual({ name: 'admin' });
+    });
+
+    it('publishes the settings of a realm', async () => {
+        const { calls, publisher } = createPublisherSpy();
+
+        const subscriber = new RealmSubscriber();
+
+        subscriber.setPublisher(publisher);
+
+        const entity = {
+            id: randomUUID(),
+            name: 'realm',
+            registrationEnabled: true,
+        } as Realm;
+
+        await subscriber.afterInsert({ entity, connection: {} } as unknown as InsertEvent<Realm>);
+
+        expect(calls[0].content.data.registrationEnabled).toBe(true);
     });
 });

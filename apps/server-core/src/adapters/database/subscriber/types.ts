@@ -20,4 +20,10 @@ export type EntitySubscriberContext<T extends ObjectLiteral> = {
      * attribute row is stored encoded). Runs on a copy.
      */
     present?: (data: T) => T,
+    /**
+     * Publish the target's columns and relations only. A key the repository
+     * stores elsewhere (an attribute store's properties, the identity
+     * provider secrets among them) rides the saved object into the hook.
+     */
+    columnsOnly?: boolean,
 };

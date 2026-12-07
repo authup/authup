@@ -9,6 +9,7 @@ import { SystemPolicyName } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPolicyRepository } from '../../../entities/index.ts';
+import { POLICY_KEYS } from '../../../entities/policy/attributes-validator.ts';
 import type { PolicyProvisioningEntity } from '../../entities/policy/index.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { PolicyProvisioningSynchronizerContext } from './types.ts';
@@ -46,6 +47,12 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
             realmId: input.attributes.realmId || null,
         });
 
+        // an option never reaches a column of the policy
+        const options = Object.fromEntries(
+            Object.entries(input.extraAttributes || {})
+                .filter(([key]) => !POLICY_KEYS.has(key)),
+        );
+
         if (entity) {
             // Only assign `invert` when the source declares it explicitly.
             // TypeORM's `merge` is a plain assign and would otherwise clobber
@@ -62,11 +69,12 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
                 mergeData.invert = input.attributes.invert;
             }
 
-            entity = this.repository.merge(entity, mergeData);
-            await this.repository.saveWithEA(entity, input.extraAttributes);
+            // the declared options replace the stored ones
+            entity = this.repository.merge(entity, { ...options, ...mergeData });
+            await this.repository.save(entity);
         } else {
-            entity = this.repository.create(input.attributes);
-            await this.repository.saveWithEA(entity, input.extraAttributes);
+            entity = this.repository.create({ ...options, ...input.attributes });
+            await this.repository.save(entity);
         }
 
         await this.synchronizeChildren(entity.id, input.children || []);
@@ -134,7 +142,10 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
         }, Promise.resolve());
     }
 
-    private async cleanupStaleChild(child: Policy): Promise<void> {
+    private async cleanupStaleChild(stale: Policy): Promise<void> {
+        // read with its options, which the detaching save would otherwise drop
+        const child = await this.repository.findOneById(stale.id) ?? stale;
+
         const referencingJunctions = await this.permissionPolicyRepository.findManyBy({ policyId: child.id });
         const descendants = await this.repository.findDescendants(child);
         const uses = await this.repository.countUses([child, ...descendants].map((policy) => policy.id));
@@ -148,7 +159,7 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
                 builtIn: false,
             });
 
-            await this.repository.saveWithEA(detached);
+            await this.repository.save(detached);
         }
     }
 }

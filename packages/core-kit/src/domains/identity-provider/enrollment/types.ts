@@ -7,7 +7,7 @@
 
 /**
  * Gates the creation of a local user on a FIRST federated login for an
- * unknown external subject. Both are extra attributes on every protocol
+ * unknown external subject. Both are attribute rows on every protocol
  * (stored like `requiredAmr` / `requiredAcr`, no columns), and neither
  * applies to an account that is already linked.
  */

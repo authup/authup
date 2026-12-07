@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { hasOwnProperty, isUUID } from '@authup/kit';
+import { isUUID } from '@authup/kit';
 import { EntityConflictError } from '@authup/errors';
 import type { IQuery } from '@rapiq/core';
 import type { EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
@@ -27,7 +27,7 @@ import {
 } from '../helpers.ts';
 import { applyQuery, fetchMany, fetchOne } from '../query.ts';
 import {
-    getAttributeStoreKeys,
+    carryAttributeStoreKeys,
     hydrateAttributeStore,
     saveWithAttributeStore,
 } from '../attribute/store.ts';
@@ -42,7 +42,7 @@ import type { EntityRepositoryAdapterOptions } from './types.ts';
  * Reads that answer a caller (`findMany`, `findOneById`, `findOneByName`)
  * run `extendMany` / `extendOne`; `findOneBy` and `findManyBy` never do,
  * since a write loads through them and must not carry the extension back
- * into the save (the extra-attribute read/write rule).
+ * into the save (the attribute store read/write rule).
  */
 export abstract class EntityRepositoryAdapter<
     T extends ObjectLiteral,
@@ -160,11 +160,7 @@ export abstract class EntityRepositoryAdapter<
      */
     protected carryAttributeStore(entity: T, data: Partial<T>): T {
         if (this.options.attributes) {
-            for (const key of getAttributeStoreKeys(this.options.attributes)) {
-                if (hasOwnProperty(data, key)) {
-                    (entity as Record<string, unknown>)[key] = (data as Record<string, unknown>)[key];
-                }
-            }
+            return carryAttributeStoreKeys(this.repository.manager, this.options.attributes, entity, data);
         }
 
         return entity;
@@ -314,7 +310,7 @@ export abstract class EntityRepositoryAdapter<
      * Run a write, answering a unique index refusing the row with a conflict
      * rather than a server error: it is the losing side of a race
      * `checkUniqueness` can not close. Every write an adapter adds besides
-     * `save` (e.g. `saveWithEA`) goes through here too.
+     * `save` (e.g. a tree save) goes through here too.
      */
     protected async persist<O>(write: () => Promise<O>): Promise<O> {
         try {

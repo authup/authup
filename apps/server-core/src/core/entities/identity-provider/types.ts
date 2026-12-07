@@ -6,22 +6,35 @@
  */
 
 import type { IdentityProvider, IdentityProviderProtocol } from '@authup/core-kit';
-import type { IEntityRepository } from '@authup/server-kit';
+import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+
+export type IdentityProviderSaveOptions = {
+    /**
+     * The write changes the provider's protocol: the stored settings of
+     * every other protocol are deleted. Otherwise a setting the write does
+     * not carry is kept, and one carried as `null` is deleted.
+     */
+    protocolSwitch?: boolean,
+};
 
 export interface IIdentityProviderRepository extends IEntityRepository<IdentityProvider> {
     checkUniqueness(data: Partial<IdentityProvider>, existing?: IdentityProvider): Promise<void>;
 
-    /**
-     * `keepAll` leaves attributes the caller never mentioned in place, which is
-     * what a partial update needs: the default replaces the whole set, so an
-     * omitted key is deleted. The option is the persistence layer's own, named
-     * here structurally so core stays free of the adapter's types.
-     */
-    saveWithEA(
-        entity: IdentityProvider,
-        attributes?: Record<string, any>,
-        options?: { keepAll?: boolean },
-    ): Promise<IdentityProvider>;
+    save(entity: IdentityProvider, options?: IdentityProviderSaveOptions): Promise<IdentityProvider>;
 
     findByProtocol(protocol: IdentityProviderProtocol, realmKey?: string): Promise<IdentityProvider[]>;
+}
+
+export interface IIdentityProviderService {
+    getMany(query: Record<string, any>, actor: ActorContext): Promise<EntityRepositoryFindManyResult<IdentityProvider>>;
+    getOne(idOrName: string, actor: ActorContext, realmKey?: string): Promise<IdentityProvider>;
+    create(data: Record<string, any>, actor: ActorContext): Promise<IdentityProvider>;
+    update(idOrName: string, data: Record<string, any>, actor: ActorContext): Promise<IdentityProvider>;
+    save(
+        idOrName: string | undefined,
+        data: Record<string, any>,
+        actor: ActorContext,
+        options?: { updateOnly?: boolean },
+    ): Promise<{ entity: IdentityProvider, created: boolean }>;
+    delete(id: string, actor: ActorContext): Promise<IdentityProvider>;
 }

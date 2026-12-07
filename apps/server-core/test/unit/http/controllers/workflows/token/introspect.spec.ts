@@ -419,7 +419,7 @@ describe('token-introspect', () => {
     // claims from the row on every call, so it answers the CURRENT value
     // even though the token was minted before the rows existed: the admin's
     // identity read is query-cached, but that cache holds the user row alone
-    // and `extendOneWithEA` re-reads the attribute rows on every read.
+    // and the attribute store re-reads its rows on every read.
     it('should carry the current locale and color_mode preference for a live token', async () => {
         const { data: admin } = await suite.client.user.getOne('admin');
 

@@ -60,3 +60,26 @@ export const PolicyDefaultValidators : Readonly<PolicyValidators> = Object.freez
     [BuiltInPolicyType.CLIENT_MATCH]: new ClientMatchPolicyValidator(),
     [BuiltInPolicyType.TIME]: new TimePolicyValidator(),
 });
+
+/**
+ * The options the built-in policy types declare (`PolicyDefaultValidators`),
+ * a policy's own `invert` and a composite's `children` excluded.
+ */
+export const POLICY_OPTION_NAMES = Object.freeze([
+    'attributeName',
+    'attributeNameStrict',
+    'attributeNullMatchAll',
+    'dayOfMonth',
+    'dayOfWeek',
+    'dayOfYear',
+    'decisionStrategy',
+    'end',
+    'interval',
+    'names',
+    'query',
+    'scope',
+    'start',
+    'types',
+] as const);
+
+export type PolicyOptionName = typeof POLICY_OPTION_NAMES[number];

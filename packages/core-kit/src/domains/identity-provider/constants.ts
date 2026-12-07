@@ -5,6 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { IdentityProvider } from './entity.ts';
+import type { LdapIdentityProvider } from './ldap/types.ts';
+import type { OAuth2IdentityProviderBase } from './oauth2/types.ts';
+
 export enum IdentityProviderProtocol {
     LDAP = 'ldap',
     OAUTH2 = 'oauth2',
@@ -45,3 +49,64 @@ export enum IdentityProviderMappingSyncMode {
      */
     INHERIT = 'inherit',
 }
+
+/**
+ * A protocol setting of an identity provider: no column, stored next to
+ * the provider row.
+ */
+export type IdentityProviderPropertyName = Exclude<
+    keyof OAuth2IdentityProviderBase | keyof LdapIdentityProvider,
+    keyof IdentityProvider
+>;
+
+const IDENTITY_PROVIDER_ENROLLMENT_PROPERTY_NAMES : IdentityProviderPropertyName[] = [
+    'enrollmentEnabled',
+    'enrollmentPolicyId',
+];
+
+const IDENTITY_PROVIDER_OAUTH2_PROPERTY_NAMES : IdentityProviderPropertyName[] = [
+    'clientId',
+    'clientSecret',
+    'tokenUrl',
+    'tokenRevokeUrl',
+    'authorizeUrl',
+    'userInfoUrl',
+    'scope',
+    'requiredAmr',
+    'requiredAcr',
+    ...IDENTITY_PROVIDER_ENROLLMENT_PROPERTY_NAMES,
+];
+
+/**
+ * The settings of each protocol, stored next to the provider row
+ * rather than as columns.
+ */
+export const IDENTITY_PROVIDER_PROPERTY_NAMES : Record<`${IdentityProviderProtocol}`, IdentityProviderPropertyName[]> = {
+    [IdentityProviderProtocol.OAUTH2]: IDENTITY_PROVIDER_OAUTH2_PROPERTY_NAMES,
+    [IdentityProviderProtocol.OIDC]: IDENTITY_PROVIDER_OAUTH2_PROPERTY_NAMES,
+    [IdentityProviderProtocol.LDAP]: [
+        'url',
+        'timeout',
+        'startTls',
+        'tls',
+        'baseDn',
+        'user',
+        'password',
+        'userBaseDn',
+        'userFilter',
+        'userNameAttribute',
+        'userMailAttribute',
+        'userDisplayNameAttribute',
+        'groupBaseDn',
+        'groupFilter',
+        'groupNameAttribute',
+        'groupClass',
+        'groupMemberAttribute',
+        'groupMemberUserAttribute',
+        ...IDENTITY_PROVIDER_ENROLLMENT_PROPERTY_NAMES,
+    ],
+};
+
+export const IDENTITY_PROVIDER_PROPERTY_NAMES_ALL : IdentityProviderPropertyName[] = [
+    ...new Set(Object.values(IDENTITY_PROVIDER_PROPERTY_NAMES).flat()),
+];

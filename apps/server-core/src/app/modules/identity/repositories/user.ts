@@ -7,19 +7,17 @@
 
 import type { User, UserPermission, UserRole } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
-import { hasOwnProperty, isUUID } from '@authup/kit';
+import { isUUID } from '@authup/kit';
 import { buildCollectionTag, buildRecordTag } from '@rapiq/cache';
 import type { Repository } from 'typeorm';
 import { In } from 'typeorm';
-import { isDatabaseUniqueViolationError } from 'typeorm-extension';
-import { EntityConflictError } from '@authup/errors';
 import type { IRealmRepository, IUserIdentityRepository, IdentityProviderMapperElement } from '../../../../core/index.ts';
 import { IdentityProviderMapperOperation } from '../../../../core/index.ts';
 import type { UserEntity, UserRepository } from '../../../../adapters/database/domains/index.ts';
 import type { IQueryCache } from '../../database/index.ts';
 import {
     USER_ATTRIBUTE_STORE,
-    getAttributeStoreKeys,
+    carryAttributeStoreKeys,
     hydrateAttributeStore,
     saveWithAttributeStore,
 } from '../../database/repositories/attribute/store.ts';
@@ -126,23 +124,9 @@ export class UserIdentityRepository implements IUserIdentityRepository {
     }
 
     async save(user: Partial<User>): Promise<User> {
-        const entity = this.repository.create(user);
+        const entity = carryAttributeStoreKeys(this.repository.manager, USER_ATTRIBUTE_STORE, this.repository.create(user), user);
 
-        for (const key of getAttributeStoreKeys(USER_ATTRIBUTE_STORE)) {
-            if (hasOwnProperty(user, key)) {
-                (entity as unknown as Record<string, unknown>)[key] = user[key as keyof User];
-            }
-        }
-
-        try {
-            return await saveWithAttributeStore(this.repository, USER_ATTRIBUTE_STORE, entity);
-        } catch (e) {
-            if (isDatabaseUniqueViolationError(e)) {
-                throw new EntityConflictError({ entity: 'user' });
-            }
-
-            throw e;
-        }
+        return saveWithAttributeStore(this.repository, USER_ATTRIBUTE_STORE, entity, { entity: 'user' });
     }
 
     async remove(user: User): Promise<void> {

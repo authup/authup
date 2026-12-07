@@ -17,6 +17,7 @@ export class PolicySubscriber extends EntitySubscriber<Policy> {
         super({
             type: EntityType.POLICY,
             target: PolicyEntity,
+            columnsOnly: true,
             destinations: buildEntityDestinations(EntityType.POLICY),
         });
     }

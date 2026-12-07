@@ -5,4 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+export * from './closure.ts';
 export * from './repository.ts';
+export * from './tree.ts';

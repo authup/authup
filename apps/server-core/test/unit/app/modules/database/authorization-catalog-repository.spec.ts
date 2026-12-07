@@ -23,11 +23,11 @@ import {
     PermissionEntity,
     PermissionPolicyEntity,
     PolicyEntity,
-    PolicyRepository,
     RolePermissionEntity,
     UserEntity,
     UserPermissionEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
+import { PolicyRepository } from '../../../../../src/app/modules/database/repositories/policy/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 import { createFakeClient, createFakeRole } from '../../../../utils/index.ts';
 import { createFakeTimePolicy } from '../../../../utils/domains/policy.ts';

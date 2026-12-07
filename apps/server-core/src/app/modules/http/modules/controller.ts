@@ -43,7 +43,6 @@ import {
     PermissionEntity,
     PermissionPolicyEntity,
     PolicyEntity,
-    PolicyRepository,
     RealmEntity,
     RoleAttributeEntity,
     RoleEntity,
@@ -58,6 +57,7 @@ import {
     UserRepository,
     UserRoleEntity,
 } from '../../../../adapters/database/domains/index.ts';
+import { PolicyRepository } from '../../database/repositories/policy/index.ts';
 import {
     ClientPermissionRepositoryAdapter,
     ClientRepositoryAdapter,
@@ -152,6 +152,7 @@ import {
     EntityStatsService,
     IdentityProviderAccountService,
     IdentityProviderRoleMappingService,
+    IdentityProviderService,
     KeyProvisioner,
     KeyService,
     LoginThrottleService,
@@ -711,7 +712,10 @@ export class HTTPControllerModule {
             },
 
             repository,
-            realmRepository: new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache)),
+            service: new IdentityProviderService({
+                repository,
+                realmRepository: new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache)),
+            }),
             accountManager,
             linkStore,
 

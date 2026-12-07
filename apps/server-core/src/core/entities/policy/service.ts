@@ -271,7 +271,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
             extendObject(entity, validated);
 
-            await this.repository.saveWithEA(entity);
+            await this.repository.save(entity);
 
             return {
                 entity,
@@ -290,7 +290,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         await this.repository.checkUniqueness(validated);
 
         entity = this.repository.create(validated);
-        await this.repository.saveWithEA(entity);
+        await this.repository.save(entity);
 
         return {
             entity,

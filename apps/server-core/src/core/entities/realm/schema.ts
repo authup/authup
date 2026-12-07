@@ -7,7 +7,7 @@
 
 import { defineSchema } from '@rapiq/core';
 import type { Realm } from '@authup/core-kit';
-import { EntityType } from '@authup/core-kit';
+import { EntityType, RealmAttributeName } from '@authup/core-kit';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
 
 export const realmSchema = defineSchema<Realm>({
@@ -19,9 +19,10 @@ export const realmSchema = defineSchema<Realm>({
         ['displayName'],
         ['createdAt'],
         ['updatedAt'],
+        ...Object.values(RealmAttributeName).map((name) => [name]),
     ],
     fields: {
-        allowed: [
+        default: [
             'id',
             'name',
             'displayName',
@@ -30,10 +31,11 @@ export const realmSchema = defineSchema<Realm>({
             'createdAt',
             'updatedAt',
         ],
+        allowed: Object.values(RealmAttributeName),
     },
     filters: {
         arrays: [],
-        allowed: ['id', 'builtIn', 'displayName', 'name', 'createdAt', 'updatedAt'],
+        allowed: ['id', 'builtIn', 'displayName', 'name', 'createdAt', 'updatedAt', ...Object.values(RealmAttributeName)],
         indexed: true,
         validate: createTimestampFiltersGate(),
     },

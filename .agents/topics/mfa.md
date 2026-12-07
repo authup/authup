@@ -107,7 +107,7 @@ WebAuthn nonce.
 - Operator-facing: `docs/src/guide/deployment/configuration-server-core-mfa.md`.
 
 **Verifying the upstream's assurance (#3477).** An OAuth2/OIDC provider may
-carry `requiredAmr` / `requiredAcr` (extra attributes, comma or space
+carry `requiredAmr` / `requiredAcr` (settings, comma or space
 separated; both null trusts the provider unconditionally).
 
 - `requiredAmr` is a DISJUNCTION (any listed value passes; the form label says

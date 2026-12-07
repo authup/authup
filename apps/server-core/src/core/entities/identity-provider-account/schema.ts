@@ -13,7 +13,9 @@ import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
 
 // `provider` is a deliberately ungated include target: the provider list
-// is anonymous and the entity columns are benign (secrets live in EA).
+// is anonymous and its columns are benign. Its settings are opt-in fields,
+// each gated per row by the provider schema, and a secret is never served
+// through a relation.
 const schemaMapping = { provider: EntityType.IDENTITY_PROVIDER };
 
 export const identityProviderAccountSchema = defineSchema<IdentityProviderAccount>({

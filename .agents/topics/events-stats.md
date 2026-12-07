@@ -204,8 +204,7 @@ central PII write boundary.
   writes through it, serialized per connection and with `transaction: false`.
   - Serialization matters: the hooks of one array save run concurrently on one
     client (pg deprecates that).
-  - Not atomic on the query-builder insert path (`Repository.insert`, the
-    extra-attribute add): the INSERT already committed, so the row is an
+  - Not atomic on the query-builder insert path (`Repository.insert`): the INSERT already committed, so the row is an
     ordinary autocommitted write there.
   - Residual: on postgres a failed audit INSERT aborts the whole transaction
     and the write is silently rolled back while the API answers success. It is

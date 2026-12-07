@@ -31,13 +31,13 @@ import {
     ClientEntity,
     IdentityProviderRepository,
     PathEntity,
-    PolicyRepository,
     RealmEntity,
     RoleEntity,
     UserPermissionEntity,
     UserRepository,
     UserRoleEntity,
 } from '../../../adapters/database/domains/index.ts';
+import { PolicyRepository } from '../database/repositories/policy/index.ts';
 import {
     ClientRepositoryAdapter,
     PathRepositoryAdapter,

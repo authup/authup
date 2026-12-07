@@ -12,8 +12,6 @@ import type { IReadScoper } from '../../query/scope.ts';
 export interface IPolicyRepository extends IEntityRepository<Policy> {
     checkUniqueness(data: Partial<Policy>, existing?: Policy): Promise<void>;
 
-    saveWithEA(entity: Policy, data?: Record<string, any>): Promise<Policy>;
-
     /**
      * Every policy below the given one, at any depth, the given one excluded.
      */

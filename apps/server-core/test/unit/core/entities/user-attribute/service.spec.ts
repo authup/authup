@@ -52,6 +52,22 @@ function createUserActor(userId: string, realmId?: string): FakeActorContext {
     };
 }
 
+/**
+ * The actor holds exactly `names`: a gate naming several passes when any
+ * of them is held.
+ */
+function holdOnly(actor: FakeActorContext, names: string[]) : void {
+    actor.permissionEvaluator.setBehavior((call) => {
+        const requested = Array.isArray(call.ctx.name) ? call.ctx.name : [call.ctx.name];
+
+        const held = requested.some((name) => names.includes(name));
+
+        if (!held) {
+            throw PermissionError.denied('test');
+        }
+    });
+}
+
 describe('core/entities/user-attribute/service', () => {
     let repository: FakeEntityRepository<UserAttribute>;
     let service: UserAttributeService;
@@ -102,7 +118,7 @@ describe('core/entities/user-attribute/service', () => {
             const actor = createUserActor(userId);
 
             actor.permissionEvaluator.setBehavior((call) => {
-                if (call.method === 'evaluate' && call.ctx.name === PermissionName.USER_UPDATE) {
+                if (call.method === 'evaluateOneOf') {
                     throw PermissionError.denied('test');
                 }
             });
@@ -116,6 +132,40 @@ describe('core/entities/user-attribute/service', () => {
 
         it('should throw when actor lacks permission', async () => {
             await expect(service.getMany({}, createDenyAllActor())).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+        });
+
+        it('should read foreign rows with USER_READ alone', async () => {
+            const [own, foreign] = repository.seed([
+                createFakeUserAttribute({ name: 'mine', userId: randomUUID() }),
+                createFakeUserAttribute({ name: 'other', userId: randomUUID() }),
+            ]);
+
+            const actor = createUserActor(randomUUID());
+
+            holdOnly(actor, [PermissionName.USER_READ]);
+
+            const result = await service.getMany({}, actor);
+
+            expect(result.data.map((row) => row.id).sort()).toEqual([own.id, foreign.id].sort());
+            expect(actor.permissionEvaluator.evaluateOneOfCalls.map((call) => call.name))
+                .toEqual([
+                    [PermissionName.USER_READ, PermissionName.USER_UPDATE],
+                    [PermissionName.USER_READ, PermissionName.USER_UPDATE],
+                ]);
+        });
+
+        it('should still read foreign rows with USER_UPDATE alone', async () => {
+            repository.seed([
+                createFakeUserAttribute({ userId: randomUUID() }),
+            ]);
+
+            const actor = createUserActor(randomUUID());
+
+            holdOnly(actor, [PermissionName.USER_UPDATE]);
+
+            const result = await service.getMany({}, actor);
+
+            expect(result.data).toHaveLength(1);
         });
 
         it('composes ownership with a compiled USER_UPDATE conditional as WHERE and skips per-row evaluation', async () => {
@@ -153,9 +203,13 @@ describe('core/entities/user-attribute/service', () => {
 
             await service.getMany({}, actor);
 
-            // the foreign leg compiles USER_UPDATE only — USER_SELF_MANAGE's
+            // the foreign leg compiles USER_READ or USER_UPDATE; USER_SELF_MANAGE's
             // denylist policy is non-lowerable and the self leg is the ownership term
-            expect(actor.permissionEvaluator.compileCalls).toEqual([{ name: PermissionName.USER_UPDATE }]);
+            expect(actor.permissionEvaluator.compileCalls)
+                .toEqual([{
+                    name: [PermissionName.USER_READ, PermissionName.USER_UPDATE],
+                    realmAttributeName: 'realmId',
+                }]);
 
             // the fake repository does not apply filters — replay the query the
             // service built over the seeded rows instead
@@ -211,9 +265,38 @@ describe('core/entities/user-attribute/service', () => {
 
             const actor = createUserActor(randomUUID());
 
-            actor.permissionEvaluator.deny('evaluate');
+            actor.permissionEvaluator.deny('evaluateOneOf');
 
             await expect(service.getOne(entity.id, actor)).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+        });
+
+        it('should read a foreign row with USER_READ alone, gated on its record realm', async () => {
+            const realmId = randomUUID();
+            const entity = repository.seed(createFakeUserAttribute({ userId: randomUUID(), realmId }));
+
+            const actor = createUserActor(randomUUID());
+
+            holdOnly(actor, [PermissionName.USER_READ]);
+
+            const result = await service.getOne(entity.id, actor);
+
+            expect(result.id).toBe(entity.id);
+            expect(actor.permissionEvaluator.evaluateOneOfCalls).toHaveLength(1);
+            expect(actor.permissionEvaluator.evaluateOneOfCalls[0]!.name)
+                .toEqual([PermissionName.USER_READ, PermissionName.USER_UPDATE]);
+            expect(actor.permissionEvaluator.evaluateOneOfCalls[0]!.data!.get(BuiltInPolicyType.REALM_MATCH)).toEqual(realmId);
+        });
+
+        it('should still read a foreign row with USER_UPDATE alone', async () => {
+            const entity = repository.seed(createFakeUserAttribute({ userId: randomUUID() }));
+
+            const actor = createUserActor(randomUUID());
+
+            holdOnly(actor, [PermissionName.USER_UPDATE]);
+
+            const result = await service.getOne(entity.id, actor);
+
+            expect(result.id).toBe(entity.id);
         });
 
         it('should throw NotFoundError when entity does not exist', async () => {
@@ -760,6 +843,39 @@ describe('core/entities/user-attribute/service', () => {
             actor.permissionEvaluator.deny('evaluate');
 
             await expect(service.delete(entity.id, actor)).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+        });
+
+        it('should refuse deleting a foreign row with USER_READ and USER_SELF_MANAGE', async () => {
+            const entity = repository.seed(createFakeUserAttribute({ userId: randomUUID() }));
+
+            const actor = createUserActor(randomUUID());
+
+            holdOnly(actor, [PermissionName.USER_READ, PermissionName.USER_SELF_MANAGE]);
+
+            await expect(service.delete(entity.id, actor)).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+            await expect(repository.findOneBy({ id: entity.id })).resolves.toBeTruthy();
+        });
+    });
+
+    describe('USER_READ alone', () => {
+        it('should refuse creating, updating and deleting a foreign row', async () => {
+            const targetUserId = randomUUID();
+            const entity = repository.seed(createFakeUserAttribute({ userId: targetUserId }));
+
+            const actor = createUserActor(randomUUID());
+
+            holdOnly(actor, [PermissionName.USER_READ]);
+
+            await expect(service.create({
+                name: 'foo',
+                value: 'bar',
+                userId: targetUserId,
+            }, actor))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+            await expect(service.update(entity.id, { value: 'changed' }, actor))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+            await expect(service.delete(entity.id, actor))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
         });
     });
 });

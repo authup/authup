@@ -17,6 +17,7 @@ export class IdentityProviderSubscriber extends EntitySubscriber<IdentityProvide
         super({
             type: EntityType.IDENTITY_PROVIDER,
             target: IdentityProviderEntity,
+            columnsOnly: true,
             destinations: buildEntityDestinations(EntityType.IDENTITY_PROVIDER, (data) => [data.realmId]),
         });
     }

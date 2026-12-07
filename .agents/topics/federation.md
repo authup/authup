@@ -151,11 +151,15 @@ gets the password login alone.
 
 **The provider LIST is anonymous, the provider RECORD is not (#3480).**
 `GET /identity-providers` serves the schema's `fields.default` projection.
-`GET /identity-providers/:id` needs `IDENTITY_PROVIDER_READ`/`UPDATE`/`DELETE`
-with a realm match: the record read splices extra attributes after the query
-(`extendOneWithEA`), so the OAuth2 `clientSecret` and the LDAP bind password sit
-outside every rapiq field gate. Anonymous callers read one provider via
-`?filter[id]=<uuid>`.
+The protocol settings (`IDENTITY_PROVIDER_PROPERTY_NAMES`) are opt-in fields
+and filters, served and filterable only on rows the caller reaches with
+`IDENTITY_PROVIDER_READ`/`UPDATE`/`DELETE` (`core/entities/identity-provider/gate.ts`):
+a filter on one without that reach is refused, never dropped, or it would be an
+anonymous oracle. Secrets are never filterable and never served through a
+relation path (the blob is decrypted at the root only). The settings lead no
+index (text values), so a filter on one needs an anchor. The record read
+needs the same permissions with a realm match. Anonymous callers read one
+provider via `?filter[id]=<uuid>`.
 
 ## Federated Identity Claims
 
@@ -190,7 +194,7 @@ opaque by contract (OIDC Core §2), and authup's own carries no username.
   `select: false` column): `account.user` carries no email, and comparing
   against it would clear the flag on every login.
 
-**Enrollment gating (#3675).** Two extra attributes on every provider (OAuth2,
+**Enrollment gating (#3675).** Two settings on every provider (OAuth2,
 OIDC, LDAP) gate creating a local user for an unknown subject:
 `enrollmentEnabled` (null means true) and `enrollmentPolicyId`. Stored as
 `auth_identity_provider_attributes` rows, validated by
