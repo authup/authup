@@ -25,7 +25,7 @@ import { RealmEntity } from '../realm/index.ts';
  * The settings of a realm (#4004), one row per set property.
  */
 @Unique(['name', 'realmId', 'kind'])
-@Index(['kind', 'name', 'value'])
+@Index(['kind', 'name', 'valueHash'])
 @Entity({ name: 'auth_realm_attributes' })
 export class RealmAttributeEntity {
     @PrimaryGeneratedColumn('uuid')
@@ -56,11 +56,25 @@ export class RealmAttributeEntity {
      * The canonical text of `valueType` (`encodeAttributeValue`).
      */
     @Column({
-        type: 'varchar',
-        length: 255,
+        type: 'text',
         nullable: true,
     })
     value: string | null;
+
+    /**
+     * SHA-256 of the lowercased `value`, computed in node
+     * (`hashAttributeValue`): what a filter on the attribute compares,
+     * since `value` has no length bound an index could hold. `NULL` for a
+     * row a filter never reads (a secret).
+     */
+    @Column({
+        name: 'value_hash',
+        type: 'varchar',
+        length: 64,
+        nullable: true,
+        select: false,
+    })
+    valueHash?: string | null;
 
     // ------------------------------------------------------------------
 

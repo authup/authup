@@ -13,9 +13,14 @@ import {
     it,
 } from 'vitest';
 import type { AttributeValue } from '@authup/core-kit';
-import { UserAttributeEntity } from '../../../../../src/adapters/database/domains/index.ts';
+import {
+    IdentityProviderAttributeEntity,
+    UserAttributeEntity,
+} from '../../../../../src/adapters/database/domains/index.ts';
+import { hashAttributeValue } from '../../../../../src/adapters/database/helpers/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 import {
+    createFakeOAuth2IdentityProvider,
     createFakeRole,
     createFakeUser,
     expectClientError,
@@ -154,11 +159,13 @@ describe('src/http/controllers (custom attributes)', () => {
         const { data: user } = await suite.client.user.create(createFakeUser());
         const rows = suite.dataSource.getRepository(UserAttributeEntity);
 
-        // rows from before value types: no type, so the column default `legacy`
+        // rows from before value types: no type, so the column default
+        // `legacy`, hashed by the migration's backfill
         await rows.insert([
             {
                 name: 'team',
                 value: 'sales',
+                valueHash: hashAttributeValue('sales'),
                 userId: user.id,
                 realmId: user.realmId,
             },
@@ -319,5 +326,45 @@ describe('src/http/controllers (custom attributes)', () => {
         expect(body.data[0].attributes).toEqual({ tier: 'gold' });
 
         await suite.client.role.delete(role.id);
+    });
+
+    it('should match a filter case-insensitively, also beyond 255 characters', async () => {
+        const long = `${'x'.repeat(1000)}-${Date.now()}`;
+        const { data: user } = await suite.client.user.create({
+            ...createFakeUser(),
+            attributes: { city: 'Düsseldorf', note: long },
+        });
+        const { data: other } = await suite.client.user.create({
+            ...createFakeUser(),
+            attributes: { city: 'Köln' },
+        });
+        const ids = [user.id, other.id];
+
+        expect(await findUserIds('filter[attributes.city]=DÜSSELDORF', ids)).toEqual([user.id]);
+        expect(await findUserIds('filter[attributes.city]=!düsseldorf', ids)).toEqual([other.id]);
+        expect(await findUserIds('filter[attributes.city]=köln,düsseldorf', ids)).toEqual([...ids].sort());
+        expect(await findUserIds(`filter[attributes.note]=${long.toUpperCase()}`, ids)).toEqual([user.id]);
+
+        const { body } = await get(`/users/${user.id}?fields=%2Battributes`);
+
+        expect(body.data.attributes.note).toEqual(long);
+
+        await Promise.all(ids.map((id) => suite.client.user.delete(id)));
+    });
+
+    it('should store no value hash for an identity provider secret', async () => {
+        const { data: provider } = await suite.client.identityProvider.create(createFakeOAuth2IdentityProvider({ clientId: 'Client' }));
+
+        const rows = await suite.dataSource.getRepository(IdentityProviderAttributeEntity)
+            .createQueryBuilder('attribute')
+            .addSelect('attribute.valueHash')
+            .where('attribute.providerId = :id', { id: provider.id })
+            .getMany();
+        const byName = Object.fromEntries(rows.map((row) => [row.name, row.valueHash]));
+
+        expect(byName.clientSecret).toBeNull();
+        expect(byName.clientId).toEqual(hashAttributeValue('Client'));
+
+        await suite.client.identityProvider.delete(provider.id);
     });
 });

@@ -23,6 +23,7 @@ import { IdentityProviderEntity } from '../identity-provider/entity.ts';
 import { RealmEntity } from '../realm/index.ts';
 
 @Unique(['name', 'providerId', 'kind'])
+@Index(['kind', 'name', 'valueHash'])
 @Entity({ name: 'auth_identity_provider_attributes' })
 export class IdentityProviderAttributeEntity implements IdentityProviderAttribute {
     @PrimaryGeneratedColumn('uuid')
@@ -58,6 +59,21 @@ export class IdentityProviderAttributeEntity implements IdentityProviderAttribut
         nullable: true,
     })
     value: string | null;
+
+    /**
+     * SHA-256 of the lowercased `value`, computed in node
+     * (`hashAttributeValue`): what a filter on the attribute compares,
+     * since `value` has no length bound an index could hold. `NULL` for a
+     * row a filter never reads (a secret).
+     */
+    @Column({
+        name: 'value_hash',
+        type: 'varchar',
+        length: 64,
+        nullable: true,
+        select: false,
+    })
+    valueHash?: string | null;
 
     // ------------------------------------------------------------------
 
