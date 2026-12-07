@@ -22,12 +22,12 @@ in its JSON-quoted form (most values written since beta.66) is matched by an att
 once it is written again.
 
 A custom attribute key consists of dot-separated segments of letters, digits and `_`, with `-` and
-`:` inside a segment; a value is any JSON value but `null`, at most 255 characters as stored (a
+`:` inside a segment; a value is any JSON value but `null`, at most 4096 characters as stored (a
 string as is, a number or boolean as its text, an object or array as JSON); an entity holds at
 most 100 keys. Writes outside these rules answer `400`; a
-stored key outside them stays readable but cannot be filtered. The migration refuses to run while a
-user or role attribute row holds a value longer than 255 characters: shorten or delete such rows
-before upgrading. A user's identity no longer carries a `clientId`, which was read
+stored key outside them stays readable but cannot be filtered. Existing values of any length are
+kept. An attribute filter matches case-insensitively but accent-sensitively on every database, so
+on MySQL `Dusseldorf` no longer matches `Düsseldorf`. A user's identity no longer carries a `clientId`, which was read
 from such a row.
 
 **Action required:** read custom user data from `attributes` (with `fields=+attributes`) instead of

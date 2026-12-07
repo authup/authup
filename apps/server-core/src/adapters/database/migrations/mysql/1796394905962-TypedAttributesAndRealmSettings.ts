@@ -209,7 +209,7 @@ export class TypedAttributesAndRealmSettings1796394905962 implements MigrationIn
         `);
 
         await queryRunner.query(`
-            UPDATE \`auth_user_attributes\` SET \`kind\` = 'internal' WHERE \`name\` IN ('locale', 'colorMode')
+            UPDATE \`auth_user_attributes\` SET \`kind\` = 'internal' WHERE CAST(\`name\` AS BINARY) IN ('locale', 'colorMode')
         `);
 
         await backfillValueHashes(queryRunner, (name) => `\`${name}\``, () => '?');
@@ -217,7 +217,7 @@ export class TypedAttributesAndRealmSettings1796394905962 implements MigrationIn
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
-            DELETE FROM \`auth_user_attributes\` WHERE \`kind\` = 'custom' AND \`name\` IN ('locale', 'colorMode')
+            DELETE FROM \`auth_user_attributes\` WHERE \`kind\` = 'custom' AND CAST(\`name\` AS BINARY) IN ('locale', 'colorMode')
         `);
         await queryRunner.query(`
             ALTER TABLE \`auth_realm_attributes\` DROP FOREIGN KEY \`FK_a798707e6aa69dc0bdef7da5a93\`
