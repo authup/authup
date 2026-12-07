@@ -43,7 +43,6 @@ describe('src/http/controllers/entities (query schema meta)', () => {
         expect(meta.schema!.relations).toEqual({
             allowed: ['realm'],
             default: null,
-            keyValue: null,
             schemas: { realm: 'realm' },
         });
     });
@@ -87,7 +86,6 @@ describe('src/http/controllers/entities (query schema meta)', () => {
         expect(meta.schema!.relations).toEqual({
             allowed: [],
             default: null,
-            keyValue: null,
             schemas: {},
         });
     });
