@@ -55,7 +55,8 @@ export class RealmAttributeEntity {
      * The canonical text of `valueType` (`encodeAttributeValue`).
      */
     @Column({
-        type: 'text',
+        type: 'varchar',
+        length: 255,
         nullable: true,
     })
     value: string | null;

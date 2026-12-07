@@ -12,8 +12,8 @@
 
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class RealmAttributes1796395860104 implements MigrationInterface {
-    name = 'RealmAttributes1796395860104';
+export class RealmAttributes1796651601434 implements MigrationInterface {
+    name = 'RealmAttributes1796651601434';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
@@ -22,7 +22,7 @@ export class RealmAttributes1796395860104 implements MigrationInterface {
                 \`name\` varchar(255) NOT NULL,
                 \`kind\` varchar(16) NOT NULL DEFAULT 'internal',
                 \`value_type\` varchar(16) NOT NULL DEFAULT 'string',
-                \`value\` text NULL,
+                \`value\` varchar(255) NULL,
                 \`realm_id\` varchar(255) NOT NULL,
                 \`created_at\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
                 \`updated_at\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),

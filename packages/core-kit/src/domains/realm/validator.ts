@@ -9,6 +9,7 @@ import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
 import { ValidatorGroup } from '@authup/kit';
+import { ATTRIBUTE_VALUE_LENGTH_MAX, encodeAttributeValue } from '../attribute/index.ts';
 import { flattenProperties } from '../property/index.ts';
 import { REALM_PROPERTIES } from './properties.ts';
 import type { RealmSettings } from './properties.ts';
@@ -67,7 +68,15 @@ export class RealmValidator extends Container<Realm & RealmSettings> {
         );
 
         for (const [name, definition] of Object.entries(flattenProperties(REALM_PROPERTIES))) {
-            this.mount(name, { optional: true }, createValidator(definition.schema));
+            // a setting is stored as an attribute row: its encoded value
+            // fits the value column.
+            const schema = definition.schema.refine(
+                (value) => value === null || typeof value === 'undefined' ||
+                    encodeAttributeValue(value).value.length <= ATTRIBUTE_VALUE_LENGTH_MAX,
+                { message: `A setting value is at most ${ATTRIBUTE_VALUE_LENGTH_MAX} characters long.` },
+            );
+
+            this.mount(name, { optional: true }, createValidator(schema));
         }
     }
 }
