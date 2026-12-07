@@ -15,7 +15,7 @@ import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import AUserForm from '../../../../../src/components/entities/user/AUserForm.vue';
 import { AFormPathPicker } from '../../../../../src/components/entities/path/index.ts';
-import { AFormSubmit } from '../../../../../src/components/utility/index.ts';
+import { AAttributesEditor, AFormSubmit } from '../../../../../src/components/utility/index.ts';
 import { install } from '@authup/client-web-kit';
 import type { Options } from '@authup/client-web-kit';
 
@@ -255,12 +255,12 @@ function readOrder(wrapper: ReturnType<typeof mountForm>['wrapper']) : string[] 
 }
 
 describe('AUserForm sections', () => {
-    it('should render General, Preferences and Status, then the submit button', async () => {
+    it('should render General, Preferences, Status and Attributes, then the submit button', async () => {
         const { wrapper } = mountForm(createEntity(), true);
 
         await flushPromises();
 
-        expect(readOrder(wrapper)).toEqual(['general', 'preferences', 'status', 'submit']);
+        expect(readOrder(wrapper)).toEqual(['general', 'preferences', 'status', 'attributes', 'submit']);
     });
 
     it('should follow the given order, place a custom section after the button, and hide what it omits', async () => {
@@ -353,5 +353,53 @@ describe('AUserForm preferences', () => {
             locale: null,
             colorMode: 'dark',
         });
+    });
+});
+
+describe('AUserForm attributes', () => {
+    it('should hand the editor the stored attributes and submit its patch', async () => {
+        const { wrapper, httpClient } = mountForm({ ...createEntity(), attributes: { team: 'blue', level: 3 } }, true);
+
+        await flushPromises();
+
+        const editor = wrapper.findComponent(AAttributesEditor);
+
+        expect(editor.props('value')).toEqual({ team: 'blue', level: 3 });
+
+        await editor.vm.$emit('change', { patch: { team: null, level: 4 }, valid: true });
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        expect(findUpdateRequest(httpClient)?.body).toMatchObject({ attributes: { team: null, level: 4 } });
+    });
+
+    it('should not send attributes the editor left unchanged', async () => {
+        const body = await submit({ ...createEntity(), attributes: { team: 'blue' } }, true);
+
+        expect(body).not.toHaveProperty('attributes');
+    });
+
+    it('should block the submit while the editor is invalid', async () => {
+        const { wrapper, httpClient } = mountForm(createEntity(), true);
+
+        await flushPromises();
+
+        await wrapper.findComponent(AAttributesEditor).vm.$emit('change', { patch: {}, valid: false });
+        await flushPromises();
+
+        expect(wrapper.findComponent(AFormSubmit).props('isInvalid')).toBe(true);
+
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        expect(findUpdateRequest(httpClient)).toBeUndefined();
+    });
+
+    it('should not offer the editor to a viewer who can not manage the user', async () => {
+        const { wrapper } = mountForm({ ...createEntity(), attributes: { team: 'blue' } }, false);
+
+        await flushPromises();
+
+        expect(wrapper.findComponent(AAttributesEditor).exists()).toBe(false);
     });
 });

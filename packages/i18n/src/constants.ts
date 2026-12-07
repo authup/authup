@@ -558,6 +558,18 @@ export enum TranslatorTranslationAppKey {
     FORM_SECTION_REALM_ENDPOINTS_HINT = 'formSectionRealmEndpointsHint',
     FORM_SECTION_PREFERENCES = 'formSectionPreferences',
     FORM_SECTION_PREFERENCES_HINT = 'formSectionPreferencesHint',
+    FORM_SECTION_ATTRIBUTES = 'formSectionAttributes',
+    FORM_SECTION_ATTRIBUTES_HINT = 'formSectionAttributesHint',
+    ATTRIBUTE_TYPE_STRING = 'attributeTypeString',
+    ATTRIBUTE_TYPE_NUMBER = 'attributeTypeNumber',
+    ATTRIBUTE_TYPE_BOOLEAN = 'attributeTypeBoolean',
+    ATTRIBUTE_TYPE_JSON = 'attributeTypeJson',
+    ATTRIBUTE_KEY_INVALID = 'attributeKeyInvalid',
+    ATTRIBUTE_KEY_DUPLICATE = 'attributeKeyDuplicate',
+    ATTRIBUTE_VALUE_NUMBER_INVALID = 'attributeValueNumberInvalid',
+    ATTRIBUTE_VALUE_JSON_INVALID = 'attributeValueJsonInvalid',
+    ATTRIBUTE_VALUE_TOO_LONG = 'attributeValueTooLong',
+    ATTRIBUTES_MAX = 'attributesMax',
     REALM_COUNT_INACTIVE = 'realmCountInactive',
     USER_STATUS_NAME_LOCKED = 'userStatusNameLocked',
     USER_STATUS_ACTIVE_HINT = 'userStatusActiveHint',
@@ -724,6 +736,8 @@ export enum TranslatorTranslationFieldKey {
     CERTIFICATE = 'certificate',
     LOCALE = 'locale',
     COLOR_MODE = 'colorMode',
+    KEY = 'key',
+    VALUE = 'value',
 }
 
 /**

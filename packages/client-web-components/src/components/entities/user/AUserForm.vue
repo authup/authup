@@ -48,6 +48,7 @@ import {
 } from '@vuecs/forms';
 import type { FormOption } from '@vuecs/forms';
 import {
+    AAttributesEditor,
     AFormSubmit,
     ANameInput,
     AToggleButton,
@@ -55,6 +56,7 @@ import {
     defineEntityVEmitOptions,
     useFormSectionOrder,
 } from '../../utility/index.ts';
+import type { AttributesEditorChange } from '../../utility/index.ts';
 import { USER_FORM_SECTIONS } from './constants.ts';
 import { AFormPathPicker } from '../path/index.ts';
 import { ARealms } from '../realm/index.ts';
@@ -74,6 +76,7 @@ export default defineComponent({
     components: {
         VCFormSection,
         VCFormSwitchRow,
+        AAttributesEditor,
         AFormPathPicker,
         ARealms,
         AFormSubmit,
@@ -141,6 +144,13 @@ export default defineComponent({
             form,
             { group: computed(() => (isEditing.value ? ValidatorGroup.UPDATE : ValidatorGroup.CREATE)) },
         );
+
+        const attributes = ref<AttributesEditorChange>({ patch: {}, valid: true });
+        const onAttributesChange = (next: AttributesEditorChange) => {
+            attributes.value = next;
+        };
+
+        const isInvalid = computed(() => v.$invalid.value || !attributes.value.valid);
 
         const updatedAt = useUpdatedAt(() => props.entity);
 
@@ -211,7 +221,7 @@ export default defineComponent({
         initForm();
 
         const submit = async () => {
-            if (busy.value || v.$invalid.value) {
+            if (busy.value || isInvalid.value) {
                 return;
             }
 
@@ -223,9 +233,11 @@ export default defineComponent({
                 // `system.user-names-self-manage` denylist, which denies on key
                 // presence rather than on a changed value, so posting them at
                 // their unchanged values rejects the whole save.
+                const hasAttributes = Object.keys(attributes.value.patch).length > 0;
+
                 await manager.createOrUpdate(
                     props.canManage ?
-                        form :
+                        { ...form, ...(hasAttributes ? { attributes: attributes.value.patch } : {}) } :
                         omitRecord({ ...form }, [
                             'active',
                             'nameLocked',
@@ -298,6 +310,8 @@ export default defineComponent({
                 { key: TranslatorTranslationAppKey.PATH_HINT },
                 { key: TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES },
                 { key: TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES_HINT },
+                { key: TranslatorTranslationAppKey.FORM_SECTION_ATTRIBUTES },
+                { key: TranslatorTranslationAppKey.FORM_SECTION_ATTRIBUTES_HINT },
             ],
         );
 
@@ -347,7 +361,12 @@ export default defineComponent({
             v.fields.colorMode.$model.value = match ?? null;
         };
 
+        const storedAttributes = computed(() => manager.data.value?.attributes);
+
         return {
+            onAttributesChange,
+            storedAttributes,
+            isInvalid,
             isCustom,
             order,
             translationsSection,
@@ -394,7 +413,7 @@ export default defineComponent({
                     data-section="submit"
                     :is-busy="busy"
                     :is-editing="isEditing"
-                    :is-invalid="v.$invalid.value"
+                    :is-invalid="isInvalid"
                     @submit="submit"
                 />
                 <VCFormSection
@@ -576,6 +595,27 @@ export default defineComponent({
                             :label="translationsDefault.emailVerified"
                             :hint="translationsSection.userStatusEmailVerifiedHint"
                         />
+                    </slot>
+                </VCFormSection>
+                <VCFormSection
+                    v-else-if="key === 'attributes' && $props.canManage"
+                    title-tag="h2"
+                    data-section="attributes"
+                    :title="translationsApp.formSectionAttributes"
+                    :description="translationsApp.formSectionAttributesHint"
+                >
+                    <slot
+                        name="section-attributes"
+                        :fields="v.fields"
+                        :busy="busy"
+                    >
+                        <div class="vc-form-section-full">
+                            <AAttributesEditor
+                                :value="storedAttributes"
+                                :disabled="busy"
+                                @change="onAttributesChange"
+                            />
+                        </div>
                     </slot>
                 </VCFormSection>
                 <slot

@@ -6,6 +6,7 @@
  */
 
 export * from './content-action/index.ts';
+export * from './attributes/index.ts';
 export * from './form-input-list/index.ts';
 export * from './pagination/index.ts';
 export * from './entity/index.ts';

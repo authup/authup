@@ -96,4 +96,6 @@ export const TranslatorTranslationFieldSpanish : NamespaceTranslations<`${Transl
     [TranslatorTranslationFieldKey.CERTIFICATE]: 'Certificado',
     [TranslatorTranslationFieldKey.LOCALE]: 'Idioma',
     [TranslatorTranslationFieldKey.COLOR_MODE]: 'Modo de color',
+    [TranslatorTranslationFieldKey.KEY]: 'Clave',
+    [TranslatorTranslationFieldKey.VALUE]: 'Valor',
 };
