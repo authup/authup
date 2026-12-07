@@ -27,6 +27,9 @@ export const userSchema = defineSchema<User>({
         ['active'],
         ['createdAt'],
         ['updatedAt'],
+        ['locale'],
+        ['colorMode'],
+        ['attributes.*'],
     ],
     fields: {
         default: [

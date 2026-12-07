@@ -11,9 +11,8 @@ either requires operator action or deliberately changes behavior.
 
 Operator data on users (the rows of `/user-attributes`, including those an identity provider
 mapping writes) is no longer merged into the user record. It is a map under `attributes`, read
-with `fields=+attributes` and filterable per key next to an indexed key such as `realmId`
-(`GET /users?filter[realmId]=<id>&filter[attributes.department]=sales`). `locale` and `colorMode`
-filter the same way.
+with `fields=+attributes` and filterable per key (`GET /users?filter[attributes.department]=sales`).
+`locale` and `colorMode` filter the same way.
 Roles gain the same map. Both are written as `attributes: { key: value }` in the user or role
 body; a `null` value deletes the key, and keys the body does not name are kept. `locale` and
 `colorMode` stay top-level user fields and are written through the user

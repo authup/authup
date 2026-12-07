@@ -47,6 +47,32 @@ describe('src/http/controllers (custom attributes)', () => {
         return (body.data as { id: string }[]).map((row) => row.id).sort();
     }
 
+    it('should filter by a served key alone, backed by its value index', async () => {
+        const marker = `alone-${Date.now()}`;
+        const { data: user } = await suite.client.user.create({
+            ...createFakeUser(),
+            attributes: { cohort: marker },
+        });
+        const { data: role } = await suite.client.role.create({
+            ...createFakeRole(),
+            attributes: { cohort: marker },
+        });
+
+        const users = await get(`/users?filter[attributes.cohort]=${marker}`);
+
+        expect(users.status).toEqual(200);
+        expect(users.body.data.map((row: { id: string }) => row.id)).toEqual([user.id]);
+
+        const roles = await get(`/roles?filter[attributes.cohort]=${marker}`);
+
+        expect(roles.status).toEqual(200);
+        expect(roles.body.data.map((row: { id: string }) => row.id)).toEqual([role.id]);
+
+        const locale = await get('/users?filter[locale]=fr');
+
+        expect(locale.status).toEqual(200);
+    });
+
     it('should write, merge and delete user attributes through the user body', async () => {
         const { data: created } = await suite.client.user.create({
             ...createFakeUser(),

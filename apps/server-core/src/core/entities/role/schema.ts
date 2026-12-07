@@ -38,6 +38,7 @@ export const roleSchema = defineSchema<Role>({
         ['realmId'],
         ['createdAt'],
         ['updatedAt'],
+        ['attributes.*'],
     ],
     fields: {
         default: [...fields],
