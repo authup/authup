@@ -372,54 +372,26 @@ issued access token until its `exp`.
 **Mail rollback pattern:** When a service persists an entity and then sends an email (e.g. registration activation), wrap the mail call in try/catch. On failure, remove the entity and throw. Don't leave orphaned records.
 
 **Mail templates:** workflow services do **not** build mail HTML inline:
-they depend on the `IMailTemplateRenderer` port (`core/mail/`) and pass
-`{ template: MailTemplateName.X, params, locale? }` (async `render`). The
-mechanism has three layers:
+they call the `IMailTemplateRenderer` port (`core/mail/`) with
+`{ template: MailTemplateName.X, params, locale? }`.
 
-- **Copy** lives in `@authup/i18n` under the `authupMail` namespace
-  (`TranslatorTranslationMailKey`, `catalogs/{en,de,fr,es}/mail.ts`):
-  the package's locale-parity test enforces per-locale key parity, and
-  values may carry ilingo `{{var}}` placeholders (e.g.
-  `passwordResetExpiry` → `{{minutes}}`). The renderer resolves it through
-  an `Ilingo` instance over `MemoryStore({ data: CATALOGS })`; the
-  requested BCP-47 tag is narrowed via `matchLocale()` → `DEFAULT_LOCALE`
-  fallback, and a missing key throws `InternalError` (fail loud, the
-  parity test makes it unreachable). `render` is async because copy
-  resolution runs through ilingo's store contract: a file-backed
-  (`FSStore`) or remote override store can slot in later without another
-  interface change.
-- **Structure** is a typed block model (`core/mail/format/`): templates
-  (`core/mail/template/templates/*.ts`, registered in
-  `MAIL_TEMPLATE_REGISTRY`) compose `paragraph` / `code` / `action` /
-  `note` blocks via `defineMailTemplate`; the html and **text** parts both
-  derive from the same block list so multipart content cannot drift. The
-  html formatter escapes every interpolated value, stamps
-  `<html lang="...">` from the resolved locale, and emits a hidden
-  preheader (`preview`) for mail-client preview lines.
-- **Hardening:** the renderer centrally drops any `action` block whose URL
-  is not http(s) (`isSafeActionURL`: defense in depth against
-  `javascript:` URLs), and `PASSWORD_RESET_EXPIRES_IN_MINUTES`
-  (`core/identity/password-recovery/constants.ts`) drives both the
-  persisted `resetExpires` and the expiry note in the mail.
+- **Copy** lives in `@authup/i18n` (`authupMail`); the parity test keeps the
+  locales aligned, and a missing key throws `InternalError` rather than
+  rendering a blank.
+- **Structure** is a typed block model (`core/mail/format/`): the html and
+  **text** parts derive from one block list so multipart content cannot
+  drift; the html formatter escapes every interpolated value.
+- **Hardening:** the renderer drops any `action` block whose URL is not
+  http(s) (`isSafeActionURL`), and `PASSWORD_RESET_EXPIRES_IN_MINUTES`
+  drives both the stored `resetExpires` and the expiry note in the mail.
 
-The recipient locale is threaded from the HTTP adapter:
-`useRequestLocale(event)` (`adapters/http/request/helpers/locale.ts`)
-returns the first **authored** locale that matches: the `vc-locale`
-cookie when `matchLocale()` accepts it (`auto` and unsupported values
-fall through), else the first supported language in routup's q-ordered
-`getRequestAcceptableLanguages(event)` (so `pt-BR, de;q=0.8` → `de`,
-not the default). The register / password-forgot controllers pass it via
-`IdentityWorkflowContext` (`core/identity/types.ts`) into
-`register(data, context?)` / `forgotPassword(data, context?)`.
-
-The renderer is wired through DI: `MailModule` registers
-`MailTemplateRendererInjectionKey` (singleton) alongside the
-`MailInjectionKey` client, and the controller factories resolve both:
-swapping in a custom renderer (file-based templates, different branding)
-is a registration change, not a code change. Pure + injectable, so mail
-content is assertable via `FakeMailClient` (see
-`test/unit/core/mail/renderer.spec.ts`; `templates.spec.ts` smoke-renders
-every template × locale).
+The recipient locale comes from `useRequestLocale(event)`
+(`adapters/http/request/helpers/locale.ts`): the `vc-locale` cookie when
+`matchLocale()` accepts it, else the first supported language in the
+q-ordered `Accept-Language` (`pt-BR, de;q=0.8` -> `de`, not the default).
+The renderer is a DI registration (`MailTemplateRendererInjectionKey`), so a
+custom one is a registration change; mail content is assertable via
+`FakeMailClient` (`test/unit/core/mail/`).
 
 **Mail deep links:** when `publicUrl` is set, the renderer receives a `url`
 param: `<publicUrl>/activate?token=<code>` for activation and
@@ -563,6 +535,8 @@ threads instances through constructor/context args:
 Policy and identity-provider keep key-value pairs in a separate table. User and role use an attribute store (`EntityRepositoryAdapterOptions.attributes`, #3485): rapiq key resolvers serve it to every query, through relations too: properties as fields (`locale`), custom data as the `attributes.*` map. Reads outside a query load it directly.
 
 **A row stores `kind`, `value_type` and the canonical text of its type (#4004).** `kind` is `internal` (a property authup defines) or `custom` (operator data). `value` holds a string as is, a number or boolean as its literal, anything else as JSON (`encodeAttributeValue` / `decodeAttributeValue`, `@authup/core-kit`). Nothing does that implicitly: the EA adapter and the user-/role-attribute repository adapters encode on write and decode on read, the subscribers decode the event payload (`present`), and a new reader or writer must call the codec too. A subscriber encoding rows was rejected: it mutates entities around `save()`. Older rows are `legacy` (the column default): decoded with `deserialize` and typed on their next write, so a query on `value` must accept the JSON-quoted form too (`countBlobReferences`). The migration converts nothing: data conversion in SQL was rejected as too much to go wrong.
+
+**Column or attribute row.** Storage is a repository detail: either way the field is declared on the entity type. A column when records are looked up, joined or sorted by it, the database must enforce it (unique, FK, NOT NULL, a date or number), every request reads it, or its value can exceed 255 characters. An attribute row (`kind = 'internal'`) when it is usually unset and absent means inherit or no preference, belongs to an open-ended family of settings, or its keys depend on a type or protocol. An attribute cannot be sorted or join a composite index, and costs a query or an `EXISTS` per read.
 
 **Critical rule: separate read-path vs write-path EA loading.** `EntityRepositoryAdapter` enforces it (see *Adapter Implementation*): an EA adapter overrides `extendOne` / `extendMany`, which the base calls from `findOneById`, `findOneByName` and `findMany` but never from `findOneBy`, the read a write loads through. `saveWithEA()` does not extend after the save either. It writes the parent row and its attribute rows in ONE transaction (issue #3668), so a failing row write rolls the parent back; it joins a transaction already open on its manager and otherwise opens one on that manager, never a second pooled connection (#3526, #3539). On better-sqlite3 it opens none, since the driver shares one query runner and a transaction there would nest inside whatever else is running (the `isRowLockSupported` rule every transaction seam follows). Pinned on mysql/postgres by `test/unit/adapters/database/extra-attribute-transaction.spec.ts` (sqlite does not enforce the varchar length the spec fails on).
 
