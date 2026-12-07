@@ -90,7 +90,7 @@ describe('AAttributesEditor', () => {
 
         expect(wrapper.findAll('[data-attribute-row]')).toHaveLength(4);
         expect(wrapper.findAllComponents(VCFormSelect).map((select) => select.props('modelValue')))
-            .toEqual(['string', 'number', 'boolean', 'json']);
+            .toEqual(['string', 'number', 'boolean', 'true', 'json']);
     });
 
     it('should emit a new number attribute with its typed value', async () => {
