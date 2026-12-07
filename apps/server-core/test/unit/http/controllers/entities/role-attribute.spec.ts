@@ -12,8 +12,11 @@ import {
     expect,
     it,
 } from 'vitest';
+import { BuiltInPolicyType, RealmScope } from '@authup/access';
+import { Client as HTTPClient } from '@authup/core-http-kit';
+import { PermissionName, REALM_MASTER_NAME } from '@authup/core-kit';
 import { createTestApplication } from '../../../../app/index.ts';
-import { createFakeRole } from '../../../../utils/index.ts';
+import { createFakeClient, createFakeRole } from '../../../../utils/index.ts';
 
 describe('src/http/controllers/role-attribute', () => {
     const suite = createTestApplication();
@@ -52,5 +55,62 @@ describe('src/http/controllers/role-attribute', () => {
         expect(rows.map((row) => row.value)).toEqual([value]);
 
         await suite.client.role.delete(role.id);
+    });
+    it('lists under a ROLE_READ grant bound to a policy on role fields', async () => {
+        const { data: realm } = await suite.client.realm.getOne(REALM_MASTER_NAME);
+        const { data: role } = await suite.client.role.create({ ...createFakeRole(), realmId: realm.id });
+        const { data: attribute } = await suite.client.roleAttribute.create({
+            name: 'tier',
+            value: 'gold',
+            roleId: role.id,
+        });
+
+        const secret = 'role-attribute-role-policy';
+        const { data: policy } = await suite.client.policy.create({
+            name: 'role-attribute-role-policy',
+            type: BuiltInPolicyType.ATTRIBUTES,
+            invert: false,
+            query: { builtIn: { $eq: false } },
+        } as any);
+
+        const { data: client } = await suite.client.client.create({
+            ...createFakeClient(),
+            realmId: realm.id,
+            authMethod: 'secret',
+            tokenBindingMethod: 'none',
+            secret,
+            secretHashed: false,
+            secretEncrypted: false,
+        });
+        const { data: permission } = await suite.client.permission.getOne(PermissionName.ROLE_READ);
+
+        await suite.client.clientPermission.create({
+            clientId: client.id,
+            permissionId: permission.id,
+            realmScope: RealmScope.OWN,
+            policyId: policy.id,
+        });
+
+        const token = await suite.client.token.createWithClientCredentials({
+            client_id: client.id,
+            client_secret: secret,
+        });
+
+        const reader = new HTTPClient({ baseURL: suite.baseURL });
+
+        reader.setAuthorizationHeader({ type: 'Bearer', token: token.access_token });
+
+        const { data } = await reader.roleAttribute.getMany();
+
+        let readable: boolean;
+
+        try {
+            await reader.roleAttribute.getOne(attribute.id);
+            readable = true;
+        } catch {
+            readable = false;
+        }
+
+        expect(data.some((row) => row.id === attribute.id)).toEqual(readable);
     });
 });

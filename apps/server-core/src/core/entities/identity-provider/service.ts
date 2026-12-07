@@ -10,8 +10,10 @@ import {
     evaluateRecord,
     evaluateRecordOneOf,
 } from '@authup/access';
-import type { IdentityProvider } from '@authup/core-kit';
+import type { IdentityProvider, IdentityProviderProtocol } from '@authup/core-kit';
 import {
+    IDENTITY_PROVIDER_PROPERTY_NAMES,
+    IDENTITY_PROVIDER_PROPERTY_NAMES_ALL,
     IdentityProviderAttributesValidator,
     IdentityProviderValidator,
     PermissionName,
@@ -189,17 +191,39 @@ export class IdentityProviderService extends AbstractEntityService implements II
         await this.repository.validateJoinColumns(validated);
 
         if (entity) {
+            const protocolSwitch = entity.protocol !== validated.protocol;
+
+            // the settings are fields of the provider, so the policy sees the
+            // stored ones; this read is evaluated only, never written back
+            const stored : Record<string, any> = { ...(await this.repository.findOneById(entity.id) ?? entity) };
+            const kept : Record<string, any> = { ...stored };
+
+            if (protocolSwitch) {
+                // a switch deletes the settings the new protocol does not name
+                const names : readonly string[] = validated.protocol ?
+                    IDENTITY_PROVIDER_PROPERTY_NAMES[validated.protocol as IdentityProviderProtocol] :
+                    [];
+
+                for (const name of IDENTITY_PROVIDER_PROPERTY_NAMES_ALL) {
+                    if (!names.includes(name)) {
+                        delete kept[name];
+                    }
+                }
+            }
+
             await this.evaluateUpdate(
                 actor,
                 PermissionName.IDENTITY_PROVIDER_UPDATE,
-                { ...entity },
-                { ...entity, ...validated },
+                stored,
+                {
+                    ...kept,
+                    ...settings,
+                    ...validated,
+                },
                 { realm: (row) => row.realmId },
             );
 
             await this.repository.checkUniqueness(validated, entity);
-
-            const protocolSwitch = entity.protocol !== validated.protocol;
 
             entity = this.repository.merge(entity, { ...settings, ...validated });
             entity = await this.repository.save(entity, { protocolSwitch });

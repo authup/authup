@@ -62,7 +62,13 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         // Compile the read permissions into a row condition (#3286 phase 3): the
         // authorization runs as WHERE, so pagination and totals stay exact. A
         // non-expressible policy falls back to the per-row loop below.
-        const compiled = await actor.permissionEvaluator.compile({ name: permissionNames });
+        // A grant policy is written against the role, not this row, so
+        // naming the realm column keeps it off the attribute table: such a
+        // grant is decided per row, its reach still pushes down.
+        const compiled = await actor.permissionEvaluator.compile({
+            name: permissionNames,
+            realmAttributeName: 'realmId',
+        });
 
         if (compiled.verdict === 'deny') {
             // no row can pass — a constant-false condition keeps the meta shape

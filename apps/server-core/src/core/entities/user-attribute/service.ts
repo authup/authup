@@ -81,7 +81,13 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         // USER_SELF_MANAGE is deliberately not compiled: its ATTRIBUTE_NAMES
         // denylist policy is non-lowerable, and the self leg is the ownership
         // term anyway. A non-expressible policy falls back to the per-row loop.
-        const compiled = await actor.permissionEvaluator.compile({ name: READ_PERMISSION_NAMES });
+        // A grant policy is written against the user, not this row, so
+        // naming the realm column keeps it off the attribute table: such a
+        // grant is decided per row, its reach still pushes down.
+        const compiled = await actor.permissionEvaluator.compile({
+            name: READ_PERMISSION_NAMES,
+            realmAttributeName: 'realmId',
+        });
 
         if (compiled.verdict !== 'post') {
             const self = actor.identity && actor.identity.type === 'user' ?

@@ -12,11 +12,13 @@ import {
     expect,
     it,
 } from 'vitest';
-import { RealmScope } from '@authup/access';
+import { BuiltInPolicyType, RealmScope } from '@authup/access';
+import { Client as HTTPClient } from '@authup/core-http-kit';
 import type { User, UserAttribute } from '@authup/core-kit';
 import { PermissionName, REALM_MASTER_NAME } from '@authup/core-kit';
 import { createTestApplication } from '../../../../app/index.ts';
 import {
+    createFakeClient,
     createFakeUser,
     createFakeUserAttribute,
     expectClientError,
@@ -325,6 +327,69 @@ describe('src/http/controllers/user-attribute', () => {
             const { data: user } = await suite.client.user.getOne(self.id);
 
             expect((user as Record<string, any>).email).not.toEqual('attacker@example.com');
+        });
+    });
+    describe('a USER_READ grant bound to a policy on user fields', () => {
+        let reader: HTTPClient;
+        let attribute: UserAttribute;
+
+        beforeAll(async () => {
+            const { data: realm } = await suite.client.realm.getOne(REALM_MASTER_NAME);
+            const { data: user } = await suite.client.user.create({ ...createFakeUser(), realmId: realm.id });
+
+            ({ data: attribute } = await suite.client.userAttribute.create({
+                ...createFakeUserAttribute(),
+                userId: user.id,
+            }));
+
+            const secret = 'user-attribute-user-policy';
+            const { data: policy } = await suite.client.policy.create({
+                name: 'user-attribute-user-policy',
+                type: BuiltInPolicyType.ATTRIBUTES,
+                invert: false,
+                query: { active: { $eq: true } },
+            } as any);
+
+            const { data: client } = await suite.client.client.create({
+                ...createFakeClient(),
+                realmId: realm.id,
+                authMethod: 'secret',
+                tokenBindingMethod: 'none',
+                secret,
+                secretHashed: false,
+                secretEncrypted: false,
+            });
+            const { data: permission } = await suite.client.permission.getOne(PermissionName.USER_READ);
+
+            await suite.client.clientPermission.create({
+                clientId: client.id,
+                permissionId: permission.id,
+                realmScope: RealmScope.OWN,
+                policyId: policy.id,
+            });
+
+            const token = await suite.client.token.createWithClientCredentials({
+                client_id: client.id,
+                client_secret: secret,
+            });
+
+            reader = new HTTPClient({ baseURL: suite.baseURL });
+            reader.setAuthorizationHeader({ type: 'Bearer', token: token.access_token });
+        });
+
+        it('lists the attributes the per-row gate admits instead of failing the query', async () => {
+            const { data } = await reader.userAttribute.getMany();
+
+            let readable: boolean;
+
+            try {
+                await reader.userAttribute.getOne(attribute.id);
+                readable = true;
+            } catch {
+                readable = false;
+            }
+
+            expect(data.some((row) => row.id === attribute.id)).toEqual(readable);
         });
     });
 });

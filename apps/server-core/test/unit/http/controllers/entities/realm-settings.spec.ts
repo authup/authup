@@ -151,6 +151,38 @@ describe('src/http/controllers/realm (settings)', () => {
         }
     });
 
+    it('should answer only the settings a field selection names', async () => {
+        const { data: created } = await suite.client.realm.create({
+            ...createFakeRealm(),
+            registrationEnabled: false,
+            passwordRecoveryEnabled: false,
+        });
+
+        const { data: selected } = await suite.client.realm.getMany({
+            fields: ['id', 'registrationEnabled'],
+            filters: { id: created.id },
+        });
+
+        expect(selected).toHaveLength(1);
+        expect(selected[0].registrationEnabled).toBe(false);
+        expect(selected[0].passwordRecoveryEnabled).toBeUndefined();
+
+        const { data: columns } = await suite.client.realm.getMany({
+            fields: ['id', 'name'],
+            filters: { id: created.id },
+        });
+
+        expect(columns[0].registrationEnabled).toBeUndefined();
+        expect(columns[0].passwordRecoveryEnabled).toBeUndefined();
+
+        const { data: plain } = await suite.client.realm.getMany({ filters: { id: created.id } });
+
+        expect(plain[0].registrationEnabled).toBe(false);
+        expect(plain[0].passwordRecoveryEnabled).toBe(false);
+
+        await suite.client.realm.delete(created.id);
+    });
+
     it('should refuse a setting of the wrong type', async () => {
         const invalid : Record<string, unknown> = { ...createFakeRealm(), registrationEnabled: 'yes' };
 

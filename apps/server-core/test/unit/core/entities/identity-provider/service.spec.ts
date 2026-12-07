@@ -7,6 +7,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { IdentityProvider, OAuth2IdentityProvider } from '@authup/core-kit';
+import { BuiltInPolicyType } from '@authup/access';
 import { IdentityProviderProtocol, PermissionName } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
 import type { ValidupError } from 'validup';
@@ -156,6 +157,43 @@ describe('core/entities/identity-provider/service', () => {
             expect(repository.saveCalls).toHaveLength(1);
             expect(repository.saveCalls[0].options).toEqual({ protocolSwitch: false });
             expect(repository.saveCalls[0].entity).not.toHaveProperty('clientSecret');
+        });
+
+        it('should evaluate the stored settings and the updated ones', async () => {
+            const entity = seed({ clientId: 'stored-client' } as Partial<IdentityProvider>);
+            const actor = createAllowAllActor();
+
+            await service.update(entity.id, {
+                protocol: IdentityProviderProtocol.OAUTH2,
+                clientId: 'next-client',
+                tokenUrl: 'https://example.com/next-token',
+                authorizeUrl: 'https://example.com/authorize',
+            }, actor);
+
+            const rows = actor.permissionEvaluator.evaluateCalls
+                .filter((call) => call.name === PermissionName.IDENTITY_PROVIDER_UPDATE)
+                .map((call) => call.data!.get(BuiltInPolicyType.ATTRIBUTES) as Record<string, any>);
+
+            expect(rows.map((row) => row.clientId)).toEqual(['stored-client', 'next-client']);
+            expect(rows.map((row) => row.tokenUrl)).toEqual([(entity as Record<string, any>).tokenUrl, 'https://example.com/next-token']);
+        });
+
+        it('should evaluate a protocol switch without the settings it deletes', async () => {
+            const entity = seed({ clientId: 'stored-client' } as Partial<IdentityProvider>);
+            const actor = createAllowAllActor();
+            const ldap : Record<string, any> = createFakeLdapIdentityProvider();
+
+            delete ldap.name;
+
+            await service.update(entity.id, ldap, actor);
+
+            const rows = actor.permissionEvaluator.evaluateCalls
+                .filter((call) => call.name === PermissionName.IDENTITY_PROVIDER_UPDATE)
+                .map((call) => call.data!.get(BuiltInPolicyType.ATTRIBUTES) as Record<string, any>);
+
+            expect(rows[0]!.clientId).toEqual('stored-client');
+            expect(rows[1]).not.toHaveProperty('clientId');
+            expect(rows[1]!.protocol).toEqual(IdentityProviderProtocol.LDAP);
         });
 
         it('should flag a protocol switch to the repository', async () => {

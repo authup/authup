@@ -55,7 +55,11 @@ export class RealmService extends AbstractEntityService implements IRealmService
     ): Promise<EntityRepositoryFindManyResult<Realm>> {
         const result = await this.repository.findMany(await decodeQuery(query, { schema: realmSchema }));
 
-        await this.repository.loadSettings(result.data);
+        // a field selection is answered by the query alone; a read without
+        // one gets every stored setting
+        if (typeof query.fields === 'undefined') {
+            await this.repository.loadSettings(result.data);
+        }
 
         return result;
     }

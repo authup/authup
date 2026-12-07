@@ -206,7 +206,10 @@ describe('core/entities/user-attribute/service', () => {
             // the foreign leg compiles USER_READ or USER_UPDATE; USER_SELF_MANAGE's
             // denylist policy is non-lowerable and the self leg is the ownership term
             expect(actor.permissionEvaluator.compileCalls)
-                .toEqual([{ name: [PermissionName.USER_READ, PermissionName.USER_UPDATE] }]);
+                .toEqual([{
+                    name: [PermissionName.USER_READ, PermissionName.USER_UPDATE],
+                    realmAttributeName: 'realmId',
+                }]);
 
             // the fake repository does not apply filters — replay the query the
             // service built over the seeded rows instead
