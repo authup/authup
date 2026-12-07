@@ -90,28 +90,13 @@ function decode(row: AttributeRow) : unknown {
 }
 
 /**
- * A filter operand of a string property: the parser hands a numeric- or
- * boolean-looking operand over coerced, so its text is compared.
- */
-function encodeProperty(operand: unknown) : KeyValueOperand | undefined {
-    if (operand === null || typeof operand === 'object') {
-        return undefined;
-    }
-
-    return {
-        value: `${operand}`,
-        condition: inArray('valueType', [AttributeValueType.STRING, AttributeValueType.LEGACY]),
-    };
-}
-
-/**
- * A filter operand of a custom attribute. A string matches string rows. A
- * number or boolean the parser may have coerced from text matches rows of
- * its type and string rows of the same text, since the request cannot tell
- * `123` from `"123"`. A JSON value is never matched. A legacy row matches by
+ * A filter operand of a property or a custom attribute. A string matches
+ * string rows. A number or boolean the parser may have coerced from text
+ * matches rows of its type and string rows of the same text, since the
+ * request cannot tell `123` from `"123"`. A JSON value is never matched. A legacy row matches by
  * its text: a bare one like a string, a JSON-quoted string once rewritten.
  */
-function encodeAttribute(operand: unknown) : KeyValueOperand | undefined {
+function encodeOperand(operand: unknown) : KeyValueOperand | undefined {
     if (typeof operand === 'string') {
         return {
             value: operand,
@@ -152,7 +137,7 @@ export function buildAttributeKeyResolvers(store: AttributeStore, keys?: string[
             keys: properties,
             condition: eq('kind', AttributeKind.INTERNAL),
             decode,
-            encode: encodeProperty,
+            encode: encodeOperand,
         }));
     }
 
@@ -163,7 +148,7 @@ export function buildAttributeKeyResolvers(store: AttributeStore, keys?: string[
             prefix: ATTRIBUTES_RELATION,
             condition: eq('kind', AttributeKind.CUSTOM),
             decode,
-            encode: encodeAttribute,
+            encode: encodeOperand,
         }));
     }
 
@@ -580,4 +565,5 @@ export const ROLE_ATTRIBUTE_STORE : AttributeStore = {
 export const ATTRIBUTE_KEY_RESOLVERS : KeyResolverMap<TypeormKeyResolver> = defineKeyResolvers({
     [EntityType.USER]: buildAttributeKeyResolvers(USER_ATTRIBUTE_STORE),
     [EntityType.ROLE]: buildAttributeKeyResolvers(ROLE_ATTRIBUTE_STORE),
+    [EntityType.REALM]: buildAttributeKeyResolvers(REALM_ATTRIBUTE_STORE),
 });

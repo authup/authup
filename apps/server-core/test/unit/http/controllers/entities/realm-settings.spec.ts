@@ -103,6 +103,54 @@ describe('src/http/controllers/realm (settings)', () => {
         await suite.client.realm.delete(created.id);
     });
 
+    it('should filter and project the realms by a setting', async () => {
+        const { data: closed } = await suite.client.realm.create({
+            ...createFakeRealm(),
+            registrationEnabled: false,
+        });
+        const { data: open } = await suite.client.realm.create({
+            ...createFakeRealm(),
+            registrationEnabled: true,
+        });
+        const { data: unset } = await suite.client.realm.create(createFakeRealm());
+
+        const ids = [closed.id, open.id, unset.id];
+
+        const { data: filtered } = await suite.client.realm.getMany({ filters: { registrationEnabled: false } });
+
+        expect(filtered.map((realm) => realm.id).filter((id) => ids.includes(id))).toEqual([closed.id]);
+
+        const { data: projected } = await suite.client.realm.getMany({
+            fields: ['+registrationEnabled'],
+            filters: { id: open.id },
+        });
+
+        expect(projected).toHaveLength(1);
+        expect(projected[0].name).toEqual(open.name);
+        expect(projected[0].registrationEnabled).toBe(true);
+
+        const { data: plain } = await suite.client.realm.getMany({ filters: { id: unset.id } });
+
+        expect(plain).toHaveLength(1);
+        expect(plain[0].name).toEqual(unset.name);
+        expect(plain[0].registrationEnabled).toBeUndefined();
+        expect(plain[0].passwordRecoveryEnabled).toBeUndefined();
+
+        const { data: record, meta } = await suite.client.realm.getOne(closed.id);
+
+        expect(record.registrationEnabled).toBe(false);
+        expect(record.passwordRecoveryEnabled).toBeUndefined();
+        expect(meta.features).toEqual({
+            registrationEnabled: false,
+            passwordRecoveryEnabled: true,
+            emailVerificationEnabled: false,
+        });
+
+        for (const id of ids) {
+            await suite.client.realm.delete(id);
+        }
+    });
+
     it('should refuse a setting of the wrong type', async () => {
         const invalid : Record<string, unknown> = { ...createFakeRealm(), registrationEnabled: 'yes' };
 

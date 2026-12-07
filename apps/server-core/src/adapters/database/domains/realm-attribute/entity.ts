@@ -25,6 +25,7 @@ import { RealmEntity } from '../realm/index.ts';
  * The settings of a realm (#4004), one row per set property.
  */
 @Unique(['name', 'realmId', 'kind'])
+@Index(['kind', 'name', 'value'])
 @Entity({ name: 'auth_realm_attributes' })
 export class RealmAttributeEntity {
     @PrimaryGeneratedColumn('uuid')
