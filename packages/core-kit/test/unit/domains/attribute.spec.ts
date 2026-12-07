@@ -155,6 +155,9 @@ describe('src/domains/attribute', () => {
         const many = Object.fromEntries(Array.from({ length: ATTRIBUTE_CUSTOM_KEYS_MAX + 1 }, (_, i) => [`k${i}`, i]));
 
         await expect(validator.run({ attributes: many }, { group: 'update' })).rejects.toThrow();
+
+        // a deletion marker adds no key
+        await expect(validator.run({ attributes: { ...many, k0: null } }, { group: 'update' })).resolves.toBeDefined();
     });
 
     it('should validate the user preferences', async () => {

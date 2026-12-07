@@ -14,6 +14,7 @@ import type {
     User,
 } from '@authup/core-kit';
 import {
+    ATTRIBUTE_CUSTOM_KEYS_MAX,
     UserAttributeName,
     UserValidator,
     buildUserFakeEmail,
@@ -391,9 +392,9 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
 
         // Every mapped key the user record does not know is a custom
         // attribute, merged into the stored ones. A key or value the custom
-        // attribute rules refuse is dropped and logged, never failing the
-        // login.
-        const custom : Record<string, AttributeValue> = {};
+        // attribute rules refuse, or a new key past the custom attribute
+        // limit, is dropped and logged, never failing the login.
+        const candidates : Record<string, AttributeValue> = {};
 
         for (const [key, value] of Object.entries(entity)) {
             if (value === null || typeof value === 'undefined' || hasOwnProperty(attributesSelf, key)) {
@@ -401,24 +402,38 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
             }
 
             if (isAttributeKeyValid(key) && this.attributeValueValidator.safeParse(value).success) {
-                custom[key] = value as AttributeValue;
+                candidates[key] = value as AttributeValue;
             } else {
                 this.logger?.warn(`The mapped attribute ${JSON.stringify(key)} of identity provider ${identity.provider.name} was dropped.`);
             }
         }
 
-        if (
-            user &&
-            typeof attributesSelf.email === 'string'
-        ) {
-            // account.user is loaded under the default projection and carries
-            // no email (select: false); a mapped address that differs from the
-            // stored one drops its verification unless the provider asserts
-            // it, and a reset code mailed to the old address, as
-            // UserService.save does.
-            const current = await this.userRepository.findOneById(user.id);
+        // account.user is loaded under the default projection: it carries
+        // neither the email (select: false) nor the custom attributes.
+        const current = user && (typeof attributesSelf.email === 'string' || Object.keys(candidates).length > 0) ?
+            await this.userRepository.findOneById(user.id) :
+            null;
 
-            if (current && current.email !== attributesSelf.email) {
+        const stored = current?.attributes ?? {};
+        const custom : Record<string, AttributeValue> = {};
+        let capacity = ATTRIBUTE_CUSTOM_KEYS_MAX - Object.keys(stored).length;
+
+        for (const [key, value] of Object.entries(candidates)) {
+            if (hasOwnProperty(stored, key)) {
+                custom[key] = value;
+            } else if (capacity > 0) {
+                custom[key] = value;
+                capacity -= 1;
+            } else {
+                this.logger?.warn(`The mapped attribute ${JSON.stringify(key)} of identity provider ${identity.provider.name} was dropped: the user holds ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.`);
+            }
+        }
+
+        if (current && typeof attributesSelf.email === 'string') {
+            // a mapped address that differs from the stored one drops its
+            // verification unless the provider asserts it, and a reset code
+            // mailed to the old address, as UserService.save does.
+            if (current.email !== attributesSelf.email) {
                 if (typeof attributesSelf.emailVerified === 'undefined') {
                     attributesSelf.emailVerified = false;
                 }
@@ -450,7 +465,9 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
             } catch (e) {
                 // A linked user keeps its name: only a first login may pick
                 // another candidate, so an update failure fails the login.
-                if (user) {
+                // Any other failure than a taken name fails it too: the row
+                // may be stored already, and a retry would insert another.
+                if (user || !isEntityConflictError(e)) {
                     throw e;
                 }
 

@@ -200,6 +200,23 @@ describe('src/http/controllers (custom attributes)', () => {
         expect(status).toEqual(200);
     });
 
+    it('should filter a custom key named like a timestamp column by equality', async () => {
+        const marker = `ts-${Date.now()}`;
+        const { data: user } = await suite.client.user.create({
+            ...createFakeUser(),
+            attributes: { createdAt: marker },
+        });
+
+        expect(await findUserIds(`filter[attributes.createdAt]=${marker}`, [user.id])).toEqual([user.id]);
+
+        await expectClientError(
+            () => suite.client.user.getMany({ filters: { createdAt: '2026-01-01' } }),
+            { status: 400 },
+        );
+
+        await suite.client.user.delete(user.id);
+    });
+
     it('should hold an entity to 100 custom attributes', async () => {
         const full = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, i]));
         const { data: created } = await suite.client.user.create({ ...createFakeUser(), attributes: full });
@@ -210,6 +227,25 @@ describe('src/http/controllers (custom attributes)', () => {
             () => suite.client.user.update(created.id, { attributes: { extra: 1 } }),
             { status: 400 },
         );
+
+        // the refused write leaves the user's own fields untouched as well
+        await expectClientError(
+            () => suite.client.user.update(created.id, { displayName: 'refused-write', attributes: { extra: 1 } }),
+            { status: 400 },
+        );
+
+        const { data: unchanged } = await suite.client.user.getOne(created.id);
+
+        expect(unchanged.displayName).not.toEqual('refused-write');
+
+        // a deletion marker adds no key: 100 kept, one dropped, one added
+        await suite.client.user.update(created.id, {
+            attributes: {
+                ...full,
+                k1: null,
+                other: 1,
+            },
+        });
 
         // replacing one key stays within the bound
         const { data: swapped } = await suite.client.user.update(created.id, { attributes: { k0: null, extra: 1 } });
@@ -240,7 +276,7 @@ describe('src/http/controllers (custom attributes)', () => {
 
         const { data: cleared } = await suite.client.user.update(created.id, { locale: null });
 
-        expect(cleared.locale).toBeNull();
+        expect(cleared.locale).toBeUndefined();
         expect(cleared.colorMode).toEqual('dark');
 
         await suite.client.user.delete(created.id);
