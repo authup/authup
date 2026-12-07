@@ -24,8 +24,8 @@ import { PACKAGE_PATH } from '../../../src/path.ts';
 // A regressed operation guard must fail here, not against a database.
 vi.mock('typeorm-extension', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
-    checkDatabase: () => {
-        throw new Error('checkDatabase must not be reached from this spec.');
+    hasDatabase: () => {
+        throw new Error('hasDatabase must not be reached from this spec.');
     },
     dropDatabase: () => {
         throw new Error('dropDatabase must not be reached from this spec.');

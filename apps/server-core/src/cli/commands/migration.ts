@@ -10,10 +10,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import {
-    checkDatabase,
     createDatabase,
     dropDatabase,
     generateMigration,
+    hasDatabase,
     runDatabaseMigrations,
     transformFilePath,
     undoDatabaseMigration,
@@ -117,9 +117,7 @@ async function runMigrationOperation(
         logger.debug(`Migration-Directory: ${options.migrations}`);
     }
 
-    const check = await checkDatabase({ options });
-
-    if (!check.exists) {
+    if (!await hasDatabase({ options })) {
         await createDatabase({
             options,
             synchronize: false,
