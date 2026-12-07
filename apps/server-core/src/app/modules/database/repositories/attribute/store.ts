@@ -24,12 +24,17 @@ import {
     AttributeKind,
     AttributeValueType,
     EntityType,
+    RealmAttributeName,
     UserAttributeName,
     decodeAttributeValue,
     encodeAttributeValue,
 } from '@authup/core-kit';
 import { hasOwnProperty, isObject } from '@authup/kit';
-import { RoleAttributeEntity, UserAttributeEntity } from '../../../../../adapters/database/domains/index.ts';
+import {
+    RealmAttributeEntity,
+    RoleAttributeEntity,
+    UserAttributeEntity,
+} from '../../../../../adapters/database/domains/index.ts';
 
 /**
  * The wildcard prefix an entity's custom attributes are served under
@@ -318,8 +323,10 @@ export async function hydrateAttributeStore<T extends ObjectLiteral>(
 ) : Promise<void> {
     const properties = store.properties ?? [];
     const attributes = !!options.attributes && !!store.attributes;
+    // a projection may leave the id out: nothing to load for such a row
+    const targets = entities.filter((entity) => typeof entity.id === 'string');
 
-    if (entities.length === 0 || (!attributes && properties.length === 0)) {
+    if (targets.length === 0 || (!attributes && properties.length === 0)) {
         return;
     }
 
@@ -329,13 +336,13 @@ export async function hydrateAttributeStore<T extends ObjectLiteral>(
     ];
 
     const rows = await manager.getRepository(store.target).findBy({
-        [store.foreignKey]: In(entities.map((entity) => entity.id)),
+        [store.foreignKey]: In(targets.map((entity) => entity.id)),
         kind: In(kinds),
     } as any);
 
     const byParent = Map.groupBy(rows, (row) => (row as Record<string, unknown>)[store.foreignKey] as string);
 
-    for (const entity of entities) {
+    for (const entity of targets) {
         const record = entity as Record<string, unknown>;
         const map : Record<string, unknown> = {};
         const set = new Set<string>();
@@ -366,7 +373,8 @@ export async function hydrateAttributeStore<T extends ObjectLiteral>(
  * Save an entity row and the store's keys it carries in one transaction:
  * joined when one is open on the manager, none on better-sqlite3, whose
  * one shared query runner would nest it (the `isRowLockSupported` rule).
- * Afterwards the entity carries its current properties and `attributes`.
+ * Afterwards the entity carries its stored properties, and its
+ * `attributes` when the write named them.
  */
 export async function saveWithAttributeStore<T extends ObjectLiteral>(
     repository: Repository<T>,
@@ -374,6 +382,22 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
     entity: T,
 ) : Promise<T> {
     const input = { ...entity } as Record<string, unknown>;
+    const written = getAttributeStoreKeys(store).some((key) => typeof input[key] !== 'undefined');
+
+    // a write of the store alone changes no column, so typeorm would issue
+    // no UPDATE: no domain event, no audit row, no new `updatedAt`. The
+    // parent is touched so the change is recorded like any other.
+    const { updateDateColumn } = repository.metadata;
+
+    if (written && updateDateColumn && input.id) {
+        // later than the stored value, also within one millisecond
+        const stored = Date.parse(String(input[updateDateColumn.propertyName] ?? ''));
+        const now = Date.now();
+
+        (entity as Record<string, unknown>)[updateDateColumn.propertyName] = new Date(
+            Number.isNaN(stored) ? now : Math.max(now, stored + 1),
+        ).toISOString();
+    }
 
     const write = async (manager: EntityManager) => {
         if (typeof entity.id === 'string' && store.attributes) {
@@ -384,7 +408,8 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
 
         await writeAttributeStore(manager, store, {
             id: saved.id,
-            realmId: saved.realmId ?? null,
+            // a realm is its own parent: its rows carry its id as their realm
+            realmId: store.foreignKey === 'realmId' ? saved.id : saved.realmId ?? null,
         }, input);
 
         return saved;
@@ -396,11 +421,9 @@ export async function saveWithAttributeStore<T extends ObjectLiteral>(
         await write(manager) :
         await manager.transaction(write);
 
-    const written = getAttributeStoreKeys(store).some((key) => hasOwnProperty(input, key));
-
-    if (written) {
-        await hydrateAttributeStore(repository.manager, store, [saved], { attributes: true });
-    }
+    // the saved row carries its stored properties whatever the write
+    // named; the `attributes` map when the write named it
+    await hydrateAttributeStore(repository.manager, store, [saved], { attributes: hasOwnProperty(input, ATTRIBUTES_RELATION) });
 
     return saved;
 }
@@ -410,6 +433,12 @@ export const USER_ATTRIBUTE_STORE : AttributeStore = {
     foreignKey: 'userId',
     properties: Object.values(UserAttributeName),
     attributes: true,
+};
+
+export const REALM_ATTRIBUTE_STORE : AttributeStore = {
+    target: RealmAttributeEntity,
+    foreignKey: 'realmId',
+    properties: Object.values(RealmAttributeName),
 };
 
 export const ROLE_ATTRIBUTE_STORE : AttributeStore = {

@@ -29,8 +29,10 @@ import {
     VCFormGroup,
     VCFormInput,
     VCFormSection,
+    VCFormSelect,
     VCFormTextarea,
 } from '@vuecs/forms';
+import type { FormOption } from '@vuecs/forms';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import {
     AFormSubmit,
@@ -46,6 +48,7 @@ export default defineComponent({
         ANameInput,
         VCFormGroup,
         VCFormInput,
+        VCFormSelect,
         VCFormTextarea,
 
         IFieldValidation,
@@ -64,6 +67,9 @@ export default defineComponent({
             name: '',
             displayName: '',
             description: '',
+            registrationEnabled: null as boolean | null,
+            passwordRecoveryEnabled: null as boolean | null,
+            emailVerificationEnabled: null as boolean | null,
         });
 
         const manager = defineEntityManager({
@@ -85,6 +91,11 @@ export default defineComponent({
             manager.data.value.name === REALM_MASTER_NAME);
 
         function initForm() {
+            // an unset setting is absent from the record: start from inherit
+            form.registrationEnabled = null;
+            form.passwordRecoveryEnabled = null;
+            form.emailVerificationEnabled = null;
+
             assignFormProperties(form, manager.data.value, { fields: v.fields });
 
             if (form.name.length === 0) {
@@ -116,6 +127,46 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
         ]);
 
+        const translationsWorkflows = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_WORKFLOWS_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_REGISTRATION },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_PASSWORD_RECOVERY },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_EMAIL_VERIFICATION },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_SETTING_INHERIT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_SETTING_ON },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_SETTING_OFF },
+        ]);
+
+        // a setting is inherited (null), switched on or switched off
+        const settingOptions = computed<FormOption[]>(() => [
+            { value: 'inherit', label: translationsWorkflows.realmSettingInherit },
+            { value: 'on', label: translationsWorkflows.realmSettingOn },
+            { value: 'off', label: translationsWorkflows.realmSettingOff },
+        ]);
+
+        const settings = computed(() => [
+            { key: 'registrationEnabled' as const, label: translationsWorkflows.realmRegistration },
+            { key: 'passwordRecoveryEnabled' as const, label: translationsWorkflows.realmPasswordRecovery },
+            { key: 'emailVerificationEnabled' as const, label: translationsWorkflows.realmEmailVerification },
+        ]);
+
+        const toChoice = (value: boolean | null | undefined) : string => {
+            if (value === true) {
+                return 'on';
+            }
+
+            return value === false ? 'off' : 'inherit';
+        };
+
+        const fromChoice = (value: unknown) : boolean | null => {
+            if (value === 'on') {
+                return true;
+            }
+
+            return value === 'off' ? false : null;
+        };
+
         const translationsDefault = useTranslations(
             [
                 {
@@ -140,6 +191,11 @@ export default defineComponent({
 
         return {
             translationsSection,
+            translationsWorkflows,
+            settingOptions,
+            settings,
+            toChoice,
+            fromChoice,
             busy: manager.busy,
             v,
             isEditing,
@@ -215,6 +271,30 @@ export default defineComponent({
                         </VCFormGroup>
                     </IFieldValidation>
                 </div>
+            </VCFormSection>
+            <VCFormSection
+                title-tag="h2"
+                :title="translationsWorkflows.formSectionWorkflows"
+                :description="translationsWorkflows.formSectionWorkflowsHint"
+            >
+                <IFieldValidation
+                    v-for="setting in settings"
+                    :key="setting.key"
+                    v-slot="{ value }"
+                    :field="v.fields[setting.key]"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ setting.label }}
+                        </template>
+                        <VCFormSelect
+                            :model-value="toChoice(v.fields[setting.key].$model.value)"
+                            :disabled="busy"
+                            :options="settingOptions"
+                            @update:model-value="(next: unknown) => { v.fields[setting.key].$model.value = fromChoice(next); }"
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
             </VCFormSection>
             <AFormSubmit
                 :is-busy="busy"

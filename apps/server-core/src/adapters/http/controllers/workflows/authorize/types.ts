@@ -14,6 +14,7 @@ import type {
     IOAuth2AccessPolicyEvaluator,
     IOAuth2AuthorizationCodeIssuer,
     IOAuth2AuthorizationCodeRequestVerifier,
+    IRealmRepository,
     ISessionManager,
     IUserAuthenticatorChallengeProvider,
 } from '../../../../../core/index.ts';
@@ -58,4 +59,10 @@ export type AuthorizeControllerContext = {
      */
     consentService?: IConsentService,
     logger?: Logger,
+
+    /**
+     * Loads the target realm's settings, which narrow the workflow flags
+     * the page renders (#4002). Without it the deployment flags apply.
+     */
+    realmRepository?: Pick<IRealmRepository, 'loadSettings'>,
 };

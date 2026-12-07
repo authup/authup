@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+
 export interface Realm {
     id: string;
 
@@ -19,4 +20,24 @@ export interface Realm {
     createdAt: string;
 
     updatedAt: string;
+
+    // ------------------------------------------------------------------
+
+    /**
+     * Whether users may register themselves; `null` (or absent) inherits
+     * the deployment value.
+     */
+    registrationEnabled?: boolean | null;
+
+    /**
+     * Whether users may reset a forgotten password; `null` (or absent)
+     * inherits the deployment value.
+     */
+    passwordRecoveryEnabled?: boolean | null;
+
+    /**
+     * Whether a registration and a password reset verify the address by
+     * mail; `null` (or absent) inherits the deployment value.
+     */
+    emailVerificationEnabled?: boolean | null;
 }

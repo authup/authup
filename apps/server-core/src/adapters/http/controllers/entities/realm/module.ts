@@ -40,7 +40,7 @@ import type {
     RealmSavePayload,
     RealmUpdatePayload,
 } from '@authup/core-http-kit';
-import type { Realm } from '@authup/core-kit';
+import type { Realm, RealmFeatures } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import type { IEntityStatsService, IRealmService  } from '../../../../../core/index.ts';
 import {
@@ -48,6 +48,7 @@ import {
     STATS_QUERY_PARAMETERS,
     describeQuerySchema,
     realmSchema,
+    resolveRealmFeatures,
 } from '../../../../../core/index.ts';
 import type { KeyEntity } from '../../../../database/domains/index.ts';
 import { getJwkRouteHandler, getJwksRouteHandler } from '../../workflows/index.ts';
@@ -61,6 +62,10 @@ export type RealmControllerOptions = {
     baseURL: string,
     mtlsBaseURL?: string | null,
     clientCertificatesEnabled?: boolean,
+    /**
+     * The deployment's workflow flags, which a realm may narrow.
+     */
+    features: RealmFeatures,
 };
 
 export type RealmControllerContext = {
@@ -146,6 +151,7 @@ export class RealmController {
             meta: {
                 schema: describeQuerySchema(realmSchema, RECORD_QUERY_PARAMETERS),
                 endpoints: buildRealmEndpoints(this.options.baseURL, entity.name),
+                features: resolveRealmFeatures(entity, this.options.features),
             },
         };
     }

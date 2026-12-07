@@ -7,5 +7,6 @@
 
 export * from './helpers.ts';
 export * from './service.ts';
+export * from './settings.ts';
 export * from './types.ts';
 export * from './schema.ts';

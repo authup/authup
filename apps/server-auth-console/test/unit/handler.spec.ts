@@ -348,6 +348,25 @@ describe('createHandler server-side fetch', () => {
             fn: () => ({}),
         }));
 
+        app.use(defineCoreHandler({
+            method: 'get',
+            path: '/realms/:id',
+            fn: (event) => {
+                seen.push(new URL(event.request.url).pathname);
+
+                return {
+                    data: { id: 'master', name: 'master' },
+                    meta: {
+                        features: {
+                            registrationEnabled: true,
+                            passwordRecoveryEnabled: true,
+                            emailVerificationEnabled: false,
+                        },
+                    },
+                };
+            },
+        }));
+
         api = serve(app, { port: 0, silent: true });
         await api.ready();
 
@@ -432,6 +451,9 @@ describe('createHandler server-side fetch', () => {
 
             expect(response.status).toEqual(200);
             expect(seen).toContain('/.well-known/authup-configuration');
+            // no realm named: the page shows the master realm's settings,
+            // the realm the workflow services fall back to
+            expect(seen).toContain('/realms/master');
 
             const body = await response.text();
 

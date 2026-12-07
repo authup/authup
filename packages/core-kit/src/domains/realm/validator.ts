@@ -9,12 +9,11 @@ import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
 import { ValidatorGroup } from '@authup/kit';
+import { RealmAttributeName } from './constants.ts';
 import type { Realm } from './entity.ts';
 import { isRealmNameValid } from './helpers.ts';
 
-export class RealmValidator extends Container<
-    Realm
-> {
+export class RealmValidator extends Container<Realm> {
     protected override initialize() {
         super.initialize();
 
@@ -64,5 +63,9 @@ export class RealmValidator extends Container<
             },
             createValidator(z.boolean()),
         );
+
+        for (const name of Object.values(RealmAttributeName)) {
+            this.mount(name, { optional: true }, createValidator(z.boolean().nullable()));
+        }
     }
 }

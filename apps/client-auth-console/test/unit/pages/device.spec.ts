@@ -65,7 +65,7 @@ function createToastManagerStub() {
 const FEATURES = {
     registration: true,
     passwordRecovery: true,
-    emailVerification: false,
+    emailVerification: true,
 };
 
 function mountDevicePage(data: Record<string, any>) {
@@ -144,6 +144,17 @@ describe('device page', () => {
         const form = wrapper.findComponent(DeviceVerifyFormStub);
 
         expect(form.props('registerLink')).toBeUndefined();
+        expect(form.props('passwordForgotLink')).toBeUndefined();
+    });
+
+    it('withholds the password reset link while email verification is off', () => {
+        const { wrapper } = mountDevicePage({
+            features: { ...FEATURES, emailVerification: false },
+            userCode: 'BCDFGHJK',
+        });
+        const form = wrapper.findComponent(DeviceVerifyFormStub);
+
+        expect(form.props('registerLink')).toBeDefined();
         expect(form.props('passwordForgotLink')).toBeUndefined();
     });
 

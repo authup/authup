@@ -6,7 +6,8 @@
  */
 
 import type { Realm } from '@authup/core-kit';
-import { pickRecord } from '@authup/kit';
+import { RealmAttributeName } from '@authup/core-kit';
+import { hasOwnProperty, pickRecord } from '@authup/kit';
 import type { IRealmRepository } from '../../../entities/index.ts';
 import type { ClientProvisioningEntity, ScopeProvisioningEntity } from '../../entities/index.ts';
 import type { PathProvisioningEntity } from '../../entities/path/index.ts';
@@ -78,6 +79,14 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
                     break;
                 case ProvisioningEntityStrategyType.REPLACE:
                     input.attributes.id = attributes.id;
+
+                    // a replace clears the settings the file leaves out
+                    for (const name of Object.values(RealmAttributeName)) {
+                        if (!hasOwnProperty(input.attributes, name)) {
+                            (input.attributes as Record<string, unknown>)[name] = null;
+                        }
+                    }
+
                     attributes = await this.repository.save(this.repository.create(input.attributes));
 
                     break;

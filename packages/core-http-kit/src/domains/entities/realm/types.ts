@@ -10,16 +10,16 @@ import type {
     APIRequestOptions,
     DomainEntityID,
     EntityRecordMeta,
-    EntityRecordResponse, 
-    IEntityAPI, 
+    EntityRecordResponse,
+    IEntityAPI,
 } from '../../types-base.ts';
 import type { EntityQueryInput } from '../../../helpers/index.ts';
 
-import type { Realm } from '@authup/core-kit';
+import type { Realm, RealmAttributeName, RealmFeatures } from '@authup/core-kit';
 
 // Mirrors `RealmValidator` mounts in @authup/core-kit.
 export type RealmCreatePayload = Pick<Realm, 'name'> &
-    Partial<Pick<Realm, 'displayName' | 'description'>>;
+    Partial<Pick<Realm, 'displayName' | 'description' | `${RealmAttributeName}`>>;
 export type RealmUpdatePayload = Partial<RealmCreatePayload>;
 export type RealmSavePayload = RealmCreatePayload;
 
@@ -36,6 +36,11 @@ export type RealmEndpoints = {
 
 export type RealmRecordMeta = EntityRecordMeta & {
     endpoints: RealmEndpoints,
+    /**
+     * The effective settings: the realm's own value where it narrows the
+     * deployment, else the deployment value (#4004).
+     */
+    features: RealmFeatures,
 };
 
 export type RealmRecordResponse = EntityRecordResponse<Realm, RealmRecordMeta>;
