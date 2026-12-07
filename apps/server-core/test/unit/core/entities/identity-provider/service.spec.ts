@@ -9,6 +9,8 @@ import { randomUUID } from 'node:crypto';
 import type { IdentityProvider, OAuth2IdentityProvider } from '@authup/core-kit';
 import { IdentityProviderProtocol, PermissionName } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
+import type { ValidupError } from 'validup';
+import { isValidupError } from 'validup';
 import {
     createAllowAllActor,
     createDenyAllActor,
@@ -119,11 +121,15 @@ describe('core/entities/identity-provider/service', () => {
             expect(repository.saveCalls).toHaveLength(0);
         });
 
-        it('should refuse settings of another protocol', async () => {
-            await expect(service.create({
+        it('should refuse a payload carrying the settings of another protocol', async () => {
+            const error = await service.create({
                 ...createFakeLdapIdentityProvider(),
                 protocol: IdentityProviderProtocol.OAUTH2,
-            }, createNonMasterRealmActor())).rejects.toBeDefined();
+            }, createNonMasterRealmActor()).catch((e: unknown) => e);
+
+            // the OAuth2 branch misses its own settings
+            expect(isValidupError(error)).toBe(true);
+            expect(JSON.stringify((error as ValidupError).issues)).toMatch(/"path":\["tokenUrl"\]/);
 
             expect(repository.saveCalls).toHaveLength(0);
         });

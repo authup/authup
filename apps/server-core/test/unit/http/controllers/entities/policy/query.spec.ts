@@ -126,12 +126,14 @@ describe('src/http/controllers/policy (query)', () => {
         expect((await list(`?codec=url-expression&filter=and(eq(realmId,'${realm.id}'),eq(decisionStrategy,'unanimous'))`)).status).toEqual(200);
     });
 
-    it('should project an option', async () => {
-        const data = await rows(`?filter%5Bid%5D=${unanimous.id}&fields=%2BdecisionStrategy`);
+    it('should keep an option in a narrowed projection', async () => {
+        const data = await rows(`?filter%5Bid%5D=${unanimous.id}&fields=id,decisionStrategy`);
 
         expect(data).toHaveLength(1);
+        expect(data[0].id).toEqual(unanimous.id);
         expect(data[0].decisionStrategy).toEqual('unanimous');
-        expect(data[0].name).toEqual(unanimous.name);
+        expect(data[0]).not.toHaveProperty('name');
+        expect(data[0]).not.toHaveProperty('type');
     });
 
     it('should answer the plain list as before', async () => {
