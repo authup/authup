@@ -121,10 +121,11 @@ export class RealmRepositoryAdapter implements IRealmRepository {
 
     /**
      * The settings are written with the realm row, in its transaction; the
-     * saved realm carries them afterwards.
+     * saved realm carries them afterwards. The losing side of two first
+     * writes of a setting meets its unique index: a conflict.
      */
     async save(entity: Realm): Promise<Realm> {
-        return saveWithAttributeStore(this.repository, REALM_ATTRIBUTE_STORE, entity);
+        return saveWithAttributeStore(this.repository, REALM_ATTRIBUTE_STORE, entity, { entity: 'realm' });
     }
 
     /**
