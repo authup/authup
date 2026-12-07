@@ -42,7 +42,7 @@ import type { EntityRepositoryAdapterOptions } from './types.ts';
  * Reads that answer a caller (`findMany`, `findOneById`, `findOneByName`)
  * run `extendMany` / `extendOne`; `findOneBy` and `findManyBy` never do,
  * since a write loads through them and must not carry the extension back
- * into the save (the extra-attribute read/write rule).
+ * into the save (the attribute store read/write rule).
  */
 export abstract class EntityRepositoryAdapter<
     T extends ObjectLiteral,

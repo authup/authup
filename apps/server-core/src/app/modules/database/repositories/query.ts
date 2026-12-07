@@ -119,7 +119,7 @@ export function applyGroupedQuery(
  * unconditionally, so a fetch that bypasses the redaction ships the
  * value, which is why `getManyAndCount` is refused by lint under every
  * repositories directory except this file (#3329). Post-processing
- * that adds to the rows (the extra-attribute extension) runs on what
+ * that adds to the rows (the attribute store extension) runs on what
  * this returns; the redaction touches gated columns alone.
  */
 export async function fetchMany<T extends ObjectLiteral>(

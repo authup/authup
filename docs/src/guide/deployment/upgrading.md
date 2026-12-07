@@ -37,6 +37,32 @@ sees it there.
 Upgrade clients built on `@authup/client-web-kit` together with server-core, since the kit writes
 the preferences through the user.
 
+### Identity-provider settings, policy options and realm settings are queryable
+
+The protocol settings of an identity provider (`clientId`, `tokenUrl`, `scope`, `requiredAcr`, the
+LDAP keys, ...), the options of a policy (`decisionStrategy`, `names`, ...) and the realm settings
+(`registrationEnabled`, `passwordRecoveryEnabled`, `emailVerificationEnabled`) can be filtered on
+and requested as fields (`fields=+tokenUrl`). They are opt-in: a plain list and record read answer
+as before. An identity-provider setting is served only on providers the caller may read
+(`identity_provider_read`, `_update` or `_delete`; other rows come without it), and a filter on one
+without that permission answers `400`. A secret (`clientSecret`, the LDAP `password`) is never
+filterable. Identity-provider and policy values are stored as text without an index, so a filter
+on one needs another key next to it (identity provider: `protocol`, `realmId` or `name`; policy:
+`type`, `realmId` or `parentId`) and answers `400` alone.
+
+An update of an identity provider answers every stored setting, not only those the body carried.
+A setting cleared with `null` is absent from the response and from later reads, not `null`.
+
+A `/user-attributes` row of another user is readable with `user_read` (before: `user_update`
+only). Writing it still requires `user_update`.
+
+The device authorization response carries the client's realm in both verification URIs
+(`/device?realmId=<id>`), so the hosted page shows that realm's sign-up and password-recovery
+options.
+
+**Action required:** none, unless a client compares a stored identity-provider setting against
+`null` after an update (check for its absence instead) or builds the verification URI itself.
+
 ### The status document moves to `/.well-known/authup-configuration`
 
 The deployment status (version, public url, features, endpoints, consoles) is served at

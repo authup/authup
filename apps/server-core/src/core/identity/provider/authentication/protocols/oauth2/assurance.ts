@@ -35,8 +35,8 @@ export function isIdentityProviderAssuranceError(input: unknown): input is Ident
 }
 
 /**
- * `unknown`, not `string | null`, because these are extra-attribute rows and
- * the EA value column round-trips through `destr`: a stored `"1"` - the
+ * `unknown`, not `string | null`, because these are attribute rows and a
+ * legacy row decodes through `deserialize`: a stored `"1"` - the
  * canonical PAPE / ISO-29115 acr level, and the shortest value the validator
  * deliberately allows - is read back as the NUMBER `1`. Calling a string
  * method on that threw, and `"0"` (falsy) silently disabled the whole check.

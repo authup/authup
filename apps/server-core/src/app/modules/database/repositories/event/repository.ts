@@ -64,7 +64,7 @@ export class EventRepositoryAdapter implements IEventRepository {
      *
      * `transaction: false` keeps the nested save from opening a transaction of
      * its own. Inside a persist transaction it would not have, but a
-     * query-builder insert (the extra-attribute add path) broadcasts its hooks
+     * query-builder insert (`Repository.insert`) broadcasts its hooks
      * on a runner carrying no transaction, and there each save would otherwise
      * BEGIN and COMMIT one.
      *

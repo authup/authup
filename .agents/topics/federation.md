@@ -194,7 +194,7 @@ opaque by contract (OIDC Core §2), and authup's own carries no username.
   `select: false` column): `account.user` carries no email, and comparing
   against it would clear the flag on every login.
 
-**Enrollment gating (#3675).** Two extra attributes on every provider (OAuth2,
+**Enrollment gating (#3675).** Two settings on every provider (OAuth2,
 OIDC, LDAP) gate creating a local user for an unknown subject:
 `enrollmentEnabled` (null means true) and `enrollmentPolicyId`. Stored as
 `auth_identity_provider_attributes` rows, validated by

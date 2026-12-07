@@ -48,7 +48,7 @@ function hasRegexOperator(value: unknown) : boolean {
 
 /**
  * Keep the options a policy's type declares and nothing else (issue #3669):
- * every other key of the body would be stored as an extra attribute row.
+ * every other key of the body would be stored as an attribute row.
  * The options are read by the validator the registry holds for the type
  * (the built-ins by default; #3676 feeds custom types into it).
  */
