@@ -11,6 +11,7 @@ import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import {
     PermissionName,
     REALM_MASTER_NAME,
+    RealmAttributeName,
     RealmValidator,
 } from '@authup/core-kit';
 import type { Realm } from '@authup/core-kit';
@@ -53,9 +54,18 @@ export class RealmService extends AbstractEntityService implements IRealmService
     async getMany(
         query: Record<string, any>,
     ): Promise<EntityRepositoryFindManyResult<Realm>> {
-        const result = await this.repository.findMany(await decodeQuery(query, { schema: realmSchema }));
+        const parsed = await decodeQuery(query, { schema: realmSchema });
+        const result = await this.repository.findMany(parsed);
 
-        await this.repository.loadSettings(result.data);
+        // a selection naming a setting is answered by the query alone; the
+        // decoded default selection names none and gets every stored one
+        const settingNames = new Set<string>(Object.values(RealmAttributeName));
+        const selectsSetting = !!parsed.fields &&
+            parsed.fields.value.some((field) => settingNames.has(field.name));
+
+        if (!selectsSetting) {
+            await this.repository.loadSettings(result.data);
+        }
 
         return result;
     }
