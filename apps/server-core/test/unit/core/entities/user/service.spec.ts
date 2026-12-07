@@ -43,7 +43,7 @@ import {
 } from '@authup/server-test-kit';
 import type { FakeActorContext } from '@authup/server-test-kit';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
-import { readEvaluatedRecordRealms, toNarrowable } from '../../helpers/index.ts';
+import { FakeSessionManager, readEvaluatedRecordRealms, toNarrowable } from '../../helpers/index.ts';
 import { FakePathRepository } from '../path/fake-repository.ts';
 import { FakeUserRepository } from './fake-repository.ts';
 import { createFakePath, createFakeUser } from '../../../../utils/domains/index.ts';
@@ -889,9 +889,9 @@ describe('core/entities/user/service', () => {
 
                 it('should still drop a field echoed from the first read on the retry', async () => {
                     const entity = repository.seed(createFakeUser({
-                        realmId, 
-                        pathId: reachable, 
-                        active: true, 
+                        realmId,
+                        pathId: reachable,
+                        active: true,
                     }));
 
                     commitConcurrently(entity.id, { active: false });
@@ -1090,6 +1090,39 @@ describe('core/entities/user/service', () => {
             const result = await service.delete(entity.id, createAllowAllActor());
 
             expect(result.id).toBe(entity.id);
+        });
+
+        it('should revoke every session of the user before removing it', async () => {
+            const sessionManager = new FakeSessionManager();
+            const entity = repository.seed(createFakeUser());
+            const session = await sessionManager.create({ sub: entity.id, subKind: 'user' });
+
+            service = new UserService({
+                repository,
+                realmRepository,
+                sessionManager,
+            });
+
+            await service.delete(entity.id, createAllowAllActor());
+
+            expect(sessionManager.revokeByOwnerCalls).toEqual([{ sub: entity.id, subKind: 'user' }]);
+            expect(await sessionManager.findOneById(session.id)).toBeNull();
+        });
+
+        it('should keep the user when a session could not be revoked', async () => {
+            const sessionManager = new FakeSessionManager();
+            const entity = repository.seed(createFakeUser());
+
+            sessionManager.revokeByOwnerFailures = ['f3b0dc71-0000-4000-8000-000000000001'];
+
+            service = new UserService({
+                repository,
+                realmRepository,
+                sessionManager,
+            });
+
+            await expect(service.delete(entity.id, createAllowAllActor())).rejects.toThrow(/could not be revoked/);
+            expect(await repository.findOneById(entity.id)).not.toBeNull();
         });
 
         it('should throw NotFoundError when entity does not exist', async () => {

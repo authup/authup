@@ -7,7 +7,12 @@
 
 import { isSimpleURLMatch, isUUID } from '@authup/kit';
 import type { Client, IdentityType } from '@authup/core-kit';
-import { EventName, EventRefType, EventScope } from '@authup/core-kit';
+import {
+    EntityType,
+    EventName,
+    EventRefType,
+    EventScope,
+} from '@authup/core-kit';
 import type { OAuth2TokenPayload } from '@authup/specs';
 import { OAuth2TokenKind } from '@authup/specs';
 import type { IEventService, IRealmRepository } from '../../entities/index.ts';
@@ -156,6 +161,7 @@ export class OAuth2EndSessionService implements IOAuth2EndSessionService {
                 subKind,
                 realmId: hintRealmId,
                 sessionId,
+                ...(client ? { hintClientId: client.id } : {}),
             } : {}),
             ...(clientId ? { clientId } : {}),
             ...(clientName ? { clientName } : {}),
@@ -163,7 +169,7 @@ export class OAuth2EndSessionService implements IOAuth2EndSessionService {
         };
     }
 
-    async revoke(sessionId: string, sub: string, subKind: string, realmId: string): Promise<boolean> {
+    async revoke(sessionId: string, sub: string, subKind: string, realmId: string, clientId?: string): Promise<boolean> {
         const session = await this.sessionManager.findOneById(sessionId);
 
         // Never revoke a session that does not belong to the hint's subject
@@ -183,6 +189,7 @@ export class OAuth2EndSessionService implements IOAuth2EndSessionService {
             name: EventName.LOGOUT,
             refType: EventRefType.SESSION,
             refId: sessionId,
+            references: [{ refType: EntityType.CLIENT, refId: session.clientId ?? clientId ?? null }],
             sessionId,
             actorType: session.subKind as `${IdentityType}`,
             actorId: session.sub,

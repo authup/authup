@@ -18,7 +18,12 @@ import {
     it,
 } from 'vitest';
 import { createTestApplication } from '../../../../app/index.ts';
-import { createFakeRealm, createFakeUser, httpRequest } from '../../../../utils/index.ts';
+import {
+    createFakeClient,
+    createFakeRealm,
+    createFakeUser,
+    httpRequest,
+} from '../../../../utils/index.ts';
 
 describe('event (references)', () => {
     const suite = createTestApplication();
@@ -228,5 +233,70 @@ describe('event (references)', () => {
             expect(baseline.length).toBeGreaterThan(1);
             expect(await read(`sort=references.refType${include}`)).toEqual(baseline);
         }
+    });
+
+    describe('sign-ins and owned definitions', () => {
+        const secret = 'event-references-client-secret';
+        const password = 'event-references-login-pw';
+
+        async function createConfidentialClient() {
+            const { data } = await suite.client.client.create({
+                ...createFakeClient(),
+                active: true,
+                authMethod: 'secret',
+                tokenBindingMethod: 'none',
+                secret,
+                secretHashed: false,
+                secretEncrypted: false,
+            });
+
+            return data;
+        }
+
+        it('lists a client-owned role under its owner client', async () => {
+            const client = await createConfidentialClient();
+            const { data: role } = await suite.client.role.create({
+                name: 'event-references-owned-role',
+                clientId: client.id,
+            });
+
+            const { data } = await listBy(suite.client, EntityType.CLIENT, client.id);
+
+            expect(data.some((event) => event.refType === EntityType.ROLE &&
+                event.refId === role.id &&
+                event.name === EventName.CREATED)).toBe(true);
+        });
+
+        it('lists a password login under the client it went through', async () => {
+            const client = await createConfidentialClient();
+            const { data: user } = await suite.client.user.create(createFakeUser({ password }));
+
+            await suite.client.token.createWithPassword({
+                username: user.name,
+                password,
+                client_id: client.id,
+                client_secret: secret,
+            });
+
+            const { data } = await listBy(suite.client, EntityType.CLIENT, client.id);
+
+            expect(data.some((event) => event.name === EventName.LOGIN && event.actorId === user.id)).toBe(true);
+        });
+
+        it('lists a failed password login under the user it targeted', async () => {
+            const { data: user } = await suite.client.user.create(createFakeUser({ password }));
+
+            await expect(suite.client.token.createWithPassword({
+                username: user.name,
+                password: 'not-the-password',
+            })).rejects.toBeDefined();
+
+            const { data } = await listBy(suite.client, EntityType.USER, user.id);
+            const failed = data.filter((event) => event.name === EventName.LOGIN_FAILED);
+
+            expect(failed).toHaveLength(1);
+            expect(failed[0].actorId).toBeNull();
+            expect(failed[0].actorName).toEqual(user.name);
+        });
     });
 });

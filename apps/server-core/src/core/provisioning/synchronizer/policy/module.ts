@@ -136,8 +136,10 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
     private async cleanupStaleChild(child: Policy): Promise<void> {
         const referencingJunctions = await this.permissionPolicyRepository.findManyBy({ policyId: child.id });
+        const descendants = await this.repository.findDescendants(child);
+        const uses = await this.repository.countUses([child, ...descendants].map((policy) => policy.id));
 
-        if (referencingJunctions.length === 0) {
+        if (uses === 0 && referencingJunctions.length === 0) {
             await this.repository.deleteFromTree(child);
         } else {
             const detached = this.repository.merge(child, {

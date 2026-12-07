@@ -50,7 +50,14 @@ describe('buildEventReferences', () => {
     });
 
     it('a type without a map references nothing', () => {
-        expect(buildEventReferences('role', { id: 'r1', clientId: 'c1' })).toEqual([]);
+        expect(buildEventReferences('scope', { id: 's1', realmId: 'r1' })).toEqual([]);
+    });
+
+    it('a client-owned role or permission references its owner client', () => {
+        expect(buildEventReferences('role', { id: 'r1', clientId: 'c1' })).toEqual([
+            { refType: 'client', refId: 'c1' },
+        ]);
+        expect(buildEventReferences('permission', { id: 'p1', clientId: null })).toEqual([]);
     });
 
     it('every foreign key to an entity type is mapped or excluded', () => {

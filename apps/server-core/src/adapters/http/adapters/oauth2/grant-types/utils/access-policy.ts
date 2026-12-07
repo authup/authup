@@ -66,6 +66,7 @@ export async function assertAccessPolicyBackstop(input: AccessPolicyBackstopInpu
         name: EventName.AUTHORIZE_FAILED,
         refType: EventRefType.CLIENT,
         refId: input.client.id,
+        references: [],
         clientId: input.client.id,
         sessionId: input.sessionId,
         actorType: input.subject.type,

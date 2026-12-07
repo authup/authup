@@ -429,6 +429,7 @@ export class KeyService extends AbstractEntityService implements IKeyService {
             name,
             refType: EntityType.KEY,
             refId: entity.id,
+            references: [],
             realmId: entity.realmId ?? null,
             actorType: actor.identity?.type ?? null,
             actorId: actor.identity?.data.id ?? null,

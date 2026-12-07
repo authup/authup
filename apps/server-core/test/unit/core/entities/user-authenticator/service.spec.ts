@@ -358,6 +358,7 @@ describe('UserAuthenticatorService', () => {
     describe('audit events', () => {
         const requestSessionId = 'f3b0dc71-0000-4000-8000-000000000004';
         const challengeSessionId = 'f3b0dc71-0000-4000-8000-000000000005';
+        const challengeClientId = 'f3b0dc71-0000-4000-8000-000000000006';
 
         let eventService: FakeEventService;
 
@@ -400,7 +401,7 @@ describe('UserAuthenticatorService', () => {
             const verified = await service.verify(
                 userId,
                 { kind: UserAuthenticatorKind.RECOVERY, response: enrolled.meta.codes![0] },
-                { sessionId: challengeSessionId },
+                { sessionId: challengeSessionId, clientId: challengeClientId },
             );
 
             expect(verified).toBeTruthy();
@@ -412,6 +413,10 @@ describe('UserAuthenticatorService', () => {
             expect(call).toMatchObject({
                 name: EventName.MFA_VERIFIED,
                 sessionId: challengeSessionId,
+                references: [
+                    { refType: 'client', refId: challengeClientId },
+                    { refType: 'userAuthenticator', refId: enrolled.data.id },
+                ],
             });
         });
     });

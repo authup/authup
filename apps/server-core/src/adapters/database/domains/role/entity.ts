@@ -79,7 +79,7 @@ export class RoleEntity implements Role {
     clientId: Client['id'] | null;
 
     @ManyToOne(() => ClientEntity, {
-        onDelete: 'SET NULL',
+        onDelete: 'CASCADE',
         nullable: true,
     })
     @JoinColumn({ name: 'client_id' })

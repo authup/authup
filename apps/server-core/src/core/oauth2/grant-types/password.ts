@@ -9,6 +9,7 @@ import type { OAuth2TokenGrantResponse, OAuth2TokenPayload } from '@authup/specs
 import { OAuth2MfaRequiredError, OAuth2SubKind, OAuth2TokenGrant } from '@authup/specs';
 import type { Client, User } from '@authup/core-kit';
 import {
+    EntityType,
     EventName,
     EventRefType,
     EventScope,
@@ -134,6 +135,7 @@ export class PasswordGrantType extends OAuth2BaseGrant<OAuth2PasswordGrantInput>
             name: EventName.LOGIN,
             refType: EventRefType.SESSION,
             refId: session.id,
+            references: [{ refType: EntityType.CLIENT, refId: clientId ?? null }],
             clientId: clientId ?? null,
             sessionId: session.id,
             actorType: IdentityType.USER,

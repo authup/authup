@@ -29,6 +29,11 @@ export type OAuth2EndSessionResult = {
     subKind?: string,
     realmId?: string,
     sessionId?: string,
+    /**
+     * The client a verified hint was issued to, resolved and matched against
+     * its audience.
+     */
+    hintClientId?: string,
     clientId?: string,
     clientName?: string,
     /**
@@ -64,5 +69,5 @@ export interface IOAuth2EndSessionService {
      * Revoke the session ONLY when it belongs to the hint's subject and realm.
      * @returns whether a session was revoked.
      */
-    revoke(sessionId: string, sub: string, subKind: string, realmId: string): Promise<boolean>;
+    revoke(sessionId: string, sub: string, subKind: string, realmId: string, clientId?: string): Promise<boolean>;
 }

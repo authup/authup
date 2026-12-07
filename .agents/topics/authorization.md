@@ -70,8 +70,12 @@ old snake_case shape. It is an upper bound on what may be asked, not an entitlem
   (`IAuthorizationCatalogRepository.findDefinitions`) plus every grant-referenced tree
   (`findGrantPolicies`). `findDefinitions` throws `InternalError` when a junction row names
   a tree it cannot load (#3634): served without it, the restriction would vanish. Only that
-  read throws: grant junctions are `ON DELETE SET NULL`, so a deleted policy legitimately
-  leaves a policy-free grant.
+  read throws.
+- **A policy in use cannot be deleted**: detached, it widens what it narrowed. While a grant
+  (`policyId`), a permission binding or a client access gate names any policy of the subtree,
+  `PolicyService.delete` answers 409. The grant and gate FKs are `ON DELETE RESTRICT`, so no
+  other path can detach one; a realm delete first releases its own policies
+  (`detachRealmPolicies`), since mysql checks `RESTRICT` row by row inside the cascade.
 - A tree failing projection is warned about: a definition keeps its entry with
   `policies: null`; a grant tree travels as its partial projection
   (`projectAuthorizationPolicyPartially`: only the subtree that cannot be projected is the
@@ -90,7 +94,7 @@ invalidation is load-bearing:
 - Both entries carry the collection tag of every schema the reads derive from (`CATALOG_TAGS`:
   permissions, permission policies, policies, policy attributes and the role/user/client
   permission junctions). `CacheInvalidationSubscriber` bumps them after the outermost commit,
-  `onDelete` cascades and `SET NULL` included, so a realm or client delete reaches them. A
+  `onDelete` cascades included, so a realm or client delete reaches them. A
   read that derives from another table adds its tag there.
 - A stored value counts only while none of its tags moved since its read started, so a read
   that straddles a commit is never served. The by-id principal reads (`client`, `user`,
@@ -308,6 +312,8 @@ realms, so a `realmScope: none` grant does not enable a control.
 A permission or role may be owned by a client. For a USER, such a grant applies only
 through a token issued to that client (#3597); a role owned by X is withheld through a Y
 token together with the global permissions it carries. Unowned grants always apply.
+Deleting the client deletes what it owns (`ON DELETE CASCADE`): left unowned, it would
+apply through every token.
 
 - A request without a token client (clientless password grant, Basic, served console
   cookie) narrows nothing: it is first-party, and narrowing it would stop the consoles and

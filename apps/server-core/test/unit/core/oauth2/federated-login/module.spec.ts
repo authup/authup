@@ -14,6 +14,7 @@ import type {
     User,
 } from '@authup/core-kit';
 import {
+    EntityType,
     EventName,
     EventRefType,
     EventScope,
@@ -452,11 +453,12 @@ describe('core/oauth2/federated-login — OAuth2FederatedLoginService', () => {
         expect(sessionManager.createCalls).toHaveLength(0);
 
         // the one trace of a refused enrollment: no user exists to attribute
-        // it to, so the row names none
+        // it to, so the row names the provider only
         expect(eventService.recordCalls).toHaveLength(1);
         expect(eventService.recordCalls[0]).toMatchObject({
             scope: EventScope.OAUTH2,
             name: EventName.LOGIN_FAILED,
+            references: [{ refType: EntityType.IDENTITY_PROVIDER, refId: provider.id }],
             actorType: null,
             actorId: null,
             actorName: null,
@@ -537,6 +539,7 @@ describe('core/oauth2/federated-login — OAuth2FederatedLoginService', () => {
             name: EventName.AUTHORIZE_FAILED,
             refType: EventRefType.CLIENT,
             refId: codeRequest.client_id,
+            references: [{ refType: EntityType.IDENTITY_PROVIDER, refId: provider.id }],
             clientId: codeRequest.client_id,
             sessionId: null,
             actorType: IdentityType.USER,
@@ -819,9 +822,16 @@ describe('core/oauth2/federated-login — completing the handoff', () => {
             sessionId,
             sessionManager,
             accessTokenIssuer,
+            eventService,
         } = await begin();
 
         const grant = await service.completeHandoff({ pendingLoginId, providerId: provider.id });
+
+        expect(eventService.recordCalls.find((row) => row.name === EventName.LOGIN)).toMatchObject({
+            refType: EventRefType.SESSION,
+            refId: sessionId,
+            references: [{ refType: EntityType.IDENTITY_PROVIDER, refId: provider.id }],
+        });
 
         expect(grant.access_token).toBeTruthy();
         expect(grant.refresh_token).toBeTruthy();

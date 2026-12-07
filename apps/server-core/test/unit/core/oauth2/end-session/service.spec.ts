@@ -203,6 +203,7 @@ describe('OAuth2EndSessionService', () => {
         expect(result.hintVerified).toBe(true);
         expect(result.sub).toEqual(sub);
         expect(result.sessionId).toEqual(sessionId);
+        expect(result.hintClientId).toEqual(client.id);
     });
 
     it('should NOT verify a name-form client_id that does not resolve to a client (fail closed)', async () => {
@@ -473,6 +474,21 @@ describe('OAuth2EndSessionService', () => {
         expect(eventService.recordCalls[0].refId).toEqual(sessionId);
         expect(eventService.recordCalls[0].sessionId).toEqual(sessionId);
         expect(eventService.recordCalls[0].data).toBeUndefined();
+    });
+
+    it('should reference the client of the verified hint when the session names none', async () => {
+        await sessionManager.create({
+            id: sessionId,
+            sub,
+            subKind: OAuth2SubKind.USER,
+            realmId,
+        });
+
+        const service = buildService(async () => validPayload);
+
+        await service.revoke(sessionId, sub, OAuth2SubKind.USER, realmId, client.id);
+
+        expect(eventService.recordCalls[0].references).toEqual([{ refType: 'client', refId: client.id }]);
     });
 
     it('should NOT revoke a session belonging to another subject', async () => {

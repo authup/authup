@@ -178,9 +178,20 @@ central PII write boundary.
   - An event references the written row and each mapped foreign key
     (`EVENT_REFERENCE_KEYS`); a new junction type must be added there (the
     completeness spec enforces it). `EventService` alone adds the
-    `refType`/`refId` row and dedups. A non-entity `record()` call names the
-    entities besides its `refType` in `references`; sign-in and token events
-    stay on the actor and client columns and record none.
+    `refType`/`refId` row and dedups. Every other `record()` call must name
+    in `references` each entity it concerns beyond its actor (a login's
+    client); a null id is dropped.
+  - **A database cascade fires no subscriber**, so a delete removes the rows
+    an `ON DELETE CASCADE` would take through typeorm first
+    (`removeEntityDependents`, derived from the relation metadata, called by
+    `EntityRepositoryAdapter.remove` and the policy `deleteFromTree`), in
+    chunks each committed on its own: a failed delete leaves the parent with
+    fewer, all audited, dependents and a repeat finishes it. Only entities a
+    subscriber observes are walked; the rest (sessions, session tokens,
+    authenticators, event tables) stay with the cascade. A realm delete keeps
+    the plain cascade, since walking a realm's content would audit every row
+    in it. The one `SET NULL` left, `pathId`, is unwound by the path delete,
+    unaudited.
 - **The audit row rides the write's own transaction (#3539).** Subscriber
   hooks run inside TypeORM's persist transaction; a save through the
   DataSource there takes a SECOND pooled connection and ten concurrent writes

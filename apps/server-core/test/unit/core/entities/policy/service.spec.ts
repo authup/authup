@@ -420,6 +420,25 @@ describe('core/entities/policy/service', () => {
             expect(await repository.findOneById(grandchild.id)).toBeNull();
         });
 
+        it('should refuse while a node of the subtree is in use, keeping every node', async () => {
+            const root = seedNode('used-root');
+            const child = seedNode('used-child', { parentId: root.id });
+
+            repository.uses.set(child.id, 2);
+
+            await expect(service.delete(root.id, createAllowAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.ENTITY_CONFLICT });
+
+            expect(await repository.findOneById(root.id)).not.toBeNull();
+            expect(await repository.findOneById(child.id)).not.toBeNull();
+
+            repository.uses.delete(child.id);
+
+            await service.delete(root.id, createAllowAllActor());
+
+            expect(await repository.findOneById(child.id)).toBeNull();
+        });
+
         describe('a child attached between the check and the delete', () => {
             const attachOnce = (child: () => Policy) => {
                 let done = false;

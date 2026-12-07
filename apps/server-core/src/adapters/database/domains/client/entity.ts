@@ -155,7 +155,7 @@ export class ClientEntity implements Client {
     accessPolicyId: string | null;
 
     @ManyToOne(() => PolicyEntity, {
-        onDelete: 'SET NULL',
+        onDelete: 'RESTRICT',
         nullable: true,
     })
     @JoinColumn({ name: 'access_policy_id' })
