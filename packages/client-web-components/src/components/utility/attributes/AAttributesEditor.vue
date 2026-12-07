@@ -237,7 +237,7 @@ export default defineComponent({
                 <div class="min-w-0 flex-1">
                     <div
                         v-if="row.type === 'boolean'"
-                        class="flex h-9 items-center"
+                        class="flex h-9.5 items-center"
                     >
                         <VCFormCheckbox
                             data-attribute-value
@@ -275,6 +275,7 @@ export default defineComponent({
                     size="sm"
                     color="neutral"
                     variant="outline"
+                    class="h-9.5 w-9.5 shrink-0 px-0"
                     data-attribute-remove
                     :aria-label="translations.remove"
                     :title="translations.remove"
