@@ -40,4 +40,8 @@ export const TranslatorTranslationCommonSpanish : NamespaceTranslations<`${Trans
     [TranslatorTranslationCommonKey.DATA]: 'Datos',
     [TranslatorTranslationCommonKey.BREADCRUMB]: 'Ruta de navegación',
     [TranslatorTranslationCommonKey.LOAD_FAILED]: 'No se pudo cargar el contenido.',
+    [TranslatorTranslationCommonKey.DEFAULT]: 'Predeterminado',
+    [TranslatorTranslationCommonKey.LIGHT]: 'Claro',
+    [TranslatorTranslationCommonKey.DARK]: 'Oscuro',
+    [TranslatorTranslationCommonKey.SYSTEM]: 'Sistema',
 };

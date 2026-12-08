@@ -61,12 +61,18 @@ only). Writing it still requires `user_update`.
 The domain events of an identity provider and a policy (`data` and `dataPrevious`) carry the
 entity's columns only, never its settings or options.
 
+The device authorization response carries the client's realm in `verification_uri_complete`
+(`/device?realmId=<id>&user_code=<code>`), so the hosted page shows that realm's sign-up and
+password-recovery options. `verification_uri` stays the configured address.
+
 **Action required:**
 
 - A client comparing a stored identity-provider setting against `null` after an update checks for
   its absence instead.
 - A consumer of the domain events that reads a setting or an option from one (`clientId`,
   `query`, ...) reads the entity instead.
+- A device client that builds the complete verification URI itself adds `realmId` to it, or keeps
+  showing the deployment's default options.
 
 ### The status document moves to `/.well-known/authup-configuration`
 

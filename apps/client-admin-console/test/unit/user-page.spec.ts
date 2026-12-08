@@ -60,6 +60,20 @@ describe('src/pages/users/[id].vue', () => {
         expect(wrapper.find('.probe').text()).toEqual(USER_ID);
     });
 
+    it('should load the record with its email and custom attributes', async () => {
+        const { httpClient } = await mountPage(`/users/${USER_ID}/probe`, {
+            [`GET /users/${USER_ID}`]: () => ({
+                data: { id: USER_ID, name: 'alice' },
+                meta: {},
+            }),
+        }, testRoutes);
+
+        const request = httpClient.requests.find((item) => item.method === 'GET' &&
+            new URL(item.url, 'http://localhost').pathname === `/users/${USER_ID}`);
+
+        expect(decodeURIComponent(request?.url ?? '')).toContain('fields=+email,+attributes');
+    });
+
     it('should land on /users when the record cannot be loaded', async () => {
         const { wrapper, router } = await mountPage(`/users/${USER_ID}`, {
             [`GET /users/${USER_ID}`]: () => {

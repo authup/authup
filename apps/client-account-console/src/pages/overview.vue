@@ -64,7 +64,7 @@ export default defineComponent({
 
         const handleUpdated = async (updated: User) => {
             entity.value = updated;
-            store.setUser(updated);
+            store.setUser(updated, { saved: true });
 
             toasts.success(await translate({
                 namespace: TranslatorTranslationNamespace.APP,

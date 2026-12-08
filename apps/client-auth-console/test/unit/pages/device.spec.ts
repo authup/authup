@@ -125,6 +125,23 @@ describe('device page', () => {
         expect(readRedirect(passwordForgotLink)).toEqual('/device?user_code=BCDFGHJK');
     });
 
+    it('carries the realm on both workflow links and on the way back', () => {
+        const realmId = '44444444-4444-4444-8444-444444444444';
+        const { wrapper } = mountDevicePage({
+            features: FEATURES,
+            realmId,
+            userCode: 'BCDFGHJK',
+        });
+        const form = wrapper.findComponent(DeviceVerifyFormStub);
+
+        for (const key of ['registerLink', 'passwordForgotLink'] as const) {
+            const link = form.props(key) as { href: string };
+
+            expect(new URL(link.href, 'https://example.com').searchParams.get('realmId')).toEqual(realmId);
+            expect(readRedirect(link)).toEqual(`/device?realmId=${realmId}&user_code=BCDFGHJK`);
+        }
+    });
+
     it('redirects back to the bare device page when no code was carried', () => {
         const { wrapper } = mountDevicePage({ features: FEATURES });
         const form = wrapper.findComponent(DeviceVerifyFormStub);

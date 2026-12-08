@@ -457,4 +457,57 @@ describe('core/store/preferences', () => {
         expect(pathname(requests[0])).toEqual('/users/user-2');
         expect(requests[0].body).toEqual({ locale: 'fr' });
     });
+    it('applies a saved user record to the refs without writing it back, and writes a later switch', async () => {
+        const {
+            store,
+            httpClient,
+            locale,
+            colorMode,
+        } = buildStore({ claims: { locale: 'de', color_mode: 'dark' } });
+
+        store.accessToken.value = 'abc';
+        await store.resolve();
+
+        // the account console's profile form saved a new locale and cleared
+        // the color mode: the response omits a cleared preference
+        store.setUser({
+            id: 'user-1',
+            name: 'admin',
+            displayName: null,
+            email: 'admin@example.com',
+            locale: 'fr',
+        }, { saved: true });
+
+        expect(locale.value).toEqual('fr');
+        expect(colorMode.value).toEqual('system');
+
+        await vi.advanceTimersByTimeAsync(WRITE_DELAY);
+
+        expect(preferenceRequests(httpClient)).toHaveLength(0);
+
+        // switching back to the value the account held before is a change
+        locale.value = 'de';
+        await vi.advanceTimersByTimeAsync(WRITE_DELAY);
+
+        const requests = preferenceRequests(httpClient);
+
+        expect(requests).toHaveLength(1);
+        expect(requests[0].body).toEqual({ locale: 'de' });
+    });
+
+    it('leaves the refs alone for a user record without preferences', async () => {
+        const { store, locale } = buildStore({ claims: { locale: 'de' } });
+
+        store.accessToken.value = 'abc';
+        await store.resolve();
+
+        store.setUser({
+            id: 'user-1',
+            name: 'admin',
+            displayName: null,
+            email: 'admin@example.com',
+        });
+
+        expect(locale.value).toEqual('de');
+    });
 });

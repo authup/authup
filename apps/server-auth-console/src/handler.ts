@@ -26,6 +26,7 @@ import {
     readAuthorizeInfo,
     readDeviceError,
     readDeviceFederatedLogin,
+    readDeviceRealmId,
     readDeviceUserCode,
     readRealmFeatures,
 } from './payload.ts';
@@ -177,16 +178,22 @@ export async function createHandler(
     app.use(defineCoreHandler({
         method: 'get',
         path: '/device',
-        fn: async (event) => renderPage(event, config, {
-            url: '/device',
-            data: {
-                features: await readFeatures(),
-                userCode: readDeviceUserCode(event),
-                federatedLogin: readDeviceFederatedLogin(event),
-                error: readDeviceError(event),
-            },
-            theme,
-        }),
+        fn: async (event) => {
+            const realmId = readDeviceRealmId(event);
+            const features = await readFeatures();
+
+            return renderPage(event, config, {
+                url: '/device',
+                data: {
+                    features: realmId ? await readRealmFeatures(client, realmId, features) : features,
+                    realmId,
+                    userCode: readDeviceUserCode(event),
+                    federatedLogin: readDeviceFederatedLogin(event),
+                    error: readDeviceError(event),
+                },
+                theme,
+            });
+        },
     }));
 
     // Only the assets directory is mounted, never dist/client itself: the

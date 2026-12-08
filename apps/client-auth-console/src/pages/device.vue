@@ -22,6 +22,7 @@ export default defineComponent({
     setup() {
         const payload = injectPayload<{
             features?: StatusResponseFeatures,
+            realmId?: string,
             userCode?: string,
             federatedLogin?: { providerId: string },
             error?: string
@@ -51,6 +52,10 @@ export default defineComponent({
         const requestPath = computed<string>(() => {
             const params = new URLSearchParams();
 
+            if (payload.data.realmId) {
+                params.set('realmId', payload.data.realmId);
+            }
+
             if (payload.data.userCode) {
                 params.set('user_code', payload.data.userCode);
             }
@@ -62,6 +67,10 @@ export default defineComponent({
 
         const buildWorkflowLink = (path: string) : LinkProps => {
             const params = new URLSearchParams();
+
+            if (payload.data.realmId) {
+                params.set('realmId', payload.data.realmId);
+            }
 
             params.set('redirect', requestPath.value);
 

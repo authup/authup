@@ -56,7 +56,7 @@ export default defineComponent({
         try {
             entity = ref(await httpClient
                 .role
-                .getOne(route.params.id as string)
+                .getOne(route.params.id as string, { fields: ['+attributes'] })
                 .then((response) => response.data));
         } catch {
             await router.replace({ path: '/roles' });

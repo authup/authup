@@ -6,4 +6,4 @@
  */
 
 /** The sections of `AUserForm`, in their default order. */
-export const USER_FORM_SECTIONS = ['general', 'status'] as const;
+export const USER_FORM_SECTIONS = ['general', 'preferences', 'status', 'attributes'] as const;

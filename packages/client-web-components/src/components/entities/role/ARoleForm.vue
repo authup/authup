@@ -27,6 +27,7 @@ import {
     computed,
     defineComponent,
     reactive,
+    ref,
     useId,
     watch,
 } from 'vue';
@@ -38,16 +39,20 @@ import {
     VCFormTextarea,
 } from '@vuecs/forms';
 import {
+    AAttributesEditor,
     AFormSubmit,
     ANameInput,
     defineEntityManager,
     defineEntityVEmitOptions,
+    useStoredAttributes,
 } from '../../utility/index.ts';
+import type { AttributesEditorChange } from '../../utility/index.ts';
 import { AFormRealmPicker } from '../realm/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
 
 export default defineComponent({
     components: {
+        AAttributesEditor,
         VCFormSection,
         ANameInput,
         AFormRealmPicker,
@@ -96,6 +101,14 @@ export default defineComponent({
             form,
             { group: computed(() => (isEditing.value ? ValidatorGroup.UPDATE : ValidatorGroup.CREATE)) },
         );
+
+        const attributes = ref<AttributesEditorChange>({ patch: {}, valid: true });
+        const onAttributesChange = (next: AttributesEditorChange) => {
+            attributes.value = next;
+        };
+
+        const isInvalid = computed(() => v.$invalid.value || !attributes.value.valid);
+        const storedAttributes = useStoredAttributes(manager.data);
 
         const store = injectStore();
         const storeRefs = storeToRefs(store);
@@ -148,19 +161,24 @@ export default defineComponent({
         initForm();
 
         const submit = async () => {
-            if (v.$invalid.value) {
+            if (isInvalid.value) {
                 return;
             }
+
+            const hasAttributes = Object.keys(attributes.value.patch).length > 0;
 
             await manager.createOrUpdate({
                 ...form,
                 realmId: form.realmId || null,
+                ...(hasAttributes ? { attributes: attributes.value.patch } : {}),
             });
         };
 
         const translationsSection = useTranslations([
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_ATTRIBUTES },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_ATTRIBUTES_HINT },
         ]);
 
         const translationsDefault = useTranslations(
@@ -187,6 +205,9 @@ export default defineComponent({
 
         return {
             translationsSection,
+            isInvalid,
+            storedAttributes,
+            onAttributesChange,
             busy: manager.busy,
             v,
             isEditing,
@@ -279,10 +300,24 @@ export default defineComponent({
                     </IFieldValidation>
                 </template>
             </VCFormSection>
+            <VCFormSection
+                title-tag="h2"
+                data-section="attributes"
+                :title="translationsSection.formSectionAttributes"
+                :description="translationsSection.formSectionAttributesHint"
+            >
+                <div class="vc-form-section-full">
+                    <AAttributesEditor
+                        :value="storedAttributes"
+                        :disabled="busy"
+                        @change="onAttributesChange"
+                    />
+                </div>
+            </VCFormSection>
             <AFormSubmit
                 :is-busy="busy"
                 :is-editing="isEditing"
-                :is-invalid="v.$invalid.value"
+                :is-invalid="isInvalid"
                 @submit="submit"
             />
         </fieldset>

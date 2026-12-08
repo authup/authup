@@ -235,8 +235,9 @@ describe('src/http/controllers/workflows/device-authorization', () => {
 
         expect(body.device_code).toMatch(/^[0-9a-f]{64}$/);
         expect(body.user_code).toMatch(USER_CODE_PATTERN);
+        expect(client.realmId).toBeTruthy();
         expect(body.verification_uri).toEqual(`${publicUrl}/device`);
-        expect(body.verification_uri_complete).toEqual(`${publicUrl}/device?user_code=${body.user_code}`);
+        expect(body.verification_uri_complete).toEqual(`${publicUrl}/device?realmId=${client.realmId}&user_code=${body.user_code}`);
         expect(body.expires_in).toEqual(600);
         expect(body.interval).toEqual(5);
         expect(Object.keys(body).sort()).toEqual([
