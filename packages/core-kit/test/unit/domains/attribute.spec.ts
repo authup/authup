@@ -69,6 +69,18 @@ describe('src/domains/attribute', () => {
         expect(decodeAttributeValue(stored.valueType, stored.value)).toEqual('a\0b');
     });
 
+    it('should store a string holding an unpaired surrogate as JSON', () => {
+        for (const input of ['a\ud800b', 'a\udc00', '\ud800']) {
+            const stored = encodeAttributeValue(input);
+
+            expect(stored.valueType).toEqual(AttributeValueType.JSON);
+            expect(stored.value.isWellFormed()).toBe(true);
+            expect(decodeAttributeValue(stored.valueType, stored.value)).toEqual(input);
+        }
+
+        expect(encodeAttributeValue('a\ud83d\ude00b').valueType).toEqual(AttributeValueType.STRING);
+    });
+
     it('should drop prototype keys from JSON', () => {
         const value = decodeAttributeValue(
             AttributeValueType.JSON,
