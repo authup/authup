@@ -30,9 +30,10 @@ type LegacyAttributeRow = {
  * computes. A secret is never hashed, so it stays as it is; a row with no
  * value has nothing to match.
  *
- * Each row is updated on its own and only while it is still legacy, so a
- * write racing the pass is never overwritten, and a second replica running
- * it converts nothing twice. No subscriber runs: the value reads as before,
+ * Each row is updated on its own and only while it is still legacy and
+ * holds the value read, so a write racing the pass is never overwritten,
+ * not even one of an older replica during a rolling upgrade (it writes
+ * legacy rows), and a second replica running it converts nothing twice. No subscriber runs: the value reads as before,
  * so there is no change to publish or audit.
  *
  * @return the number of rows converted
@@ -87,7 +88,11 @@ export async function convertLegacyAttributes(
                         valueType,
                         valueHash,
                     })
-                    .where({ id: row.id, valueType: AttributeValueType.LEGACY })
+                    .where({
+                        id: row.id,
+                        valueType: AttributeValueType.LEGACY,
+                        value: row.value,
+                    })
                     .callListeners(false)
                     .execute();
 

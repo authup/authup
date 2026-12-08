@@ -225,8 +225,9 @@ without a `Content-Type` sends `application/json` instead.
 ### `@authup/client-web-kit` moves its components to `@authup/client-web-components`
 
 The kit is headless now. Its components, `buildVuecsInstallOptions`, the form defaults and the
-`components` option of `install()` are exported by `@authup/client-web-components`, which
-registers global components through its own `install(app, { components })`.
+`components` option of `install()` move to `@authup/client-web-components`, which registers global
+components through its own `install(app, { components })`. The kit's `install()` keeps everything
+headless (store, HTTP client, translator, validation) and still runs first.
 `@authup/client-web-kit-theme` is `@authup/client-web-components-theme`, and `clientWebKitTheme`
 is `clientWebComponentsTheme`. Also removed from the kit:
 
@@ -246,8 +247,10 @@ translates its labels by spreading `buildAssignmentDefaults()` into the defaults
 common keys `LOCKED`, `NOT_LOCKED` and `EMAIL_NOT_VERIFIED`.
 
 **Action required:** an application built on the kit adds `@authup/client-web-components` (and
-the components theme in place of the kit theme), moves its component imports and install call
-there, and replaces the removed exports as listed above.
+the components theme in place of the kit theme) and moves its component imports there. It keeps
+the kit's `install()` with its headless options and calls the components package's `install()`
+after it, moving only the `components` option over. It replaces the removed exports as listed
+above.
 
 ## v1.0.0-beta.77 (was: next release after v1.0.0-beta.76)
 
