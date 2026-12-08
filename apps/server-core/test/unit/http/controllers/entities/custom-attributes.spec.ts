@@ -13,9 +13,15 @@ import {
     it,
 } from 'vitest';
 import type { AttributeValue } from '@authup/core-kit';
-import { UserAttributeEntity } from '../../../../../src/adapters/database/domains/index.ts';
+import { AttributeKind, AttributeValueType } from '@authup/core-kit';
+import {
+    IdentityProviderAttributeEntity,
+    UserAttributeEntity,
+} from '../../../../../src/adapters/database/domains/index.ts';
+import { hashAttributeValue } from '../../../../../src/adapters/database/helpers/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 import {
+    createFakeOAuth2IdentityProvider,
     createFakeRole,
     createFakeUser,
     expectClientError,
@@ -150,11 +156,12 @@ describe('src/http/controllers (custom attributes)', () => {
         await Promise.all(ids.map((id) => suite.client.user.delete(id)));
     });
 
-    it('should read legacy rows as before and filter a bare one', async () => {
+    it('should read legacy rows as before and filter one once written again', async () => {
         const { data: user } = await suite.client.user.create(createFakeUser());
         const rows = suite.dataSource.getRepository(UserAttributeEntity);
 
-        // rows from before value types: no type, so the column default `legacy`
+        // rows from before value types: no type, so the column default
+        // `legacy`, and no hash until their next write
         await rows.insert([
             {
                 name: 'team',
@@ -174,6 +181,15 @@ describe('src/http/controllers (custom attributes)', () => {
                 userId: user.id,
                 realmId: user.realmId,
             },
+            {
+                // typed, but from before the hash
+                name: 'region',
+                kind: AttributeKind.CUSTOM,
+                valueType: AttributeValueType.STRING,
+                value: 'eu',
+                userId: user.id,
+                realmId: user.realmId,
+            },
         ]);
 
         const { body } = await get(`/users/${user.id}?fields=%2Battributes`);
@@ -182,8 +198,50 @@ describe('src/http/controllers (custom attributes)', () => {
             team: 'sales',
             quoted: 'x',
             flag: true,
+            region: 'eu',
         });
+        expect(await findUserIds('filter[attributes.team]=sales', [user.id])).toEqual([]);
+        expect(await findUserIds('filter[attributes.region]=eu', [user.id])).toEqual([]);
+
+        // the same value: the write still stores the missing hash
+        await suite.client.user.update(user.id, { attributes: { region: 'eu' } });
+
+        expect(await findUserIds('filter[attributes.region]=eu', [user.id])).toEqual([user.id]);
+
+        await suite.client.user.update(user.id, { attributes: { team: 'sales' } });
+
         expect(await findUserIds('filter[attributes.team]=sales', [user.id])).toEqual([user.id]);
+
+        await suite.client.user.delete(user.id);
+    });
+
+    it('should hash a legacy value over the cap when its row is written without a value', async () => {
+        const { data: user } = await suite.client.user.create(createFakeUser());
+        const long = 'y'.repeat(5000);
+
+        await suite.dataSource.getRepository(UserAttributeEntity).insert({
+            name: 'essay',
+            value: long,
+            userId: user.id,
+            realmId: user.realmId,
+        });
+
+        await expectClientError(
+            () => suite.client.user.update(user.id, { attributes: { essay: long } }),
+            { status: 400 },
+        );
+
+        const { data: rows } = await suite.client.userAttribute.getMany({ filters: { userId: user.id, name: 'essay' } });
+
+        expect(rows).toHaveLength(1);
+
+        await suite.client.userAttribute.update(rows[0].id, {});
+
+        expect(await findUserIds(`filter[attributes.essay]=${long}`, [user.id])).toEqual([user.id]);
+
+        const { body } = await get(`/users/${user.id}?fields=%2Battributes`);
+
+        expect(body.data.attributes.essay).toEqual(long);
 
         await suite.client.user.delete(user.id);
     });
@@ -319,5 +377,45 @@ describe('src/http/controllers (custom attributes)', () => {
         expect(body.data[0].attributes).toEqual({ tier: 'gold' });
 
         await suite.client.role.delete(role.id);
+    });
+
+    it('should match a filter case-insensitively, also beyond 255 characters', async () => {
+        const long = `${'x'.repeat(1000)}-${Date.now()}`;
+        const { data: user } = await suite.client.user.create({
+            ...createFakeUser(),
+            attributes: { city: 'Düsseldorf', note: long },
+        });
+        const { data: other } = await suite.client.user.create({
+            ...createFakeUser(),
+            attributes: { city: 'Köln' },
+        });
+        const ids = [user.id, other.id];
+
+        expect(await findUserIds('filter[attributes.city]=DÜSSELDORF', ids)).toEqual([user.id]);
+        expect(await findUserIds('filter[attributes.city]=!düsseldorf', ids)).toEqual([other.id]);
+        expect(await findUserIds('filter[attributes.city]=köln,düsseldorf', ids)).toEqual([...ids].sort());
+        expect(await findUserIds(`filter[attributes.note]=${long.toUpperCase()}`, ids)).toEqual([user.id]);
+
+        const { body } = await get(`/users/${user.id}?fields=%2Battributes`);
+
+        expect(body.data.attributes.note).toEqual(long);
+
+        await Promise.all(ids.map((id) => suite.client.user.delete(id)));
+    });
+
+    it('should store no value hash for an identity provider secret', async () => {
+        const { data: provider } = await suite.client.identityProvider.create(createFakeOAuth2IdentityProvider({ clientId: 'Client' }));
+
+        const rows = await suite.dataSource.getRepository(IdentityProviderAttributeEntity)
+            .createQueryBuilder('attribute')
+            .addSelect('attribute.valueHash')
+            .where('attribute.providerId = :id', { id: provider.id })
+            .getMany();
+        const byName = Object.fromEntries(rows.map((row) => [row.name, row.valueHash]));
+
+        expect(byName.clientSecret).toBeNull();
+        expect(byName.clientId).toEqual(hashAttributeValue('Client'));
+
+        await suite.client.identityProvider.delete(provider.id);
     });
 });

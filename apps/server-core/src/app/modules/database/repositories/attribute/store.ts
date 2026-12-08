@@ -6,9 +6,10 @@
  */
 
 import type { KeyValueOperand } from '@rapiq/adapter-kit';
-import type { TypeormKeyResolver } from '@rapiq/adapter-typeorm';
-import { keyTableResolver } from '@rapiq/adapter-typeorm';
-import type { KeyResolverMap } from '@rapiq/core';
+import type { SqlKeyFragment } from '@rapiq/adapter-sql';
+import type { TypeormKeyContext, TypeormKeyResolver, TypeormKeyTableResolverOptions } from '@rapiq/adapter-typeorm';
+import { TypeormKeyTableResolver } from '@rapiq/adapter-typeorm';
+import type { ConditionPlan, KeyResolverMap, SchemaKey } from '@rapiq/core';
 import { defineKeyResolvers, eq, inArray } from '@rapiq/core';
 import type {
     EntityManager,
@@ -29,10 +30,12 @@ import {
     RealmAttributeName,
     UserAttributeName,
     decodeAttributeValue,
-    encodeAttributeValue,
 } from '@authup/core-kit';
 import { POLICY_OPTION_NAMES } from '@authup/access';
 import { hasOwnProperty, isObject } from '@authup/kit';
+import type { AttributeColumns } from '../../../../../adapters/database/helpers/index.ts';
+import { encodeAttributeColumns, hashAttributeValue } from '../../../../../adapters/database/helpers/index.ts';
+import { IDENTITY_PROVIDER_SECRET_ATTRIBUTES } from '../../../../../core/identity/provider/constants.ts';
 import {
     IdentityProviderAttributeEntity,
     PolicyAttributeEntity,
@@ -54,6 +57,7 @@ type AttributeRow = {
     kind: `${AttributeKind}`,
     valueType: `${AttributeValueType}`,
     value: string | null,
+    valueHash?: string | null,
     realmId: string | null,
 };
 
@@ -69,6 +73,11 @@ export type AttributeStore = {
     foreignKey: string,
     properties?: string[] | 'all',
     attributes?: boolean,
+    /**
+     * Names stored without a `value_hash`: a secret is never filtered on,
+     * and its hash would answer a guess offline.
+     */
+    unhashed?: readonly string[],
 };
 
 export type AttributeStoreParent = {
@@ -93,12 +102,40 @@ function decode(row: AttributeRow) : unknown {
     return decodeAttributeValue(row.valueType, row.value);
 }
 
-function isRowCurrent(row: AttributeRow, value: unknown, realmId: string | null) : boolean {
-    const encoded = encodeAttributeValue(value);
-
-    return row.valueType === encoded.valueType &&
-        row.value === encoded.value &&
+/**
+ * Whether a stored row already holds the columns a write would store. The
+ * hash counts too, so a row written before it existed gets it on its next
+ * write even when its value is unchanged.
+ */
+function isRowCurrent(row: AttributeRow, columns: AttributeColumns, realmId: string | null) : boolean {
+    return row.valueType === columns.valueType &&
+        row.value === columns.value &&
+        (row.valueHash ?? null) === columns.valueHash &&
         row.realmId === realmId;
+}
+
+/**
+ * A filter compares the operand's text through its hash: the value
+ * column has no length bound an index could hold, the `(kind, name,
+ * value_hash)` index serves the hash.
+ */
+function hashOperand(text: string) : string {
+    return hashAttributeValue(text) as string;
+}
+
+function encodeColumns(store: AttributeStore, name: string, value: unknown) : AttributeColumns {
+    return encodeAttributeColumns(value, { hashed: !store.unhashed?.includes(name) });
+}
+
+/**
+ * The rows matching `where`, with the `value_hash` no read selects, so
+ * `isRowCurrent` can compare it.
+ */
+function findRows(repository: Repository<AttributeRow>, where: Record<string, unknown>) : Promise<AttributeRow[]> {
+    return repository.find({
+        where: where as any,
+        select: Object.fromEntries(repository.metadata.columns.map((column) => [column.propertyName, true])) as any,
+    });
 }
 
 /**
@@ -114,26 +151,43 @@ function isRowCurrent(row: AttributeRow, value: unknown, realmId: string | null)
 function encodeOperand(operand: unknown) : KeyValueOperand | undefined {
     if (typeof operand === 'string') {
         return {
-            value: operand,
+            value: hashOperand(operand),
             condition: inArray('valueType', [AttributeValueType.STRING, AttributeValueType.LEGACY]),
         };
     }
 
     if (typeof operand === 'number' && Number.isFinite(operand)) {
         return {
-            value: `${operand}`,
+            value: hashOperand(`${operand}`),
             condition: inArray('valueType', [AttributeValueType.NUMBER, AttributeValueType.STRING, AttributeValueType.LEGACY]),
         };
     }
 
     if (typeof operand === 'boolean') {
         return {
-            value: operand ? 'true' : 'false',
+            value: hashOperand(operand ? 'true' : 'false'),
             condition: inArray('valueType', [AttributeValueType.BOOLEAN, AttributeValueType.STRING, AttributeValueType.LEGACY]),
         };
     }
 
     return undefined;
+}
+
+// Upstream: tada5hi/rapiq#1101 (a source option to filter on its own column without folding)
+/**
+ * A key table resolver comparing a filter operand with `value_hash`
+ * exactly: the hash is case-insensitive by construction, and the
+ * `lower()` a folded comparison renders on postgres would keep the index
+ * from serving it.
+ */
+class AttributeKeyTableResolver extends TypeormKeyTableResolver<AttributeRow> {
+    override filter(key: SchemaKey, plan: ConditionPlan, context: TypeormKeyContext) : SqlKeyFragment {
+        return super.filter(key, 'caseFold' in plan ? { ...plan, caseFold: false } : plan, context);
+    }
+}
+
+function attributeKeyTableResolver(options: TypeormKeyTableResolverOptions<AttributeRow>) : TypeormKeyResolver {
+    return new AttributeKeyTableResolver({ ...options, valueColumn: 'valueHash' });
 }
 
 /**
@@ -146,7 +200,7 @@ export function buildAttributeKeyResolvers(store: AttributeStore, keys?: string[
     const properties = store.properties === 'all' ? keys : store.properties;
 
     if (properties && properties.length > 0) {
-        resolvers.push(keyTableResolver<AttributeRow>({
+        resolvers.push(attributeKeyTableResolver({
             target: store.target,
             foreignKey: store.foreignKey,
             keys: properties,
@@ -157,7 +211,7 @@ export function buildAttributeKeyResolvers(store: AttributeStore, keys?: string[
     }
 
     if (store.attributes) {
-        resolvers.push(keyTableResolver<AttributeRow>({
+        resolvers.push(attributeKeyTableResolver({
             target: store.target,
             foreignKey: store.foreignKey,
             prefix: ATTRIBUTES_RELATION,
@@ -314,7 +368,7 @@ async function writeKind(
 
     const repository = manager.getRepository(store.target);
     const where = { [store.foreignKey]: parent.id, kind } as Record<string, unknown>;
-    const existing = await repository.findBy({ ...where, name: In(names) } as any);
+    const existing = await findRows(repository, { ...where, name: In(names) });
     const byName = new Map(existing.map((row) => [row.name, row]));
 
     const removals : AttributeRow[] = [];
@@ -332,7 +386,9 @@ async function writeKind(
             continue;
         }
 
-        if (row && isRowCurrent(row, value, parent.realmId)) {
+        const columns = encodeColumns(store, name, value);
+
+        if (row && isRowCurrent(row, columns, parent.realmId)) {
             continue;
         }
 
@@ -341,7 +397,7 @@ async function writeKind(
             ...where,
             name,
             realmId: parent.realmId,
-            ...encodeAttributeValue(value),
+            ...columns,
         });
     }
 
@@ -467,15 +523,15 @@ async function isAttributeStoreChanged(
                 return !!row;
             }
 
-            return !row || !isRowCurrent(row, value, parent.realmId);
+            return !row || !isRowCurrent(row, encodeColumns(store, name, value), parent.realmId);
         });
     };
 
     if (properties) {
-        const rows = await repository.findBy({
+        const rows = await findRows(repository, {
             [store.foreignKey]: parent.id,
             kind: AttributeKind.INTERNAL,
-        } as any);
+        });
 
         if (isKindChanged(rows, properties)) {
             return true;
@@ -498,11 +554,11 @@ async function isAttributeStoreChanged(
     if (attributes) {
         const names = Object.keys(attributes);
         const rows = names.length > 0 ?
-            await repository.findBy({
+            await findRows(repository, {
                 [store.foreignKey]: parent.id,
                 kind: AttributeKind.CUSTOM,
                 name: In(names),
-            } as any) :
+            }) :
             [];
 
         if (isKindChanged(rows, attributes)) {
@@ -683,6 +739,7 @@ export const IDENTITY_PROVIDER_ATTRIBUTE_STORE : AttributeStore = {
     target: IdentityProviderAttributeEntity,
     foreignKey: 'providerId',
     properties: IDENTITY_PROVIDER_PROPERTY_NAMES_ALL,
+    unhashed: IDENTITY_PROVIDER_SECRET_ATTRIBUTES,
 };
 
 /**

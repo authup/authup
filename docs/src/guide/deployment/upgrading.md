@@ -17,17 +17,19 @@ Roles gain the same map. Both are written as `attributes: { key: value }` in the
 body; a `null` value deletes the key, and keys the body does not name are kept. `locale` and
 `colorMode` stay top-level user fields and are written through the user
 (`POST /users/:id` with `{ locale }`); a `/user-attributes` row named `locale` or `colorMode` is
-refused with `400`. Stored values read exactly as before. A string stored before the upgrade
-in its JSON-quoted form (most values written since beta.66) is matched by an attribute filter only
-once it is written again.
+refused with `400`. Stored values read exactly as before, but a value stored before the upgrade is
+matched by an attribute filter (`filter[attributes.<key>]`, `filter[locale]`) only once it is
+written again; a negated filter (`!value`) does not exclude it until then. A stored value longer
+than the 4096-character limit cannot be sent again through the user or role body: write its row
+through `POST /user-attributes/:id` (or `/role-attributes/:id`) without a `value` to keep it as is.
 
 A custom attribute key consists of dot-separated segments of letters, digits and `_`, with `-` and
-`:` inside a segment; a value is any JSON value but `null`, at most 255 characters as stored (a
+`:` inside a segment; a value is any JSON value but `null`, at most 4096 characters as stored (a
 string as is, a number or boolean as its text, an object or array as JSON); an entity holds at
 most 100 keys. Writes outside these rules answer `400`; a
-stored key outside them stays readable but cannot be filtered. The migration refuses to run while a
-user or role attribute row holds a value longer than 255 characters: shorten or delete such rows
-before upgrading. A user's identity no longer carries a `clientId`, which was read
+stored key outside them stays readable but cannot be filtered. Existing values of any length are
+kept. An attribute filter matches case-insensitively but accent-sensitively on every database, so
+on MySQL `Dusseldorf` no longer matches `Düsseldorf`. A user's identity no longer carries a `clientId`, which was read
 from such a row.
 
 **Action required:** read custom user data from `attributes` (with `fields=+attributes`) instead of

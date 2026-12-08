@@ -9,10 +9,10 @@ import {
     ATTRIBUTE_CUSTOM_KEYS_MAX,
     AttributeKind,
     decodeAttributeRow,
-    encodeAttributeValue,
 } from '@authup/core-kit';
 import { ValidationError } from '@authup/errors';
 import type { FindOptionsWhere, Repository, SelectQueryBuilder } from 'typeorm';
+import { encodeAttributeColumns } from '../../../../../adapters/database/helpers/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import type { EntityRepositoryAdapterOptions } from '../entity/index.ts';
 import type { AttributeRow } from './types.ts';
@@ -75,11 +75,16 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
 
         const stored = await super.save({
             ...entity,
-            ...encodeAttributeValue(entity.value),
+            ...encodeAttributeColumns(entity.value),
             kind: AttributeKind.CUSTOM,
         });
 
-        return Object.assign(entity, stored, { value: entity.value });
+        const output = Object.assign(entity, stored, { value: entity.value });
+
+        // the filter column, which no read selects
+        delete (output as { valueHash?: string | null }).valueHash;
+
+        return output;
     }
 
     protected override async extendMany(entities: T[]): Promise<void> {

@@ -108,10 +108,13 @@ describe('src/http/controllers/user-attribute', () => {
         const name = `updated_${Date.now()}`;
         const { data: created } = await suite.client.userAttribute.create({ name, value: 'x' });
 
+        expect(created).not.toHaveProperty('valueHash');
+
         const { data: retyped } = await suite.client.userAttribute.update(created.id, { value: { a: 1 } });
 
         expect(retyped.value).toEqual({ a: 1 });
         expect(retyped.valueType).toEqual('json');
+        expect(retyped).not.toHaveProperty('valueHash');
 
         const { data: read } = await suite.client.userAttribute.getOne(created.id);
 

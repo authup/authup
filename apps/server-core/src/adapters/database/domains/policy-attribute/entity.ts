@@ -23,6 +23,7 @@ import { PolicyEntity } from '../policy/entity.ts';
 import { RealmEntity } from '../realm/index.ts';
 
 @Unique(['name', 'policyId', 'kind'])
+@Index(['kind', 'name', 'valueHash'])
 @Entity({ name: 'auth_policy_attributes' })
 export class PolicyAttributeEntity implements PolicyAttribute {
     @PrimaryGeneratedColumn('uuid')
@@ -58,6 +59,21 @@ export class PolicyAttributeEntity implements PolicyAttribute {
         nullable: true,
     })
     value: string | null;
+
+    /**
+     * SHA-256 of the lowercased `value`, computed in node
+     * (`hashAttributeValue`): what a filter on the attribute compares,
+     * since `value` has no length bound an index could hold. `NULL` for a
+     * row a filter never reads (a secret).
+     */
+    @Column({
+        name: 'value_hash',
+        type: 'varchar',
+        length: 64,
+        nullable: true,
+        select: false,
+    })
+    valueHash?: string | null;
 
     // ------------------------------------------------------------------
 

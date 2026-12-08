@@ -23,7 +23,7 @@ import { RealmEntity } from '../realm/index.ts';
 import { RoleEntity } from '../role/entity.ts';
 
 @Unique(['name', 'roleId', 'kind'])
-@Index(['kind', 'name', 'value'])
+@Index(['kind', 'name', 'valueHash'])
 @Entity({ name: 'auth_role_attributes' })
 export class RoleAttributeEntity implements RoleAttribute {
     @PrimaryGeneratedColumn('uuid')
@@ -55,11 +55,25 @@ export class RoleAttributeEntity implements RoleAttribute {
      * repository adapters encode on write and decode on read.
      */
     @Column({
-        type: 'varchar',
-        length: 255,
+        type: 'text',
         nullable: true,
     })
     value: string | null;
+
+    /**
+     * SHA-256 of the lowercased `value`, computed in node
+     * (`hashAttributeValue`): what a filter on the attribute compares,
+     * since `value` has no length bound an index could hold. `NULL` for a
+     * row a filter never reads (a secret).
+     */
+    @Column({
+        name: 'value_hash',
+        type: 'varchar',
+        length: 64,
+        nullable: true,
+        select: false,
+    })
+    valueHash?: string | null;
 
     // ------------------------------------------------------------------
 
