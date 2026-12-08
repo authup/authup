@@ -1,7 +1,7 @@
 {
     "name": "@authup/server-config",
     "type": "module",
-    "version": "1.0.0-beta.77",
+    "version": "1.0.0-beta.78",
     "description": "Every key of authup.yml, declared once: path, environment variable, default, reader and zod type.",
     "license": "Apache-2.0",
     "exports": {
@@ -51,9 +51,9 @@
     },
     "homepage": "https://github.com/authup/authup#readme",
     "dependencies": {
-        "@authup/core-kit": "^1.0.0-beta.77",
-        "@authup/kit": "^1.0.0-beta.77",
-        "@authup/server-config-kit": "^1.0.0-beta.77",
+        "@authup/core-kit": "^1.0.0-beta.78",
+        "@authup/kit": "^1.0.0-beta.78",
+        "@authup/server-config-kit": "^1.0.0-beta.78",
         "confinity": "^2.0.1",
         "envix": "^2.0.1",
         "zod": "^4.6.7"

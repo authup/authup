@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.0-beta.78](https://github.com/authup/authup/compare/v1.0.0-beta.77...v1.0.0-beta.78) (2026-12-08)
+
+
+### Bug Fixes
+
+* beta.78 review follow-ups (policy options, legacy attributes, refresh queue, versions) ([#4046](https://github.com/authup/authup/issues/4046)) ([01c08b9](https://github.com/authup/authup/commit/01c08b927d86925e7e84dad56a785423ec28a092))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/server-adapter-kit bumped from ^1.0.0-beta.77 to ^1.0.0-beta.78
+  * devDependencies
+    * @authup/core-http-kit bumped from ^1.0.0-beta.77 to ^1.0.0-beta.78
+    * @authup/errors bumped from ^1.0.0-beta.77 to ^1.0.0-beta.78
+    * @authup/server-kit bumped from ^1.0.0-beta.77 to ^1.0.0-beta.78
+    * @authup/specs bumped from ^1.0.0-beta.77 to ^1.0.0-beta.78
+
 ## [1.0.0-beta.77](https://github.com/authup/authup/compare/v1.0.0-beta.76...v1.0.0-beta.77) (2026-11-23)
 
 
