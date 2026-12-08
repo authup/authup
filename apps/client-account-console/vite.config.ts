@@ -27,7 +27,12 @@ export default defineConfig({
     // keeps it that way. See apps/client-admin-console/vite.config.ts. Only
     // one standalone console can hold the port, so run the other through
     // `authup dev` (or give it its own TRUSTED_ORIGINS entry).
-    server: { strictPort: true },
+    // `fs.strict: 'extended'` checks every module request against the
+    // allow/deny lists before a plugin loads it (see apps/authup dev mode).
+    server: {
+        strictPort: true,
+        fs: { strict: 'extended' },
+    },
     plugins: [
         vuePlugin(),
         tailwindcss(),

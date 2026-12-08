@@ -26,6 +26,9 @@ export default defineConfig(({ command }) => ({
     // ...) stay where discovery and the mail deep links point, and
     // `/console/auth` itself serves nothing.
     base: '/console/auth/',
+    // `fs.strict: 'extended'` checks every module request against the
+    // allow/deny lists before a plugin loads it (see apps/authup dev mode).
+    server: { fs: { strict: 'extended' } },
     plugins: [
         vuePlugin(),
         tailwindcss(),

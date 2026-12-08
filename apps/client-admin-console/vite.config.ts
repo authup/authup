@@ -33,7 +33,12 @@ export default defineConfig({
     // `npm run dev` at the repository root (`authup dev`) needs no seed at
     // all: it serves this console on server-core's own origin, so no
     // cross-origin redirect is ever made.
-    server: { strictPort: true },
+    // `fs.strict: 'extended'` checks every module request against the
+    // allow/deny lists before a plugin loads it (see apps/authup dev mode).
+    server: {
+        strictPort: true,
+        fs: { strict: 'extended' },
+    },
     experimental: {
         // Asset URLs that JavaScript resolves at RUNTIME (the preload helper
         // fetching a lazy route's stylesheet) must be relative to the
