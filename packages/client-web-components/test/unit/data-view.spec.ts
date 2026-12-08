@@ -5,7 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { install } from '@authup/client-web-kit';
+import { PermissionEvaluator } from '@authup/access';
+import { injectStore, install } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import vuecs from '@vuecs/core';
 import installOverlays from '@vuecs/overlays';
@@ -14,7 +15,13 @@ import { flushPromises, mount } from '@vue/test-utils';
 import type { FilterStore } from '@vuecs/filters';
 import { createMemoryFilterStore } from '@vuecs/filters';
 import { createPinia } from 'pinia';
-import { describe, expect, it } from 'vitest';
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import type { App } from 'vue';
 import { AUsers, AUsersView, provideDataViewStore } from '../../src/index.ts';
 
@@ -189,6 +196,106 @@ describe('data view page clamp', () => {
         expect(urls).toHaveLength(3);
         expect(urls[2]).not.toContain('page[offset]=10');
         expect(store.values.value.page).toBeUndefined();
+    });
+});
+
+describe('data view page clamp over a folder scope', () => {
+    const REALM_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
+    const FOLDERS : Record<string, { id: string, total: number }> = {
+        small: { id: '1a2b3c4d-0000-4000-8000-000000000001', total: 11 },
+        big: { id: '1a2b3c4d-0000-4000-8000-000000000002', total: 35 },
+    };
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    // page 3 lies past the old folder's 11 rows but within the new one's 35;
+    // page 5 lies past both, so it is clamped once, against the new total
+    it.each([
+        ['3', '3', 20, 1],
+        ['5', '4', 30, 2],
+    ])('should clamp page %s against the folder it navigates to, not the one it leaves', async (page, expected, offset, requests) => {
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluate').mockResolvedValue(undefined);
+
+        const urls : string[] = [];
+        const pinia = createPinia();
+        const httpClient = createFakeClient({
+            handlers: {
+                'GET /paths': (request: { url: string }) => {
+                    const url = decodeURIComponent(request.url);
+                    const data = Object.entries(FOLDERS)
+                        .filter(([path]) => !url.includes('startsWith') || url.includes(`'${path}`))
+                        .map(([path, folder]) => ({
+                            id: folder.id,
+                            path,
+                            realmId: REALM_ID,
+                        }));
+
+                    return { data, meta: { total: data.length } };
+                },
+                'GET /users': (request: { url: string }) => {
+                    const url = decodeURIComponent(request.url);
+                    const folder = Object.values(FOLDERS).find((entry) => url.includes(entry.id));
+
+                    urls.push(url);
+
+                    return {
+                        data: [user('alice')],
+                        meta: {
+                            total: folder ? folder.total : 0,
+                            limit: 10,
+                            offset: Number(/page\[offset]=(\d+)/.exec(url)?.[1] ?? 0),
+                        },
+                    };
+                },
+            },
+        });
+        const store = createMemoryFilterStore({ path: 'small', page: '2' });
+
+        mount(AUsersView, {
+            global: {
+                stubs: { VCIcon: true },
+                plugins: [
+                    pinia,
+                    [vuecs, {}],
+                    installOverlays,
+                    installTable,
+                    [{ install }, {
+                        baseURL: 'http://fake.test',
+                        httpClient,
+                        pinia,
+                        isServer: true,
+                        translatorLocale: 'en',
+                        cookieGet: noop,
+                        cookieSet: noop,
+                        cookieUnset: noop,
+                    }],
+                    {
+                        install: (app: App) => {
+                            injectStore(pinia, app).setRealmManagement({ id: REALM_ID, name: 'other' });
+                            provideDataViewStore(store, app);
+                        },
+                    },
+                ],
+            },
+        });
+
+        await vi.waitFor(() => expect(urls.at(-1)).toContain(FOLDERS.small!.id));
+        await flushPromises();
+
+        expect(urls.at(-1)).toContain('page[offset]=10');
+
+        // back / forward: another folder and its page in one navigation
+        store.set({ path: 'big', page });
+
+        await vi.waitFor(() => expect(urls.at(-1)).toContain(FOLDERS.big!.id));
+        await flushPromises();
+
+        expect(store.values.value.page).toEqual(expected);
+        expect(urls.at(-1)).toContain(`page[offset]=${offset}`);
+        expect(urls.filter((url) => url.includes(FOLDERS.big!.id))).toHaveLength(requests);
     });
 });
 

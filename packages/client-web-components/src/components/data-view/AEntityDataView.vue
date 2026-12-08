@@ -85,13 +85,41 @@ export default defineComponent({
         // so the list does not load page 1 and jump.
         let owed = props.view.pending.value || pagination.page.value > 1;
 
+        // The footer clamps the page against the total of the rows it shows.
+        // While a folder resolves, those rows belong to the previous scope, so
+        // a page the new folder holds would be clamped against the old total.
+        // Clamping is off from the start of a pending phase until a load
+        // issued after it has supplied the new total; turning it back on
+        // re-checks the page against that total.
+        const clampable = ref(!owed);
+
+        watch(() => props.view.pending.value, (pending) => {
+            if (pending) {
+                clampable.value = false;
+            }
+        }, { flush: 'sync' });
+
+        let reloads = 0;
+
+        const load = async () => {
+            reloads += 1;
+
+            const id = reloads;
+
+            await reload();
+
+            if (id === reloads && !props.view.pending.value) {
+                clampable.value = true;
+            }
+        };
+
         const settle = () => {
             if (!owed || props.view.pending.value) {
                 return;
             }
 
             owed = false;
-            void reload();
+            void load();
         };
 
         onMounted(settle);
@@ -146,7 +174,7 @@ export default defineComponent({
                 return;
             }
 
-            void reload();
+            void load();
         }, { flush: 'post' });
 
         // A function, not a computed: `slots` is not reactive, so a computed
@@ -167,6 +195,7 @@ export default defineComponent({
 
         return {
             cellSlots,
+            clampable,
             collection,
             handleDeleted: (entity: ObjectLiteral) => emit('deleted', entity),
             handleFailed: (error: Error) => emit('failed', error),
@@ -245,7 +274,7 @@ export default defineComponent({
                 <APagination
                     :busy="props.busy"
                     :meta="props.meta"
-                    clamp-page
+                    :clamp-page="clampable"
                     :state="pagination"
                 />
             </template>
