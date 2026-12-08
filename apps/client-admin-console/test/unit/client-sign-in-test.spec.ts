@@ -343,6 +343,51 @@ describe('src/components/record/ClientSignInTest.vue', () => {
         expect(modalHas('[data-client-test-exchange]')).toBe(false);
     });
 
+    it('lists only the callback fields it received, the error marked', async () => {
+        saveAttempt(attemptFor('s1'));
+        saveResult('s1', { error: 'access_denied', errorDescription: 'denied' });
+
+        await mountTest(buildClient({ redirectUri: callbackURI() }), {}, '/?test=s1');
+
+        const terms = Array.from(document.body.querySelectorAll('[data-client-test-result] dt'))
+            .map((element) => element.textContent?.trim());
+
+        expect(terms).toEqual(['error', 'error_description']);
+
+        const error = inModal('[data-client-test-callback-error]');
+
+        expect(error.text()).toEqual('access_denied');
+        expect(error.classes()).toContain('text-error');
+    });
+
+    it('lists the decoded claims, a non-string one as JSON and an empty one as empty', async () => {
+        saveAttempt(attemptFor('s1'));
+        saveResult('s1', { code: 'c1' });
+
+        await mountTest(buildClient({ redirectUri: callbackURI() }), {
+            'POST /token': () => ({
+                access_token: buildToken({
+                    sub: 'u1',
+                    amr: ['pwd'],
+                    acr: '',
+                }),
+                token_type: 'Bearer',
+            }),
+        }, '/?test=s1');
+
+        await inModal('[data-client-test-exchange]').trigger('click');
+        await flushPromises();
+
+        const pairs = Array.from(document.body.querySelectorAll('[data-client-test-token="access_token"] dt'))
+            .map((term) => [term.textContent?.trim(), term.nextElementSibling?.textContent?.trim()]);
+
+        expect(pairs).toEqual([
+            ['sub', 'u1'],
+            ['amr', '["pwd"]'],
+            ['acr', ''],
+        ]);
+    });
+
     it('keeps the code exchange after a client credentials run', async () => {
         saveAttempt(attemptFor('s1'));
         saveResult('s1', { code: 'c1' });

@@ -4,6 +4,9 @@ import { ClientAuthMethod } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { useTranslationsForNamespace } from '@authup/client-web-kit';
 import { VCButton } from '@vuecs/button';
+import { extend } from '@vuecs/core';
+import type { DescriptionListItem } from '@vuecs/elements';
+import { VCDescriptionList } from '@vuecs/elements';
 import { VCFormGroup, VCFormInput } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
@@ -31,6 +34,7 @@ const CLAIMS = ['sub', 'scope', 'amr', 'acr', 'exp', 'nonce'];
 export default defineComponent({
     components: {
         VCButton,
+        VCDescriptionList,
         VCFormGroup,
         VCFormInput,
     },
@@ -180,10 +184,33 @@ export default defineComponent({
             revoked.value = true;
         });
 
+        const format = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
+
+        const resultItems = computed<DescriptionListItem[]>(() => [
+            {
+                key: 'code',
+                label: 'code',
+                value: props.result?.code,
+                hidden: !props.result?.code,
+            },
+            {
+                key: 'error',
+                label: 'error',
+                value: props.result?.error,
+                hidden: !props.result?.error,
+            },
+            {
+                key: 'errorDescription',
+                label: 'error_description',
+                value: props.result?.errorDescription,
+                hidden: !props.result?.errorDescription,
+            },
+        ]);
+
         const decoded = computed(() => {
             const entries : {
                 key: string,
-                claims: Record<string, unknown>,
+                claims: DescriptionListItem[],
                 raw: Record<string, unknown>
             }[] = [];
 
@@ -202,9 +229,13 @@ export default defineComponent({
 
                 entries.push({
                     key,
-                    claims: Object.fromEntries(CLAIMS
+                    claims: CLAIMS
                         .filter((claim) => typeof jwt.payload[claim] !== 'undefined')
-                        .map((claim) => [claim, jwt.payload[claim]])),
+                        .map((claim) => ({
+                            key: claim,
+                            label: claim,
+                            value: format(jwt.payload[claim]),
+                        })),
                     raw: jwt.payload,
                 });
             }
@@ -222,7 +253,6 @@ export default defineComponent({
             return !jwt || jwt.payload.nonce !== props.attempt.nonce;
         });
 
-        const format = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
         const formatJSON = (value: unknown) => JSON.stringify(value, null, 2);
 
         return {
@@ -233,12 +263,16 @@ export default defineComponent({
             error,
             exchange,
             exchanged,
-            format,
             formatJSON,
+            // a token view: monospaced values, columns narrow enough for a
+            // claim name and a short value, so the claims of one token line up
+            listMinColumnWidth: '12rem',
+            listThemeClass: { term: extend('font-mono'), description: extend('font-mono break-all') },
             introspect,
             nonceMismatch,
             output,
             refresh,
+            resultItems,
             revoke,
             revoked,
             runClientCredentials,
@@ -259,27 +293,21 @@ export default defineComponent({
             v-if="result"
             data-client-test-result
         >
-            <dl class="text-sm grid grid-cols-[auto_1fr] gap-x-3">
-                <template v-if="result.code">
-                    <dt>code</dt>
-                    <dd class="font-mono break-all">
-                        {{ result.code }}
-                    </dd>
+            <VCDescriptionList
+                :items="resultItems"
+                :min-column-width="listMinColumnWidth"
+                :theme-class="{ term: listThemeClass.term }"
+            >
+                <template #value-code="{ value }">
+                    <span class="font-mono break-all">{{ value }}</span>
                 </template>
-                <template v-if="result.error">
-                    <dt>error</dt>
-                    <dd
+                <template #value-error="{ value }">
+                    <span
                         class="font-mono text-error"
                         data-client-test-callback-error
-                    >
-                        {{ result.error }}
-                    </dd>
+                    >{{ value }}</span>
                 </template>
-                <template v-if="result.errorDescription">
-                    <dt>error_description</dt>
-                    <dd>{{ result.errorDescription }}</dd>
-                </template>
-            </dl>
+            </VCDescriptionList>
         </div>
 
         <p
@@ -386,19 +414,13 @@ export default defineComponent({
             <h4 class="text-sm font-semibold font-mono">
                 {{ entry.key }}
             </h4>
-            <dl class="text-sm grid grid-cols-[auto_1fr] gap-x-3">
-                <template
-                    v-for="(value, claim) in entry.claims"
-                    :key="claim"
-                >
-                    <dt class="font-mono">
-                        {{ claim }}
-                    </dt>
-                    <dd class="font-mono break-all">
-                        {{ format(value) }}
-                    </dd>
-                </template>
-            </dl>
+            <!-- an empty claim stays empty: it is the token's value, not a missing one -->
+            <VCDescriptionList
+                :items="entry.claims"
+                :min-column-width="listMinColumnWidth"
+                :theme-class="listThemeClass"
+                placeholder=""
+            />
             <details>
                 <summary class="text-xs text-fg-muted cursor-pointer">
                     JSON
