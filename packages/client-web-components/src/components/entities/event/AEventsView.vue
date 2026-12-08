@@ -272,6 +272,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ANY },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.ACTIVITY },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SEARCH },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.LOADING },
             {
                 namespace: TranslatorTranslationNamespace.ENTITY,
                 key: TranslatorTranslationEntityKey.EVENT,
@@ -555,6 +556,7 @@ export default defineComponent({
                     :model-value="values.performer ?? null"
                     :options="performerOptions"
                     :busy="performerBusy"
+                    :busy-content="translations.loading"
                     :placeholder="translations.search"
                     :aria-label="translations.performedBy"
                     :clear-label="translations.filterAny"
