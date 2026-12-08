@@ -9,13 +9,12 @@ import { appendQueryConditions, narrowReadScope } from '@authup/access';
 import { ValidationError } from '@authup/errors';
 import type { ActorContext, ICache } from '@authup/server-kit';
 import {
+    collectConditionFields,
     eq,
-    isFilter,
-    isFilters,
     lt,
     not,
 } from '@rapiq/core';
-import type { ICondition, IQuery } from '@rapiq/core';
+import type { IQuery } from '@rapiq/core';
 import { decodeQuery, queryCodec } from '../query/module.ts';
 import { STATS_CACHE_TTL } from './constants.ts';
 import type {
@@ -32,21 +31,11 @@ import {
     splitWindowConditions,
 } from './window.ts';
 
-function collectFields(condition: ICondition, output: Set<string>): void {
-    if (isFilters(condition)) {
-        condition.value.forEach((child) => collectFields(child, output));
-    } else if (isFilter(condition)) {
-        output.add(condition.field);
-    }
-}
-
 /**
  * Every column a grouped query reads: filter leaves, groups, aggregates.
  */
 function readReferencedColumns(query: IQuery): string[] {
-    const output = new Set<string>();
-
-    collectFields(query.filters, output);
+    const output = new Set<string>(collectConditionFields(query.filters));
 
     for (const group of query.groups?.value ?? []) {
         output.add(group.lowering?.field ?? group.key);
