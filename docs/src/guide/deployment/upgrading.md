@@ -5,7 +5,11 @@ Entries are grouped by release, newest first. Routine changes (features, fixes) 
 [changelog](https://github.com/authup/authup/blob/master/CHANGELOG.md); anything listed here
 either requires operator action or deliberately changes behavior.
 
-## Next release (after v1.0.0-beta.77)
+## Next release (after v1.0.0-beta.78)
+
+No action-required changes yet.
+
+## v1.0.0-beta.78 (was: next release after v1.0.0-beta.77)
 
 ### Custom user and role attributes move under `attributes`
 
