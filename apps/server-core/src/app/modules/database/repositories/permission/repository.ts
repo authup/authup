@@ -24,7 +24,6 @@ export class PermissionRepositoryAdapter extends EntityRepositoryAdapter<Permiss
             target: PermissionEntity,
             entity: 'permission',
             // the per-row gate reads `realmId` (issue #3574) and the owning client (#3907)
-            realmScope: { extraColumns: ['clientId'] },
             realmRepository: createRealmNameResolver(ctx.realmRepository),
         });
     }

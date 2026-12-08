@@ -41,6 +41,7 @@ export const roleSchema = defineSchema<Role>({
         ['attributes.*'],
     ],
     fields: {
+        required: ['id', 'realmId', 'clientId'],
         default: [...fields],
         allowed: [...fields, 'attributes.*'],
     },

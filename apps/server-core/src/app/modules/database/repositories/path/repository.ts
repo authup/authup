@@ -30,7 +30,6 @@ export class PathRepositoryAdapter extends EntityRepositoryAdapter<Path> impleme
             target: PathEntity,
             entity: 'path',
             // the per-row realm gate reads `realmId` (issue #3574)
-            realmScope: {},
             realmRepository: createRealmNameResolver(ctx.realmRepository),
             // a folder is addressed by its FULL path, never by the single
             // segment `name`: the name repeats across the tree while the

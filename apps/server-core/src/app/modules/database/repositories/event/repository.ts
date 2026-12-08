@@ -21,7 +21,7 @@ import type {
     IEventRepository,
 } from '../../../../../core/index.ts';
 import { EVENT_RETENTION_SWEEP_BATCH_SIZE } from '../../../../../core/index.ts';
-import { applyRealmScopeSelect, deleteInBatches, resolveSweepBatchSize } from '../helpers.ts';
+import { deleteInBatches, resolveSweepBatchSize } from '../helpers.ts';
 
 export class EventRepositoryAdapter implements IEventRepository {
     private readonly repository: Repository<Event>;
@@ -103,9 +103,8 @@ export class EventRepositoryAdapter implements IEventRepository {
     ): Promise<EntityRepositoryFindManyResult<Event>> {
         const qb = this.repository.createQueryBuilder('event');
 
-        const { pagination, hydrate } = applyQuery(qb, query);
+        const { pagination, complete } = applyQuery(qb, query);
 
-        applyRealmScopeSelect(qb, 'event', ['id', 'actorId', 'actorType']);
 
         if (options.owner) {
             // mandatory constraint — not overridable by a rapiq filter
@@ -143,7 +142,7 @@ export class EventRepositoryAdapter implements IEventRepository {
             qb.andWhere(`(${constraints.length > 0 ? constraints.join(' OR ') : '1 = 0'})`, parameters);
         }
 
-        const { data: entities, total } = await fetchMany(qb, query, hydrate);
+        const { data: entities, total } = await fetchMany(qb, complete);
 
         return {
             data: entities,

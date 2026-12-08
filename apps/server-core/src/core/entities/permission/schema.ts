@@ -26,6 +26,7 @@ export const permissionSchema = defineSchema<Permission>({
     // (a schema without fields selects all as a query root but nothing as
     // an include child — see client-permission/user-role schema comments)
     fields: {
+        required: ['id', 'realmId', 'clientId'],
         allowed: [
             'id',
             'builtIn',

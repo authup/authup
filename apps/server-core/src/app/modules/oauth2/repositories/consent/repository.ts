@@ -22,7 +22,6 @@ import type {
     ConsentOwner,
     IConsentRepository,
 } from '../../../../../core/index.ts';
-import { applyRealmScopeSelect } from '../../../database/repositories/helpers.ts';
 
 export class ConsentRepositoryAdapter implements IConsentRepository {
     protected repository: Repository<ConsentEntity>;
@@ -40,9 +39,8 @@ export class ConsentRepositoryAdapter implements IConsentRepository {
     ): Promise<EntityRepositoryFindManyResult<Consent>> {
         const qb = this.repository.createQueryBuilder('consent');
 
-        const { pagination, hydrate } = applyQuery(qb, query);
+        const { pagination, complete } = applyQuery(qb, query);
 
-        applyRealmScopeSelect(qb, 'consent', ['sub', 'subKind']);
 
         // Always expose only a client SUMMARY (id / name / displayName /
         // builtIn / baseUrl), NEVER the full ClientEntity: redirectUri +
@@ -75,7 +73,7 @@ export class ConsentRepositoryAdapter implements IConsentRepository {
             qb.andWhere('consent.realmId = :realmId', { realmId: options.realmId });
         }
 
-        const { data: entities, total } = await fetchMany(qb, query, hydrate);
+        const { data: entities, total } = await fetchMany(qb, complete);
 
         return {
             data: entities,

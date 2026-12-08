@@ -248,7 +248,8 @@ describe('http/controllers (include reach)', () => {
         const rows = new Map(response.data.map((row) => [row.id, row]));
 
         expect(rows.size).toEqual(2);
-        expect(Object.keys(rows.get(ownRoleBindingId)!.role!).sort()).toEqual(['id', 'name']);
+        // `realmId` and `clientId` ride along: the role schema requires them
+        expect(Object.keys(rows.get(ownRoleBindingId)!.role!).sort()).toEqual(['clientId', 'id', 'name', 'realmId']);
         expect(rows.get(foreignRoleBindingId)!.role).toBeUndefined();
     });
 

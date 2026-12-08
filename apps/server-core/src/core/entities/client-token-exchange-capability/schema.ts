@@ -25,6 +25,7 @@ export const clientTokenExchangeCapabilitySchema = defineSchema<ClientTokenExcha
     ],
     // see user-role schema: explicit root projection for include= decodes
     fields: {
+        required: ['id', 'realmId'],
         default: [
             'id',
             'audience',

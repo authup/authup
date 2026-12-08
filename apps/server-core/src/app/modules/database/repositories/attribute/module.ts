@@ -96,11 +96,4 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
     protected override applyScope(qb: SelectQueryBuilder<T>): void {
         qb.andWhere(`${this.options.alias}.kind = :kind`, { kind: AttributeKind.CUSTOM });
     }
-
-    /**
-     * A `fields=` projection of `value` needs its type to decode it.
-     */
-    protected override applyRealmScopeSelect(qb: SelectQueryBuilder<T>, extraColumns: string[] = []): void {
-        super.applyRealmScopeSelect(qb, [...extraColumns, 'valueType']);
-    }
 }

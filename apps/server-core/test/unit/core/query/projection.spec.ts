@@ -170,9 +170,10 @@ describe('core/query/projection', () => {
 
             const added = readAddedNames(widened);
 
+            // the columns the schema requires are requested ones already
             expect(added).not.toContain('id');
             expect([...added].sort()).toEqual(
-                readDefaultFieldNames(roleSchema)!.filter((name) => name !== 'id').sort(),
+                readDefaultFieldNames(roleSchema)!.filter((name) => !roleSchema.fields.required.includes(name)).sort(),
             );
 
             const requested = widened.fields.value.find((field) => field.name === 'id');
@@ -186,7 +187,7 @@ describe('core/query/projection', () => {
 
             widenSparseRootProjection(parsed, roleSchema);
 
-            expect(readFieldNames(parsed)).toEqual(['id']);
+            expect(readFieldNames(parsed)).toEqual(['id', 'realmId', 'clientId']);
         });
 
         it('should return a query without a projection as is', async () => {
@@ -290,7 +291,7 @@ describe('core/query/projection', () => {
     });
 
     describe('trimReachCheckFields', () => {
-        it('should remove the root columns the widening added', async () => {
+        it('should remove the root columns the widening added, not the required ones', async () => {
             const parsed = await decodeQuery({ fields: 'id' }, { schema: roleSchema });
             const widened = widenSparseRootProjection(parsed, roleSchema);
             const rows = [
@@ -308,7 +309,7 @@ describe('core/query/projection', () => {
 
             trimReachCheckFields(rows, widened);
 
-            expect(rows).toEqual([{ id: 1 }, { id: 2 }]);
+            expect(rows).toEqual([{ id: 1, realmId: null }, { id: 2, realmId: 'x' }]);
         });
     });
 });

@@ -26,7 +26,6 @@ export class ClientTokenExchangeCapabilityRepositoryAdapter extends EntityReposi
             alias: 'tokenExchangeCapability',
             target: ClientTokenExchangeCapabilityEntity,
             entity: 'client token exchange capability',
-            realmScope: { column: 'realmId' },
             lockRows: options.lockRows,
         });
     }

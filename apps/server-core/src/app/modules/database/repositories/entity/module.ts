@@ -21,7 +21,6 @@ import {
     validateEntityJoinColumns,
 } from 'typeorm-extension';
 import {
-    applyJunctionRealmScopeSelect,
     hasUnmatchableId,
     translateWhereConditions,
 } from '../helpers.ts';
@@ -66,11 +65,9 @@ export abstract class EntityRepositoryAdapter<
 
         this.applyScope(qb);
 
-        const { pagination, hydrate } = applyQuery(qb, query);
+        const { pagination, complete } = applyQuery(qb, query);
 
-        this.applyRealmScopeSelect(qb);
-
-        const { data, total } = await fetchMany(qb, query, hydrate);
+        const { data, total } = await fetchMany(qb, complete);
 
         await this.extendMany(data);
 
@@ -244,13 +241,9 @@ export abstract class EntityRepositoryAdapter<
     }
 
     private async fetchOneWithQuery(qb: SelectQueryBuilder<T>, query?: IQuery): Promise<T | null> {
-        const { hydrate } = applyQuery(qb, query);
+        const { complete } = applyQuery(qb, query);
 
-        // the record read is checked per row as well, and `id` tells the
-        // caller whether the row is its own (issue #3667)
-        this.applyRealmScopeSelect(qb, ['id']);
-
-        const entity = await fetchOne(qb, query, hydrate);
+        const entity = await fetchOne(qb, complete);
 
         if (entity) {
             await this.extendOne(entity);
@@ -259,24 +252,6 @@ export abstract class EntityRepositoryAdapter<
         return entity;
     }
 
-    /**
-     * Force-select the columns the per-row realm gate reads: a `fields=`
-     * projection that strips them would neutral-pass it (#3574, #3594).
-     */
-    protected applyRealmScopeSelect(qb: SelectQueryBuilder<T>, extraColumns: string[] = []): void {
-        const { alias, realmScope } = this.options;
-
-        if (!realmScope) {
-            return;
-        }
-
-        applyJunctionRealmScopeSelect(
-            qb,
-            alias,
-            realmScope.column ?? 'realmId',
-            [...(realmScope.extraColumns ?? []), ...extraColumns],
-        );
-    }
 
     /**
      * Undefined when the realm key resolves to no realm: a name lookup

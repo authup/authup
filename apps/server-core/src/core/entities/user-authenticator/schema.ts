@@ -26,6 +26,7 @@ export const userAuthenticatorSchema = defineSchema<UserAuthenticator>({
         ['lastUsedAt'],
     ],
     fields: {
+        required: ['realmId', 'userId'],
         allowed: [
             'id',
             'kind',

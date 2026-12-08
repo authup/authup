@@ -23,7 +23,6 @@ import type {
     SessionUpdatePatch,
 } from '../../../../core/index.ts';
 import {
-    applyRealmScopeSelect,
     deleteInBatches,
     resolveSweepBatchSize,
 } from '../../database/repositories/helpers.ts';
@@ -98,9 +97,8 @@ export class SessionRepository implements ISessionRepository {
     ): Promise<EntityRepositoryFindManyResult<Session>> {
         const qb = this.repository.createQueryBuilder('session');
 
-        const { pagination, hydrate } = applyQuery(qb, query);
+        const { pagination, complete } = applyQuery(qb, query);
 
-        applyRealmScopeSelect(qb, 'session', ['sub', 'subKind']);
 
         if (options.owner) {
             // mandatory constraint — not overridable by a rapiq filter
@@ -110,7 +108,7 @@ export class SessionRepository implements ISessionRepository {
             });
         }
 
-        const { data: entities, total } = await fetchMany(qb, query, hydrate);
+        const { data: entities, total } = await fetchMany(qb, complete);
 
         return {
             data: entities,
@@ -139,7 +137,6 @@ export class SessionRepository implements ISessionRepository {
         // `finalizePagination`), silently truncating the delete.
         applyQuery(qb, query);
 
-        applyRealmScopeSelect(qb, 'session', ['sub', 'subKind']);
 
         return qb.getMany();
     }

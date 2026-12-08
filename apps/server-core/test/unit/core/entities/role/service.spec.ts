@@ -177,7 +177,7 @@ describe('core/entities/role/service', () => {
 
             await service.getMany({ fields: 'id,description' }, actor);
 
-            expect(spy.mock.calls[0]![0].fields.value.map((field) => field.name)).toEqual(['id', 'description']);
+            expect(spy.mock.calls[0]![0].fields.value.map((field) => field.name)).toEqual(['id', 'description', 'realmId', 'clientId']);
         });
 
         it('should call preCheckOneOf with read/update/delete permissions', async () => {

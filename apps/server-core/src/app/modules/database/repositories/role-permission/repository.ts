@@ -17,7 +17,6 @@ export class RolePermissionRepositoryAdapter extends EntityRepositoryAdapter<Rol
             alias: 'rolePermission',
             target: RolePermissionEntity,
             entity: 'role permission',
-            realmScope: { column: 'roleRealmId' },
         });
     }
 }

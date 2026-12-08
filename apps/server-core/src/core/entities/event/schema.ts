@@ -33,6 +33,7 @@ export const eventSchema = defineSchema<Event>({
         ['createdAt'],
     ],
     fields: {
+        required: ['id', 'realmId', 'actorId', 'actorType'],
         allowed: [
             'id',
             'scope',

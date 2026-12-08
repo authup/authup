@@ -111,6 +111,7 @@ export const clientSchema = defineSchema<Client>({
         ['updatedAt'],
     ],
     fields: {
+        required: ['id', 'realmId'],
         default: [
             'id',
             'active',

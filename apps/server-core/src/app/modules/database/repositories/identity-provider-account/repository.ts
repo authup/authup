@@ -16,7 +16,6 @@ import type {
     Repository,
 } from 'typeorm';
 import { applyQuery, fetchMany } from '../query.ts';
-import { applyJunctionRealmScopeSelect } from '../helpers.ts';
 import { IdentityProviderAccountEntity } from '../../../../../adapters/database/domains/index.ts';
 import { isDatabaseUniqueViolationError, isRowLockSupported } from 'typeorm-extension';
 import type {
@@ -41,13 +40,7 @@ export class IdentityProviderAccountRepositoryAdapter implements IIdentityProvid
     ): Promise<EntityRepositoryFindManyResult<IdentityProviderAccount>> {
         const qb = this.repository.createQueryBuilder('identityProviderAccount');
 
-        const { pagination, hydrate } = applyQuery(qb, query);
-
-        // plan-039 force-select: the residual per-row gate reads the owner
-        // realm (`userRealmId`, this entity carries no `realmId`) and the
-        // ownership short-circuit reads `userId`, so a `fields` projection
-        // must not be able to strip either.
-        applyJunctionRealmScopeSelect(qb, 'identityProviderAccount', 'userRealmId', ['userId']);
+        const { pagination, complete } = applyQuery(qb, query);
 
         if (options.userId) {
             // mandatory constraint — not overridable by a rapiq filter
@@ -60,7 +53,7 @@ export class IdentityProviderAccountRepositoryAdapter implements IIdentityProvid
             qb.andWhere('identityProviderAccount.userRealmId = :ownerRealmId', { ownerRealmId: options.realmId });
         }
 
-        const { data: entities, total } = await fetchMany(qb, query, hydrate);
+        const { data: entities, total } = await fetchMany(qb, complete);
 
         return {
             data: entities,

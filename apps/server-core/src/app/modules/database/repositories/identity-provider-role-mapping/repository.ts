@@ -18,7 +18,6 @@ export class IdentityProviderRoleMappingRepositoryAdapter extends EntityReposito
             alias: 'providerRole',
             target: IdentityProviderRoleMappingEntity,
             entity: 'identity provider role mapping',
-            realmScope: { column: 'providerRealmId' },
         });
     }
 }

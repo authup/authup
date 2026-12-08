@@ -6,7 +6,7 @@
  */
 
 import type { IdentityProvider, IdentityProviderProtocol, Realm } from '@authup/core-kit';
-import type { Repository, SelectQueryBuilder } from 'typeorm';
+import type { Repository } from 'typeorm';
 import { IDENTITY_PROVIDER_PROPERTY_NAMES } from '@authup/core-kit';
 import type {
     IIdentityProviderRepository,
@@ -22,7 +22,6 @@ import type { IdentityProviderRepository } from '../../../../../adapters/databas
 import { IdentityProviderEntity } from '../../../../../adapters/database/domains/index.ts';
 import { IDENTITY_PROVIDER_ATTRIBUTE_STORE, saveWithAttributeStore } from '../attribute/store.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
-import { applyJunctionRealmScopeSelect } from '../helpers.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
 
 export type IdentityProviderRepositoryAdapterContext = {
@@ -61,13 +60,6 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
         await this.reveal(entity);
     }
 
-    /**
-     * A secret is decrypted under its provider's realm key: a projection
-     * leaving the realm out must not drop the secret it asked for.
-     */
-    protected override applyRealmScopeSelect(qb: SelectQueryBuilder<IdentityProvider>, extraColumns: string[] = []): void {
-        applyJunctionRealmScopeSelect(qb, this.options.alias, 'realmId', extraColumns);
-    }
 
     /**
      * A list serves the settings a query asked for and the schema gate let

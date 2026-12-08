@@ -45,7 +45,6 @@ export class ClientRepositoryAdapter extends EntityRepositoryAdapter<Client> imp
             target: ClientEntity,
             entity: 'client',
             realmRepository: new RealmRepositoryAdapter(ctx.realmRepository, cache),
-            realmScope: {},
             lockRows: options.lockRows,
         });
 

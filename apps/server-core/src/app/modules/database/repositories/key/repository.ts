@@ -39,7 +39,6 @@ import {
     wrapKeyMaterial,
 } from '../../../../../core/index.ts';
 import {
-    applyRealmScopeSelect,
     hasUnmatchableId,
     translateWhereConditions,
 } from '../helpers.ts';
@@ -340,11 +339,10 @@ export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
 
         qb.groupBy('keyEntity.id');
 
-        const { pagination, hydrate } = applyQuery(qb, query);
+        const { pagination, complete } = applyQuery(qb, query);
 
-        applyRealmScopeSelect(qb, 'keyEntity');
 
-        const { data: entities, total } = await fetchMany(qb, query, hydrate);
+        const { data: entities, total } = await fetchMany(qb, complete);
 
         return {
             data: entities,

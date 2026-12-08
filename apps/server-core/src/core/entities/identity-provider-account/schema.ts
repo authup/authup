@@ -31,9 +31,8 @@ export const identityProviderAccountSchema = defineSchema<IdentityProviderAccoun
         ['updatedAt'],
     ],
     fields: {
-        // `default` (not just `allowed`) so the adapter's plan-039
-        // force-select can dedupe against an explicit projection. The
-        // external-token columns (accessToken/refreshToken + their expiry
+        required: ['userRealmId', 'userId'],
+        // The external-token columns (accessToken/refreshToken + their expiry
         // metadata) are `select: false` on the entity, so they can never
         // ride ANY read surface — the collection projection, an explicit
         // `fields=accessToken`, or the un-projected single-record read —

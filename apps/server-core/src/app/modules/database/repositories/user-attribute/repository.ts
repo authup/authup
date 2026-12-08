@@ -19,7 +19,6 @@ export class UserAttributeRepositoryAdapter extends AttributeRepositoryAdapter<U
             alias: 'userAttribute',
             target: UserAttributeEntity,
             entity: 'user attribute',
-            realmScope: { extraColumns: ['userId'] },
         }, 'userId');
     }
 

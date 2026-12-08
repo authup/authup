@@ -17,7 +17,6 @@ export class PermissionPolicyRepositoryAdapter extends EntityRepositoryAdapter<P
             alias: 'permissionPolicy',
             target: PermissionPolicyEntity,
             entity: 'permission policy',
-            realmScope: { column: 'permissionRealmId' },
         });
     }
 }
