@@ -146,3 +146,17 @@ describe('data view page', () => {
         expect(urls[1]).not.toContain('page[offset]=10');
     });
 });
+
+describe('data view sort indicator', () => {
+    it('should number the sort keys of a multi-sort view by precedence', async () => {
+        const { wrapper } = mountView(createMemoryFilterStore({ sort: '-createdAt,name' }));
+
+        await flushPromises();
+
+        const indicators = wrapper.findAll('th [data-sort]')
+            .map((element) => element.text());
+
+        // header order: name, createdAt
+        expect(indicators).toEqual(['↑2', '↓1']);
+    });
+});

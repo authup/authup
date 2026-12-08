@@ -4,6 +4,7 @@ import { useTranslations } from '@authup/client-web-kit';
 import { APagination } from '../utility/pagination/APagination.ts';
 import { TranslatorTranslationActionKey, TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { VCButton } from '@vuecs/button';
+import { useComponentDefaults } from '@vuecs/core';
 import { VCAlert } from '@vuecs/elements';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import { VCFilterLayout, VCFilterPanel } from '@vuecs/filters';
@@ -151,6 +152,10 @@ export default defineComponent({
         // would never pick up a cell slot the parent adds later.
         const cellSlots = () => Object.keys(slots).filter((name) => name.startsWith('cell-'));
 
+        // The glyphs the table renders without the slot, so a configured
+        // `tableHeadCell` default still applies next to the precedence.
+        const sortGlyphs = useComponentDefaults('tableHeadCell', {}, { arrowAsc: '↑', arrowDesc: '↓' });
+
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PATH_SCOPE_TRUNCATED },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PATH_SCOPE_FAILED },
@@ -168,6 +173,7 @@ export default defineComponent({
             filterReset: props.view.filter.reset,
             pending: props.view.pending,
             sort: props.view.sort,
+            sortGlyphs,
             loadOnSetup: () => !owed,
             pagination,
             translations,
@@ -249,6 +255,12 @@ export default defineComponent({
                     :columns="columns"
                     :busy="props.busy"
                 >
+                    <template #sort-indicator="{ direction, index }">
+                        {{ direction === 'asc' ? sortGlyphs.arrowAsc : sortGlyphs.arrowDesc }}<sup
+                            v-if="view.multiSort"
+                            data-sort-precedence
+                        >{{ index }}</sup>
+                    </template>
                     <template
                         v-for="name in cellSlots()"
                         :key="name"
