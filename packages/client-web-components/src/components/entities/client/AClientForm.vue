@@ -46,6 +46,7 @@ import {
 } from '@authup/core-kit';
 import { defineQuery } from '@rapiq/core';
 import { OAuth2TokenGrant } from '@authup/specs';
+import { storeParam } from '@vuecs/core';
 import type { FormOption } from '@vuecs/forms';
 import {
     VCFormCheckbox,
@@ -376,17 +377,11 @@ export default defineComponent({
             ],
         );
 
-        const redirectUris = computed(() => {
-            const value = v.fields.redirectUri.$model.value as string | undefined;
+        const redirectUris = computed(() => storeParam.array()
+            .parse((v.fields.redirectUri.$model.value as string | null | undefined) ?? ''));
 
-            return value ? value.split(',') : [];
-        });
-
-        const postLogoutRedirectUris = computed(() => {
-            const value = v.fields.postLogoutRedirectUri.$model.value as string | undefined;
-
-            return value ? value.split(',') : [];
-        });
+        const postLogoutRedirectUris = computed(() => storeParam.array()
+            .parse((v.fields.postLogoutRedirectUri.$model.value as string | null | undefined) ?? ''));
 
         // `grantTypes` is a space/comma-delimited allowlist column; `null` (no
         // selection) means allow-all, so an emptied selection must clear the
