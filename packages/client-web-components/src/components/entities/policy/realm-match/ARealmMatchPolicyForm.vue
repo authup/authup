@@ -10,7 +10,7 @@ import { ITranslateT } from '@ilingo/vue';
 import { onChange, useTranslationsForNamespace, useUpdatedAt  } from '@authup/client-web-kit';
 import { assignFormProperties } from '../../../../core/index.ts';
 import type { Policy } from '@authup/core-kit';
-import { VCFormGroup, VCFormSwitch } from '@vuecs/forms';
+import { VCFormGroup, VCFormSwitchRow } from '@vuecs/forms';
 import type { RealmMatchPolicy } from '@authup/access';
 import AFormInputList from '../../../utility/form-input-list/AFormInputList.vue';
 import { IFieldValidation } from '@ilingo/validup-vue';
@@ -19,7 +19,7 @@ export default defineComponent({
     components: {
         AFormInputList,
         VCFormGroup,
-        VCFormSwitch,
+        VCFormSwitchRow,
 
         IFieldValidation,
         ITranslateT,
@@ -106,17 +106,11 @@ export default defineComponent({
                 :field="v.fields.attributeNameStrict"
             >
                 <VCFormGroup :validation="value">
-                    <VCFormSwitch
+                    <VCFormSwitchRow
                         v-model="v.fields.attributeNameStrict.$model.value"
-                        :label="true"
-                        @change="handleUpdated"
-                    >
-                        <template #label="iProps">
-                            <label :for="iProps.id">
-                                {{ translations.realmMatchStrictHint }}
-                            </label>
-                        </template>
-                    </VCFormSwitch>
+                        :label="translations.realmMatchStrictHint"
+                        @update:model-value="handleUpdated"
+                    />
                 </VCFormGroup>
             </IFieldValidation>
             <IFieldValidation
@@ -124,21 +118,19 @@ export default defineComponent({
                 :field="v.fields.attributeNullMatchAll"
             >
                 <VCFormGroup :validation="value">
-                    <VCFormSwitch
+                    <VCFormSwitchRow
                         v-model="v.fields.attributeNullMatchAll.$model.value"
-                        :label="true"
-                        @change="handleUpdated"
+                        label=""
+                        @update:model-value="handleUpdated"
                     >
-                        <template #label="iProps">
-                            <label :for="iProps.id">
-                                <ITranslateT path="authupClient.realmMatchNullMatchAllHint">
-                                    <template #br>
-                                        <br>
-                                    </template>
-                                </ITranslateT>
-                            </label>
+                        <template #label>
+                            <ITranslateT path="authupClient.realmMatchNullMatchAllHint">
+                                <template #br>
+                                    <br>
+                                </template>
+                            </ITranslateT>
                         </template>
-                    </VCFormSwitch>
+                    </VCFormSwitchRow>
                 </VCFormGroup>
             </IFieldValidation>
         </div>

@@ -11,7 +11,7 @@ import {
     ref,
 } from 'vue';
 import type { PropType } from 'vue';
-import { VCFormGroup, VCFormInput, VCFormSwitch } from '@vuecs/forms';
+import { VCFormGroup, VCFormInput, VCFormSwitchRow } from '@vuecs/forms';
 import { useValidup } from '@validup/vue';
 import {
     TranslatorTranslationActionKey,
@@ -93,7 +93,7 @@ export default defineComponent({
     components: {
         VCFormGroup,
         VCFormInput,
-        VCFormSwitch,
+        VCFormSwitchRow,
         AFormSubmit,
 
         IFieldValidation,
@@ -217,25 +217,10 @@ export default defineComponent({
             </VCFormGroup>
         </IFieldValidation>
 
-        <div>
-            <VCFormSwitch
-                v-model="passwordShow"
-                :label="true"
-            >
-                <template #label="{ id, class: labelClass }">
-                    <!-- Render `<label for=id>` ourselves so clicking the text
-                         toggles the switch (matches the implicit behavior of
-                         passing labelContent as a string prop, which the
-                         component wraps in <label for=id> internally). -->
-                    <label
-                        :for="id"
-                        :class="labelClass"
-                    >
-                        {{ translations.password }} {{ passwordShow ? actionTranslations.hide : actionTranslations.show }}
-                    </label>
-                </template>
-            </VCFormSwitch>
-        </div>
+        <VCFormSwitchRow
+            v-model="passwordShow"
+            :label="`${translations.password} ${passwordShow ? actionTranslations.hide : actionTranslations.show}`"
+        />
 
         <div>
             <AFormSubmit
