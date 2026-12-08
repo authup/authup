@@ -179,6 +179,18 @@ and the delete is refused while one of them could not be revoked; repeating it r
 **Action required:** before deleting a client whose roles or permissions should outlive it,
 recreate them as global or realm definitions and move their assignments over.
 
+### A policy update keeps the options it does not name
+
+`POST /policies/:id` and `PUT /policies/:id` keep every stored option of the policy that the body
+does not name, and a `null` deletes one. Before, an update deleted the options it did not carry, so
+a body changing only the `displayName` of an `identity` policy removed its `types` and let every
+identity pass. The options are validated together with the stored ones, so clearing a required
+option (the `query` of an `attributes` policy, the `types` of an inverted `identity` policy)
+answers `400`.
+
+**Action required:** a script that relied on an update dropping the options it omitted sends them
+as `null` instead.
+
 ### A policy still in use cannot be deleted
 
 Deleting a policy answers `409` while it, or a policy below it, is named by a permission grant,

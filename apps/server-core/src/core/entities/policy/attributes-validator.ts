@@ -61,13 +61,14 @@ export class PolicyAttributesValidator extends Container<Record<string, any>> {
         this.validators = validators;
     }
 
+    has(type: unknown) : boolean {
+        return typeof type === 'string' && hasOwnProperty(this.validators, type);
+    }
+
     override async run(
         data: Record<string, any>,
     ) : Promise<Record<string, any>> {
-        if (
-            typeof data.type !== 'string' ||
-            !hasOwnProperty(this.validators, data.type)
-        ) {
+        if (!this.has(data.type)) {
             const options = Object.keys(data).filter((key) => !POLICY_KEYS.has(key));
 
             if (options.length > 0) {

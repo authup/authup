@@ -652,6 +652,26 @@ describe('core/entities/policy/service', () => {
             expect(stored.displayName).toEqual('Custom');
         });
 
+        it('should keep the stored options of a type without a validator on update', async () => {
+            const row : Partial<Policy> & { range: string } = {
+                id: randomUUID(),
+                name: 'custom-provisioned',
+                type: 'custom',
+                builtIn: false,
+                invert: false,
+                realmId: null,
+                range: '10.0.0.0/8',
+            };
+            const entity = repository.seed(row as Policy);
+
+            await service.update(entity.id, { displayName: 'Custom' }, createAllowAllActor());
+
+            const stored = await repository.findOneById(entity.id) as Record<string, any>;
+
+            expect(stored.displayName).toEqual('Custom');
+            expect(stored.range).toEqual('10.0.0.0/8');
+        });
+
         it('should refuse an option for a type without a validator', async () => {
             await expect(service.create({
                 name: 'custom-options',
