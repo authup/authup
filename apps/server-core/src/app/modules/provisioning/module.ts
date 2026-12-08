@@ -42,6 +42,7 @@ import {
     UserRepository,
 } from '../../../adapters/database/domains/index.ts';
 import { PolicyRepository } from '../database/repositories/policy/index.ts';
+import { convertLegacyAttributes } from '../database/repositories/attribute/index.ts';
 import type { IContainer } from 'eldin';
 import {
     ClientProvisioningSynchronizer,
@@ -120,6 +121,15 @@ export class ProvisionerModule implements IModule {
      */
     async setup(container: IContainer): Promise<void> {
         const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
+
+        // Rows an older release wrote are found by a filter only once typed.
+        // Outside the lock: every row update is guarded, so replicas may run
+        // it side by side, and a long pass must not time out their lock wait.
+        const converted = await convertLegacyAttributes(dataSource);
+
+        if (converted > 0) {
+            container.resolve(LoggerInjectionKey).info(`Typed ${converted} attribute row${converted === 1 ? '' : 's'} an older release wrote.`);
+        }
 
         await withDatabaseLock(
             dataSource,

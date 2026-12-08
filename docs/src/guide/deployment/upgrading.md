@@ -17,11 +17,13 @@ Roles gain the same map. Both are written as `attributes: { key: value }` in the
 body; a `null` value deletes the key, and keys the body does not name are kept. `locale` and
 `colorMode` stay top-level user fields and are written through the user
 (`POST /users/:id` with `{ locale }`); a `/user-attributes` row named `locale` or `colorMode` is
-refused with `400`. Stored values read exactly as before, but a value stored before the upgrade is
-matched by an attribute filter (`filter[attributes.<key>]`, `filter[locale]`) only once it is
-written again; a negated filter (`!value`) does not exclude it until then. A stored value longer
-than the 4096-character limit cannot be sent again through the user or role body: write its row
-through `POST /user-attributes/:id` (or `/role-attributes/:id`) without a `value` to keep it as is.
+refused with `400`. Stored values read exactly as before. The first start after the upgrade
+rewrites every value stored before it into its typed form, so an attribute filter
+(`filter[attributes.<key>]`, `filter[locale]`) matches it. The pass runs before provisioning,
+logs how many rows it converted and lengthens that start by one update per stored row. A stored
+value longer than the 4096-character limit cannot be sent again through the user or role body:
+write its row through `POST /user-attributes/:id` (or `/role-attributes/:id`) without a `value`
+to keep it as is.
 
 A custom attribute key consists of dot-separated segments of letters, digits and `_`, with `-` and
 `:` inside a segment; a value is any JSON value but `null`, at most 4096 characters as stored (a
@@ -51,8 +53,8 @@ record read answer as before. An identity-provider setting is served only on pro
 without that permission answers `400`. A secret (`clientSecret`, the LDAP `password`) is never
 filterable. Identity-provider and policy values are stored as text without an index, so a filter
 on one needs another key next to it (identity provider: `protocol`, `realmId` or `name`; policy:
-`type`, `realmId` or `parentId`) and answers `400` alone. A filter on an identity-provider
-setting matches a provider stored before this release only after its next save.
+`type`, `realmId` or `parentId`) and answers `400` alone. Settings stored before this release
+are converted by the same pass at the first start, so a filter matches them too.
 
 An update of an identity provider answers every stored setting, not only those the body carried.
 A setting cleared with `null` is absent from the response and from later reads, not `null`.
