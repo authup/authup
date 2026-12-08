@@ -14,12 +14,7 @@ import {
 } from '@authup/errors';
 import { isHTTPError } from '@ebec/http';
 import { isClientError, isClientErrorDueTimeout } from 'hapic';
-import {
-    AdapterError,
-    CodecError,
-    ParseError,
-    ErrorCode as QueryErrorCode,
-} from '@rapiq/core';
+import { isBaseError as isQueryError, isParseError as isQueryParseError } from '@rapiq/core';
 import {
     EntityRelationLookupError,
     isDatabaseUniqueViolationError,
@@ -34,8 +29,8 @@ import { isObject } from '@authup/kit';
  * 1. AuthupError instance              → returned as-is
  * 2. EntityRelationLookupError         → BAD_REQUEST AuthupError
  * 3. validup Issue error               → BAD_REQUEST AuthupError carrying issues
- * 4. rapiq ParseError / CodecError     → BAD_REQUEST AuthupError (client wire query)
- *    rapiq AdapterError (value)        → BAD_REQUEST AuthupError (unbindable operand)
+ * 4. rapiq ParseError                 → BAD_REQUEST AuthupError (client wire query)
+ *    rapiq error with an issue trace   → BAD_REQUEST AuthupError (client-caused)
  * 5. hapic ClientError (timeout)       → UPSTREAM_TIMEOUT AuthupError (outbound call)
  *    hapic ClientError                 → UPSTREAM_ERROR AuthupError (outbound call)
  * 6. foreign @ebec/http HTTPError      → AuthupError with the closest semantic code
@@ -70,15 +65,18 @@ export function sanitizeError(input: unknown): AuthupError {
     }
 
     /**
-     * `KEY_VALUE_INVALID` is the one AdapterError a client causes: an
-     * operand the adapter cannot bind to its column (a date filter whose
-     * value denotes no instant). The other AdapterError codes describe a
-     * condition the server authored, so they stay internal errors.
+     * A rapiq error carries an issue trace exactly when the client caused it
+     * (a parse failure, an operand the column cannot hold, a key a key
+     * resolver serves named where it cannot be, an unknown codec stamp).
+     * A trace-less one (a refused capability, a detached condition, a
+     * schema failure) describes a condition the server authored, so it
+     * stays an internal error. A parse failure is the client's whatever
+     * its trace. Classified by rapiq's own guard, never by `issues` alone:
+     * every `BaseError` carries the array.
      */
     if (
-        input instanceof ParseError ||
-        input instanceof CodecError ||
-        (input instanceof AdapterError && input.code === QueryErrorCode.KEY_VALUE_INVALID)
+        isQueryParseError(input) ||
+        (isQueryError(input) && input.issues.length > 0)
     ) {
         return new AuthupError({
             code: ErrorCode.BAD_REQUEST,

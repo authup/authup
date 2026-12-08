@@ -177,7 +177,16 @@ export class IdentityProviderService extends AbstractEntityService implements II
         }
 
         const validated = await this.validator.run(data, { group });
-        const settings = await this.attributesValidator.run(data);
+
+        // the settings are fields of the provider, so the policy sees the
+        // stored ones; this read is evaluated only, never written back
+        const stored : Record<string, any> = entity ?
+            { ...(await this.repository.findOneById(entity.id) ?? entity) } :
+            {};
+
+        const settings = entity && entity.protocol === validated.protocol ?
+            await this.validateSettingsUpdate(stored, data) :
+            await this.attributesValidator.run(data);
 
         // A provider is realm-bound, so null is "no value" like an absent
         // key: the actor realm fills it below. Dropping it also keeps the
@@ -193,9 +202,6 @@ export class IdentityProviderService extends AbstractEntityService implements II
         if (entity) {
             const protocolSwitch = entity.protocol !== validated.protocol;
 
-            // the settings are fields of the provider, so the policy sees the
-            // stored ones; this read is evaluated only, never written back
-            const stored : Record<string, any> = { ...(await this.repository.findOneById(entity.id) ?? entity) };
             const kept : Record<string, any> = { ...stored };
 
             if (protocolSwitch) {
@@ -251,6 +257,43 @@ export class IdentityProviderService extends AbstractEntityService implements II
         entity = await this.repository.save(entity);
 
         return { entity, created: true };
+    }
+
+    /**
+     * A partial update is validated as the settings it leaves behind: the
+     * stored settings of the protocol with the payload over them (a `null`
+     * clears a key). Only the keys the payload carries are written; the
+     * attribute store keeps the others.
+     */
+    protected async validateSettingsUpdate(
+        stored: Record<string, any>,
+        data: Record<string, any>,
+    ): Promise<Record<string, any>> {
+        const input : Record<string, any> = {
+            protocol: stored.protocol,
+            preset: stored.preset,
+        };
+
+        const names : readonly string[] = stored.protocol ?
+            IDENTITY_PROVIDER_PROPERTY_NAMES[stored.protocol as IdentityProviderProtocol] :
+            [];
+
+        for (const name of names) {
+            if (name in stored) {
+                input[name] = stored[name];
+            }
+        }
+
+        const output = await this.attributesValidator.run({ ...input, ...data });
+        const settings : Record<string, any> = {};
+
+        for (const [key, value] of Object.entries(output)) {
+            if (Object.hasOwn(data, key)) {
+                settings[key] = value;
+            }
+        }
+
+        return settings;
     }
 
     async delete(

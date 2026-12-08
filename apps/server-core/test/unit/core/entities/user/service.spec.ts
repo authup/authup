@@ -7,8 +7,11 @@
 
 import { randomUUID } from 'node:crypto';
 import {
+    AttributeKind,
+    EntityType,
     IdentityType,
     PermissionName,
+    UserAttributeName,
 } from '@authup/core-kit';
 import type { Realm, User } from '@authup/core-kit';
 import {
@@ -46,6 +49,8 @@ import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { FakeSessionManager, readEvaluatedRecordRealms, toNarrowable } from '../../helpers/index.ts';
 import { FakePathRepository } from '../path/fake-repository.ts';
 import { FakeUserRepository } from './fake-repository.ts';
+import { USER_ATTRIBUTE_STORE } from '../../../../../src/app/modules/database/repositories/attribute/store.ts';
+import { createAttributeRow, replayWithAttributeRows } from '../../helpers/attribute-rows.ts';
 import { createFakePath, createFakeUser } from '../../../../utils/domains/index.ts';
 
 function createSelfActor(userId: string, userName?: string, realmId?: string): FakeActorContext {
@@ -251,6 +256,84 @@ describe('core/entities/user/service', () => {
 
             expect(applied.data.map((row) => row.id)).toEqual([selfUser.id]);
             expect(actor.permissionEvaluator.evaluateOneOfCalls).toHaveLength(0);
+        });
+    });
+
+    describe('getMany replayed over attribute rows', () => {
+        let alice: User;
+        let bob: User;
+        let carol: User;
+        let rows: ReturnType<typeof createAttributeRow>[];
+
+        beforeEach(() => {
+            [alice, bob, carol] = repository.seed([
+                createFakeUser({ name: 'alice' }),
+                createFakeUser({ name: 'bob' }),
+                createFakeUser({ name: 'carol' }),
+            ]);
+
+            rows = [
+                createAttributeRow(USER_ATTRIBUTE_STORE, alice.id, 'department', 'Engineering'),
+                createAttributeRow(USER_ATTRIBUTE_STORE, alice.id, 'app.theme', 'dark'),
+                createAttributeRow(USER_ATTRIBUTE_STORE, alice.id, 'level', 3),
+                createAttributeRow(USER_ATTRIBUTE_STORE, alice.id, UserAttributeName.LOCALE, 'de', AttributeKind.INTERNAL),
+                createAttributeRow(USER_ATTRIBUTE_STORE, alice.id, UserAttributeName.COLOR_MODE, 'dark', AttributeKind.INTERNAL),
+                // an internal row is no custom attribute, a custom row no property
+                createAttributeRow(USER_ATTRIBUTE_STORE, bob.id, 'department', 'engineering', AttributeKind.INTERNAL),
+                createAttributeRow(USER_ATTRIBUTE_STORE, bob.id, UserAttributeName.LOCALE, 'de'),
+                createAttributeRow(USER_ATTRIBUTE_STORE, bob.id, 'level', '3'),
+                createAttributeRow(USER_ATTRIBUTE_STORE, carol.id, 'app', { theme: 'dark' }),
+            ];
+        });
+
+        async function replay(input: Record<string, any>) {
+            const spy = vi.spyOn(repository, 'findMany');
+
+            await service.getMany(input, createAllowAllActor());
+
+            return replayWithAttributeRows(spy.mock.lastCall![0], repository.getAll(), {
+                schema: EntityType.USER,
+                store: USER_ATTRIBUTE_STORE,
+                rows,
+            });
+        }
+
+        function names(output: { data: User[] }) {
+            return output.data.map((row) => row.name).sort();
+        }
+
+        it('should match a custom attribute through its hash, case-insensitively', async () => {
+            expect(names(await replay({ filter: { 'attributes.department': 'engineering' } }))).toEqual(['alice']);
+        });
+
+        it('should match a literal dotted key and never a nested JSON value', async () => {
+            expect(names(await replay({ filter: { 'attributes.app.theme': 'dark' } }))).toEqual(['alice']);
+        });
+
+        it('should match a number against number and string rows of the same text', async () => {
+            expect(names(await replay({ filter: { 'attributes.level': 3 } }))).toEqual(['alice', 'bob']);
+        });
+
+        it.each([
+            ['locale', 'de'],
+            ['colorMode', 'dark'],
+        ])('should match the %s property on internal rows only', async (field, value) => {
+            expect(names(await replay({ filter: { [field]: value } }))).toEqual(['alice']);
+        });
+
+        it('should answer a missing key with no match', async () => {
+            expect(names(await replay({ filter: { 'attributes.unknown': 'x' } }))).toEqual([]);
+        });
+
+        it('should mount requested keys decoded, a missing property as null and a missing attribute as absent', async () => {
+            const output = await replay({ fields: ['+attributes.level', '+attributes.app.theme', '+attributes.app'] });
+            const byName = Object.fromEntries(output.data.map((row) => [row.name, row]));
+
+            expect(byName.alice!.attributes).toEqual({ level: 3, 'app.theme': 'dark' });
+            expect(byName.alice!.locale).toEqual('de');
+            expect(byName.bob!.attributes).toEqual({ level: '3' });
+            expect(byName.bob!.locale).toBeNull();
+            expect(byName.carol!.attributes).toEqual({ app: { theme: 'dark' } });
         });
     });
 

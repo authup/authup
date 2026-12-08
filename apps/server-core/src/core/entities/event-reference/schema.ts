@@ -9,6 +9,9 @@ import { defineSchema } from '@rapiq/core';
 import type { EventReference } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 
+// Upstream: tada5hi/rapiq#1106 (a schema without declared relations admits every registry-named segment)
+const schemaMapping = { event: EntityType.EVENT };
+
 export const eventReferenceSchema = defineSchema<EventReference>({
     name: EntityType.EVENT_REFERENCE,
     indexes: [
@@ -20,5 +23,7 @@ export const eventReferenceSchema = defineSchema<EventReference>({
         indexed: true,
         arrays: [],
     },
+    relations: { allowed: ['event'] },
     sorts: { allowed: [] },
+    schemaMapping,
 });

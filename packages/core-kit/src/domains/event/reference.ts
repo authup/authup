@@ -5,9 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { Event } from './entity.ts';
+
 export type EventReference = {
     id: string,
     eventId: string,
     refType: string,
     refId: string,
+    event?: Event,
 };

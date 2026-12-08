@@ -208,6 +208,85 @@ describe('core/entities/identity-provider/service', () => {
             expect(repository.saveCalls[0].entity.protocol).toEqual(IdentityProviderProtocol.LDAP);
         });
 
+        it('should accept a partial update against the stored settings and write only the payload', async () => {
+            const entity = seed({ clientId: 'stored-client', scope: 'openid' } as Partial<IdentityProvider>);
+
+            const updated = await service.update(entity.id, {
+                protocol: IdentityProviderProtocol.OAUTH2,
+                displayName: 'renamed',
+            }, createAllowAllActor());
+
+            expect(updated.displayName).toEqual('renamed');
+
+            const written = repository.saveCalls[0]!.entity as Record<string, any>;
+
+            expect(written).not.toHaveProperty('clientId');
+            expect(written).not.toHaveProperty('tokenUrl');
+            expect(written).not.toHaveProperty('scope');
+
+            const stored = await repository.findOneById(entity.id) as OAuth2IdentityProvider;
+
+            expect(stored.clientId).toEqual('stored-client');
+            expect(stored.tokenUrl).toEqual((entity as OAuth2IdentityProvider).tokenUrl);
+            expect(stored.scope).toEqual('openid');
+        });
+
+        it('should change one setting and keep the others', async () => {
+            const entity = seed({ clientId: 'stored-client' } as Partial<IdentityProvider>);
+
+            await service.update(entity.id, {
+                protocol: IdentityProviderProtocol.OAUTH2,
+                tokenUrl: 'https://example.com/next-token',
+            }, createAllowAllActor());
+
+            const written = repository.saveCalls[0]!.entity as Record<string, any>;
+
+            expect(written.tokenUrl).toEqual('https://example.com/next-token');
+            expect(written).not.toHaveProperty('clientId');
+
+            const stored = await repository.findOneById(entity.id) as OAuth2IdentityProvider;
+
+            expect(stored.clientId).toEqual('stored-client');
+            expect(stored.tokenUrl).toEqual('https://example.com/next-token');
+            expect(stored.authorizeUrl).toEqual((entity as OAuth2IdentityProvider).authorizeUrl);
+        });
+
+        it('should write a null clearing an optional setting', async () => {
+            const entity = seed({ scope: 'openid' } as Partial<IdentityProvider>);
+
+            await service.update(entity.id, {
+                protocol: IdentityProviderProtocol.OAUTH2,
+                scope: null,
+            }, createAllowAllActor());
+
+            expect(repository.saveCalls[0]!.entity).toHaveProperty('scope', null);
+        });
+
+        it('should refuse a null clearing a required setting', async () => {
+            const entity = seed();
+
+            const error = await service.update(entity.id, {
+                protocol: IdentityProviderProtocol.OAUTH2,
+                clientId: null,
+            }, createAllowAllActor()).catch((e: unknown) => e);
+
+            expect(isValidupError(error)).toBe(true);
+            expect(JSON.stringify((error as ValidupError).issues)).toMatch(/"path":\["clientId"\]/);
+            expect(repository.saveCalls).toHaveLength(0);
+        });
+
+        it('should require the settings of the new protocol on a switch', async () => {
+            const entity = seed();
+
+            const error = await service.update(entity.id, {
+                protocol: IdentityProviderProtocol.LDAP,
+                url: 'ldap://localhost:4000',
+            }, createAllowAllActor()).catch((e: unknown) => e);
+
+            expect(isValidupError(error)).toBe(true);
+            expect(repository.saveCalls).toHaveLength(0);
+        });
+
         it('should refuse without the update permission', async () => {
             const entity = seed();
 

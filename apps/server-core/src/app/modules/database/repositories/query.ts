@@ -111,6 +111,7 @@ export function applyGroupedQuery(
     return adapter.executeGrouped(query);
 }
 
+// Upstream: tada5hi/rapiq#1105 (local read runner until findManyAndCount lets a caller constrain the builder after the query)
 /**
  * Execute a builder that `applyQuery` prepared and hand back the rows
  * with the field visibility conditions enforced, plus the total the

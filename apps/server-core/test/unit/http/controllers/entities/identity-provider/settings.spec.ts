@@ -20,7 +20,7 @@ import { DatabaseInjectionKey } from '../../../../../../src/app/modules/database
 import { IdentityInjectionKey } from '../../../../../../src/app/modules/identity/index.ts';
 import { isRealmCipherBlob } from '../../../../../../src/core/index.ts';
 import { createTestApplication } from '../../../../../app/index.ts';
-import { createFakeLdapIdentityProvider, createFakeOAuth2IdentityProvider } from '../../../../../utils/index.ts';
+import { createFakeLdapIdentityProvider, createFakeOAuth2IdentityProvider, expectClientError } from '../../../../../utils/index.ts';
 
 const suite = createTestApplication();
 
@@ -149,6 +149,62 @@ describe('src/http/controllers/identity-provider (settings)', () => {
         expect((read as OAuth2IdentityProvider).scope).toEqual(input.scope);
         expect((read as OAuth2IdentityProvider).clientSecret).toEqual(input.clientSecret);
         expect(read).not.toHaveProperty('requiredAcr');
+    });
+
+    it('should accept a partial update validated against the stored settings', async () => {
+        const input = createFakeOAuth2IdentityProvider();
+        const { data: created } = await suite.client.identityProvider.create(input);
+
+        const { data: renamed } = await suite.client.identityProvider.update(created.id, {
+            protocol: IdentityProviderProtocol.OAUTH2,
+            displayName: 'renamed',
+        });
+
+        expect(renamed.displayName).toEqual('renamed');
+        expect((renamed as OAuth2IdentityProvider).clientId).toEqual(input.clientId);
+        expect((renamed as OAuth2IdentityProvider).clientSecret).toEqual(input.clientSecret);
+
+        await suite.client.identityProvider.update(created.id, {
+            protocol: IdentityProviderProtocol.OAUTH2,
+            tokenUrl: 'https://example.com/next-token',
+        });
+
+        const { data: read } = await suite.client.identityProvider.getOne(created.id);
+
+        expect(read.displayName).toEqual('renamed');
+        expect((read as OAuth2IdentityProvider).tokenUrl).toEqual('https://example.com/next-token');
+        expect((read as OAuth2IdentityProvider).clientId).toEqual(input.clientId);
+        expect((read as OAuth2IdentityProvider).authorizeUrl).toEqual(input.authorizeUrl);
+        expect((read as OAuth2IdentityProvider).clientSecret).toEqual(input.clientSecret);
+        expect((read as OAuth2IdentityProvider).scope).toEqual(input.scope);
+    });
+
+    it('should refuse a partial update clearing a required setting', async () => {
+        const { data: created } = await suite.client.identityProvider.create(createFakeOAuth2IdentityProvider());
+
+        await expectClientError(
+            () => suite.client.identityProvider.update(created.id, {
+                protocol: IdentityProviderProtocol.OAUTH2,
+                clientId: null,
+            }),
+            { status: 400 },
+        );
+    });
+
+    it('should require the settings of the new protocol on a switch', async () => {
+        const { data: created } = await suite.client.identityProvider.create(createFakeOAuth2IdentityProvider());
+
+        await expectClientError(
+            () => suite.client.identityProvider.update(created.id, {
+                protocol: IdentityProviderProtocol.LDAP,
+                url: 'ldap://localhost:4000',
+            }),
+            { status: 400 },
+        );
+
+        const { data: read } = await suite.client.identityProvider.getOne(created.id);
+
+        expect(read.protocol).toEqual(IdentityProviderProtocol.OAUTH2);
     });
 
     it('should delete every setting of the old protocol on a switch', async () => {

@@ -7,12 +7,29 @@
 
 import type { ActorContext } from '@authup/server-kit';
 import { FakePermissionEvaluator } from '@authup/server-test-kit';
-import { isFilter, isGroupedQuery, isParseError } from '@rapiq/core';
+import {
+    Field,
+    Fields,
+    Query,
+    Sort,
+    Sorts,
+    and,
+    defineSchema,
+    eq,
+    isFilter,
+    isGroupedQuery,
+    isParseError,
+} from '@rapiq/core';
 import type { ICondition } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
-import { decodeQuery } from '../../../../src/core/query/module.ts';
+import { decodeQuery, schemaRegistry } from '../../../../src/core/query/module.ts';
+import { ReachCheckField } from '../../../../src/core/query/projection.ts';
+import { pruneUnreachedRelationKeys, widenSparseRelationProjections } from '../../../../src/core/query/reach.ts';
+import { consentSchema } from '../../../../src/core/entities/consent/schema.ts';
+import { eventSchema } from '../../../../src/core/entities/event/schema.ts';
 import { sessionSchema } from '../../../../src/core/entities/session/schema.ts';
 import { userRoleSchema } from '../../../../src/core/entities/user-role/schema.ts';
+import { userSchema } from '../../../../src/core/entities/user/schema.ts';
 
 function fieldsOf(node: ICondition): string[] {
     if (isFilter(node)) {
@@ -133,5 +150,97 @@ describe('core/query/reach on a grouped decode', () => {
         expect(allowed.sorts.value.map((sort) => sort.name)).toContain('user.name');
         expect(isGroupedQuery(conditional)).toBe(false);
         expect(conditional.sorts.value.map((sort) => sort.name)).not.toContain('user.name');
+    });
+});
+
+describe('core/query/reach relation declarations', () => {
+    const probeSchema = defineSchema({
+        name: 'probe',
+        fields: { allowed: ['client.*'] },
+        filters: { allowed: ['client.*'] },
+    });
+
+    it.each([
+        ['a dotted attribute key', userSchema, 'attributes.app.theme'],
+        ['an attribute key named like a schema', userSchema, 'attributes.role.name'],
+        ['a key namespace named like a gated entity type', probeSchema, 'client.theme'],
+    ])('should keep %s for a conditional reader', async (_label, schema, field) => {
+        const actor = actorWith('conditional');
+        const query = new Query({ filters: and(eq(field, 'x')) });
+
+        const output = await pruneUnreachedRelationKeys(query, schema, schemaRegistry, actor, { throwOnFailure: true });
+
+        expect(fieldsOf(output.filters)).toEqual([field]);
+        expect(actor.permissionEvaluator.compileCalls).toHaveLength(0);
+    });
+
+    it('should keep a sort key on a scalar named like a gated entity type', async () => {
+        const actor = actorWith('conditional');
+        const query = new Query({ sorts: new Sorts([new Sort('scope')]) });
+
+        const output = await pruneUnreachedRelationKeys(query, consentSchema, schemaRegistry, actor);
+
+        expect(output.sorts.value.map((sort) => sort.name)).toEqual(['scope']);
+    });
+
+    it('should still prune a dotted key through a declared nested relation', async () => {
+        const actor = actorWith('conditional');
+        const query = new Query({ filters: and(eq('role.realm.name', 'x'), eq('roleId', 'y')) });
+
+        const output = await pruneUnreachedRelationKeys(query, userRoleSchema, schemaRegistry, actor);
+
+        expect(fieldsOf(output.filters)).toEqual(['roleId']);
+    });
+
+    it('should not widen a key namespace named like a gated entity type', async () => {
+        const actor = actorWith('conditional');
+        const query = new Query({ fields: new Fields([new Field('client.theme')]) });
+
+        const output = await widenSparseRelationProjections(query, probeSchema, schemaRegistry, actor);
+
+        expect(output.fields.value.map((field) => field.name)).toEqual(['client.theme']);
+    });
+
+    it('should widen a sparse pick through a declared relation', async () => {
+        const actor = actorWith('conditional');
+        const query = new Query({ fields: new Fields([new Field('role.name')]) });
+
+        const output = await widenSparseRelationProjections(query, userRoleSchema, schemaRegistry, actor);
+
+        expect(output.fields.value.some((field) => field instanceof ReachCheckField)).toBe(true);
+    });
+});
+
+describe('core/query/reach event references', () => {
+    it.each([
+        ['a field', { fields: 'references.client.id' }],
+        ['a filter', { filter: { 'references.client.id': 'x' } }],
+        ['a sort', { sort: 'references.client.id' }],
+    ])('should drop %s through an undeclared reference relation', async (_label, input) => {
+        const query = await decodeQuery(input, { schema: eventSchema, actor: actorWith('allow') });
+
+        expect(query.fields.value.map((field) => field.name)).not.toContain('references.client.id');
+        expect(fieldsOf(query.filters)).not.toContain('references.client.id');
+        expect(query.sorts.value.map((sort) => sort.name)).not.toContain('references.client.id');
+    });
+
+    it('should refuse a key through an undeclared reference relation on a strict decode', async () => {
+        const error = await decodeQuery({ filter: { 'references.client.id': 'x' } }, {
+            schema: eventSchema,
+            actor: actorWith('allow'),
+            throwOnFailure: true,
+        }).catch((e) => e);
+
+        expect(isParseError(error)).toBe(true);
+    });
+
+    it('should keep the references include and its declared filter keys', async () => {
+        const query = await decodeQuery({
+            include: 'references',
+            filter: { 'references.refId': 'x' },
+        }, { schema: eventSchema, actor: actorWith('allow') });
+
+        expect(query.relations.value.map((relation) => relation.name)).toEqual(['references']);
+        expect(fieldsOf(query.filters)).toEqual(['references.refId']);
     });
 });
