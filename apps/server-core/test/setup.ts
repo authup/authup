@@ -23,6 +23,8 @@ export type DatabaseConnectionConfig = {
     username: string,
     password: string,
     database: string,
+    // DB_DRIVER_EXTRA: driver options as JSON
+    extra?: string,
 };
 
 declare module 'vitest' {
@@ -46,6 +48,7 @@ type DatabaseContainerConfig = ContainerConfig & {
         password: string,
         database: string,
     },
+    driverExtra?: string,
 };
 
 const DATABASE_CONTAINERS: Record<string, DatabaseContainerConfig> = {
@@ -53,6 +56,9 @@ const DATABASE_CONTAINERS: Record<string, DatabaseContainerConfig> = {
         image: 'mysql:9',
         port: 3306,
         environment: { MYSQL_ROOT_PASSWORD: 'start123' },
+        // A fresh server has no warm caching_sha2_password cache, so the first login over a plain connection needs
+        // the server's RSA key, which mysql2 fetches only when allowed.
+        driverExtra: '{"allowPublicKeyRetrieval":true}',
         credentials: {
             username: 'root',
             password: 'start123',
@@ -155,6 +161,7 @@ function buildDatabaseConnectionConfig(
         username: config.credentials.username,
         password: config.credentials.password,
         database: config.credentials.database,
+        extra: process.env.DB_DRIVER_EXTRA || config.driverExtra,
     };
 }
 
@@ -165,6 +172,10 @@ function applyDatabaseConnectionConfig(connection: DatabaseConnectionConfig) {
     process.env.DB_USERNAME = connection.username;
     process.env.DB_PASSWORD = connection.password;
     process.env.DB_DATABASE = connection.database;
+
+    if (connection.extra) {
+        process.env.DB_DRIVER_EXTRA = connection.extra;
+    }
 }
 
 async function setupDatabase(project: TestProject) {
@@ -191,6 +202,7 @@ async function setupDatabase(project: TestProject) {
             config,
         );
 
+        applyDatabaseConnectionConfig(connection);
         project.provide('DATABASE_CONNECTION', connection);
 
         return;

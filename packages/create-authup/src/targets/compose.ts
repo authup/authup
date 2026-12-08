@@ -120,6 +120,12 @@ export function renderCompose(answers: Answers, version: string): Rendered {
         env('DB_DATABASE', db.database),
     ];
 
+    // MySQL authenticates with caching_sha2_password; until its cache is warm, a client on a plain connection
+    // needs the server's RSA key, which mysql2 fetches only when allowed. The bundled engine sits on this network.
+    if (db.bundled && db.type === 'mysql') {
+        dbEnv.push(env('DB_DRIVER_EXTRA', '{"allowPublicKeyRetrieval":true}'));
+    }
+
     if (answers.redis) {
         dbEnv.push(env('REDIS', 'redis://redis:6379'));
     }

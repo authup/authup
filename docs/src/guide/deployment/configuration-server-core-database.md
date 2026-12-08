@@ -47,6 +47,10 @@ DB_DATABASE=app
 ```
 :::
 
+Without TLS, MySQL 8 and 9 need the driver to fetch the server's RSA key until a login is cached,
+which it does only when allowed: connect over TLS (`ssl`), or, on a trusted network, set
+`allowPublicKeyRetrieval` in `db.extra` (env: `DB_DRIVER_EXTRA={"allowPublicKeyRetrieval":true}`).
+
 ## Postgres
 
 The environment variables in the .env file variant can also be provided via runtime environment.

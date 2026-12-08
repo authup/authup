@@ -57,6 +57,10 @@ function applyDatabaseConnectionEnv() {
     process.env.DB_USERNAME = connection.username;
     process.env.DB_PASSWORD = connection.password;
     process.env.DB_DATABASE = connection.database;
+
+    if (connection.extra) {
+        process.env.DB_DRIVER_EXTRA = connection.extra;
+    }
 }
 
 /**
