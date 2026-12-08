@@ -279,18 +279,16 @@ export default defineComponent({
             />
             <VCFilterField :label="translations.type">
                 <VCFilterSelect
-                    :model-value="values.type"
+                    v-bind="view.filter.bind('type')"
                     :options="typeOptions"
                     :label="translations.type"
-                    @update:model-value="set({ type: $event })"
                 />
             </VCFilterField>
             <VCFilterField :label="translations.filterOrigin">
                 <VCFilterChoice
-                    :model-value="values.builtIn"
+                    v-bind="view.filter.bind('builtIn')"
                     :options="originOptions"
                     :label="translations.filterOrigin"
-                    @update:model-value="set({ builtIn: $event })"
                 />
             </VCFilterField>
             <VCFormCheckbox

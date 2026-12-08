@@ -289,26 +289,23 @@ export default defineComponent({
             />
             <VCFilterField :label="translations.status">
                 <VCFilterChoice
-                    :model-value="values.status"
+                    v-bind="view.filter.bind('status')"
                     :options="statusOptions"
                     :label="translations.status"
-                    @update:model-value="set({ status: $event })"
                 />
             </VCFilterField>
             <VCFilterField :label="translations.use">
                 <VCFilterChoice
-                    :model-value="values.use"
+                    v-bind="view.filter.bind('use')"
                     :options="useOptions"
                     :label="translations.use"
-                    @update:model-value="set({ use: $event })"
                 />
             </VCFilterField>
             <VCFilterField :label="translations.type">
                 <VCFilterChoice
-                    :model-value="values.type"
+                    v-bind="view.filter.bind('type')"
                     :options="typeOptions"
                     :label="translations.type"
-                    @update:model-value="set({ type: $event })"
                 />
             </VCFilterField>
         </template>

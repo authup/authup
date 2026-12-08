@@ -250,18 +250,16 @@ export default defineComponent({
             />
             <VCFilterField :label="translations.protocol">
                 <VCFilterChoice
-                    :model-value="values.protocol"
+                    v-bind="view.filter.bind('protocol')"
                     :options="protocolOptions"
                     :label="translations.protocol"
-                    @update:model-value="set({ protocol: $event })"
                 />
             </VCFilterField>
             <VCFilterField :label="translations.enabled">
                 <VCFilterChoice
-                    :model-value="values.enabled"
+                    v-bind="view.filter.bind('enabled')"
                     :options="enabledOptions"
                     :label="translations.enabled"
-                    @update:model-value="set({ enabled: $event })"
                 />
             </VCFilterField>
         </template>

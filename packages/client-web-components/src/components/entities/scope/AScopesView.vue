@@ -253,10 +253,9 @@ export default defineComponent({
             />
             <VCFilterField :label="translations.filterOrigin">
                 <VCFilterChoice
-                    :model-value="values.builtIn"
+                    v-bind="view.filter.bind('builtIn')"
                     :options="originOptions"
                     :label="translations.filterOrigin"
-                    @update:model-value="set({ builtIn: $event })"
                 />
             </VCFilterField>
         </template>

@@ -535,10 +535,9 @@ export default defineComponent({
             >
                 <VCFilterChoice
                     multiple
-                    :model-value="values.scope"
+                    v-bind="view.filter.bind('scope')"
                     :options="scopeOptions"
                     :label="translations.scope"
-                    @update:model-value="set({ scope: $event })"
                 />
             </VCFilterField>
             <VCFilterField
@@ -546,10 +545,9 @@ export default defineComponent({
                 :label="translations.event"
             >
                 <VCFilterSelect
-                    :model-value="values.event"
+                    v-bind="view.filter.bind('event')"
                     :options="eventOptions"
                     :label="translations.event"
-                    @update:model-value="set({ event: $event })"
                 />
             </VCFilterField>
             <VCFilterField
@@ -591,10 +589,9 @@ export default defineComponent({
             >
                 <VCFilterSelect
                     multiple
-                    :model-value="values.ref"
+                    v-bind="view.filter.bind('ref')"
                     :options="refOptions"
                     :label="translations.ref"
-                    @update:model-value="set({ ref: $event })"
                 />
             </VCFilterField>
             <VCFilterField
@@ -602,10 +599,9 @@ export default defineComponent({
                 :label="translations.client"
             >
                 <VCFilterSelect
-                    :model-value="values.client"
+                    v-bind="view.filter.bind('client')"
                     :options="clientOptions"
                     :label="translations.client"
-                    @update:model-value="set({ client: $event })"
                 />
             </VCFilterField>
         </template>

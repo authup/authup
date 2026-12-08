@@ -243,10 +243,8 @@ export default defineComponent({
             handleFailed: (e: Error) => emit('failed', e),
             query,
             sessionId,
-            set: view.filter.set,
             subjectKindOptions,
             translations,
-            values: view.filter.values,
             view,
         };
     },
@@ -361,10 +359,9 @@ export default defineComponent({
         <template #filters>
             <VCFilterField :label="translations.subject">
                 <VCFilterChoice
-                    :model-value="values.kind"
+                    v-bind="view.filter.bind('kind')"
                     :options="subjectKindOptions"
                     :label="translations.subject"
-                    @update:model-value="set({ kind: $event })"
                 />
             </VCFilterField>
             <VCFilterField
@@ -372,10 +369,9 @@ export default defineComponent({
                 :label="translations.client"
             >
                 <VCFilterSelect
-                    :model-value="values.client"
+                    v-bind="view.filter.bind('client')"
                     :options="clientOptions"
                     :label="translations.client"
-                    @update:model-value="set({ client: $event })"
                 />
             </VCFilterField>
             <VCFilterField :label="translations.seenAt">
