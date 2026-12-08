@@ -16,6 +16,27 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packagesRoot = path.resolve(__dirname, '..', '..', 'packages');
 const repositoryRoot = path.resolve(__dirname, '..', '..');
 
+// What this console's standalone dev server must never hand out over `/@fs/`:
+// its allow-list spans the workspace (the kit aliases), which holds the sqlite
+// database with plaintext signing keys and `authup.yml`. A copy of
+// `CONSOLE_FS_DENY` in apps/authup/src/dev/server/module.ts, kept local so the
+// bundle gains no dependency on the CLI; keep the two in step. Supplying
+// `fs.deny` REPLACES vite's default, so the first six entries restate it.
+const FS_DENY = [
+    '.env',
+    '.env.*',
+    '*.{crt,pem,key,p12,pfx,cer,der}',
+    '.npmrc',
+    '.yarnrc.yml',
+    '**/.git/**',
+    '**/*.sql',
+    '**/*.sqlite',
+    '**/authup.yml',
+    '**/.env',
+    '**/.env.*',
+    '**/writable/**',
+];
+
 export default defineConfig(({ command }) => ({
     // The auth console's namespace, mirroring the two static consoles
     // (`/console/admin/`, `/console/account/`). Only the client assets live
@@ -27,8 +48,14 @@ export default defineConfig(({ command }) => ({
     // `/console/auth` itself serves nothing.
     base: '/console/auth/',
     // `fs.strict: 'extended'` checks every module request against the
-    // allow/deny lists before a plugin loads it (see apps/authup dev mode).
-    server: { fs: { strict: 'extended' } },
+    // allow/deny lists before a plugin loads it (see apps/authup dev mode);
+    // `FS_DENY` above is the deny list.
+    server: {
+        fs: {
+            strict: 'extended',
+            deny: FS_DENY,
+        },
+    },
     plugins: [
         vuePlugin(),
         tailwindcss(),
