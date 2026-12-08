@@ -176,11 +176,42 @@ describe('src/http/controllers/policy', () => {
             types: ['client'],
         });
 
-        // an update replaces the options, so one dropping `types` is refused too
+        // an update keeps the options it does not name, so only clearing `types` is refused
+        await suite.client.policy.update(response.id, { description: 'open' });
+
         await expectClientError(
-            () => suite.client.policy.update(response.id, { description: 'open' }),
+            () => suite.client.policy.update(response.id, { types: null }),
             { status: 400 },
         );
+    });
+
+    it('should keep the options an update does not name', async () => {
+        const { data: created } = await suite.client.policy.create({
+            name: 'partial-update-identity',
+            type: BuiltInPolicyType.IDENTITY,
+            types: ['user'],
+        });
+
+        await suite.client.policy.update(created.id, { displayName: 'Partial update' });
+
+        const { data: kept } = await suite.client.policy.getOne(created.id);
+
+        expect(kept.displayName).toEqual('Partial update');
+        expect((kept as Record<string, any>).types).toEqual(['user']);
+
+        await suite.client.policy.update(created.id, { types: ['client'] });
+
+        const { data: changed } = await suite.client.policy.getOne(created.id);
+
+        expect((changed as Record<string, any>).types).toEqual(['client']);
+
+        await suite.client.policy.update(created.id, { types: null });
+
+        const { data: cleared } = await suite.client.policy.getOne(created.id);
+
+        expect((cleared as Record<string, any>).types).toBeUndefined();
+
+        await suite.client.policy.delete(created.id);
     });
 
     it('should read child policies', async () => {

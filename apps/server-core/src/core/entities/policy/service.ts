@@ -34,7 +34,7 @@ import {
     assertRowUnchanged,
     retryOnStaleRow,
 } from '@authup/server-kit';
-import { PolicyAttributesValidator } from './attributes-validator.ts';
+import { POLICY_KEYS, PolicyAttributesValidator } from './attributes-validator.ts';
 import type { IPolicyRepository, IPolicyService } from './types.ts';
 import {
     decodeQuery,
@@ -196,7 +196,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 if (realm) {
                     return await this.repository.findOneBy({ ...where, realmId: realm.id });
                 }
- 
+
                 // No realm value means global on create, so a name key
                 // without one addresses the global row. A UUID key names
                 // one specific row and needs no realm.
@@ -229,7 +229,21 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             group = ValidatorGroup.CREATE;
         }
 
-        const validated = await this.validate(data, group, entity ?? undefined);
+        // the options are attribute rows the policy saves by REPLACE: an
+        // update keeps every stored option the body does not name
+        const storedOptions : Record<string, any> = {};
+
+        if (entity) {
+            const stored = await this.repository.findOneById(entity.id) ?? entity;
+
+            for (const [key, value] of Object.entries(stored)) {
+                if (!POLICY_KEYS.has(key)) {
+                    storedOptions[key] = value;
+                }
+            }
+        }
+
+        const validated = await this.validate(data, group, entity ?? undefined, storedOptions);
 
         await this.repository.validateJoinColumns(validated);
 
@@ -262,8 +276,12 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             await this.evaluateUpdate(
                 actor,
                 PermissionName.PERMISSION_UPDATE,
-                { ...entity },
-                { ...entity, ...validated },
+                { ...entity, ...storedOptions },
+                {
+                    ...entity,
+                    ...storedOptions,
+                    ...validated,
+                },
                 { realm: (row) => row.realmId },
             );
 
@@ -359,12 +377,36 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         data: Record<string, any>,
         group: string,
         stored?: Policy,
+        storedOptions: Record<string, any> = {},
     ): Promise<Policy> {
         const validated = await this.validator.run(data, { group });
 
         // `type` is create-only, so an update reads its options by the stored type
         const resolvedType = stored?.type ?? data.type;
-        const attributes = await this.attributesValidator.run({ ...data, type: resolvedType });
+        // a stored option the body sets to null is deleted, never validated
+        const input = { ...data };
+        const kept = { ...storedOptions };
+        const cleared : Record<string, null> = {};
+
+        for (const key of Object.keys(storedOptions)) {
+            if (input[key] === null) {
+                delete input[key];
+                delete kept[key];
+                cleared[key] = null;
+            }
+        }
+
+        // the stored options are validated with the body's over them; a type
+        // without a validator accepts none from the body and keeps those it has
+        const attributes = this.attributesValidator.has(resolvedType) ?
+            await this.attributesValidator.run({
+                ...kept,
+                ...input,
+                type: resolvedType,
+            }) :
+            { ...kept, ...await this.attributesValidator.run({ ...input, type: resolvedType }) };
+
+        Object.assign(attributes, cleared);
 
         // An identity policy naming no type passes every identity, and its
         // evaluator does not apply `invert` to that: the combination would be

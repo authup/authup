@@ -136,8 +136,8 @@ function findRows(repository: Repository<AttributeStoreRow>, where: Record<strin
  * A string matches string rows. A number or boolean the parser may have
  * coerced from text matches rows of its type and string rows of the same
  * text, since the request cannot tell `123` from `"123"`. A JSON value is
- * never matched, and neither is a legacy row: it has no hash until its
- * next write, which types it.
+ * never matched, and neither is a legacy row: it has no hash until it is
+ * typed, at boot (`convertLegacyAttributes`) or by its next write.
  */
 function encodeOperand(operand: unknown) : KeyValueOperand | undefined {
     if (typeof operand === 'string') {

@@ -9,6 +9,8 @@ import { deserialize } from '@authup/kit';
 import { AttributeValueType } from './constants.ts';
 import type { AttributeStoredValue, AttributeValue } from './types.ts';
 
+const UNPAIRED_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 function replace(_key: string, value: unknown) : unknown {
     if (typeof value === 'bigint' || value instanceof RegExp) {
         return value.toString();
@@ -22,12 +24,13 @@ function replace(_key: string, value: unknown) : unknown {
  * number and a boolean as their literal, everything else (null, an array,
  * an object) as JSON. `undefined` is stored as null; a bigint, a RegExp and
  * a number JSON cannot represent (NaN, Infinity) as their string form; a
- * string holding U+0000 as JSON.
+ * string holding U+0000 or an unpaired surrogate as JSON.
  */
 export function encodeAttributeValue(input: unknown): AttributeStoredValue {
     if (typeof input === 'string') {
-        // postgres text holds no U+0000: such a string is stored escaped
-        if (input.includes('\0')) {
+        // postgres text holds no U+0000, and UTF-8 no unpaired surrogate
+        // (the driver would store U+FFFD): such a string is stored escaped
+        if (input.includes('\0') || UNPAIRED_SURROGATE.test(input)) {
             return { valueType: AttributeValueType.JSON, value: JSON.stringify(input) };
         }
 

@@ -19,6 +19,7 @@ import {
     UserAttributeEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
 import { hashAttributeValue } from '../../../../../src/adapters/database/helpers/index.ts';
+import { convertLegacyAttributes } from '../../../../../src/app/modules/database/repositories/attribute/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeOAuth2IdentityProvider,
@@ -416,6 +417,73 @@ describe('src/http/controllers (custom attributes)', () => {
         expect(byName.clientSecret).toBeNull();
         expect(byName.clientId).toEqual(hashAttributeValue('Client'));
 
+        await suite.client.identityProvider.delete(provider.id);
+    });
+
+    it('should type the legacy rows at boot, so a filter finds them, and leave a secret unhashed', async () => {
+        const { data: user } = await suite.client.user.create(createFakeUser());
+        const { data: provider } = await suite.client.identityProvider.create(createFakeOAuth2IdentityProvider({ clientId: 'Legacy' }));
+
+        await suite.dataSource.getRepository(UserAttributeEntity).insert([
+            {
+                name: 'team',
+                value: 'sales',
+                userId: user.id,
+                realmId: user.realmId,
+            },
+            {
+                name: 'quoted',
+                value: '"x"',
+                userId: user.id,
+                realmId: user.realmId,
+            },
+            {
+                name: 'flag',
+                value: 'true',
+                userId: user.id,
+                realmId: user.realmId,
+            },
+        ]);
+
+        // the provider's rows as an older release left them
+        await suite.dataSource.getRepository(IdentityProviderAttributeEntity)
+            .createQueryBuilder()
+            .update()
+            .set({ valueType: AttributeValueType.LEGACY, valueHash: null })
+            .where({ providerId: provider.id })
+            .callListeners(false)
+            .execute();
+
+        expect(await findUserIds('filter[attributes.team]=sales', [user.id])).toEqual([]);
+
+        expect(await convertLegacyAttributes(suite.dataSource)).toBeGreaterThanOrEqual(3);
+        expect(await convertLegacyAttributes(suite.dataSource)).toEqual(0);
+
+        expect(await findUserIds('filter[attributes.team]=sales', [user.id])).toEqual([user.id]);
+        expect(await findUserIds('filter[attributes.quoted]=x', [user.id])).toEqual([user.id]);
+        expect(await findUserIds('filter[attributes.flag]=true', [user.id])).toEqual([user.id]);
+
+        const { body } = await get(`/users/${user.id}?fields=%2Battributes`);
+
+        expect(body.data.attributes).toEqual({
+            team: 'sales',
+            quoted: 'x',
+            flag: true,
+        });
+
+        const rows = await suite.dataSource.getRepository(IdentityProviderAttributeEntity)
+            .createQueryBuilder('attribute')
+            .addSelect('attribute.valueHash')
+            .where('attribute.providerId = :id', { id: provider.id })
+            .getMany();
+        const byName = Object.fromEntries(rows.map((row) => [row.name, row]));
+
+        expect(byName.clientId.valueType).toEqual(AttributeValueType.STRING);
+        expect(byName.clientId.valueHash).toEqual(hashAttributeValue('Legacy'));
+        expect(byName.clientSecret.valueType).toEqual(AttributeValueType.LEGACY);
+        expect(byName.clientSecret.valueHash).toBeNull();
+
+        await suite.client.user.delete(user.id);
         await suite.client.identityProvider.delete(provider.id);
     });
 });

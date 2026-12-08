@@ -413,6 +413,21 @@ describe('core/store (refresh across tabs)', () => {
         expect(a.store.refreshToken).toEqual('rt-2');
     });
 
+    it('refreshes once in a tab without the lock api when resolve and the hook overlap', async () => {
+        const server = createServer();
+        const jar = createJar(EXPIRED_SEED);
+
+        setLocks(undefined);
+
+        const a = buildTab(server, jar, { hook: true });
+
+        await Promise.all([a.store.resolve(), a.hook().refresh()]);
+
+        expect(server.tokenRequests()).toHaveLength(1);
+        expect(server.revoked).toEqual([]);
+        expect(a.store.refreshToken).toEqual('rt-2');
+    });
+
     it('exchanges when the cookie still holds the presented token', async () => {
         const server = createServer();
         const jar = createJar(EXPIRED_SEED);

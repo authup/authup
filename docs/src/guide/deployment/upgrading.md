@@ -17,11 +17,13 @@ Roles gain the same map. Both are written as `attributes: { key: value }` in the
 body; a `null` value deletes the key, and keys the body does not name are kept. `locale` and
 `colorMode` stay top-level user fields and are written through the user
 (`POST /users/:id` with `{ locale }`); a `/user-attributes` row named `locale` or `colorMode` is
-refused with `400`. Stored values read exactly as before, but a value stored before the upgrade is
-matched by an attribute filter (`filter[attributes.<key>]`, `filter[locale]`) only once it is
-written again; a negated filter (`!value`) does not exclude it until then. A stored value longer
-than the 4096-character limit cannot be sent again through the user or role body: write its row
-through `POST /user-attributes/:id` (or `/role-attributes/:id`) without a `value` to keep it as is.
+refused with `400`. Stored values read exactly as before. The first start after the upgrade
+rewrites every value stored before it into its typed form, so an attribute filter
+(`filter[attributes.<key>]`, `filter[locale]`) matches it. The pass runs before provisioning,
+logs how many rows it converted and lengthens that start by one update per stored row. A stored
+value longer than the 4096-character limit cannot be sent again through the user or role body:
+write its row through `POST /user-attributes/:id` (or `/role-attributes/:id`) without a `value`
+to keep it as is.
 
 A custom attribute key consists of dot-separated segments of letters, digits and `_`, with `-` and
 `:` inside a segment; a value is any JSON value but `null`, at most 4096 characters as stored (a
@@ -51,8 +53,8 @@ record read answer as before. An identity-provider setting is served only on pro
 without that permission answers `400`. A secret (`clientSecret`, the LDAP `password`) is never
 filterable. Identity-provider and policy values are stored as text without an index, so a filter
 on one needs another key next to it (identity provider: `protocol`, `realmId` or `name`; policy:
-`type`, `realmId` or `parentId`) and answers `400` alone. A filter on an identity-provider
-setting matches a provider stored before this release only after its next save.
+`type`, `realmId` or `parentId`) and answers `400` alone. Settings stored before this release
+are converted by the same pass at the first start, so a filter matches them too.
 
 An update of an identity provider answers every stored setting, not only those the body carried.
 A setting cleared with `null` is absent from the response and from later reads, not `null`.
@@ -167,6 +169,88 @@ Both were deprecated in the 1.0.0-beta line and are now gone:
 **Action required:** pass the CLI's own argument list as the container command (`start`,
 `start worker`, `migration run`), and point worker probes at `/readyz` (and `/livez`).
 The helm chart and the files `create-authup` writes already do both.
+
+### Deleting a client deletes the roles and permissions it owns
+
+The roles and permissions a client owns (`clientId` set) are deleted with the client, together
+with every assignment of them to users, roles and clients. Before, they stayed behind as global
+definitions with `clientId` cleared. Each removed row is audited and announced like a direct
+delete. Deleting a user or a client also revokes its sessions first (with the back-channel logout),
+and the delete is refused while one of them could not be revoked; repeating it retries the rest.
+
+**Action required:** before deleting a client whose roles or permissions should outlive it,
+recreate them as global or realm definitions and move their assignments over.
+
+### A policy update keeps the options it does not name
+
+`POST /policies/:id` and `PUT /policies/:id` keep every stored option of the policy that the body
+does not name, and a `null` deletes one. Before, an update deleted the options it did not carry, so
+a body changing only the `displayName` of an `identity` policy removed its `types` and let every
+identity pass. The options are validated together with the stored ones, so clearing a required
+option (the `query` of an `attributes` policy, the `types` of an inverted `identity` policy)
+answers `400`.
+
+**Action required:** a script that relied on an update dropping the options it omitted sends them
+as `null` instead.
+
+### A policy still in use cannot be deleted
+
+Deleting a policy answers `409` while it, or a policy below it, is named by a permission grant,
+a permission binding or a client's access gate. Before, the delete detached it, which left the
+grant without its policy. Deleting a realm releases its own policies first and is not affected.
+
+**Action required:** a script or provisioning step that deletes policies removes the grants,
+bindings and access gates naming them first.
+
+### The built-in role `client_admin`
+
+The default provisioning adds the global role `client_admin`. It holds the permission, role and
+assignment permissions at `own` reach under the system policy `system.client-owned` (a `clientMatch`
+policy), so a client holding it manages only the permissions and roles it owns and their
+assignments. Like the other built-in roles it is merged on every boot.
+
+**Action required:** none, unless a global role named `client_admin` already exists. Provisioning
+merges into it: it becomes built-in (no longer deletable or renamable) and gains these
+permissions. Rename such a role before upgrading.
+
+### Entity routes and `POST /register` accept JSON and urlencoded bodies only
+
+Every entity route taking a body and `POST /register` answer `415` for a body sent without a
+`Content-Type` or with any media type other than `application/json` and
+`application/x-www-form-urlencoded`, before the request is handled.
+
+**Action required:** a client sending such bodies as `text/plain`, `multipart/form-data` or
+without a `Content-Type` sends `application/json` instead.
+
+### `@authup/client-web-kit` moves its components to `@authup/client-web-components`
+
+The kit is headless now. Its components, `buildVuecsInstallOptions`, the form defaults and the
+`components` option of `install()` move to `@authup/client-web-components`, which registers global
+components through its own `install(app, { components })`. The kit's `install()` keeps everything
+headless (store, HTTP client, translator, validation) and still runs first.
+`@authup/client-web-kit-theme` is `@authup/client-web-components-theme`, and `clientWebKitTheme`
+is `clientWebComponentsTheme`. Also removed from the kit:
+
+- `useTranslator`: use `useTranslate` from `@ilingo/vue`. It honors `ctx.locale` instead of
+  always forcing the active locale, and a missing key or an empty-string translation resolves
+  to `namespace.key` instead of the key or `''`.
+- `syncTranslatorLocaleFromManager`: call `syncLocale(app, { match: matchLocale })` from
+  `@ilingo/vuecs`.
+
+`@authup/client-web-components` drops the per-junction assignment components
+(`AUserRoleAssignments`, `AClientPermissionAssignments`, the single-pair `AUserRoleAssignment`
+and the rest of both families) and `AJunctionAssignDialog`. `AJunctionAssignments` with the
+matching junction definition (`USER_ROLE_JUNCTION`, ...) replaces them; its assign dialog comes
+from `@vuecs/assignments`, a new peer dependency together with `@vuecs/table-card`, and a host
+translates its labels by spreading `buildAssignmentDefaults()` into the defaults of
+`app.use(vuecs, ...)`. `AIdentityProviderRoleAssignments` stays. `@authup/i18n` drops the unused
+common keys `LOCKED`, `NOT_LOCKED` and `EMAIL_NOT_VERIFIED`.
+
+**Action required:** an application built on the kit adds `@authup/client-web-components` (and
+the components theme in place of the kit theme) and moves its component imports there. It keeps
+the kit's `install()` with its headless options and calls the components package's `install()`
+after it, moving only the `components` option over. It replaces the removed exports as listed
+above.
 
 ## v1.0.0-beta.77 (was: next release after v1.0.0-beta.76)
 
@@ -1034,7 +1118,7 @@ Two integration rules come with it, the ones `VCTable` already follows:
 - `VCTree` is **generic**, so it cannot go in an Options-API `components: {}`
   block. Register it globally, `app.use(installTree)` in your bootstrap.
 - `@vuecs/tree` ships structural CSS that its theme classes only set variables
-  for. `@authup/client-web-kit-theme` imports `@vuecs/tree/style.css`, so a
+  for. `@authup/client-web-components-theme` (then `@authup/client-web-kit-theme`) imports `@vuecs/tree/style.css`, so a
   consumer on that theme is covered. A consumer with its own theme imports it
   itself, otherwise the indentation is gone and every level renders at the
   margin.
