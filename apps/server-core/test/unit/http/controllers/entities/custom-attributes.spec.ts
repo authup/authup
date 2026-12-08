@@ -13,6 +13,7 @@ import {
     it,
 } from 'vitest';
 import type { AttributeValue } from '@authup/core-kit';
+import { AttributeKind, AttributeValueType } from '@authup/core-kit';
 import {
     IdentityProviderAttributeEntity,
     UserAttributeEntity,
@@ -180,6 +181,15 @@ describe('src/http/controllers (custom attributes)', () => {
                 userId: user.id,
                 realmId: user.realmId,
             },
+            {
+                // typed, but from before the hash
+                name: 'region',
+                kind: AttributeKind.CUSTOM,
+                valueType: AttributeValueType.STRING,
+                value: 'eu',
+                userId: user.id,
+                realmId: user.realmId,
+            },
         ]);
 
         const { body } = await get(`/users/${user.id}?fields=%2Battributes`);
@@ -188,8 +198,15 @@ describe('src/http/controllers (custom attributes)', () => {
             team: 'sales',
             quoted: 'x',
             flag: true,
+            region: 'eu',
         });
         expect(await findUserIds('filter[attributes.team]=sales', [user.id])).toEqual([]);
+        expect(await findUserIds('filter[attributes.region]=eu', [user.id])).toEqual([]);
+
+        // the same value: the write still stores the missing hash
+        await suite.client.user.update(user.id, { attributes: { region: 'eu' } });
+
+        expect(await findUserIds('filter[attributes.region]=eu', [user.id])).toEqual([user.id]);
 
         await suite.client.user.update(user.id, { attributes: { team: 'sales' } });
 

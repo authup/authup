@@ -134,9 +134,8 @@ function encodeColumns(store: AttributeStore, name: string, value: unknown) : At
 function findRows(repository: Repository<AttributeRow>, where: Record<string, unknown>) : Promise<AttributeRow[]> {
     return repository.find({
         where: where as any,
-        select: repository.metadata.columns.map((column) => column.propertyPath) as any,
+        select: Object.fromEntries(repository.metadata.columns.map((column) => [column.propertyName, true])) as any,
     });
-}
 }
 
 /**
