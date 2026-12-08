@@ -17,7 +17,6 @@ export class ClientRoleRepositoryAdapter extends EntityRepositoryAdapter<ClientR
             alias: 'clientRole',
             target: ClientRoleEntity,
             entity: 'client role',
-            realmScope: { column: 'clientRealmId' },
         });
     }
 }

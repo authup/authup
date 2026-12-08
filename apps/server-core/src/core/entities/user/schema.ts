@@ -32,6 +32,7 @@ export const userSchema = defineSchema<User>({
         ['attributes.*'],
     ],
     fields: {
+        required: ['id', 'realmId'],
         default: [
             'id',
             'name',

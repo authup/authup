@@ -145,6 +145,38 @@ describe('record policy (field projection)', () => {
         });
     });
 
+    describe('role list under an attribute name allowlist', () => {
+        let reader: HTTPClient;
+        let readable: Role;
+
+        beforeAll(async () => {
+            ({ data: readable } = await suite.client.role.create({ ...createFakeRole(), realmId }));
+
+            reader = await createReader('record-policy-projection-role-allowlist', PermissionName.ROLE_READ, {
+                name: 'record-policy-projection-role-allowlist',
+                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                invert: false,
+                // the unloaded relations read as keys of the row too
+                names: ['name', 'realmId', 'clientId', 'realm', 'client'],
+            });
+        });
+
+        it('should answer a sparse read the allowlist covers', async () => {
+            // the columns the realm gate requires ride along, but nothing the
+            // allowlist cannot name (`id`)
+            const { data } = await reader.role.getMany({
+                filters: { name: readable.name },
+                fields: ['name'],
+            });
+
+            expect(data).toEqual([{
+                name: readable.name,
+                realmId,
+                clientId: null,
+            }]);
+        });
+    });
+
     describe('user role list', () => {
         let reader: HTTPClient;
         let userId: string;

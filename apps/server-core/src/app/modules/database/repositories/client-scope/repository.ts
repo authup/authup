@@ -17,7 +17,6 @@ export class ClientScopeRepositoryAdapter extends EntityRepositoryAdapter<Client
             alias: 'clientScope',
             target: ClientScopeEntity,
             entity: 'client scope',
-            realmScope: { column: 'clientRealmId' },
         });
     }
 }

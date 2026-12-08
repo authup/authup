@@ -26,6 +26,7 @@ export const clientRoleSchema = defineSchema<ClientRole>({
     ],
     // see user-role schema — explicit root projection for include= decodes
     fields: {
+        required: ['clientRealmId'],
         default: [
             'id',
             'clientId',

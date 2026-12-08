@@ -37,7 +37,7 @@ import { createFakeTimePolicy } from '../../../../utils/domains/policy.ts';
  * attributes on AFTER the field projection.
  *
  * The gate is the compiled-WHERE shape every other realm-gated read uses
- * (#3286 phase 3), plus `applyRealmScopeSelect` in the adapters.
+ * (#3286 phase 3), plus the `realmId` the schemas require (`fields.required`).
  *
  * Note which test covers which half. A policy-free grant compiles to
  * `conditional`, so the reach is a SQL WHERE and the SELECT list cannot affect
@@ -47,8 +47,8 @@ import { createFakeTimePolicy } from '../../../../utils/domains/policy.ts';
  * argument is the row's `realmId` read raw: a stripped `realmId` reaches it as
  * `undefined` and the check throws, so the list fails instead of answering.
  * `postReader` is the reader that reaches that branch, and *holds the gate on
- * the post branch* is the only test here that fails if the four
- * `applyRealmScopeSelect` calls are removed.
+ * the post branch* is the only test here that fails if the schemas stop
+ * requiring `realmId`.
  */
 describe('global-capable entities (realm isolation)', () => {
     const suite = createTestApplication();
@@ -173,7 +173,7 @@ describe('global-capable entities (realm isolation)', () => {
         // a second reader whose grants carry a junction policy that CANNOT be
         // lowered to a condition, so `compile()` answers `post` and the gate runs
         // as the per-row loop instead of a WHERE. That is the only branch in which
-        // `applyRealmScopeSelect` is load-bearing: without it the record check
+        // the required `realmId` is load-bearing: without it the record check
         // gets an `undefined` realm and throws. ATTRIBUTE_NAMES is the
         // built-in type that pends (it wants row attributes) and defines no
         // `toCondition`; inverted over a name no entity carries, it always passes,
@@ -473,11 +473,10 @@ describe('global-capable entities (realm isolation)', () => {
     });
 
     it('still serves an include= collection read', async () => {
-        // `applyRealmScopeSelect` force-selects `realmId`, which these schemas
-        // already project (they declare `fields.allowed` with no `fields.default`).
-        // TypeORM's `addSelect` is not idempotent, and a duplicate aliased select
-        // makes the DISTINCT-id wrapper's ORDER BY ambiguous on postgres and a
-        // duplicate column on mysql — so the helper's dedupe is load-bearing here.
+        // The schemas require `realmId`, which they already project (they
+        // declare `fields.allowed` with no `fields.default`). A duplicate
+        // aliased select would make the DISTINCT-id wrapper's ORDER BY
+        // ambiguous on postgres and a duplicate column on mysql.
         const role = await reader.role.getMany({
             filters: { id: ownRoleId },
             relations: ['realm'],

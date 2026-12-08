@@ -35,6 +35,7 @@ export const sessionSchema = defineSchema<Session>({
         ['updatedAt'],
     ],
     fields: {
+        required: ['realmId', 'sub', 'subKind'],
         allowed: [
             'id',
             'sub',

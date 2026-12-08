@@ -27,6 +27,7 @@ export const keySchema = defineSchema<Key>({
         ['updatedAt'],
     ],
     fields: {
+        required: ['realmId'],
         default: [
             'id',
             'name',

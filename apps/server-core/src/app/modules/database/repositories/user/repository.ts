@@ -48,7 +48,6 @@ export class UserRepositoryAdapter extends EntityRepositoryAdapter<User, UserRep
             target: UserEntity,
             entity: 'user',
             // `id` for the self short-circuit of the per-row gate
-            realmScope: { extraColumns: ['id'] },
             realmRepository: new RealmRepositoryAdapter(ctx.realmRepository, cache),
             lockRows: options.lockRows,
             attributes: USER_ATTRIBUTE_STORE,

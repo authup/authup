@@ -6,10 +6,9 @@
  */
 
 import type { KeyValueOperand, KeyValueSourceOptions } from '@rapiq/adapter-kit';
-import type { SqlKeyFragment } from '@rapiq/adapter-sql';
-import type { TypeormKeyContext, TypeormKeyResolver } from '@rapiq/adapter-typeorm';
+import type { TypeormKeyResolver } from '@rapiq/adapter-typeorm';
 import { TypeormKeyTableResolver } from '@rapiq/adapter-typeorm';
-import type { ConditionPlan, KeyResolverMap, SchemaKey } from '@rapiq/core';
+import type { KeyResolverMap } from '@rapiq/core';
 import { defineKeyResolvers, eq, inArray } from '@rapiq/core';
 import type {
     EntityManager,
@@ -130,51 +129,42 @@ function findRows(repository: Repository<AttributeStoreRow>, where: Record<strin
 }
 
 /**
- * A filter operand of a property or a custom attribute. A string matches
- * string rows. A number or boolean the parser may have coerced from text
- * matches rows of its type and string rows of the same text, since the
- * request cannot tell `123` from `"123"`. A JSON value is never matched. A legacy row matches by
- * its text: a bare one like a string, a JSON-quoted string once rewritten.
- *
- * Upstream: tada5hi/rapiq#1102 (several operands per value would match the
- * JSON-quoted legacy form too)
+ * A filter operand of a property or a custom attribute, as the hash
+ * `value_hash` holds, compared without a case fold: the hash is
+ * case-insensitive by construction, and the `lower()` a folded
+ * comparison renders on postgres would keep the index from serving it.
+ * A string matches string rows. A number or boolean the parser may have
+ * coerced from text matches rows of its type and string rows of the same
+ * text, since the request cannot tell `123` from `"123"`. A JSON value is
+ * never matched, and neither is a legacy row: it has no hash until its
+ * next write, which types it.
  */
 function encodeOperand(operand: unknown) : KeyValueOperand | undefined {
     if (typeof operand === 'string') {
         return {
             value: hashOperand(operand),
-            condition: inArray('valueType', [AttributeValueType.STRING, AttributeValueType.LEGACY]),
+            condition: eq('valueType', AttributeValueType.STRING),
+            fold: false,
         };
     }
 
     if (typeof operand === 'number' && Number.isFinite(operand)) {
         return {
             value: hashOperand(`${operand}`),
-            condition: inArray('valueType', [AttributeValueType.NUMBER, AttributeValueType.STRING, AttributeValueType.LEGACY]),
+            condition: inArray('valueType', [AttributeValueType.NUMBER, AttributeValueType.STRING]),
+            fold: false,
         };
     }
 
     if (typeof operand === 'boolean') {
         return {
             value: hashOperand(operand ? 'true' : 'false'),
-            condition: inArray('valueType', [AttributeValueType.BOOLEAN, AttributeValueType.STRING, AttributeValueType.LEGACY]),
+            condition: inArray('valueType', [AttributeValueType.BOOLEAN, AttributeValueType.STRING]),
+            fold: false,
         };
     }
 
     return undefined;
-}
-
-// Upstream: tada5hi/rapiq#1101 (a source option to filter on its own column without folding)
-/**
- * A key table resolver comparing a filter operand with `value_hash`
- * exactly: the hash is case-insensitive by construction, and the
- * `lower()` a folded comparison renders on postgres would keep the index
- * from serving it.
- */
-class AttributeKeyTableResolver extends TypeormKeyTableResolver<AttributeStoreRow> {
-    override filter(key: SchemaKey, plan: ConditionPlan, context: TypeormKeyContext) : SqlKeyFragment {
-        return super.filter(key, 'caseFold' in plan ? { ...plan, caseFold: false } : plan, context);
-    }
 }
 
 /**
@@ -192,7 +182,7 @@ export function buildAttributeKeySources(store: AttributeStore, keys?: string[])
         sources.push({
             keys: properties,
             condition: eq('kind', AttributeKind.INTERNAL),
-            valueColumn: 'valueHash',
+            filterColumn: 'valueHash',
             decode,
             encode: encodeOperand,
         });
@@ -202,7 +192,7 @@ export function buildAttributeKeySources(store: AttributeStore, keys?: string[])
         sources.push({
             prefix: ATTRIBUTES_RELATION,
             condition: eq('kind', AttributeKind.CUSTOM),
-            valueColumn: 'valueHash',
+            filterColumn: 'valueHash',
             decode,
             encode: encodeOperand,
         });
@@ -216,7 +206,7 @@ export function buildAttributeKeySources(store: AttributeStore, keys?: string[])
  * ({@link buildAttributeKeySources}).
  */
 export function buildAttributeKeyResolvers(store: AttributeStore, keys?: string[]) : TypeormKeyResolver[] {
-    return buildAttributeKeySources(store, keys).map((source) => new AttributeKeyTableResolver({
+    return buildAttributeKeySources(store, keys).map((source) => new TypeormKeyTableResolver({
         ...source,
         target: store.target,
         foreignKey: store.foreignKey,

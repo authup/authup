@@ -24,6 +24,7 @@ export const trustAnchorSchema = defineSchema<TrustAnchor>({
         ['updatedAt'],
     ],
     fields: {
+        required: ['realmId'],
         allowed: [
             'id',
             'name',

@@ -19,7 +19,6 @@ export class RoleAttributeRepositoryAdapter extends AttributeRepositoryAdapter<R
             alias: 'roleAttribute',
             target: RoleAttributeEntity,
             entity: 'role attribute',
-            realmScope: {},
         }, 'roleId');
     }
 

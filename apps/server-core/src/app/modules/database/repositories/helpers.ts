@@ -10,61 +10,9 @@ import type {
     FindOptionsWhere,
     ObjectLiteral,
     Repository,
-    SelectQueryBuilder,
 } from 'typeorm';
 import { isUUID } from '@authup/kit';
 import { In, IsNull } from 'typeorm';
-
-/**
- * Force-load the columns a realm-gated `getMany` per-row check depends on.
- * rapiq honors a client `fields` projection over the adapter `default`, so a
- * projection omitting `realmId` would otherwise hand the per-row record check
- * no realm at all: the check then throws instead of evaluating, and a fallback
- * to `null` would read the row as global to an ownOrNull-scoped reader.
- * Call it AFTER `applyQuery`. Columns already in the projection must be
- * skipped: `addSelect` emits a second identically-aliased column, and under a
- * join + take (the DISTINCT id-subquery) postgres then rejects the wrapper's
- * `ORDER BY "<alias>_id"` as ambiguous (mysql: duplicate column name).
- */
-export function applyRealmScopeSelect<T extends ObjectLiteral>(
-    qb: SelectQueryBuilder<T>,
-    alias: string,
-    extraColumns: string[] = [],
-): void {
-    applyForcedSelect(qb, alias, ['realmId', ...extraColumns]);
-}
-
-/**
- * The same force-load for a row that carries no `realmId` at all — the gate
- * reads the OWNER entity's realm (`roleRealmId`, `clientRealmId`, `userRealmId`,
- * …), so that is the column a client `fields` projection must not be able to
- * strip (issue #3594). `extraColumns` covers a gate that reads more than the
- * realm, e.g. the ownership short-circuit on `identity-provider-account`
- * (issue #3601).
- */
-export function applyJunctionRealmScopeSelect<T extends ObjectLiteral>(
-    qb: SelectQueryBuilder<T>,
-    alias: string,
-    ownerRealmKey: string,
-    extraColumns: string[] = [],
-): void {
-    applyForcedSelect(qb, alias, [ownerRealmKey, ...extraColumns]);
-}
-
-function applyForcedSelect<T extends ObjectLiteral>(
-    qb: SelectQueryBuilder<T>,
-    alias: string,
-    columns: string[],
-): void {
-    const existing = new Set(qb.expressionMap.selects.map((select) => select.selection));
-    const selections = columns
-        .map((column) => `${alias}.${column}`)
-        .filter((selection) => !existing.has(selection));
-
-    if (selections.length > 0) {
-        qb.addSelect(selections);
-    }
-}
 
 /**
  * Resolve a caller-supplied sweep batch size against its default. A

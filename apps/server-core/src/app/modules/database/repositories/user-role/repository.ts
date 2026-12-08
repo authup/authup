@@ -17,7 +17,6 @@ export class UserRoleRepositoryAdapter extends EntityRepositoryAdapter<UserRole>
             alias: 'userRole',
             target: UserRoleEntity,
             entity: 'user role',
-            realmScope: { column: 'userRealmId' },
         });
     }
 }

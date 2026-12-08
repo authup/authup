@@ -23,7 +23,6 @@ export class TrustAnchorRepositoryAdapter extends EntityRepositoryAdapter<TrustA
             alias: 'trustAnchor',
             target: TrustAnchorEntity,
             entity: 'trust anchor',
-            realmScope: {},
             realmRepository: createRealmNameResolver(dataSource.getRepository(RealmEntity)),
             lockRows: options.lockRows,
         });

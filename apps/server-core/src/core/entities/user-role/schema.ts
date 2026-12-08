@@ -28,6 +28,7 @@ export const userRoleSchema = defineSchema<UserRole>({
     // relation's fields, and the adapter's select-replace would otherwise
     // drop every root column (incl. the id the DISTINCT wrapper needs).
     fields: {
+        required: ['userRealmId'],
         default: [
             'id',
             'roleId',

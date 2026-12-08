@@ -18,7 +18,6 @@ import type {
 } from '../../../../../core/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
 import { UserAuthenticatorEntity, UserEntity } from '../../../../../adapters/database/domains/index.ts';
-import { applyRealmScopeSelect } from '../helpers.ts';
 
 export class UserAuthenticatorRepositoryAdapter implements IUserAuthenticatorRepository {
     private readonly repository: Repository<UserAuthenticator>;
@@ -118,9 +117,8 @@ export class UserAuthenticatorRepositoryAdapter implements IUserAuthenticatorRep
     ): Promise<EntityRepositoryFindManyResult<UserAuthenticator>> {
         const qb = this.repository.createQueryBuilder('userAuthenticator');
 
-        const { pagination, hydrate } = applyQuery(qb, query);
+        const { pagination, complete } = applyQuery(qb, query);
 
-        applyRealmScopeSelect(qb, 'userAuthenticator', ['userId']);
 
         if (options.owner) {
             if (!isUUID(options.owner.userId)) {
@@ -134,7 +132,7 @@ export class UserAuthenticatorRepositoryAdapter implements IUserAuthenticatorRep
             qb.andWhere('userAuthenticator.userId = :ownerUserId', { ownerUserId: options.owner.userId });
         }
 
-        const { data: entities, total } = await fetchMany(qb, query, hydrate);
+        const { data: entities, total } = await fetchMany(qb, complete);
 
         return {
             data: entities,

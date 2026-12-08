@@ -25,6 +25,7 @@ export const scopeSchema = defineSchema<Scope>({
         ['updatedAt'],
     ],
     fields: {
+        required: ['realmId'],
         allowed: [
             'id',
             'builtIn',

@@ -40,8 +40,8 @@ import { createFakeTimePolicy } from '../../../../utils/domains/policy.ts';
  * The gate is the compiled-WHERE shape of #3574 / #3593, lowered onto each
  * junction's OWNER realm key (`roleRealmId`, `userRealmId`, `clientRealmId`,
  * `permissionRealmId`, `providerRealmId`) through the new
- * `compile({ realmAttributeName })`, plus `applyJunctionRealmScopeSelect` in the
- * adapters for the `post` branch.
+ * `compile({ realmAttributeName })`, plus the owner realm key the schemas
+ * require (`fields.required`) for the `post` branch.
  *
  * All EIGHT junctions are covered, not the five the issue names: the other
  * three (`client-permission`, `user-permission`,

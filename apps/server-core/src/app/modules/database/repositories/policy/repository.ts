@@ -46,7 +46,6 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
             target: PolicyEntity,
             entity: 'policy',
             // the per-row realm gate reads `realmId` (issue #3574)
-            realmScope: {},
             realmRepository: createRealmNameResolver(ctx.realmRepository),
             lockRows: options.lockRows,
             attributes: POLICY_ATTRIBUTE_STORE,

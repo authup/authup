@@ -24,7 +24,6 @@ export class ScopeRepositoryAdapter extends EntityRepositoryAdapter<Scope> imple
             target: ScopeEntity,
             entity: 'scope',
             // the per-row realm gate reads `realmId` (issue #3574)
-            realmScope: {},
             realmRepository: createRealmNameResolver(ctx.realmRepository),
         });
     }

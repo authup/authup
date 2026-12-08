@@ -26,6 +26,7 @@ export const identityProviderRoleMappingSchema = defineSchema<IdentityProviderRo
     ],
     // see user-role schema — explicit root projection for include= decodes
     fields: {
+        required: ['providerRealmId'],
         default: [
             'id',
             'name',

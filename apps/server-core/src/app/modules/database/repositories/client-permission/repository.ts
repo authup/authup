@@ -17,7 +17,6 @@ export class ClientPermissionRepositoryAdapter extends EntityRepositoryAdapter<C
             alias: 'clientPermission',
             target: ClientPermissionEntity,
             entity: 'client permission',
-            realmScope: { column: 'clientRealmId' },
         });
     }
 }

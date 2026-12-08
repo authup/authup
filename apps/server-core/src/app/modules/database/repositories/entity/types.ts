@@ -9,20 +9,6 @@ import type { AttributeStore } from '../attribute/store.ts';
 import type { EntityTarget, ObjectLiteral } from 'typeorm';
 import type { IRealmRepository } from '../../../../../core/index.ts';
 
-export type EntityRepositoryAdapterRealmScope = {
-    /**
-     * The column the per-row realm gate reads: `realmId` on an entity,
-     * the owner realm key (`userRealmId`, `roleRealmId`, ...) on a junction.
-     *
-     * default: 'realmId'
-     */
-    column?: string,
-    /**
-     * Further columns the gate reads, e.g. an ownership short-circuit.
-     */
-    extraColumns?: string[],
-};
-
 export type EntityRepositoryAdapterOptions = {
     /**
      * The query builder alias every statement of the adapter uses.
@@ -37,12 +23,6 @@ export type EntityRepositoryAdapterOptions = {
      * raises on save (`The <entity> already exists.`).
      */
     entity: string,
-    /**
-     * Columns a `fields=` projection must not strip, because the per-row
-     * realm gate reads them. Unset for an entity whose list is not gated
-     * per row.
-     */
-    realmScope?: EntityRepositoryAdapterRealmScope,
     /**
      * Resolves a realm key (id or name) for name lookups. Without it the
      * entity has no name: `findOneByName` answers null and

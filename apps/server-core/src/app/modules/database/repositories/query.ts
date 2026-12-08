@@ -6,8 +6,7 @@
  */
 
 import type { IQuery } from '@rapiq/core';
-import { Query, hasFieldConditions } from '@rapiq/core';
-import { applyFieldConditions } from '@rapiq/adapter-memory';
+import { Query } from '@rapiq/core';
 import type { TypeormAdapterOptions, TypeormGroupedOutput } from '@rapiq/adapter-typeorm';
 import { TypeormAdapter } from '@rapiq/adapter-typeorm';
 import type { EntityTarget, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
@@ -28,14 +27,13 @@ import { SCHEMA_ENTITY_TARGETS } from './schema-validation.ts';
  * contributes its own `GROUP BY <alias>.id`.
  *
  * Field visibility conditions (`IField.condition`, attached by a
- * schema `fields.validateMany` gate) cannot go into the statement — a
+ * schema `fields.validateMany` gate) cannot go into the statement: a
  * TypeORM selection must stay a bare column for entity hydration.
- * The adapter projects the gated column unconditionally and
- * force-selects every column its condition reads (rapiq#830's operand
- * projection — the SQL counterpart of the plan-039 force-select
- * discipline, so a sparse replace-projection can neither over-redact
- * nor fail open on missing operands); the fetching adapter then reads
- * the rows through `fetchMany`, which is what runs the redaction.
+ * The adapter projects the gated column unconditionally, with every
+ * column its condition reads, and the columns a schema requires
+ * (`fields.required`: what the per-row realm gate reads) whatever the
+ * `fields=` projection; the rows leave through `fetchMany` /
+ * `fetchOne`, whose `complete()` runs the redaction.
  */
 let schemaNames : Map<EntityTarget<ObjectLiteral>, string> | undefined;
 
@@ -68,10 +66,12 @@ function buildAdapterOptions(queryBuilder: SelectQueryBuilder<any>) : Pick<Typeo
 export type ApplyQueryOutput = {
     pagination: EntityRepositoryPaginationMeta,
     /**
-     * Loads the resolver-served keys the query requested onto fetched rows;
-     * `fetchMany` / `fetchOne` call it.
+     * Finishes fetched rows in place: loads the resolver-served keys the
+     * query requested, redacts what a field condition denies and removes
+     * the columns selected for the server alone. `fetchMany` /
+     * `fetchOne` call it.
      */
-    hydrate: (entities: ObjectLiteral[]) => Promise<void>,
+    complete: (entities: ObjectLiteral[]) => Promise<void>,
 };
 
 export function applyQuery(
@@ -90,9 +90,9 @@ export function applyQuery(
         },
     });
 
-    const { pagination, hydrate } = adapter.execute(query ?? new Query({}));
+    const { pagination, complete } = adapter.execute(query ?? new Query({}));
 
-    return { pagination, hydrate };
+    return { pagination, complete };
 }
 
 /**
@@ -111,31 +111,28 @@ export function applyGroupedQuery(
     return adapter.executeGrouped(query);
 }
 
-// Upstream: tada5hi/rapiq#1105 (local read runner until findManyAndCount lets a caller constrain the builder after the query)
 /**
  * Execute a builder that `applyQuery` prepared and hand back the rows
  * with the field visibility conditions enforced, plus the total the
  * response meta needs. This is the ONE way a collection leaves the
  * repository layer: the SQL path projects a gated column
- * unconditionally, so a fetch that bypasses the redaction ships the
+ * unconditionally, so a fetch that bypasses `complete()` ships the
  * value, which is why `getManyAndCount` is refused by lint under every
- * repositories directory except this file (#3329). Post-processing
- * that adds to the rows (the attribute store extension) runs on what
- * this returns; the redaction touches gated columns alone.
+ * repositories directory except this file (#3329). The callers add
+ * their own constraints between `applyQuery` and this fetch, which is
+ * why it is not `TypeormAdapter.findManyAndCount`. Post-processing that
+ * adds to the rows (the attribute store extension) runs on what this
+ * returns.
  */
 export async function fetchMany<T extends ObjectLiteral>(
     queryBuilder: SelectQueryBuilder<T>,
-    query: IQuery | undefined,
-    hydrate: ApplyQueryOutput['hydrate'],
+    complete: ApplyQueryOutput['complete'],
 ) : Promise<{ data: T[], total: number }> {
     const [entities, total] = await queryBuilder.getManyAndCount();
 
-    await hydrate(entities);
+    await complete(entities);
 
-    return {
-        data: redactFieldConditions(query, entities),
-        total,
-    };
+    return { data: entities, total };
 }
 
 /**
@@ -144,8 +141,7 @@ export async function fetchMany<T extends ObjectLiteral>(
  */
 export async function fetchOne<T extends ObjectLiteral>(
     queryBuilder: SelectQueryBuilder<T>,
-    query: IQuery | undefined,
-    hydrate: ApplyQueryOutput['hydrate'],
+    complete: ApplyQueryOutput['complete'],
 ) : Promise<T | null> {
     const entity = await queryBuilder.getOne();
 
@@ -153,25 +149,7 @@ export async function fetchOne<T extends ObjectLiteral>(
         return null;
     }
 
-    await hydrate([entity]);
+    await complete([entity]);
 
-    const [redacted] = redactFieldConditions(query, [entity]);
-
-    return redacted ?? null;
-}
-
-/**
- * Enforce the field visibility conditions of a decoded query on
- * already-fetched rows: a gated column is dropped from every row that
- * fails its condition; no row is ever removed. Condition-less queries
- * pass through untouched. Module-private on purpose: `fetchMany` and
- * `fetchOne` are the only exported fetches, so an adapter cannot obtain rows without passing
- * through here.
- */
-function redactFieldConditions<T>(query: IQuery | undefined, data: T[]) : T[] {
-    if (!query || !hasFieldConditions(query.fields)) {
-        return data;
-    }
-
-    return applyFieldConditions(query.fields, data);
+    return entity;
 }

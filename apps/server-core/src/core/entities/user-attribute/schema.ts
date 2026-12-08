@@ -25,6 +25,7 @@ export const userAttributeSchema = defineSchema<UserAttribute>({
     ],
     // see user-role schema — explicit root projection for include= decodes
     fields: {
+        required: ['realmId', 'userId', 'valueType'],
         default: [
             'id',
             'name',
