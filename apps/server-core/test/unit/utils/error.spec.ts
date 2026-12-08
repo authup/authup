@@ -10,7 +10,12 @@ import { ErrorCode, httpStatusFromCode } from '@authup/errors';
 import { NotFoundError } from '@ebec/http';
 import type { Response as HapicResponse, RequestOptions } from 'hapic';
 import { createClientError, isClientErrorDueTimeout } from 'hapic';
-import { AdapterError } from '@rapiq/core';
+import {
+    AdapterError,
+    CodecError,
+    ParseError,
+    SchemaError,
+} from '@rapiq/core';
 import { QueryFailedError } from 'typeorm';
 import { describeError, sanitizeError } from '../../../src/utils/index.ts';
 
@@ -105,6 +110,38 @@ describe('src/utils/error', () => {
 
         it('should keep a server-authored adapter refusal internal', () => {
             const error = sanitizeError(AdapterError.conditionDetached('custom'));
+
+            expect(error.code).toEqual(ErrorCode.INTERNAL_ERROR);
+        });
+
+        it.each([
+            { name: 'keyResolverUnsupported', input: AdapterError.keyResolverUnsupported('sorts', 'attributes.department') },
+            { name: 'keyResolverElemMatchUnsupported', input: AdapterError.keyResolverElemMatchUnsupported('attributes.department') },
+            { name: 'keyResolverPrefixUnsupported', input: AdapterError.keyResolverPrefixUnsupported('attributes') },
+            { name: 'an unknown codec', input: CodecError.notResolvable('unknown') },
+        ])('should map the traced rapiq refusal $name to a bad request with its issues', ({ input }) => {
+            expect(input.issues.length).toBeGreaterThan(0);
+
+            const error = sanitizeError(input);
+
+            expect(error.code).toEqual(ErrorCode.BAD_REQUEST);
+            expect(error.message).toEqual(input.message);
+            expect(error.issues).toEqual(input.issues);
+        });
+
+        it('should map a parse failure to a bad request even without a trace', () => {
+            const error = sanitizeError(ParseError.syntaxInvalid());
+
+            expect(error.code).toEqual(ErrorCode.BAD_REQUEST);
+        });
+
+        it.each([
+            { name: 'featureUnsupported', input: AdapterError.featureUnsupported('filters:mod') },
+            { name: 'outputValueUnreadable', input: AdapterError.outputValueUnreadable('count') },
+            { name: 'a trace-less codec error', input: new CodecError('codec misconfigured') },
+            { name: 'a schema error', input: SchemaError.notResolvable('user') },
+        ])('should keep the trace-less rapiq error $name internal', ({ input }) => {
+            const error = sanitizeError(input);
 
             expect(error.code).toEqual(ErrorCode.INTERNAL_ERROR);
         });
