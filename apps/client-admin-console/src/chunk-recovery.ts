@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Router } from 'vue-router';
+import type { RouteLocationNormalized, Router } from 'vue-router';
 
 export const CHUNK_RECOVERY_STORAGE_KEY = 'authup:admin:chunk-recovery';
 
@@ -47,7 +47,21 @@ export function installChunkLoadRecovery(router: Router, context: ChunkLoadRecov
     const target = context.target ?? window;
 
     const retried = new Set<string>();
-    let navigating = false;
+
+    // Navigations in flight, each with the first location of its redirect
+    // chain: vue-router calls neither afterEach nor onError for a location a
+    // guard redirected away from, so a new link of a chain drops its
+    // predecessors. `current` is the latest one; only it may be retried.
+    const pending = new Map<RouteLocationNormalized, unknown>();
+    let current : RouteLocationNormalized | undefined;
+
+    const settle = (to: RouteLocationNormalized) => {
+        pending.delete(to);
+
+        if (current === to) {
+            current = undefined;
+        }
+    };
 
     const recover = (target: string, load: () => void) => {
         try {
@@ -63,16 +77,27 @@ export function installChunkLoadRecovery(router: Router, context: ChunkLoadRecov
         load();
     };
 
-    router.beforeEach(() => {
-        navigating = true;
+    router.beforeEach((to) => {
+        const chain = to.redirectedFrom ?? to;
+
+        pending.forEach((entry, location) => {
+            if (entry === chain) {
+                pending.delete(location);
+            }
+        });
+
+        pending.set(to, chain);
+        current = to;
     });
 
-    router.afterEach(() => {
-        navigating = false;
+    router.afterEach((to) => {
+        settle(to);
     });
 
     router.onError((error, to) => {
-        navigating = false;
+        const superseded = current !== to;
+
+        settle(to);
 
         if (!isChunkLoadError(error)) {
             return;
@@ -83,11 +108,19 @@ export function installChunkLoadRecovery(router: Router, context: ChunkLoadRecov
         // target the same way.
         const { href } = new URL(router.resolve(to).href, location.href);
 
-        if (isCssPreloadError(error) && !retried.has(href)) {
-            retried.add(href);
-            router.push(to.fullPath).catch(() => undefined);
+        if (isCssPreloadError(error)) {
+            // A newer navigation owns the page: retrying or loading this
+            // target would cancel it.
+            if (superseded) {
+                return;
+            }
 
-            return;
+            if (!retried.has(href)) {
+                retried.add(href);
+                router.push(to.fullPath).catch(() => undefined);
+
+                return;
+            }
         }
 
         recover(href, () => location.assign(href));
@@ -98,7 +131,7 @@ export function installChunkLoadRecovery(router: Router, context: ChunkLoadRecov
     // navigation a stylesheet failure is left to reject it, so the handler
     // above can retry; anywhere else the document is reloaded.
     target.addEventListener('vite:preloadError', (event) => {
-        if (navigating && isCssPreloadError((event as Event & { payload?: unknown }).payload)) {
+        if (pending.size > 0 && isCssPreloadError((event as Event & { payload?: unknown }).payload)) {
             return;
         }
 
