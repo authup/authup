@@ -153,6 +153,7 @@ export default defineComponent({
         // would never pick up a cell slot the parent adds later.
         const cellSlots = () => Object.keys(slots).filter((name) => name.startsWith('cell-'));
 
+        // Upstream: tada5hi/vuecs#1867 (the slot props carry no default glyph)
         // The glyphs the table renders without the slot, so a configured
         // `tableHeadCell` default still applies next to the precedence.
         const sortGlyphs = useComponentDefaults('tableHeadCell', {}, { arrowAsc: '↑', arrowDesc: '↓' });

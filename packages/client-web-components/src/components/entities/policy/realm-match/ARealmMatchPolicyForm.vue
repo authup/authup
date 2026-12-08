@@ -118,6 +118,7 @@ export default defineComponent({
                 :field="v.fields.attributeNullMatchAll"
             >
                 <VCFormGroup :validation="value">
+                    <!-- Upstream: tada5hi/vuecs#1866 (label is required even with the #label slot) -->
                     <VCFormSwitchRow
                         v-model="v.fields.attributeNullMatchAll.$model.value"
                         label=""
