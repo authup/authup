@@ -33,7 +33,44 @@ function createStorage() {
     };
 }
 
-function createSuite(options: { href?: string } = {}) {
+function dispatchCssPreloadError() {
+    const event = new Event('vite:preloadError', { cancelable: true }) as Event & { payload?: Error };
+
+    event.payload = new Error('Unable to preload CSS for http://localhost/assets/styled-abc123.css');
+
+    target.dispatchEvent(event);
+
+    if (!event.defaultPrevented) {
+        throw event.payload;
+    }
+}
+
+/**
+ * What vite's preload helper does for a lazy route whose stylesheet fails:
+ * it raises `vite:preloadError`, rethrows unless the event was prevented and
+ * otherwise loads the chunk anyway.
+ */
+function createStyledComponent(failures: number) {
+    let attempts = 0;
+
+    return () => {
+        attempts++;
+
+        if (attempts <= failures) {
+            dispatchCssPreloadError();
+        }
+
+        return Promise.resolve({ render: () => null });
+    };
+}
+
+function settle() {
+    return new Promise((resolve) => {
+        setTimeout(resolve, 0);
+    });
+}
+
+function createSuite(options: { href?: string, cssFailures?: number } = {}) {
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [
@@ -41,6 +78,7 @@ function createSuite(options: { href?: string } = {}) {
             { path: '/users', component: () => Promise.reject(createChunkLoadError()) },
             { path: '/roles', component: () => Promise.reject(createChunkLoadError()) },
             { path: '/broken', component: () => Promise.reject(new Error('boom')) },
+            { path: '/styled', component: createStyledComponent(options.cssFailures ?? 0) },
         ],
     });
 
@@ -51,7 +89,13 @@ function createSuite(options: { href?: string } = {}) {
     };
     const storage = createStorage();
 
-    const clear = installChunkLoadRecovery(router, { storage, location });
+    target = new EventTarget();
+
+    const clear = installChunkLoadRecovery(router, {
+        storage,
+        location,
+        target,
+    });
 
     return {
         router,
@@ -65,10 +109,14 @@ async function navigate(router: Router, path: string) {
     await router.push(path).catch(() => undefined);
 }
 
+// Each suite installs onto a target of its own: a listener left on the shared
+// window by an earlier test would otherwise answer the event too.
+let target = new EventTarget();
+
 function dispatchPreloadError() {
     const event = new Event('vite:preloadError', { cancelable: true });
 
-    window.dispatchEvent(event);
+    target.dispatchEvent(event);
 
     return event;
 }
@@ -177,6 +225,50 @@ describe('src/chunk-recovery', () => {
 
             expect(location.assign).toHaveBeenCalledTimes(1);
             expect(location.reload).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('a navigation whose stylesheet fails to preload', () => {
+        it('should retry the navigation in place when the failure was transient', async () => {
+            const { router, location } = createSuite({ cssFailures: 1 });
+
+            await navigate(router, '/styled');
+            await settle();
+
+            expect(router.currentRoute.value.path).toEqual('/styled');
+            expect(location.assign).not.toHaveBeenCalled();
+            expect(location.reload).not.toHaveBeenCalled();
+        });
+
+        it('should load the target in full once the retry failed too', async () => {
+            const { router, location } = createSuite({ cssFailures: Infinity });
+
+            await navigate(router, '/styled');
+            await settle();
+
+            expect(location.assign).toHaveBeenCalledTimes(1);
+            expect(location.assign).toHaveBeenCalledWith('http://localhost/styled');
+            expect(location.reload).not.toHaveBeenCalled();
+        });
+
+        it('should not retry or load the same target again within one document', async () => {
+            const { router, location } = createSuite({ cssFailures: Infinity });
+
+            await navigate(router, '/styled');
+            await settle();
+            await navigate(router, '/styled');
+            await settle();
+
+            expect(location.assign).toHaveBeenCalledTimes(1);
+            expect(location.reload).not.toHaveBeenCalled();
+        });
+
+        it('should reload the document for a stylesheet failing outside a navigation', () => {
+            const { location } = createSuite();
+
+            dispatchCssPreloadError();
+
+            expect(location.reload).toHaveBeenCalledTimes(1);
         });
     });
 });
