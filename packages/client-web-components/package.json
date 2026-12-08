@@ -60,6 +60,7 @@
         "@authup/client-web-kit": "^1.0.0-beta.77",
         "@authup/core-http-kit": "^1.0.0-beta.77",
         "@authup/core-kit": "^1.0.0-beta.77",
+        "@authup/core-realtime-kit": "^1.0.0-beta.77",
         "@authup/errors": "^1.0.0-beta.77",
         "@authup/i18n": "^1.0.0-beta.77",
         "@authup/kit": "^1.0.0-beta.77",
