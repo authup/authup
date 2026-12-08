@@ -233,7 +233,7 @@ describe('src/composables/path-scope -> buildPathCollectionFilters', () => {
  * shape the kit collection exposes (`load` plus the `busy` flag that says
  * whether a `load` would be taken at all).
  */
-function createCollection(options: { busyRounds?: number } = {}) {
+function createCollection(options: { busyRounds?: number, applied?: boolean } = {}) {
     let busyRounds = options.busyRounds ?? 0;
 
     const collection = {
@@ -249,6 +249,11 @@ function createCollection(options: { busyRounds?: number } = {}) {
         },
         async load() {
             collection.calls += 1;
+        },
+        async loadApplied() {
+            collection.calls += 1;
+
+            return options.applied ?? true;
         },
     };
 
@@ -319,6 +324,26 @@ describe('src/composables/path-scope -> createCollectionReloader', () => {
     });
 
     it('should do nothing without a collection', async () => {
-        await expect(createCollectionReloader(() => null)()).resolves.toBeUndefined();
+        await expect(createCollectionReloader(() => null)()).resolves.toBe(false);
+    });
+
+    it('should resolve whether the load applied', async () => {
+        await expect(createCollectionReloader(() => createCollection())()).resolves.toBe(true);
+        await expect(createCollectionReloader(() => createCollection({ applied: false }))()).resolves.toBe(false);
+    });
+
+    it('should resolve false for a reload a newer one superseded', async () => {
+        const collection = createCollection({ busyRounds: 4 });
+        const reload = createCollectionReloader(() => collection);
+
+        await expect(Promise.all([reload(), reload()])).resolves.toEqual([false, true]);
+    });
+
+    it('should count a load that ran as applied for a collection that cannot tell', async () => {
+        await expect(createCollectionReloader(() => ({ load: async () => undefined }))()).resolves.toBe(true);
+    });
+
+    it('should resolve false for a held reload', async () => {
+        await expect(createCollectionReloader(() => createCollection(), () => true)()).resolves.toBe(false);
     });
 });

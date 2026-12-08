@@ -349,6 +349,22 @@ describe('AClientForm post-logout redirect uris', () => {
             .toEqual(['https://app.example.com/cb']);
     });
 
+    // An empty redirect URI cannot be stored, so an empty segment is no row.
+    it('reads no empty row from an empty segment of the column', async () => {
+        const entity = createEntity();
+
+        entity.redirectUri = 'https://app.example.com/cb,,https://alt.example.com/cb';
+        entity.postLogoutRedirectUri = 'https://app.example.com/bye,';
+
+        const { wrapper } = mountForm(entity);
+
+        await flushPromises();
+
+        expect(wrapper.findAllComponents(AFormInputList)[0]!.props('names'))
+            .toEqual(['https://app.example.com/cb', 'https://alt.example.com/cb']);
+        expect(findList(wrapper).props('names')).toEqual(['https://app.example.com/bye']);
+    });
+
     it('submits the patterns comma-joined', async () => {
         const { wrapper, httpClient } = mountForm(createEntity());
 

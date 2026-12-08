@@ -31,7 +31,7 @@ const USER_ID = '1c6d9f4e-2e3b-4d7c-8f80-9b0c1d2e3f40';
 const FOREIGN_REALM_ID = '4e8f1a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b';
 const FOREIGN_USER_ID = '3e8f1b6a-4a5d-4f9e-8ba2-1d2e3f405162';
 
-function mountView(props: Record<string, unknown> = {}) {
+function mountView(props: Record<string, unknown> = {}, locale = 'en') {
     const urls : string[] = [];
     const pinia = createPinia();
     const collection = (request: { url: string }) => {
@@ -123,7 +123,7 @@ function mountView(props: Record<string, unknown> = {}) {
                     httpClient,
                     pinia,
                     isServer: true,
-                    translatorLocale: 'en',
+                    translatorLocale: locale,
                     cookieGet: noop,
                     cookieSet: noop,
                     cookieUnset: noop,
@@ -318,6 +318,25 @@ describe('AEventsView', () => {
 
         expect(input.attributes('aria-label')).toEqual('Performed by');
         expect(input.attributes('role')).toEqual('combobox');
+    });
+
+    it('should announce the performer search loading in the active locale', async () => {
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
+
+        const { wrapper, store } = mountView({}, 'de');
+
+        store.set({ actor: 'user' });
+        await flushPromises();
+
+        const select = await vi.waitFor(() => {
+            const component = wrapper.findComponent(VCFormSelectSearch);
+
+            expect(component.exists()).toBe(true);
+
+            return component;
+        });
+
+        expect(select.props('busyContent')).toEqual('Wird geladen...');
     });
 
     it('should clear the performer through the Any choice', async () => {

@@ -6,6 +6,7 @@
  */
 
 import { buildURL, isSimpleURLMatch } from '@authup/kit';
+import { storeParam } from '@vuecs/core';
 
 export type ClientAuthorizeURLInput = {
     apiUrl: string,
@@ -66,11 +67,7 @@ export function buildClientAuthorizeURL(input: ClientAuthorizeURLInput) : string
 
 /** The client's registered redirect URIs and patterns: one comma-joined column. */
 export function readClientRedirectEntries(value: string | null | undefined) : string[] {
-    if (!value) {
-        return [];
-    }
-
-    return value.split(',').filter((entry) => entry.length > 0);
+    return storeParam.array().parse(value ?? '');
 }
 
 export function isRedirectPattern(entry: string) : boolean {

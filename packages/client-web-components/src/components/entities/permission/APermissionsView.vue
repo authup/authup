@@ -306,26 +306,23 @@ export default defineComponent({
             />
             <VCFilterField :label="translations.filterOrigin">
                 <VCFilterChoice
-                    :model-value="values.builtIn"
+                    v-bind="view.filter.bind('builtIn')"
                     :options="originOptions"
                     :label="translations.filterOrigin"
-                    @update:model-value="set({ builtIn: $event })"
                 />
             </VCFilterField>
             <VCFilterField :label="translations.realm">
                 <VCFilterChoice
-                    :model-value="values.realm"
+                    v-bind="view.filter.bind('realm')"
                     :options="realmOptions"
                     :label="translations.realm"
-                    @update:model-value="set({ realm: $event })"
                 />
             </VCFilterField>
             <VCFilterField :label="translations.filterOwner">
                 <VCFilterSelect
-                    :model-value="values.owner"
+                    v-bind="view.filter.bind('owner')"
                     :options="ownerOptions"
                     :label="translations.filterOwner"
-                    @update:model-value="set({ owner: $event })"
                 />
             </VCFilterField>
         </template>

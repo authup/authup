@@ -16,6 +16,27 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packagesRoot = path.resolve(__dirname, '..', '..', 'packages');
 const repositoryRoot = path.resolve(__dirname, '..', '..');
 
+// What this console's standalone dev server must never hand out over `/@fs/`:
+// its allow-list spans the workspace (the kit aliases), which holds the sqlite
+// database with plaintext signing keys and `authup.yml`. A copy of
+// `CONSOLE_FS_DENY` in apps/authup/src/dev/server/module.ts, kept local so the
+// bundle gains no dependency on the CLI; keep the two in step. Supplying
+// `fs.deny` REPLACES vite's default, so the first six entries restate it.
+const FS_DENY = [
+    '.env',
+    '.env.*',
+    '*.{crt,pem,key,p12,pfx,cer,der}',
+    '.npmrc',
+    '.yarnrc.yml',
+    '**/.git/**',
+    '**/*.sql',
+    '**/*.sqlite',
+    '**/authup.yml',
+    '**/.env',
+    '**/.env.*',
+    '**/writable/**',
+];
+
 export default defineConfig({
     // The canonical mount point: server-core serves the bundle at
     // `<publicUrl>/console/account` (rebasing asset hrefs per request when publicUrl
@@ -27,7 +48,16 @@ export default defineConfig({
     // keeps it that way. See apps/client-admin-console/vite.config.ts. Only
     // one standalone console can hold the port, so run the other through
     // `authup dev` (or give it its own TRUSTED_ORIGINS entry).
-    server: { strictPort: true },
+    // `fs.strict: 'extended'` checks every module request against the
+    // allow/deny lists before a plugin loads it (see apps/authup dev mode);
+    // `FS_DENY` above is the deny list.
+    server: {
+        strictPort: true,
+        fs: {
+            strict: 'extended',
+            deny: FS_DENY,
+        },
+    },
     plugins: [
         vuePlugin(),
         tailwindcss(),

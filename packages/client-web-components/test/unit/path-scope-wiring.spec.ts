@@ -8,11 +8,12 @@
 import { HTTPClientSymbol } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import { flushPromises, mount } from '@vue/test-utils';
+import type { KeyValueStore } from '@vuecs/core';
 import { createMemoryFilterStore } from '@vuecs/filters';
 import { defineComponent, h, ref } from 'vue';
 import { describe, expect, it } from 'vitest';
 import type { PathScope } from '../../src/index.ts';
-import { usePathScope } from '../../src/index.ts';
+import { PATH_SCOPE_QUERY_KEY, usePathScope } from '../../src/index.ts';
 
 const REALM_ID = 'ed64e8c9-5ba2-4a23-86ca-64a38563696a';
 
@@ -49,8 +50,22 @@ type MountOptions = {
     /** Leave the permission check unsettled after mount. */
     unsettled?: boolean,
     /** Answer the subtree lookup with a failure. */
-    failLookup?: () => boolean
+    failLookup?: () => boolean,
+    /**
+     * A custom store whose record only inherits the folder (from its
+     * prototype) rather than owning it.
+     */
+    inherited?: boolean,
 };
+
+function createInheritingStore(path: string) : KeyValueStore {
+    const record = Object.create({ [PATH_SCOPE_QUERY_KEY]: path }) as Record<string, string>;
+
+    return {
+        values: ref(record),
+        set: () => undefined,
+    };
+}
 
 async function mountScope(path: string, withRealm: boolean | MountOptions = true) {
     const options : MountOptions = typeof withRealm === 'boolean' ? { withRealm } : withRealm;
@@ -78,7 +93,13 @@ async function mountScope(path: string, withRealm: boolean | MountOptions = true
         },
     });
 
-    const store = createMemoryFilterStore(path ? { path } : {});
+    let store : KeyValueStore;
+
+    if (options.inherited) {
+        store = createInheritingStore(path);
+    } else {
+        store = createMemoryFilterStore(path ? { path } : {});
+    }
 
     const enabled = ref<boolean>(false);
     const settled = ref<boolean>(false);
@@ -210,6 +231,24 @@ describe('src/composables/path-scope -> usePathScope', () => {
         const scoped = await mountScope('', { unsettled: true });
 
         expect(scoped.atMount.pending).toBe(false);
+    });
+
+    it('should read a folder the store record only inherits as no scope', async () => {
+        const scoped = await mountScope('sales', { inherited: true, unsettled: true });
+
+        expect(scoped.atMount.pending).toBe(false);
+
+        await scoped.settle(true);
+
+        expect(scoped.scope.pending.value).toBe(false);
+        expect(scoped.scope.filters.value).toEqual({});
+        expect(scoped.requests.some((url) => decodeURIComponent(url).includes('startsWith'))).toBe(false);
+    });
+
+    it('should still read an upper-case, padded folder as its canonical path', async () => {
+        const { scope } = await mountScope(' Sales ');
+
+        expect(scope.path.value).toEqual('sales');
     });
 
     // Fail-closed stays: the failure lists nothing. What changes is that the

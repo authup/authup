@@ -26,6 +26,11 @@ export type PathScopePage = {
 /** The part of a collection's exposed surface a reload needs. */
 export type ReloadableCollection<T extends ObjectLiteral = ObjectLiteral> = {
     load: ListLoadFn<EntityListQueryInput<T>>,
+    /**
+     * `load`, resolving whether its result applied (an entity collection
+     * exposes it); without it a load that ran counts as applied.
+     */
+    loadApplied?: (input?: EntityListQueryInput<T>) => Promise<boolean>,
     busy?: boolean
 };
 

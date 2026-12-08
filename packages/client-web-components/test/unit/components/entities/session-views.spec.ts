@@ -22,6 +22,7 @@ import {
     AIdentitySessionsView,
     ASessionDetails,
     ASessionTokensView,
+    ASessions,
     provideRecordLinkResolver,
 } from '../../../../src/index.ts';
 import type { RecordLinkResolver } from '../../../../src/index.ts';
@@ -229,6 +230,47 @@ describe('AIdentitySessionsView', () => {
 
         expect(httpClient.requests.some((request: FakeRequest) => request.method === 'DELETE')).toBe(false);
         expect(wrapper.findComponent(AIdentitySessionsView).emitted('revoked')).toBeUndefined();
+    });
+
+    it('should load the new last page once deleting the only row of the last page emptied it', async () => {
+        const LAST_ID = '7d6c5b4a-3928-4a1b-8c0d-1e2f3a4b5c6d';
+        let total = 11;
+
+        const { wrapper, httpClient } = mountWithLinks(AIdentitySessionsView, { entityId: USER_ID, entityType: 'user' }, sessionsHandlers({
+            'GET /sessions': (request: FakeRequest) => {
+                const last = decodeURIComponent(request.url).includes('page[offset]=10');
+
+                return {
+                    data: [last ? session({ id: LAST_ID }) : session()],
+                    meta: {
+                        total,
+                        limit: 10,
+                        offset: last ? 10 : 0,
+                    },
+                };
+            },
+        }));
+
+        const reads = () => httpClient.requests
+            .filter((request: FakeRequest) => request.method === 'GET' && request.url.startsWith('sessions'))
+            .map((request: FakeRequest) => decodeURIComponent(request.url));
+
+        await vi.waitFor(() => expect(wrapper.findAll('nav button').some((button) => button.text() === '2')).toBe(true));
+
+        await wrapper.findAll('nav button').find((button) => button.text() === '2')!.trigger('click');
+        await flushPromises();
+
+        expect(reads().at(-1)).toContain('page[offset]=10');
+
+        const before = reads().length;
+
+        total = 10;
+        (wrapper.findComponent(ASessions).vm as unknown as { handleDeleted: (entity: unknown) => void })
+            .handleDeleted(session({ id: LAST_ID }));
+        await flushPromises();
+
+        expect(reads()).toHaveLength(before + 1);
+        expect(reads().at(-1)).not.toContain('page[offset]=10');
     });
 
     it('should emit failed when logging out everywhere is refused', async () => {

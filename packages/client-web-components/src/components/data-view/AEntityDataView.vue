@@ -36,7 +36,8 @@ export default defineComponent({
     },
     props: {
         view: {
-            type: Object as PropType<EntityDataView<string>>,
+            // any view: the component reads no filter value itself
+            type: Object as PropType<EntityDataView<string, Record<string, unknown>>>,
             required: true,
         },
         /** The kit collection component that loads the rows. */
@@ -83,13 +84,42 @@ export default defineComponent({
         // so the list does not load page 1 and jump.
         let owed = props.view.pending.value || pagination.page.value > 1;
 
+        // The footer clamps the page against the total of the rows it shows.
+        // While a folder resolves, those rows belong to the previous scope, so
+        // a page the new folder holds would be clamped against the old total.
+        // Clamping is off from the start of a pending phase until a load
+        // issued after it has supplied the new total; turning it back on
+        // re-checks the page against that total. A load that failed or was
+        // superseded supplied none, so it leaves clamping off.
+        const clampable = ref(!owed);
+
+        watch(() => props.view.pending.value, (pending) => {
+            if (pending) {
+                clampable.value = false;
+            }
+        }, { flush: 'sync' });
+
+        let reloads = 0;
+
+        const load = async () => {
+            reloads += 1;
+
+            const id = reloads;
+
+            const applied = await reload();
+
+            if (applied && id === reloads && !props.view.pending.value) {
+                clampable.value = true;
+            }
+        };
+
         const settle = () => {
             if (!owed || props.view.pending.value) {
                 return;
             }
 
             owed = false;
-            void reload();
+            void load();
         };
 
         onMounted(settle);
@@ -144,7 +174,7 @@ export default defineComponent({
                 return;
             }
 
-            void reload();
+            void load();
         }, { flush: 'post' });
 
         // A function, not a computed: `slots` is not reactive, so a computed
@@ -160,6 +190,7 @@ export default defineComponent({
 
         return {
             cellSlots,
+            clampable,
             collection,
             handleDeleted: (entity: ObjectLiteral) => emit('deleted', entity),
             handleFailed: (error: Error) => emit('failed', error),
@@ -237,6 +268,7 @@ export default defineComponent({
                 <APagination
                     :busy="props.busy"
                     :meta="props.meta"
+                    :clamp-page="clampable"
                     :state="pagination"
                 />
             </template>
@@ -249,6 +281,12 @@ export default defineComponent({
                     :columns="columns"
                     :busy="props.busy"
                 >
+                    <template #sort-indicator="{ glyph, index }">
+                        {{ glyph }}<sup
+                            v-if="view.multiSort"
+                            data-sort-precedence
+                        >{{ index }}</sup>
+                    </template>
                     <template
                         v-for="name in cellSlots()"
                         :key="name"

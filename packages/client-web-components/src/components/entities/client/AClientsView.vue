@@ -330,18 +330,16 @@ export default defineComponent({
             />
             <VCFilterField :label="translations.status">
                 <VCFilterChoice
-                    :model-value="values.active"
+                    v-bind="view.filter.bind('active')"
                     :options="activeOptions"
                     :label="translations.status"
-                    @update:model-value="set({ active: $event })"
                 />
             </VCFilterField>
             <VCFilterField :label="translations.filterOrigin">
                 <VCFilterChoice
-                    :model-value="values.builtIn"
+                    v-bind="view.filter.bind('builtIn')"
                     :options="originOptions"
                     :label="translations.filterOrigin"
-                    @update:model-value="set({ builtIn: $event })"
                 />
             </VCFilterField>
             <VCFilterField :label="translations.createdAt">

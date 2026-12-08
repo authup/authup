@@ -115,7 +115,13 @@ export async function createConsoleViteServer(options: {
             // run inside server-core's `mount` hook, which fires before the
             // http server exists.
             ws: { port: hmrPort },
-            fs: { deny: CONSOLE_FS_DENY },
+            // `extended` runs the allow/deny check on every module request
+            // before a plugin's load hook, not only on `?raw` / `?inline` /
+            // `/@fs/` reads. It hardens the deny list, never replaces it.
+            fs: {
+                strict: 'extended',
+                deny: CONSOLE_FS_DENY,
+            },
             watch: {
                 usePolling: true,
                 interval: 100,

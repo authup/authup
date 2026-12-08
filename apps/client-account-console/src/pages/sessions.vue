@@ -261,6 +261,7 @@ export default defineComponent({
                 <APagination
                     :busy="props.busy"
                     :meta="props.meta"
+                    clamp-page
                     :load="props.load"
                 />
             </template>
@@ -339,6 +340,7 @@ export default defineComponent({
                                     <APagination
                                         :busy="tokenProps.busy"
                                         :meta="tokenProps.meta"
+                                        clamp-page
                                         :load="tokenProps.load"
                                     />
                                 </template>

@@ -295,7 +295,8 @@ may change.
     holding plaintext signing keys. Supplying `fs.deny` REPLACES vite's
     default, which vite does not export, so `VITE_FS_DENY_DEFAULT` must track
     the vite floor. Use `deny`, not a narrower `allow`: the allow-list must
-    span the workspace for the kit aliases.
+    span the workspace for the kit aliases. `fs.strict: 'extended'` (#4013)
+    runs that check on every module request, not only `?raw` / `?inline`.
   - `createOpenInEditorGuard` 404s any `__open-in-editor` path, registered
     before vite: vite's endpoint spawns a process on a cross-origin GET, and
     its host check does not stop it.
