@@ -16,27 +16,33 @@ import { createMemoryFilterStore } from '@vuecs/filters';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import type { App } from 'vue';
-import { AUsersView, provideDataViewStore } from '../../src/index.ts';
+import { AUsers, AUsersView, provideDataViewStore } from '../../src/index.ts';
 
 const noop = () => undefined;
 
-function mountView(store?: FilterStore) {
+function user(id: string) {
+    return {
+        id,
+        name: id,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+}
+
+function mountView(store?: FilterStore, total: () => number = () => 35) {
     const urls : string[] = [];
     const pinia = createPinia();
     const httpClient = createFakeClient({
         handlers: {
             'GET /users': (request: { url: string }) => {
-                urls.push(decodeURIComponent(request.url));
+                const url = decodeURIComponent(request.url);
+
+                urls.push(url);
 
                 return {
-                    data: [{
-                        id: 'u1',
-                        name: 'alice',
-                        createdAt: '2026-01-01T00:00:00.000Z',
-                        updatedAt: '2026-01-01T00:00:00.000Z',
-                    }],
+                    data: [user(url.includes('page[offset]=10') ? 'last' : 'alice')],
                     meta: {
-                        total: 35,
+                        total: total(),
                         limit: 10,
                         offset: 0,
                     },
@@ -144,6 +150,45 @@ describe('data view page', () => {
         expect(urls).toHaveLength(2);
         expect(urls[1]).toContain('active');
         expect(urls[1]).not.toContain('page[offset]=10');
+    });
+});
+
+describe('data view page clamp', () => {
+    it('should load the new last page once deleting the only row of the last page emptied it', async () => {
+        let total = 11;
+        const store = createMemoryFilterStore({ page: '2' });
+        const { wrapper, urls } = mountView(store, () => total);
+
+        await flushPromises();
+
+        expect(urls).toHaveLength(1);
+        expect(urls[0]).toContain('page[offset]=10');
+
+        total = 10;
+        (wrapper.findComponent(AUsers).vm as unknown as { handleDeleted: (entity: unknown) => void })
+            .handleDeleted(user('last'));
+        await flushPromises();
+
+        expect(urls).toHaveLength(2);
+        expect(urls[1]).not.toContain('page[offset]=10');
+        expect(store.values.value.page).toBeUndefined();
+    });
+
+    it('should load the new last page once a refresh shrank the list', async () => {
+        let total = 11;
+        const store = createMemoryFilterStore({ page: '2' });
+        const { wrapper, urls } = mountView(store, () => total);
+
+        await flushPromises();
+
+        total = 5;
+        await (wrapper.findComponent(AUsers).vm as unknown as { load: () => Promise<void> }).load();
+        await flushPromises();
+
+        // the refresh itself, then one correction
+        expect(urls).toHaveLength(3);
+        expect(urls[2]).not.toContain('page[offset]=10');
+        expect(store.values.value.page).toBeUndefined();
     });
 });
 

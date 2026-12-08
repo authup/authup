@@ -32,6 +32,12 @@ export const APagination = defineComponent({
          * it, and the owner loads the page from there.
          */
         state: { type: Object as PropType<PaginationState> },
+        /**
+         * Ask for the last page once the current one lies past it (a
+         * deletion or a refresh shrank the list). Held while `busy`, so it
+         * waits for the newest load; a total of 0 is never corrected.
+         */
+        clampPage: { type: Boolean, default: false },
     },
     setup(props) {
         return () => {
@@ -47,6 +53,7 @@ export const APagination = defineComponent({
                     offset,
                     busy,
                     state: props.state,
+                    clampPage: props.clampPage,
                     // `hideDisabled` unrenders edge controls (First / Prev
                     // on page 1, Next / Last on the last page) instead of
                     // rendering them disabled.

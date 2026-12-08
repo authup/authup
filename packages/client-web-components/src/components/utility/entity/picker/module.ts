@@ -129,6 +129,7 @@ export function defineEntityPicker<T extends RecordWithID>({
                     },
                     busy: slotProps.busy,
                     meta: slotProps.meta,
+                    clampPage: true,
                 }),
             ],
             [SlotName.ITEM_ACTIONS]: (
