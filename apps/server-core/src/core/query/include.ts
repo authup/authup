@@ -151,10 +151,29 @@ async function redactLevel(
 }
 
 /**
+ * The longest prefix of a field name that runs through relations the
+ * schemas declare: `role.name` -> `role`, a whole-relation pick `role` ->
+ * `role`, a key namespace or scalar (`attributes.app.theme`, `scope`) ->
+ * none.
+ */
+function readFieldRelationPath(name: string, schema: Schema<any>): string | undefined {
+    const segments = name.split('.');
+    let current: Schema<any> | undefined = schema;
+    let depth = 0;
+
+    while (current && depth < segments.length && current.hasRelationDeclaration(segments[depth]!)) {
+        current = schemaRegistry.get(current.mapSchema(segments[depth]!));
+        depth++;
+    }
+
+    return depth > 0 ? segments.slice(0, depth).join('.') : undefined;
+}
+
+/**
  * The relation paths a decoded query hydrates onto its rows: every include,
  * and every relation a `fields[relation]` projection joins without one.
  */
-function collectRelationPaths(query: IQuery): string[] {
+function collectRelationPaths(query: IQuery, schema: Schema<any>): string[] {
     const paths = new Set<string>();
 
     if (query.relations) {
@@ -165,10 +184,10 @@ function collectRelationPaths(query: IQuery): string[] {
 
     if (query.fields) {
         for (const field of query.fields.value) {
-            const index = field.name.lastIndexOf('.');
+            const path = readFieldRelationPath(field.name, schema);
 
-            if (index > 0) {
-                paths.add(field.name.substring(0, index));
+            if (path) {
+                paths.add(path);
             }
         }
     }
@@ -201,7 +220,7 @@ export async function redactUnreachedRelations<T extends Record<string, any>>(
         return rows;
     }
 
-    const paths = collectRelationPaths(query);
+    const paths = collectRelationPaths(query, schema);
 
     if (paths.length > 0) {
         await redactLevel(rows, paths, schema, actor, {

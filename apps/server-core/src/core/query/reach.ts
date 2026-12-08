@@ -103,6 +103,11 @@ function collectKeyRelationPaths(query: IQuery): string[] {
     return [...paths].sort((a, b) => a.length - b.length);
 }
 
+/**
+ * The entity type a relation path reaches, or `undefined` when any hop is
+ * not a relation its schema declares: a key namespace (`attributes.*`) or a
+ * scalar column named like an entity type is never an authorization target.
+ */
 function resolveRelationTarget(
     path: string,
     schema: Schema<any>,
@@ -112,7 +117,7 @@ function resolveRelationTarget(
     let target: string | undefined;
 
     for (const segment of path.split('.')) {
-        if (!current) {
+        if (!current || !current.hasRelationDeclaration(segment)) {
             return undefined;
         }
 

@@ -11,16 +11,29 @@ import { IdentityType, PermissionName } from '@authup/core-kit';
 import type { Client } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
 import { FakePermissionEvaluator } from '@authup/server-test-kit';
-import { Query, Relation, Relations } from '@rapiq/core';
+import {
+    Field,
+    Fields,
+    Query,
+    Relation,
+    Relations,
+    defineSchema,
+} from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
 import { redactUnreachedRelations } from '../../../../src/core/query/include.ts';
+import { consentSchema } from '../../../../src/core/entities/consent/schema.ts';
 import { sessionSchema } from '../../../../src/core/entities/session/schema.ts';
 import { userPermissionSchema } from '../../../../src/core/entities/user-permission/schema.ts';
 import { userRoleSchema } from '../../../../src/core/entities/user-role/schema.ts';
+import { userSchema } from '../../../../src/core/entities/user/schema.ts';
 import { createClientMatchActor } from '../helpers/index.ts';
 
 function include(...names: string[]) {
     return new Query({ relations: new Relations(names.map((name) => new Relation(name))) });
+}
+
+function pick(...names: string[]) {
+    return new Query({ fields: new Fields(names.map((name) => new Field(name))) });
 }
 
 function reachOnly(realmIds: (string | null)[]) {
@@ -216,6 +229,90 @@ describe('core/query/include', () => {
 
             expect(rows[0].permission).toBeDefined();
             expect(rows[1].permission).toBeUndefined();
+        });
+    });
+
+    describe('relation declarations', () => {
+        it('should strip an explicit whole-relation pick outside the target reach', async () => {
+            const evaluator = reachOnly(['r1']);
+
+            const rows: Record<string, any>[] = [
+                { id: 'a', role: { id: 'own', realmId: 'r1' } },
+                { id: 'b', role: { id: 'foreign', realmId: 'r2' } },
+            ];
+
+            await redactUnreachedRelations(rows, pick('id', 'role'), userRoleSchema, { permissionEvaluator: evaluator });
+
+            expect(rows[0].role).toBeDefined();
+            expect(rows[1].role).toBeUndefined();
+        });
+
+        it('should strip a nested whole-relation pick outside the target reach', async () => {
+            const evaluator = reachOnly(['r1']);
+
+            const rows: Record<string, any>[] = [
+                {
+                    id: 'a',
+                    user: {
+                        id: 'u', 
+                        realmId: 'r1', 
+                        realm: { id: 'r1' }, 
+                    }, 
+                },
+                {
+                    id: 'b',
+                    user: {
+                        id: 'v', 
+                        realmId: 'r2', 
+                        realm: { id: 'r2' }, 
+                    }, 
+                },
+            ];
+
+            await redactUnreachedRelations(rows, pick('user.realm'), userRoleSchema, { permissionEvaluator: evaluator });
+
+            expect(rows[0].user.realm).toBeDefined();
+            expect(rows[1].user).toBeUndefined();
+        });
+
+        it('should keep a dotted attribute pick untouched', async () => {
+            const evaluator = new FakePermissionEvaluator();
+
+            evaluator.setCompileResult({ verdict: 'deny' });
+
+            const rows: Record<string, any>[] = [{ id: 'a', attributes: { 'app.theme': 'dark' } }];
+
+            await redactUnreachedRelations(rows, pick('attributes.app.theme'), userSchema, { permissionEvaluator: evaluator });
+
+            expect(rows[0].attributes).toEqual({ 'app.theme': 'dark' });
+            expect(evaluator.compileCalls).toHaveLength(0);
+        });
+
+        it('should keep a key namespace named like a gated entity type', async () => {
+            const evaluator = new FakePermissionEvaluator();
+
+            evaluator.setCompileResult({ verdict: 'deny' });
+
+            const schema = defineSchema({ name: 'probe', fields: { allowed: ['client.*'] } });
+            const rows: Record<string, any>[] = [{ id: 'a', client: { theme: 'dark' } }];
+
+            await redactUnreachedRelations(rows, pick('client.theme'), schema, { permissionEvaluator: evaluator });
+
+            expect(rows[0].client).toEqual({ theme: 'dark' });
+            expect(evaluator.compileCalls).toHaveLength(0);
+        });
+
+        it('should keep a scalar column named like a gated entity type', async () => {
+            const evaluator = new FakePermissionEvaluator();
+
+            evaluator.setCompileResult({ verdict: 'deny' });
+
+            const rows: Record<string, any>[] = [{ id: 'a', scope: 'openid' }];
+
+            await redactUnreachedRelations(rows, pick('id', 'scope'), consentSchema, { permissionEvaluator: evaluator });
+
+            expect(rows[0].scope).toEqual('openid');
+            expect(evaluator.compileCalls).toHaveLength(0);
         });
     });
 });
