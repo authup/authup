@@ -210,12 +210,7 @@ describe('data view page clamp over a folder scope', () => {
         vi.restoreAllMocks();
     });
 
-    // page 3 lies past the old folder's 11 rows but within the new one's 35;
-    // page 5 lies past both, so it is clamped once, against the new total
-    it.each([
-        ['3', '3', 20, 1],
-        ['5', '4', 30, 2],
-    ])('should clamp page %s against the folder it navigates to, not the one it leaves', async (page, expected, offset, requests) => {
+    async function mountFolderView(fail: () => boolean = () => false) {
         vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
         vi.spyOn(PermissionEvaluator.prototype, 'preEvaluate').mockResolvedValue(undefined);
 
@@ -240,6 +235,10 @@ describe('data view page clamp over a folder scope', () => {
                     const folder = Object.values(FOLDERS).find((entry) => url.includes(entry.id));
 
                     urls.push(url);
+
+                    if (folder === FOLDERS.big && fail()) {
+                        throw new Error('unavailable');
+                    }
 
                     return {
                         data: [user('alice')],
@@ -287,6 +286,25 @@ describe('data view page clamp over a folder scope', () => {
 
         expect(urls.at(-1)).toContain('page[offset]=10');
 
+        return {
+            store,
+            urls,
+            bigURLs: () => urls.filter((url) => url.includes(FOLDERS.big!.id)),
+        };
+    }
+
+    // page 3 lies past the old folder's 11 rows but within the new one's 35;
+    // page 5 lies past both, so it is clamped once, against the new total
+    it.each([
+        ['3', '3', 20, 1],
+        ['5', '4', 30, 2],
+    ])('should clamp page %s against the folder it navigates to, not the one it leaves', async (page, expected, offset, requests) => {
+        const {
+            store, 
+            urls, 
+            bigURLs, 
+        } = await mountFolderView();
+
         // back / forward: another folder and its page in one navigation
         store.set({ path: 'big', page });
 
@@ -295,7 +313,32 @@ describe('data view page clamp over a folder scope', () => {
 
         expect(store.values.value.page).toEqual(expected);
         expect(urls.at(-1)).toContain(`page[offset]=${offset}`);
-        expect(urls.filter((url) => url.includes(FOLDERS.big!.id))).toHaveLength(requests);
+        expect(bigURLs()).toHaveLength(requests);
+    });
+
+    // A failed load leaves the previous folder's total in place, which says
+    // nothing about the new folder.
+    it('should not clamp against the old total when the new folder fails to load', async () => {
+        let failing = true;
+        const { store, bigURLs } = await mountFolderView(() => failing);
+
+        store.set({ path: 'big', page: '3' });
+
+        await vi.waitFor(() => expect(bigURLs()).toHaveLength(1));
+        await flushPromises();
+
+        expect(store.values.value.page).toEqual('3');
+        expect(bigURLs()).toHaveLength(1);
+
+        // a retry that succeeds clamps against the folder's real total
+        failing = false;
+        store.set({ page: '5' });
+
+        await vi.waitFor(() => expect(bigURLs().at(-1)).toContain('page[offset]=30'));
+        await flushPromises();
+
+        expect(store.values.value.page).toEqual('4');
+        expect(bigURLs().map((url) => /page\[offset]=(\d+)/.exec(url)?.[1])).toEqual(['20', '40', '30']);
     });
 });
 

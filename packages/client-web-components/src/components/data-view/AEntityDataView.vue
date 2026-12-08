@@ -89,7 +89,8 @@ export default defineComponent({
         // a page the new folder holds would be clamped against the old total.
         // Clamping is off from the start of a pending phase until a load
         // issued after it has supplied the new total; turning it back on
-        // re-checks the page against that total.
+        // re-checks the page against that total. A load that failed or was
+        // superseded supplied none, so it leaves clamping off.
         const clampable = ref(!owed);
 
         watch(() => props.view.pending.value, (pending) => {
@@ -105,9 +106,9 @@ export default defineComponent({
 
             const id = reloads;
 
-            await reload();
+            const applied = await reload();
 
-            if (id === reloads && !props.view.pending.value) {
+            if (applied && id === reloads && !props.view.pending.value) {
                 clampable.value = true;
             }
         };

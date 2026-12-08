@@ -137,12 +137,17 @@ const RELOAD_POLL_INTERVAL = 50;
  *
  * `pagination` names the page to load, read when the load is sent; the
  * first page by default.
+ *
+ * Resolves `true` only when a load ran and its result applied (a collection
+ * without `loadApplied` counts a load that ran as applied). A reload that
+ * was superseded, held or had no collection, and a load that failed or was
+ * superseded, resolve `false`; none of them rejects.
  */
 export function createCollectionReloader<T extends ObjectLiteral>(
     get: () => ReloadableCollection<T> | null,
     hold: () => boolean = () => false,
     pagination: () => { limit?: number, offset: number } = () => ({ offset: 0 }),
-) : () => Promise<void> {
+) : () => Promise<boolean> {
     let current = 0;
 
     return async () => {
@@ -152,7 +157,7 @@ export function createCollectionReloader<T extends ObjectLiteral>(
 
         for (;;) {
             if (generation !== current) {
-                return;
+                return false;
             }
 
             const collection = get();
@@ -161,15 +166,21 @@ export function createCollectionReloader<T extends ObjectLiteral>(
             // resolving while this reload waited, so its query would list the
             // unscoped rows, and the settled scope asks for a reload of its own.
             if (!collection || hold()) {
-                return;
+                return false;
             }
 
             if (!collection.busy) {
                 // Never the retained offset: a narrowed set is shorter, so it
                 // would ask for rows past its end.
-                await collection.load({ pagination: pagination() });
+                const input = { pagination: pagination() };
 
-                return;
+                if (collection.loadApplied) {
+                    return collection.loadApplied(input);
+                }
+
+                await collection.load(input);
+
+                return true;
             }
 
             await new Promise((resolve) => {

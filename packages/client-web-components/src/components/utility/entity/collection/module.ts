@@ -527,6 +527,15 @@ function create<
         await run(input);
     }
 
+    // `load`, resolving whether this load's result applied: false when it
+    // failed or was superseded, so a caller can tell a total it supplied
+    // from a stale one.
+    async function loadApplied(input: EntityListQueryInput<Entity<RECORD>> = {}) : Promise<boolean> {
+        const outcome = await run(input);
+
+        return !!outcome && outcome.status === 'applied';
+    }
+
     // Three paths for the initial load: adopt a server-rendered snapshot
     // (above, through the source's `hydrate`), load inside
     // `onServerPrefetch` so the renderer awaits the data and can hand it
@@ -890,6 +899,7 @@ function create<
         handleDeleted: (entity: RECORD) => deleted(entity),
         handleUpdated: (entity: RECORD) => updated(entity),
         load,
+        loadApplied,
         data,
         // A load issued while another is in flight supersedes it, but a
         // caller that narrows the base query still waits for idle before
