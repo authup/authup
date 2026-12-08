@@ -8,6 +8,7 @@
 import type { ClientError } from 'hapic';
 import { cloneClientError, isClientError, stripClientError } from 'hapic';
 
+// Upstream: tada5hi/hapic#1162 (local recursion until cause: true strips a ClientError cause)
 /**
  * The default `errorTransform` of a `Client`: the request is reduced to
  * method and url, so the headers (the Authorization header, a client
