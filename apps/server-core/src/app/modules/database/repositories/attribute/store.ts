@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { KeyValueOperand } from '@rapiq/adapter-kit';
+import type { KeyValueOperand, KeyValueSourceOptions } from '@rapiq/adapter-kit';
 import type { SqlKeyFragment } from '@rapiq/adapter-sql';
-import type { TypeormKeyContext, TypeormKeyResolver, TypeormKeyTableResolverOptions } from '@rapiq/adapter-typeorm';
+import type { TypeormKeyContext, TypeormKeyResolver } from '@rapiq/adapter-typeorm';
 import { TypeormKeyTableResolver } from '@rapiq/adapter-typeorm';
 import type { ConditionPlan, KeyResolverMap, SchemaKey } from '@rapiq/core';
 import { defineKeyResolvers, eq, inArray } from '@rapiq/core';
@@ -43,6 +43,7 @@ import {
     RoleAttributeEntity,
     UserAttributeEntity,
 } from '../../../../../adapters/database/domains/index.ts';
+import type { AttributeStoreRow } from './types.ts';
 
 /**
  * The wildcard prefix an entity's custom attributes are served under
@@ -50,16 +51,6 @@ import {
  * write body).
  */
 export const ATTRIBUTES_RELATION = 'attributes';
-
-type AttributeRow = {
-    id: string,
-    name: string,
-    kind: `${AttributeKind}`,
-    valueType: `${AttributeValueType}`,
-    value: string | null,
-    valueHash?: string | null,
-    realmId: string | null,
-};
 
 /**
  * The side table holding an entity's attribute rows, and what the entity
@@ -69,7 +60,7 @@ type AttributeRow = {
  * parent.
  */
 export type AttributeStore = {
-    target: EntityTarget<AttributeRow>,
+    target: EntityTarget<AttributeStoreRow>,
     foreignKey: string,
     properties?: string[] | 'all',
     attributes?: boolean,
@@ -98,7 +89,7 @@ export type AttributeStoreSaveOptions = {
     entity?: string,
 };
 
-function decode(row: AttributeRow) : unknown {
+function decode(row: AttributeStoreRow) : unknown {
     return decodeAttributeValue(row.valueType, row.value);
 }
 
@@ -107,7 +98,7 @@ function decode(row: AttributeRow) : unknown {
  * hash counts too, so a row written before it existed gets it on its next
  * write even when its value is unchanged.
  */
-function isRowCurrent(row: AttributeRow, columns: AttributeColumns, realmId: string | null) : boolean {
+function isRowCurrent(row: AttributeStoreRow, columns: AttributeColumns, realmId: string | null) : boolean {
     return row.valueType === columns.valueType &&
         row.value === columns.value &&
         (row.valueHash ?? null) === columns.valueHash &&
@@ -131,7 +122,7 @@ function encodeColumns(store: AttributeStore, name: string, value: unknown) : At
  * The rows matching `where`, with the `value_hash` no read selects, so
  * `isRowCurrent` can compare it.
  */
-function findRows(repository: Repository<AttributeRow>, where: Record<string, unknown>) : Promise<AttributeRow[]> {
+function findRows(repository: Repository<AttributeStoreRow>, where: Record<string, unknown>) : Promise<AttributeStoreRow[]> {
     return repository.find({
         where: where as any,
         select: Object.fromEntries(repository.metadata.columns.map((column) => [column.propertyName, true])) as any,
@@ -180,48 +171,56 @@ function encodeOperand(operand: unknown) : KeyValueOperand | undefined {
  * `lower()` a folded comparison renders on postgres would keep the index
  * from serving it.
  */
-class AttributeKeyTableResolver extends TypeormKeyTableResolver<AttributeRow> {
+class AttributeKeyTableResolver extends TypeormKeyTableResolver<AttributeStoreRow> {
     override filter(key: SchemaKey, plan: ConditionPlan, context: TypeormKeyContext) : SqlKeyFragment {
         return super.filter(key, 'caseFold' in plan ? { ...plan, caseFold: false } : plan, context);
     }
 }
 
-function attributeKeyTableResolver(options: TypeormKeyTableResolverOptions<AttributeRow>) : TypeormKeyResolver {
-    return new AttributeKeyTableResolver({ ...options, valueColumn: 'valueHash' });
-}
-
 /**
- * The key resolvers serving the store on the entity's schema: each
+ * The key-value sources serving the store on the entity's schema: each
  * property as a flat field, the custom rows as the `attributes.*` map. A
- * store of `properties: 'all'` serves the `keys` named.
+ * store of `properties: 'all'` serves the `keys` named. Backend-neutral,
+ * so the in-memory replay of a service spec serves the keys exactly like
+ * the SQL read.
  */
-export function buildAttributeKeyResolvers(store: AttributeStore, keys?: string[]) : TypeormKeyResolver[] {
-    const resolvers : TypeormKeyResolver[] = [];
+export function buildAttributeKeySources(store: AttributeStore, keys?: string[]) : KeyValueSourceOptions<AttributeStoreRow>[] {
+    const sources : KeyValueSourceOptions<AttributeStoreRow>[] = [];
     const properties = store.properties === 'all' ? keys : store.properties;
 
     if (properties && properties.length > 0) {
-        resolvers.push(attributeKeyTableResolver({
-            target: store.target,
-            foreignKey: store.foreignKey,
+        sources.push({
             keys: properties,
             condition: eq('kind', AttributeKind.INTERNAL),
+            valueColumn: 'valueHash',
             decode,
             encode: encodeOperand,
-        }));
+        });
     }
 
     if (store.attributes) {
-        resolvers.push(attributeKeyTableResolver({
-            target: store.target,
-            foreignKey: store.foreignKey,
+        sources.push({
             prefix: ATTRIBUTES_RELATION,
             condition: eq('kind', AttributeKind.CUSTOM),
+            valueColumn: 'valueHash',
             decode,
             encode: encodeOperand,
-        }));
+        });
     }
 
-    return resolvers;
+    return sources;
+}
+
+/**
+ * The key resolvers serving the store on the entity's schema
+ * ({@link buildAttributeKeySources}).
+ */
+export function buildAttributeKeyResolvers(store: AttributeStore, keys?: string[]) : TypeormKeyResolver[] {
+    return buildAttributeKeySources(store, keys).map((source) => new AttributeKeyTableResolver({
+        ...source,
+        target: store.target,
+        foreignKey: store.foreignKey,
+    }));
 }
 
 /**
@@ -371,8 +370,8 @@ async function writeKind(
     const existing = await findRows(repository, { ...where, name: In(names) });
     const byName = new Map(existing.map((row) => [row.name, row]));
 
-    const removals : AttributeRow[] = [];
-    const writes : Partial<AttributeRow>[] = [];
+    const removals : AttributeStoreRow[] = [];
+    const writes : Partial<AttributeStoreRow>[] = [];
 
     for (const name of names) {
         const row = byName.get(name);
@@ -410,7 +409,7 @@ async function writeKind(
     }
 
     if (writes.length > 0) {
-        await repository.save(writes as AttributeRow[]);
+        await repository.save(writes as AttributeStoreRow[]);
     }
 }
 
@@ -508,7 +507,7 @@ async function isAttributeStoreChanged(
     const { properties, attributes } = splitAttributeStoreInput(manager, store, input);
     const repository = manager.getRepository(store.target);
 
-    const isKindChanged = (rows: AttributeRow[], values: Record<string, unknown>) => {
+    const isKindChanged = (rows: AttributeStoreRow[], values: Record<string, unknown>) => {
         const byName = new Map(rows.map((row) => [row.name, row]));
 
         return Object.keys(values).some((name) => {

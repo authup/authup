@@ -7,6 +7,8 @@
 
 import { randomUUID } from 'node:crypto';
 import {
+    AttributeKind,
+    EntityType,
     PermissionName,
     ROLE_ADMIN_NAME,
 } from '@authup/core-kit';
@@ -27,6 +29,8 @@ import { decodeQuery, readDefaultFieldNames } from '../../../../../src/core/quer
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { createClientMatchActor, readEvaluatedRecordRealms } from '../../helpers/index.ts';
 import { FakeRoleRepository } from './fake-repository.ts';
+import { ROLE_ATTRIBUTE_STORE } from '../../../../../src/app/modules/database/repositories/attribute/store.ts';
+import { createAttributeRow, replayWithAttributeRows } from '../../helpers/attribute-rows.ts';
 import {
     createAllowAllActor,
     createDenyAllActor,
@@ -194,6 +198,61 @@ describe('core/entities/role/service', () => {
             await expect(
                 service.getMany({}, createDenyAllActor()),
             ).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+        });
+    });
+
+    describe('getMany replayed over attribute rows', () => {
+        let admin: Role;
+        let editor: Role;
+        let rows: ReturnType<typeof createAttributeRow>[];
+
+        beforeEach(() => {
+            [admin, editor] = repository.seed([
+                createFakeRole({ name: 'admin' }),
+                createFakeRole({ name: 'editor' }),
+                createFakeRole({ name: 'viewer' }),
+            ]);
+
+            rows = [
+                createAttributeRow(ROLE_ATTRIBUTE_STORE, admin.id, 'department', 'Engineering'),
+                createAttributeRow(ROLE_ATTRIBUTE_STORE, admin.id, 'app.theme', 'dark'),
+                // the role store serves no property: an internal row stays invisible
+                createAttributeRow(ROLE_ATTRIBUTE_STORE, editor.id, 'department', 'engineering', AttributeKind.INTERNAL),
+            ];
+        });
+
+        async function replay(input: Record<string, any>) {
+            const spy = vi.spyOn(repository, 'findMany');
+
+            await service.getMany(input, createAllowAllActor());
+
+            return replayWithAttributeRows(spy.mock.lastCall![0], repository.getAll(), {
+                schema: EntityType.ROLE,
+                store: ROLE_ATTRIBUTE_STORE,
+                rows,
+            });
+        }
+
+        function names(output: { data: Role[] }) {
+            return output.data.map((row) => row.name).sort();
+        }
+
+        it('should match a custom attribute and never an internal row of the same name', async () => {
+            expect(names(await replay({ filter: { 'attributes.department': 'engineering' } }))).toEqual(['admin']);
+        });
+
+        it('should match a literal dotted key', async () => {
+            expect(names(await replay({ filter: { 'attributes.app.theme': 'DARK' } }))).toEqual(['admin']);
+        });
+
+        it('should answer a missing key with no match and mount nothing for it', async () => {
+            expect(names(await replay({ filter: { 'attributes.unknown': 'x' } }))).toEqual([]);
+
+            const output = await replay({ fields: ['+attributes.department'] });
+            const byName = Object.fromEntries(output.data.map((row) => [row.name, row]));
+
+            expect(byName.admin!.attributes).toEqual({ department: 'Engineering' });
+            expect(byName.editor!.attributes).toEqual({});
         });
     });
 
