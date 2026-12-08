@@ -1,7 +1,7 @@
 {
     "name": "@authup/server-console-kit",
     "type": "module",
-    "version": "1.0.0-beta.77",
+    "version": "1.0.0-beta.78",
     "description": "Serve a built console bundle: shell splicing, security headers, asset rebasing and operator theming.",
     "license": "Apache-2.0",
     "exports": {
@@ -53,8 +53,8 @@
         "routup": "^6.5.1"
     },
     "dependencies": {
-        "@authup/errors": "^1.0.0-beta.77",
-        "@authup/kit": "^1.0.0-beta.77",
+        "@authup/errors": "^1.0.0-beta.78",
+        "@authup/kit": "^1.0.0-beta.78",
         "@routup/basic": "^3.2.0",
         "@validup/zod": "^2.1.0",
         "eldin": "^1.3.0",

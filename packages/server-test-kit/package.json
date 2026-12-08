@@ -1,7 +1,7 @@
 {
     "name": "@authup/server-test-kit",
     "type": "module",
-    "version": "1.0.0-beta.77",
+    "version": "1.0.0-beta.78",
     "description": "In-memory fakes for testing services built on @authup/server-kit, without a database or HTTP.",
     "license": "Apache-2.0",
     "exports": {
@@ -50,10 +50,10 @@
     },
     "homepage": "https://github.com/authup/authup#readme",
     "dependencies": {
-        "@authup/access": "^1.0.0-beta.77",
-        "@authup/core-kit": "^1.0.0-beta.77",
-        "@authup/kit": "^1.0.0-beta.77",
-        "@authup/server-kit": "^1.0.0-beta.77",
+        "@authup/access": "^1.0.0-beta.78",
+        "@authup/core-kit": "^1.0.0-beta.78",
+        "@authup/kit": "^1.0.0-beta.78",
+        "@authup/server-kit": "^1.0.0-beta.78",
         "@rapiq/core": "^2.9.0"
     },
     "devDependencies": {
