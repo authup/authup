@@ -12,7 +12,7 @@ import type { AttributeColumns } from './types.ts';
 /**
  * The `value_hash` of an attribute row's canonical text: SHA-256 hex of
  * its lowercase form, so a filter matches case-insensitively. Computed in
- * node only (writes, filter operands, the migration's backfill): the
+ * node only (writes and filter operands; no migration backfills it): the
  * databases' `lower` disagrees with JavaScript's on some non-ASCII text,
  * and a row hashed one way is not found by an operand hashed the other.
  */
