@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { FilterState, FilterStore } from '@vuecs/filters';
+import type { FilterState, FilterStateSchema, FilterStore } from '@vuecs/filters';
 import { createMemoryFilterStore, useFilterState } from '@vuecs/filters';
 import { usePaginationState } from '@vuecs/pagination';
 import type { TableSortState } from '@vuecs/table';
@@ -74,10 +74,18 @@ export function toQuerySorts(state: TableSortState) : Record<string, 'ASC' | 'DE
  * optionally, its folder scope, all kept in one store so that no write
  * drops another's keys.
  */
-export function useEntityDataView<const F extends EntityDataViewFilters>(
-    options: EntityDataViewOptions<F>,
+export function useEntityDataView<const K extends string>(
+    options: EntityDataViewOptions<readonly K[]>,
+    source?: FilterStore,
+) : EntityDataView<K>;
+export function useEntityDataView<const S extends FilterStateSchema>(
+    options: EntityDataViewOptions<S>,
+    source?: FilterStore,
+) : EntityDataView<EntityDataViewFilterKey<S>, EntityDataViewFilterValues<S>>;
+export function useEntityDataView(
+    options: EntityDataViewOptions<EntityDataViewFilters>,
     source: FilterStore = injectDataViewStore(),
-) : EntityDataView<EntityDataViewFilterKey<F>, EntityDataViewFilterValues<F>> {
+) : EntityDataView<string, Record<string, unknown>> {
     // Every write below goes through the pagination's store, so a changed
     // filter, sort or folder returns to page 1 in the same write.
     const pagination = usePaginationState(source, { limit: DATA_VIEW_PAGE_LIMIT });
@@ -91,12 +99,9 @@ export function useEntityDataView<const F extends EntityDataViewFilters>(
     // too and count it as an active filter.
     const filterOptions = { extra: pathScope ? [PATH_SCOPE_QUERY_KEY] : [] };
     // The two overloads of useFilterState, one per form of the keys.
-    const filter = (isFilterKeyList(options.filters) ?
+    const filter : FilterState<string, Record<string, unknown>> = isFilterKeyList(options.filters) ?
         useFilterState(store, options.filters, filterOptions) :
-        useFilterState(store, options.filters, filterOptions)) as unknown as FilterState<
-        EntityDataViewFilterKey<F>,
-        EntityDataViewFilterValues<F>
-    >;
+        useFilterState(store, options.filters, filterOptions);
 
     const { state } = useTableSortState(store, {
         allowed: options.sort.allowed,
