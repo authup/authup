@@ -349,6 +349,23 @@ describe('AClientForm post-logout redirect uris', () => {
             .toEqual(['https://app.example.com/cb']);
     });
 
+    // An empty segment is shown as an empty row to fill in or remove, which
+    // the shared array codec (it drops empty segments) would hide.
+    it('keeps an empty segment of the column as an empty row', async () => {
+        const entity = createEntity();
+
+        entity.redirectUri = 'https://app.example.com/cb,,https://alt.example.com/cb';
+        entity.postLogoutRedirectUri = 'https://app.example.com/bye,';
+
+        const { wrapper } = mountForm(entity);
+
+        await flushPromises();
+
+        expect(wrapper.findAllComponents(AFormInputList)[0]!.props('names'))
+            .toEqual(['https://app.example.com/cb', '', 'https://alt.example.com/cb']);
+        expect(findList(wrapper).props('names')).toEqual(['https://app.example.com/bye', '']);
+    });
+
     it('submits the patterns comma-joined', async () => {
         const { wrapper, httpClient } = mountForm(createEntity());
 
