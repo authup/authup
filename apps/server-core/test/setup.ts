@@ -202,7 +202,11 @@ async function setupDatabase(project: TestProject) {
             config,
         );
 
-        applyDatabaseConnectionConfig(connection);
+        // the global setup keeps the server's own DB_* settings; only the driver options are added
+        if (connection.extra) {
+            process.env.DB_DRIVER_EXTRA = connection.extra;
+        }
+
         project.provide('DATABASE_CONNECTION', connection);
 
         return;
