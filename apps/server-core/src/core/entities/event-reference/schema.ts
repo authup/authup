@@ -9,6 +9,8 @@ import { defineSchema } from '@rapiq/core';
 import type { EventReference } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 
+const schemaMapping = { event: EntityType.EVENT };
+
 export const eventReferenceSchema = defineSchema<EventReference>({
     name: EntityType.EVENT_REFERENCE,
     indexes: [
@@ -20,5 +22,7 @@ export const eventReferenceSchema = defineSchema<EventReference>({
         indexed: true,
         arrays: [],
     },
+    relations: { allowed: ['event'] },
     sorts: { allowed: [] },
+    schemaMapping,
 });

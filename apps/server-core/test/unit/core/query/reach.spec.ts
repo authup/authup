@@ -26,6 +26,7 @@ import { decodeQuery, schemaRegistry } from '../../../../src/core/query/module.t
 import { ReachCheckField } from '../../../../src/core/query/projection.ts';
 import { pruneUnreachedRelationKeys, widenSparseRelationProjections } from '../../../../src/core/query/reach.ts';
 import { consentSchema } from '../../../../src/core/entities/consent/schema.ts';
+import { eventSchema } from '../../../../src/core/entities/event/schema.ts';
 import { sessionSchema } from '../../../../src/core/entities/session/schema.ts';
 import { userRoleSchema } from '../../../../src/core/entities/user-role/schema.ts';
 import { userSchema } from '../../../../src/core/entities/user/schema.ts';
@@ -207,5 +208,39 @@ describe('core/query/reach relation declarations', () => {
         const output = await widenSparseRelationProjections(query, userRoleSchema, schemaRegistry, actor);
 
         expect(output.fields.value.some((field) => field instanceof ReachCheckField)).toBe(true);
+    });
+});
+
+describe('core/query/reach event references', () => {
+    it.each([
+        ['a field', { fields: 'references.client.id' }],
+        ['a filter', { filter: { 'references.client.id': 'x' } }],
+        ['a sort', { sort: 'references.client.id' }],
+    ])('should drop %s through an undeclared reference relation', async (_label, input) => {
+        const query = await decodeQuery(input, { schema: eventSchema, actor: actorWith('allow') });
+
+        expect(query.fields.value.map((field) => field.name)).not.toContain('references.client.id');
+        expect(fieldsOf(query.filters)).not.toContain('references.client.id');
+        expect(query.sorts.value.map((sort) => sort.name)).not.toContain('references.client.id');
+    });
+
+    it('should refuse a key through an undeclared reference relation on a strict decode', async () => {
+        const error = await decodeQuery({ filter: { 'references.client.id': 'x' } }, {
+            schema: eventSchema,
+            actor: actorWith('allow'),
+            throwOnFailure: true,
+        }).catch((e) => e);
+
+        expect(isParseError(error)).toBe(true);
+    });
+
+    it('should keep the references include and its declared filter keys', async () => {
+        const query = await decodeQuery({
+            include: 'references',
+            filter: { 'references.refId': 'x' },
+        }, { schema: eventSchema, actor: actorWith('allow') });
+
+        expect(query.relations.value.map((relation) => relation.name)).toEqual(['references']);
+        expect(fieldsOf(query.filters)).toEqual(['references.refId']);
     });
 });
