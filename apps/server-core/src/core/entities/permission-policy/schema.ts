@@ -26,7 +26,7 @@ export const permissionPolicySchema = defineSchema<PermissionPolicy>({
     ],
     // see user-role schema — explicit root projection for include= decodes
     fields: {
-        required: ['id', 'permissionRealmId'],
+        required: ['permissionRealmId'],
         default: [
             'id',
             'permissionId',

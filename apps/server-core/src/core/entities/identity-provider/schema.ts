@@ -53,7 +53,7 @@ export const identityProviderSchema = defineSchema<IdentityProviderRecord>({
         ['updatedAt'],
     ],
     fields: {
-        required: ['id', 'realmId'],
+        required: ['realmId'],
         default: [
             'id',
             'name',

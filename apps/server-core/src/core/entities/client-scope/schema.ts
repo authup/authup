@@ -27,7 +27,7 @@ export const clientScopeSchema = defineSchema<ClientScope>({
     ],
     // see user-role schema — explicit root projection for include= decodes
     fields: {
-        required: ['id', 'clientRealmId'],
+        required: ['clientRealmId'],
         default: [
             'id',
             'default',

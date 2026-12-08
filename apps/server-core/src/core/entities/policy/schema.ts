@@ -39,7 +39,7 @@ export const policySchema = defineSchema<PolicyRecord>({
         ['updatedAt'],
     ],
     fields: {
-        required: ['id', 'realmId'],
+        required: ['realmId'],
         default: [
             'id',
             'builtIn',

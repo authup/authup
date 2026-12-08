@@ -32,7 +32,7 @@ export const pathSchema = defineSchema<Path>({
         ['updatedAt'],
     ],
     fields: {
-        required: ['id', 'realmId'],
+        required: ['realmId'],
         allowed: [
             'id',
             'name',

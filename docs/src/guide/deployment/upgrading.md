@@ -76,6 +76,16 @@ password-recovery options. `verification_uri` stays the configured address.
 - A device client that builds the complete verification URI itself adds `realmId` to it, or keeps
   showing the deployment's default options.
 
+### An included relation carries its realm columns
+
+A sparse projection of an included relation now also answers the columns that relation's realm
+check reads, as a read of that entity at the top level always did: `include=role&fields[role]=name`
+answers `role.name`, `role.realmId` and `role.clientId`. `GET /schemas` lists these columns per
+entity under `fields.required`.
+
+**Action required:** an `attributeNames` allowlist policy that names an included relation's fields
+(`role.name`) must name those columns too (`role.realmId`, `role.clientId`), or the read is refused.
+
 ### The status document moves to `/.well-known/authup-configuration`
 
 The deployment status (version, public url, features, endpoints, consoles) is served at

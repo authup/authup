@@ -173,7 +173,7 @@ describe('core/query/projection', () => {
             // the columns the schema requires are requested ones already
             expect(added).not.toContain('id');
             expect([...added].sort()).toEqual(
-                readDefaultFieldNames(roleSchema)!.filter((name) => !roleSchema.fields.required.includes(name)).sort(),
+                readDefaultFieldNames(roleSchema)!.filter((name) => name !== 'id' && !roleSchema.fields.required.includes(name)).sort(),
             );
 
             const requested = widened.fields.value.find((field) => field.name === 'id');
