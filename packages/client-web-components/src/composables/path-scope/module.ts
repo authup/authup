@@ -10,6 +10,7 @@ import type { Path } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import type { ICondition } from '@rapiq/core';
 import { and, defineQuery, eq } from '@rapiq/core';
+import { readStoreValue } from '@vuecs/core';
 import {
     computed,
     ref,
@@ -269,7 +270,7 @@ export function usePathScope(context: PathScopeContext) : PathScope {
     // ignored rather than resolved, so the page lists everything it would
     // have listed anyway and asks for no folder.
     const path = computed(() => (enabled() ?
-        readPathScopeQuery(store.values.value[PATH_SCOPE_QUERY_KEY]) :
+        readPathScopeQuery(readStoreValue(store.values.value, PATH_SCOPE_QUERY_KEY)) :
         null));
     const paths = ref<Path[]>([]);
     const options = ref<Path[]>([]);
@@ -287,7 +288,7 @@ export function usePathScope(context: PathScopeContext) : PathScope {
     // negative clears it, and the page then lists what it always would.
     const pending = computed(() => resolving.value || (
         !settled() &&
-        readPathScopeQuery(store.values.value[PATH_SCOPE_QUERY_KEY]) !== null
+        readPathScopeQuery(readStoreValue(store.values.value, PATH_SCOPE_QUERY_KEY)) !== null
     ));
 
     // Two rapid selections leave two lookups in flight, and the slower one
