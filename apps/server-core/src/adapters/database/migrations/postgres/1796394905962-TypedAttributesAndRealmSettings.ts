@@ -20,7 +20,7 @@
  *   as a boolean or number.
  * - Every attribute table gains `value_hash` and a `(kind, name, value_hash)`
  *   index: a filter on an attribute (`attributes.<key>`, `locale`) compares
- *   the hash, since `value` stays `text` of any length. The hash is computed
+ *   the hash, since an index cannot hold `value` (`text`). The hash is computed
  *   in node on write, so an existing row gets it on its next write and is
  *   not matched by a filter until then.
  * - `auth_realm_attributes`: the settings of a realm (#4004), one row per set
