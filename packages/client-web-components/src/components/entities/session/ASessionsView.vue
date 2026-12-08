@@ -18,6 +18,7 @@ import {
     lte,
 } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
+import { storeParam } from '@vuecs/core';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import { VCFilterChoice, VCFilterField, VCFilterSelect } from '@vuecs/filters';
 import { VCFormCheckbox, VCFormDateRange } from '@vuecs/forms';
@@ -40,7 +41,15 @@ import { useClientFilterOptions } from '../../../composables/filter-options/inde
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
 import { useDateRangeFilter } from '../../data-view/date-range.ts';
 
-const FILTER_KEYS = ['kind', 'client', 'from', 'to', 'expiring'] as const;
+// Raw strings except the switch: a value filter keeps rapiq's negation and
+// comma-list syntax.
+const FILTER_SCHEMA = {
+    kind: storeParam.string(),
+    client: storeParam.string(),
+    from: storeParam.string(),
+    to: storeParam.string(),
+    expiring: storeParam.boolean(),
+};
 
 const SORT_KEYS = ['seenAt', 'expiresAt'];
 
@@ -109,7 +118,7 @@ export default defineComponent({
         const { realmManagementId, sessionId } = storeToRefs(store);
 
         const view = useEntityDataView({
-            filters: FILTER_KEYS,
+            filters: FILTER_SCHEMA,
             sort: { allowed: SORT_KEYS, fallback: [{ key: 'seenAt', direction: 'desc' }] },
         });
 
@@ -124,7 +133,7 @@ export default defineComponent({
                     buildFilterValueCondition('subKind', values.kind),
                     buildFilterValueCondition('clientId', values.client),
                     ...buildFilterDateConditions('seenAt', values.from, values.to),
-                    values.expiring === 'true' ? buildExpiringSoonCondition() : undefined,
+                    values.expiring ? buildExpiringSoonCondition() : undefined,
                 ]),
                 relations: ['user', 'client'],
                 sorts: view.sorts.value,
@@ -134,8 +143,9 @@ export default defineComponent({
         const date = useDateRangeFilter(view.filter);
 
         const expiringSoon = computed<boolean>({
-            get: () => view.filter.values.value.expiring === 'true',
-            set: (value) => view.filter.set({ expiring: value ? 'true' : '' }),
+            get: () => view.filter.values.value.expiring === true,
+            // off unsets the key rather than storing false
+            set: (value) => view.filter.set({ expiring: value ? true : null }),
         });
 
         const canDelete = usePermissionCheck({ name: PermissionName.SESSION_DELETE });

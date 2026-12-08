@@ -20,6 +20,7 @@ import {
 import type { ICondition } from '@rapiq/core';
 import { defineQuery, eq } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
+import { storeParam } from '@vuecs/core';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import {
     VCFilterChoice,
@@ -47,7 +48,15 @@ import {
 } from '../../../composables/filter-condition/index.ts';
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
 
-const FILTER_KEYS = ['q', 'in', 'type', 'builtIn', 'top'] as const;
+// Raw strings except the switch: a value filter keeps rapiq's negation and
+// comma-list syntax.
+const FILTER_SCHEMA = {
+    q: storeParam.string(),
+    in: storeParam.string(),
+    type: storeParam.string(),
+    builtIn: storeParam.string(),
+    top: storeParam.boolean(),
+};
 
 const SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
@@ -92,7 +101,7 @@ export default defineComponent({
         const { realmManagementId } = storeToRefs(store);
 
         const view = useEntityDataView({
-            filters: FILTER_KEYS,
+            filters: FILTER_SCHEMA,
             sort: { allowed: SORT_KEYS, multiple: true },
         });
 
@@ -113,15 +122,16 @@ export default defineComponent({
                     }),
                     buildFilterValueCondition('type', values.type),
                     buildFilterBooleanCondition('builtIn', values.builtIn),
-                    values.top === 'true' ? eq('parentId', null) : undefined,
+                    values.top ? eq('parentId', null) : undefined,
                 ]),
                 sorts: view.sorts.value,
             });
         });
 
         const topLevelOnly = computed<boolean>({
-            get: () => view.filter.values.value.top === 'true',
-            set: (value) => view.filter.set({ top: value ? 'true' : '' }),
+            get: () => view.filter.values.value.top === true,
+            // off unsets the key rather than storing false
+            set: (value) => view.filter.set({ top: value ? true : null }),
         });
 
         const canUpdate = usePermissionCheck({ name: PermissionName.PERMISSION_UPDATE });

@@ -37,7 +37,8 @@ export default defineComponent({
     },
     props: {
         view: {
-            type: Object as PropType<EntityDataView<string>>,
+            // any view: the component reads no filter value itself
+            type: Object as PropType<EntityDataView<string, Record<string, unknown>>>,
             required: true,
         },
         /** The kit collection component that loads the rows. */

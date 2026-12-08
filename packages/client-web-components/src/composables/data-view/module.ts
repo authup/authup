@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { FilterStore } from '@vuecs/filters';
+import type { FilterState, FilterStore } from '@vuecs/filters';
 import { createMemoryFilterStore, useFilterState } from '@vuecs/filters';
 import { usePaginationState } from '@vuecs/pagination';
 import type { TableSortState } from '@vuecs/table';
@@ -18,7 +18,13 @@ import {
     provide,
 } from 'vue';
 import { PATH_SCOPE_QUERY_KEY, usePathScope } from '../path-scope/index.ts';
-import type { EntityDataView, EntityDataViewOptions } from './types.ts';
+import type {
+    EntityDataView,
+    EntityDataViewFilterKey,
+    EntityDataViewFilterValues,
+    EntityDataViewFilters,
+    EntityDataViewOptions,
+} from './types.ts';
 
 const DATA_VIEW_STORE_KEY : InjectionKey<FilterStore> = Symbol.for('AuthupDataViewStore');
 
@@ -49,6 +55,10 @@ export function injectDataViewStore() : FilterStore {
     return store ?? createMemoryFilterStore();
 }
 
+function isFilterKeyList(input: EntityDataViewFilters) : input is readonly string[] {
+    return Array.isArray(input);
+}
+
 export function toQuerySorts(state: TableSortState) : Record<string, 'ASC' | 'DESC'> {
     const output : Record<string, 'ASC' | 'DESC'> = {};
 
@@ -64,10 +74,10 @@ export function toQuerySorts(state: TableSortState) : Record<string, 'ASC' | 'DE
  * optionally, its folder scope, all kept in one store so that no write
  * drops another's keys.
  */
-export function useEntityDataView<K extends string>(
-    options: EntityDataViewOptions<K>,
+export function useEntityDataView<const F extends EntityDataViewFilters>(
+    options: EntityDataViewOptions<F>,
     source: FilterStore = injectDataViewStore(),
-) : EntityDataView<K> {
+) : EntityDataView<EntityDataViewFilterKey<F>, EntityDataViewFilterValues<F>> {
     // Every write below goes through the pagination's store, so a changed
     // filter, sort or folder returns to page 1 in the same write.
     const pagination = usePaginationState(source, { limit: DATA_VIEW_PAGE_LIMIT });
@@ -79,7 +89,14 @@ export function useEntityDataView<K extends string>(
 
     // The folder is written by the scope; naming it here lets reset clear it
     // too and count it as an active filter.
-    const filter = useFilterState(store, options.filters, { extra: pathScope ? [PATH_SCOPE_QUERY_KEY] : [] });
+    const filterOptions = { extra: pathScope ? [PATH_SCOPE_QUERY_KEY] : [] };
+    // The two overloads of useFilterState, one per form of the keys.
+    const filter = (isFilterKeyList(options.filters) ?
+        useFilterState(store, options.filters, filterOptions) :
+        useFilterState(store, options.filters, filterOptions)) as unknown as FilterState<
+        EntityDataViewFilterKey<F>,
+        EntityDataViewFilterValues<F>
+    >;
 
     const { state } = useTableSortState(store, {
         allowed: options.sort.allowed,

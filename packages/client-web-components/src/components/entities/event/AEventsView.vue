@@ -25,6 +25,8 @@ import {
 import type { ICondition } from '@rapiq/core';
 import { and, defineQuery, inArray } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
+import type { StoreParam } from '@vuecs/core';
+import { storeParam } from '@vuecs/core';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import {
     VCFilterChoice,
@@ -75,6 +77,22 @@ const FIELD_KEYS = {
 type FilterKey = (typeof FIELD_KEYS)[EventDataViewField][number];
 
 const FIELDS = Object.keys(FIELD_KEYS) as EventDataViewField[];
+
+const INVOLVEMENT_PARAM = storeParam.enum<EventInvolvement>(['changes', 'actions']);
+
+// Raw strings except the involvement: a value filter keeps rapiq's negation
+// and comma-list syntax.
+type FilterSchema = { [K in Exclude<FilterKey, 'involvement'>]: StoreParam<string> } & {
+    involvement: typeof INVOLVEMENT_PARAM,
+};
+
+/** The schema of the shown keys; a key left out is not read. */
+function buildFilterSchema(keys: FilterKey[]) : FilterSchema {
+    return Object.fromEntries(keys.map((key) => [
+        key,
+        key === 'involvement' ? INVOLVEMENT_PARAM : storeParam.string(),
+    ])) as FilterSchema;
+}
 
 /** The event fields a search may target alone: each leads an index. */
 const SEARCH_FIELDS = ['actorName', 'requestIpAddress'];
@@ -153,17 +171,15 @@ export default defineComponent({
             .flatMap((field) => [...FIELD_KEYS[field]]) as FilterKey[];
 
         const view = useEntityDataView({
-            filters: keys,
+            filters: buildFilterSchema(keys),
             sort: { allowed: SORT_KEYS, fallback: [{ key: 'createdAt', direction: 'desc' }] },
         });
 
         const searchEntityNames = useEntityNameSearch();
 
-        const involvement = computed<EventInvolvement | undefined>(() => {
-            const value = view.filter.values.value.involvement;
-
-            return shows.involvement && (value === 'changes' || value === 'actions') ? value : undefined;
-        });
+        const involvement = computed<EventInvolvement | undefined>(() => (shows.involvement ?
+            view.filter.values.value.involvement :
+            undefined));
 
         // The subject performed its actions itself, so who performed them is
         // no filter there; a reference type narrows the actions only, since
@@ -179,7 +195,9 @@ export default defineComponent({
             return shows.performer && actorApplies.value && (actor === 'user' || actor === 'client') ? actor : undefined;
         });
 
-        const setInvolvement = (value: string | undefined) => {
+        const setInvolvement = (input: string | undefined) => {
+            const value = INVOLVEMENT_PARAM.parse(input ?? '');
+
             view.filter.set(value === 'actions' ?
                 {
                     involvement: value,
