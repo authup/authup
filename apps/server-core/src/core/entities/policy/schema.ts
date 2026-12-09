@@ -14,9 +14,9 @@ import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
 
 const schemaMapping = {
-    children: EntityType.POLICY, 
-    realm: EntityType.REALM, 
-    client: EntityType.CLIENT, 
+    children: EntityType.POLICY,
+    realm: EntityType.REALM,
+    client: EntityType.CLIENT,
 };
 
 type PolicyRecord = Policy & Partial<Record<PolicyOptionName, string>>;
