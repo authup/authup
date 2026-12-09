@@ -74,6 +74,7 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
             if (!(entity as { id?: string }).id) {
                 const parentId = entity[this.foreignKey] as string;
 
+                // the first read of the transaction (see lockAttributeParent)
                 await lockAttributeParent(repository.manager, {
                     target: repository.target,
                     foreignKey: this.foreignKey,

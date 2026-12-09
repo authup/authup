@@ -9,5 +9,6 @@ export * from './assertions.ts';
 export * from './cookie-jar.ts';
 export * from './domains/index.ts';
 export * from './http.ts';
+export * from './policy.ts';
 export * from './properties.ts';
 export * from './token.ts';

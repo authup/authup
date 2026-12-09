@@ -18,7 +18,7 @@ import {
     it,
 } from 'vitest';
 import { createTestApplication } from '../../../../app/index.ts';
-import { createFakeUser, expectClientError } from '../../../../utils/index.ts';
+import { createFakeUser, expectClientError, setUserSelfManageDeniedNames } from '../../../../utils/index.ts';
 
 describe('http/controllers/user (self-manage)', () => {
     const suite = createTestApplication();
@@ -182,56 +182,6 @@ describe('http/controllers/user (self-manage)', () => {
         ).rejects.toThrow();
     });
 
-    // ---- UserAttribute writes (open key namespace) ---------------------
-
-    it('should allow user to create a UserAttribute with an arbitrary key', async () => {
-        const { data: response } = await selfClient.userAttribute.create({
-            name: 'theme',
-            value: 'dark',
-        });
-
-        expect(response.name).toBe('theme');
-        expect(response.value).toBe('dark');
-        expect(response.userId).toBe(entity.id);
-    });
-
-    it('should allow user to create a UserAttribute with another arbitrary key', async () => {
-        const { data: response } = await selfClient.userAttribute.create({
-            name: 'preferred_language',
-            value: 'de-DE',
-        });
-
-        expect(response.name).toBe('preferred_language');
-        expect(response.value).toBe('de-DE');
-    });
-
-    it('should allow user to update their own UserAttribute through an own-reach grant', async () => {
-        const { data: created } = await selfClient.userAttribute.create({
-            name: 'timezone',
-            value: 'Europe/Berlin',
-        });
-
-        const { data: updated } = await selfClient.userAttribute.update(created.id, { value: 'Europe/Paris' });
-
-        expect(updated.value).toBe('Europe/Paris');
-        expect(updated.realmId).toBe(entity.realmId);
-    });
-
-    // a custom attribute lives under `attributes`, so a key named like a
-    // column neither shadows it nor reaches the self-manage denylist
-    it('should keep a UserAttribute named like a User column apart from the column', async () => {
-        const { data: created } = await selfClient.userAttribute.create({
-            name: 'email',
-            value: 'foo@bar.test',
-        });
-
-        const { data: user } = await suite.client.user.getOne(created.userId, { fields: ['+email'] });
-
-        expect(user.email).not.toEqual('foo@bar.test');
-
-        await selfClient.userAttribute.delete(created.id);
-    });
-
     // a self-edit is matched against the user's own realm, and `none`
     // reaches no realm: the grant permits no self-edit at all
     it('should reject a self-edit through a none-reach grant', async () => {
@@ -273,24 +223,144 @@ describe('http/controllers/user (self-manage)', () => {
         expect(current.displayName).not.toBe('none-renamed');
     });
 
-    it('should keep a UserAttribute named like a denylisted column off the column', async () => {
-        const { data: created } = await selfClient.userAttribute.create({
-            name: 'active',
-            value: false,
+    // ---- UserAttribute writes ------------------------------------------
+
+    // the built-in denylist names `attributes`: custom attributes stay
+    // admin-written until definitions exist (#4038)
+    describe('while the self-manage denylist names attributes', () => {
+        let own: { id: string };
+
+        beforeAll(async () => {
+            const { data } = await suite.client.userAttribute.create({
+                userId: entity.id,
+                name: 'admin_written',
+                value: 'v',
+            });
+
+            own = data;
         });
 
-        const { data: user } = await suite.client.user.getOne(created.userId);
+        afterAll(async () => {
+            await suite.client.userAttribute.delete(own.id);
+        });
 
-        expect(user.active).toBe(true);
+        it('should refuse a UserAttribute self create', async () => {
+            await expectClientError(
+                () => selfClient.userAttribute.create({ name: 'theme', value: 'dark' }),
+                { status: 403 },
+            );
+        });
 
-        await selfClient.userAttribute.delete(created.id);
+        it('should refuse a UserAttribute self update', async () => {
+            await expectClientError(
+                () => selfClient.userAttribute.update(own.id, { value: 'changed' }),
+                { status: 403 },
+            );
+
+            const { data } = await suite.client.userAttribute.getOne(own.id);
+
+            expect(data.value).toEqual('v');
+        });
+
+        it('should refuse a UserAttribute self delete', async () => {
+            await expectClientError(
+                () => selfClient.userAttribute.delete(own.id),
+                { status: 403 },
+            );
+        });
+
+        it('should still let a user read its own UserAttribute', async () => {
+            const { data } = await selfClient.userAttribute.getOne(own.id);
+
+            expect(data.name).toEqual('admin_written');
+        });
     });
 
-    it('should still refuse a denylisted column on the user itself', async () => {
-        const { data: created } = await selfClient.userAttribute.create({ name: 'probe', value: 1 });
+    describe('with attributes re-allowed by the operator', () => {
+        let previous: string[];
 
-        await expect(selfClient.user.update(created.userId, { active: false })).rejects.toThrow();
+        beforeAll(async () => {
+            previous = await setUserSelfManageDeniedNames(suite, (names) => names.filter((name) => name !== 'attributes'));
+        });
 
-        await selfClient.userAttribute.delete(created.id);
+        afterAll(async () => {
+            await setUserSelfManageDeniedNames(suite, () => previous);
+        });
+
+        it('should let a user write its own custom attributes through the user', async () => {
+            const { data: response } = await selfClient.user.update(entity.id, { attributes: { team: 'blue' } });
+
+            expect(response.attributes).toEqual({ team: 'blue' });
+
+            await selfClient.user.update(entity.id, { attributes: { team: null } });
+        });
+
+        it('should allow user to create a UserAttribute with an arbitrary key', async () => {
+            const { data: response } = await selfClient.userAttribute.create({
+                name: 'theme',
+                value: 'dark',
+            });
+
+            expect(response.name).toBe('theme');
+            expect(response.value).toBe('dark');
+            expect(response.userId).toBe(entity.id);
+        });
+
+        it('should allow user to create a UserAttribute with another arbitrary key', async () => {
+            const { data: response } = await selfClient.userAttribute.create({
+                name: 'preferred_language',
+                value: 'de-DE',
+            });
+
+            expect(response.name).toBe('preferred_language');
+            expect(response.value).toBe('de-DE');
+        });
+
+        it('should allow user to update their own UserAttribute through an own-reach grant', async () => {
+            const { data: created } = await selfClient.userAttribute.create({
+                name: 'timezone',
+                value: 'Europe/Berlin',
+            });
+
+            const { data: updated } = await selfClient.userAttribute.update(created.id, { value: 'Europe/Paris' });
+
+            expect(updated.value).toBe('Europe/Paris');
+            expect(updated.realmId).toBe(entity.realmId);
+        });
+
+        // a custom attribute lives under `attributes`, so a key named like a
+        // column neither shadows it nor reaches the self-manage denylist
+        it('should keep a UserAttribute named like a User column apart from the column', async () => {
+            const { data: created } = await selfClient.userAttribute.create({
+                name: 'email',
+                value: 'foo@bar.test',
+            });
+
+            const { data: user } = await suite.client.user.getOne(created.userId, { fields: ['+email'] });
+
+            expect(user.email).not.toEqual('foo@bar.test');
+
+            await selfClient.userAttribute.delete(created.id);
+        });
+        it('should keep a UserAttribute named like a denylisted column off the column', async () => {
+            const { data: created } = await selfClient.userAttribute.create({
+                name: 'active',
+                value: false,
+            });
+
+            const { data: user } = await suite.client.user.getOne(created.userId);
+
+            expect(user.active).toBe(true);
+
+            await selfClient.userAttribute.delete(created.id);
+        });
+
+        it('should still refuse a denylisted column on the user itself', async () => {
+            const { data: created } = await selfClient.userAttribute.create({ name: 'probe', value: 1 });
+
+            await expect(selfClient.user.update(created.userId, { active: false })).rejects.toThrow();
+
+            await selfClient.userAttribute.delete(created.id);
+        });
     });
 });

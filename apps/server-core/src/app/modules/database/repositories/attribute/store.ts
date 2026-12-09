@@ -288,6 +288,12 @@ export function carryAttributeStoreKeys<T extends ObjectLiteral>(
  * counted (#4031): concurrent writers then count one after another. A recount
  * after the write would not see a concurrent insert under READ COMMITTED or
  * REPEATABLE READ. better-sqlite3 runs one write at a time and has no lock.
+ *
+ * The lock must be the transaction's first read: on mysql (REPEATABLE READ)
+ * the count is a consistent read whose snapshot starts at the first
+ * non-locking read, so a plain read before the lock would count from a
+ * snapshot older than the lock. A locking count is no way out: postgres
+ * refuses FOR SHARE with an aggregate.
  */
 export async function lockAttributeParent(
     manager: EntityManager,
@@ -353,6 +359,7 @@ async function preflightCustomAttributes(
         return;
     }
 
+    // the first read of the write's transaction (see lockAttributeParent)
     await lockAttributeParent(manager, store, parentId);
 
     const existing = await manager.getRepository(store.target).findBy({
