@@ -73,6 +73,7 @@ describe('core/entities/permission/service', () => {
             type: 'composite',
             builtIn: true,
             realmId: null,
+            clientId: null,
         }]);
         permissionPolicyRepository = new FakeEntityRepository<PermissionPolicy>();
         service = new PermissionService({
@@ -142,6 +143,43 @@ describe('core/entities/permission/service', () => {
 
             expect(result.id).toBeDefined();
             expect(result.name).toBe('new-permission');
+        });
+
+        it('should attach the global system.default when an owned policy shares the name', async () => {
+            // the owned row sits first: a name-only lookup would pick it
+            const shadowed = new FakePolicyRepository();
+
+            shadowed.seed([
+                {
+                    id: randomUUID(),
+                    name: SystemPolicyName.DEFAULT,
+                    type: 'composite',
+                    builtIn: false,
+                    realmId: null,
+                    clientId: randomUUID(),
+                },
+                {
+                    id: defaultPolicyId,
+                    name: SystemPolicyName.DEFAULT,
+                    type: 'composite',
+                    builtIn: true,
+                    realmId: null,
+                    clientId: null,
+                },
+            ]);
+            service = new PermissionService({
+                repository,
+                realmRepository,
+                roleRepository,
+                rolePermissionRepository,
+                policyRepository: shadowed,
+                permissionPolicyRepository,
+            });
+
+            const result = await service.create({ name: 'owned-shadow' }, createAllowAllActor());
+
+            expect(permissionPolicyRepository.getAll().filter((r) => r.permissionId === result.id)
+                .map((r) => r.policyId)).toEqual([defaultPolicyId]);
         });
 
         it('should call preCheck with PERMISSION_CREATE', async () => {

@@ -22,6 +22,8 @@ import {
 import { describe, expect, it } from 'vitest';
 import { redactUnreachedRelations } from '../../../../src/core/query/include.ts';
 import { consentSchema } from '../../../../src/core/entities/consent/schema.ts';
+import { permissionPolicySchema } from '../../../../src/core/entities/permission-policy/schema.ts';
+import { policySchema } from '../../../../src/core/entities/policy/schema.ts';
 import { sessionSchema } from '../../../../src/core/entities/session/schema.ts';
 import { userPermissionSchema } from '../../../../src/core/entities/user-permission/schema.ts';
 import { userRoleSchema } from '../../../../src/core/entities/user-role/schema.ts';
@@ -229,6 +231,65 @@ describe('core/query/include', () => {
 
             expect(rows[0].permission).toBeDefined();
             expect(rows[1].permission).toBeUndefined();
+        });
+
+        it('should keep a joined policy the actor owns and strip a foreign one', async () => {
+            const actor = await createClientMatchActor({
+                clientId,
+                realmId,
+                names: [PermissionName.PERMISSION_READ],
+            });
+
+            const rows: Record<string, any>[] = [
+                {
+                    id: randomUUID(),
+                    policy: {
+                        id: randomUUID(),
+                        realmId,
+                        clientId,
+                    },
+                },
+                {
+                    id: randomUUID(),
+                    policy: {
+                        id: randomUUID(),
+                        realmId,
+                        clientId: otherClientId,
+                    },
+                },
+            ];
+
+            await redactUnreachedRelations(rows, include('policy'), permissionPolicySchema, actor);
+
+            expect(rows[0].policy).toBeDefined();
+            expect(rows[1].policy).toBeUndefined();
+        });
+
+        it('should keep the joined children of a policy the actor owns', async () => {
+            const actor = await createClientMatchActor({
+                clientId,
+                realmId,
+                names: [PermissionName.PERMISSION_READ],
+            });
+
+            const rows: Record<string, any>[] = [
+                {
+                    id: randomUUID(),
+                    realmId,
+                    clientId,
+                    children: [
+                        {
+                            id: randomUUID(),
+                            realmId,
+                            clientId,
+                        },
+                    ],
+                },
+            ];
+
+            await redactUnreachedRelations(rows, include('children'), policySchema, actor);
+
+            expect(rows[0].children).toHaveLength(1);
         });
     });
 

@@ -45,7 +45,8 @@ import {
     widenToSchema,
 } from '../../query/index.ts';
 import { policySchema } from './schema.ts';
-import { findOneByIdOrNameKey } from '../id-or-name.ts';
+import { applyOwningClientRealm, findClientOwnedRowForSave } from '../client/owner-realm.ts';
+import { assertPolicyTreeOwner } from './ownership.ts';
 
 function readOptions(row: Record<string, any>): Record<string, any> {
     const output : Record<string, any> = {};
@@ -111,7 +112,11 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
     }
 
     async scopeRead(query: IQuery, actor: ActorContext): Promise<ReadScope> {
-        return scopeReadQuery(query, actor.permissionEvaluator, { names: PERMISSION_NAMES, widen: widenToSchema(policySchema) });
+        return scopeReadQuery(query, actor.permissionEvaluator, {
+            names: PERMISSION_NAMES,
+            widen: widenToSchema(policySchema),
+            clientAttributeName: 'clientId',
+        });
     }
 
     async getMany(
@@ -136,6 +141,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
                 name: PERMISSION_NAMES,
                 realm: entity.realmId,
+                owner: entity.clientId ?? null,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
                     [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, scope.query),
@@ -171,6 +177,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         await evaluateRecordOneOf(actor.permissionEvaluator, {
             name: PERMISSION_NAMES,
             realm: entity.realmId,
+            owner: entity.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
         });
 
@@ -208,33 +215,14 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         let entity: Policy | null | undefined;
 
         if (idOrName) {
-            // A realm key that does not resolve is refused: dropping the
-            // predicate would address a row of whichever realm holds the
-            // name. Resolved once, before the id and the name lookup.
-            const realm = typeof data.realmId === 'string' ?
-                await this.realmRepository.resolveOrFail(data.realmId) :
-                undefined;
-
-            if (realm) {
-                // a realm named by a (possibly uuid-shaped) name is stored by its id
-                data.realmId = realm.id;
-            }
-
-            entity = await findOneByIdOrNameKey(idOrName, this.repository, async (key) => {
-                const where: Record<string, any> = { ...key };
-
-                if (realm) {
-                    return await this.repository.findOneBy({ ...where, realmId: realm.id });
-                }
-
-                // No realm value means global on create, so a name key
-                // without one addresses the global row. A UUID key names
-                // one specific row and needs no realm.
-                if (!where.id) {
-                    where.realmId = null;
-                }
-
-                return await this.repository.findOneBy(where);
+            entity = await findClientOwnedRowForSave(idOrName, data, {
+                repository: this.repository,
+                realmRepository: this.realmRepository,
+                actor,
+                permissionNames: [
+                    PermissionName.PERMISSION_CREATE,
+                    PermissionName.PERMISSION_UPDATE,
+                ],
             });
 
             // Only a NAME key may upsert-create. A uuid key matching neither
@@ -268,18 +256,30 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         const parentId = validated.parentId ?? null;
 
         if (parentId) {
-            await this.evaluateParent(actor, parentId, { loaded: validated.parent, attach: true });
+            await this.evaluateParent(actor, parentId, {
+                loaded: validated.parent,
+                attach: true,
+                childClientId: validated.clientId ?? null,
+            });
         }
 
         this.assertParentType(validated);
 
-        await this.evaluateChildren(actor, validated.children);
+        applyOwningClientRealm(validated);
+
+        await this.evaluateChildren(
+            actor,
+            validated.children,
+            validated.clientId ?? null,
+            validated.realmId ?? null,
+        );
 
         validated.realmId = validated.realmId ?? null;
 
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.PERMISSION_CREATE,
             realm: validated.realmId ?? null,
+            owner: validated.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: validated },
         });
 
@@ -332,7 +332,11 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
             if (typeof validated.parentId !== 'undefined' && parentId !== (stored.parentId ?? null)) {
                 if (parentId) {
-                    await this.evaluateParent(actor, parentId, { loaded: validated.parent, attach: true });
+                    await this.evaluateParent(actor, parentId, {
+                        loaded: validated.parent,
+                        attach: true,
+                        childClientId: stored.clientId ?? null,
+                    });
                 }
 
                 if (stored.parentId) {
@@ -342,14 +346,22 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
             this.assertParentType(validated);
 
-            await this.evaluateChildren(actor, validated.children);
+            await this.evaluateChildren(
+                actor,
+                validated.children,
+                stored.clientId ?? null,
+                stored.realmId ?? null,
+            );
 
             await this.evaluateUpdate(
                 actor,
                 PermissionName.PERMISSION_UPDATE,
                 { ...stored, ...storedOptions },
                 applyUpdate({ ...stored }, validated),
-                { realm: (row) => row.realmId },
+                {
+                    realm: (row) => row.realmId,
+                    owner: (row) => row.clientId ?? null,
+                },
             );
 
             await this.repository.checkUniqueness(validated, stored);
@@ -396,7 +408,11 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
     private async evaluateParent(
         actor: ActorContext,
         id: string,
-        options: { loaded?: Policy | null, attach?: boolean } = {},
+        options: {
+            loaded?: Policy | null,
+            attach?: boolean,
+            childClientId?: string | null
+        } = {},
     ): Promise<void> {
         const parent = options.loaded ?? await this.repository.findOneBy({ id });
 
@@ -408,9 +424,14 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             return;
         }
 
+        if (options.attach) {
+            assertPolicyTreeOwner(parent, { clientId: options.childClientId ?? null });
+        }
+
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.PERMISSION_UPDATE,
             realm: parent.realmId ?? null,
+            owner: parent.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: parent },
         });
 
@@ -421,7 +442,9 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
     private async evaluateChildren(
         actor: ActorContext,
-        children?: Policy[],
+        children: Policy[] | undefined,
+        ownerClientId: string | null,
+        realmId: string | null,
     ): Promise<void> {
         if (!Array.isArray(children)) {
             return;
@@ -430,15 +453,18 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         for (const child of children) {
             // a nested child's parent is the policy it is nested in
             delete (child as Partial<Policy>).parentId;
-            child.realmId = child.realmId ?? null;
+            // children inherit the owner, so a body cannot mix owners in one tree
+            child.clientId = ownerClientId;
+            child.realmId = ownerClientId ? realmId : (child.realmId ?? null);
 
             await evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.PERMISSION_CREATE,
                 realm: child.realmId,
+                owner: child.clientId,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: child },
             });
 
-            await this.evaluateChildren(actor, child.children);
+            await this.evaluateChildren(actor, child.children, ownerClientId, realmId);
         }
     }
 
@@ -532,6 +558,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             await evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.PERMISSION_DELETE,
                 realm: stored.realmId,
+                owner: stored.clientId ?? null,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: stored },
             });
 
@@ -547,6 +574,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 await evaluateRecord(actor.permissionEvaluator, {
                     name: PermissionName.PERMISSION_DELETE,
                     realm: descendant.realmId ?? null,
+                    owner: descendant.clientId ?? null,
                     data: { [BuiltInPolicyType.ATTRIBUTES]: descendant },
                 });
             }

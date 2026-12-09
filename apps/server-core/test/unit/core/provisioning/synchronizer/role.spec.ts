@@ -141,6 +141,22 @@ describe('core/provisioning/synchronizer/role', () => {
         expect(roleRepository.getAll()).toEqual([]);
     });
 
+    it('should refuse a client-owned policy as the named global policy', async () => {
+        policyRepository.seed({
+            name: 'p',
+            realmId: null,
+            clientId: randomUUID(),
+        });
+
+        await expect(synchronizer.synchronize({
+            attributes: { name: 'ops', realmId },
+            relations: {
+                globalPermissions: ['*'],
+                globalPermissionsPolicy: 'p',
+            },
+        } as RoleProvisioningEntity)).rejects.toThrow(/p does not exist/);
+    });
+
     it('should ignore an unknown policy name of an existing role under createOnly', async () => {
         roleRepository.seed({
             name: 'ops',

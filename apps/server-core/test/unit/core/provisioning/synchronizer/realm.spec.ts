@@ -118,4 +118,35 @@ describe('core/provisioning/synchronizer/realm', () => {
 
         expect(bound).toEqual(['ops', 'first-client']);
     });
+
+    it('synchronizes realm policies as clientless realm rows', async () => {
+        const seen: any[] = [];
+
+        const synchronizer = new RealmProvisioningSynchronizer({
+            repository: new FakeRealmRepository(),
+            clientSynchronizer: createPassthrough(),
+            roleSynchronizer: createPassthrough(),
+            userSynchronizer: createPassthrough(),
+            permissionSynchronizer: createPassthrough(),
+            scopeSynchronizer: createPassthrough(),
+            pathSynchronizer: createPassthrough(),
+            policySynchronizer: {
+                synchronizeOwned: async (inputs) => {
+                    seen.push(...inputs);
+
+                    return inputs;
+                },
+            },
+        });
+
+        const output = await synchronizer.synchronize({
+            attributes: { name: 'acme' },
+            relations: { policies: [{ attributes: { name: 'gate', type: 'identity' } }] },
+        });
+
+        expect(seen).toHaveLength(1);
+        expect(seen[0].attributes.name).toBe('gate');
+        expect(seen[0].attributes.realmId).toBe(output.attributes.id);
+        expect(seen[0].attributes.clientId).toBeNull();
+    });
 });

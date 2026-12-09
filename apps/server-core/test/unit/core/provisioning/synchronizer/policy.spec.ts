@@ -406,4 +406,129 @@ describe('core/provisioning/synchronizer/policy', () => {
             expect(all[0].builtIn).toBe(false);
         });
     });
+
+    describe('owned policies', () => {
+        const clientId = '11111111-1111-4111-8111-111111111111';
+        const realmId = '22222222-2222-4222-8222-222222222222';
+
+        it('does not prune global built-ins when synchronizing owned policies', async () => {
+            await synchronizer.synchronizeMany([{
+                attributes: {
+                    name: 'system.default',
+                    type: BuiltInPolicyType.IDENTITY,
+                    builtIn: true,
+                    realmId: null,
+                },
+            }]);
+
+            await synchronizer.synchronizeOwned([{
+                attributes: {
+                    name: 'gate',
+                    type: BuiltInPolicyType.IDENTITY,
+                    clientId,
+                    realmId,
+                },
+            }]);
+
+            const names = policyRepository.getAll().map((p) => p.name).sort();
+
+            expect(names).toEqual(['gate', 'system.default']);
+        });
+
+        it('refuses a client owner on a top-level policy', async () => {
+            await expect(synchronizer.synchronizeMany([{
+                attributes: {
+                    name: 'gate',
+                    type: BuiltInPolicyType.IDENTITY,
+                    clientId,
+                    realmId: null,
+                },
+            }])).rejects.toThrow(/gate/);
+
+            expect(policyRepository.getAll()).toEqual([]);
+        });
+
+        it('creates a client row next to a clientless one of the same name', async () => {
+            policyRepository.seed({
+                name: 'gate',
+                realmId,
+                clientId: null,
+            });
+
+            await synchronizer.synchronizeOwned([{
+                attributes: {
+                    name: 'gate',
+                    type: BuiltInPolicyType.IDENTITY,
+                    clientId,
+                    realmId,
+                },
+            }]);
+
+            const rows = policyRepository.getAll().filter((p) => p.name === 'gate');
+
+            expect(rows).toHaveLength(2);
+            expect(rows.filter((p) => p.clientId === clientId)).toHaveLength(1);
+        });
+
+        it('stamps the owner onto children', async () => {
+            await synchronizer.synchronizeOwned([{
+                attributes: {
+                    name: 'tree',
+                    type: BuiltInPolicyType.COMPOSITE,
+                    clientId,
+                    realmId,
+                },
+                children: [{ attributes: { name: 'leaf', type: BuiltInPolicyType.IDENTITY } }],
+            }]);
+
+            const leaf = policyRepository.getAll().find((p) => p.name === 'leaf');
+
+            expect(leaf?.clientId).toBe(clientId);
+            expect(leaf?.realmId).toBe(realmId);
+        });
+
+        it('refuses a declared parent owned by another client', async () => {
+            const foreign = policyRepository.seed({
+                name: 'foreign-tree',
+                type: BuiltInPolicyType.COMPOSITE,
+                realmId,
+                clientId: '33333333-3333-4333-8333-333333333333',
+                parentId: null,
+            });
+
+            await expect(synchronizer.synchronizeOwned([{
+                attributes: {
+                    name: 'gate',
+                    type: BuiltInPolicyType.IDENTITY,
+                    clientId,
+                    realmId,
+                    parentId: foreign.id,
+                },
+            }])).rejects.toThrow(/one owner/);
+
+            expect(policyRepository.getAll().find((p) => p.name === 'gate')).toBeUndefined();
+        });
+
+        it('accepts a declared parent of the same owner', async () => {
+            const own = policyRepository.seed({
+                name: 'own-tree',
+                type: BuiltInPolicyType.COMPOSITE,
+                realmId,
+                clientId,
+                parentId: null,
+            });
+
+            await synchronizer.synchronizeOwned([{
+                attributes: {
+                    name: 'gate',
+                    type: BuiltInPolicyType.IDENTITY,
+                    clientId,
+                    realmId,
+                    parentId: own.id,
+                },
+            }]);
+
+            expect(policyRepository.getAll().find((p) => p.name === 'gate')?.parentId).toBe(own.id);
+        });
+    });
 });

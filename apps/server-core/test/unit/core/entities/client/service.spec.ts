@@ -27,7 +27,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { ErrorCode } from '@authup/errors';
+import { ErrorCode, ValidationError } from '@authup/errors';
 import { clientSchema } from '../../../../../src/core/entities/client/schema.ts';
 import { ClientService } from '../../../../../src/core/entities/client/service.ts';
 import { readDefaultFieldNames } from '../../../../../src/core/query/index.ts';
@@ -40,6 +40,8 @@ import {
 import type { FakeActorContext } from '@authup/server-test-kit';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { FakePathRepository } from '../path/fake-repository.ts';
+import { FakePermissionRepository } from '../permission/fake-repository.ts';
+import { FakePolicyRepository } from '../policy/fake-repository.ts';
 import { FakeClientRepository } from './fake-repository.ts';
 import { FakeClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/fake-repository.ts';
 import { FakeEventService } from '../../helpers/fake-event-service.ts';
@@ -1609,6 +1611,134 @@ describe('core/entities/client/service', () => {
             expect(result.id).toBe(entity.id);
         });
 
+        it('removes owned permissions and policy trees before the client', async () => {
+            const permissionRepository = new FakePermissionRepository();
+            const policyRepository = new FakePolicyRepository();
+            const entity = repository.seed(createFakeClient());
+            const root = policyRepository.seed({
+                id: randomUUID(),
+                name: 'gate',
+                clientId: entity.id,
+                parentId: null,
+            });
+            const foreignRoot = policyRepository.seed({
+                id: randomUUID(),
+                name: 'foreign',
+                clientId: null,
+                parentId: null,
+            });
+            const permission = permissionRepository.seed({
+                id: randomUUID(),
+                name: 'app:read',
+                clientId: entity.id,
+            });
+            const foreignPermission = permissionRepository.seed({
+                id: randomUUID(),
+                name: 'other',
+                clientId: null,
+            });
+
+            entity.accessPolicyId = root.id;
+
+            const order: string[] = [];
+            const clientSave = repository.save.bind(repository);
+
+            repository.save = async (e) => {
+                order.push(`client-save:${e.accessPolicyId}:${e.active}`);
+
+                return clientSave(e);
+            };
+
+            const clientRemove = repository.remove.bind(repository);
+
+            repository.remove = async (e) => {
+                order.push('client-remove');
+
+                return clientRemove(e);
+            };
+
+            const permissionRemove = permissionRepository.remove.bind(permissionRepository);
+
+            permissionRepository.remove = async (e) => {
+                order.push(`permission-remove:${e.id}`);
+
+                return permissionRemove(e);
+            };
+            policyRepository.deleteFromTree = async (e) => {
+                order.push(`tree:${e.id}`);
+            };
+
+            service = new ClientService({
+                tokenExchangeCapabilityRepository: capabilityRepository,
+                repository,
+                realmRepository,
+                cipher,
+                permissionRepository,
+                policyRepository,
+            });
+
+            await service.delete(entity.id, createAllowAllActor());
+
+            expect(order).toEqual([
+                'client-save:null:false',
+                `permission-remove:${permission.id}`,
+                `tree:${root.id}`,
+                'client-remove',
+            ]);
+            expect(repository.transactionCalls).toBe(1);
+            expect(order.join()).not.toContain(foreignPermission.id);
+            expect(order.join()).not.toContain(foreignRoot.id);
+        });
+
+        it('detaches the owned access gate without reverting a concurrent write', async () => {
+            const permissionRepository = new FakePermissionRepository();
+            const policyRepository = new FakePolicyRepository();
+            const entity = repository.seed(createFakeClient({ description: 'before' }));
+            const root = policyRepository.seed({
+                id: randomUUID(),
+                name: 'gate',
+                clientId: entity.id,
+                parentId: null,
+            });
+
+            entity.accessPolicyId = root.id;
+            permissionRepository.seed({
+                id: randomUUID(),
+                name: 'app:read',
+                clientId: entity.id,
+            });
+
+            const findPolicy = policyRepository.findOneById.bind(policyRepository);
+
+            policyRepository.findOneById = async (id) => {
+                const row = await repository.findOneBy({ id: entity.id });
+
+                await repository.save({ ...row!, description: 'concurrent' });
+
+                return findPolicy(id);
+            };
+            permissionRepository.remove = async () => {
+                throw new Error('permission remove failed');
+            };
+
+            service = new ClientService({
+                tokenExchangeCapabilityRepository: capabilityRepository,
+                repository,
+                realmRepository,
+                cipher,
+                permissionRepository,
+                policyRepository,
+            });
+
+            await expect(service.delete(entity.id, createAllowAllActor())).rejects.toThrow('permission remove failed');
+
+            expect(await repository.findOneBy({ id: entity.id })).toMatchObject({
+                description: 'concurrent',
+                accessPolicyId: null,
+                active: false,
+            });
+        });
+
         it('should revoke every session of the client before removing it', async () => {
             const sessionManager = new FakeSessionManager();
             const entity = repository.seed(createFakeClient());
@@ -1704,5 +1834,55 @@ describe('core/entities/client/service', () => {
 
             expect(result.builtIn).toBeFalsy();
         });
+    });
+});
+
+describe('core/entities/client/service: client-owned access policies', () => {
+    let repository: FakeClientRepository;
+    let service: ClientService;
+    let policy: { realmId: string | null, clientId: string | null };
+
+    beforeEach(() => {
+        policy = { realmId: null, clientId: null };
+        repository = new FakeClientRepository();
+        repository.onValidateJoinColumns((data: any) => {
+            if (data.accessPolicyId) {
+                data.accessPolicy = policy;
+            }
+        });
+        service = new ClientService({
+            tokenExchangeCapabilityRepository: new FakeClientTokenExchangeCapabilityRepository(),
+            repository,
+            realmRepository: new FakeRealmRepository(),
+            cipher: createFakeRealmCipher(randomUUID()),
+        });
+    });
+
+    it('refuses another client\'s policy as access policy', async () => {
+        const entity = repository.seed(createFakeClient({ name: 'own' }));
+
+        policy.clientId = randomUUID();
+
+        await expect(
+            service.update(entity.id, { accessPolicyId: randomUUID() }, createAllowAllActor()),
+        ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('accepts its own policy as access policy', async () => {
+        const entity = repository.seed(createFakeClient({ name: 'own' }));
+
+        policy.clientId = entity.id;
+
+        await expect(
+            service.update(entity.id, { accessPolicyId: randomUUID() }, createAllowAllActor()),
+        ).resolves.toBeDefined();
+    });
+
+    it('refuses a client-owned policy as access policy on create', async () => {
+        policy.clientId = randomUUID();
+
+        await expect(
+            service.create(createFakeClient({ name: 'new', accessPolicyId: randomUUID() }), createAllowAllActor()),
+        ).rejects.toBeInstanceOf(ValidationError);
     });
 });

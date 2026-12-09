@@ -13,12 +13,14 @@ import type { PermissionProvisioningEntity } from '../../entities/permission/ind
 import type { RoleProvisioningEntity } from '../../entities/role/index.ts';
 import type { UserProvisioningEntity } from '../../entities/user/index.ts';
 import type { IProvisioningSynchronizer } from '../../types.ts';
+import type { PolicyProvisioningSynchronizer } from '../policy/module.ts';
 
 export type RealmProvisioningSynchronizerContext = {
     repository: IRealmRepository,
 
     clientSynchronizer: IProvisioningSynchronizer<ClientProvisioningEntity>,
     roleSynchronizer: IProvisioningSynchronizer<RoleProvisioningEntity>,
+    policySynchronizer?: Pick<PolicyProvisioningSynchronizer, 'synchronizeOwned'>,
     permissionSynchronizer: IProvisioningSynchronizer<PermissionProvisioningEntity>,
     userSynchronizer: IProvisioningSynchronizer<UserProvisioningEntity>,
     scopeSynchronizer: IProvisioningSynchronizer<ScopeProvisioningEntity>,

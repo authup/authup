@@ -69,8 +69,9 @@ Core logic lives in `core/provisioning/`, wiring in `app/modules/provisioning/`.
 config-gated `assignDefaultPolicy` backfill.
 
 - Graph: policies, permissions, roles, scopes, realms.
-- Per realm (`RealmProvisioningSynchronizer`): scopes, paths, permissions,
-  roles, clients (with their own permissions and roles), users, and only then
+- Per realm (`RealmProvisioningSynchronizer`): scopes, paths, policies,
+  permissions, roles, clients (with their own policies, then permissions and
+  roles), users, and only then
   every relation binding (#3854). The synchronizers queue their junction
   writes on the `ProvisioningSynchronizeContext` the realm hands down, so a
   relation resolves whatever order the file declares its ends in; binding
@@ -163,3 +164,5 @@ SystemPolicyName.CLIENT_NAMES_SELF_MANAGE]`.
 throws when a named policy is not provisioned, and when relations are declared
 but the synchronizer was built without `policyRepository` /
 `permissionPolicyRepository`.
+
+`policies` on client and realm entries go through `synchronizeOwned`, never `synchronizeMany` (its top-level prune assumes the complete global set); a top-level policy naming a `clientId` is refused. A permission's `policies: [name]` resolves in its client, then its realm, then global; a role's `globalPermissionsPolicy` only to the global row.

@@ -33,6 +33,8 @@ import type { Client } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IPathRepository } from '../path/types.ts';
+import type { IPermissionRepository } from '../permission/types.ts';
+import type { IPolicyRepository } from '../policy/types.ts';
 import type { EventRequestContext, IEventService } from '../event/index.ts';
 import {
     AbstractEntityService,
@@ -44,6 +46,7 @@ import { isRealmCipherBlob, isRealmCipherBlobError } from '../../key/index.ts';
 import type { IRealmCipher } from '../../key/index.ts';
 import type { ClientSecretRotateResult, IClientRepository, IClientService } from './types.ts';
 import { CLIENT_READ_PERMISSIONS } from './constants.ts';
+import { removeClientOwnedDefinitions } from './owned.ts';
 import {
     decodeQuery,
     readResponseAttributeNames,
@@ -55,6 +58,7 @@ import { assertTokenExchangeAuthority } from '../client-token-exchange-capabilit
 import type { IClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/types.ts';
 import { clientSchema } from './schema.ts';
 import { isRealmReachable } from '../realm/helpers.ts';
+import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import type { IQuery } from '@rapiq/core';
 import type { ISessionManager } from '../../authentication/session/types.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
@@ -97,6 +101,12 @@ export type ClientServiceContext = {
      * Ends the client's sessions when it is deactivated.
      */
     sessionManager?: ISessionManager;
+    /**
+     * With both, deleting a client removes the permissions and policy trees
+     * it owns first, so the RESTRICT keys never trip.
+     */
+    permissionRepository?: IPermissionRepository;
+    policyRepository?: IPolicyRepository;
 };
 
 export class ClientService extends AbstractEntityService implements IClientService {
@@ -120,6 +130,10 @@ export class ClientService extends AbstractEntityService implements IClientServi
 
     protected sessionManager?: ISessionManager;
 
+    protected permissionRepository?: IPermissionRepository;
+
+    protected policyRepository?: IPolicyRepository;
+
     constructor(ctx: ClientServiceContext) {
         super();
         this.repository = ctx.repository;
@@ -132,6 +146,8 @@ export class ClientService extends AbstractEntityService implements IClientServi
         this.eventService = ctx.eventService;
         this.requestContext = ctx.requestContext;
         this.sessionManager = ctx.sessionManager;
+        this.permissionRepository = ctx.permissionRepository;
+        this.policyRepository = ctx.policyRepository;
     }
 
     async scopeRead(query: IQuery, actor: ActorContext): Promise<ReadScope> {
@@ -422,7 +438,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
         // Only a changed reference is checked: an edit echoing a binding an
         // older release accepted must still save.
         if (entity && validated.accessPolicyId !== entity.accessPolicyId) {
-            this.assertAccessPolicyRealm(validated, entity.realmId);
+            this.assertAccessPolicyRealm(validated, entity.realmId, entity.id);
         }
 
         const credentialsService = new ClientCredentialsService({ cipher: this.cipher });
@@ -586,7 +602,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             await this.assertPathRealm(validated.pathId, validated.realmId ?? null);
         }
 
-        this.assertAccessPolicyRealm(validated, validated.realmId ?? null);
+        this.assertAccessPolicyRealm(validated, validated.realmId ?? null, null);
 
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.CLIENT_CREATE,
@@ -663,12 +679,14 @@ export class ClientService extends AbstractEntityService implements IClientServi
 
     // validateJoinColumns loads the referenced policy onto the input. It may
     // be global or of the client's own realm, never of another realm.
-    protected assertAccessPolicyRealm(data: Partial<Client>, realmId: string | null): void {
+    protected assertAccessPolicyRealm(data: Partial<Client>, realmId: string | null, clientId: string | null): void {
         const policy = data.accessPolicyId ? data.accessPolicy : undefined;
 
         if (policy && !isRealmReachable(policy.realmId, realmId)) {
             throw new ValidationError('The access policy belongs to another realm.');
         }
+
+        assertPolicyReachableByOwner(policy, clientId);
     }
 
     async rotateSecret(
@@ -862,10 +880,24 @@ export class ClientService extends AbstractEntityService implements IClientServi
             throw new InternalError(`${failed.length} session(s) of the client could not be revoked, so the client was not deleted.`);
         }
 
+        await this.removeOwnedDefinitions(entity);
+
         await this.repository.remove(entity);
         entity.id = entityId;
 
         return entity;
+    }
+
+    protected async removeOwnedDefinitions(client: Client): Promise<void> {
+        if (!this.permissionRepository || !this.policyRepository) {
+            return;
+        }
+
+        await removeClientOwnedDefinitions(client, {
+            repository: this.repository,
+            permissionRepository: this.permissionRepository,
+            policyRepository: this.policyRepository,
+        });
     }
 }
 

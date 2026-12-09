@@ -13,7 +13,11 @@ import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
 
-const schemaMapping = { children: EntityType.POLICY, realm: EntityType.REALM };
+const schemaMapping = {
+    children: EntityType.POLICY,
+    realm: EntityType.REALM,
+    client: EntityType.CLIENT,
+};
 
 type PolicyRecord = Policy & Partial<Record<PolicyOptionName, string>>;
 
@@ -29,17 +33,18 @@ export const policySchema = defineSchema<PolicyRecord>({
     name: EntityType.POLICY,
     indexes: [
         ['id'],
-        ['name', 'realmId'],
+        ['name', 'clientId', 'realmId'],
         ['displayName'],
         ['type'],
         ['parentId'],
         ['realmId'],
+        ['clientId'],
         ['builtIn'],
         ['createdAt'],
         ['updatedAt'],
     ],
     fields: {
-        required: ['realmId'],
+        required: ['realmId', 'clientId'],
         default: [
             'id',
             'builtIn',
@@ -49,6 +54,7 @@ export const policySchema = defineSchema<PolicyRecord>({
             'description',
             'invert',
             'parentId',
+            'clientId',
             'realmId',
             'createdAt',
             'updatedAt',
@@ -57,11 +63,11 @@ export const policySchema = defineSchema<PolicyRecord>({
     },
     filters: {
         arrays: [],
-        allowed: ['id', 'name', 'displayName', 'type', 'parentId', 'realmId', 'builtIn', 'createdAt', 'updatedAt', ...FILTER_OPTIONS],
+        allowed: ['id', 'name', 'displayName', 'type', 'parentId', 'clientId', 'realmId', 'builtIn', 'createdAt', 'updatedAt', ...FILTER_OPTIONS],
         indexed: true,
         validate: createTimestampFiltersGate(),
     },
-    relations: { allowed: ['children', 'realm'], validate: createRelationsReadGate(schemaMapping) },
+    relations: { allowed: ['children', 'realm', 'client'], validate: createRelationsReadGate(schemaMapping) },
     sorts: { allowed: ['id', 'name', 'createdAt', 'updatedAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },

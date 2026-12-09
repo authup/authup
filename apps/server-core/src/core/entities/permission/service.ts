@@ -345,7 +345,11 @@ export class PermissionService extends AbstractEntityService implements IPermiss
      * policy (identity, permission-binding, realm-match) by default.
      */
     private async assignDefaultPolicy(permission: Permission): Promise<void> {
-        const defaultPolicy = await this.policyRepository.findOneByName(SystemPolicyName.DEFAULT);
+        const defaultPolicy = await this.policyRepository.findOneBy({
+            name: SystemPolicyName.DEFAULT,
+            realmId: null,
+            clientId: null,
+        });
 
         if (!defaultPolicy) {
             throw new AuthupError(`The ${SystemPolicyName.DEFAULT} policy is not provisioned. Cannot create permissions without the default security policy.`);

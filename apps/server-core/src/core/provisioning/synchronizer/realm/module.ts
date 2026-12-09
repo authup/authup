@@ -25,6 +25,8 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
 
     protected clientSynchronizer: IProvisioningSynchronizer<ClientProvisioningEntity>;
 
+    protected policySynchronizer?: RealmProvisioningSynchronizerContext['policySynchronizer'];
+
     protected permissionSynchronizer: IProvisioningSynchronizer<PermissionProvisioningEntity>;
 
     protected roleSynchronizer: IProvisioningSynchronizer<RoleProvisioningEntity>;
@@ -40,6 +42,7 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
 
         this.repository = ctx.repository;
         this.clientSynchronizer = ctx.clientSynchronizer;
+        this.policySynchronizer = ctx.policySynchronizer;
         this.permissionSynchronizer = ctx.permissionSynchronizer;
         this.roleSynchronizer = ctx.roleSynchronizer;
         this.userSynchronizer = ctx.userSynchronizer;
@@ -173,6 +176,21 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
             });
 
             await this.pathSynchronizer.synchronizeMany(paths);
+        }
+
+        if (input.relations && input.relations.policies) {
+            if (!this.policySynchronizer) {
+                throw new Error('Provisioning: a policy synchronizer must be wired to provision realm policies.');
+            }
+
+            const policies = input.relations.policies.map((child) => {
+                child.attributes.realmId = attributes.id;
+                child.attributes.clientId = null;
+
+                return child;
+            });
+
+            await this.policySynchronizer.synchronizeOwned(policies);
         }
 
         if (input.relations && input.relations.permissions) {

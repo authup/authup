@@ -27,6 +27,8 @@ function buildPolicy(input: Partial<Policy>) : Policy {
         children: [],
         parentId: null,
         parent: null,
+        clientId: null,
+        client: null,
         realmId: null,
         realm: null,
         createdAt: now,

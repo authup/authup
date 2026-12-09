@@ -8,6 +8,7 @@ import type { Realm } from '@authup/core-kit';
 import type { ClientProvisioningEntity } from '../client/index.ts';
 import type { PathProvisioningEntity } from '../path/index.ts';
 import type { PermissionProvisioningEntity } from '../permission/index.ts';
+import type { PolicyProvisioningEntity } from '../policy/index.ts';
 import type { RoleProvisioningEntity } from '../role/index.ts';
 import type { ScopeProvisioningEntity } from '../scope/index.ts';
 import type { BaseProvisioningEntity } from '../types.ts';
@@ -25,6 +26,9 @@ export type RealmProvisioningRelations = {
 
     // Folders the realm's users and clients are filed under
     paths?: PathProvisioningEntity[],
+
+    // Create Policies for Realm
+    policies?: PolicyProvisioningEntity[],
 
     // Create Permissions for Realm
     permissions?: PermissionProvisioningEntity[],

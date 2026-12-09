@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { Client } from '../client/index.ts';
 import type { Realm } from '../realm/index.ts';
 
 export type PolicyWithType<
@@ -36,6 +37,10 @@ export interface Policy {
     parent: PolicyWithType<Policy> | null;
 
     // ------------------------------------------------------------------
+
+    clientId: Client['id'] | null;
+
+    client: Client | null;
 
     realmId: Realm['id'] | null;
 

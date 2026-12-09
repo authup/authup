@@ -753,6 +753,14 @@ export class HTTPControllerModule {
             eventService: container.resolve(DatabaseInjectionKey.EventService),
             requestContext: useRequestEventContext,
             sessionManager: container.resolve(AuthenticationInjectionKey.SessionManager),
+            permissionRepository: new PermissionRepositoryAdapter({
+                repository: container.resolve<Repository<Permission>>(PermissionEntity),
+                realmRepository,
+            }),
+            policyRepository: new PolicyRepositoryAdapter({
+                repository: new PolicyRepository(container.resolve(DatabaseInjectionKey.DataSource)),
+                realmRepository,
+            }),
         });
 
         return new ClientController({

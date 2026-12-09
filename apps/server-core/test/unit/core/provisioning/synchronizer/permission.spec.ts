@@ -203,7 +203,7 @@ describe('core/provisioning/synchronizer/permission', () => {
         it('should set permissionRealmId and policyRealmId on the junction', async () => {
             policyRepository.seed({
                 name: 'system.test-policy',
-                realmId: 'policy-realm',
+                realmId: null,
             });
 
             const input: PermissionProvisioningEntity = {
@@ -222,7 +222,7 @@ describe('core/provisioning/synchronizer/permission', () => {
             const junction = permissionPolicyRepository.getAll()[0];
 
             expect(junction.permissionRealmId).toBe('permission-realm');
-            expect(junction.policyRealmId).toBe('policy-realm');
+            expect(junction.policyRealmId).toBeNull();
         });
 
         it('should throw when a referenced policy is not provisioned', async () => {
@@ -288,6 +288,67 @@ describe('core/provisioning/synchronizer/permission', () => {
             await synchronizer.synchronize(input);
 
             expect(permissionPolicyRepository.getAll()).toHaveLength(0);
+        });
+    });
+
+    describe('policy name resolution by owner', () => {
+        const clientId = '11111111-1111-4111-8111-111111111111';
+        const realmId = '22222222-2222-4222-8222-222222222222';
+
+        it('resolves a policy name in client, then realm, then global', async () => {
+            const globalPolicy = policyRepository.seed({
+                name: 'gate',
+                realmId: null,
+                clientId: null,
+            });
+            const realmPolicy = policyRepository.seed({
+                name: 'gate',
+                realmId,
+                clientId: null,
+            });
+            const clientPolicy = policyRepository.seed({
+                name: 'gate',
+                realmId,
+                clientId,
+            });
+
+            const clientPermission = permissionRepository.seed({
+                name: 'a',
+                realmId,
+                clientId,
+            });
+            const realmPermission = permissionRepository.seed({
+                name: 'b',
+                realmId,
+                clientId: null,
+            });
+            const globalPermission = permissionRepository.seed({
+                name: 'c',
+                realmId: null,
+                clientId: null,
+            });
+
+            expect((await synchronizer.resolvePolicy(clientPermission, 'gate'))?.id).toBe(clientPolicy.id);
+            expect((await synchronizer.resolvePolicy(realmPermission, 'gate'))?.id).toBe(realmPolicy.id);
+            expect((await synchronizer.resolvePolicy(globalPermission, 'gate'))?.id).toBe(globalPolicy.id);
+        });
+
+        it('does not resolve another client\'s policy', async () => {
+            policyRepository.seed({
+                name: 'gate',
+                realmId,
+                clientId: '33333333-3333-4333-8333-333333333333',
+            });
+
+            await expect(synchronizer.synchronize({
+                strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                attributes: {
+                    name: 'p',
+                    realmId,
+                    clientId,
+                },
+                relations: { policies: ['gate'] },
+            })).rejects.toThrow('not found');
         });
     });
 });

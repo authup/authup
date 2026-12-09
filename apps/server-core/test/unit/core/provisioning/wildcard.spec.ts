@@ -465,4 +465,22 @@ describe('core/provisioning/wildcard', () => {
             await expect(run({ attributes: { name: 'tenant-*' } })).rejects.toThrow();
         });
     });
+
+    describe('WildcardRealmProvisioner policies', () => {
+        it('clones policies per realm', async () => {
+            const relations = { policies: [{ attributes: { name: 'gate', type: 'identity' } }] };
+            const synchronizer = new RecordingRealmSynchronizer();
+            const provisioner = new WildcardRealmProvisioner({ relations: relations as any, synchronizer });
+
+            await provisioner.ensureForRealm(buildRealm('foo'));
+            await provisioner.ensureForRealm(buildRealm('bar'));
+
+            const [first, second] = synchronizer.inputs;
+
+            first.relations!.policies![0].attributes.realmId = 'foo-id';
+
+            expect(second.relations!.policies![0].attributes.realmId).toBeUndefined();
+            expect(relations.policies[0].attributes).toEqual({ name: 'gate', type: 'identity' });
+        });
+    });
 });

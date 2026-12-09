@@ -58,13 +58,13 @@ These are created and maintained automatically on startup:
 
 - `system.default`: a composite policy (UNANIMOUS) that bundles the standard restrictions
 - `system.identity`: requires a valid identity (user or client)
-- `system.client-owned`: a `clientMatch` policy that passes when the actor is a client and owns the record (a permission, a role, or the definition a junction row binds). It never matches a user or a global record. It is bound to every permission of the built-in `client_admin` role
+- `system.client-owned`: a `clientMatch` policy that passes when the actor is a client and owns the record (a permission, a role, a policy, or the definition a junction row binds). It never matches a user or a global record. It is bound to every permission of the built-in `client_admin` role
 - `system.permission-binding`: checks that the identity has the permission assigned, and enforces the grant's **realm reach** (see [Realm Scoping](#realm-scoping))
 
 > Realm isolation is **no longer a policy**. It lives on each permission grant as the
 > coarse, fail-closed `realmScope` column and is enforced as a separate factor inside
 > `system.permission-binding`. The former `system.realm-match` / `system.realm-bound` /
-> `system.realm-or-global` policies have been removed. The `realm_match` policy *type*
+> `system.realm-or-global` policies have been removed. The `realmMatch` policy *type*
 > remains available for user-defined policies, as does `clientMatch`.
 
 System policies:

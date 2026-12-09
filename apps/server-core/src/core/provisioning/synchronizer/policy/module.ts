@@ -6,10 +6,12 @@
  */
 
 import { SystemPolicyName } from '@authup/access';
+import { ValidationError } from '@authup/errors';
 import type { Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPolicyRepository } from '../../../entities/index.ts';
 import { POLICY_KEYS } from '../../../entities/policy/attributes-validator.ts';
+import { assertPolicyTreeOwner } from '../../../entities/policy/ownership.ts';
 import type { PolicyProvisioningEntity } from '../../entities/policy/index.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { PolicyProvisioningSynchronizerContext } from './types.ts';
@@ -27,6 +29,16 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
     }
 
     async synchronizeMany(input: PolicyProvisioningEntity[]): Promise<PolicyProvisioningEntity[]> {
+        // a client's policies are declared under its client entry, which
+        // stamps the owner; a top-level one is global
+        const owned = input.find((entity) => !!entity.attributes.clientId);
+
+        if (owned) {
+            throw new ValidationError(
+                `The top-level policy ${owned.attributes.name} must not name a client: declare it under the client entry.`,
+            );
+        }
+
         const output = await super.synchronizeMany(input);
 
         // Prune stale TOP-LEVEL built-in system policies (e.g. a system policy removed
@@ -39,13 +51,36 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
         return output;
     }
 
+    /**
+     * Realm- and client-owned policies. Never prunes: the top-level cleanup
+     * assumes it is handed the complete global set.
+     */
+    async synchronizeOwned(input: PolicyProvisioningEntity[]): Promise<PolicyProvisioningEntity[]> {
+        const output: PolicyProvisioningEntity[] = [];
+
+        for (const entity of input) {
+            output.push(await this.synchronize(entity));
+        }
+
+        return output;
+    }
+
     async synchronize(input: PolicyProvisioningEntity): Promise<PolicyProvisioningEntity> {
         this.canonicalizeName(input.attributes);
 
         let entity = await this.repository.findOneBy({
             name: input.attributes.name,
             realmId: input.attributes.realmId || null,
+            clientId: input.attributes.clientId || null,
         });
+
+        if (input.attributes.parentId) {
+            const parent = await this.repository.findOneById(input.attributes.parentId);
+
+            if (parent) {
+                assertPolicyTreeOwner(parent, { clientId: input.attributes.clientId ?? null });
+            }
+        }
 
         // an option never reaches a column of the policy
         const options = Object.fromEntries(
@@ -77,7 +112,7 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
             await this.repository.save(entity);
         }
 
-        await this.synchronizeChildren(entity.id, input.children || []);
+        await this.synchronizeChildren(entity, input.children || []);
 
         return {
             ...input,
@@ -86,11 +121,15 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
     }
 
     private async synchronizeChildren(
-        parentId: string,
+        parent: Policy,
         children: PolicyProvisioningEntity[] = [],
     ): Promise<void> {
+        const parentId = parent.id;
+
         await children.reduce(async (prev, child) => {
             await prev;
+            child.attributes.clientId = parent.clientId ?? null;
+            child.attributes.realmId = parent.realmId ?? null;
             child.attributes.parentId = parentId;
             child.attributes.parent = { id: parentId } as any;
             await this.synchronize(child);

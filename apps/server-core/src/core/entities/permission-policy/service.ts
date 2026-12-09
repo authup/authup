@@ -19,6 +19,7 @@ import { PermissionName, PermissionPolicyValidator } from '@authup/core-kit';
 import type { Permission, PermissionPolicy } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
 import { JunctionEntityService } from '@authup/server-kit';
+import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import { loadJunctionOwners, readJunctionOwner } from '../junction-owner/index.ts';
 import type { JunctionDefinition, JunctionOwners } from '../junction-owner/index.ts';
 import type { IPermissionPolicyRepository, IPermissionPolicyService } from './types.ts';
@@ -171,6 +172,8 @@ export class PermissionPolicyService extends JunctionEntityService implements IP
             if (!isRealmReachable(validated.policy.realmId, validated.permissionRealmId)) {
                 throw new ValidationError('It is not possible to bind a policy of another realm to a permission.');
             }
+
+            assertPolicyReachableByOwner(validated.policy, validated.permission?.clientId ?? null);
         }
 
         // Stamp the owner (permission) realm so the realmScope factor gates cross-realm writes.

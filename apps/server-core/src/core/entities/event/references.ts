@@ -16,6 +16,7 @@ import type { EventReferenceInput } from './types.ts';
 export const EVENT_REFERENCE_KEYS : Partial<Record<`${EntityType}`, Record<string, `${EntityType}`>>> = {
     [EntityType.ROLE]: { clientId: EntityType.CLIENT },
     [EntityType.PERMISSION]: { clientId: EntityType.CLIENT },
+    [EntityType.POLICY]: { clientId: EntityType.CLIENT },
     [EntityType.USER_ROLE]: { userId: EntityType.USER, roleId: EntityType.ROLE },
     [EntityType.USER_PERMISSION]: { userId: EntityType.USER, permissionId: EntityType.PERMISSION },
     [EntityType.USER_ATTRIBUTE]: { userId: EntityType.USER },

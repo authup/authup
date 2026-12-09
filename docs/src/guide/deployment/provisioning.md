@@ -481,6 +481,7 @@ and `relations`.
 
 | Field         | Type                          | Description                      |
 |---------------|-------------------------------|----------------------------------|
+| `policies`    | `PolicyProvisioning[]`        | Realm-scoped policies            |
 | `permissions` | `PermissionProvisioning[]`    | Realm-scoped permissions         |
 | `scopes`      | `ScopeProvisioning[]`         | Realm-scoped scopes              |
 | `roles`       | `RoleProvisioning[]`          | Realm-scoped roles               |
@@ -562,6 +563,41 @@ If `email` is omitted, a placeholder is generated automatically.
 | `globalRoles`       | `string[]`                 | Global role names. `'*'` = all.                              |
 | `realmRoles`        | `string[]`                 | Realm role names. `'*'` = all.                               |
 | `clientRoles`       | `Record<string, string[]>` | Key = client name, value = role names. `'*'` = all.          |
+
+### Realm and client policies
+
+A realm entry and a client entry may each carry `policies` under `relations`,
+using the same shape as a global [policy](#policy). A client-owned policy can
+be referenced only by that client's own permissions, grants and access policy,
+and is removed with the client.
+
+```yaml
+realms:
+  - attributes:
+      name: acme
+    relations:
+      clients:
+        - attributes:
+            name: acme-app
+          relations:
+            policies:
+              - attributes:
+                  name: acme-app-realm
+                  type: realmMatch
+                extraAttributes:
+                  attributeName:
+                    - realmId
+            permissions:
+              - attributes:
+                  name: acme_app_report
+                relations:
+                  policies: [acme-app-realm]
+```
+
+A permission's `policies: [name]` resolves in the permission's own client
+first, then in its realm, then among the global policies. A name that exists
+only in another realm is not found and fails startup. Policies are synchronized
+before the permissions of the same entry.
 
 ### Client
 
@@ -794,11 +830,12 @@ Entities are synchronized in dependency order:
 5. Realms, then for each realm:
    1. Scopes (realm-scoped)
    2. Paths (folders for users and clients)
-   3. Permissions (realm-scoped)
-   4. Roles (realm-scoped)
-   5. Clients (with nested permissions/roles)
-   6. Users
-   7. The permission, role and scope assignments of every role, client and user above
+   3. Policies (realm-scoped)
+   4. Permissions (realm-scoped)
+   5. Roles (realm-scoped)
+   6. Clients (with nested policies, then permissions/roles)
+   7. Users
+   8. The permission, role and scope assignments of every role, client and user above
 
 Within a realm, an assignment may name any entity of the same realm, wherever the file
 declares it: assignments are made once every entity of the realm exists. Global entities

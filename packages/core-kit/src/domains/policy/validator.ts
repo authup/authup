@@ -69,6 +69,15 @@ export class PolicyValidator extends Container<
         );
 
         this.mount(
+            'clientId',
+            {
+                group: [ValidatorGroup.CREATE, ValidatorGroup.PROVISIONING],
+                optional: true,
+            },
+            createValidator(z.uuid().nullable()),
+        );
+
+        this.mount(
             'realmId',
             {
                 group: [ValidatorGroup.CREATE, ValidatorGroup.PROVISIONING],

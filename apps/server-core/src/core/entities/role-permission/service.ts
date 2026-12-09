@@ -24,6 +24,7 @@ import type { IIdentityPermissionProvider } from '../../identity/permission/type
 import { authorizePermissionJunctionCreate, authorizePermissionJunctionUpdate } from '../../identity/permission/junction-grant.ts';
 import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
 import { JunctionEntityService } from '@authup/server-kit';
+import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import { loadJunctionOwners, readJunctionOwner } from '../junction-owner/index.ts';
 import type { JunctionDefinition, JunctionOwners } from '../junction-owner/index.ts';
 import type { IRolePermissionRepository, IRolePermissionService } from './types.ts';
@@ -164,6 +165,8 @@ export class RolePermissionService extends JunctionEntityService implements IRol
 
         await this.repository.validateJoinColumns(validated);
 
+        assertPolicyReachableByOwner(validated.policy, validated.permission?.clientId ?? null);
+
         const existing = await this.repository.findOneBy({
             roleId: validated.roleId,
             permissionId: validated.permissionId,
@@ -234,6 +237,10 @@ export class RolePermissionService extends JunctionEntityService implements IRol
         }, validated, entity.realmScope);
 
         await this.repository.validateJoinColumns(updateData);
+
+        if (updateData.policyId && updateData.policyId !== entity.policyId) {
+            assertPolicyReachableByOwner(updateData.policy, permission?.clientId ?? null);
+        }
 
         const owners = await loadJunctionOwners([entity], this.definition);
         const current = this.junctionAttributes(entity);

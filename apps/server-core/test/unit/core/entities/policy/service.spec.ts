@@ -934,4 +934,121 @@ describe('core/entities/policy/service', () => {
             ).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
         });
     });
+
+    describe('client ownership', () => {
+        const clientId = randomUUID();
+        const otherClientId = randomUUID();
+        const clientRealmId = randomUUID();
+
+        beforeEach(() => {
+            repository.onValidateJoinColumns((input) => {
+                if (input.clientId === clientId || input.clientId === otherClientId) {
+                    input.client = { id: input.clientId, realmId: clientRealmId } as Policy['client'];
+                }
+            });
+        });
+
+        function seedOwned(name: string, owner: string | null, extra: Partial<Policy> = {}): Policy {
+            return repository.seed({
+                id: randomUUID(),
+                name,
+                type: BuiltInPolicyType.COMPOSITE,
+                builtIn: false,
+                invert: false,
+                realmId: owner ? clientRealmId : null,
+                clientId: owner,
+                ...extra,
+            } as Policy);
+        }
+
+        it('passes the owning client to the create gate', async () => {
+            const actor = createAllowAllActor();
+
+            await service.create({
+                name: 'owned-gate',
+                type: BuiltInPolicyType.COMPOSITE,
+                clientId,
+            }, actor);
+
+            const call = actor.permissionEvaluator.evaluateCalls
+                .find((item) => item.name === PermissionName.PERMISSION_CREATE);
+
+            expect(call!.data!.get(BuiltInPolicyType.CLIENT_MATCH)).toEqual(clientId);
+        });
+
+        it('refuses a client-owned child under a clientless parent', async () => {
+            const parent = seedOwned('global-parent', null);
+
+            await expect(service.create({
+                name: 'owned-child',
+                type: BuiltInPolicyType.COMPOSITE,
+                clientId,
+                parentId: parent.id,
+            }, createAllowAllActor())).rejects.toThrow(ValidationError);
+            expect(await repository.findOneBy({ name: 'owned-child' })).toBeNull();
+        });
+
+        it('refuses a clientless child under a client-owned parent', async () => {
+            const parent = seedOwned('owned-parent', clientId);
+
+            await expect(service.create({
+                name: 'global-child',
+                type: BuiltInPolicyType.COMPOSITE,
+                parentId: parent.id,
+            }, createAllowAllActor())).rejects.toThrow(ValidationError);
+            expect(await repository.findOneBy({ name: 'global-child' })).toBeNull();
+        });
+
+        it('refuses moving a policy under another client\'s composite on update', async () => {
+            const own = seedOwned('own-policy', clientId);
+            const foreign = seedOwned('foreign-composite', otherClientId);
+
+            await expect(service.update(own.id, { parentId: foreign.id }, createAllowAllActor()))
+                .rejects.toThrow(ValidationError);
+            expect(own.parentId ?? null).toBeNull();
+        });
+
+        it('stamps the owner onto inline children', async () => {
+            const result = await service.create({
+                name: 'owned-tree',
+                type: BuiltInPolicyType.COMPOSITE,
+                clientId,
+                children: [
+                    { name: 'tree-a', type: BuiltInPolicyType.COMPOSITE },
+                    {
+                        name: 'tree-b',
+                        type: BuiltInPolicyType.COMPOSITE,
+                        clientId: otherClientId,
+                    },
+                ],
+            }, createAllowAllActor());
+
+            expect(result.children).toHaveLength(2);
+            expect(result.children!.map((child) => child.clientId)).toEqual([clientId, clientId]);
+            expect(result.children!.map((child) => child.realmId)).toEqual([clientRealmId, clientRealmId]);
+        });
+
+        it('keeps clientId immutable on update', async () => {
+            const own = seedOwned('immutable-owner', clientId);
+
+            const updated = await service.update(own.id, { clientId: otherClientId, description: 'x' }, createAllowAllActor());
+
+            expect(updated.clientId).toEqual(clientId);
+        });
+
+        it('passes the owner to the delete gates of the root and its descendants', async () => {
+            const root = seedOwned('delete-root', clientId);
+            const child = seedOwned('delete-child', clientId, { parentId: root.id });
+            const actor = createAllowAllActor();
+
+            await service.delete(root.id, actor);
+
+            const owners = actor.permissionEvaluator.evaluateCalls
+                .filter((call) => call.name === PermissionName.PERMISSION_DELETE)
+                .map((call) => call.data!.get(BuiltInPolicyType.CLIENT_MATCH));
+
+            expect(child.clientId).toEqual(clientId);
+            expect(owners).toEqual([clientId, clientId]);
+        });
+    });
 });

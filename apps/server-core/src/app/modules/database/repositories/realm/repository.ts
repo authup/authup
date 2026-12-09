@@ -16,7 +16,7 @@ import { validateEntityJoinColumns } from 'typeorm-extension';
 import { applyQuery, fetchMany } from '../query.ts';
 import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
 import type { IRealmRepository } from '../../../../../core/index.ts';
-import { RealmEntity } from '../../../../../adapters/database/domains/index.ts';
+import { ClientEntity, RealmEntity } from '../../../../../adapters/database/domains/index.ts';
 import { hasUnmatchableId, translateWhereConditions } from '../helpers.ts';
 import { runPathTransaction, unwindPaths } from '../path/unwind.ts';
 import {
@@ -142,6 +142,11 @@ export class RealmRepositoryAdapter implements IRealmRepository {
         await runPathTransaction(this.repository.manager, async (manager) => {
             await unwindPaths(manager, { realmId: entity.id });
             await detachRealmPolicies(manager, entity.id);
+            // the clients go before the realm: a row a client owns is also a
+            // row of its realm, and reached through both cascades in one
+            // statement mysql deletes the client's rows and skips realm rows
+            // of the same table, leaving them behind with a dangling realm_id
+            await manager.getRepository(ClientEntity).delete({ realmId: entity.id });
             await manager.getRepository(RealmEntity).remove(entity);
         });
     }

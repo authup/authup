@@ -18,7 +18,8 @@ import { AuthupError } from '@authup/errors';
 import { isBCryptHash, pickRecord } from '@authup/kit';
 import { ClientCredentialsService } from '../../../authentication/credential/entities/client/module.ts';
 import { assertSecretModeExclusive } from '../../../entities/client/service.ts';
-import type { IClientRepository } from '../../../entities/index.ts';
+import { removeClientOwnedDefinitions } from '../../../entities/client/owned.ts';
+import type { IClientRepository, IPermissionRepository, IPolicyRepository } from '../../../entities/index.ts';
 import { ensurePath } from '../../../entities/path/helpers.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
 import { isRealmCipherBlob } from '../../../key/realm-cipher.ts';
@@ -41,6 +42,10 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
     protected cipher?: IRealmCipher;
 
+    protected permissionRepository: IPermissionRepository;
+
+    protected policyRepository?: IPolicyRepository;
+
     protected permissionResolver: ProvisioningEntityResolver<Permission>;
 
     protected roleResolver: ProvisioningEntityResolver<Role>;
@@ -52,6 +57,8 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
     protected roleJunction: ProvisioningJunctionSynchronizer<ClientRole>;
 
     protected scopeJunction: ProvisioningJunctionSynchronizer<ClientScope>;
+
+    protected policySynchronizer?: ClientProvisioningSynchronizerContext['policySynchronizer'];
 
     protected permissionSynchronizer: IProvisioningSynchronizer<PermissionProvisioningEntity>;
 
@@ -65,6 +72,8 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
         this.clientRepository = ctx.clientRepository;
         this.pathRepository = ctx.pathRepository;
         this.cipher = ctx.cipher;
+        this.permissionRepository = ctx.permissionRepository;
+        this.policyRepository = ctx.policyRepository;
 
         this.permissionResolver = new ProvisioningEntityResolver(ctx.permissionRepository);
         this.roleResolver = new ProvisioningEntityResolver(ctx.roleRepository);
@@ -86,6 +95,7 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
             ownerRealmKey: 'clientRealmId',
         });
 
+        this.policySynchronizer = ctx.policySynchronizer;
         this.permissionSynchronizer = ctx.permissionSynchronizer;
         this.roleSynchronizer = ctx.roleSynchronizer;
         this.tokenExchangeCapabilitySynchronizer = ctx.tokenExchangeCapabilitySynchronizer;
@@ -107,6 +117,14 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
         if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
             if (attributes) {
+                if (this.policyRepository) {
+                    await removeClientOwnedDefinitions(attributes, {
+                        repository: this.clientRepository,
+                        permissionRepository: this.permissionRepository,
+                        policyRepository: this.policyRepository,
+                    });
+                }
+
                 await this.clientRepository.remove(attributes);
             }
 
@@ -163,6 +181,21 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
             strategy.type !== ProvisioningEntityStrategyType.CREATE_ONLY;
 
         // Containers: a row a client owns lives in the client's realm.
+
+        if (input.relations && input.relations.policies) {
+            if (!this.policySynchronizer) {
+                throw new Error('Provisioning: a policy synchronizer must be wired to provision client policies.');
+            }
+
+            const children = input.relations.policies.map((child) => {
+                child.attributes.clientId = attributes.id;
+                child.attributes.realmId = attributes.realmId;
+
+                return child;
+            });
+
+            await this.policySynchronizer.synchronizeOwned(children);
+        }
 
         if (input.relations && input.relations.permissions) {
             const children = input.relations.permissions.map((child) => {

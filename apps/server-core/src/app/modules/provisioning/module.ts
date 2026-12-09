@@ -273,10 +273,12 @@ export class ProvisionerModule implements IModule {
 
             roleRepository,
             permissionRepository,
+            policyRepository,
             scopeRepository,
 
             roleSynchronizer,
             permissionSynchronizer,
+            policySynchronizer,
             tokenExchangeCapabilitySynchronizer: new ClientTokenExchangeCapabilityProvisioningSynchronizer({
                 repository: new ClientTokenExchangeCapabilityRepositoryAdapter(
                     container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
@@ -310,6 +312,7 @@ export class ProvisionerModule implements IModule {
 
             clientSynchronizer,
             roleSynchronizer,
+            policySynchronizer,
             permissionSynchronizer,
             userSynchronizer,
             scopeSynchronizer,
@@ -394,7 +397,11 @@ export class ProvisionerModule implements IModule {
         dataSource: DataSource,
         policyRepository: PolicyRepositoryAdapter,
     ): Promise<void> {
-        const defaultPolicy = await policyRepository.findOneByName(SystemPolicyName.DEFAULT);
+        const defaultPolicy = await policyRepository.findOneBy({
+            name: SystemPolicyName.DEFAULT,
+            realmId: null,
+            clientId: null,
+        });
 
         if (!defaultPolicy) {
             return;

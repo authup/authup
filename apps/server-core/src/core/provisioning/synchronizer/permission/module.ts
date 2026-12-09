@@ -6,7 +6,7 @@
  */
 
 import { pickRecord } from '@authup/kit';
-import type { Permission } from '@authup/core-kit';
+import type { Permission, Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPermissionRepository, IPolicyRepository } from '../../../entities/index.ts';
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
@@ -108,6 +108,38 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
         return this.repository.save(entity);
     }
 
+    /**
+     * A policy name resolves in the permission's own scope first: its client,
+     * then its realm, then the global set. Another owner's row never matches.
+     */
+    async resolvePolicy(permission: Permission, name: string): Promise<Policy | null> {
+        if (!this.policyRepository) {
+            return null;
+        }
+
+        const candidates: { clientId: string | null, realmId: string | null }[] = [];
+
+        if (permission.clientId) {
+            candidates.push({ clientId: permission.clientId, realmId: permission.realmId ?? null });
+        }
+
+        if (permission.realmId) {
+            candidates.push({ clientId: null, realmId: permission.realmId });
+        }
+
+        candidates.push({ clientId: null, realmId: null });
+
+        for (const candidate of candidates) {
+            const policy = await this.policyRepository.findOneBy({ name, ...candidate });
+
+            if (policy) {
+                return policy;
+            }
+        }
+
+        return null;
+    }
+
     private async synchronizePolicies(permission: Permission, policyNames: string[]): Promise<void> {
         if (!this.policyRepository || !this.permissionPolicyRepository) {
             throw new Error(
@@ -116,7 +148,7 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
         }
 
         for (const policyName of policyNames) {
-            const policy = await this.policyRepository.findOneByName(policyName.trim().toLowerCase());
+            const policy = await this.resolvePolicy(permission, policyName.trim().toLowerCase());
 
             if (!policy) {
                 throw new Error(

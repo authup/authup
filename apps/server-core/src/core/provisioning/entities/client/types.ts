@@ -6,6 +6,7 @@
  */
 import type { Client } from '@authup/core-kit';
 import type { ClientTokenExchangeCapabilityProvisioningEntity } from '../client-token-exchange-capability/index.ts';
+import type { PolicyProvisioningEntity } from '../policy/index.ts';
 import type { PermissionProvisioningEntity } from '../permission/index.ts';
 import type { RoleProvisioningEntity } from '../role/index.ts';
 import type { BaseProvisioningEntity } from '../types.ts';
@@ -16,6 +17,11 @@ export type ClientProvisioningRelations = {
      * its missing parents are created when the path does not exist yet.
      */
     path?: string,
+
+    /**
+     * Create or update policies owned by the client.
+     */
+    policies?: PolicyProvisioningEntity[],
 
     /**
      * Create or update permissions for client.

@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { ClientTokenExchangeCapabilityProvisioningValidator } from '../client-token-exchange-capability/index.ts';
 import { createPathValidator } from '../path/utils.ts';
 import { PermissionProvisioningValidator } from '../permission/index.ts';
+import { PolicyProvisioningValidator } from '../policy/index.ts';
 import { RoleProvisioningValidator } from '../role/index.ts';
 import { createProvisioningEntitiesValidator } from '../utils.ts';
 import type { ClientProvisioningRelations } from './types.ts';
@@ -20,10 +21,17 @@ export class ClientProvisioningRelationsValidator extends Container<ClientProvis
         super.initialize();
 
         const permissionValidator = new PermissionProvisioningValidator();
+        const policyValidator = new PolicyProvisioningValidator();
         const roleValidator = new RoleProvisioningValidator();
         const tokenExchangeCapabilityValidator = new ClientTokenExchangeCapabilityProvisioningValidator();
 
         this.mount('path', { optional: true }, createPathValidator());
+
+        this.mount('policies', { optional: true }, createValidator(
+            z
+                .array(z.any())
+                .check(createProvisioningEntitiesValidator(policyValidator)),
+        ));
 
         this.mount('permissions', { optional: true }, createValidator(
             z
