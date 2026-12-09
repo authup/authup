@@ -1685,8 +1685,58 @@ describe('core/entities/client/service', () => {
                 `tree:${root.id}`,
                 'client-remove',
             ]);
+            expect(repository.transactionCalls).toBe(1);
             expect(order.join()).not.toContain(foreignPermission.id);
             expect(order.join()).not.toContain(foreignRoot.id);
+        });
+
+        it('detaches the owned access gate without reverting a concurrent write', async () => {
+            const permissionRepository = new FakePermissionRepository();
+            const policyRepository = new FakePolicyRepository();
+            const entity = repository.seed(createFakeClient({ description: 'before' }));
+            const root = policyRepository.seed({
+                id: randomUUID(),
+                name: 'gate',
+                clientId: entity.id,
+                parentId: null,
+            });
+
+            entity.accessPolicyId = root.id;
+            permissionRepository.seed({
+                id: randomUUID(),
+                name: 'app:read',
+                clientId: entity.id,
+            });
+
+            const findPolicy = policyRepository.findOneById.bind(policyRepository);
+
+            policyRepository.findOneById = async (id) => {
+                const row = await repository.findOneBy({ id: entity.id });
+
+                await repository.save({ ...row!, description: 'concurrent' });
+
+                return findPolicy(id);
+            };
+            permissionRepository.remove = async () => {
+                throw new Error('permission remove failed');
+            };
+
+            service = new ClientService({
+                tokenExchangeCapabilityRepository: capabilityRepository,
+                repository,
+                realmRepository,
+                cipher,
+                permissionRepository,
+                policyRepository,
+            });
+
+            await expect(service.delete(entity.id, createAllowAllActor())).rejects.toThrow('permission remove failed');
+
+            expect(await repository.findOneBy({ id: entity.id })).toMatchObject({
+                description: 'concurrent',
+                accessPolicyId: null,
+                active: false,
+            });
         });
 
         it('should revoke every session of the client before removing it', async () => {

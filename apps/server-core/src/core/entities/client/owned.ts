@@ -21,10 +21,23 @@ export async function removeClientOwnedDefinitions(
         const policy = await ctx.policyRepository.findOneById(client.accessPolicyId);
 
         if (policy && policy.clientId === client.id) {
-            // inactive too, so a failure further down leaves a closed client
-            client.accessPolicyId = null;
-            client.active = false;
-            await ctx.repository.save(client);
+            // inactive too, so a failure further down leaves a closed client;
+            // only the two columns, on the locked row, so a concurrent write
+            // to the client survives
+            const detached: Pick<Client, 'accessPolicyId' | 'active'> = {
+                accessPolicyId: null,
+                active: false,
+            };
+
+            await ctx.repository.transaction(async (repository) => {
+                const row = await repository.findOneBy({ id: client.id });
+
+                if (row) {
+                    await repository.save(repository.merge(row, detached));
+                }
+            });
+
+            Object.assign(client, detached);
         }
     }
 
