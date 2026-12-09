@@ -21,7 +21,8 @@ that key. Without it, the first connection after such a restart fails, which can
 **Action required** for a MySQL database reached without TLS: connect over TLS (the `ssl` driver
 option), hand the driver the server's key (`serverPublicKey`), or accept the risk on a trusted
 network with `allowPublicKeyRetrieval`. Driver options go in `db.extra` in `authup.yml`, or as
-JSON in `DB_DRIVER_EXTRA`:
+JSON in `DB_DRIVER_EXTRA`. The variable is read only when `DB_TYPE` is set too, and then replaces
+the file's `db.extra` as a whole (keep `ssl` or `serverPublicKey` in it):
 
 ```dotenv
 DB_DRIVER_EXTRA={"allowPublicKeyRetrieval":true}

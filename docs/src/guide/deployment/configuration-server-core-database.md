@@ -47,9 +47,10 @@ DB_DATABASE=app
 ```
 :::
 
-Without TLS, MySQL 8 and 9 need the driver to fetch the server's RSA key until a login is cached,
-which it does only when allowed: connect over TLS (`ssl`), or, on a trusted network, set
-`allowPublicKeyRetrieval` in `db.extra` (env: `DB_DRIVER_EXTRA={"allowPublicKeyRetrieval":true}`).
+Without TLS, MySQL 8 and 9 need the server's RSA key until a login is cached, and the driver
+fetches it only when allowed: connect over TLS (`ssl`), pin the key (`serverPublicKey`), or, on a
+trusted network, set `allowPublicKeyRetrieval` in `db.extra` (env:
+`DB_DRIVER_EXTRA={"allowPublicKeyRetrieval":true}`, read only together with `DB_TYPE`).
 
 ## Postgres
 

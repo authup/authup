@@ -21,6 +21,9 @@ const ENGINE_PORTS = { postgres: 5432, mysql: 3306 } as const;
 const BUNDLED_REDIS_URL = 'redis://redis:6379';
 const UNREPRESENTABLE = 'A single quote together with a \\n or \\r sequence has no .env representation. Choose another value.';
 const REDIS_NOTE = 'Redis is required for a split deployment: the console sign-in and the token blocklist ride the cache.';
+const MYSQL_KEY_NOTE = 'MySQL without TLS: the driver fetches the server\'s RSA key only when allowed. ' +
+    'Set the ssl or serverPublicKey driver option, or allowPublicKeyRetrieval on a trusted network ' +
+    '(db.extra in authup.yml, or DB_DRIVER_EXTRA next to DB_TYPE).';
 
 // A refused answer re-asks with the reason on the line above, so the flow stays pure over `ask`.
 async function askUntil<T>(
@@ -245,6 +248,11 @@ export async function collectAnswers(ask: Ask): Promise<{ answers: Answers, note
 
     const notes: string[] = [];
     let redis: Answers['redis'] = false;
+
+    // the compose target sets the option for the MySQL it bundles; every other MySQL is the operator's
+    if (db.type === 'mysql' && !(target === 'compose' && db.bundled)) {
+        notes.push(MYSQL_KEY_NOTE);
+    }
 
     if (workerSplit || consoleSplit) {
         redis = { url: BUNDLED_REDIS_URL };
