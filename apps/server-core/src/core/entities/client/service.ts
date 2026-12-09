@@ -33,6 +33,8 @@ import type { Client } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IPathRepository } from '../path/types.ts';
+import type { IPermissionRepository } from '../permission/types.ts';
+import type { IPolicyRepository } from '../policy/types.ts';
 import type { EventRequestContext, IEventService } from '../event/index.ts';
 import {
     AbstractEntityService,
@@ -61,7 +63,7 @@ import type { ISessionManager } from '../../authentication/session/types.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 
 /**
- * What decides who can present a client at the token endpoint and whether it
+ * What decides who can present a client at the token endpoint and whether i
  * may use the exchange grant there.
  */
 const TOKEN_EXCHANGE_AUTHENTICATION_KEYS = [
@@ -88,7 +90,7 @@ export type ClientServiceContext = {
      */
     pathRepository?: IPathRepository;
     /**
-     * The realm cipher behind the encrypted storage mode. Without it that
+     * The realm cipher behind the encrypted storage mode. Without it tha
      * mode is refused and an encrypted value is never revealed.
      */
     cipher?: IRealmCipher;
@@ -98,6 +100,12 @@ export type ClientServiceContext = {
      * Ends the client's sessions when it is deactivated.
      */
     sessionManager?: ISessionManager;
+    /**
+     * With both, deleting a client removes the permissions and policy trees
+     * it owns first, so the RESTRICT keys never trip.
+     */
+    permissionRepository?: IPermissionRepository;
+    policyRepository?: IPolicyRepository;
 };
 
 export class ClientService extends AbstractEntityService implements IClientService {
@@ -121,6 +129,10 @@ export class ClientService extends AbstractEntityService implements IClientServi
 
     protected sessionManager?: ISessionManager;
 
+    protected permissionRepository?: IPermissionRepository;
+
+    protected policyRepository?: IPolicyRepository;
+
     constructor(ctx: ClientServiceContext) {
         super();
         this.repository = ctx.repository;
@@ -133,6 +145,8 @@ export class ClientService extends AbstractEntityService implements IClientServi
         this.eventService = ctx.eventService;
         this.requestContext = ctx.requestContext;
         this.sessionManager = ctx.sessionManager;
+        this.permissionRepository = ctx.permissionRepository;
+        this.policyRepository = ctx.policyRepository;
     }
 
     async scopeRead(query: IQuery, actor: ActorContext): Promise<ReadScope> {
@@ -224,7 +238,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             await actor.permissionEvaluator.preEvaluateOneOf({ name: CLIENT_READ_PERMISSIONS });
         }
 
-        // Every foreign read takes the reach evaluate, whatever the secret
+        // Every foreign read takes the reach evaluate, whatever the secre
         // projection: the row's configuration is realm-bound like its secret.
         if (!isMe) {
             await evaluateRecordOneOf(actor.permissionEvaluator, {
@@ -329,7 +343,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                     // A UUID key names one specific row and needs no realm.
                     return await this.repository.findOneWithSecret(where);
                 }
- 
+
                 // Without a realm a name key addresses the row a create with
                 // the same body would write: the actor's realm. An actor
                 // without one cannot create here either, so it matches
@@ -393,7 +407,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
         // clients) so an API caller can't create or rename a client onto them: that would
         // collide on unique(name, realmId) or shadow the builtIn client.
         // Provisioning and runtime hooks bypass this service, so they remain
-        // free to manage the reserved clients. builtIn clients are exempt
+        // free to manage the reserved clients. builtIn clients are exemp
         // (they ARE the provisioned ones) but API callers can never produce a
         // builtIn client since the validator strips the flag.
         if (
@@ -494,7 +508,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 if (!isSelfEdit) {
                     await this.evaluateUpdate(actor, PermissionName.CLIENT_UPDATE, before, next, { realm: (row) => row.realmId });
 
-                    // A client already holds its own secret, so replacing it
+                    // A client already holds its own secret, so replacing i
                     // takes no authority over what the client delegates.
                     const changes = dropEchoes(input);
                     const changesAuthentication = TOKEN_EXCHANGE_AUTHENTICATION_KEYS
@@ -651,7 +665,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             throw new ValidationError('The path does not exist.');
         }
 
-        // a realm-less row can reach no folder at all, which is a different
+        // a realm-less row can reach no folder at all, which is a differen
         // refusal from naming a foreign one (PathService.create's wording)
         if (!realmId) {
             throw new ValidationError('A path needs a realm.');
@@ -856,19 +870,53 @@ export class ClientService extends AbstractEntityService implements IClientServi
 
         const { id: entityId } = entity;
 
-        // before the row goes: the cascade would drop the sessions without
+        // before the row goes: the cascade would drop the sessions withou
         // the back-channel logout and the cache drop a revoke performs; a
-        // session left unrevoked keeps the client, so a repeat retries it
+        // session left unrevoked keeps the client, so a repeat retries i
         const failed = await this.sessionManager?.revokeByOwner({ sub: entityId, subKind: 'client' }) ?? [];
 
         if (failed.length > 0) {
             throw new InternalError(`${failed.length} session(s) of the client could not be revoked, so the client was not deleted.`);
         }
 
+        await this.removeOwnedDefinitions(entity);
+
         await this.repository.remove(entity);
         entity.id = entityId;
 
         return entity;
+    }
+
+    /**
+     * Policy references are RESTRICT, so the client's access gate is
+     * detached, then its permissions (their bindings and grants cascade)
+     * and its policy trees (deepest first) go before the client row.
+     */
+    protected async removeOwnedDefinitions(client: Client): Promise<void> {
+        if (!this.permissionRepository || !this.policyRepository) {
+            return;
+        }
+
+        if (client.accessPolicyId) {
+            const policy = await this.policyRepository.findOneById(client.accessPolicyId);
+
+            if (policy && policy.clientId === client.id) {
+                client.accessPolicyId = null;
+                await this.repository.save(client);
+            }
+        }
+
+        const permissions = await this.permissionRepository.findManyBy({ clientId: client.id });
+
+        for (const permission of permissions) {
+            await this.permissionRepository.remove(permission);
+        }
+
+        const roots = await this.policyRepository.findManyBy({ clientId: client.id, parentId: null });
+
+        for (const root of roots) {
+            await this.policyRepository.deleteFromTree(root);
+        }
     }
 }
 

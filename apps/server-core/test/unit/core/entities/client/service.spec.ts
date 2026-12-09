@@ -40,6 +40,8 @@ import {
 import type { FakeActorContext } from '@authup/server-test-kit';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { FakePathRepository } from '../path/fake-repository.ts';
+import { FakePermissionRepository } from '../permission/fake-repository.ts';
+import { FakePolicyRepository } from '../policy/fake-repository.ts';
 import { FakeClientRepository } from './fake-repository.ts';
 import { FakeClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/fake-repository.ts';
 import { FakeEventService } from '../../helpers/fake-event-service.ts';
@@ -172,7 +174,7 @@ describe('core/entities/client/service', () => {
             await service.getMany({}, actor);
 
             // secret is not part of the default projection, so the schema gate
-            // never fires: the one compile is the row reach, both rows list
+            // never fires: the one compile is the row reach, both rows lis
             const query = spy.mock.calls[0]![0];
             const applied = applyQuery(query, rows);
 
@@ -1607,6 +1609,84 @@ describe('core/entities/client/service', () => {
             const result = await service.delete(entity.id, createAllowAllActor());
 
             expect(result.id).toBe(entity.id);
+        });
+
+        it('removes owned permissions and policy trees before the client', async () => {
+            const permissionRepository = new FakePermissionRepository();
+            const policyRepository = new FakePolicyRepository();
+            const entity = repository.seed(createFakeClient());
+            const root = policyRepository.seed({
+                id: randomUUID(),
+                name: 'gate',
+                clientId: entity.id,
+                parentId: null,
+            });
+            const foreignRoot = policyRepository.seed({
+                id: randomUUID(),
+                name: 'foreign',
+                clientId: null,
+                parentId: null,
+            });
+            const permission = permissionRepository.seed({
+                id: randomUUID(),
+                name: 'app:read',
+                clientId: entity.id,
+            });
+            const foreignPermission = permissionRepository.seed({
+                id: randomUUID(),
+                name: 'other',
+                clientId: null,
+            });
+
+            entity.accessPolicyId = root.id;
+
+            const order: string[] = [];
+            const clientSave = repository.save.bind(repository);
+
+            repository.save = async (e) => {
+                order.push(`client-save:${e.accessPolicyId}`);
+
+                return clientSave(e);
+            };
+
+            const clientRemove = repository.remove.bind(repository);
+
+            repository.remove = async (e) => {
+                order.push('client-remove');
+
+                return clientRemove(e);
+            };
+
+            const permissionRemove = permissionRepository.remove.bind(permissionRepository);
+
+            permissionRepository.remove = async (e) => {
+                order.push(`permission-remove:${e.id}`);
+
+                return permissionRemove(e);
+            };
+            policyRepository.deleteFromTree = async (e) => {
+                order.push(`tree:${e.id}`);
+            };
+
+            service = new ClientService({
+                tokenExchangeCapabilityRepository: capabilityRepository,
+                repository,
+                realmRepository,
+                cipher,
+                permissionRepository,
+                policyRepository,
+            });
+
+            await service.delete(entity.id, createAllowAllActor());
+
+            expect(order).toEqual([
+                'client-save:null',
+                `permission-remove:${permission.id}`,
+                `tree:${root.id}`,
+                'client-remove',
+            ]);
+            expect(order.join()).not.toContain(foreignPermission.id);
+            expect(order.join()).not.toContain(foreignRoot.id);
         });
 
         it('should revoke every session of the client before removing it', async () => {
