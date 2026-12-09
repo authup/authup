@@ -296,5 +296,6 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Recent activity',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA]: 'Policy data',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_HINT]: 'A JSON object the policies read, e.g. attributes. The identity is always this record’s.',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_FIELDS_HINT]: 'The data this permission’s own policies read; an empty field sends nothing. Policies on a grant are not covered: give their data as JSON, which wins over these fields.',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_INVALID]: 'Enter a JSON object.',
 };

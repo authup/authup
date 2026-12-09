@@ -296,5 +296,6 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Letzte Aktivität',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA]: 'Richtliniendaten',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_HINT]: 'Ein JSON-Objekt, das die Richtlinien lesen, z. B. attributes. Die Identität ist immer die dieses Datensatzes.',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_FIELDS_HINT]: 'Die Daten, die die Richtlinien dieser Berechtigung lesen; ein leeres Feld sendet nichts. Richtlinien einer Zuweisung sind nicht erfasst: ihre Daten als JSON angeben, das Vorrang vor diesen Feldern hat.',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_INVALID]: 'Gib ein JSON-Objekt ein.',
 };

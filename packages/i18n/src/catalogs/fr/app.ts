@@ -296,5 +296,6 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Activité récente',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA]: 'Données de politique',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_HINT]: 'Un objet JSON que lisent les politiques, par exemple attributes. L’identité est toujours celle de cet enregistrement.',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_FIELDS_HINT]: 'Les données que lisent les politiques de cette permission ; un champ vide n’envoie rien. Les politiques d’une attribution ne sont pas couvertes : indiquez leurs données en JSON, qui prime sur ces champs.',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_INVALID]: 'Saisissez un objet JSON.',
 };
