@@ -47,7 +47,7 @@ import {
 import { policySchema } from './schema.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 
-function readOptions(row: Policy): Record<string, any> {
+function readOptions(row: Record<string, any>): Record<string, any> {
     const output : Record<string, any> = {};
 
     for (const [key, value] of Object.entries(row)) {
@@ -57,6 +57,24 @@ function readOptions(row: Policy): Record<string, any> {
     }
 
     return output;
+}
+
+/**
+ * Apply an update to a row: the options are attribute rows the save
+ * REPLACES, so a stored option the update does not carry, one the type does
+ * not declare (#3669) and validation left out, is dropped. The authorized
+ * row and the stored row are built by this one function, so they agree.
+ */
+function applyUpdate<T extends Record<string, any>>(row: T, validated: Partial<T>): T {
+    for (const key of Object.keys(readOptions(row))) {
+        if (!hasOwnProperty(validated, key)) {
+            delete row[key];
+        }
+    }
+
+    extendObject(row, validated);
+
+    return row;
 }
 
 export type PolicyServiceContext = {
@@ -330,11 +348,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 actor,
                 PermissionName.PERMISSION_UPDATE,
                 { ...stored, ...storedOptions },
-                {
-                    ...stored,
-                    ...storedOptions,
-                    ...validated,
-                },
+                applyUpdate({ ...stored }, validated),
                 { realm: (row) => row.realmId },
             );
 
@@ -353,16 +367,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                     throw new StaleRowSignal();
                 }
 
-                // the locked row carries every stored option; the save
-                // REPLACES them, so one the type does not declare (#3669),
-                // which validation left out, is not carried over
-                for (const key of Object.keys(readOptions(current))) {
-                    if (!hasOwnProperty(validated, key)) {
-                        delete (current as Record<string, any>)[key];
-                    }
-                }
-
-                extendObject(current, validated);
+                applyUpdate(current, validated);
 
                 await repository.save(current);
 

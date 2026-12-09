@@ -745,6 +745,61 @@ describe('core/entities/policy/service', () => {
         });
     });
 
+    // the update is authorized against the row it stores: an undeclared
+    // stored option the save drops is not part of the updated row
+    describe('update authorized against the cleaned row', () => {
+        function seedWithLegacyOption(): Policy {
+            const row : Partial<Policy> & { types: string[], legacy: string } = {
+                id: randomUUID(),
+                name: 'identity-legacy',
+                type: BuiltInPolicyType.IDENTITY,
+                builtIn: false,
+                invert: false,
+                realmId: null,
+                types: ['user'],
+                legacy: 'x',
+            };
+
+            return repository.seed(row as Policy);
+        }
+
+        it('should refuse an update a grant restricted to an undeclared option no longer reaches', async () => {
+            const entity = seedWithLegacyOption();
+            const permissionEvaluator = new FakePermissionEvaluator();
+
+            permissionEvaluator.setBehavior((call) => {
+                if (call.method !== 'evaluate' || call.ctx.name !== PermissionName.PERMISSION_UPDATE) {
+                    return;
+                }
+
+                const attributes = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTES) as Record<string, any>;
+
+                if (attributes?.legacy !== 'x') {
+                    throw PermissionError.denied('legacy');
+                }
+            });
+
+            await expect(service.update(entity.id, { displayName: 'Renamed' }, { permissionEvaluator }))
+                .rejects.toThrow(PermissionError);
+
+            const stored = await repository.findOneById(entity.id) as Record<string, any>;
+
+            expect(stored.legacy).toEqual('x');
+        });
+
+        it('should drop an undeclared option and keep a declared one on an unrestricted update', async () => {
+            const entity = seedWithLegacyOption();
+
+            await service.update(entity.id, { displayName: 'Renamed' }, createAllowAllActor());
+
+            const stored = await repository.findOneById(entity.id) as Record<string, any>;
+
+            expect(stored.legacy).toBeUndefined();
+            expect(stored.types).toEqual(['user']);
+            expect(stored.displayName).toEqual('Renamed');
+        });
+    });
+
     describe('update serialized against concurrent writes (#4047)', () => {
         function seedIdentity(types: string[]): Policy {
             const row : Partial<Policy> & { types: string[] } = {
