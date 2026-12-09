@@ -5,4 +5,4 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-export type { AuthorizationCatalogCacheOptions, IAuthorizationCatalogCache } from '@authup/access';
+export type { AuthorizationCatalogCacheOptions, AuthorizationCatalogView, IAuthorizationCatalogCache } from '@authup/access';

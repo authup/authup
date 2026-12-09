@@ -41,7 +41,10 @@ function buildGrantKey(grant: AuthorizationGrant) : string {
 /**
  * The binding of each wire grant over one pinned catalog, in one pass. The
  * snapshot keeps the input order and only removes grants, so each binding
- * belongs to the next grant with its permission key and realm scope.
+ * belongs to the next grant with its permission key and realm scope. This
+ * holds because access drops grants per definition (every grant of a
+ * permission key), never a single grant: an unstorable grant tree is kept as
+ * a withheld node.
  */
 async function resolvePairs(view: AuthorizationCatalogView, grants: AuthorizationGrant[]) : Promise<GrantPair[]> {
     if (grants.length === 0) {
