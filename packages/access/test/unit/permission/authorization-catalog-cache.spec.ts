@@ -5,8 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AuthorizationCatalog, AuthorizationGrant, IdentityPolicyData } from '@authup/access';
-import { isAuthorizationCatalogStaleError, reachesRecord } from '@authup/access';
 import {
     afterEach,
     describe,
@@ -14,7 +12,13 @@ import {
     it,
     vi,
 } from 'vitest';
-import { AUTHORIZATION_CATALOG_CACHE_MAX_AGE, AuthorizationCatalogCache } from '../../src/core/index.ts';
+import type { AuthorizationCatalog, AuthorizationGrant, IdentityPolicyData } from '../../../src/index.ts';
+import {
+    AUTHORIZATION_CATALOG_CACHE_MAX_AGE, 
+    AuthorizationCatalogCache, 
+    isAuthorizationCatalogStaleError, 
+    reachesRecord,
+} from '../../../src/index.ts';
 
 const identity : IdentityPolicyData = {
     id: '245e3c5d-5747-4fbd-8554-c33d34780c58',
