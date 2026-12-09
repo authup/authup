@@ -78,10 +78,16 @@ export class PolicyCheckerService implements IPolicyCheckerService {
             throw new EntityNotFoundError();
         }
 
-        const engine = new PolicyEngine();
+        const tree = await this.ctx.treeProvider.findDescendantsTreeById(entity.id);
+
+        if (!tree) {
+            throw new EntityNotFoundError();
+        }
+
+        const engine = new PolicyEngine(this.ctx.policyTypes);
 
         await engine.evaluateOrFail(
-            entity,
+            tree,
             definePolicyEvaluationContext({ data: new PolicyData(input) }),
         );
     }

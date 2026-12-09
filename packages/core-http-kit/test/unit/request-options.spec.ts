@@ -71,6 +71,7 @@ const METHODS : Record<string, MethodTable> = {
         updateBuiltIn: (o) => [ID, {}, o],
         createOrUpdateBuiltin: (o) => ['name', {}, o],
         check: (o) => ['name', undefined, o],
+        getTypes: (o) => [o],
     },
     schema: { getMany: (o) => [o] },
     session: { deleteMany: (o) => [undefined, o] },

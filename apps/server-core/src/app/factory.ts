@@ -28,6 +28,7 @@ export function createApplication(context: CreateApplicationContext = {}) {
         .withMail()
         .withRuntime()
         .withDatabase()
+        .withPolicy()
         .withProvisioning(new ProvisionerModule([
             new DefaultProvisioningSource(),
         ]))

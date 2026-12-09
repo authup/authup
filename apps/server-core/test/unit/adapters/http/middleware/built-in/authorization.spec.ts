@@ -25,6 +25,7 @@ import {
 } from '../../../../core/helpers/index.ts';
 import { FakeSessionRepository } from '../../../../core/entities/session/fake-repository.ts';
 import { createFakeEvent } from '../../request/fake-event.ts';
+import { PolicyTypeRegistry } from '../../../../../../src/core/security/policy/registry.ts';
 
 const TOKEN = 'token-under-test';
 
@@ -42,6 +43,7 @@ function createSuite() {
         sessionRepository,
         oauth2TokenVerifier: tokenVerifier,
         permissionProvider: new PermissionMemoryProvider(),
+        policyTypes: new PolicyTypeRegistry(),
         options: { baseURL: 'https://authup.test' },
     });
 

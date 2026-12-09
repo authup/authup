@@ -12,7 +12,7 @@ import {
     reachesRecordOneOf,
     scopeReadQuery,
 } from '@authup/access';
-import type { PolicyValidators, ReadScope } from '@authup/access';
+import type { PolicyTypeDescription, ReadScope } from '@authup/access';
 import type { IQuery } from '@rapiq/core';
 import {
     ValidatorGroup,
@@ -30,6 +30,7 @@ import {
 import type { Policy } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
 import type { IRealmRepository } from '../realm/types.ts';
+import type { IPolicyTypeRegistry } from '../../security/policy/types.ts';
 import {
     AbstractEntityService,
     StaleRowSignal,
@@ -82,10 +83,11 @@ export type PolicyServiceContext = {
     repository: IPolicyRepository;
     realmRepository: IRealmRepository;
     /**
-     * The option validator per policy type, `PolicyDefaultValidators`
-     * unless given. A type absent here accepts no options.
+     * The process's policy types: their validators decide which options a
+     * policy stores (a type absent here accepts none), and their
+     * descriptions are served to the UI.
      */
-    validators?: PolicyValidators;
+    policyTypes: IPolicyTypeRegistry;
 };
 
 const PERMISSION_NAMES = [
@@ -103,12 +105,27 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
     protected attributesValidator: PolicyAttributesValidator;
 
+    protected policyTypes: IPolicyTypeRegistry;
+
     constructor(ctx: PolicyServiceContext) {
         super();
         this.repository = ctx.repository;
         this.realmRepository = ctx.realmRepository;
+        this.policyTypes = ctx.policyTypes;
         this.validator = new PolicyValidator();
-        this.attributesValidator = new PolicyAttributesValidator(ctx.validators);
+        this.attributesValidator = new PolicyAttributesValidator(ctx.policyTypes.validators);
+    }
+
+    async getTypes(actor: ActorContext): Promise<PolicyTypeDescription[]> {
+        // the create form needs them as much as the read pages do
+        await actor.permissionEvaluator.preEvaluateOneOf({ name: [...PERMISSION_NAMES, PermissionName.PERMISSION_CREATE] });
+
+        return this.policyTypes.getAll().map((definition) => ({
+            type: definition.type,
+            builtIn: this.policyTypes.isBuiltIn(definition.type),
+            options: definition.descriptor.options,
+            data: definition.descriptor.data,
+        }));
     }
 
     async scopeRead(query: IQuery, actor: ActorContext): Promise<ReadScope> {

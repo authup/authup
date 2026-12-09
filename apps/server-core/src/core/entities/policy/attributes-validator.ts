@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { BuiltInPolicyType, PolicyDefaultValidators } from '@authup/access';
+import { BuiltInPolicyType } from '@authup/access';
 import type { PolicyValidators } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 import { ValidationError } from '@authup/errors';
@@ -55,9 +55,9 @@ function hasRegexOperator(value: unknown) : boolean {
  * (the built-ins by default; #3676 feeds custom types into it).
  */
 export class PolicyAttributesValidator extends Container<Record<string, any>> {
-    protected validators: PolicyValidators;
+    protected validators: Readonly<PolicyValidators>;
 
-    constructor(validators: PolicyValidators = PolicyDefaultValidators) {
+    constructor(validators: Readonly<PolicyValidators>) {
         super();
 
         this.validators = validators;

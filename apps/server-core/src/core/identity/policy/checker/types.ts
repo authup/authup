@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { BasePolicy } from '@authup/access';
 import type { Result } from '@authup/kit';
 import type { ActorContext } from '@authup/server-kit';
 import type {
@@ -13,12 +14,23 @@ import type {
 } from '../../../entities/index.ts';
 import type { IIdentityPermissionProvider } from '../../permission/types.ts';
 import type { IIdentityResolver } from '../../resolver/types.ts';
+import type { IPolicyTypeRegistry } from '../../../security/policy/types.ts';
+
+/**
+ * Loads a policy as the engine evaluates it: with its options and its
+ * children, which a plain row read leaves out.
+ */
+export interface IPolicyTreeProvider {
+    findDescendantsTreeById(id: string): Promise<BasePolicy | null>;
+}
 
 export type PolicyCheckerServiceContext = {
     repository: IPolicyRepository;
+    treeProvider: IPolicyTreeProvider;
     realmRepository: IRealmRepository;
     identityResolver: IIdentityResolver;
     identityPermissionProvider: IIdentityPermissionProvider;
+    policyTypes: IPolicyTypeRegistry;
 };
 
 export interface IPolicyCheckerService {

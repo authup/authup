@@ -12,6 +12,7 @@ import type {
     IIdentityPermissionProvider,
     IIdentityResolver,
     IOAuth2TokenVerifier,
+    IPolicyTypeRegistry,
     ISessionManager,
     ISessionRepository,
     IUserAuthenticatorRepository,
@@ -43,6 +44,7 @@ export type HTTPAuthorizationMiddlewareContext = {
     sessionRepository: ISessionRepository,
     oauth2TokenVerifier: IOAuth2TokenVerifier,
     permissionProvider: IPermissionProvider,
+    policyTypes: IPolicyTypeRegistry,
     /**
      * Verifies a Basic-authenticated client whose secret is stored in
      * encrypted mode; without it such a client cannot authenticate here.

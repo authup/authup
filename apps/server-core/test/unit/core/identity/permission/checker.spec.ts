@@ -30,7 +30,7 @@ import {
     UserPermissionEntity,
     UserRepository,
 } from '../../../../../src/index.ts';
-import { PermissionCheckerService, PolicyEngine } from '../../../../../src/core/index.ts';
+import { PermissionCheckerService, PolicyEngine, PolicyTypeRegistry } from '../../../../../src/core/index.ts';
 import type { IIdentityPermissionProvider } from '../../../../../src/core/index.ts';
 import { IdentityInjectionKey } from '../../../../../src/app/modules/identity/index.ts';
 import { PermissionDatabaseProvider } from '../../../../../src/app/modules/database/repositories/permission-provider/module.ts';
@@ -70,7 +70,7 @@ describe('core/identity/permission/checker', () => {
             grants: () => useRequestPolicyGrants(event, { type: identity.type, id: identity.data.id }),
             permissionEvaluator: new RequestPermissionEvaluator(event, new PermissionEvaluator({
                 provider: new PermissionDatabaseProvider(suite.dataSource, suite.container.resolve(DatabaseInjectionKey.QueryCache)),
-                policyEngine: new PolicyEngine(),
+                policyEngine: new PolicyEngine(new PolicyTypeRegistry()),
             })),
         };
     }
@@ -99,6 +99,7 @@ describe('core/identity/permission/checker', () => {
             identityResolver: suite.container.resolve(IdentityInjectionKey.Resolver),
             permissionProvider: new PermissionDatabaseProvider(suite.dataSource, suite.container.resolve(DatabaseInjectionKey.QueryCache)),
             identityPermissionProvider,
+            policyTypes: new PolicyTypeRegistry(),
         });
     });
 

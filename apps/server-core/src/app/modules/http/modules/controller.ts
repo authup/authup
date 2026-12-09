@@ -213,6 +213,7 @@ import type { Config } from '../../config/index.ts';
 import { ConfigInjectionKey, getAppOrigins } from '../../config/index.ts';
 import { CacheInjectionKey } from '../../cache/index.ts';
 import { LoggerInjectionKey } from '../../logger/index.ts';
+import { PolicyTypeRegistryInjectionKey } from '../../policy/index.ts';
 import { MailInjectionKey, MailTemplateRendererInjectionKey } from '../../mail/index.ts';
 import { MetricsInjectionKey } from '../../metrics/index.ts';
 import { resolveURL } from '../../../../utils/index.ts';
@@ -828,6 +829,7 @@ export class HTTPControllerModule {
             identityResolver: container.resolve(IdentityInjectionKey.Resolver),
             permissionProvider: new PermissionDatabaseProvider(dataSource, container.resolve(DatabaseInjectionKey.QueryCache)),
             identityPermissionProvider: container.resolve(IdentityInjectionKey.PermissionProvider),
+            policyTypes: container.resolve(PolicyTypeRegistryInjectionKey),
         });
 
         return new PermissionController({
@@ -1126,6 +1128,7 @@ export class HTTPControllerModule {
 
         this.accessPolicyEvaluator = new OAuth2AccessPolicyEvaluator({
             policyProvider: new PolicyRepository(dataSource),
+            policyTypes: container.resolve(PolicyTypeRegistryInjectionKey),
             logger: container.resolve(LoggerInjectionKey),
         });
 
@@ -1336,6 +1339,7 @@ export class HTTPControllerModule {
                 container.resolve(DatabaseInjectionKey.DataSource),
                 container.resolve(DatabaseInjectionKey.QueryCache),
             ),
+            policyTypes: container.resolve(PolicyTypeRegistryInjectionKey),
             logger: container.resolve(LoggerInjectionKey),
         });
     }
@@ -1386,16 +1390,20 @@ export class HTTPControllerModule {
             realmRepository,
         });
         const realmRepositoryAdapter = new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache));
+        const policyTypes = container.resolve(PolicyTypeRegistryInjectionKey);
         const service = new PolicyService({
             repository,
             realmRepository: realmRepositoryAdapter,
+            policyTypes,
         });
         const identityPermissionProvider = container.resolve(IdentityInjectionKey.PermissionProvider);
         const checkerService = new PolicyCheckerService({
             repository,
+            treeProvider: new PolicyRepository(dataSource),
             realmRepository: realmRepositoryAdapter,
             identityResolver: container.resolve(IdentityInjectionKey.Resolver),
             identityPermissionProvider,
+            policyTypes,
         });
 
         return new PolicyController({

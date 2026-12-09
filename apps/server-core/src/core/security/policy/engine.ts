@@ -9,8 +9,8 @@ import {
     PolicyEngine as BasePolicyEngine,
     BuiltInPolicyType,
     IdentityPermissionBindingPolicyEvaluator,
-    PolicyDefaultEvaluators,
 } from '@authup/access';
+import type { IPolicyTypeRegistry } from './types.ts';
 
 export class PolicyEngine extends BasePolicyEngine {
     /**
@@ -19,8 +19,8 @@ export class PolicyEngine extends BasePolicyEngine {
      * its grants first: a failed load then surfaces as itself instead of being
      * flattened into a denial inside the engine.
      */
-    constructor() {
-        super(PolicyDefaultEvaluators);
+    constructor(registry: IPolicyTypeRegistry) {
+        super(registry.evaluators);
 
         this.registerEvaluator(BuiltInPolicyType.PERMISSION_BINDING, new IdentityPermissionBindingPolicyEvaluator());
     }

@@ -21,11 +21,18 @@ import type {
     PolicyAPICheckResponse,
     PolicyCreatePayload,
     PolicyResponse,
+    PolicyTypeCollectionResponse,
     PolicyUpdatePayload,
 } from './types.ts';
 import { buildRequestConfig } from '../../utils.ts';
 
 export class PolicyAPI extends BaseAPI implements IPolicyAPI {
+    async getTypes(options?: APIRequestOptions): Promise<PolicyTypeCollectionResponse> {
+        const response = await this.client.get('policies/@types', buildRequestConfig(options));
+
+        return response.data;
+    }
+
     async getStats(query: EntityStatsQuery<Policy> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
         const response = await this.client.get(buildStatsURL('policies', query), buildRequestConfig(options));
 

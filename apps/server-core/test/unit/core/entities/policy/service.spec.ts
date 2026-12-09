@@ -6,13 +6,14 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { BuiltInPolicyType, PermissionError, PolicyDefaultValidators } from '@authup/access';
+import { BuiltInPolicyType, PermissionError, definePolicyType } from '@authup/access';
 import { ErrorCode, ValidationError } from '@authup/errors';
 import { PermissionName } from '@authup/core-kit';
 import type { Policy } from '@authup/core-kit';
 import {
     FakePermissionEvaluator,
     createAllowAllActor,
+    createDenyAllActor,
     createMasterRealmActor,
     createNonMasterRealmActor,
 } from '@authup/server-test-kit';
@@ -26,6 +27,7 @@ import {
 } from 'vitest';
 import { z } from 'zod';
 import { PolicyService } from '../../../../../src/core/entities/policy/service.ts';
+import { PolicyTypeRegistry } from '../../../../../src/core/security/policy/registry.ts';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { readEvaluatedRecordRealms } from '../../helpers/index.ts';
 import { FakePolicyRepository } from './fake-repository.ts';
@@ -38,7 +40,11 @@ describe('core/entities/policy/service', () => {
     beforeEach(() => {
         repository = new FakePolicyRepository();
         realmRepository = new FakeRealmRepository();
-        service = new PolicyService({ repository, realmRepository });
+        service = new PolicyService({
+            repository,
+            realmRepository,
+            policyTypes: new PolicyTypeRegistry(),
+        });
     });
 
     function seed(name: string): Policy {
@@ -694,10 +700,13 @@ describe('core/entities/policy/service', () => {
             service = new PolicyService({
                 repository,
                 realmRepository: new FakeRealmRepository(),
-                validators: {
-                    ...PolicyDefaultValidators,
-                    custom: new CustomPolicyValidator(),
-                },
+                policyTypes: new PolicyTypeRegistry([
+                    definePolicyType({
+                        type: 'custom',
+                        validator: new CustomPolicyValidator(),
+                        evaluator: { evaluate: async () => ({ success: true }) },
+                    }),
+                ]),
             });
 
             const entity = await service.create({
@@ -1049,6 +1058,54 @@ describe('core/entities/policy/service', () => {
 
             expect(child.clientId).toEqual(clientId);
             expect(owners).toEqual([clientId, clientId]);
+        });
+    });
+    describe('getTypes', () => {
+        it('should describe every built-in type and a registered one', async () => {
+            const custom = new PolicyService({
+                repository,
+                realmRepository,
+                policyTypes: new PolicyTypeRegistry([
+                    definePolicyType({
+                        type: 'ipRange',
+                        options: z.object({ cidrs: z.array(z.string()) }),
+                        evaluator: { evaluate: async () => ({ success: true }) },
+                    }),
+                ]),
+            });
+
+            const types = await custom.getTypes(createAllowAllActor());
+
+            expect(types.filter((type) => type.builtIn).map((type) => type.type).sort())
+                .toEqual(Object.values(BuiltInPolicyType).sort());
+            expect(types.find((type) => type.type === 'ipRange')).toEqual({
+                type: 'ipRange',
+                builtIn: false,
+                options: {
+                    type: 'object',
+                    properties: { cidrs: { type: 'array', items: { type: 'string' } } },
+                    required: ['cidrs'],
+                },
+                data: {},
+            });
+        });
+
+        it('should be gated like the policy reads and the create form', async () => {
+            await expect(service.getTypes(createDenyAllActor())).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+
+            const evaluator = new FakePermissionEvaluator();
+            const actor = { ...createAllowAllActor(), permissionEvaluator: evaluator };
+
+            await service.getTypes(actor);
+
+            expect(evaluator.preEvaluateOneOfCalls[0]).toEqual({
+                name: [
+                    PermissionName.PERMISSION_READ,
+                    PermissionName.PERMISSION_UPDATE,
+                    PermissionName.PERMISSION_DELETE,
+                    PermissionName.PERMISSION_CREATE,
+                ],
+            });
         });
     });
 });

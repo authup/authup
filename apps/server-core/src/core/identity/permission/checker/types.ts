@@ -13,6 +13,7 @@ import type {
     IRealmRepository,
 } from '../../../entities/index.ts';
 import type { IIdentityResolver } from '../../resolver/types.ts';
+import type { IPolicyTypeRegistry } from '../../../security/policy/types.ts';
 import type { IIdentityPermissionProvider } from '../types.ts';
 
 export type PermissionCheckerServiceContext = {
@@ -21,6 +22,7 @@ export type PermissionCheckerServiceContext = {
     identityResolver: IIdentityResolver;
     permissionProvider: IPermissionProvider;
     identityPermissionProvider: IIdentityPermissionProvider;
+    policyTypes: IPolicyTypeRegistry;
 };
 
 export interface IPermissionCheckerService {

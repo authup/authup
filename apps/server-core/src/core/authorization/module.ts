@@ -165,7 +165,7 @@ export async function buildAuthorizationCatalog(
 
                 projected.push([
                     id,
-                    Object.hasOwn(policies, id) ? policies[id]! : await projectAuthorizationPolicy(tree),
+                    Object.hasOwn(policies, id) ? policies[id]! : await projectAuthorizationPolicy(tree, ctx.policyTypes.validators),
                 ]);
             } catch (e) {
                 return {
@@ -236,7 +236,7 @@ export async function buildAuthorizationCatalog(
         // an id there is nothing a grant could name, so that tree is dropped.
         if (ids.policyId) {
             withheld.add(ids.policyId);
-            policies[ids.policyId] = await projectAuthorizationPolicyPartially(tree);
+            policies[ids.policyId] = await projectAuthorizationPolicyPartially(tree, ctx.policyTypes.validators);
 
             ctx.logger?.warn(
                 `Carried the grant policy ${ids.policyId} in the authorization catalog with the part it cannot ` +

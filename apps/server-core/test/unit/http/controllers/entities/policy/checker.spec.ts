@@ -47,6 +47,25 @@ describe('http/controllers/entities/policy/checker', () => {
         expect(typeof response.data!.message).toBe('string');
     });
 
+    it('evaluates a policy with its stored options and children', async () => {
+        const { data: expired } = await suite.client.policy.create({
+            name: createNanoID(),
+            type: BuiltInPolicyType.DATE,
+            end: '2000-01-01',
+        });
+
+        await expect(suite.client.policy.check(expired.id)).resolves.toMatchObject({ status: 'error' });
+
+        const { data: composite } = await suite.client.policy.create({
+            name: createNanoID(),
+            type: BuiltInPolicyType.COMPOSITE,
+        });
+
+        await suite.client.policy.update(expired.id, { parentId: composite.id });
+
+        await expect(suite.client.policy.check(composite.id)).resolves.toMatchObject({ status: 'error' });
+    });
+
     it('returns the checker result body with a 202 response', async () => {
         const policyRepository = new PolicyRepository(suite.dataSource);
         const policy = await policyRepository.save(policyRepository.create({
