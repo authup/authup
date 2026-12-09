@@ -384,7 +384,10 @@ export class UserService extends AbstractEntityService implements IUserService {
                 await evaluateRecord(actor.permissionEvaluator, {
                     name: PermissionName.USER_SELF_MANAGE,
                     realm: entity.realmId,
-                    data: { [BuiltInPolicyType.ATTRIBUTES]: validated },
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: validated,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: Object.keys(validated),
+                    },
                 });
             }
 

@@ -141,6 +141,8 @@ export class DefaultProvisioningSource implements IProvisioningSource {
                         // A self-edit must not assert its own address is
                         // verified — that is the whole point of the claim.
                         'emailVerified',
+                        // Custom attributes stay admin-written until definitions exist (#4038).
+                        'attributes',
                     ],
                 },
             },

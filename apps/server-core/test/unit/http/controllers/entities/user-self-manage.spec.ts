@@ -67,16 +67,48 @@ describe('http/controllers/user (self-manage)', () => {
 
     // ---- User entity column edits (denylist semantics) -----------------
 
-    it('should let a user write its own preferences and custom attributes', async () => {
+    it('should let a user write its own locale and colorMode', async () => {
         const { data: response } = await selfClient.user.update(entity.id, {
-            locale: 'fr',
-            attributes: { team: 'blue' },
+            locale: 'de',
+            colorMode: 'dark',
         });
 
-        expect(response.locale).toEqual('fr');
-        expect(response.attributes).toEqual({ team: 'blue' });
+        expect(response.locale).toEqual('de');
+        expect(response.colorMode).toEqual('dark');
 
-        await selfClient.user.update(entity.id, { locale: null, attributes: { team: null } });
+        const { data: current } = await suite.client.user.getOne(entity.id);
+
+        expect(current.locale).toEqual('de');
+        expect(current.colorMode).toEqual('dark');
+
+        await selfClient.user.update(entity.id, { locale: null, colorMode: null });
+    });
+
+    // custom attributes stay admin-written until definitions exist (#4038)
+    it('should refuse a self-edit carrying custom attributes', async () => {
+        await expectClientError(
+            () => selfClient.user.update(entity.id, { attributes: { foo: 'bar' } }),
+            { status: 403 },
+        );
+
+        const { data: current } = await suite.client.user.getOne(entity.id);
+
+        expect(current.attributes?.foo).toBeUndefined();
+    });
+
+    it('should refuse a self-edit carrying an empty attributes object', async () => {
+        await expectClientError(
+            () => selfClient.user.update(entity.id, { attributes: {} }),
+            { status: 403 },
+        );
+    });
+
+    it('should let an admin write another user\'s custom attributes', async () => {
+        const { data: response } = await suite.client.user.update(entity.id, { attributes: { foo: 'bar' } });
+
+        expect(response.attributes).toEqual({ foo: 'bar' });
+
+        await suite.client.user.update(entity.id, { attributes: { foo: null } });
     });
 
     it('should allow user to update their own displayName (not in denylist)', async () => {
