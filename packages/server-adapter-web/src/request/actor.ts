@@ -136,9 +136,11 @@ class RequestPermissionEvaluator implements INarrowablePermissionEvaluator {
 
     narrowGrants(named: PermissionPolicyBinding[]) : IPermissionEvaluator {
         return new RequestPermissionEvaluator(this.request, this.options, async () => {
+            const own = await this.grants();
             const pairs = await this.pairs();
 
             return pairs
+                .filter((pair) => own.includes(pair.grant))
                 .filter((pair) => named.some((one) => isSameGrant(one, pair.binding)))
                 .map((pair) => pair.grant);
         }, this.pairs);

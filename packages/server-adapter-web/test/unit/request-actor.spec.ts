@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AuthorizationCatalog } from '@authup/access';
+import type { AuthorizationCatalog, INarrowablePermissionEvaluator } from '@authup/access';
 import { AuthorizationCatalogCache, isAuthorizationCatalogStaleError, isPermissionError } from '@authup/access';
 import type { OAuth2TokenPermission } from '@authup/specs';
 import { 
@@ -206,5 +206,22 @@ describe('buildRequestActor', () => {
 
         await expect(actor.grants!()).rejects.toSatisfy(isAuthorizationCatalogStaleError);
         expect(reads).toBe(2);
+    });
+
+    it('intersects chained narrowing', async () => {
+        const { actor } = build([
+            grant('post_read', { realm_scope: 'any' }),
+            grant('post_write', { realm_scope: 'any' }),
+        ]);
+        const [a, b] = await actor.grants!();
+        const narrowed = actor.permissionEvaluator.narrowGrants([a]) as INarrowablePermissionEvaluator;
+
+        const denied = narrowed.narrowGrants([b]);
+
+        await expect(denied.evaluate({ name: 'post_write' })).rejects.toSatisfy(isPermissionError);
+
+        const kept = narrowed.narrowGrants([a]);
+
+        await expect(kept.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
     });
 });
