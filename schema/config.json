@@ -109,6 +109,16 @@
                     "default": "provisioning",
                     "x-authup-env": "PROVISIONING_DIRECTORY_PATH"
                 },
+                "policyTypes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "description": "Modules registering custom policy types: a path (relative to rootPath) or a package name; comma-separated in the environment. Each module's default export is a policy type definition (definePolicyType of @authup/access) or an array of them. The code runs in the server process with its privileges.",
+                    "default": [],
+                    "x-authup-env": "POLICY_TYPES"
+                },
                 "logger": {
                     "type": "boolean",
                     "description": "Enable the application logger.",
