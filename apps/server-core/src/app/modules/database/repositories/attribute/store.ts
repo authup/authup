@@ -217,7 +217,10 @@ export function buildAttributeKeyResolvers(store: AttributeStore, keys?: string[
  * The metadata of the entity the store's rows belong to: the target of
  * the relation behind `foreignKey`.
  */
-function getParentMetadata(manager: EntityManager, store: AttributeStore) : EntityMetadata {
+function getParentMetadata(
+    manager: EntityManager,
+    store: Pick<AttributeStore, 'foreignKey'> & { target: EntityTarget<ObjectLiteral> },
+) : EntityMetadata {
     const metadata = manager.connection.getMetadata(store.target);
     const column = metadata.findColumnWithPropertyName(store.foreignKey);
     const relation = metadata.manyToOneRelations.find(
@@ -281,6 +284,39 @@ export function carryAttributeStoreKeys<T extends ObjectLiteral>(
 }
 
 /**
+ * Lock the parent row of an attribute write before its custom attributes are
+ * counted (#4031): on mysql and postgres concurrent writers then count one
+ * after another. A recount after the write would not see a concurrent insert
+ * under READ COMMITTED or REPEATABLE READ. better-sqlite3 takes no lock and
+ * opens no transaction here: it serializes statements, not the count and the
+ * insert, so two writers interleaving between them can both insert at the
+ * bound. The bound is racy there (a development database).
+ *
+ * The lock must be the transaction's first read: on mysql (REPEATABLE READ)
+ * the count is a consistent read whose snapshot starts at the first
+ * non-locking read, so a plain read before the lock would count from a
+ * snapshot older than the lock. A locking count is no way out: postgres
+ * refuses FOR SHARE with an aggregate.
+ */
+export async function lockAttributeParent(
+    manager: EntityManager,
+    store: Pick<AttributeStore, 'foreignKey'> & { target: EntityTarget<ObjectLiteral> },
+    parentId: string,
+) : Promise<void> {
+    if (!isRowLockSupported(manager)) {
+        return;
+    }
+
+    const parent = getParentMetadata(manager, store);
+
+    await manager.createQueryBuilder(parent.target, 'parent')
+        .select('parent.id')
+        .where('parent.id = :id', { id: parentId })
+        .setLock('pessimistic_write')
+        .getRawOne();
+}
+
+/**
  * Refuse a write that leaves an entity holding more than
  * `ATTRIBUTE_CUSTOM_KEYS_MAX` custom attributes.
  */
@@ -325,6 +361,9 @@ async function preflightCustomAttributes(
     if (names.length === 0) {
         return;
     }
+
+    // the first read of the write's transaction (see lockAttributeParent)
+    await lockAttributeParent(manager, store, parentId);
 
     const existing = await manager.getRepository(store.target).findBy({
         [store.foreignKey]: parentId,

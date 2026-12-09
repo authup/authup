@@ -411,6 +411,42 @@ describe('authorization snapshot', () => {
         }
     });
 
+    it('drops grants per definition, never a single grant of a stored one', async () => {
+        const options = {
+            validators: { ...PolicyDefaultValidators, opaque: createOpaquePolicyValidator() },
+            evaluators: { ...PolicyDefaultEvaluators, opaque: { evaluate: async () => ({ success: true }) } },
+        };
+        const catalog = {
+            policies: {
+                binding: { type: 'permissionBinding' },
+                big: { type: 'opaque', value: 10n },
+                unknown: { type: 'nope' },
+            },
+            permissions: [
+                definition('first', ['binding']),
+                definition('broken', ['binding', 'unknown']),
+                definition('last', ['binding']),
+            ],
+        };
+        const snapshot = await buildAuthorizationSnapshot({
+            catalog,
+            grants: [
+                grant('first', 'any'),
+                grant('broken', 'any'),
+                grant('first', 'own', ['big']),
+                grant('broken', 'own'),
+                grant('last', 'any'),
+            ],
+        }, options);
+
+        expect(snapshot.grants!.map((entry) => [entry.permission.name, entry.realmScope])).toEqual([
+            ['first', 'any'],
+            ['first', 'own'],
+            ['last', 'any'],
+        ]);
+        expect(snapshot.grants![1].policies).toEqual([{ type: AUTHORIZATION_POLICY_WITHHELD_TYPE }]);
+    });
+
     it('hands a custom evaluator the validator output on the catalog path, and stores a Date as a number', async () => {
         const at = new Date(2000, 0, 1);
         const received : unknown[] = [];

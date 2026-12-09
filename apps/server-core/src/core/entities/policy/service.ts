@@ -17,10 +17,12 @@ import type { IQuery } from '@rapiq/core';
 import {
     ValidatorGroup,
     extendObject,
+    hasOwnProperty,
     isUUID,
     removeObjectProperty,
 } from '@authup/kit';
 import { EntityConflictError, EntityNotFoundError, ValidationError } from '@authup/errors';
+import { isEqual } from 'smob';
 import {
     PermissionName,
     PolicyValidator,
@@ -45,6 +47,36 @@ import {
 import { policySchema } from './schema.ts';
 import { applyOwningClientRealm, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import { assertPolicyTreeOwner } from './ownership.ts';
+
+function readOptions(row: Record<string, any>): Record<string, any> {
+    const output : Record<string, any> = {};
+
+    for (const [key, value] of Object.entries(row)) {
+        if (!POLICY_KEYS.has(key)) {
+            output[key] = value;
+        }
+    }
+
+    return output;
+}
+
+/**
+ * Apply an update to a row: the options are attribute rows the save
+ * REPLACES, so a stored option the update does not carry, one the type does
+ * not declare (#3669) and validation left out, is dropped. The authorized
+ * row and the stored row are built by this one function, so they agree.
+ */
+function applyUpdate<T extends Record<string, any>>(row: T, validated: Partial<T>): T {
+    for (const key of Object.keys(readOptions(row))) {
+        if (!hasOwnProperty(validated, key)) {
+            delete row[key];
+        }
+    }
+
+    extendObject(row, validated);
+
+    return row;
+}
 
 export type PolicyServiceContext = {
     repository: IPolicyRepository;
@@ -180,8 +212,6 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         entity: Policy,
         created: boolean
     }> {
-        let group: string;
-
         let entity: Policy | null | undefined;
 
         if (idOrName) {
@@ -211,47 +241,21 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 throw new ValidationError('A built-in policy can not be updated.');
             }
 
-            group = ValidatorGroup.UPDATE;
-        } else {
-            await actor.permissionEvaluator.preEvaluate({ name: PermissionName.PERMISSION_CREATE });
-            group = ValidatorGroup.CREATE;
+            return {
+                entity: await this.saveUpdate(entity, data, actor),
+                created: false,
+            };
         }
 
-        // the options are attribute rows the policy saves by REPLACE: an
-        // update keeps every stored option the body does not name
-        const storedOptions : Record<string, any> = {};
+        await actor.permissionEvaluator.preEvaluate({ name: PermissionName.PERMISSION_CREATE });
 
-        if (entity) {
-            const stored = await this.repository.findOneById(entity.id) ?? entity;
-
-            for (const [key, value] of Object.entries(stored)) {
-                if (!POLICY_KEYS.has(key)) {
-                    storedOptions[key] = value;
-                }
-            }
-        }
-
-        const validated = await this.validate(data, group, entity ?? undefined, storedOptions);
+        const validated = await this.validate(data, ValidatorGroup.CREATE);
 
         await this.repository.validateJoinColumns(validated);
 
         const parentId = validated.parentId ?? null;
 
-        if (entity) {
-            if (typeof validated.parentId !== 'undefined' && parentId !== (entity.parentId ?? null)) {
-                if (parentId) {
-                    await this.evaluateParent(actor, parentId, {
-                        loaded: validated.parent,
-                        attach: true,
-                        childClientId: entity.clientId ?? null,
-                    });
-                }
-
-                if (entity.parentId) {
-                    await this.evaluateParent(actor, entity.parentId);
-                }
-            }
-        } else if (parentId) {
+        if (parentId) {
             await this.evaluateParent(actor, parentId, {
                 loaded: validated.parent,
                 attach: true,
@@ -259,51 +263,16 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             });
         }
 
-        if (
-            validated.parent &&
-            validated.parent.type !== BuiltInPolicyType.COMPOSITE
-        ) {
-            throw new ValidationError('The parent policy must be of type group.');
-        }
+        this.assertParentType(validated);
 
-        if (!entity) {
-            applyOwningClientRealm(validated);
-        }
+        applyOwningClientRealm(validated);
 
         await this.evaluateChildren(
             actor,
             validated.children,
-            entity ? entity.clientId ?? null : validated.clientId ?? null,
-            entity ? entity.realmId ?? null : validated.realmId ?? null,
+            validated.clientId ?? null,
+            validated.realmId ?? null,
         );
-
-        if (entity) {
-            await this.evaluateUpdate(
-                actor,
-                PermissionName.PERMISSION_UPDATE,
-                { ...entity, ...storedOptions },
-                {
-                    ...entity,
-                    ...storedOptions,
-                    ...validated,
-                },
-                {
-                    realm: (row) => row.realmId,
-                    owner: (row) => row.clientId ?? null,
-                },
-            );
-
-            await this.repository.checkUniqueness(validated, entity);
-
-            extendObject(entity, validated);
-
-            await this.repository.save(entity);
-
-            return {
-                entity,
-                created: false,
-            };
-        }
 
         validated.realmId = validated.realmId ?? null;
 
@@ -323,6 +292,109 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             entity,
             created: true,
         };
+    }
+
+    /**
+     * The update is authorized outside its write transaction (#3526) and the
+     * row read again before the write, under its lock on mysql and postgres:
+     * a column or an option changed in between aborts the write, which is
+     * then authorized again against the fresh row (#4047). better-sqlite3
+     * re-reads without a lock, so a write landing after that re-read is not
+     * caught there. The options are attribute rows, which assertRowUnchanged
+     * does not compare, so they are compared on their own.
+     */
+    private async saveUpdate(
+        entity: Policy,
+        data: Record<string, any>,
+        actor: ActorContext,
+    ): Promise<Policy> {
+        const { id } = entity;
+
+        return retryOnStaleRow({
+            row: await this.repository.findOneById(id) ?? entity,
+            reread: () => this.repository.findOneById(id),
+        }, async (stored) => {
+            if (stored.builtIn) {
+                throw new ValidationError('A built-in policy can not be updated.');
+            }
+
+            const before: Partial<Policy> = { ...stored };
+
+            // the options are attribute rows the policy saves by REPLACE: an
+            // update keeps every stored option the body does not name
+            const storedOptions = readOptions(stored);
+
+            const validated = await this.validate(data, ValidatorGroup.UPDATE, stored, storedOptions);
+
+            await this.repository.validateJoinColumns(validated);
+
+            const parentId = validated.parentId ?? null;
+
+            if (typeof validated.parentId !== 'undefined' && parentId !== (stored.parentId ?? null)) {
+                if (parentId) {
+                    await this.evaluateParent(actor, parentId, {
+                        loaded: validated.parent,
+                        attach: true,
+                        childClientId: stored.clientId ?? null,
+                    });
+                }
+
+                if (stored.parentId) {
+                    await this.evaluateParent(actor, stored.parentId);
+                }
+            }
+
+            this.assertParentType(validated);
+
+            await this.evaluateChildren(
+                actor,
+                validated.children,
+                stored.clientId ?? null,
+                stored.realmId ?? null,
+            );
+
+            await this.evaluateUpdate(
+                actor,
+                PermissionName.PERMISSION_UPDATE,
+                { ...stored, ...storedOptions },
+                applyUpdate({ ...stored }, validated),
+                {
+                    realm: (row) => row.realmId,
+                    owner: (row) => row.clientId ?? null,
+                },
+            );
+
+            await this.repository.checkUniqueness(validated, stored);
+
+            return this.repository.transaction(async (repository) => {
+                const current = await repository.findOneById(id);
+
+                if (!current) {
+                    throw new EntityNotFoundError();
+                }
+
+                assertRowUnchanged(before, current);
+
+                if (!isEqual(storedOptions, readOptions(current))) {
+                    throw new StaleRowSignal();
+                }
+
+                applyUpdate(current, validated);
+
+                await repository.save(current);
+
+                return current;
+            });
+        });
+    }
+
+    private assertParentType(validated: Policy): void {
+        if (
+            validated.parent &&
+            validated.parent.type !== BuiltInPolicyType.COMPOSITE
+        ) {
+            throw new ValidationError('The parent policy must be of type group.');
+        }
     }
 
     /**

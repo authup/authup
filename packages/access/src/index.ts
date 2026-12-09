@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+export * from './actor/index.ts';
 export * from './permission/index.ts';
 export * from './policy/index.ts';
 

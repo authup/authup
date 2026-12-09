@@ -51,6 +51,59 @@ Contract:
 The optional `tokenByRequest` callback runs only when the `Authorization` header is absent. The consumer
 extracts the token from wherever they like (cookie, custom header, query string): the adapter does not parse cookies.
 
+## Identity and actor
+
+Install `@authup/core-http-kit` to read the catalog as below. The package builds the actor a service receives, without routup. It keeps no per-request state: the caller's
+framework keeps the actor for the request (routup `event.store`, hono `c.set`, ...). An actor pins one catalog read for its life, so build one per request and never cache an actor across requests.
+
+```typescript
+import { AuthorizationCatalogCache } from '@authup/access';
+import { Client, ClientAuthenticationHook, createClientTokenCreator } from '@authup/core-http-kit';
+import { assertIdentity, buildActor } from '@authup/server-adapter-web';
+
+// The client must be allowed to read `GET /authorization`. The hook
+// fetches and renews its token with the client credentials flow.
+const client = new Client({ baseURL: 'https://auth.example.com' });
+new ClientAuthenticationHook({
+    tokenCreator: createClientTokenCreator(
+        { id: process.env.AUTHUP_CLIENT_ID!, secret: process.env.AUTHUP_CLIENT_SECRET! },
+        { client: { baseURL: 'https://auth.example.com' } },
+    ),
+}).attach(client);
+
+const catalogCache = new AuthorizationCatalogCache({ read: () => client.authorization.get() });
+
+export async function handle(request: Request): Promise<Response> {
+    const data = await verifyRequest(request, { tokenVerifier });
+    const identity = data?.sub && data.sub_kind ?
+        {
+            type: data.sub_kind,
+            id: data.sub,
+            realmId: data.realm_id,
+            realmName: data.realm_name,
+            // a user names no client, as in the authup server
+            clientId: data.sub_kind === 'client' ? data.sub : null,
+        } :
+        undefined;
+
+    const actor = buildActor({ identity, grants: data?.permissions, catalogCache });
+
+    const { id } = assertIdentity(actor.identity);
+    await actor.permissionEvaluator.evaluate({ name: 'post_read' });
+
+    return new Response(`hello ${id}`);
+}
+```
+
+| Helper | Purpose |
+|---|---|
+| `assertIdentity(identity)` | Returns the identity, throws `UnauthorizedError` when `undefined` |
+| `buildActor({ identity?, grants?, catalogCache? })` | An `ActorContext`; the evaluator is built on the first evaluation |
+
+Without a `catalogCache` every evaluation is denied. `grants` are the token's own `permissions`
+(wire form), passed to the evaluator as they are. `actor.grants()` resolves them against the catalog
+to `PermissionPolicyBinding`s, lazily and once; `narrowGrants` keeps only the grants those bindings name.
+
 ## Key caching
 
 Local verification (no `creator`) caches each signing key per realm and key id for 5 minutes, in

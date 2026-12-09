@@ -5,8 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AuthorizationCatalog, AuthorizationGrant, IdentityPolicyData } from '@authup/access';
-import { isAuthorizationCatalogStaleError, reachesRecord } from '@authup/access';
 import {
     afterEach,
     describe,
@@ -14,7 +12,14 @@ import {
     it,
     vi,
 } from 'vitest';
-import { AUTHORIZATION_CATALOG_CACHE_MAX_AGE, AuthorizationCatalogCache } from '../../src/core/index.ts';
+import type { AuthorizationCatalog, AuthorizationGrant, IdentityPolicyData } from '../../../src/index.ts';
+import {
+    AUTHORIZATION_CATALOG_CACHE_MAX_AGE,
+    AuthorizationCatalogCache,
+    AuthorizationCatalogStaleError,
+    isAuthorizationCatalogStaleError,
+    reachesRecord,
+} from '../../../src/index.ts';
 
 const identity : IdentityPolicyData = {
     id: '245e3c5d-5747-4fbd-8554-c33d34780c58',
@@ -303,6 +308,52 @@ describe('core/authorization/catalog-cache', () => {
                 maxAge: maxAge as number,
                 read: async () => buildCatalog([]),
             })).toThrow(TypeError);
+        });
+    });
+
+    it('withCatalog retries once on a stale catalog', async () => {
+        let reads = 0;
+        const cache = new AuthorizationCatalogCache({
+            read: async () => {
+                reads++;
+
+                return buildCatalog(['post_read']);
+            },
+        });
+        let calls = 0;
+
+        const result = await cache.withCatalog(async () => {
+            calls++;
+
+            if (calls === 1) {
+                throw new AuthorizationCatalogStaleError('stale');
+            }
+
+            return 'ok';
+        });
+
+        expect(result).toBe('ok');
+        expect(reads).toBe(2);
+        await expect(cache.withCatalog(async () => {
+            throw new AuthorizationCatalogStaleError('stale');
+        })).rejects.toSatisfy(isAuthorizationCatalogStaleError);
+    });
+
+    it('pins one catalog value for the view', async () => {
+        let catalog = buildCatalog(['post_update']);
+        const cache = new AuthorizationCatalogCache({ read: async () => catalog });
+
+        await cache.withCatalog(async (view) => {
+            catalog = buildCatalog(['post_read']);
+            cache.invalidate();
+
+            const snapshot = await view.buildSnapshot([buildGrant('post_update')]);
+
+            expect(snapshot.grants).toHaveLength(1);
+
+            const evaluator = await view.createEvaluator({ identity, grants: [buildGrant('post_update')] });
+
+            expect(await reachesRecord(evaluator, { name: 'post_update', realm: false })).toBe(true);
         });
     });
 });
