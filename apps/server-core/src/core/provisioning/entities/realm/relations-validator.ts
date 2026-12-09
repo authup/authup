@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { ClientProvisioningValidator } from '../client/index.ts';
 import { PathProvisioningValidator } from '../path/index.ts';
 import { PermissionProvisioningValidator } from '../permission/index.ts';
+import { PolicyProvisioningValidator } from '../policy/index.ts';
 import { RoleProvisioningValidator } from '../role/index.ts';
 import { ScopeProvisioningValidator } from '../scope/index.ts';
 import { UserProvisioningValidator } from '../user/index.ts';
@@ -22,6 +23,7 @@ export class RealmProvisioningRelationsValidator extends Container<RealmProvisio
         super.initialize();
 
         const clientValidator = new ClientProvisioningValidator();
+        const policyValidator = new PolicyProvisioningValidator();
         const roleValidator = new RoleProvisioningValidator();
         const permissionValidator = new PermissionProvisioningValidator();
         const scopeValidator = new ScopeProvisioningValidator();
@@ -38,6 +40,12 @@ export class RealmProvisioningRelationsValidator extends Container<RealmProvisio
             z
                 .array(z.any())
                 .check(createProvisioningEntitiesValidator(roleValidator)),
+        ));
+
+        this.mount('policies', { optional: true }, createValidator(
+            z
+                .array(z.any())
+                .check(createProvisioningEntitiesValidator(policyValidator)),
         ));
 
         this.mount('permissions', { optional: true }, createValidator(

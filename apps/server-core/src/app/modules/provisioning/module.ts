@@ -277,6 +277,7 @@ export class ProvisionerModule implements IModule {
 
             roleSynchronizer,
             permissionSynchronizer,
+            policySynchronizer,
             tokenExchangeCapabilitySynchronizer: new ClientTokenExchangeCapabilityProvisioningSynchronizer({
                 repository: new ClientTokenExchangeCapabilityRepositoryAdapter(
                     container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
@@ -310,6 +311,7 @@ export class ProvisionerModule implements IModule {
 
             clientSynchronizer,
             roleSynchronizer,
+            policySynchronizer,
             permissionSynchronizer,
             userSynchronizer,
             scopeSynchronizer,

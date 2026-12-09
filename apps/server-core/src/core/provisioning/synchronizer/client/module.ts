@@ -53,6 +53,8 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
     protected scopeJunction: ProvisioningJunctionSynchronizer<ClientScope>;
 
+    protected policySynchronizer?: ClientProvisioningSynchronizerContext['policySynchronizer'];
+
     protected permissionSynchronizer: IProvisioningSynchronizer<PermissionProvisioningEntity>;
 
     protected roleSynchronizer: IProvisioningSynchronizer<RoleProvisioningEntity>;
@@ -86,6 +88,7 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
             ownerRealmKey: 'clientRealmId',
         });
 
+        this.policySynchronizer = ctx.policySynchronizer;
         this.permissionSynchronizer = ctx.permissionSynchronizer;
         this.roleSynchronizer = ctx.roleSynchronizer;
         this.tokenExchangeCapabilitySynchronizer = ctx.tokenExchangeCapabilitySynchronizer;
@@ -163,6 +166,21 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
             strategy.type !== ProvisioningEntityStrategyType.CREATE_ONLY;
 
         // Containers: a row a client owns lives in the client's realm.
+
+        if (input.relations && input.relations.policies) {
+            if (!this.policySynchronizer) {
+                throw new Error('Provisioning: a policy synchronizer must be wired to provision client policies.');
+            }
+
+            const children = input.relations.policies.map((child) => {
+                child.attributes.clientId = attributes.id;
+                child.attributes.realmId = attributes.realmId;
+
+                return child;
+            });
+
+            await this.policySynchronizer.synchronizeOwned(children);
+        }
 
         if (input.relations && input.relations.permissions) {
             const children = input.relations.permissions.map((child) => {

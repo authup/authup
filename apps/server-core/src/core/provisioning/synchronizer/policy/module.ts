@@ -39,12 +39,27 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
         return output;
     }
 
+    /**
+     * Realm- and client-owned policies. Never prunes: the top-level cleanup
+     * assumes it is handed the complete global set.
+     */
+    async synchronizeOwned(input: PolicyProvisioningEntity[]): Promise<PolicyProvisioningEntity[]> {
+        const output: PolicyProvisioningEntity[] = [];
+
+        for (const entity of input) {
+            output.push(await this.synchronize(entity));
+        }
+
+        return output;
+    }
+
     async synchronize(input: PolicyProvisioningEntity): Promise<PolicyProvisioningEntity> {
         this.canonicalizeName(input.attributes);
 
         let entity = await this.repository.findOneBy({
             name: input.attributes.name,
             realmId: input.attributes.realmId || null,
+            clientId: input.attributes.clientId || null,
         });
 
         // an option never reaches a column of the policy
@@ -77,7 +92,7 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
             await this.repository.save(entity);
         }
 
-        await this.synchronizeChildren(entity.id, input.children || []);
+        await this.synchronizeChildren(entity, input.children || []);
 
         return {
             ...input,
@@ -86,11 +101,15 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
     }
 
     private async synchronizeChildren(
-        parentId: string,
+        parent: Policy,
         children: PolicyProvisioningEntity[] = [],
     ): Promise<void> {
+        const parentId = parent.id;
+
         await children.reduce(async (prev, child) => {
             await prev;
+            child.attributes.clientId = parent.clientId ?? null;
+            child.attributes.realmId = parent.realmId ?? null;
             child.attributes.parentId = parentId;
             child.attributes.parent = { id: parentId } as any;
             await this.synchronize(child);

@@ -340,4 +340,66 @@ describe('core/provisioning/synchronizer/client', () => {
             expect.objectContaining({ clientId: existing.id, roleId: role.id }),
         ]);
     });
+
+    it('synchronizes the client\'s policies before its permissions and attaches them', async () => {
+        const order: string[] = [];
+        const policies: any[] = [];
+
+        const owned = new ClientProvisioningSynchronizer({
+            clientRepository,
+            clientRoleRepository: clientRoleRepository as
+                FakeEntityRepository<ClientRole> & IClientRoleRepository,
+            clientPermissionRepository: new FakeEntityRepository<ClientPermission>() as
+                FakeEntityRepository<ClientPermission> & IClientPermissionRepository,
+            clientScopeRepository: new FakeEntityRepository<ClientScope>() as
+                FakeEntityRepository<ClientScope> & IClientScopeRepository,
+            roleRepository: roleRepository as FakeEntityRepository<Role> & IRoleRepository,
+            permissionRepository: new FakeEntityRepository<Permission>() as
+                FakeEntityRepository<Permission> & IPermissionRepository,
+            scopeRepository: new FakeEntityRepository<Scope>() as
+                FakeEntityRepository<Scope> & IScopeRepository,
+            roleSynchronizer: {
+                synchronize: async (input) => input,
+                synchronizeMany: async (inputs) => inputs,
+            },
+            permissionSynchronizer: {
+                synchronize: async (input) => input,
+                synchronizeMany: async (inputs) => {
+                    order.push('permissions');
+
+                    return inputs;
+                },
+            },
+            policySynchronizer: {
+                synchronizeOwned: async (inputs) => {
+                    order.push('policies');
+                    policies.push(...inputs);
+
+                    return inputs;
+                },
+            },
+            tokenExchangeCapabilitySynchronizer: {
+                synchronize: async (input) => input,
+                synchronizeMany: async (inputs) => inputs,
+            },
+        });
+
+        const input = buildInput({});
+
+        input.relations = {
+            policies: [{ attributes: { name: 'gate', type: 'composite' } }],
+            permissions: [{ attributes: { name: 'p' }, relations: { policies: ['gate'] } }],
+        };
+
+        await owned.synchronize(input);
+
+        const [stored] = clientRepository.getAll();
+
+        expect(order).toEqual(['policies', 'permissions']);
+        expect(policies[0].attributes).toMatchObject({
+            name: 'gate',
+            clientId: stored.id,
+            realmId,
+        });
+    });
 });

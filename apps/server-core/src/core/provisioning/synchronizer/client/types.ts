@@ -19,6 +19,7 @@ import type { ClientTokenExchangeCapabilityProvisioningEntity } from '../../enti
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
 import type { RoleProvisioningEntity } from '../../entities/role/index.ts';
 import type { IProvisioningSynchronizer } from '../../types.ts';
+import type { PolicyProvisioningSynchronizer } from '../policy/module.ts';
 import type { IRealmCipher } from '../../../key/types.ts';
 
 export type ClientProvisioningSynchronizerContext = {
@@ -32,6 +33,7 @@ export type ClientProvisioningSynchronizerContext = {
     scopeRepository: IScopeRepository,
 
     roleSynchronizer: IProvisioningSynchronizer<RoleProvisioningEntity>,
+    policySynchronizer?: Pick<PolicyProvisioningSynchronizer, 'synchronizeOwned'>,
     permissionSynchronizer: IProvisioningSynchronizer<PermissionProvisioningEntity>,
     tokenExchangeCapabilitySynchronizer: IProvisioningSynchronizer<ClientTokenExchangeCapabilityProvisioningEntity>,
 
