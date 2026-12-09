@@ -6,7 +6,12 @@
  */
 
 import type { IPermissionEvaluator } from '../../evaluator/index.ts';
-import type { AuthorizationEvaluatorInput, AuthorizationEvaluatorOptions } from '../types.ts';
+import type {
+    AuthorizationEvaluatorInput,
+    AuthorizationEvaluatorOptions,
+    AuthorizationGrant,
+    AuthorizationSnapshot,
+} from '../types.ts';
 
 export type AuthorizationCatalogCacheOptions = {
     /**
@@ -52,4 +57,23 @@ export interface IAuthorizationCatalogCache {
      * the error propagates.
      */
     createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator>;
+
+    /**
+     * An evaluator over the given catalog value (not the cached one), with
+     * the cache's own `evaluator` options. Several evaluators built over one
+     * value decide by the same catalog whatever the cache holds meanwhile.
+     */
+    createEvaluatorOver(
+        catalog: AuthorizationEvaluatorInput['catalog'],
+        input: Omit<AuthorizationEvaluatorInput, 'catalog'>,
+    ): Promise<IPermissionEvaluator>;
+
+    /**
+     * The storable snapshot of `grants` over the given catalog value, with the
+     * cache's own `evaluator` validators.
+     */
+    buildSnapshot(
+        catalog: AuthorizationEvaluatorInput['catalog'],
+        grants: AuthorizationGrant[],
+    ): Promise<AuthorizationSnapshot>;
 }

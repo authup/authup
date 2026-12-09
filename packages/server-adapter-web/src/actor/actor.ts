@@ -17,71 +17,72 @@ import type {
     PermissionEvaluationContext,
     PermissionPolicyBinding,
 } from '@authup/access';
-import { PermissionError, buildAuthorizationSnapshot, isSameGrant } from '@authup/access';
+import { PermissionError, isSameGrant } from '@authup/access';
 import type { BuildActorOptions } from './types.ts';
 
-type GrantsSource = () => Promise<AuthorizationGrant[]>;
-type PairsSource = () => Promise<GrantPair[]>;
+type GrantPair = { grant: AuthorizationGrant, binding: PermissionPolicyBinding };
+
+type Catalog = Parameters<IAuthorizationCatalogCache['buildSnapshot']>[0];
+type Snapshot = { catalog: Catalog, pairs: GrantPair[] };
+type SnapshotSource = () => Promise<Snapshot>;
+type GrantsSource = (snapshot: Snapshot) => AuthorizationGrant[];
 
 function namesOf(ctx: { name: string | string[] }) : string {
     return Array.isArray(ctx.name) ? ctx.name.join(', ') : ctx.name;
 }
 
-type GrantPair = { grant: AuthorizationGrant, binding: PermissionPolicyBinding };
-
 /**
- * The binding of each wire grant, over one catalog read. A grant that
- * resolves to nothing is dropped; when that happens the grants are resolved
- * one by one so the pairing stays exact.
+ * The binding of each wire grant over one catalog value, with the cache's
+ * validators. A grant that resolves to nothing is dropped; when that happens
+ * the grants are resolved one by one so the pairing stays exact.
  */
 async function resolvePairs(
-    catalog: IAuthorizationCatalogCache,
+    cache: IAuthorizationCatalogCache,
+    catalog: Catalog,
     grants: AuthorizationGrant[],
 ) : Promise<GrantPair[]> {
     if (grants.length === 0) {
         return [];
     }
 
-    return catalog.withCatalog(async (document) => {
-        const all = await buildAuthorizationSnapshot({ catalog: document, grants });
-        const resolved = all.grants ?? [];
+    const all = await cache.buildSnapshot(catalog, grants);
+    const resolved = all.grants ?? [];
 
-        if (resolved.length === grants.length) {
-            return grants.map((grant, index) => ({ grant, binding: resolved[index] }));
+    if (resolved.length === grants.length) {
+        return grants.map((grant, index) => ({ grant, binding: resolved[index] }));
+    }
+
+    const pairs : GrantPair[] = [];
+
+    for (const grant of grants) {
+        const one = await cache.buildSnapshot(catalog, [grant]);
+        const binding = one.grants?.[0];
+
+        if (binding) {
+            pairs.push({ grant, binding });
         }
+    }
 
-        const pairs : GrantPair[] = [];
-
-        for (const grant of grants) {
-            const one = await buildAuthorizationSnapshot({ catalog: document, grants: [grant] });
-            const binding = one.grants?.[0];
-
-            if (binding) {
-                pairs.push({ grant, binding });
-            }
-        }
-
-        return pairs;
-    });
+    return pairs;
 }
 
 class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
     protected options: BuildActorOptions;
 
-    protected grants: GrantsSource;
+    protected snapshot: SnapshotSource;
 
-    protected pairs: PairsSource;
+    protected grants: GrantsSource;
 
     protected evaluator: Promise<IPermissionEvaluator> | undefined;
 
-    constructor(options: BuildActorOptions, grants: GrantsSource, pairs: PairsSource) {
-        this.pairs = pairs;
+    constructor(options: BuildActorOptions, snapshot: SnapshotSource, grants: GrantsSource) {
         this.options = options;
+        this.snapshot = snapshot;
         this.grants = grants;
     }
 
     protected async resolve(ctx: { name: string | string[] }) : Promise<IPermissionEvaluator> {
-        const { catalog } = this.options;
+        const { catalog, identity } = this.options;
 
         if (!catalog) {
             throw PermissionError.denied(namesOf(ctx));
@@ -89,11 +90,11 @@ class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
 
         if (!this.evaluator) {
             const evaluator = (async () => {
-                const { identity } = this.options;
+                const snapshot = await this.snapshot();
 
-                return catalog.createEvaluator({
+                return catalog.createEvaluatorOver(snapshot.catalog, {
                     identity: identity ? { ...identity } : undefined,
-                    grants: identity ? await this.grants() : undefined,
+                    grants: identity ? this.grants(snapshot) : undefined,
                 });
             })();
 
@@ -129,49 +130,53 @@ class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
     }
 
     narrowGrants(named: PermissionPolicyBinding[]) : IPermissionEvaluator {
-        return new ActorPermissionEvaluator(this.options, async () => {
-            const own = await this.grants();
-            const pairs = await this.pairs();
+        return new ActorPermissionEvaluator(this.options, this.snapshot, (snapshot) => {
+            const own = this.grants(snapshot);
 
-            return pairs
+            return snapshot.pairs
                 .filter((pair) => own.includes(pair.grant))
                 .filter((pair) => named.some((one) => isSameGrant(one, pair.binding)))
                 .map((pair) => pair.grant);
-        }, this.pairs);
+        });
     }
 }
 
 export function buildActor(options: BuildActorOptions = {}) : ActorContext<ActorIdentity> {
     const wire = options.grants ?? [];
-    let pairs : Promise<GrantPair[]> | undefined;
-    const resolveOnce = () : Promise<GrantPair[]> => {
-        if (!options.catalog) {
-            return Promise.resolve([]);
+    let snapshot : Promise<Snapshot> | undefined;
+    const resolveOnce = () : Promise<Snapshot> => {
+        const { catalog, identity } = options;
+
+        if (!catalog) {
+            return Promise.reject(PermissionError.denied('catalog'));
         }
 
-        if (!pairs) {
-            const current = resolvePairs(options.catalog, wire);
+        if (!snapshot) {
+            const current = catalog.withCatalog(async (document) => ({
+                catalog: document,
+                pairs: identity ? await resolvePairs(catalog, document, wire) : [],
+            }));
 
-            pairs = current;
+            snapshot = current;
             current.catch(() => {
-                if (pairs === current) {
-                    pairs = undefined;
+                if (snapshot === current) {
+                    snapshot = undefined;
                 }
             });
         }
 
-        return pairs;
+        return snapshot as Promise<Snapshot>;
     };
 
     return {
-        permissionEvaluator: new ActorPermissionEvaluator(options, async () => wire, resolveOnce),
+        permissionEvaluator: new ActorPermissionEvaluator(options, resolveOnce, () => wire),
         identity: options.identity,
         grants: async () => {
-            if (!options.identity) {
+            if (!options.identity || !options.catalog) {
                 return [];
             }
 
-            return (await resolveOnce()).map((pair) => pair.binding);
+            return (await resolveOnce()).pairs.map((pair) => pair.binding);
         },
     };
 }

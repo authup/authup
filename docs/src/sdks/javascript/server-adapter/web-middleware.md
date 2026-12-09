@@ -58,7 +58,12 @@ framework keeps the actor for the request (routup `event.store`, hono `c.set`, .
 
 ```typescript
 import { AuthorizationCatalogCache } from '@authup/access';
+import { Client } from '@authup/core-http-kit';
 import { assertIdentity, buildActor } from '@authup/server-adapter-web';
+
+// The credential must be allowed to read `GET /authorization`.
+const client = new Client({ baseURL: 'https://auth.example.com' });
+client.setAuthorizationHeader({ type: 'Bearer', token: process.env.AUTHUP_TOKEN! });
 
 const catalog = new AuthorizationCatalogCache({ read: () => client.authorization.get() });
 

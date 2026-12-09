@@ -7,8 +7,8 @@
 
 import type { IPermissionEvaluator } from '../../evaluator/index.ts';
 import { isAuthorizationCatalogStaleError } from '../check.ts';
-import { createAuthorizationEvaluator } from '../module.ts';
-import type { AuthorizationEvaluatorInput } from '../types.ts';
+import { buildAuthorizationSnapshot, createAuthorizationEvaluator } from '../module.ts';
+import type { AuthorizationEvaluatorInput, AuthorizationGrant, AuthorizationSnapshot } from '../types.ts';
 import type { AuthorizationCatalogCacheOptions, IAuthorizationCatalogCache } from './types.ts';
 
 type Catalog = AuthorizationEvaluatorInput['catalog'];
@@ -105,6 +105,14 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
     }
 
     createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator> {
-        return this.withCatalog((catalog) => createAuthorizationEvaluator({ ...input, catalog }, this.options.evaluator));
+        return this.withCatalog((catalog) => this.createEvaluatorOver(catalog, input));
+    }
+
+    createEvaluatorOver(catalog: Catalog, input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator> {
+        return createAuthorizationEvaluator({ ...input, catalog }, this.options.evaluator);
+    }
+
+    buildSnapshot(catalog: Catalog, grants: AuthorizationGrant[]): Promise<AuthorizationSnapshot> {
+        return buildAuthorizationSnapshot({ catalog, grants }, { validators: this.options.evaluator?.validators });
     }
 }

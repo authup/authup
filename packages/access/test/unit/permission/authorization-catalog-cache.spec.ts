@@ -338,4 +338,16 @@ describe('core/authorization/catalog-cache', () => {
             throw new AuthorizationCatalogStaleError('stale');
         })).rejects.toSatisfy(isAuthorizationCatalogStaleError);
     });
+
+    it('builds snapshots and evaluators over a given catalog value', async () => {
+        const cache = new AuthorizationCatalogCache({ read: async () => buildCatalog(['post_read']) });
+        const given = buildCatalog(['post_update']);
+        const snapshot = await cache.buildSnapshot(given, [buildGrant('post_update')]);
+
+        expect(snapshot.grants).toHaveLength(1);
+
+        const evaluator = await cache.createEvaluatorOver(given, { identity, grants: [buildGrant('post_update')] });
+
+        expect(await reachesRecord(evaluator, { name: 'post_update', realm: false })).toBe(true);
+    });
 });

@@ -6,7 +6,16 @@
  */
 
 import type { AuthorizationCatalog, INarrowablePermissionEvaluator } from '@authup/access';
-import { AuthorizationCatalogCache, isAuthorizationCatalogStaleError, isPermissionError } from '@authup/access';
+import {
+    AuthorizationCatalogCache,
+    PolicyDefaultEvaluators, 
+    PolicyDefaultValidators, 
+    isAuthorizationCatalogStaleError, 
+    isPermissionError, 
+} from '@authup/access';
+import { createValidator } from '@validup/zod';
+import { Container } from 'validup';
+import { z } from 'zod';
 import type { OAuth2TokenPermission } from '@authup/specs';
 import { 
     describe, 
@@ -15,6 +24,39 @@ import {
     vi, 
 } from 'vitest';
 import { buildActor } from '../../src/index.ts';
+
+class WeekdayPolicyValidator extends Container<{ weekday: number }> {
+    override initialize() {
+        super.initialize();
+
+        this.mount('weekday', createValidator(z.number().int().min(0).max(6)));
+    }
+}
+
+const weekdayOptions = {
+    validators: { ...PolicyDefaultValidators, weekday: new WeekdayPolicyValidator() },
+    evaluators: {
+        ...PolicyDefaultEvaluators,
+        weekday: {
+            async evaluate(value: { weekday: number }) {
+                return { success: value.weekday === 3 }; 
+            }, 
+        },
+    },
+};
+
+function buildWeekdayCatalog(weekday: number) : AuthorizationCatalog {
+    return {
+        policies: { binding: { type: 'permissionBinding' }, day: { type: 'weekday', weekday } },
+        permissions: [{
+            name: 'post_read', 
+            realmId: null, 
+            clientId: null, 
+            decisionStrategy: null, 
+            policies: ['binding'],
+        }],
+    };
+}
 
 const identity = {
     type: 'user', 
@@ -224,5 +266,56 @@ describe('buildActor', () => {
         const kept = narrowed.narrowGrants([a]);
 
         await expect(kept.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
+    });
+
+    it('resolves grants with the validators of the cache', async () => {
+        const catalog = new AuthorizationCatalogCache({
+            read: async () => buildWeekdayCatalog(3),
+            evaluator: weekdayOptions,
+        });
+        const actor = buildActor({
+            identity,
+            catalog,
+            grants: [grant('post_read', { realm_scope: 'any', policies: ['day'] })],
+        });
+
+        const bindings = await actor.grants!();
+
+        expect(bindings).toHaveLength(1);
+
+        const narrowed = actor.permissionEvaluator.narrowGrants(bindings);
+
+        await expect(narrowed.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
+    });
+
+    it('decides every narrowed evaluator by the one catalog the actor read', async () => {
+        let weekday = 3;
+        const catalog = new AuthorizationCatalogCache({
+            read: async () => buildWeekdayCatalog(weekday),
+            evaluator: weekdayOptions,
+        });
+        const actor = buildActor({
+            identity,
+            catalog,
+            grants: [grant('post_read', { realm_scope: 'any', policies: ['day'] })],
+        });
+
+        const bindings = await actor.grants!();
+
+        weekday = 4;
+        catalog.invalidate();
+
+        const narrowed = actor.permissionEvaluator.narrowGrants(bindings);
+
+        await expect(narrowed.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
+        await expect(actor.permissionEvaluator.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
+
+        const fresh = buildActor({
+            identity,
+            catalog,
+            grants: [grant('post_read', { realm_scope: 'any', policies: ['day'] })],
+        });
+
+        await expect(fresh.permissionEvaluator.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
     });
 });
