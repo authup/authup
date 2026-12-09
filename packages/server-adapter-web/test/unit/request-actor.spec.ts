@@ -5,8 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AuthorizationCatalog, PermissionPolicyBinding } from '@authup/access';
+import type { AuthorizationCatalog } from '@authup/access';
 import { AuthorizationCatalogCache, isPermissionError } from '@authup/access';
+import type { OAuth2TokenPermission } from '@authup/specs';
 import { describe, expect, it } from 'vitest';
 import { buildRequestActor, setRequestIdentity } from '../../src/index.ts';
 
@@ -19,7 +20,7 @@ const identity = {
 
 function buildCatalog(names: string[]) : AuthorizationCatalog {
     return {
-        policies: { binding: { type: 'permissionBinding' } },
+        policies: { binding: { type: 'permissionBinding' }, junction: { type: 'realmMatch' } },
         permissions: names.map((name) => ({
             name, 
             realmId: null, 
@@ -30,11 +31,11 @@ function buildCatalog(names: string[]) : AuthorizationCatalog {
     };
 }
 
-function grant(name: string) : PermissionPolicyBinding {
-    return { permission: { name }, realmScope: 'any' };
+function grant(name: string, extra: Partial<OAuth2TokenPermission> = {}) : OAuth2TokenPermission {
+    return { name, ...extra };
 }
 
-function build(grants: PermissionPolicyBinding[]) {
+function build(grants: OAuth2TokenPermission[], withCatalog = true) {
     let reads = 0;
     const catalog = new AuthorizationCatalogCache({
         read: async () => {
@@ -48,9 +49,9 @@ function build(grants: PermissionPolicyBinding[]) {
     setRequestIdentity(request, identity);
 
     return {
-        request, 
-        actor: buildRequestActor(request, { catalog, grants }), 
-        reads: () => reads, 
+        request,
+        actor: buildRequestActor(request, { catalog: withCatalog ? catalog : undefined, grants }),
+        reads: () => reads,
     };
 }
 
@@ -62,29 +63,41 @@ describe('buildRequestActor', () => {
     });
 
     it('reads the catalog only on first evaluation', async () => {
-        const { actor, reads } = build([grant('post_read')]);
+        const { actor, reads } = build([grant('post_read', { realm_scope: 'any' })]);
 
+        expect(reads()).toBe(0);
         expect(reads()).toBe(0);
         await actor.permissionEvaluator.evaluate({ name: 'post_read' });
         expect(reads()).toBe(1);
     });
 
     it('passes a held grant and rejects one not held', async () => {
-        const { actor } = build([grant('post_read')]);
+        const { actor } = build([grant('post_read', { realm_scope: 'any' })]);
 
         await expect(actor.permissionEvaluator.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
         await expect(actor.permissionEvaluator.evaluate({ name: 'post_write' })).rejects.toSatisfy(isPermissionError);
     });
 
-    it('narrows grants', async () => {
-        const { actor } = build([grant('post_read')]);
-        const narrowed = actor.permissionEvaluator.narrowGrants([grant('post_write')]);
+    it('narrows grants to those a binding names', async () => {
+        const { actor, reads } = build([
+            grant('post_read', { realm_scope: 'any' }),
+            grant('post_write', { realm_scope: 'any', policies: ['junction'] }),
+        ]);
 
-        await expect(narrowed.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
+        expect(reads()).toBe(0);
 
-        const same = actor.permissionEvaluator.narrowGrants([grant('post_read')]);
+        const bindings = await actor.grants!();
 
-        await expect(same.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
+        expect(bindings.map((b) => b.permission.name)).toEqual(['post_read', 'post_write']);
+
+        const onlyRead = actor.permissionEvaluator.narrowGrants([bindings[0]]);
+
+        await expect(onlyRead.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
+        await expect(onlyRead.evaluate({ name: 'post_write' })).rejects.toSatisfy(isPermissionError);
+
+        const none = actor.permissionEvaluator.narrowGrants([]);
+
+        await expect(none.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
     });
 
     it('denies everything without a catalog', async () => {
@@ -94,11 +107,24 @@ describe('buildRequestActor', () => {
         await expect(actor.permissionEvaluator.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
     });
 
-    it('exposes identity and grants', async () => {
-        const grants = [grant('post_read')];
-        const { actor } = build(grants);
+    it('exposes identity and resolves grants to bindings once', async () => {
+        const { actor, reads } = build([grant('post_read', { realm_scope: 'any' })]);
 
         expect(actor.identity).toBe(identity);
-        await expect(actor.grants?.()).resolves.toEqual(grants);
+
+        const first = await actor.grants!();
+
+        expect(first).toHaveLength(1);
+        expect(first[0].permission.name).toBe('post_read');
+        expect(first[0].realmScope).toBe('any');
+        expect(await actor.grants!()).toBe(first);
+        expect(reads()).toBe(1);
+    });
+
+    it('answers no grants for an anonymous request', async () => {
+        const catalog = new AuthorizationCatalogCache({ read: async () => buildCatalog(['post_read']) });
+        const actor = buildRequestActor(new Request('http://localhost/'), { catalog, grants: [grant('post_read')] });
+
+        expect(await actor.grants!()).toEqual([]);
     });
 });

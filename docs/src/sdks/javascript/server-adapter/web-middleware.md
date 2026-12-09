@@ -79,7 +79,7 @@ export async function handle(request: Request): Promise<Response> {
     }
 
     const identity = assertRequestIdentity(request); // throws UnauthorizedError when unset
-    const actor = buildRequestActor(request, { catalog, grants: [] });
+    const actor = buildRequestActor(request, { catalog, grants: data?.permissions });
 
     await actor.permissionEvaluator.evaluate({ name: 'post_read' });
 
@@ -94,9 +94,9 @@ export async function handle(request: Request): Promise<Response> {
 | `assertRequestIdentity(request)` | Reads it, throws `UnauthorizedError` when unset |
 | `buildRequestActor(request, { catalog?, grants? })` | One `ActorContext` per request; the evaluator is built on the first evaluation |
 
-Without a `catalog` every evaluation is denied. `grants` are `PermissionPolicyBinding`s; a policy
-bound to a grant must carry the `id` the catalog names it by. `narrowGrants` keeps only the grants
-the given list names.
+Without a `catalog` every evaluation is denied. `grants` are the token's own `permissions`
+(wire form), passed to the evaluator as they are. `actor.grants()` resolves them against the catalog
+to `PermissionPolicyBinding`s, lazily and once; `narrowGrants` keeps only the grants those bindings name.
 
 ## Key caching
 

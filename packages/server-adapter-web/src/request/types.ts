@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IAuthorizationCatalogCache, PermissionPolicyBinding } from '@authup/access';
+import type { AuthorizationGrant, IAuthorizationCatalogCache } from '@authup/access';
 
 export type BuildRequestActorOptions = {
     /**
@@ -14,8 +14,8 @@ export type BuildRequestActorOptions = {
      */
     catalog?: IAuthorizationCatalogCache,
     /**
-     * The grants the request's identity holds. A policy bound to a grant
-     * must carry its `id` (the name the catalog keys it by).
+     * The grants the request's identity holds, in the wire form a token
+     * carries (`permissions` of the verification result).
      */
-    grants?: PermissionPolicyBinding[],
+    grants?: AuthorizationGrant[],
 };
