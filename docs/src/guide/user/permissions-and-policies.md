@@ -64,7 +64,7 @@ These are created and maintained automatically on startup:
 > Realm isolation is **no longer a policy**. It lives on each permission grant as the
 > coarse, fail-closed `realmScope` column and is enforced as a separate factor inside
 > `system.permission-binding`. The former `system.realm-match` / `system.realm-bound` /
-> `system.realm-or-global` policies have been removed. The `realm_match` policy *type*
+> `system.realm-or-global` policies have been removed. The `realmMatch` policy *type*
 > remains available for user-defined policies, as does `clientMatch`.
 
 System policies:

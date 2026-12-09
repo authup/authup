@@ -583,7 +583,7 @@ realms:
             policies:
               - attributes:
                   name: acme-app-realm
-                  type: realm_match
+                  type: realmMatch
                 extraAttributes:
                   attributeName:
                     - realmId
