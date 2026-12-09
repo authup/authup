@@ -18,10 +18,7 @@ import type {
     PermissionPolicyBinding,
 } from '@authup/access';
 import { PermissionError, buildAuthorizationSnapshot, isSameGrant } from '@authup/access';
-import { useRequestIdentity } from './identity.ts';
-import type { BuildRequestActorOptions } from './types.ts';
-
-const actors = new WeakMap<Request, ActorContext<ActorIdentity>>();
+import type { BuildActorOptions } from './types.ts';
 
 type GrantsSource = () => Promise<AuthorizationGrant[]>;
 type PairsSource = () => Promise<GrantPair[]>;
@@ -68,10 +65,8 @@ async function resolvePairs(
     });
 }
 
-class RequestPermissionEvaluator implements INarrowablePermissionEvaluator {
-    protected options: BuildRequestActorOptions;
-
-    protected request: Request;
+class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
+    protected options: BuildActorOptions;
 
     protected grants: GrantsSource;
 
@@ -79,8 +74,7 @@ class RequestPermissionEvaluator implements INarrowablePermissionEvaluator {
 
     protected evaluator: Promise<IPermissionEvaluator> | undefined;
 
-    constructor(request: Request, options: BuildRequestActorOptions, grants: GrantsSource, pairs: PairsSource) {
-        this.request = request;
+    constructor(options: BuildActorOptions, grants: GrantsSource, pairs: PairsSource) {
         this.pairs = pairs;
         this.options = options;
         this.grants = grants;
@@ -95,7 +89,7 @@ class RequestPermissionEvaluator implements INarrowablePermissionEvaluator {
 
         if (!this.evaluator) {
             const evaluator = (async () => {
-                const identity = useRequestIdentity(this.request);
+                const { identity } = this.options;
 
                 return catalog.createEvaluator({
                     identity: identity ? { ...identity } : undefined,
@@ -135,7 +129,7 @@ class RequestPermissionEvaluator implements INarrowablePermissionEvaluator {
     }
 
     narrowGrants(named: PermissionPolicyBinding[]) : IPermissionEvaluator {
-        return new RequestPermissionEvaluator(this.request, this.options, async () => {
+        return new ActorPermissionEvaluator(this.options, async () => {
             const own = await this.grants();
             const pairs = await this.pairs();
 
@@ -147,21 +141,7 @@ class RequestPermissionEvaluator implements INarrowablePermissionEvaluator {
     }
 }
 
-/**
- * The actor of a request, built once: later calls return the first one and
- * ignore their `options`. Set the request's identity before the first
- * evaluation, which captures it.
- */
-export function buildRequestActor(
-    request: Request,
-    options: BuildRequestActorOptions = {},
-) : ActorContext<ActorIdentity> {
-    const existing = actors.get(request);
-
-    if (existing) {
-        return existing;
-    }
-
+export function buildActor(options: BuildActorOptions = {}) : ActorContext<ActorIdentity> {
     const wire = options.grants ?? [];
     let pairs : Promise<GrantPair[]> | undefined;
     const resolveOnce = () : Promise<GrantPair[]> => {
@@ -183,21 +163,15 @@ export function buildRequestActor(
         return pairs;
     };
 
-    const actor: ActorContext<ActorIdentity> = {
-        permissionEvaluator: new RequestPermissionEvaluator(request, options, async () => wire, resolveOnce),
-        get identity() {
-            return useRequestIdentity(request);
-        },
+    return {
+        permissionEvaluator: new ActorPermissionEvaluator(options, async () => wire, resolveOnce),
+        identity: options.identity,
         grants: async () => {
-            if (!useRequestIdentity(request)) {
+            if (!options.identity) {
                 return [];
             }
 
             return (await resolveOnce()).map((pair) => pair.binding);
         },
     };
-
-    actors.set(request, actor);
-
-    return actor;
 }

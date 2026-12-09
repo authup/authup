@@ -14,7 +14,7 @@ import {
     it, 
     vi, 
 } from 'vitest';
-import { buildRequestActor, setRequestIdentity } from '../../src/index.ts';
+import { buildActor } from '../../src/index.ts';
 
 const identity = {
     type: 'user', 
@@ -49,22 +49,26 @@ function build(grants: OAuth2TokenPermission[], withCatalog = true) {
             return buildCatalog(['post_read', 'post_write']);
         },
     });
-    const request = new Request('http://localhost/');
-
-    setRequestIdentity(request, identity);
 
     return {
-        request,
-        actor: buildRequestActor(request, { catalog: withCatalog ? catalog : undefined, grants }),
+        actor: buildActor({
+            identity, 
+            catalog: withCatalog ? catalog : undefined, 
+            grants, 
+        }),
         reads: () => reads,
     };
 }
 
-describe('buildRequestActor', () => {
-    it('memoizes per request', () => {
-        const { request, actor } = build([]);
+describe('buildActor', () => {
+    it('builds independent actors', async () => {
+        const first = build([grant('post_read', { realm_scope: 'any' })]);
+        const second = build([]);
 
-        expect(buildRequestActor(request, {})).toBe(actor);
+        await expect(first.actor.permissionEvaluator.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
+        await expect(second.actor.permissionEvaluator.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
+        expect(first.reads()).toBe(1);
+        expect(second.reads()).toBe(1);
     });
 
     it('reads the catalog only on first evaluation', async () => {
@@ -106,8 +110,7 @@ describe('buildRequestActor', () => {
     });
 
     it('denies everything without a catalog', async () => {
-        const request = new Request('http://localhost/');
-        const actor = buildRequestActor(request, { grants: [grant('post_read')] });
+        const actor = buildActor({ identity, grants: [grant('post_read')] });
 
         await expect(actor.permissionEvaluator.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
     });
@@ -126,11 +129,12 @@ describe('buildRequestActor', () => {
         expect(reads()).toBe(1);
     });
 
-    it('answers no grants for an anonymous request', async () => {
+    it('answers no grants and evaluates denied for an anonymous actor', async () => {
         const catalog = new AuthorizationCatalogCache({ read: async () => buildCatalog(['post_read']) });
-        const actor = buildRequestActor(new Request('http://localhost/'), { catalog, grants: [grant('post_read')] });
+        const actor = buildActor({ catalog, grants: [grant('post_read', { realm_scope: 'any' })] });
 
         expect(await actor.grants!()).toEqual([]);
+        await expect(actor.permissionEvaluator.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
     });
 
     it('resolves the grants once for grants() and every narrowGrants', async () => {
@@ -144,13 +148,10 @@ describe('buildRequestActor', () => {
         });
         const spy = vi.spyOn(catalog, 'withCatalog');
         const create = vi.spyOn(catalog, 'createEvaluator');
-        const request = new Request('http://localhost/');
-
-        setRequestIdentity(request, identity);
-
-        const actor = buildRequestActor(request, {
-            catalog,
-            grants: [grant('post_read', { realm_scope: 'any' }), grant('post_write', { realm_scope: 'any' })],
+        const actor = buildActor({
+            identity, 
+            catalog, 
+            grants: [grant('post_read', { realm_scope: 'any' }), grant('post_write', { realm_scope: 'any' })], 
         });
 
         const bindings = await actor.grants!();
@@ -177,11 +178,11 @@ describe('buildRequestActor', () => {
                 return buildCatalog(reads === 1 ? ['post_write'] : ['post_read', 'post_write']);
             },
         });
-        const request = new Request('http://localhost/');
-
-        setRequestIdentity(request, identity);
-
-        const actor = buildRequestActor(request, { catalog, grants: [grant('post_read', { realm_scope: 'any' })] });
+        const actor = buildActor({
+            identity, 
+            catalog, 
+            grants: [grant('post_read', { realm_scope: 'any' })], 
+        });
 
         const bindings = await actor.grants!();
 
@@ -198,11 +199,11 @@ describe('buildRequestActor', () => {
                 return buildCatalog(['post_write']);
             },
         });
-        const request = new Request('http://localhost/');
-
-        setRequestIdentity(request, identity);
-
-        const actor = buildRequestActor(request, { catalog, grants: [grant('post_read', { realm_scope: 'any' })] });
+        const actor = buildActor({
+            identity, 
+            catalog, 
+            grants: [grant('post_read', { realm_scope: 'any' })], 
+        });
 
         await expect(actor.grants!()).rejects.toSatisfy(isAuthorizationCatalogStaleError);
         expect(reads).toBe(2);

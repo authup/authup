@@ -9,4 +9,4 @@
 
 export * from './types.ts';
 export * from './verify-request.ts';
-export * from './request/index.ts';
+export * from './actor/index.ts';

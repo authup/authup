@@ -5,16 +5,20 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AuthorizationGrant, IAuthorizationCatalogCache } from '@authup/access';
+import type { ActorIdentity, AuthorizationGrant, IAuthorizationCatalogCache } from '@authup/access';
 
-export type BuildRequestActorOptions = {
+export type BuildActorOptions = {
+    /**
+     * Who the actor is; none for an anonymous caller, which holds no grants.
+     */
+    identity?: ActorIdentity,
     /**
      * The authorization catalog the evaluator is built over. Without it every
      * evaluation is denied.
      */
     catalog?: IAuthorizationCatalogCache,
     /**
-     * The grants the request's identity holds, in the wire form a token
+     * The grants the identity holds, in the wire form a token
      * carries (`permissions` of the verification result).
      */
     grants?: AuthorizationGrant[],

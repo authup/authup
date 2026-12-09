@@ -123,8 +123,8 @@ const data = await verifyRequest(request, {
 |---|---|---|
 | `verifyRequest` | function | Verifies one `Request` |
 | `VerifyRequestOptions` | type | The option object above |
-| `setRequestIdentity`, `useRequestIdentity`, `assertRequestIdentity` | functions | Keep the verified identity on the `Request`; the assert throws `UnauthorizedError` when unset |
-| `buildRequestActor`, `BuildRequestActorOptions` | function, type | One `ActorContext` per request over an authorization catalog; denies everything without one |
+| `assertIdentity` | function | Returns the identity, throws `UnauthorizedError` when `undefined` |
+| `buildActor`, `BuildActorOptions` | function, type | An `ActorContext` over an authorization catalog; denies everything without one. Stateless: the framework keeps the actor per request |
 
 ## Notes
 
