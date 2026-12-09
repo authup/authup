@@ -23,6 +23,7 @@ import {
     createFakeUserAttribute,
     expectClientError,
     httpRequest,
+    setUserSelfManageDeniedNames,
 } from '../../../../utils/index.ts';
 
 describe('src/http/controllers/user-attribute', () => {
@@ -263,73 +264,95 @@ describe('src/http/controllers/user-attribute', () => {
             foreign = data;
         });
 
-        it('never retargets a create onto another row', async () => {
+        // the built-in denylist names `attributes` (#4038)
+        it('refuses a self write while the self-manage denylist names attributes', async () => {
             const response = await send('/user-attributes', {
-                id: foreign.id,
-                name: `created_with_id_${Date.now()}`,
+                name: `denied_${Date.now()}`,
                 value: 'v',
             });
 
-            expect(response.status).toEqual(201);
-
-            const body = await response.json();
-
-            expect(body.data.id).not.toEqual(foreign.id);
-            expect(body.data.userId).toEqual(self.id);
-
-            await expectForeignUntouched();
+            expect(response.status).toEqual(403);
         });
 
-        it('never retargets an update onto another row', async () => {
-            const created = await send('/user-attributes', {
-                name: `own_${Date.now()}`,
-                value: 'v',
+        describe('with attributes re-allowed by the operator', () => {
+            let previous: string[];
+
+            beforeAll(async () => {
+                previous = await setUserSelfManageDeniedNames(suite, (names) => names.filter((name) => name !== 'attributes'));
             });
 
-            expect(created.status).toEqual(201);
-
-            const { data: own } = await created.json();
-
-            const response = await send(`/user-attributes/${own.id}`, {
-                id: foreign.id,
-                name: `renamed_${Date.now()}`,
-                value: 'overwritten',
+            afterAll(async () => {
+                await setUserSelfManageDeniedNames(suite, () => previous);
             });
 
-            expect(response.status).toEqual(202);
+            it('never retargets a create onto another row', async () => {
+                const response = await send('/user-attributes', {
+                    id: foreign.id,
+                    name: `created_with_id_${Date.now()}`,
+                    value: 'v',
+                });
 
-            const body = await response.json();
+                expect(response.status).toEqual(201);
 
-            expect(body.data.id).toEqual(own.id);
-            expect(body.data.userId).toEqual(self.id);
+                const body = await response.json();
 
-            await expectForeignUntouched();
-        });
+                expect(body.data.id).not.toEqual(foreign.id);
+                expect(body.data.userId).toEqual(self.id);
 
-        it('keeps a name that is a relation of the user under attributes', async () => {
-            const response = await send('/user-attributes', {
-                name: 'realm',
-                value: 'shadowed',
+                await expectForeignUntouched();
             });
 
-            expect(response.status).toEqual(201);
+            it('never retargets an update onto another row', async () => {
+                const created = await send('/user-attributes', {
+                    name: `own_${Date.now()}`,
+                    value: 'v',
+                });
 
-            const { data: user } = await suite.client.user.getOne(self.id);
+                expect(created.status).toEqual(201);
 
-            expect(user.realm).toBeUndefined();
-        });
+                const { data: own } = await created.json();
 
-        it('refuses a name that is not a string', async () => {
-            const response = await send('/user-attributes', {
-                name: ['email'],
-                value: 'attacker@example.com',
+                const response = await send(`/user-attributes/${own.id}`, {
+                    id: foreign.id,
+                    name: `renamed_${Date.now()}`,
+                    value: 'overwritten',
+                });
+
+                expect(response.status).toEqual(202);
+
+                const body = await response.json();
+
+                expect(body.data.id).toEqual(own.id);
+                expect(body.data.userId).toEqual(self.id);
+
+                await expectForeignUntouched();
             });
 
-            expect(response.status).toEqual(400);
+            it('keeps a name that is a relation of the user under attributes', async () => {
+                const response = await send('/user-attributes', {
+                    name: 'realm',
+                    value: 'shadowed',
+                });
 
-            const { data: user } = await suite.client.user.getOne(self.id);
+                expect(response.status).toEqual(201);
 
-            expect((user as Record<string, any>).email).not.toEqual('attacker@example.com');
+                const { data: user } = await suite.client.user.getOne(self.id);
+
+                expect(user.realm).toBeUndefined();
+            });
+
+            it('refuses a name that is not a string', async () => {
+                const response = await send('/user-attributes', {
+                    name: ['email'],
+                    value: 'attacker@example.com',
+                });
+
+                expect(response.status).toEqual(400);
+
+                const { data: user } = await suite.client.user.getOne(self.id);
+
+                expect((user as Record<string, any>).email).not.toEqual('attacker@example.com');
+            });
         });
     });
     describe('a USER_READ grant bound to a policy on user fields', () => {

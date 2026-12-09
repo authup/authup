@@ -16,6 +16,9 @@ import { BuiltInPolicyType } from '@authup/access';
 import type { DataSource } from 'typeorm';
 import { PolicyRepository } from '../../../../../../src/app/modules/database/repositories/policy/index.ts';
 import { DatabaseInjectionKey } from '../../../../../../src/app/index.ts';
+import { AttributeKind } from '@authup/core-kit';
+import { PolicyAttributeEntity } from '../../../../../../src/adapters/database/domains/index.ts';
+import { encodeAttributeColumns } from '../../../../../../src/adapters/database/helpers/index.ts';
 import { createTestApplication } from '../../../../../app/index.ts';
 import { expectClientError } from '../../../../../utils/index.ts';
 import { createFakeTimePolicy } from '../../../../../utils/domains/policy.ts';
@@ -212,6 +215,31 @@ describe('src/http/controllers/policy', () => {
         expect((cleared as Record<string, any>).types).toBeUndefined();
 
         await suite.client.policy.delete(created.id);
+    });
+
+    // #3669: an update stores the options the type declares and nothing else
+    it('should drop a stored option the type does not declare on update', async () => {
+        const { data: policy } = await suite.client.policy.create({
+            name: `undeclared-${Date.now()}`,
+            type: BuiltInPolicyType.IDENTITY,
+            types: ['user'],
+        });
+
+        const repository = suite.dataSource.getRepository(PolicyAttributeEntity);
+
+        await repository.insert({
+            policyId: policy.id,
+            realmId: null,
+            name: 'stale',
+            kind: AttributeKind.INTERNAL,
+            ...encodeAttributeColumns('value'),
+        });
+
+        await suite.client.policy.update(policy.id, { displayName: 'Undeclared dropped' });
+
+        const rows = await repository.findBy({ policyId: policy.id });
+
+        expect(rows.map((row) => row.name).sort()).toEqual(['types']);
     });
 
     it('should read child policies', async () => {

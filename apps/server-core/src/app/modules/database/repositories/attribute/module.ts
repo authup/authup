@@ -10,11 +10,13 @@ import {
     AttributeKind,
     decodeAttributeRow,
 } from '@authup/core-kit';
-import { ValidationError } from '@authup/errors';
+import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import type { FindOptionsWhere, Repository, SelectQueryBuilder } from 'typeorm';
+import { isRowLockSupported } from 'typeorm-extension';
 import { encodeAttributeColumns } from '../../../../../adapters/database/helpers/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import type { EntityRepositoryAdapterOptions } from '../entity/index.ts';
+import { lockAttributeParent } from './store.ts';
 import type { AttributeRow } from './types.ts';
 
 /**
@@ -62,22 +64,59 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
     }
 
     override async save(entity: T): Promise<T> {
-        if (!(entity as { id?: string }).id) {
-            const count = await this.repository.countBy({
-                [this.foreignKey]: entity[this.foreignKey],
-                kind: AttributeKind.CUSTOM,
-            } as FindOptionsWhere<T>);
-
-            if (count >= ATTRIBUTE_CUSTOM_KEYS_MAX) {
-                throw new ValidationError(`An entity holds at most ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.`);
-            }
-        }
-
-        const stored = await super.save({
+        const row : T = {
             ...entity,
             ...encodeAttributeColumns(entity.value),
             kind: AttributeKind.CUSTOM,
-        });
+        };
+
+        const { id } = entity as { id?: string };
+
+        const write = async (repository: Repository<T>) : Promise<T> => {
+            const parentId = entity[this.foreignKey] as string | undefined;
+
+            if (parentId) {
+                // the first read of the transaction (see lockAttributeParent)
+                await lockAttributeParent(repository.manager, {
+                    target: repository.target,
+                    foreignKey: this.foreignKey,
+                }, parentId);
+            }
+
+            if (id) {
+                // typeorm's save inserts a row it does not find: a stale
+                // update of a row deleted meanwhile would add a key past the
+                // count. The row is read under the parent's lock instead.
+                const where : Record<string, unknown> = { id, kind: AttributeKind.CUSTOM };
+                const current = await repository.findOne({
+                    where: where as FindOptionsWhere<T>,
+                    ...(isRowLockSupported(repository.manager) ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+                });
+
+                if (!current) {
+                    throw new EntityNotFoundError();
+                }
+            } else {
+                const count = await repository.countBy({
+                    [this.foreignKey]: parentId,
+                    kind: AttributeKind.CUSTOM,
+                } as FindOptionsWhere<T>);
+
+                if (count >= ATTRIBUTE_CUSTOM_KEYS_MAX) {
+                    throw new ValidationError(`An entity holds at most ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.`);
+                }
+            }
+
+            return repository.save(row);
+        };
+
+        // on mysql and postgres the lock, the read and the write share one
+        // transaction; better-sqlite3 runs them unlocked, one after another
+        const { manager } = this.repository;
+        const stored = await this.persist(() => (manager.queryRunner?.isTransactionActive ||
+            !isRowLockSupported(manager) ?
+            write(this.repository) :
+            manager.transaction((transaction) => write(transaction.getRepository(this.repository.target)))));
 
         const output = Object.assign(entity, stored, { value: entity.value });
 

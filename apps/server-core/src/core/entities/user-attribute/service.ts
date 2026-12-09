@@ -10,6 +10,7 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
+    isPermissionError,
     reachesRecord,
     reachesRecordOneOf,
 } from '@authup/access';
@@ -29,7 +30,7 @@ import {
     widenSparseRootProjection,
 } from '../../query/index.ts';
 import { userAttributeSchema } from './schema.ts';
-import { EntityAttributeValidator } from '../attribute/index.ts';
+import { EntityAttributeValidator, buildSelfWriteAttributeNames } from '../attribute/index.ts';
 
 const PROPERTY_NAMES : ReadonlySet<unknown> = new Set(Object.values(UserAttributeName));
 
@@ -50,6 +51,19 @@ function assertNoPropertyName(name: unknown) : void {
 export type UserAttributeServiceContext = {
     repository: IUserAttributeRepository;
 };
+
+/**
+ * A self write of a custom attribute changes the user's `attributes`: the
+ * self-manage policy judges it like a self-edit of the user carrying it.
+ */
+function buildSelfWriteData(attributes: Record<string, unknown>): Record<string, any> {
+    const record = { attributes };
+
+    return {
+        [BuiltInPolicyType.ATTRIBUTES]: record,
+        [BuiltInPolicyType.ATTRIBUTE_NAMES]: buildSelfWriteAttributeNames(record),
+    };
+}
 
 export class UserAttributeService extends AbstractEntityService implements IUserAttributeService {
     protected repository: IUserAttributeRepository;
@@ -244,7 +258,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
                 // the write as it changes the user: one key of its custom
                 // attributes, so the self-manage denylist of user columns
                 // never matches an operator key that shares a column name
-                data: { [BuiltInPolicyType.ATTRIBUTES]: { attributes: { [data.name]: data.value } } },
+                data: buildSelfWriteData({ [data.name]: data.value }),
             });
         } else {
             await evaluateRecord(actor.permissionEvaluator, {
@@ -312,14 +326,33 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         entity = this.repository.merge(entity, patch);
 
+        // A USER_UPDATE grant decides at record level; on the actor's own
+        // row a refusal falls back to the self-manage policy, as when the
+        // grant is not held at all.
+        if (!isSelfFallback) {
+            try {
+                await this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, entity, { realm: (row) => row.realmId });
+            } catch (e) {
+                if (!isSelfTarget || !isPermissionError(e)) {
+                    throw e;
+                }
+
+                isSelfFallback = true;
+                await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_SELF_MANAGE });
+            }
+        }
+
         if (isSelfFallback) {
+            // a rename removes the stored key and writes the new one: the
+            // policy judges both, the stored row and the updated row
             await evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_SELF_MANAGE,
                 realm: before.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: { attributes: { [entity.name]: entity.value } } },
+                data: buildSelfWriteData({
+                    ...(before.name !== entity.name ? { [before.name]: null } : {}),
+                    [entity.name]: entity.value,
+                }),
             });
-        } else {
-            await this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, entity, { realm: (row) => row.realmId });
         }
 
         await this.repository.save(entity);
@@ -348,6 +381,28 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         if (!canDelete) {
             throw new PermissionError();
+        }
+
+        const isSelfTarget = !!actor.identity &&
+            actor.identity.type === 'user' &&
+            actor.identity.data.id === entity.userId;
+
+        // the own row is deleted under a USER_UPDATE grant only when the
+        // grant reaches this record; otherwise the self-manage policy decides
+        if (isSelfTarget) {
+            const viaUpdate = await reachesRecord(actor.permissionEvaluator, {
+                name: PermissionName.USER_UPDATE,
+                realm: entity.realmId,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            });
+
+            if (!viaUpdate) {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.USER_SELF_MANAGE,
+                    realm: entity.realmId,
+                    data: buildSelfWriteData({ [entity.name]: null }),
+                });
+            }
         }
 
         const { id: entityId } = entity;

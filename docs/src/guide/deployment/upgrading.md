@@ -7,6 +7,45 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.78)
 
+### Users can no longer write their own custom attributes
+
+A user without `user_update` can no longer create, update or delete their own custom attributes,
+neither through `/user-attributes` nor with `attributes` on a self-edit (`POST /users/@me`). Any
+`attributes` key on a self-edit is refused with `403`, even an empty or unchanged one, so a client
+that echoes the whole record back must drop it. Attributes a user wrote earlier stay, and only an
+administrator can remove them now.
+
+To allow it again, override the built-in policy `system.user-names-self-manage` in a provisioning
+file. The admin API refuses edits to built-in policies, and boot provisioning reasserts the default
+on every start, so a file is the only lasting route. List the denied field names without
+`attributes`:
+
+```yaml
+policies:
+  - attributes:
+      name: system.user-names-self-manage
+      type: attributeNames
+      invert: true
+      builtIn: true
+    extraAttributes:
+      names:
+        - active
+        - nameLocked
+        - status
+        - statusMessage
+        - realmId
+        - pathId
+        - emailVerified
+```
+
+The list above is the default list without `attributes`. If you replaced
+`user_self_manage` with your own allowlist, list `attributes` next to any `attributes.<key>`
+entry. A dotted entry covers its path and everything below it: `attributes.tier` refuses `tier`
+whatever it holds (`'gold'`, `{ level: 1 }`, `{}`), and `attributes.app` refuses a key carrying dots
+below it (`app.theme`). An allowlist must therefore also list every prefix of a path it allows,
+key segments included (`attributes`, `attributes.tier` for `attributes.tier.level`; `attributes`,
+`attributes.app` for `app.theme`).
+
 ### MySQL without TLS must allow RSA key retrieval
 
 <!-- Upstream: tada5hi/typeorm-extension#1538 (the closed-state message masks the driver's own error) -->
