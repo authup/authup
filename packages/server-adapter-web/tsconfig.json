@@ -2,6 +2,7 @@
     "extends": "../../tsconfig.json",
     "compilerOptions": {
         "paths": {
+            "@authup/access": ["./packages/access/src"],
             "@authup/core-http-kit": ["./packages/core-http-kit/src"],
             "@authup/errors": ["./packages/errors/src"],
             "@authup/server-kit": ["./packages/server-kit/src"],
