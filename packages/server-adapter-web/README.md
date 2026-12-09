@@ -123,6 +123,8 @@ const data = await verifyRequest(request, {
 |---|---|---|
 | `verifyRequest` | function | Verifies one `Request` |
 | `VerifyRequestOptions` | type | The option object above |
+| `setRequestIdentity`, `useRequestIdentity`, `assertRequestIdentity` | functions | Keep the verified identity on the `Request`; the assert throws `UnauthorizedError` when unset |
+| `buildRequestActor`, `BuildRequestActorOptions` | function, type | One `ActorContext` per request over an authorization catalog; denies everything without one |
 
 ## Notes
 

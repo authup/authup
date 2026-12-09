@@ -51,6 +51,53 @@ Contract:
 The optional `tokenByRequest` callback runs only when the `Authorization` header is absent. The consumer
 extracts the token from wherever they like (cookie, custom header, query string): the adapter does not parse cookies.
 
+## Request identity and actor
+
+The package also keeps the verified identity on the `Request` and builds the actor a service
+receives, without routup. The helpers use a `WeakMap` keyed by the `Request`, so two requests never share state.
+
+```typescript
+import { AuthorizationCatalogCache } from '@authup/access';
+import {
+    assertRequestIdentity,
+    buildRequestActor,
+    setRequestIdentity,
+} from '@authup/server-adapter-web';
+
+const catalog = new AuthorizationCatalogCache({ read: () => client.authorization.get() });
+
+export async function handle(request: Request): Promise<Response> {
+    const data = await verifyRequest(request, { tokenVerifier });
+    if (data) {
+        setRequestIdentity(request, {
+            type: data.sub_kind,
+            id: data.sub,
+            realmId: data.realm_id,
+            realmName: data.realm_name,
+            clientId: data.client_id,
+        });
+    }
+
+    const identity = assertRequestIdentity(request); // throws UnauthorizedError when unset
+    const actor = buildRequestActor(request, { catalog, grants: [] });
+
+    await actor.permissionEvaluator.evaluate({ name: 'post_read' });
+
+    return new Response(`hello ${identity.id}`);
+}
+```
+
+| Helper | Purpose |
+|---|---|
+| `setRequestIdentity(request, identity)` | Stores the identity (`undefined` clears it) |
+| `useRequestIdentity(request)` | Reads it, `undefined` when unset |
+| `assertRequestIdentity(request)` | Reads it, throws `UnauthorizedError` when unset |
+| `buildRequestActor(request, { catalog?, grants? })` | One `ActorContext` per request; the evaluator is built on the first evaluation |
+
+Without a `catalog` every evaluation is denied. `grants` are `PermissionPolicyBinding`s; a policy
+bound to a grant must carry the `id` the catalog names it by. `narrowGrants` keeps only the grants
+the given list names.
+
 ## Key caching
 
 Local verification (no `creator`) caches each signing key per realm and key id for 5 minutes, in
