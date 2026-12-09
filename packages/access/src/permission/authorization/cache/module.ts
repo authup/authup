@@ -86,11 +86,11 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
         this.current = undefined;
     }
 
-    async createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator> {
+    async withCatalog<T>(use: (catalog: Catalog) => Promise<T>): Promise<T> {
         const read = this.get();
 
         try {
-            return await createAuthorizationEvaluator({ ...input, catalog: await read }, this.options.evaluator);
+            return await use(await read);
         } catch (e) {
             if (!isAuthorizationCatalogStaleError(e)) {
                 throw e;
@@ -101,6 +101,10 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
             this.current = undefined;
         }
 
-        return createAuthorizationEvaluator({ ...input, catalog: await this.get() }, this.options.evaluator);
+        return use(await this.get());
+    }
+
+    createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator> {
+        return this.withCatalog((catalog) => createAuthorizationEvaluator({ ...input, catalog }, this.options.evaluator));
     }
 }

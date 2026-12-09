@@ -6,9 +6,14 @@
  */
 
 import type { AuthorizationCatalog } from '@authup/access';
-import { AuthorizationCatalogCache, isPermissionError } from '@authup/access';
+import { AuthorizationCatalogCache, isAuthorizationCatalogStaleError, isPermissionError } from '@authup/access';
 import type { OAuth2TokenPermission } from '@authup/specs';
-import { describe, expect, it } from 'vitest';
+import { 
+    describe, 
+    expect, 
+    it, 
+    vi, 
+} from 'vitest';
 import { buildRequestActor, setRequestIdentity } from '../../src/index.ts';
 
 const identity = {
@@ -117,7 +122,7 @@ describe('buildRequestActor', () => {
         expect(first).toHaveLength(1);
         expect(first[0].permission.name).toBe('post_read');
         expect(first[0].realmScope).toBe('any');
-        expect(await actor.grants!()).toBe(first);
+        expect(await actor.grants!()).toEqual(first);
         expect(reads()).toBe(1);
     });
 
@@ -126,5 +131,80 @@ describe('buildRequestActor', () => {
         const actor = buildRequestActor(new Request('http://localhost/'), { catalog, grants: [grant('post_read')] });
 
         expect(await actor.grants!()).toEqual([]);
+    });
+
+    it('resolves the grants once for grants() and every narrowGrants', async () => {
+        let reads = 0;
+        const catalog = new AuthorizationCatalogCache({
+            read: async () => {
+                reads++;
+
+                return buildCatalog(['post_read', 'post_write']);
+            },
+        });
+        const spy = vi.spyOn(catalog, 'withCatalog');
+        const create = vi.spyOn(catalog, 'createEvaluator');
+        const request = new Request('http://localhost/');
+
+        setRequestIdentity(request, identity);
+
+        const actor = buildRequestActor(request, {
+            catalog,
+            grants: [grant('post_read', { realm_scope: 'any' }), grant('post_write', { realm_scope: 'any' })],
+        });
+
+        const bindings = await actor.grants!();
+
+        for (const binding of bindings) {
+            const narrowed = actor.permissionEvaluator.narrowGrants([binding]);
+
+            await narrowed.evaluate({ name: binding.permission.name });
+        }
+
+        await actor.permissionEvaluator.narrowGrants([]).evaluate({ name: 'post_read' }).catch(() => undefined);
+
+        // one resolution of the grants; every other call is an evaluator build
+        expect(spy).toHaveBeenCalledTimes(1 + create.mock.calls.length);
+        expect(reads).toBe(1);
+    });
+
+    it('refreshes a stale catalog once when resolving grants', async () => {
+        let reads = 0;
+        const catalog = new AuthorizationCatalogCache({
+            read: async () => {
+                reads++;
+
+                return buildCatalog(reads === 1 ? ['post_write'] : ['post_read', 'post_write']);
+            },
+        });
+        const request = new Request('http://localhost/');
+
+        setRequestIdentity(request, identity);
+
+        const actor = buildRequestActor(request, { catalog, grants: [grant('post_read', { realm_scope: 'any' })] });
+
+        const bindings = await actor.grants!();
+
+        expect(bindings).toHaveLength(1);
+        expect(reads).toBe(2);
+    });
+
+    it('fails closed when the refreshed catalog is still stale', async () => {
+        let reads = 0;
+        const catalog = new AuthorizationCatalogCache({
+            read: async () => {
+                reads++;
+
+                return buildCatalog(['post_write']);
+            },
+        });
+        const request = new Request('http://localhost/');
+
+        setRequestIdentity(request, identity);
+
+        const actor = buildRequestActor(request, { catalog, grants: [grant('post_read', { realm_scope: 'any' })] });
+
+        await expect(actor.grants!()).rejects.toSatisfy(isAuthorizationCatalogStaleError);
+        expect(reads).toBe(2);
     });
 });

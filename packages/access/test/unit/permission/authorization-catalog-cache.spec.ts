@@ -15,7 +15,8 @@ import {
 import type { AuthorizationCatalog, AuthorizationGrant, IdentityPolicyData } from '../../../src/index.ts';
 import {
     AUTHORIZATION_CATALOG_CACHE_MAX_AGE, 
-    AuthorizationCatalogCache, 
+    AuthorizationCatalogCache,
+    AuthorizationCatalogStaleError,
     isAuthorizationCatalogStaleError, 
     reachesRecord,
 } from '../../../src/index.ts';
@@ -308,5 +309,33 @@ describe('core/authorization/catalog-cache', () => {
                 read: async () => buildCatalog([]),
             })).toThrow(TypeError);
         });
+    });
+
+    it('withCatalog retries once on a stale catalog', async () => {
+        let reads = 0;
+        const cache = new AuthorizationCatalogCache({
+            read: async () => {
+                reads++;
+
+                return buildCatalog(['post_read']);
+            },
+        });
+        let calls = 0;
+
+        const result = await cache.withCatalog(async () => {
+            calls++;
+
+            if (calls === 1) {
+                throw new AuthorizationCatalogStaleError('stale');
+            }
+
+            return 'ok';
+        });
+
+        expect(result).toBe('ok');
+        expect(reads).toBe(2);
+        await expect(cache.withCatalog(async () => {
+            throw new AuthorizationCatalogStaleError('stale');
+        })).rejects.toSatisfy(isAuthorizationCatalogStaleError);
     });
 });

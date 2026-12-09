@@ -40,6 +40,13 @@ export interface IAuthorizationCatalogCache {
     invalidate(): void;
 
     /**
+     * Runs `use` over the cached catalog. When it throws
+     * `AuthorizationCatalogStaleError` the catalog is read again and `use`
+     * runs once more; still stale, the error propagates.
+     */
+    withCatalog<T>(use: (catalog: AuthorizationEvaluatorInput['catalog']) => Promise<T>): Promise<T>;
+
+    /**
      * An evaluator over the cached catalog. A catalog the grants outdate
      * (`AuthorizationCatalogStaleError`) is read again once; still stale,
      * the error propagates.
