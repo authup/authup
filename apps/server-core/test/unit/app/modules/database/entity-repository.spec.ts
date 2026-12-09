@@ -17,6 +17,7 @@ import {
     it,
 } from 'vitest';
 import {
+    ClientEntity,
     PolicyEntity,
     RealmEntity,
     RoleEntity,
@@ -302,9 +303,18 @@ describe('app/modules/database/repositories/entity', () => {
 
         it('should answer a duplicate key on a policy tree write with a conflict', async () => {
             const name = `policy-${randomUUID()}`;
+            const clientRepository = suite.dataSource.getRepository(ClientEntity);
+            const client = await clientRepository.save(clientRepository.create({
+                name: `client-${randomUUID()}`,
+                realmId: realm.id,
+            }));
+
+            created.push({ target: ClientEntity, id: client.id });
+
             const policy = await policies.save(policies.create({
                 name,
                 type: 'time',
+                clientId: client.id,
                 realmId: realm.id,
                 start: '08:00',
                 end: '16:00',
@@ -315,6 +325,7 @@ describe('app/modules/database/repositories/entity', () => {
             const error = await policies.save(policies.create({
                 name,
                 type: 'time',
+                clientId: client.id,
                 realmId: realm.id,
                 start: '08:00',
                 end: '16:00',
