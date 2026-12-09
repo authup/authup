@@ -8,8 +8,8 @@
 import type { IPermissionEvaluator } from '../../evaluator/index.ts';
 import { isAuthorizationCatalogStaleError } from '../check.ts';
 import { buildAuthorizationSnapshot, createAuthorizationEvaluator } from '../module.ts';
-import type { AuthorizationEvaluatorInput, AuthorizationGrant, AuthorizationSnapshot } from '../types.ts';
-import type { AuthorizationCatalogCacheOptions, IAuthorizationCatalogCache } from './types.ts';
+import type { AuthorizationEvaluatorInput, AuthorizationGrant } from '../types.ts';
+import type { AuthorizationCatalogCacheOptions, AuthorizationCatalogView, IAuthorizationCatalogCache } from './types.ts';
 
 type Catalog = AuthorizationEvaluatorInput['catalog'];
 
@@ -86,11 +86,11 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
         this.current = undefined;
     }
 
-    async withCatalog<T>(use: (catalog: Catalog) => Promise<T>): Promise<T> {
+    async withCatalog<T>(use: (view: AuthorizationCatalogView) => Promise<T>): Promise<T> {
         const read = this.get();
 
         try {
-            return await use(await read);
+            return await use(this.pin(await read));
         } catch (e) {
             if (!isAuthorizationCatalogStaleError(e)) {
                 throw e;
@@ -101,18 +101,21 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
             this.current = undefined;
         }
 
-        return use(await this.get());
+        return use(this.pin(await this.get()));
     }
 
     createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator> {
-        return this.withCatalog((catalog) => this.createEvaluatorOver(catalog, input));
+        return this.withCatalog((view) => view.createEvaluator(input));
     }
 
-    createEvaluatorOver(catalog: Catalog, input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator> {
-        return createAuthorizationEvaluator({ ...input, catalog }, this.options.evaluator);
-    }
-
-    buildSnapshot(catalog: Catalog, grants: AuthorizationGrant[]): Promise<AuthorizationSnapshot> {
-        return buildAuthorizationSnapshot({ catalog, grants }, { validators: this.options.evaluator?.validators });
+    protected pin(catalog: Catalog): AuthorizationCatalogView {
+        return {
+            catalog,
+            buildSnapshot: (grants: AuthorizationGrant[]) => buildAuthorizationSnapshot(
+                { catalog, grants },
+                { validators: this.options.evaluator?.validators },
+            ),
+            createEvaluator: (input) => createAuthorizationEvaluator({ ...input, catalog }, this.options.evaluator),
+        };
     }
 }

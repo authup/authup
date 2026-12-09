@@ -95,7 +95,7 @@ function build(grants: OAuth2TokenPermission[], withCatalog = true) {
     return {
         actor: buildActor({
             identity, 
-            catalog: withCatalog ? catalog : undefined, 
+            catalogCache: withCatalog ? catalog : undefined, 
             grants, 
         }),
         reads: () => reads,
@@ -173,7 +173,7 @@ describe('buildActor', () => {
 
     it('answers no grants and evaluates denied for an anonymous actor', async () => {
         const catalog = new AuthorizationCatalogCache({ read: async () => buildCatalog(['post_read']) });
-        const actor = buildActor({ catalog, grants: [grant('post_read', { realm_scope: 'any' })] });
+        const actor = buildActor({ catalogCache: catalog, grants: [grant('post_read', { realm_scope: 'any' })] });
 
         expect(await actor.grants!()).toEqual([]);
         await expect(actor.permissionEvaluator.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
@@ -189,10 +189,9 @@ describe('buildActor', () => {
             },
         });
         const spy = vi.spyOn(catalog, 'withCatalog');
-        const create = vi.spyOn(catalog, 'createEvaluator');
         const actor = buildActor({
             identity, 
-            catalog, 
+            catalogCache: catalog, 
             grants: [grant('post_read', { realm_scope: 'any' }), grant('post_write', { realm_scope: 'any' })], 
         });
 
@@ -206,8 +205,7 @@ describe('buildActor', () => {
 
         await actor.permissionEvaluator.narrowGrants([]).evaluate({ name: 'post_read' }).catch(() => undefined);
 
-        // one resolution of the grants; every other call is an evaluator build
-        expect(spy).toHaveBeenCalledTimes(1 + create.mock.calls.length);
+        expect(spy).toHaveBeenCalledTimes(1);
         expect(reads).toBe(1);
     });
 
@@ -222,7 +220,7 @@ describe('buildActor', () => {
         });
         const actor = buildActor({
             identity, 
-            catalog, 
+            catalogCache: catalog, 
             grants: [grant('post_read', { realm_scope: 'any' })], 
         });
 
@@ -243,7 +241,7 @@ describe('buildActor', () => {
         });
         const actor = buildActor({
             identity, 
-            catalog, 
+            catalogCache: catalog, 
             grants: [grant('post_read', { realm_scope: 'any' })], 
         });
 
@@ -275,7 +273,7 @@ describe('buildActor', () => {
         });
         const actor = buildActor({
             identity,
-            catalog,
+            catalogCache: catalog,
             grants: [grant('post_read', { realm_scope: 'any', policies: ['day'] })],
         });
 
@@ -296,7 +294,7 @@ describe('buildActor', () => {
         });
         const actor = buildActor({
             identity,
-            catalog,
+            catalogCache: catalog,
             grants: [grant('post_read', { realm_scope: 'any', policies: ['day'] })],
         });
 
@@ -312,10 +310,71 @@ describe('buildActor', () => {
 
         const fresh = buildActor({
             identity,
-            catalog,
+            catalogCache: catalog,
             grants: [grant('post_read', { realm_scope: 'any', policies: ['day'] })],
         });
 
         await expect(fresh.permissionEvaluator.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
+    });
+
+    it('pairs the grants in one snapshot pass when one is dropped', async () => {
+        const document : AuthorizationCatalog = {
+            policies: { binding: { type: 'permissionBinding' }, unknown: { type: 'nope' } },
+            permissions: [
+                {
+                    name: 'post_read', 
+                    realmId: null, 
+                    clientId: null, 
+                    decisionStrategy: null, 
+                    policies: ['binding'],
+                },
+                {
+                    name: 'post_write', 
+                    realmId: null, 
+                    clientId: null, 
+                    decisionStrategy: null, 
+                    policies: ['binding', 'unknown'],
+                },
+                {
+                    name: 'post_drop', 
+                    realmId: null, 
+                    clientId: null, 
+                    decisionStrategy: null, 
+                    policies: ['binding'],
+                },
+            ],
+        };
+        const cache = new AuthorizationCatalogCache({ read: async () => document });
+        let snapshots = 0;
+        const original = cache.withCatalog.bind(cache);
+
+        vi.spyOn(cache, 'withCatalog').mockImplementation((use) => original((view) => use({
+            ...view,
+            buildSnapshot: (grants) => {
+                snapshots++;
+
+                return view.buildSnapshot(grants);
+            },
+        })));
+
+        const actor = buildActor({
+            identity,
+            catalogCache: cache,
+            grants: [
+                grant('post_read', { realm_scope: 'any' }),
+                grant('post_write', { realm_scope: 'any' }),
+                grant('post_drop', { realm_scope: 'own' }),
+            ],
+        });
+
+        const bindings = await actor.grants!();
+
+        expect(snapshots).toBe(1);
+        expect(bindings.map((b) => b.permission.name)).toEqual(['post_read', 'post_drop']);
+
+        const narrowed = actor.permissionEvaluator.narrowGrants(bindings);
+
+        await expect(narrowed.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
+        await expect(narrowed.evaluate({ name: 'post_write' })).rejects.toSatisfy(isPermissionError);
     });
 });

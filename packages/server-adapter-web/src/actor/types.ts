@@ -16,7 +16,7 @@ export type BuildActorOptions = {
      * The authorization catalog the evaluator is built over. Without it every
      * evaluation is denied.
      */
-    catalog?: IAuthorizationCatalogCache,
+    catalogCache?: IAuthorizationCatalogCache,
     /**
      * The grants the identity holds, in the wire form a token
      * carries (`permissions` of the verification result).

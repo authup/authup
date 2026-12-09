@@ -124,7 +124,7 @@ const data = await verifyRequest(request, {
 | `verifyRequest` | function | Verifies one `Request` |
 | `VerifyRequestOptions` | type | The option object above |
 | `assertIdentity` | function | Returns the identity, throws `UnauthorizedError` when `undefined` |
-| `buildActor`, `BuildActorOptions` | function, type | An `ActorContext` over an authorization catalog; denies everything without one. Stateless: the framework keeps the actor per request |
+| `buildActor`, `BuildActorOptions` | function, type | An `ActorContext` over an authorization catalog cache (`catalogCache`); denies everything without one. Stateless: the framework keeps the actor per request |
 
 ## Notes
 

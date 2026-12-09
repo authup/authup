@@ -8,8 +8,8 @@
 import type {
     ActorContext,
     ActorIdentity,
+    AuthorizationCatalogView,
     AuthorizationGrant,
-    IAuthorizationCatalogCache,
     INarrowablePermissionEvaluator,
     IPermissionEvaluator,
     PermissionCompileContext,
@@ -17,13 +17,12 @@ import type {
     PermissionEvaluationContext,
     PermissionPolicyBinding,
 } from '@authup/access';
-import { PermissionError, isSameGrant } from '@authup/access';
+import { PermissionError, buildPermissionKey, isSameGrant } from '@authup/access';
 import type { BuildActorOptions } from './types.ts';
 
 type GrantPair = { grant: AuthorizationGrant, binding: PermissionPolicyBinding };
 
-type Catalog = Parameters<IAuthorizationCatalogCache['buildSnapshot']>[0];
-type Snapshot = { catalog: Catalog, pairs: GrantPair[] };
+type Snapshot = { view: AuthorizationCatalogView, pairs: GrantPair[] };
 type SnapshotSource = () => Promise<Snapshot>;
 type GrantsSource = (snapshot: Snapshot) => AuthorizationGrant[];
 
@@ -31,36 +30,41 @@ function namesOf(ctx: { name: string | string[] }) : string {
     return Array.isArray(ctx.name) ? ctx.name.join(', ') : ctx.name;
 }
 
+function buildGrantKey(grant: AuthorizationGrant) : string {
+    return `${buildPermissionKey({
+        name: grant.name, 
+        realmId: grant.realm_id ?? null, 
+        clientId: grant.client_id ?? null, 
+    })}/${grant.realm_scope ?? 'own'}`;
+}
+
 /**
- * The binding of each wire grant over one catalog value, with the cache's
- * validators. A grant that resolves to nothing is dropped; when that happens
- * the grants are resolved one by one so the pairing stays exact.
+ * The binding of each wire grant over one pinned catalog, in one pass. The
+ * snapshot keeps the input order and only removes grants, so each binding
+ * belongs to the next grant with its permission key and realm scope.
  */
-async function resolvePairs(
-    cache: IAuthorizationCatalogCache,
-    catalog: Catalog,
-    grants: AuthorizationGrant[],
-) : Promise<GrantPair[]> {
+async function resolvePairs(view: AuthorizationCatalogView, grants: AuthorizationGrant[]) : Promise<GrantPair[]> {
     if (grants.length === 0) {
         return [];
     }
 
-    const all = await cache.buildSnapshot(catalog, grants);
-    const resolved = all.grants ?? [];
-
-    if (resolved.length === grants.length) {
-        return grants.map((grant, index) => ({ grant, binding: resolved[index] }));
-    }
-
+    const resolved = (await view.buildSnapshot(grants)).grants ?? [];
     const pairs : GrantPair[] = [];
+    let next = 0;
 
-    for (const grant of grants) {
-        const one = await cache.buildSnapshot(catalog, [grant]);
-        const binding = one.grants?.[0];
+    for (const binding of resolved) {
+        const key = `${buildPermissionKey(binding.permission)}/${binding.realmScope ?? 'own'}`;
 
-        if (binding) {
-            pairs.push({ grant, binding });
+        while (next < grants.length && buildGrantKey(grants[next]) !== key) {
+            next++;
         }
+
+        if (next === grants.length) {
+            break;
+        }
+
+        pairs.push({ grant: grants[next], binding });
+        next++;
     }
 
     return pairs;
@@ -82,9 +86,9 @@ class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
     }
 
     protected async resolve(ctx: { name: string | string[] }) : Promise<IPermissionEvaluator> {
-        const { catalog, identity } = this.options;
+        const { catalogCache, identity } = this.options;
 
-        if (!catalog) {
+        if (!catalogCache) {
             throw PermissionError.denied(namesOf(ctx));
         }
 
@@ -92,7 +96,7 @@ class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
             const evaluator = (async () => {
                 const snapshot = await this.snapshot();
 
-                return catalog.createEvaluatorOver(snapshot.catalog, {
+                return snapshot.view.createEvaluator({
                     identity: identity ? { ...identity } : undefined,
                     grants: identity ? this.grants(snapshot) : undefined,
                 });
@@ -149,16 +153,16 @@ export function buildActor(options: BuildActorOptions = {}) : ActorContext<Actor
     const wire = options.grants ?? [];
     let snapshot : Promise<Snapshot> | undefined;
     const resolveOnce = () : Promise<Snapshot> => {
-        const { catalog, identity } = options;
+        const { catalogCache, identity } = options;
 
-        if (!catalog) {
+        if (!catalogCache) {
             return Promise.reject(PermissionError.denied('catalog'));
         }
 
         if (!snapshot) {
-            const current = catalog.withCatalog(async (document) => ({
-                catalog: document,
-                pairs: identity ? await resolvePairs(catalog, document, wire) : [],
+            const current = catalogCache.withCatalog(async (view) => ({
+                view,
+                pairs: identity ? await resolvePairs(view, wire) : [],
             }));
 
             snapshot = current;
@@ -176,10 +180,11 @@ export function buildActor(options: BuildActorOptions = {}) : ActorContext<Actor
         permissionEvaluator: new ActorPermissionEvaluator(options, resolveOnce, () => wire),
         identity: options.identity,
         grants: async () => {
-            if (!options.identity || !options.catalog) {
+            if (!options.identity || !options.catalogCache) {
                 return [];
             }
 
+            // a grant whose tree cannot be stored is evaluated but not listed: delegation checks fail closed
             return (await resolveOnce()).pairs.map((pair) => pair.binding);
         },
     };

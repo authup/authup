@@ -32,6 +32,23 @@ export type AuthorizationCatalogCacheOptions = {
     evaluator?: AuthorizationEvaluatorOptions,
 };
 
+/**
+ * One catalog read, pinned, with the cache's own `evaluator` options:
+ * everything built from a view decides by the same catalog whatever the
+ * cache holds meanwhile.
+ */
+export type AuthorizationCatalogView = {
+    catalog: AuthorizationEvaluatorInput['catalog'],
+    /**
+     * The storable snapshot of `grants` over the pinned catalog.
+     */
+    buildSnapshot: (grants: AuthorizationGrant[]) => Promise<AuthorizationSnapshot>,
+    /**
+     * An evaluator over the pinned catalog.
+     */
+    createEvaluator: (input: Omit<AuthorizationEvaluatorInput, 'catalog'>) => Promise<IPermissionEvaluator>,
+};
+
 export interface IAuthorizationCatalogCache {
     /**
      * The catalog, read once per `maxAge`. Concurrent callers share one
@@ -45,11 +62,11 @@ export interface IAuthorizationCatalogCache {
     invalidate(): void;
 
     /**
-     * Runs `use` over the cached catalog. When it throws
+     * Runs `use` over a pinned view of the cached catalog. When it throws
      * `AuthorizationCatalogStaleError` the catalog is read again and `use`
      * runs once more; still stale, the error propagates.
      */
-    withCatalog<T>(use: (catalog: AuthorizationEvaluatorInput['catalog']) => Promise<T>): Promise<T>;
+    withCatalog<T>(use: (view: AuthorizationCatalogView) => Promise<T>): Promise<T>;
 
     /**
      * An evaluator over the cached catalog. A catalog the grants outdate
@@ -57,23 +74,4 @@ export interface IAuthorizationCatalogCache {
      * the error propagates.
      */
     createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator>;
-
-    /**
-     * An evaluator over the given catalog value (not the cached one), with
-     * the cache's own `evaluator` options. Several evaluators built over one
-     * value decide by the same catalog whatever the cache holds meanwhile.
-     */
-    createEvaluatorOver(
-        catalog: AuthorizationEvaluatorInput['catalog'],
-        input: Omit<AuthorizationEvaluatorInput, 'catalog'>,
-    ): Promise<IPermissionEvaluator>;
-
-    /**
-     * The storable snapshot of `grants` over the given catalog value, with the
-     * cache's own `evaluator` validators.
-     */
-    buildSnapshot(
-        catalog: AuthorizationEvaluatorInput['catalog'],
-        grants: AuthorizationGrant[],
-    ): Promise<AuthorizationSnapshot>;
 }

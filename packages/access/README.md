@@ -220,7 +220,7 @@ Every policy accepts `invert`. Policy data is a `PolicyData` bag keyed by the ty
 | `createAuthorizationEvaluator` | function | An evaluator over the catalog, the introspected grants and the identity |
 | `createAuthorizationCheckEvaluator` | function | An evaluator over the batch check answer |
 | `ActorContext`, `ActorIdentity`, `INarrowablePermissionEvaluator` | type, interface | What a service receives instead of a request (`@authup/server-kit` re-exports them) |
-| `AuthorizationCatalogCache` | class | Reads the catalog once per `maxAge`, builds evaluators over it and offers `withCatalog(use)` (`@authup/server-kit` re-exports it) |
+| `AuthorizationCatalogCache` | class | Reads the catalog once per `maxAge`, builds evaluators over it and offers `withCatalog(use)`, which hands `use` one pinned catalog view (`buildSnapshot`, `createEvaluator`) (`@authup/server-kit` re-exports it) |
 | `isSameGrant` | function | Whether two grants name the same permission, reach and policy |
 | `AuthorizationCatalogStaleError`, `isAuthorizationCatalogStaleError` | class, function | The refetch signal |
 | `projectAuthorizationPolicy`, `AUTHORIZATION_POLICY_WITHHELD_TYPE` | function, const | The wire projection of a policy tree, and the node type the server sends in place of a tree the caller may not read |

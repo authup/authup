@@ -71,7 +71,7 @@ new ClientAuthenticationHook({
     ),
 }).attach(client);
 
-const catalog = new AuthorizationCatalogCache({ read: () => client.authorization.get() });
+const catalogCache = new AuthorizationCatalogCache({ read: () => client.authorization.get() });
 
 export async function handle(request: Request): Promise<Response> {
     const data = await verifyRequest(request, { tokenVerifier });
@@ -81,11 +81,12 @@ export async function handle(request: Request): Promise<Response> {
             id: data.sub,
             realmId: data.realm_id,
             realmName: data.realm_name,
-            clientId: data.client_id,
+            // a user names no client, as in the authup server
+            clientId: data.sub_kind === 'client' ? data.sub : null,
         } :
         undefined;
 
-    const actor = buildActor({ identity, grants: data?.permissions, catalog });
+    const actor = buildActor({ identity, grants: data?.permissions, catalogCache });
 
     const { id } = assertIdentity(actor.identity);
     await actor.permissionEvaluator.evaluate({ name: 'post_read' });
@@ -97,9 +98,9 @@ export async function handle(request: Request): Promise<Response> {
 | Helper | Purpose |
 |---|---|
 | `assertIdentity(identity)` | Returns the identity, throws `UnauthorizedError` when `undefined` |
-| `buildActor({ identity?, grants?, catalog? })` | An `ActorContext`; the evaluator is built on the first evaluation |
+| `buildActor({ identity?, grants?, catalogCache? })` | An `ActorContext`; the evaluator is built on the first evaluation |
 
-Without a `catalog` every evaluation is denied. `grants` are the token's own `permissions`
+Without a `catalogCache` every evaluation is denied. `grants` are the token's own `permissions`
 (wire form), passed to the evaluator as they are. `actor.grants()` resolves them against the catalog
 to `PermissionPolicyBinding`s, lazily and once; `narrowGrants` keeps only the grants those bindings name.
 
