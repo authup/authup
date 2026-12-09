@@ -378,15 +378,15 @@ The top-level object has five optional arrays. Items at this level are **global*
 
 ### Policy Extra Attributes
 
-Policies use `extraAttributes` for their type-specific configuration. All attribute keys use **camelCase** (the policy `type` values, e.g. `realm_match`, remain snake_case: they are enum values, not property keys).
+Policies use `extraAttributes` for their type-specific configuration. All attribute keys use **camelCase** (the policy `type` values, e.g. `realmMatch`, are camelCase too).
 
 | Policy Type | Attribute | Type | Description |
 |---|---|---|---|
 | `composite` | `decisionStrategy` | `string` | `unanimous` or `affirmative` |
-| `realm_match` | `attributeName` | `string[]` | Entity attributes to match against identity realm |
-| `realm_match` | `attributeNameStrict` | `boolean` | Require all listed attributes to match |
-| `realm_match` | `identityMasterMatchAll` | `boolean` | Whether master realm identities bypass realm checks |
-| `realm_match` | `attributeNullMatchAll` | `boolean` | Whether `null` attribute values match any realm |
+| `realmMatch` | `attributeName` | `string[]` | Entity attributes to match against identity realm |
+| `realmMatch` | `attributeNameStrict` | `boolean` | Require all listed attributes to match |
+| `realmMatch` | `identityMasterMatchAll` | `boolean` | Whether master realm identities bypass realm checks |
+| `realmMatch` | `attributeNullMatchAll` | `boolean` | Whether `null` attribute values match any realm |
 | `attributes` | `query` | `object` | MongoDB-style query (e.g. `{ realmId: { $ne: null } }`) |
 | `time` | `start` | `string` | ISO 8601 start datetime |
 | `time` | `end` | `string` | ISO 8601 end datetime |
@@ -397,7 +397,7 @@ Example: defining a realm-match policy with custom settings:
 policies:
   - attributes:
       name: system.realm-match
-      type: realm_match
+      type: realmMatch
       builtIn: true
     extraAttributes:
       attributeName:
@@ -416,14 +416,14 @@ startup), but **user-authored** policies do not.
 
 A stale `snake_case` policy silently changes meaning:
 
-- an `invert: true` `attribute_names` denylist (e.g. `["name_locked", "status_message"]`) or an
+- an `invert: true` `attributeNames` denylist (e.g. `["name_locked", "status_message"]`) or an
   `invert: true` `attributes` policy (e.g. `{ realm_id: … }`) **fails open**: the camelCase
   attribute keys no longer match, so the deny never fires;
-- a non-inverted `attributes` / attribute-mode `realm_match` constraint **stops matching** (denying
+- a non-inverted `attributes` / attribute-mode `realmMatch` constraint **stops matching** (denying
   legitimate access, or silently dropping the realm constraint).
 
-**Action:** after upgrading, re-save every custom (non-built-in) `attribute_names`, `attributes`, or
-attribute-mode `realm_match` policy (via `PUT /policies/:id`, the admin UI, or a provisioning
+**Action:** after upgrading, re-save every custom (non-built-in) `attributeNames`, `attributes`, or
+attribute-mode `realmMatch` policy (via `PUT /policies/:id`, the admin UI, or a provisioning
 `replace`) using camelCase field references. Re-saving re-serializes the stored configuration under
 the current contract and restores the intended decision.
 :::

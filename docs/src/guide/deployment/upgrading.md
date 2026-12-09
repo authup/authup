@@ -24,7 +24,7 @@ on every start, so a file is the only lasting route. List the denied field names
 policies:
   - attributes:
       name: system.user-names-self-manage
-      type: attribute_names
+      type: attributeNames
       invert: true
       builtIn: true
     extraAttributes:
@@ -38,7 +38,7 @@ policies:
         - emailVerified
 ```
 
-The list above is the default minus `attributes`; check it against `buildPolicies` in the default provisioning source of your release. If you replaced
+The list above is the default list without `attributes`. If you replaced
 `user_self_manage` with your own allowlist, list `attributes` next to any `attributes.<key>`
 entry. A dotted entry matches a leaf path only: `{ tier: { level: 1 } }` is `attributes.tier.level`.
 
