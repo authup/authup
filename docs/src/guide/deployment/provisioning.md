@@ -834,8 +834,8 @@ Entities are synchronized in dependency order:
    4. Permissions (realm-scoped)
    5. Roles (realm-scoped)
    6. Clients (with nested policies, then permissions/roles)
-   6. Users
-   7. The permission, role and scope assignments of every role, client and user above
+   7. Users
+   8. The permission, role and scope assignments of every role, client and user above
 
 Within a realm, an assignment may name any entity of the same realm, wherever the file
 declares it: assignments are made once every entity of the realm exists. Global entities

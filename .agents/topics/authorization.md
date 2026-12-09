@@ -6,7 +6,7 @@ Loaded on demand, not imported by CLAUDE.md. Read it before changing this area.
 
 Permissions reference policies through a junction table (`auth_permission_policies`), not a direct FK. Each permission has a `decisionStrategy` (default: `unanimous`) controlling how multiple policies are combined.
 
-Policies are owned definitions like permissions and roles: a client-owned policy may be referenced only by rows of its own client (one owner per policy tree, permission-policy, grant narrowing, access policy), because deleting the client would otherwise cut a foreign link and silently widen a composite, permission or grant. `ClientService.delete` removes the client's permissions and policy trees through the repositories before the client row (RESTRICT FKs), detaching the access policy with `active=false` first.
+A client-owned policy is referenced only by rows of its own client (its tree, permission-policy links, grant narrowing, access policy), because deleting the client would otherwise cut a foreign link and silently widen a composite, permission or grant (#3769).
 
 ### Evaluation Layers
 
@@ -77,7 +77,8 @@ old snake_case shape. It is an upper bound on what may be asked, not an entitlem
   (`policyId`), a permission binding or a client access gate names any policy of the subtree,
   `PolicyService.delete` answers 409. The grant and gate FKs are `ON DELETE RESTRICT`, so no
   other path can detach one; a realm delete first releases its own policies
-  (`detachRealmPolicies`), since mysql checks `RESTRICT` row by row inside the cascade.
+  (`detachRealmPolicies`, every dialect), since mysql checks `RESTRICT` row by row inside the
+  cascade and sqlite the moment the policy row goes.
 - A tree failing projection is warned about: a definition keeps its entry with
   `policies: null`; a grant tree travels as its partial projection
   (`projectAuthorizationPolicyPartially`: only the subtree that cannot be projected is the
@@ -555,7 +556,7 @@ Defaults (declared in `app/modules/provisioning/sources/default/module.ts`):
     `clientId`, under the `clientMatch` data key, is non-null and equals the acting client's id
     (a global row never matches).
     Every gated site supplies the key (`RecordTarget.owner`, `EntityUpdateEvaluationResolvers.owner`:
-    a permission or role row's own `clientId`, a junction's definition owner, for role-permission
+    a permission, role or policy row's own `clientId`, a junction's definition owner, for role-permission
     the ROLE). Absent in a settled evaluation it is unevaluable and fails, never inverted;
     in a preliminary one it pends. Never matches a user. Backs the built-in `system.client-owned`
     policy. A grant carrying it is delegable like any held grant and keeps the policy, which

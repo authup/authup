@@ -15,6 +15,9 @@
  * described in entity metadata) is recreated over the three-column tuple with
  * the nullable members coalesced, so a global or client-less row still
  * collides on its name. The DDL around it is generated.
+ *
+ * `down()` restores UNIQUE(name, realm_id) and fails if two clients of a
+ * realm own policies of the same name.
  */
 
 import type { MigrationInterface, QueryRunner } from 'typeorm';

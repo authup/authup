@@ -115,11 +115,11 @@ serializers drop null fields. The entity type decides what it means.
 - a string `realmId` scopes the lookup; a key naming no realm is 400
   (`IRealmRepository.resolveOrFail`), never an unscoped lookup;
 - no value with a NAME key looks up the global row (`realmId: null`), and a name
-  upsert creates it there; on permission and role it also pins `clientId` (the
+  upsert creates it there; on permission, role and policy it also pins `clientId` (the
   body's or `null`), so it never addresses a client-owned row of the same name;
 - no value with a UUID key looks up by id alone.
 
-Permission and role share `findClientOwnedRowForSave`, which runs a
+Permission, role and policy share `findClientOwnedRowForSave`, which runs a
 `preEvaluateOneOf` over CREATE and UPDATE before the client lookup (no client
 existence probe) and validates the client id like create does.
 

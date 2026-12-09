@@ -25,9 +25,10 @@ import { ClientEntity } from '../client/entity.ts';
 import { RealmEntity } from '../realm/index.ts';
 
 @Unique(['name', 'clientId', 'realmId'])
-// A global row (realm_id NULL) is outside the constraint above, since every dialect treats
-// NULLs as distinct. The migration WidenClientSecretAndGlobalUniqueness1788782400000 adds a unique index
-// over the same tuple with the NULL coalesced; it is declared here, under a given name (the
+// A global or clientless row (realm_id or client_id NULL) is outside the constraint above,
+// since every dialect treats NULLs as distinct. The migration ClientOwnedPolicies1796816597381
+// (re)creates a unique index over the same tuple with client_id and realm_id coalesced (first
+// added by WidenClientSecretAndGlobalUniqueness1788782400000); it is declared here, under a given name (the
 // builder never names an index it does not synchronize), so the schema builder
 // matches it by name and leaves it alone (synchronize: false), because an expression index
 // cannot be described in entity metadata. Issue #3559.
