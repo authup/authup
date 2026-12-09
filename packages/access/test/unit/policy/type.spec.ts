@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { isValidupError } from 'validup';
 import { z } from 'zod';
 import type { IPolicyEvaluator } from '../../../src/index.ts';
 import {
@@ -95,6 +96,42 @@ describe('src/policy/type', () => {
             },
             data: { ip: { kind: 'value', schema: { type: 'string' } } },
         });
+    });
+
+    it('should run object-level checks and defaults of the zod object', async () => {
+        const definition = definePolicyType({
+            type: 'range',
+            options: z.strictObject({
+                min: z.number(),
+                max: z.number(),
+                limit: z.number().default(10),
+            }).refine((value) => value.min <= value.max, { path: ['max'] }),
+            evaluator,
+        });
+
+        await expect(definition.validator.run({ min: 10, max: 1 })).rejects.toSatisfy(isValidupError);
+        await expect(definition.validator.run({
+            id: 'f0000000-0000-7000-8000-000000000000',
+            name: 'range',
+            min: 1,
+            max: 10,
+        })).resolves.toEqual({
+            min: 1,
+            max: 10,
+            limit: 10,
+        });
+        await expect(definition.validator.run({
+            min: 1,
+            max: 10,
+            limit: 3,
+            invert: true,
+        }))
+            .resolves.toEqual({
+                min: 1,
+                max: 10,
+                limit: 3,
+                invert: true,
+            });
     });
 
     it('should let a custom type travel through the catalog projection', async () => {

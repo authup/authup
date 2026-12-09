@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { createValidator } from '@validup/zod';
-import { Container } from 'validup';
+import { buildIssuesForZodError } from '@validup/zod';
+import { Container, ValidupError } from 'validup';
 import type { ZodObject } from 'zod';
 import { z } from 'zod';
 import { AUTHORIZATION_POLICY_WITHHELD_TYPE } from '../../permission/authorization/constants.ts';
@@ -19,19 +19,36 @@ import type {
 
 const TYPE_PATTERN = /^[a-z][a-zA-Z0-9]{2,127}$/;
 
-function buildContainer(options: ZodObject) : Container<Record<string, any>> {
-    const container = new Container<Record<string, any>>();
-    const shape : Record<string, z.ZodType> = { invert: z.boolean().nullable().optional(), ...options.shape };
+/**
+ * Runs the whole zod object, so its object-level checks (`refine`) and its
+ * defaults apply. The input is first reduced to the declared keys: a policy
+ * row carries its entity columns (`id`, `name`, ...), which a strict object
+ * would otherwise refuse.
+ */
+class ZodOptionsContainer extends Container<Record<string, any>> {
+    protected schema: ZodObject;
 
-    for (const [key, schema] of Object.entries(shape)) {
-        if (schema.safeParse(undefined).success) {
-            container.mount(key, { optional: true }, createValidator(schema));
-        } else {
-            container.mount(key, createValidator(schema));
-        }
+    constructor(options: ZodObject) {
+        super();
+
+        this.schema = Object.hasOwn(options.shape, 'invert') ?
+            options :
+            options.safeExtend({ invert: z.boolean().nullable().optional() });
     }
 
-    return container;
+    override async run(input: Record<string, any> = {}) : Promise<Record<string, any>> {
+        const declared = Object.fromEntries(Object.keys(this.schema.shape)
+            .filter((key) => Object.hasOwn(input, key))
+            .map((key) => [key, input[key]]));
+
+        const result = await this.schema.safeParseAsync(declared);
+
+        if (!result.success) {
+            throw new ValidupError(buildIssuesForZodError(result.error, declared));
+        }
+
+        return result.data;
+    }
 }
 
 function buildOptionsSchema(options: ZodObject) : JSONSchema {
@@ -75,7 +92,7 @@ export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeD
 
     return {
         type: input.type,
-        validator: buildContainer(input.options),
+        validator: new ZodOptionsContainer(input.options),
         evaluator: input.evaluator,
         descriptor: {
             options: buildOptionsSchema(input.options),
