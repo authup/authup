@@ -174,7 +174,7 @@ describe('core/entities/client/service', () => {
             await service.getMany({}, actor);
 
             // secret is not part of the default projection, so the schema gate
-            // never fires: the one compile is the row reach, both rows lis
+            // never fires: the one compile is the row reach, both rows list
             const query = spy.mock.calls[0]![0];
             const applied = applyQuery(query, rows);
 
@@ -1644,7 +1644,7 @@ describe('core/entities/client/service', () => {
             const clientSave = repository.save.bind(repository);
 
             repository.save = async (e) => {
-                order.push(`client-save:${e.accessPolicyId}`);
+                order.push(`client-save:${e.accessPolicyId}:${e.active}`);
 
                 return clientSave(e);
             };
@@ -1680,7 +1680,7 @@ describe('core/entities/client/service', () => {
             await service.delete(entity.id, createAllowAllActor());
 
             expect(order).toEqual([
-                'client-save:null',
+                'client-save:null:false',
                 `permission-remove:${permission.id}`,
                 `tree:${root.id}`,
                 'client-remove',

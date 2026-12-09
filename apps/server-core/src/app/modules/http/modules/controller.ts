@@ -998,7 +998,7 @@ export class HTTPControllerModule {
     }
 
     createKeyController(container: IContainer) {
-        // the DI singleton carries the optional KEK cipher — never construc
+        // the DI singleton carries the optional KEK cipher — never construct
         // a fresh adapter here.
         const service = new KeyService({
             repository: container.resolve(OAuth2InjectionToken.KeyStore),

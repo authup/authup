@@ -63,7 +63,7 @@ import type { ISessionManager } from '../../authentication/session/types.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 
 /**
- * What decides who can present a client at the token endpoint and whether i
+ * What decides who can present a client at the token endpoint and whether it
  * may use the exchange grant there.
  */
 const TOKEN_EXCHANGE_AUTHENTICATION_KEYS = [
@@ -90,7 +90,7 @@ export type ClientServiceContext = {
      */
     pathRepository?: IPathRepository;
     /**
-     * The realm cipher behind the encrypted storage mode. Without it tha
+     * The realm cipher behind the encrypted storage mode. Without it that
      * mode is refused and an encrypted value is never revealed.
      */
     cipher?: IRealmCipher;
@@ -238,7 +238,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             await actor.permissionEvaluator.preEvaluateOneOf({ name: CLIENT_READ_PERMISSIONS });
         }
 
-        // Every foreign read takes the reach evaluate, whatever the secre
+        // Every foreign read takes the reach evaluate, whatever the secret
         // projection: the row's configuration is realm-bound like its secret.
         if (!isMe) {
             await evaluateRecordOneOf(actor.permissionEvaluator, {
@@ -343,7 +343,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                     // A UUID key names one specific row and needs no realm.
                     return await this.repository.findOneWithSecret(where);
                 }
-
+ 
                 // Without a realm a name key addresses the row a create with
                 // the same body would write: the actor's realm. An actor
                 // without one cannot create here either, so it matches
@@ -407,7 +407,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
         // clients) so an API caller can't create or rename a client onto them: that would
         // collide on unique(name, realmId) or shadow the builtIn client.
         // Provisioning and runtime hooks bypass this service, so they remain
-        // free to manage the reserved clients. builtIn clients are exemp
+        // free to manage the reserved clients. builtIn clients are exempt
         // (they ARE the provisioned ones) but API callers can never produce a
         // builtIn client since the validator strips the flag.
         if (
@@ -508,7 +508,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 if (!isSelfEdit) {
                     await this.evaluateUpdate(actor, PermissionName.CLIENT_UPDATE, before, next, { realm: (row) => row.realmId });
 
-                    // A client already holds its own secret, so replacing i
+                    // A client already holds its own secret, so replacing it
                     // takes no authority over what the client delegates.
                     const changes = dropEchoes(input);
                     const changesAuthentication = TOKEN_EXCHANGE_AUTHENTICATION_KEYS
@@ -665,7 +665,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             throw new ValidationError('The path does not exist.');
         }
 
-        // a realm-less row can reach no folder at all, which is a differen
+        // a realm-less row can reach no folder at all, which is a different
         // refusal from naming a foreign one (PathService.create's wording)
         if (!realmId) {
             throw new ValidationError('A path needs a realm.');
@@ -870,9 +870,9 @@ export class ClientService extends AbstractEntityService implements IClientServi
 
         const { id: entityId } = entity;
 
-        // before the row goes: the cascade would drop the sessions withou
+        // before the row goes: the cascade would drop the sessions without
         // the back-channel logout and the cache drop a revoke performs; a
-        // session left unrevoked keeps the client, so a repeat retries i
+        // session left unrevoked keeps the client, so a repeat retries it
         const failed = await this.sessionManager?.revokeByOwner({ sub: entityId, subKind: 'client' }) ?? [];
 
         if (failed.length > 0) {
@@ -901,7 +901,9 @@ export class ClientService extends AbstractEntityService implements IClientServi
             const policy = await this.policyRepository.findOneById(client.accessPolicyId);
 
             if (policy && policy.clientId === client.id) {
+                // inactive too, so a failure further down leaves a closed client
                 client.accessPolicyId = null;
+                client.active = false;
                 await this.repository.save(client);
             }
         }
