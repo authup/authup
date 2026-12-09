@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { ValidationError } from '@authup/errors';
 import { describe, expect, it } from 'vitest';
 import { buildSelfWriteAttributeNames } from '../../../../../src/core/entities/attribute/index.ts';
 
@@ -32,5 +33,35 @@ describe('core/entities/attribute/names', () => {
     it('should name each path once', () => {
         expect(buildSelfWriteAttributeNames({ attributes: { a: { b: 1, c: 2 } }, locale: 'de' }).sort())
             .toEqual(['attributes', 'attributes.a', 'attributes.a.b', 'attributes.a.c', 'locale']);
+    });
+
+    it('should keep a deep but ordinary record', () => {
+        let value: Record<string, any> = { v: 1 };
+
+        for (let i = 0; i < 20; i++) {
+            value = { [`level${i}`]: value };
+        }
+
+        expect(buildSelfWriteAttributeNames({ attributes: { 'app.theme.dark': value } })).toHaveLength(25);
+    });
+
+    it('should refuse a path of too many segments before naming its prefixes', () => {
+        const started = Date.now();
+
+        expect(() => buildSelfWriteAttributeNames({ attributes: { ['.'.repeat(4000)]: 1 } }))
+            .toThrow(ValidationError);
+        expect(Date.now() - started).toBeLessThan(500);
+    });
+
+    it('should refuse a record whose names would grow past the budget', () => {
+        const segment = 'x'.repeat(200);
+        const key = Array.from({ length: 20 }, () => segment).join('.');
+        const attributes = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`${i}.${key}`, 1]));
+
+        const started = Date.now();
+
+        expect(() => buildSelfWriteAttributeNames({ attributes }))
+            .toThrow(ValidationError);
+        expect(Date.now() - started).toBeLessThan(500);
     });
 });

@@ -96,6 +96,16 @@ describe('http/controllers/user (self-manage)', () => {
         expect(current.attributes?.foo).toBeUndefined();
     });
 
+    // the names a self write is judged by are bounded before they are built
+    it('should refuse a self-edit whose attribute names would explode', async () => {
+        const attributes = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`k${i}`, { ['.'.repeat(4000)]: 1 }]));
+
+        await expectClientError(
+            () => selfClient.user.update(entity.id, { attributes }),
+            { status: 400 },
+        );
+    });
+
     it('should refuse a self-edit carrying an empty attributes object', async () => {
         await expectClientError(
             () => selfClient.user.update(entity.id, { attributes: {} }),
