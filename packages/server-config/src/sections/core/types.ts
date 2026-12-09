@@ -71,6 +71,14 @@ export type CoreConfig = {
      */
     provisioningDirectoryPath: string,
 
+    /**
+     * Modules registering custom policy types, each a path or a package
+     * name. A path (starting with `.` or `/`) resolves against rootPath.
+     *
+     * default: []
+     */
+    policyTypes: string[],
+
     // ----------------------------------------------------
 
     /**

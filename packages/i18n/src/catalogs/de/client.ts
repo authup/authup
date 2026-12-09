@@ -82,6 +82,10 @@ export const TranslatorTranslationClientGerman : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.POLICY_TYPE_CLIENT_MATCH]: 'Client-Abgleich',
     [TranslatorTranslationClientKey.POLICY_TYPE_IDENTITY]: 'Identität',
     [TranslatorTranslationClientKey.POLICY_TYPE_PERMISSION_BINDING]: 'Berechtigungsbindung',
+    [TranslatorTranslationClientKey.POLICY_TYPE_CUSTOM]: 'Eigener Typ',
+    [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED]: 'nicht registriert',
+    [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED_HINT]: 'Verweigert, bis der Typ registriert ist. Nur lesbar.',
+    [TranslatorTranslationClientKey.POLICY_OPTIONS_JSON_HINT]: 'Die Optionen des Typs als ein JSON-Objekt.',
 
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_UNANIMOUS]: 'Alle Richtlinien müssen positiv ausfallen.',
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_AFFIRMATIVE]: 'Mindestens eine Richtlinie muss positiv ausfallen.',

@@ -121,7 +121,10 @@ rows).
      `time` evaluators do; that is how `POST /authorization/check` derives its `max-age`.
 3. Register the type in `BuiltInPolicyType`, `BuiltInPolicyTypeMap`
    (`built-in/types.ts`; without this `definePolicyWithType` cannot author it) and
-   `PolicyDefaultEvaluators` (`policy/constants.ts`).
+   `PolicyDefaultEvaluators` (`policy/constants.ts`), and declare the data keys it reads in
+   `policy/type/built-in.ts`. A deployment adds a type without any of this, through
+   `definePolicyType` and the `policyTypes` config key (see the deployment guide
+   *Custom Policy Types*).
 4. Server-side persistence: add the config's attribute validators in
    `@authup/core-kit`'s policy validator so the API can persist it, and extend the kit's
    policy form components for the UI.

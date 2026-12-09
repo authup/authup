@@ -182,6 +182,7 @@ describe('core/authorization/module', () => {
                     policies: ['policy-visible'],
                 },
             ],
+            meta: { policyTypes: [] },
         });
         expect(catalog).not.toHaveProperty('identity');
         expect(JSON.stringify(catalog)).not.toContain('grants');
@@ -194,6 +195,7 @@ describe('core/authorization/module', () => {
         expect(catalog).toEqual({
             policies: {},
             permissions: [],
+            meta: { policyTypes: [] },
         });
     });
 

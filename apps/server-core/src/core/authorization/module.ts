@@ -258,5 +258,10 @@ export async function buildAuthorizationCatalog(
     return {
         policies,
         permissions: permissions.map(([, entry]) => entry),
+        meta: {
+            policyTypes: ctx.policyTypes.getAll()
+                .map((definition) => definition.type)
+                .filter((type) => !ctx.policyTypes.isBuiltIn(type)),
+        },
     };
 }
