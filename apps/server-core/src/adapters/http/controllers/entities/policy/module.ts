@@ -138,7 +138,6 @@ export class PolicyController {
     async getOne(
         @DPath('id') id: string,
         @DContext() event: IAppEvent,
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         options: { expanded?: boolean } = {},
     ): Promise<EntityRecordResponse<PolicyResponse>> {
         const actor = buildActorContext(event);
@@ -146,6 +145,7 @@ export class PolicyController {
             id,
             actor,
             getRequestRealmID(event),
+            { expanded: options.expanded === true },
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(policySchema, RECORD_QUERY_PARAMETERS) } };

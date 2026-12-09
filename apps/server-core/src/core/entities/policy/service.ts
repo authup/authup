@@ -38,7 +38,7 @@ import {
     retryOnStaleRow,
 } from '@authup/server-kit';
 import { POLICY_KEYS, PolicyAttributesValidator } from './attributes-validator.ts';
-import type { IPolicyRepository, IPolicyService } from './types.ts';
+import type { IPolicyRepository, IPolicyService, PolicyGetOneOptions } from './types.ts';
 import {
     decodeQuery,
     readResponseAttributeNames,
@@ -182,6 +182,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         idOrName: string,
         actor: ActorContext,
         realm?: string,
+        options: PolicyGetOneOptions = {},
     ): Promise<Policy> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
@@ -197,6 +198,11 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             owner: entity.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
         });
+
+        // a tree has one owner and realm, so the root's gate covers it
+        if (options.expanded) {
+            return this.repository.findDescendantsTree(entity);
+        }
 
         return entity;
     }
