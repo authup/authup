@@ -745,6 +745,73 @@ describe('core/entities/policy/service', () => {
         });
     });
 
+    describe('update serialized against concurrent writes (#4047)', () => {
+        function seedIdentity(types: string[]): Policy {
+            const row : Partial<Policy> & { types: string[] } = {
+                id: randomUUID(),
+                name: 'identity-race',
+                type: BuiltInPolicyType.IDENTITY,
+                builtIn: false,
+                invert: false,
+                realmId: null,
+                types,
+            };
+
+            return repository.seed(row as Policy);
+        }
+
+        it('should run an update\'s write through repository.transaction', async () => {
+            const entity = seedIdentity(['client']);
+
+            await service.update(entity.id, { displayName: 'Renamed' }, createAllowAllActor());
+
+            expect(repository.transactionCalls).toBe(1);
+        });
+
+        it('should run a create\'s write outside repository.transaction', async () => {
+            await service.create({ name: 'fresh', type: BuiltInPolicyType.COMPOSITE }, createAllowAllActor());
+
+            expect(repository.transactionCalls).toBe(0);
+        });
+
+        it('should authorize again when the stored options changed after authorization', async () => {
+            const entity = seedIdentity(['client']);
+
+            let done = false;
+
+            repository.beforeTransaction = async () => {
+                if (done) {
+                    return;
+                }
+
+                done = true;
+
+                const current = await repository.findOneById(entity.id);
+                const next : Partial<Policy> & { types: string[] } = { ...current, types: ['user'] };
+
+                // a concurrent options-only write, committed as a new row object
+                await repository.save(next as Policy);
+            };
+
+            const actor = createAllowAllActor();
+
+            await service.update(entity.id, { displayName: 'Renamed' }, actor);
+
+            const updates = actor.permissionEvaluator.evaluateCalls
+                .filter((call) => call.name === PermissionName.PERMISSION_UPDATE);
+
+            expect(repository.transactionCalls).toBe(2);
+            expect(updates.length).toBe(4);
+            expect((updates[2].data!.get(BuiltInPolicyType.ATTRIBUTES) as Record<string, any>).types)
+                .toEqual(['user']);
+
+            const stored = await repository.findOneById(entity.id) as Record<string, any>;
+
+            expect(stored.types).toEqual(['user']);
+            expect(stored.displayName).toEqual('Renamed');
+        });
+    });
+
     describe('save by name scoped to a realm', () => {
         async function seedPair() {
             const master = await realmRepository.resolve(undefined, true);
