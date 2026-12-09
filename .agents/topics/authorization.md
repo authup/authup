@@ -6,6 +6,8 @@ Loaded on demand, not imported by CLAUDE.md. Read it before changing this area.
 
 Permissions reference policies through a junction table (`auth_permission_policies`), not a direct FK. Each permission has a `decisionStrategy` (default: `unanimous`) controlling how multiple policies are combined.
 
+Policies are owned definitions like permissions and roles: a client-owned policy may be referenced only by rows of its own client (one owner per policy tree, permission-policy, grant narrowing, access policy), because deleting the client would otherwise cut a foreign link and silently widen a composite, permission or grant. `ClientService.delete` removes the client's permissions and policy trees through the repositories before the client row (RESTRICT FKs), detaching the access policy with `active=false` first.
+
 ### Evaluation Layers
 
 ```

@@ -31,6 +31,13 @@ DB_DRIVER_EXTRA={"allowPublicKeyRetrieval":true}
 `npm create authup` sets this for the MySQL it bundles with docker compose, which shares a
 private network with authup. PostgreSQL is not affected.
 
+### Provisioned permission policies resolve in their own client and realm first
+
+A provisioned permission's `policies: [name]` now resolves in the permission's own client, then
+its realm, then among the global policies. A name that only existed in another realm is no longer
+found and fails provisioning: declare the policy in the permission's realm (or client), or make
+it global.
+
 ## v1.0.0-beta.78 (was: next release after v1.0.0-beta.77)
 
 ### Custom user and role attributes move under `attributes`

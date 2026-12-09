@@ -163,3 +163,5 @@ SystemPolicyName.CLIENT_NAMES_SELF_MANAGE]`.
 throws when a named policy is not provisioned, and when relations are declared
 but the synchronizer was built without `policyRepository` /
 `permissionPolicyRepository`.
+
+`policies` on client and realm entries go through `synchronizeOwned`, never `synchronizeMany` (its top-level prune assumes the complete global set), and run before the entry's permissions. A permission's `policies: [name]` resolves in its client, then its realm, then global.
