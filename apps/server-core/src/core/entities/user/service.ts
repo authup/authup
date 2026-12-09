@@ -43,6 +43,7 @@ import {
 } from '../../query/index.ts';
 import { userSchema } from './schema.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
+import { buildSelfWriteAttributeNames } from '../attribute/index.ts';
 
 export type UserServiceContext = {
     repository: IUserRepository;
@@ -280,7 +281,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                     // A UUID key names one specific row and needs no realm.
                     return await this.repository.findOneBy(where);
                 }
- 
+
                 // Without a realm a name key addresses the row a create with
                 // the same body would write: the actor's realm. An actor
                 // without one cannot create here either, so it matches
@@ -386,7 +387,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                     realm: entity.realmId,
                     data: {
                         [BuiltInPolicyType.ATTRIBUTES]: validated,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: Object.keys(validated),
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: buildSelfWriteAttributeNames(validated),
                     },
                 });
             }

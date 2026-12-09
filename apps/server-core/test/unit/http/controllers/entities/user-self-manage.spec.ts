@@ -287,6 +287,44 @@ describe('http/controllers/user (self-manage)', () => {
             await setUserSelfManageDeniedNames(suite, () => previous);
         });
 
+        // a dotted entry governs one custom attribute, on both endpoints
+        describe('and one custom attribute denied by a dotted entry', () => {
+            beforeAll(async () => {
+                await setUserSelfManageDeniedNames(suite, (names) => [...names, 'attributes.tier']);
+            });
+
+            afterAll(async () => {
+                await setUserSelfManageDeniedNames(suite, (names) => names.filter((name) => name !== 'attributes.tier'));
+            });
+
+            it('should refuse the denied attribute and pass another through the user', async () => {
+                await expectClientError(
+                    () => selfClient.user.update(entity.id, { attributes: { tier: 'gold' } }),
+                    { status: 403 },
+                );
+
+                const { data: response } = await selfClient.user.update(entity.id, { attributes: { other: 'x' } });
+
+                expect(response.attributes?.other).toEqual('x');
+                expect(response.attributes?.tier).toBeUndefined();
+
+                await selfClient.user.update(entity.id, { attributes: { other: null } });
+            });
+
+            it('should refuse the denied attribute and pass another through the user-attributes endpoint', async () => {
+                await expectClientError(
+                    () => selfClient.userAttribute.create({ name: 'tier', value: 'gold' }),
+                    { status: 403 },
+                );
+
+                const { data: created } = await selfClient.userAttribute.create({ name: 'other', value: 'x' });
+
+                expect(created.name).toEqual('other');
+
+                await selfClient.userAttribute.delete(created.id);
+            });
+        });
+
         it('should let a user write its own custom attributes through the user', async () => {
             const { data: response } = await selfClient.user.update(entity.id, { attributes: { team: 'blue' } });
 

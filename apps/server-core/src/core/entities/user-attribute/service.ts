@@ -29,7 +29,7 @@ import {
     widenSparseRootProjection,
 } from '../../query/index.ts';
 import { userAttributeSchema } from './schema.ts';
-import { EntityAttributeValidator } from '../attribute/index.ts';
+import { EntityAttributeValidator, buildSelfWriteAttributeNames } from '../attribute/index.ts';
 
 const PROPERTY_NAMES : ReadonlySet<unknown> = new Set(Object.values(UserAttributeName));
 
@@ -53,10 +53,16 @@ export type UserAttributeServiceContext = {
 
 /**
  * A self write of a custom attribute changes the user's `attributes`: the
- * self-manage denylist decides it by that name, like a self-edit of the
- * user carrying `attributes` (#4038).
+ * self-manage policy judges it like a self-edit of the user carrying it.
  */
-const SELF_WRITE_ATTRIBUTE_NAMES = { [BuiltInPolicyType.ATTRIBUTE_NAMES]: ['attributes'] };
+function buildSelfWriteData(name: string, value: unknown): Record<string, any> {
+    const record = { attributes: { [name]: value } };
+
+    return {
+        [BuiltInPolicyType.ATTRIBUTES]: record,
+        [BuiltInPolicyType.ATTRIBUTE_NAMES]: buildSelfWriteAttributeNames(record),
+    };
+}
 
 export class UserAttributeService extends AbstractEntityService implements IUserAttributeService {
     protected repository: IUserAttributeRepository;
@@ -251,10 +257,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
                 // the write as it changes the user: one key of its custom
                 // attributes, so the self-manage denylist of user columns
                 // never matches an operator key that shares a column name
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: { attributes: { [data.name]: data.value } },
-                    ...SELF_WRITE_ATTRIBUTE_NAMES,
-                },
+                data: buildSelfWriteData(data.name, data.value),
             });
         } else {
             await evaluateRecord(actor.permissionEvaluator, {
@@ -326,10 +329,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             await evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_SELF_MANAGE,
                 realm: before.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: { attributes: { [entity.name]: entity.value } },
-                    ...SELF_WRITE_ATTRIBUTE_NAMES,
-                },
+                data: buildSelfWriteData(entity.name, entity.value),
             });
         } else {
             await this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, entity, { realm: (row) => row.realmId });
@@ -380,10 +380,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
                 await evaluateRecord(actor.permissionEvaluator, {
                     name: PermissionName.USER_SELF_MANAGE,
                     realm: entity.realmId,
-                    data: {
-                        [BuiltInPolicyType.ATTRIBUTES]: { attributes: { [entity.name]: null } },
-                        ...SELF_WRITE_ATTRIBUTE_NAMES,
-                    },
+                    data: buildSelfWriteData(entity.name, null),
                 });
             }
         }
