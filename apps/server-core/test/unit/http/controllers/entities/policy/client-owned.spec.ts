@@ -76,4 +76,29 @@ describe('client-owned policies', () => {
             { status: 400 },
         );
     });
+
+    it('addresses the client row on a name-key upsert', async () => {
+        const { data: a } = await suite.client.client.create(createFakeClient());
+
+        const global = await suite.client.policy.create(createFakeTimePolicy({ name: 'upsert-foo' }));
+
+        const first = await suite.client.policy.createOrUpdate('upsert-foo', createFakeTimePolicy({
+            name: 'upsert-foo',
+            clientId: a.id,
+        }));
+
+        expect(first.data.clientId).toEqual(a.id);
+        expect(first.data.id).not.toEqual(global.data.id);
+
+        const second = await suite.client.policy.createOrUpdate('upsert-foo', createFakeTimePolicy({
+            name: 'upsert-foo',
+            clientId: a.id,
+        }));
+
+        expect(second.data.id).toEqual(first.data.id);
+
+        const stored = await suite.client.policy.getOne(global.data.id);
+
+        expect(stored.data.clientId ?? null).toBeNull();
+    });
 });
