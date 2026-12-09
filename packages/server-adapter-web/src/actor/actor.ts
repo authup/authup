@@ -17,7 +17,12 @@ import type {
     PermissionEvaluationContext,
     PermissionPolicyBinding,
 } from '@authup/access';
-import { PermissionError, buildPermissionKey, isSameGrant } from '@authup/access';
+import {
+    AUTHORIZATION_POLICY_WITHHELD_TYPE,
+    PermissionError,
+    buildPermissionKey,
+    isSameGrant,
+} from '@authup/access';
 import type { BuildActorOptions } from './types.ts';
 
 type GrantPair = { grant: AuthorizationGrant, binding: PermissionPolicyBinding };
@@ -32,9 +37,9 @@ function namesOf(ctx: { name: string | string[] }) : string {
 
 function buildGrantKey(grant: AuthorizationGrant) : string {
     return `${buildPermissionKey({
-        name: grant.name, 
-        realmId: grant.realm_id ?? null, 
-        clientId: grant.client_id ?? null, 
+        name: grant.name,
+        realmId: grant.realm_id ?? null,
+        clientId: grant.client_id ?? null,
     })}/${grant.realm_scope ?? 'own'}`;
 }
 
@@ -71,6 +76,22 @@ async function resolvePairs(view: AuthorizationCatalogView, grants: Authorizatio
     }
 
     return pairs;
+}
+
+function isWithheld(policy: unknown) : boolean {
+    const text = JSON.stringify(policy) ?? '';
+
+    return text.includes(`"type":"${AUTHORIZATION_POLICY_WITHHELD_TYPE}"`);
+}
+
+/**
+ * Bindings with a withheld node compare equal whatever the value it hides, so
+ * a binding matching several different wire grants cannot say which one it
+ * names: none of them is kept.
+ */
+function isAmbiguous(matches: GrantPair[]) : boolean {
+    return matches.some((pair) => isWithheld(pair.binding.policies)) &&
+        new Set(matches.map((pair) => JSON.stringify(pair.grant))).size > 1;
 }
 
 class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
@@ -140,10 +161,18 @@ class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
         return new ActorPermissionEvaluator(this.options, this.snapshot, (snapshot) => {
             const own = this.grants(snapshot);
 
-            return snapshot.pairs
-                .filter((pair) => own.includes(pair.grant))
-                .filter((pair) => named.some((one) => isSameGrant(one, pair.binding)))
-                .map((pair) => pair.grant);
+            const held = snapshot.pairs.filter((pair) => own.includes(pair.grant));
+            const kept = new Set<GrantPair>();
+
+            for (const one of named) {
+                const matches = held.filter((pair) => isSameGrant(one, pair.binding));
+
+                if (!isAmbiguous(matches)) {
+                    matches.forEach((pair) => kept.add(pair));
+                }
+            }
+
+            return held.filter((pair) => kept.has(pair)).map((pair) => pair.grant);
         });
     }
 }
@@ -187,7 +216,7 @@ export function buildActor(options: BuildActorOptions = {}) : ActorContext<Actor
                 return [];
             }
 
-            // a grant whose tree cannot be stored is evaluated but not listed: delegation checks fail closed
+            // an unstorable grant is evaluated but not listed, an ambiguous narrowing keeps none: fails closed
             return (await resolveOnce()).pairs.map((pair) => pair.binding);
         },
     };
