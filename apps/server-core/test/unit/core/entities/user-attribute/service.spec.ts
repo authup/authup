@@ -857,6 +857,125 @@ describe('core/entities/user-attribute/service', () => {
         });
     });
 
+    // the self-manage policy denies `attributes.tier`; a USER_UPDATE grant,
+    // where held, is restricted to rows of another user (#4055 review)
+    describe('self writes judged by the self-manage policy', () => {
+        const userId = randomUUID();
+
+        function createSelfActor(options: { updateGrant: 'none' | 'restricted' | 'unrestricted' }): FakeActorContext {
+            const actor = createUserActor(userId);
+
+            actor.permissionEvaluator.setBehavior((call) => {
+                if (call.ctx.name === PermissionName.USER_UPDATE) {
+                    if (options.updateGrant === 'none') {
+                        throw PermissionError.denied('test');
+                    }
+
+                    const attributes = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTES) as Partial<UserAttribute> | undefined;
+
+                    if (
+                        call.method === 'evaluate' &&
+                        options.updateGrant === 'restricted' &&
+                        attributes?.userId === userId
+                    ) {
+                        throw PermissionError.denied('bound to another user');
+                    }
+
+                    return;
+                }
+
+                if (call.ctx.name !== PermissionName.USER_SELF_MANAGE || call.method !== 'evaluate') {
+                    return;
+                }
+
+                const names = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTE_NAMES) as string[] | undefined;
+
+                if (names?.includes('attributes.tier')) {
+                    throw PermissionError.denied('attributes.tier');
+                }
+            });
+
+            return actor;
+        }
+
+        function seedOwn(name: string): UserAttribute {
+            return repository.seed(createFakeUserAttribute({
+                name,
+                value: 'v',
+                userId,
+            }));
+        }
+
+        it('should refuse renaming a denied key away', async () => {
+            const entity = seedOwn('tier');
+
+            await expect(service.update(entity.id, { name: 'color' }, createSelfActor({ updateGrant: 'none' })))
+                .rejects.toBeInstanceOf(PermissionError);
+        });
+
+        it('should refuse renaming a key to a denied one', async () => {
+            const entity = seedOwn('color');
+
+            await expect(service.update(entity.id, { name: 'tier' }, createSelfActor({ updateGrant: 'none' })))
+                .rejects.toBeInstanceOf(PermissionError);
+        });
+
+        it('should rename between allowed keys', async () => {
+            const entity = seedOwn('color');
+
+            const result = await service.update(entity.id, { name: 'theme' }, createSelfActor({ updateGrant: 'none' }));
+
+            expect(result.name).toBe('theme');
+        });
+
+        it('should refuse deleting a denied key through a restricted USER_UPDATE grant', async () => {
+            const entity = seedOwn('tier');
+
+            await expect(service.delete(entity.id, createSelfActor({ updateGrant: 'restricted' })))
+                .rejects.toBeInstanceOf(PermissionError);
+            expect(await repository.findOneBy({ id: entity.id })).toBeTruthy();
+        });
+
+        it('should delete an allowed key through a restricted USER_UPDATE grant', async () => {
+            const entity = seedOwn('color');
+
+            await service.delete(entity.id, createSelfActor({ updateGrant: 'restricted' }));
+
+            expect(await repository.findOneBy({ id: entity.id })).toBeFalsy();
+        });
+
+        it('should delete a denied key through an unrestricted USER_UPDATE grant', async () => {
+            const entity = seedOwn('tier');
+
+            await service.delete(entity.id, createSelfActor({ updateGrant: 'unrestricted' }));
+
+            expect(await repository.findOneBy({ id: entity.id })).toBeFalsy();
+        });
+
+        it('should refuse updating a denied key through a restricted USER_UPDATE grant', async () => {
+            const entity = seedOwn('tier');
+
+            await expect(service.update(entity.id, { value: 'w' }, createSelfActor({ updateGrant: 'restricted' })))
+                .rejects.toBeInstanceOf(PermissionError);
+        });
+
+        it('should update an allowed key through a restricted USER_UPDATE grant', async () => {
+            const entity = seedOwn('color');
+
+            const result = await service.update(entity.id, { value: 'w' }, createSelfActor({ updateGrant: 'restricted' }));
+
+            expect(result.value).toBe('w');
+        });
+
+        it('should update a denied key through an unrestricted USER_UPDATE grant', async () => {
+            const entity = seedOwn('tier');
+
+            const result = await service.update(entity.id, { value: 'w' }, createSelfActor({ updateGrant: 'unrestricted' }));
+
+            expect(result.value).toBe('w');
+        });
+    });
+
     describe('USER_READ alone', () => {
         it('should refuse creating, updating and deleting a foreign row', async () => {
             const targetUserId = randomUUID();
