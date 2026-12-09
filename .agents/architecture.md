@@ -176,10 +176,10 @@ Each entity has a service holding all its business logic (see *Service responsib
 Services receive an `ActorContext` instead of a raw HTTP request:
 
 ```typescript
-// @authup/access (packages/access/src/actor/types.ts)
-export type ActorContext = {
+// @authup/access (packages/access/src/actor/types.ts), re-exported by server-kit with `Identity` as the default
+export type ActorContext<TIdentity = ActorIdentity> = {
     permissionEvaluator: INarrowablePermissionEvaluator;
-    identity?: Identity;
+    identity?: TIdentity;
     grants?: () => Promise<PermissionPolicyBinding[]>;
 };
 ```

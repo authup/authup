@@ -144,8 +144,8 @@ const plain = await cipher.decrypt(await cipher.encrypt('plain'));
 | `encodePKCS8ToPEM`, `encodeSPKIToPem`, `decodePemToPKCS8`, `decodePemToSpki` | function | PEM wrapping |
 | `SymmetricCipher`, `ISymmetricCipher` | class, interface | AES-256-GCM encryption at rest |
 | `hash`, `compare` | function | bcrypt |
-| `IEntityRepository`, `EntityRepositoryFindManyResult`, `ActorContext`, `ActorIdentity`, `AbstractEntityService`, `JunctionEntityService` | interface, type, class | Entity service contracts (also on `@authup/server-kit/core`) |
-| `retryOnStaleRow`, `assertRowUnchanged`, `StaleRowSignal`, `AuthorizationCatalogCache` | function, class | Stale-row retry and the consumer catalog cache (also on `@authup/server-kit/core`) |
+| `IEntityRepository`, `EntityRepositoryFindManyResult`, `ActorContext`, `ActorIdentity`, `AbstractEntityService`, `JunctionEntityService` | interface, type, class | Entity service contracts; `ActorContext`, `ActorIdentity` and `AuthorizationCatalogCache` are re-exported from `@authup/access` (also on `@authup/server-kit/core`) |
+| `retryOnStaleRow`, `assertRowUnchanged`, `StaleRowSignal`, `AuthorizationCatalogCache` | function, class | Stale-row retry and the consumer catalog cache, `withCatalog` included (also on `@authup/server-kit/core`) |
 | `hasOwnProperty` | function | Typed own-property check |
 
 The crypto option types (`TokenSignOptions`, `TokenVerifyOptions`, `AsymmetricKeyPairCreateOptionsInput` and their per-algorithm variants) are exported as well.

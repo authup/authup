@@ -68,7 +68,7 @@ const catalog = new AuthorizationCatalogCache({ read: () => client.authorization
 
 export async function handle(request: Request): Promise<Response> {
     const data = await verifyRequest(request, { tokenVerifier });
-    if (data) {
+    if (data?.sub && data.sub_kind) {
         setRequestIdentity(request, {
             type: data.sub_kind,
             id: data.sub,

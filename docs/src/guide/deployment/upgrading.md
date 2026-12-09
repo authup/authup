@@ -7,6 +7,41 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.78)
 
+### Users can no longer write their own custom attributes
+
+A user without `user_update` can no longer create, update or delete their own custom attributes,
+neither through `/user-attributes` nor with `attributes` on a self-edit (`POST /users/@me`). Any
+`attributes` key on a self-edit is refused with `403`, even an empty or unchanged one, so a client
+that echoes the whole record back must drop it. Attributes a user wrote earlier stay, and only an
+administrator can remove them now.
+
+To allow it again, override the built-in policy `system.user-names-self-manage` in a provisioning
+file. The admin API refuses edits to built-in policies, and boot provisioning reasserts the default
+on every start, so a file is the only lasting route. List the denied field names without
+`attributes`:
+
+```yaml
+policies:
+  - attributes:
+      name: system.user-names-self-manage
+      type: attribute_names
+      invert: true
+      builtIn: true
+    extraAttributes:
+      names:
+        - active
+        - nameLocked
+        - status
+        - statusMessage
+        - realmId
+        - pathId
+        - emailVerified
+```
+
+The list above is the default minus `attributes`; check it against `buildPolicies` in the default provisioning source of your release. If you replaced
+`user_self_manage` with your own allowlist, list `attributes` next to any `attributes.<key>`
+entry. A dotted entry matches a leaf path only: `{ tier: { level: 1 } }` is `attributes.tier.level`.
+
 ### MySQL without TLS must allow RSA key retrieval
 
 <!-- Upstream: tada5hi/typeorm-extension#1538 (the closed-state message masks the driver's own error) -->
