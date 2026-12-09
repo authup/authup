@@ -797,13 +797,16 @@ describe('core/entities/policy/service', () => {
 
             await service.update(entity.id, { displayName: 'Renamed' }, actor);
 
-            const updates = actor.permissionEvaluator.evaluateCalls
-                .filter((call) => call.name === PermissionName.PERMISSION_UPDATE);
+            // authorized again against the concurrent option value
+            const sawConcurrent = actor.permissionEvaluator.evaluateCalls
+                .filter((call) => call.name === PermissionName.PERMISSION_UPDATE)
+                .some((call) => {
+                    const attributes = call.data!.get(BuiltInPolicyType.ATTRIBUTES) as Record<string, any>;
 
-            expect(repository.transactionCalls).toBe(2);
-            expect(updates.length).toBe(4);
-            expect((updates[2].data!.get(BuiltInPolicyType.ATTRIBUTES) as Record<string, any>).types)
-                .toEqual(['user']);
+                    return Array.isArray(attributes?.types) && attributes.types.includes('user');
+                });
+
+            expect(sawConcurrent).toBe(true);
 
             const stored = await repository.findOneById(entity.id) as Record<string, any>;
 

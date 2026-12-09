@@ -17,6 +17,7 @@ import type { IQuery } from '@rapiq/core';
 import {
     ValidatorGroup,
     extendObject,
+    hasOwnProperty,
     isUUID,
     removeObjectProperty,
 } from '@authup/kit';
@@ -348,6 +349,15 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
                 if (!isEqual(storedOptions, readOptions(current))) {
                     throw new StaleRowSignal();
+                }
+
+                // the locked row carries every stored option; the save
+                // REPLACES them, so one the type does not declare (#3669),
+                // which validation left out, is not carried over
+                for (const key of Object.keys(readOptions(current))) {
+                    if (!hasOwnProperty(validated, key)) {
+                        delete (current as Record<string, any>)[key];
+                    }
                 }
 
                 extendObject(current, validated);
