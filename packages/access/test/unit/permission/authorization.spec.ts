@@ -17,8 +17,11 @@ import {
     BuiltInPolicyType,
     PolicyData,
     PolicyDefaultEvaluators,
+    PolicyDefaultTypes,
     PolicyDefaultValidators,
+    buildPolicyTypeRegistries,
     createAuthorizationEvaluator,
+    definePolicyType,
     isPermissionError,
     realmScopeMatches,
 } from '../../../src/index.ts';
@@ -958,6 +961,29 @@ describe('authorization catalog consumer', () => {
         }, { validators: options.validators });
 
         expect(await allowed(projectedOnly, resource(realmA))).toBe(false);
+    });
+
+    // #3676: one definition serves the server and a resource server alike.
+    it('evaluates a custom policy type from the definition the server registers', async () => {
+        const options = buildPolicyTypeRegistries([
+            ...PolicyDefaultTypes,
+            definePolicyType({
+                type: 'weekday',
+                options: z.object({ weekday: z.number().int().min(0).max(6) }),
+                evaluator: weekdayEvaluator,
+            }),
+        ]);
+
+        const evaluator = await createAuthorizationEvaluator({
+            catalog: catalog(['binding', 'weekday'], {
+                binding: { type: 'permissionBinding' },
+                weekday: { type: 'weekday', weekday: 3 },
+            }),
+            grants: grants({ realm_scope: 'any', policies: [] }),
+            identity,
+        }, options);
+
+        expect(await allowed(evaluator, resource(realmA))).toBe(true);
     });
 
     it('keeps its own binding evaluator whatever evaluator registry is handed in', async () => {

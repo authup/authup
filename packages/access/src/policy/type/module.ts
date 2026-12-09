@@ -9,6 +9,7 @@ import { buildIssuesForZodError } from '@validup/zod';
 import { Container, ValidupError } from 'validup';
 import type { ZodObject } from 'zod';
 import { z } from 'zod';
+import { isObject } from '@authup/kit';
 import { AUTHORIZATION_POLICY_WITHHELD_TYPE } from '../../permission/authorization/constants.ts';
 import type {
     JSONSchema,
@@ -99,6 +100,34 @@ export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeD
             data: input.data ?? {},
         },
     };
+}
+
+function isValidTypeName(input: unknown) : input is string {
+    return typeof input === 'string' &&
+        TYPE_PATTERN.test(input) &&
+        input !== AUTHORIZATION_POLICY_WITHHELD_TYPE;
+}
+
+/**
+ * Whether a value is a policy type definition, duck-typed so a definition
+ * built against another copy of this package is recognized too.
+ */
+export function isPolicyTypeDefinition(input: unknown) : input is PolicyTypeDefinition {
+    if (!isObject(input) || !isValidTypeName(input.type)) {
+        return false;
+    }
+
+    const {
+        validator,
+        evaluator,
+        descriptor,
+    } = input;
+
+    return isObject(validator) && typeof validator.run === 'function' &&
+        isObject(evaluator) && typeof evaluator.evaluate === 'function' &&
+        isObject(descriptor) &&
+        (descriptor.options === null || isObject(descriptor.options)) &&
+        isObject(descriptor.data);
 }
 
 /**

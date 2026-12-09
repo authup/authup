@@ -48,6 +48,14 @@ export type AuthorizationCatalog = {
      */
     policies: Record<string, AuthorizationPolicy>,
     permissions: AuthorizationDefinition[],
+    meta?: {
+        /**
+         * The custom policy types the server registers. A consumer that
+         * registers none of one denies every tree using it, so it can say
+         * which type it lacks.
+         */
+        policyTypes: string[],
+    },
 };
 
 /**

@@ -16,7 +16,7 @@ import {
     readEnvString,
 } from '@authup/server-config-kit';
 import { z } from 'zod';
-import { resolveRootRelativePath } from '../../helpers/index.ts';
+import { resolvePolicyTypeSpecifier, resolveRootRelativePath } from '../../helpers/index.ts';
 import { assertSecretsEncryptionKey } from './secrets-encryption-key.ts';
 import { canonicalizeTrustProxyValue } from './trust-proxy-canonicalize.ts';
 import { EnvironmentVariable } from '../../constants.ts';
@@ -76,6 +76,16 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             env: EnvironmentVariable.PROVISIONING_DIRECTORY_PATH,
             readEnv: readEnvString,
             resolve: ({ value, get }) => resolveRootRelativePath(value as string, get('rootPath') as string),
+        },
+
+        policyTypes: {
+            type: z.array(z.string().min(1)),
+            default: [],
+            description: 'Modules registering custom policy types: a path (relative to rootPath) or a package name; comma-separated in the environment. ' +
+            'Each module\'s default export is a policy type definition (definePolicyType of @authup/access) or an array of them. The code runs in the server process with its privileges.',
+            env: EnvironmentVariable.POLICY_TYPES,
+            readEnv: readEnvArray,
+            resolve: ({ value, get }) => (value as string[]).map((entry) => resolvePolicyTypeSpecifier(entry, get('rootPath') as string)),
         },
 
         logger: {

@@ -47,6 +47,7 @@ export const authorizationDefinitionSchema = z.object({
 export const authorizationCatalogSchema = z.object({
     policies: z.record(id, authorizationPolicySchema),
     permissions: z.array(authorizationDefinitionSchema),
+    meta: z.object({ policyTypes: z.array(z.string()) }).optional(),
 });
 
 /**

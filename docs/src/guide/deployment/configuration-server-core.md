@@ -294,6 +294,15 @@ export default {
         provisioningDirectoryPath: 'provisioning',
 
         /**
+         * Modules registering custom policy types: a path (starting with `.`
+         * or `/`, resolved against rootPath) or a package name. The code
+         * runs in the server process. See "Custom Policy Types".
+         * env: POLICY_TYPES (comma-separated)
+         * default: []
+         */
+        policyTypes: [],
+
+        /**
          * Enable logging. File-only (no environment variable).
          * default: true
          */

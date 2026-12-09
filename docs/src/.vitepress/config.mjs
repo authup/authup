@@ -325,6 +325,10 @@ export default defineConfig({
                             text: 'Overview',
                             link: '/guide/deployment/provisioning',
                         },
+                        {
+                            text: 'Custom Policy Types',
+                            link: '/guide/deployment/policy-types',
+                        },
                     ],
                 },
                 {

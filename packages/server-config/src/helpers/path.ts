@@ -19,6 +19,18 @@ import path from 'node:path';
  * An empty value stays empty: it is how a path key says "off" (no theme, no
  * substituted package), and resolving it would turn that into `rootPath`.
  */
+/**
+ * A module specifier: a path (starting with `.` or `/`) made absolute against
+ * `rootPath`, anything else kept as a package name.
+ */
+export function resolvePolicyTypeSpecifier(value: string, rootPath: string) : string {
+    if (value.startsWith('.') || path.isAbsolute(value)) {
+        return path.resolve(rootPath || process.cwd(), value);
+    }
+
+    return value;
+}
+
 export function resolveRootRelativePath(value: string | undefined, rootPath: string) : string {
     if (!value) {
         return '';
