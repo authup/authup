@@ -11,7 +11,10 @@ import { z } from 'zod';
 
 export default definePolicyType({
     type: 'ipList',
-    options: z.object({ ips: z.array(z.string()).min(1) }),
+    options: z.object({
+        ips: z.array(z.string()).min(1),
+        note: z.string().optional(),
+    }),
     evaluator: {
         evaluate: async (value: Record<string, any>, ctx: PolicyEvaluationContext) => ({ success: Array.isArray(value.ips) && value.ips.includes(ctx.data.get('ip')) }),
         requires: () => ['ip'],

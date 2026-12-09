@@ -70,6 +70,10 @@ export const TranslatorTranslationClientEnglish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.POLICY_TYPE_CLIENT_MATCH]: 'Client Match',
     [TranslatorTranslationClientKey.POLICY_TYPE_IDENTITY]: 'Identity',
     [TranslatorTranslationClientKey.POLICY_TYPE_PERMISSION_BINDING]: 'Perm Binding',
+    [TranslatorTranslationClientKey.POLICY_TYPE_CUSTOM]: 'Custom',
+    [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED]: 'not registered',
+    [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED_HINT]: 'Denies until the type is registered. Read only.',
+    [TranslatorTranslationClientKey.POLICY_OPTIONS_JSON_HINT]: 'The type\'s options as one JSON object.',
 
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_UNANIMOUS]: 'All policies must evaluate positively.',
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_AFFIRMATIVE]: 'At least one policy must evaluate positively.',

@@ -82,6 +82,10 @@ export const TranslatorTranslationClientSpanish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.POLICY_TYPE_CLIENT_MATCH]: 'Coincidencia de cliente',
     [TranslatorTranslationClientKey.POLICY_TYPE_IDENTITY]: 'Identidad',
     [TranslatorTranslationClientKey.POLICY_TYPE_PERMISSION_BINDING]: 'Vinculación de permiso',
+    [TranslatorTranslationClientKey.POLICY_TYPE_CUSTOM]: 'Personalizado',
+    [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED]: 'no registrado',
+    [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED_HINT]: 'Deniega hasta que el tipo esté registrado. Solo lectura.',
+    [TranslatorTranslationClientKey.POLICY_OPTIONS_JSON_HINT]: 'Las opciones del tipo como un objeto JSON.',
 
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_UNANIMOUS]: 'Todas las políticas deben evaluarse positivamente.',
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_AFFIRMATIVE]: 'Al menos una política debe evaluarse positivamente.',

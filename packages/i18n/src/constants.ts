@@ -129,6 +129,10 @@ export enum TranslatorTranslationClientKey {
     POLICY_TYPE_CLIENT_MATCH = 'policyTypeClientMatch',
     POLICY_TYPE_IDENTITY = 'policyTypeIdentity',
     POLICY_TYPE_PERMISSION_BINDING = 'policyTypePermissionBinding',
+    POLICY_TYPE_CUSTOM = 'policyTypeCustom',
+    POLICY_TYPE_NOT_REGISTERED = 'policyTypeNotRegistered',
+    POLICY_TYPE_NOT_REGISTERED_HINT = 'policyTypeNotRegisteredHint',
+    POLICY_OPTIONS_JSON_HINT = 'policyOptionsJsonHint',
 
     DECISION_STRATEGY_HINT_UNANIMOUS = 'decisionStrategyHintUnanimous',
     DECISION_STRATEGY_HINT_AFFIRMATIVE = 'decisionStrategyHintAffirmative',

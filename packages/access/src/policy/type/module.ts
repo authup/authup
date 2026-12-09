@@ -38,9 +38,12 @@ class ZodOptionsContainer extends Container<Record<string, any>> {
     }
 
     override async run(input: Record<string, any> = {}) : Promise<Record<string, any>> {
-        const declared = Object.fromEntries(Object.keys(this.schema.shape)
-            .filter((key) => Object.hasOwn(input, key))
-            .map((key) => [key, input[key]]));
+        // A null the option does not accept is no value: the form sends it
+        // for a cleared option, which the write path then deletes.
+        const declared = Object.fromEntries(Object.entries(this.schema.shape)
+            .filter(([key, schema]) => Object.hasOwn(input, key) &&
+                (input[key] !== null || schema.safeParse(null).success))
+            .map(([key]) => [key, input[key]]));
 
         const result = await this.schema.safeParseAsync(declared);
 

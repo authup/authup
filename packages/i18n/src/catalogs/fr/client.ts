@@ -82,6 +82,10 @@ export const TranslatorTranslationClientFrench : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.POLICY_TYPE_CLIENT_MATCH]: 'Correspondance client',
     [TranslatorTranslationClientKey.POLICY_TYPE_IDENTITY]: 'Identité',
     [TranslatorTranslationClientKey.POLICY_TYPE_PERMISSION_BINDING]: 'Liaison de permission',
+    [TranslatorTranslationClientKey.POLICY_TYPE_CUSTOM]: 'Personnalisé',
+    [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED]: 'non enregistré',
+    [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED_HINT]: 'Refuse jusqu\'à ce que le type soit enregistré. Lecture seule.',
+    [TranslatorTranslationClientKey.POLICY_OPTIONS_JSON_HINT]: 'Les options du type sous forme d\'un objet JSON.',
 
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_UNANIMOUS]: 'Toutes les politiques doivent être évaluées positivement.',
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_AFFIRMATIVE]: 'Au moins une politique doit être évaluée positivement.',

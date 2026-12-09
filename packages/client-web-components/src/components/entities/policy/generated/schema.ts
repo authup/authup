@@ -1,0 +1,108 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import type { JSONSchema } from '@authup/access';
+import { isObject } from '@authup/kit';
+import type { GeneratedField, GeneratedFieldKind } from './types.ts';
+
+/**
+ * The columns of a policy row. Every other key of a policy record is an
+ * option of its type.
+ */
+const POLICY_COLUMNS = new Set<string>([
+    'id',
+    'builtIn',
+    'type',
+    'name',
+    'displayName',
+    'description',
+    'invert',
+    'children',
+    'parentId',
+    'parent',
+    'clientId',
+    'client',
+    'realmId',
+    'realm',
+    'createdAt',
+    'updatedAt',
+]);
+
+/**
+ * The options a policy record carries: every key that is not a column.
+ */
+export function extractPolicyOptions(entity: Record<string, any> | undefined | null) : Record<string, unknown> {
+    if (!entity) {
+        return {};
+    }
+
+    return Object.fromEntries(Object.entries(entity).filter(([key]) => !POLICY_COLUMNS.has(key)));
+}
+
+function readKind(schema: Record<string, any>) : GeneratedFieldKind {
+    const values : unknown[] = Array.isArray(schema.enum) ? schema.enum : [];
+    const isStringEnum = values.length > 0 && values.every((value) => typeof value === 'string');
+
+    if (isStringEnum) {
+        return 'enum';
+    }
+
+    switch (schema.type) {
+        case 'string':
+            return 'string';
+        case 'number':
+            return 'number';
+        case 'integer':
+            return 'integer';
+        case 'boolean':
+            return 'boolean';
+        case 'array':
+            return isObject(schema.items) && schema.items.type === 'string' && !schema.items.enum ?
+                'stringList' :
+                'json';
+        default:
+            return 'json';
+    }
+}
+
+/**
+ * One field per property of a type's options schema, in declaration order.
+ * A property whose shape has no input of its own (an object, a union, a list
+ * of anything but strings) is edited as JSON.
+ */
+export function buildGeneratedFields(schema: JSONSchema | null | undefined) : GeneratedField[] {
+    if (!schema || !isObject(schema.properties)) {
+        return [];
+    }
+
+    const required = new Set(Array.isArray(schema.required) ? schema.required as string[] : []);
+
+    return Object.entries(schema.properties as Record<string, unknown>).map(([key, value]) => {
+        const property = isObject(value) ? value : {};
+        const kind = readKind(property);
+        const field : GeneratedField = {
+            key,
+            kind,
+            required: required.has(key),
+            label: typeof property.title === 'string' ? property.title : key,
+        };
+
+        if (typeof property.description === 'string') {
+            field.hint = property.description;
+        }
+
+        if (kind === 'enum') {
+            field.values = property.enum as string[];
+        }
+
+        if (kind === 'stringList' && typeof property.minItems === 'number') {
+            field.minItems = property.minItems;
+        }
+
+        return field;
+    });
+}

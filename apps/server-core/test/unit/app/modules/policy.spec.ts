@@ -79,6 +79,17 @@ describe('app/modules/policy', () => {
         await expect(suite.client.policy.check(policy.id, { ip: '10.0.0.2' }))
             .resolves.toMatchObject({ status: 'error' });
 
+        await suite.client.policy.update(policy.id, { note: 'office' });
+        await expect(suite.client.policy.getOne(policy.id)).resolves.toMatchObject({ data: { note: 'office' } });
+
+        // the generated form sends a cleared option as null
+        await suite.client.policy.update(policy.id, { note: null });
+
+        const { data: cleared } = await suite.client.policy.getOne(policy.id);
+
+        expect(cleared).not.toHaveProperty('note');
+        expect(cleared.ips).toEqual(['10.0.0.1']);
+
         const catalog = await suite.client.authorization.get();
 
         expect(catalog.meta).toEqual({ policyTypes: ['ipList'] });

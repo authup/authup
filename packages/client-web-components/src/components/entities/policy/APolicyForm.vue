@@ -1,10 +1,14 @@
 <script lang="ts">
 import { VCFormSection } from '@vuecs/forms';
+import { VCBadge, VCDescriptionList } from '@vuecs/elements';
+import type { DescriptionListItem } from '@vuecs/elements';
 import type { PropType } from 'vue';
 import {
     computed,
     defineComponent,
     reactive,
+    ref,
+    watch,
 } from 'vue';
 import { Container } from 'validup';
 import { useValidup } from '@validup/vue';
@@ -13,6 +17,7 @@ import { EntityType } from '@authup/core-kit';
 import { BuiltInPolicyType } from '@authup/access';
 import {
     TranslatorTranslationAppKey,
+    TranslatorTranslationClientKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
@@ -27,6 +32,10 @@ import {
     useFormSectionOrder,
 } from '../../utility/index.ts';
 import { POLICY_FORM_SECTIONS } from './constants.ts';
+import { usePolicyTypes } from './composables.ts';
+import APolicyGeneratedForm from './generated/APolicyGeneratedForm.vue';
+import APolicyOptionsJSONForm from './generated/APolicyOptionsJSONForm.vue';
+import { extractPolicyOptions } from './generated/schema.ts';
 import APolicyBasicForm from './APolicyBasicForm.vue';
 import APolicyTypePicker from './APolicyTypePicker.vue';
 import AAttributeNamesPolicyForm from './attribute-names/AAttributeNamesPolicyForm.vue';
@@ -39,6 +48,10 @@ import AIdentityPolicyForm from './identity/AIdentityPolicyForm.vue';
 
 export default defineComponent({
     components: {
+        APolicyGeneratedForm,
+        APolicyOptionsJSONForm,
+        VCBadge,
+        VCDescriptionList,
         VCFormSection,
         AFormSubmit,
         APolicyTypePicker,
@@ -107,13 +120,70 @@ export default defineComponent({
         // The parent's `$invalid` only includes the parent's own issues
         // (which is always empty here); aggregate the children's status
         // for the submit gate.
+        // A type the console has no form for: its options come from the
+        // description the server publishes, else as one JSON object, and a
+        // type the server does not register stays read only.
+        const policyTypes = usePolicyTypes();
+
+        const isBuiltInType = (type: string) => (Object.values(BuiltInPolicyType) as string[]).includes(type);
+
+        watch(typeComputed, (type) => {
+            if (type && !isBuiltInType(type)) {
+                policyTypes.load();
+            }
+        }, { immediate: true });
+
+        const configurationMode = computed<'component' | 'generated' | 'json' | 'unregistered' | null>(() => {
+            const type = typeComputed.value;
+
+            if (!type) {
+                return null;
+            }
+
+            if (type in typeComponents) {
+                return 'component';
+            }
+
+            if (isBuiltInType(type) || !policyTypes.loaded.value) {
+                return null;
+            }
+
+            // no list at all (a server predating it): let the server judge
+            if (!policyTypes.data.value) {
+                return 'json';
+            }
+
+            const description = policyTypes.data.value.find((item) => item.type === type);
+
+            if (!description) {
+                return 'unregistered';
+            }
+
+            return description.options ? 'generated' : 'json';
+        });
+
+        const optionsSchema = computed(() => policyTypes.data.value?.find((item) => item.type === typeComputed.value)?.options ?? null);
+
+        const jsonOptions = ref<Record<string, unknown> | null>({});
+        const handleJSONOptions = (value: Record<string, unknown> | null) => {
+            jsonOptions.value = value;
+        };
+
+        const storedOptions = computed<DescriptionListItem[]>(() => Object.entries(extractPolicyOptions(manager.data.value))
+            .map(([key, value]) => ({
+                key,
+                label: key,
+                value: typeof value === 'string' ? value : JSON.stringify(value),
+            })));
+
         const isInvalidComputed = computed(() => {
             const basic = v.$getResultsForChild('basic');
             const type = v.$getResultsForChild('type');
 
             return !typeComputed.value ||
                 !!basic?.$invalid.value ||
-                !!type?.$invalid.value;
+                !!type?.$invalid.value ||
+                (configurationMode.value === 'json' && jsonOptions.value === null);
         });
 
         const submit = async () => {
@@ -127,6 +197,7 @@ export default defineComponent({
             } = {
                 ...extractValidupResultsFromChild(v, 'basic'),
                 ...extractValidupResultsFromChild(v, 'type'),
+                ...(configurationMode.value === 'json' && jsonOptions.value ? jsonOptions.value : {}),
             } as Partial<Omit<Policy, 'children'>> & { items: string[] };
 
             if (typeComputed.value) {
@@ -154,15 +225,28 @@ export default defineComponent({
             ],
         );
 
+        const translationsType = useTranslationsForNamespace(
+            TranslatorTranslationNamespace.CLIENT,
+            [
+                { key: TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED },
+                { key: TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED_HINT },
+            ],
+        );
+
         return {
             isCustom,
             // a known type's fields, or a host's own (default or section slot);
             // a function, not a computed: slots are not reactive
             hasConfiguration: () => !!typeComputed.value && (
-                typeComputed.value in typeComponents ||
+                !!configurationMode.value ||
                 !!ctx.slots.default ||
                 !!ctx.slots['section-configuration']
             ),
+            configurationMode,
+            handleJSONOptions,
+            optionsSchema,
+            storedOptions,
+            translationsType,
             order,
             typeComputed,
             typeComponents,
@@ -226,6 +310,21 @@ export default defineComponent({
                     :title="translationsSection.formSectionConfiguration"
                     :description="translationsSection.formSectionConfigurationHint"
                 >
+                    <template
+                        v-if="configurationMode === 'unregistered'"
+                        #title
+                    >
+                        <span class="flex flex-row flex-wrap items-center gap-2">
+                            {{ translationsSection.formSectionConfiguration }}
+                            <VCBadge
+                                color="warning"
+                                variant="soft"
+                                data-policy-type-unregistered
+                            >
+                                {{ typeComputed }} · {{ translationsType.policyTypeNotRegistered }}
+                            </VCBadge>
+                        </span>
+                    </template>
                     <slot
                         name="section-configuration"
                         :entity="data"
@@ -236,13 +335,37 @@ export default defineComponent({
                                 name="default"
                                 :entity="entity"
                             >
-                                <template v-if="typeComputed in typeComponents">
+                                <template v-if="configurationMode === 'component'">
                                     <component
                                         :is="typeComponents[typeComputed]"
                                         :entity="entity"
                                         :busy="busy"
                                     />
                                 </template>
+                                <APolicyGeneratedForm
+                                    v-else-if="configurationMode === 'generated' && optionsSchema"
+                                    :key="typeComputed"
+                                    :entity="entity"
+                                    :schema="optionsSchema"
+                                />
+                                <APolicyOptionsJSONForm
+                                    v-else-if="configurationMode === 'json'"
+                                    :key="typeComputed"
+                                    :entity="entity"
+                                    @changed="handleJSONOptions"
+                                />
+                                <div
+                                    v-else-if="configurationMode === 'unregistered'"
+                                    class="flex flex-col gap-2"
+                                >
+                                    <p class="text-sm text-fg-muted">
+                                        {{ translationsType.policyTypeNotRegisteredHint }}
+                                    </p>
+                                    <VCDescriptionList
+                                        :items="storedOptions"
+                                        data-policy-options-stored
+                                    />
+                                </div>
                             </slot>
                         </div>
                     </slot>

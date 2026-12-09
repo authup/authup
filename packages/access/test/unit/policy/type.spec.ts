@@ -134,6 +134,19 @@ describe('src/policy/type', () => {
             });
     });
 
+    it('should read a null the option does not accept as an absent option', async () => {
+        const definition = definePolicyType({
+            type: 'limits',
+            options: z.object({
+                max: z.number().optional(),
+                note: z.string().nullable().optional(),
+            }),
+            evaluator,
+        });
+
+        await expect(definition.validator.run({ max: null, note: null })).resolves.toEqual({ note: null });
+    });
+
     it('should let a custom type travel through the catalog projection', async () => {
         const { validators } = buildPolicyTypeRegistries([...PolicyDefaultTypes, defineIpRange()]);
 
