@@ -53,17 +53,23 @@ extracts the token from wherever they like (cookie, custom header, query string)
 
 ## Identity and actor
 
-The package builds the actor a service receives, without routup. It keeps no per-request state: the caller's
-framework keeps the actor for the request (routup `event.store`, hono `c.set`, ...).
+Install `@authup/core-http-kit` to read the catalog as below. The package builds the actor a service receives, without routup. It keeps no per-request state: the caller's
+framework keeps the actor for the request (routup `event.store`, hono `c.set`, ...). An actor pins one catalog read for its life, so build one per request and never cache an actor across requests.
 
 ```typescript
 import { AuthorizationCatalogCache } from '@authup/access';
-import { Client } from '@authup/core-http-kit';
+import { Client, ClientAuthenticationHook, createClientTokenCreator } from '@authup/core-http-kit';
 import { assertIdentity, buildActor } from '@authup/server-adapter-web';
 
-// The credential must be allowed to read `GET /authorization`.
+// The client must be allowed to read `GET /authorization`. The hook
+// fetches and renews its token with the client credentials flow.
 const client = new Client({ baseURL: 'https://auth.example.com' });
-client.setAuthorizationHeader({ type: 'Bearer', token: process.env.AUTHUP_TOKEN! });
+new ClientAuthenticationHook({
+    tokenCreator: createClientTokenCreator(
+        { id: process.env.AUTHUP_CLIENT_ID!, secret: process.env.AUTHUP_CLIENT_SECRET! },
+        { client: { baseURL: 'https://auth.example.com' } },
+    ),
+}).attach(client);
 
 const catalog = new AuthorizationCatalogCache({ read: () => client.authorization.get() });
 

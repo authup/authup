@@ -141,6 +141,10 @@ class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
     }
 }
 
+/**
+ * An actor pins the first catalog read for its life: build one per request,
+ * never cache it across requests.
+ */
 export function buildActor(options: BuildActorOptions = {}) : ActorContext<ActorIdentity> {
     const wire = options.grants ?? [];
     let snapshot : Promise<Snapshot> | undefined;
