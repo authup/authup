@@ -13,7 +13,12 @@ import {
     it,
 } from 'vitest';
 import { createTestApplication } from '../../../../../app/index.ts';
-import { createFakeClient, createFakeRealm, expectClientError } from '../../../../../utils/index.ts';
+import {
+    createFakeClient,
+    createFakeRealm,
+    expectClientError,
+    httpRequest,
+} from '../../../../../utils/index.ts';
 import { createFakeTimePolicy } from '../../../../../utils/domains/policy.ts';
 
 describe('client-owned policies', () => {
@@ -79,23 +84,26 @@ describe('client-owned policies', () => {
 
     it('addresses the client row on a name-key upsert', async () => {
         const { data: a } = await suite.client.client.create(createFakeClient());
-
         const global = await suite.client.policy.create(createFakeTimePolicy({ name: 'upsert-foo' }));
+        const headers = {
+            authorization: `Basic ${Buffer.from('admin:start123').toBase64()}`,
+            'content-type': 'application/json',
+        };
+        const body = JSON.stringify(createFakeTimePolicy({ name: 'upsert-foo', clientId: a.id }));
 
-        const first = await suite.client.policy.createOrUpdate('upsert-foo', createFakeTimePolicy({
-            name: 'upsert-foo',
-            clientId: a.id,
-        }));
+        const first = await httpRequest(suite, 'PUT', '/policies/upsert-foo', { headers, body });
 
-        expect(first.data.clientId).toEqual(a.id);
-        expect(first.data.id).not.toEqual(global.data.id);
+        expect(first.status).toEqual(201);
 
-        const second = await suite.client.policy.createOrUpdate('upsert-foo', createFakeTimePolicy({
-            name: 'upsert-foo',
-            clientId: a.id,
-        }));
+        const firstData = (await first.json()).data;
 
-        expect(second.data.id).toEqual(first.data.id);
+        expect(firstData.clientId).toEqual(a.id);
+        expect(firstData.id).not.toEqual(global.data.id);
+
+        const second = await httpRequest(suite, 'PUT', '/policies/upsert-foo', { headers, body });
+
+        expect(second.status).toEqual(202);
+        expect((await second.json()).data.id).toEqual(firstData.id);
 
         const stored = await suite.client.policy.getOne(global.data.id);
 

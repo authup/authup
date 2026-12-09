@@ -809,6 +809,7 @@ describe('core/entities/policy/service', () => {
             ).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
         });
     });
+
     describe('client ownership', () => {
         const clientId = randomUUID();
         const otherClientId = randomUUID();
@@ -908,6 +909,21 @@ describe('core/entities/policy/service', () => {
             const updated = await service.update(own.id, { clientId: otherClientId, description: 'x' }, createAllowAllActor());
 
             expect(updated.clientId).toEqual(clientId);
+        });
+
+        it('passes the owner to the delete gates of the root and its descendants', async () => {
+            const root = seedOwned('delete-root', clientId);
+            const child = seedOwned('delete-child', clientId, { parentId: root.id });
+            const actor = createAllowAllActor();
+
+            await service.delete(root.id, actor);
+
+            const owners = actor.permissionEvaluator.evaluateCalls
+                .filter((call) => call.name === PermissionName.PERMISSION_DELETE)
+                .map((call) => call.data!.get(BuiltInPolicyType.CLIENT_MATCH));
+
+            expect(child.clientId).toEqual(clientId);
+            expect(owners).toEqual([clientId, clientId]);
         });
     });
 });

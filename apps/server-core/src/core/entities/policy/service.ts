@@ -486,6 +486,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             await evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.PERMISSION_DELETE,
                 realm: stored.realmId,
+                owner: stored.clientId ?? null,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: stored },
             });
 
@@ -501,6 +502,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 await evaluateRecord(actor.permissionEvaluator, {
                     name: PermissionName.PERMISSION_DELETE,
                     realm: descendant.realmId ?? null,
+                    owner: descendant.clientId ?? null,
                     data: { [BuiltInPolicyType.ATTRIBUTES]: descendant },
                 });
             }
