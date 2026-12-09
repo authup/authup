@@ -55,6 +55,7 @@ import { assertTokenExchangeAuthority } from '../client-token-exchange-capabilit
 import type { IClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/types.ts';
 import { clientSchema } from './schema.ts';
 import { isRealmReachable } from '../realm/helpers.ts';
+import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import type { IQuery } from '@rapiq/core';
 import type { ISessionManager } from '../../authentication/session/types.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
@@ -422,7 +423,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
         // Only a changed reference is checked: an edit echoing a binding an
         // older release accepted must still save.
         if (entity && validated.accessPolicyId !== entity.accessPolicyId) {
-            this.assertAccessPolicyRealm(validated, entity.realmId);
+            this.assertAccessPolicyRealm(validated, entity.realmId, entity.id);
         }
 
         const credentialsService = new ClientCredentialsService({ cipher: this.cipher });
@@ -586,7 +587,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             await this.assertPathRealm(validated.pathId, validated.realmId ?? null);
         }
 
-        this.assertAccessPolicyRealm(validated, validated.realmId ?? null);
+        this.assertAccessPolicyRealm(validated, validated.realmId ?? null, null);
 
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.CLIENT_CREATE,
@@ -663,12 +664,14 @@ export class ClientService extends AbstractEntityService implements IClientServi
 
     // validateJoinColumns loads the referenced policy onto the input. It may
     // be global or of the client's own realm, never of another realm.
-    protected assertAccessPolicyRealm(data: Partial<Client>, realmId: string | null): void {
+    protected assertAccessPolicyRealm(data: Partial<Client>, realmId: string | null, clientId: string | null): void {
         const policy = data.accessPolicyId ? data.accessPolicy : undefined;
 
         if (policy && !isRealmReachable(policy.realmId, realmId)) {
             throw new ValidationError('The access policy belongs to another realm.');
         }
+
+        assertPolicyReachableByOwner(policy, clientId);
     }
 
     async rotateSecret(

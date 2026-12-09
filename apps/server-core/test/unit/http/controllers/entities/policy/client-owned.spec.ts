@@ -12,6 +12,7 @@ import {
     expect,
     it,
 } from 'vitest';
+import { SystemPolicyName } from '@authup/access';
 import { createTestApplication } from '../../../../../app/index.ts';
 import {
     createFakeClient,
@@ -108,5 +109,41 @@ describe('client-owned policies', () => {
         const stored = await suite.client.policy.getOne(global.data.id);
 
         expect(stored.data.clientId ?? null).toBeNull();
+    });
+
+    it('attaches the global system.default even when a realm or client policy shares the name', async () => {
+        const { data: realm } = await suite.client.realm.create(createFakeRealm());
+
+        await suite.client.policy.create(createFakeTimePolicy({
+            name: SystemPolicyName.DEFAULT,
+            realmId: realm.id,
+        }));
+
+        const { data: owner } = await suite.client.client.create(createFakeClient());
+
+        await suite.client.policy.create(createFakeTimePolicy({
+            name: SystemPolicyName.DEFAULT,
+            clientId: owner.id,
+        }));
+
+        const { data: permission } = await suite.client.permission.create({
+            name: 'default_policy_lookup',
+            realmId: realm.id,
+        });
+
+        const links = await suite.client.permissionPolicy.getMany({ filters: { permissionId: permission.id } });
+
+        expect(links.data).toHaveLength(1);
+
+        const global = await suite.client.policy.getMany({
+            filters: {
+                name: SystemPolicyName.DEFAULT,
+                realmId: null,
+                clientId: null,
+            },
+        });
+
+        expect(global.data).toHaveLength(1);
+        expect(links.data[0].policyId).toEqual(global.data[0].id);
     });
 });

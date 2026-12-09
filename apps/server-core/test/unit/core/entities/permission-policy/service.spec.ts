@@ -15,7 +15,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { ErrorCode } from '@authup/errors';
+import { ErrorCode, ValidationError } from '@authup/errors';
 import { BuiltInPolicyType, PermissionError } from '@authup/access';
 import { PermissionPolicyService } from '../../../../../src/core/entities/permission-policy/service.ts';
 import { FakeEntityRepository, createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
@@ -85,7 +85,7 @@ describe('core/entities/permission-policy/service', () => {
 
             repository.onValidateJoinColumns((data: any) => {
                 data.permission = { realmId };
-                data.policy = { realmId };
+                data.policy = { realmId, clientId: null };
             });
 
             const data = {
@@ -103,7 +103,7 @@ describe('core/entities/permission-policy/service', () => {
         it('should bind a global policy to a realm permission', async () => {
             repository.onValidateJoinColumns((data: any) => {
                 data.permission = { realmId: randomUUID() };
-                data.policy = { realmId: null };
+                data.policy = { realmId: null, clientId: null };
             });
 
             const result = await service.create({
@@ -120,7 +120,7 @@ describe('core/entities/permission-policy/service', () => {
         ])('should reject a policy of another realm on %s', async (_label, permissionRealmId) => {
             repository.onValidateJoinColumns((data: any) => {
                 data.permission = { realmId: permissionRealmId };
-                data.policy = { realmId: randomUUID() };
+                data.policy = { realmId: randomUUID(), clientId: null };
             });
 
             await expect(
@@ -134,7 +134,7 @@ describe('core/entities/permission-policy/service', () => {
         it('should call preEvaluate with PERMISSION_UPDATE', async () => {
             repository.onValidateJoinColumns((data: any) => {
                 data.permission = { realmId: null };
-                data.policy = { realmId: null };
+                data.policy = { realmId: null, clientId: null };
             });
 
             const actor = createAllowAllActor();
@@ -161,7 +161,7 @@ describe('core/entities/permission-policy/service', () => {
 
             repository.onValidateJoinColumns((data: any) => {
                 data.permission = { realmId: null };
-                data.policy = { realmId: null };
+                data.policy = { realmId: null, clientId: null };
             });
 
             repository.seed({ permissionId, policyId });
@@ -265,7 +265,11 @@ describe('core/entities/permission-policy/service: owning client (clientMatch)',
 
         repository.onValidateJoinColumns((data: any) => {
             data.permission = permissionRepository.getAll().find((permission) => permission.id === data.permissionId);
-            data.policy = { id: data.policyId, realmId };
+            data.policy = {
+                id: data.policyId,
+                realmId,
+                clientId: null,
+            };
         });
     });
 
@@ -340,5 +344,62 @@ describe('core/entities/permission-policy/service: owning client (clientMatch)',
         expect(owners).toContain(clientId);
         expect(owners).toContain(otherClientId);
         expect(owners).toContain(null);
+    });
+});
+
+describe('core/entities/permission-policy/service: client-owned policies', () => {
+    const ownClientId = randomUUID();
+    const otherClientId = randomUUID();
+
+    let repository: FakeEntityRepository<PermissionPolicy>;
+    let service: PermissionPolicyService;
+
+    const load = (permission: Record<string, any>, policy: Record<string, any>) => {
+        repository.onValidateJoinColumns((data: any) => {
+            data.permission = permission;
+            data.policy = policy;
+        });
+    };
+
+    const create = () => service.create({
+        permissionId: randomUUID(),
+        policyId: randomUUID(),
+    }, createAllowAllActor());
+
+    beforeEach(() => {
+        repository = new FakeEntityRepository<PermissionPolicy>({ defaults: { permissionRealmId: null } });
+        service = new PermissionPolicyService({ repository, permissionRepository: new FakeEntityRepository<Permission>() });
+    });
+
+    it('refuses a client policy on a realm permission', async () => {
+        const realmId = randomUUID();
+
+        load({ realmId, clientId: null }, { realmId, clientId: ownClientId });
+
+        await expect(create()).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('refuses a client policy on another client\'s permission', async () => {
+        const realmId = randomUUID();
+
+        load({ realmId, clientId: otherClientId }, { realmId, clientId: ownClientId });
+
+        await expect(create()).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('accepts a client policy on its own client\'s permission', async () => {
+        const realmId = randomUUID();
+
+        load({ realmId, clientId: ownClientId }, { realmId, clientId: ownClientId });
+
+        await expect(create()).resolves.toBeDefined();
+    });
+
+    it('accepts a clientless policy on a client permission', async () => {
+        const realmId = randomUUID();
+
+        load({ realmId, clientId: ownClientId }, { realmId: null, clientId: null });
+
+        await expect(create()).resolves.toBeDefined();
     });
 });

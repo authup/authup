@@ -15,7 +15,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { ErrorCode } from '@authup/errors';
+import { ErrorCode, ValidationError } from '@authup/errors';
 import { BuiltInPolicyType, PermissionError, RealmScope } from '@authup/access';
 import { ClientPermissionService } from '../../../../../src/core/entities/client-permission/service.ts';
 import { FakeEntityRepository, createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
@@ -554,5 +554,63 @@ describe('core/entities/client-permission/service: a manager delegates owned per
 
         await expect(service.update(binding.id, { policyId }, await createActor()))
             .rejects.toThrow(PermissionError);
+    });
+});
+
+describe('core/entities/client-permission/service: client-owned policies', () => {
+    const ownClientId = randomUUID();
+    const otherClientId = randomUUID();
+
+    let repository: FakeEntityRepository<ClientPermission>;
+    let permissionRepository: FakeEntityRepository<Permission>;
+    let service: ClientPermissionService;
+    let policy: { clientId: string | null };
+
+    beforeEach(() => {
+        policy = { clientId: otherClientId };
+        repository = new FakeEntityRepository<ClientPermission>({ defaults: { clientRealmId: null } });
+        repository.onValidateJoinColumns((data: any) => {
+            data.client = { realmId: null };
+            data.permission = {
+                realmId: null,
+                clientId: ownClientId,
+                name: 'foo',
+            };
+            data.policy = policy;
+        });
+        permissionRepository = new FakeEntityRepository<Permission>();
+        service = new ClientPermissionService({
+            repository,
+            permissionRepository,
+
+            identityPermissionProvider: new FakeIdentityPermissionProvider(),
+        });
+    });
+
+    it('refuses narrowing a grant with another client\'s policy', async () => {
+        await expect(service.create({
+            clientId: randomUUID(),
+            permissionId: randomUUID(),
+            policyId: randomUUID(),
+        }, createAllowAllActor())).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('accepts narrowing a grant with the permission\'s own client policy', async () => {
+        policy.clientId = ownClientId;
+
+        await expect(service.create({
+            clientId: randomUUID(),
+            permissionId: randomUUID(),
+            policyId: randomUUID(),
+        }, createAllowAllActor())).resolves.toBeDefined();
+    });
+
+    it('refuses changing policyId to another client\'s policy on update', async () => {
+        const permission = permissionRepository.seed({ clientId: ownClientId, realmId: null });
+        const entity = repository.seed({ permissionId: permission.id, policyId: null });
+
+        await expect(
+            service.update(entity.id, { policyId: randomUUID() }, createAllowAllActor()),
+        ).rejects.toBeInstanceOf(ValidationError);
     });
 });

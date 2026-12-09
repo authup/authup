@@ -27,7 +27,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { ErrorCode } from '@authup/errors';
+import { ErrorCode, ValidationError } from '@authup/errors';
 import { clientSchema } from '../../../../../src/core/entities/client/schema.ts';
 import { ClientService } from '../../../../../src/core/entities/client/service.ts';
 import { readDefaultFieldNames } from '../../../../../src/core/query/index.ts';
@@ -1704,5 +1704,55 @@ describe('core/entities/client/service', () => {
 
             expect(result.builtIn).toBeFalsy();
         });
+    });
+});
+
+describe('core/entities/client/service: client-owned access policies', () => {
+    let repository: FakeClientRepository;
+    let service: ClientService;
+    let policy: { realmId: string | null, clientId: string | null };
+
+    beforeEach(() => {
+        policy = { realmId: null, clientId: null };
+        repository = new FakeClientRepository();
+        repository.onValidateJoinColumns((data: any) => {
+            if (data.accessPolicyId) {
+                data.accessPolicy = policy;
+            }
+        });
+        service = new ClientService({
+            tokenExchangeCapabilityRepository: new FakeClientTokenExchangeCapabilityRepository(),
+            repository,
+            realmRepository: new FakeRealmRepository(),
+            cipher: createFakeRealmCipher(randomUUID()),
+        });
+    });
+
+    it('refuses another client\'s policy as access policy', async () => {
+        const entity = repository.seed(createFakeClient({ name: 'own' }));
+
+        policy.clientId = randomUUID();
+
+        await expect(
+            service.update(entity.id, { accessPolicyId: randomUUID() }, createAllowAllActor()),
+        ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('accepts its own policy as access policy', async () => {
+        const entity = repository.seed(createFakeClient({ name: 'own' }));
+
+        policy.clientId = entity.id;
+
+        await expect(
+            service.update(entity.id, { accessPolicyId: randomUUID() }, createAllowAllActor()),
+        ).resolves.toBeDefined();
+    });
+
+    it('refuses a client-owned policy as access policy on create', async () => {
+        policy.clientId = randomUUID();
+
+        await expect(
+            service.create(createFakeClient({ name: 'new', accessPolicyId: randomUUID() }), createAllowAllActor()),
+        ).rejects.toBeInstanceOf(ValidationError);
     });
 });
