@@ -12,9 +12,9 @@ import { assertIdentity } from '../../src/index.ts';
 describe('assertIdentity', () => {
     it('returns the identity', () => {
         const identity = {
-            type: 'user', 
-            id: 'user-1', 
-            realmId: 'realm-1', 
+            type: 'user',
+            id: 'user-1',
+            realmId: 'realm-1',
         };
 
         expect(assertIdentity(identity)).toBe(identity);

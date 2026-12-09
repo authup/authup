@@ -14,10 +14,10 @@ import {
 } from 'vitest';
 import type { AuthorizationCatalog, AuthorizationGrant, IdentityPolicyData } from '../../../src/index.ts';
 import {
-    AUTHORIZATION_CATALOG_CACHE_MAX_AGE, 
+    AUTHORIZATION_CATALOG_CACHE_MAX_AGE,
     AuthorizationCatalogCache,
     AuthorizationCatalogStaleError,
-    isAuthorizationCatalogStaleError, 
+    isAuthorizationCatalogStaleError,
     reachesRecord,
 } from '../../../src/index.ts';
 
