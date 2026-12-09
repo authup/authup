@@ -172,9 +172,11 @@ describe('collectAnswers', () => {
             '',
         ]);
 
-        const { answers } = await collectAnswers(ask);
+        const { answers, notes } = await collectAnswers(ask);
 
         expect(answers.target).toEqual('docker');
+        expect(notes).toHaveLength(1);
+        expect(notes[0]).toContain('allowPublicKeyRetrieval');
         expect(answers.db).toEqual({
             type: 'mysql',
             bundled: false,

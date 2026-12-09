@@ -111,6 +111,7 @@ describe('renderCompose', () => {
         expect(authup).toContain('- "DB_DATABASE=authup"');
         expect(authup).toMatch(/^ {4}command: start$/m);
         expect(authup).toContain('    ports:\n      - "3000:3000"\n');
+        expect(authup).not.toContain('DB_DRIVER_EXTRA');
     });
 
     it('should bundle mysql with a volume, the root password and the engine port', () => {
@@ -144,6 +145,7 @@ describe('renderCompose', () => {
         expect(authup).toContain('- "DB_TYPE=mysql"');
         expect(authup).toContain('- "DB_HOST=mysql"');
         expect(authup).toContain('- "DB_PORT=3306"');
+        expect(authup).toContain('- "DB_DRIVER_EXTRA={\\"allowPublicKeyRetrieval\\":true}"');
         expect(authup).toContain('    depends_on:\n      mysql:\n        condition: service_healthy\n');
     });
 

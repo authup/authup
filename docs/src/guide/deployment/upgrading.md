@@ -5,7 +5,33 @@ Entries are grouped by release, newest first. Routine changes (features, fixes) 
 [changelog](https://github.com/authup/authup/blob/master/CHANGELOG.md); anything listed here
 either requires operator action or deliberately changes behavior.
 
-## Next release (after v1.0.0-beta.77)
+## Next release (after v1.0.0-beta.78)
+
+### MySQL without TLS must allow RSA key retrieval
+
+<!-- Upstream: tada5hi/typeorm-extension#1538 (the closed-state message masks the driver's own error) -->
+
+The MySQL driver no longer fetches the server's RSA public key over a connection without TLS,
+since anyone on the network path could substitute their own key and recover the password.
+MySQL 8 and 9 authenticate with `caching_sha2_password`: until the server has cached a user's
+login (after every server restart, and on a fresh server), a client on a plain connection needs
+that key. Without it, the first connection after such a restart fails, which can surface as
+`Can't add new command when connection is in closed state`.
+
+**Action required** for a MySQL database reached without TLS: connect over TLS (the `ssl` driver
+option), hand the driver the server's key (`serverPublicKey`), or accept the risk on a trusted
+network with `allowPublicKeyRetrieval`. Driver options go in `db.extra` in `authup.yml`, or as
+JSON in `DB_DRIVER_EXTRA`. The variable is read only when `DB_TYPE` is set too, and then replaces
+the file's `db.extra` as a whole (keep `ssl` or `serverPublicKey` in it):
+
+```dotenv
+DB_DRIVER_EXTRA={"allowPublicKeyRetrieval":true}
+```
+
+`npm create authup` sets this for the MySQL it bundles with docker compose, which shares a
+private network with authup. PostgreSQL is not affected.
+
+## v1.0.0-beta.78 (was: next release after v1.0.0-beta.77)
 
 ### Custom user and role attributes move under `attributes`
 

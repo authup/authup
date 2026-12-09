@@ -186,9 +186,12 @@ jobs:
                     -   db: mysql
                         port: 3306
                         user: root
+                        # the fresh server's caching_sha2_password cache is cold: the first plain login needs its RSA key
+                        extra: '{"allowPublicKeyRetrieval":true}'
                     -   db: postgres
                         port: 5432
                         user: postgres
+                        extra: ''
 
         env:
             DB_TYPE: ${{ matrix.db }}
@@ -197,6 +200,7 @@ jobs:
             DB_USERNAME: ${{ matrix.user }}
             DB_PASSWORD: start123
             DB_DATABASE: app
+            DB_DRIVER_EXTRA: ${{ matrix.extra }}
 
         services:
             mysql:

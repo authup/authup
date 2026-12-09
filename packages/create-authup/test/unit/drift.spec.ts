@@ -23,6 +23,7 @@ const KNOWN_ENV_NAMES = new Set<string>([
     'DB_USERNAME',
     'DB_PASSWORD',
     'DB_DATABASE',
+    'DB_DRIVER_EXTRA',
     'POSTGRES_USER',
     'POSTGRES_PASSWORD',
     'POSTGRES_DB',
