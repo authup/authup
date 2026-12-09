@@ -39,7 +39,7 @@
         "@fontsource/nunito": "^5.3.0",
         "@iconify-json/fa6-brands": "^1.2.6",
         "@iconify-json/fa6-solid": "^1.2.4",
-        "@iconify/vue": "^5.0.5",
+        "@iconify/vue": "^5.0.6",
         "@ilingo/validup": "^1.2.3",
         "@ilingo/validup-vue": "^1.2.4",
         "@ilingo/vue": "^6.2.0",
@@ -75,7 +75,7 @@
         "vitest": "^5.1.1",
         "vue": "^3.5.47",
         "vue-router": "^5.6.1",
-        "vue-tsc": "^3.3.14"
+        "vue-tsc": "^3.4.0"
     },
     "publishConfig": {
         "access": "public"
