@@ -12,9 +12,11 @@ import {
 } from '@authup/core-kit';
 import { ValidationError } from '@authup/errors';
 import type { FindOptionsWhere, Repository, SelectQueryBuilder } from 'typeorm';
+import { isRowLockSupported } from 'typeorm-extension';
 import { encodeAttributeColumns } from '../../../../../adapters/database/helpers/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import type { EntityRepositoryAdapterOptions } from '../entity/index.ts';
+import { lockAttributeParent } from './store.ts';
 import type { AttributeRow } from './types.ts';
 
 /**
@@ -62,22 +64,42 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
     }
 
     override async save(entity: T): Promise<T> {
-        if (!(entity as { id?: string }).id) {
-            const count = await this.repository.countBy({
-                [this.foreignKey]: entity[this.foreignKey],
-                kind: AttributeKind.CUSTOM,
-            } as FindOptionsWhere<T>);
-
-            if (count >= ATTRIBUTE_CUSTOM_KEYS_MAX) {
-                throw new ValidationError(`An entity holds at most ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.`);
-            }
-        }
-
-        const stored = await super.save({
+        const row : T = {
             ...entity,
             ...encodeAttributeColumns(entity.value),
             kind: AttributeKind.CUSTOM,
-        });
+        };
+
+        const write = async (repository: Repository<T>) : Promise<T> => {
+            if (!(entity as { id?: string }).id) {
+                const parentId = entity[this.foreignKey] as string;
+
+                await lockAttributeParent(repository.manager, {
+                    target: repository.target,
+                    foreignKey: this.foreignKey,
+                }, parentId);
+
+                const count = await repository.countBy({
+                    [this.foreignKey]: parentId,
+                    kind: AttributeKind.CUSTOM,
+                } as FindOptionsWhere<T>);
+
+                if (count >= ATTRIBUTE_CUSTOM_KEYS_MAX) {
+                    throw new ValidationError(`An entity holds at most ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.`);
+                }
+            }
+
+            return repository.save(row);
+        };
+
+        // the count and the insert share the lock's transaction; an update
+        // adds no key and needs neither
+        const { manager } = this.repository;
+        const stored = await this.persist(() => ((entity as { id?: string }).id ||
+            manager.queryRunner?.isTransactionActive ||
+            !isRowLockSupported(manager) ?
+            write(this.repository) :
+            manager.transaction((transaction) => write(transaction.getRepository(this.repository.target)))));
 
         const output = Object.assign(entity, stored, { value: entity.value });
 

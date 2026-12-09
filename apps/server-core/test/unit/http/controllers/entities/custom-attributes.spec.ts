@@ -314,6 +314,35 @@ describe('src/http/controllers (custom attributes)', () => {
         await suite.client.user.delete(created.id);
     });
 
+    it('should hold an entity to 100 custom attributes through the user-attributes endpoint', async () => {
+        const attributes = Object.fromEntries(Array.from({ length: 99 }, (_, i) => [`k${i}`, i]));
+        const { data: created } = await suite.client.user.create({ ...createFakeUser(), attributes });
+
+        await suite.client.userAttribute.create({
+            userId: created.id,
+            name: 'last',
+            value: 1,
+        });
+
+        await expectClientError(
+            () => suite.client.userAttribute.create({
+                userId: created.id,
+                name: 'beyond',
+                value: 1,
+            }),
+            { status: 400 },
+        );
+
+        const count = await suite.dataSource.getRepository(UserAttributeEntity).countBy({
+            userId: created.id,
+            kind: AttributeKind.CUSTOM,
+        });
+
+        expect(count).toEqual(100);
+
+        await suite.client.user.delete(created.id);
+    });
+
     it('should write and validate the user preferences as fields', async () => {
         const { data: created } = await suite.client.user.create({
             ...createFakeUser(),
