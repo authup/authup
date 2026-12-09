@@ -10,7 +10,7 @@ import {
     AttributeKind,
     decodeAttributeRow,
 } from '@authup/core-kit';
-import { ValidationError } from '@authup/errors';
+import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import type { FindOptionsWhere, Repository, SelectQueryBuilder } from 'typeorm';
 import { isRowLockSupported } from 'typeorm-extension';
 import { encodeAttributeColumns } from '../../../../../adapters/database/helpers/index.ts';
@@ -70,16 +70,33 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
             kind: AttributeKind.CUSTOM,
         };
 
-        const write = async (repository: Repository<T>) : Promise<T> => {
-            if (!(entity as { id?: string }).id) {
-                const parentId = entity[this.foreignKey] as string;
+        const { id } = entity as { id?: string };
 
+        const write = async (repository: Repository<T>) : Promise<T> => {
+            const parentId = entity[this.foreignKey] as string | undefined;
+
+            if (parentId) {
                 // the first read of the transaction (see lockAttributeParent)
                 await lockAttributeParent(repository.manager, {
                     target: repository.target,
                     foreignKey: this.foreignKey,
                 }, parentId);
+            }
 
+            if (id) {
+                // typeorm's save inserts a row it does not find: a stale
+                // update of a row deleted meanwhile would add a key past the
+                // count. The row is read under the parent's lock instead.
+                const where : Record<string, unknown> = { id, kind: AttributeKind.CUSTOM };
+                const current = await repository.findOne({
+                    where: where as FindOptionsWhere<T>,
+                    ...(isRowLockSupported(repository.manager) ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+                });
+
+                if (!current) {
+                    throw new EntityNotFoundError();
+                }
+            } else {
                 const count = await repository.countBy({
                     [this.foreignKey]: parentId,
                     kind: AttributeKind.CUSTOM,
@@ -93,11 +110,9 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
             return repository.save(row);
         };
 
-        // the count and the insert share the lock's transaction; an update
-        // adds no key and needs neither
+        // the lock, the read and the write share one transaction
         const { manager } = this.repository;
-        const stored = await this.persist(() => ((entity as { id?: string }).id ||
-            manager.queryRunner?.isTransactionActive ||
+        const stored = await this.persist(() => (manager.queryRunner?.isTransactionActive ||
             !isRowLockSupported(manager) ?
             write(this.repository) :
             manager.transaction((transaction) => write(transaction.getRepository(this.repository.target)))));

@@ -19,7 +19,9 @@ import {
     UserAttributeEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
 import { hashAttributeValue } from '../../../../../src/adapters/database/helpers/index.ts';
+import { ErrorCode } from '@authup/errors';
 import { convertLegacyAttributes } from '../../../../../src/app/modules/database/repositories/attribute/index.ts';
+import { UserAttributeRepositoryAdapter } from '../../../../../src/app/modules/database/repositories/user-attribute/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeOAuth2IdentityProvider,
@@ -310,6 +312,45 @@ describe('src/http/controllers (custom attributes)', () => {
         const { data: swapped } = await suite.client.user.update(created.id, { attributes: { k0: null, extra: 1 } });
 
         expect(swapped.attributes?.extra).toEqual(1);
+
+        await suite.client.user.delete(created.id);
+    });
+
+    // a stale update of a row deleted meanwhile must not insert it again:
+    // delete x, create y, then save x would hold 101 (#4055 review)
+    it('should refuse a stale update of a deleted row at the bound', async () => {
+        const attributes = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, i]));
+        const { data: created } = await suite.client.user.create({ ...createFakeUser(), attributes });
+
+        const adapter = new UserAttributeRepositoryAdapter(suite.dataSource.getRepository(UserAttributeEntity));
+        const stale = await adapter.findOneBy({ userId: created.id, name: 'k0' });
+
+        expect(stale).toBeTruthy();
+
+        await suite.client.userAttribute.delete(stale!.id);
+        await suite.client.userAttribute.create({
+            userId: created.id,
+            name: 'replacement',
+            value: 1,
+        });
+
+        stale!.value = 'changed';
+
+        await expect(adapter.save(stale!)).rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+
+        const count = await suite.dataSource.getRepository(UserAttributeEntity).countBy({
+            userId: created.id,
+            kind: AttributeKind.CUSTOM,
+        });
+
+        expect(count).toEqual(100);
+
+        // an ordinary update at the bound stays valid
+        const current = await adapter.findOneBy({ userId: created.id, name: 'k1' });
+
+        current!.value = 'updated';
+
+        await expect(adapter.save(current!)).resolves.toMatchObject({ value: 'updated' });
 
         await suite.client.user.delete(created.id);
     });
