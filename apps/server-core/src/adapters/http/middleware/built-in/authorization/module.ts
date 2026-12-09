@@ -47,6 +47,7 @@ import type {
     IIdentityPermissionProvider,
     IIdentityResolver,
     IOAuth2TokenVerifier,
+    IPolicyTypeRegistry,
     ISessionManager,
     ISessionRepository,
     IUserAuthenticatorRepository,
@@ -81,6 +82,8 @@ export class AuthorizationMiddleware {
     protected oauth2TokenVerifier: IOAuth2TokenVerifier;
 
     protected permissionProvider: IPermissionProvider;
+
+    protected policyTypes: IPolicyTypeRegistry;
 
     protected identityPermissionProvider: IIdentityPermissionProvider;
 
@@ -119,6 +122,7 @@ export class AuthorizationMiddleware {
         this.oauth2TokenVerifier = ctx.oauth2TokenVerifier;
 
         this.permissionProvider = ctx.permissionProvider;
+        this.policyTypes = ctx.policyTypes;
         this.identityPermissionProvider = ctx.identityPermissionProvider;
     }
 
@@ -157,7 +161,7 @@ export class AuthorizationMiddleware {
             event,
             new PermissionEvaluator({
                 provider: this.permissionProvider,
-                policyEngine: new PolicyEngine(),
+                policyEngine: new PolicyEngine(this.policyTypes),
                 realmId: null,
                 clientId: null,
             }),

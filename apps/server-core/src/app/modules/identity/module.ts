@@ -60,6 +60,7 @@ import {
 import { LDAPInjectionKey } from '../ldap/index.ts';
 import { OAuth2InjectionToken } from '../oauth2/constants.ts';
 import { LoggerInjectionKey } from '../logger/index.ts';
+import { PolicyTypeRegistryInjectionKey } from '../policy/index.ts';
 import { CacheInjectionKey } from '../cache/index.ts';
 
 import type { IModule } from 'orkos';
@@ -73,7 +74,7 @@ export class IdentityModule implements IModule {
 
     constructor() {
         this.name = ModuleName.IDENTITY;
-        this.dependencies = [ModuleName.DATABASE];
+        this.dependencies = [ModuleName.DATABASE, ModuleName.POLICY];
     }
 
     async setup(container: IContainer): Promise<void> {
@@ -165,6 +166,7 @@ export class IdentityModule implements IModule {
                 // evaluator has no token of its own.
                 enrollmentPolicyEvaluator: new OAuth2AccessPolicyEvaluator({
                     policyProvider: new PolicyRepository(dataSource),
+                    policyTypes: c.resolve(PolicyTypeRegistryInjectionKey),
                     logger: c.resolve(LoggerInjectionKey),
                 }),
                 logger: c.resolve(LoggerInjectionKey),

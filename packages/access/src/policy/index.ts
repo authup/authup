@@ -11,6 +11,7 @@ export * from './error/index.ts';
 export * from './issue/index.ts';
 export * from './helpers/index.ts';
 export * from './built-in/index.ts';
+export * from './type/index.ts';
 export * from './types.ts';
 
 export * from './constants.ts';

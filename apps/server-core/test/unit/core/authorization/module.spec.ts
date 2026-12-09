@@ -16,6 +16,7 @@ import { createNoopLogger } from '@authup/server-kit';
 import { buildAuthorizationCatalog } from '../../../../src/core/authorization/module.ts';
 import type { PermissionPolicies } from '../../../../src/core/authorization/types.ts';
 import { FakeAuthorizationCatalogRepository } from '../helpers/fake-authorization-catalog-repository.ts';
+import { PolicyTypeRegistry } from '../../../../src/core/security/policy/registry.ts';
 
 const realmId = 'c641912c-21e5-4cb4-84b6-169e2b2bb023';
 const clientId = 'c641912c-21e5-4cb4-84b6-169e2b2bb025';
@@ -58,6 +59,7 @@ function setup() {
 
     return {
         catalogRepository: new FakeAuthorizationCatalogRepository(),
+        policyTypes: new PolicyTypeRegistry(),
         logger,
         warn: vi.spyOn(logger, 'warn'),
     };

@@ -20,6 +20,7 @@ import {
     MailModule,
     ModuleName,
     OAuth2Module,
+    PolicyModule,
     ProvisionerModule,
     RuntimeModule,
 } from './modules/index.ts';
@@ -35,6 +36,7 @@ const defaultFactories: Record<string, ModuleFactory> = {
     [ModuleName.MAIL]: () => new MailModule(),
     [ModuleName.RUNTIME]: () => new RuntimeModule(),
     [ModuleName.DATABASE]: () => new DatabaseModule(),
+    [ModuleName.POLICY]: () => new PolicyModule(),
     [ModuleName.PROVISIONING]: () => new ProvisionerModule(),
     [ModuleName.LDAP]: () => new LdapModule(),
     [ModuleName.AUTHENTICATION]: () => new AuthenticationModule(),
@@ -75,6 +77,10 @@ export class ApplicationBuilder {
 
     withDatabase(instance?: DatabaseModule | false): this {
         return this.set(ModuleName.DATABASE, instance);
+    }
+
+    withPolicy(instance?: PolicyModule | false): this {
+        return this.set(ModuleName.POLICY, instance);
     }
 
     withProvisioning(instance?: ProvisionerModule | false): this {

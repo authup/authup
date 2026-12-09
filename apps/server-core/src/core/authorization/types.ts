@@ -16,6 +16,7 @@ import type {
     IdentityPolicyData,
 } from '@authup/access';
 import type { Logger } from '@authup/server-kit';
+import type { IPolicyTypeRegistry } from '../security/policy/types.ts';
 
 /**
  * One permission definition: the permission and the policy trees bound to it.
@@ -44,6 +45,7 @@ export interface IAuthorizationCatalogRepository {
 
 export type AuthorizationCatalogBuilderContext = {
     catalogRepository: IAuthorizationCatalogRepository,
+    policyTypes: IPolicyTypeRegistry,
     logger?: Logger,
 };
 
@@ -62,6 +64,7 @@ export type AuthorizationRealmReach = (realmId: string | null) => Promise<boolea
  */
 export type AuthorizationCheckBuilderContext = {
     catalogRepository: IAuthorizationCatalogRepository,
+    policyTypes: IPolicyTypeRegistry,
     logger?: Logger,
 };
 

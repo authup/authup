@@ -68,7 +68,14 @@ export class HTTPModule implements IModule {
     constructor(options: HTTPModuleOptions = {}) {
         this.options = options;
         this.name = ModuleName.HTTP;
-        this.dependencies = [ModuleName.CONFIG, ModuleName.LOGGER, ModuleName.AUTHENTICATION, ModuleName.IDENTITY, ModuleName.OAUTH2];
+        this.dependencies = [
+            ModuleName.CONFIG,
+            ModuleName.LOGGER,
+            ModuleName.AUTHENTICATION,
+            ModuleName.IDENTITY,
+            ModuleName.OAUTH2,
+            ModuleName.POLICY,
+        ];
         this.controller = new HTTPControllerModule();
         this.middleware = new HTTPMiddlewareModule();
         this.internalHttpClientRegistered = false;

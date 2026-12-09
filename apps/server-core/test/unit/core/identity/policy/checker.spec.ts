@@ -24,7 +24,7 @@ import {
     RealmEntity,
     UserRepository,
 } from '../../../../../src/index.ts';
-import { PolicyCheckerService } from '../../../../../src/core/index.ts';
+import { PolicyCheckerService, PolicyTypeRegistry } from '../../../../../src/core/index.ts';
 import type { IIdentityPermissionProvider } from '../../../../../src/core/index.ts';
 import { IdentityInjectionKey } from '../../../../../src/app/modules/identity/index.ts';
 import { PolicyRepositoryAdapter } from '../../../../../src/app/modules/database/repositories/policy/repository.ts';
@@ -57,9 +57,11 @@ describe('core/identity/policy/checker', () => {
 
         service = new PolicyCheckerService({
             repository: policyRepository,
+            treeProvider: new PolicyRepository(suite.dataSource),
             realmRepository,
             identityResolver: suite.container.resolve(IdentityInjectionKey.Resolver),
             identityPermissionProvider,
+            policyTypes: new PolicyTypeRegistry(),
         });
     });
 

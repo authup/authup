@@ -29,6 +29,7 @@ import { buildAuthorizationCheck } from '../../../../src/core/authorization/chec
 import type { AuthorizationCheckRequest, PermissionPolicies } from '../../../../src/core/authorization/types.ts';
 import { FakeAuthorizationCatalogRepository } from '../helpers/fake-authorization-catalog-repository.ts';
 import { FakeIdentityPermissionProvider } from '../helpers/fake-identity-permission-provider.ts';
+import { PolicyTypeRegistry } from '../../../../src/core/security/policy/registry.ts';
 
 const REALM_ID = 'c641912c-21e5-4cb4-84b6-169e2b2bb023';
 const FOREIGN_REALM_ID = 'c641912c-21e5-4cb4-84b6-169e2b2bb099';
@@ -153,7 +154,11 @@ function setup(definitions: PermissionPolicies[], grants: PermissionPolicyBindin
 
     identityPermissionProvider.setBindings(grants);
 
-    return { catalogRepository, identityPermissionProvider };
+    return {
+        catalogRepository,
+        identityPermissionProvider,
+        policyTypes: new PolicyTypeRegistry(),
+    };
 }
 
 describe('core/authorization/check', () => {

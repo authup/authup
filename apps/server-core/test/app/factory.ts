@@ -59,6 +59,7 @@ export function createTestApplication(options: TestApplicationOptions = {}) : Te
         .withLdap()
         .withMail()
         .withDatabase(createTestDatabaseModuleForSuite())
+        .withPolicy()
         .withAuthentication()
         .withIdentity()
         .withOAuth2()

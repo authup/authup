@@ -362,6 +362,12 @@ evaluate against another application's data. Only visible with two applications 
 process (the federation e2e spec, testing.md -> *A second application in one spec*). A
 caller wanting a shared registry passes the same object to `registerEvaluators` on each.
 
+In server-core every engine, the policy write path (`PolicyService`) and the catalog
+projection take the process's `PolicyTypeRegistry` (DI `PolicyTypeRegistryInjectionKey`,
+`PolicyModule`), never `PolicyDefaultEvaluators` / `PolicyDefaultValidators`: a reader on
+the defaults would deny, refuse or withhold a registered custom type the others accept
+(#3676). The registry refuses a type defined twice, a built-in included.
+
 ### Grants are policy data
 
 - `IdentityPermissionBindingPolicyEvaluator` loads nothing: it reads

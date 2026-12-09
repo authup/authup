@@ -34,6 +34,7 @@ import { ConfigInjectionKey } from '../../config/index.ts';
 import { LoggerInjectionKey } from '../../logger/index.ts';
 import { IdentityInjectionKey } from '../../identity/index.ts';
 import { OAuth2InjectionToken } from '../../oauth2/index.ts';
+import { PolicyTypeRegistryInjectionKey } from '../../policy/index.ts';
 import { RealmEntity, UserAuthenticatorEntity } from '../../../../adapters/database/domains/index.ts';
 import { RealmRepositoryAdapter, UserAuthenticatorRepositoryAdapter } from '../../database/repositories/index.ts';
 import {
@@ -214,6 +215,7 @@ export class HTTPMiddlewareModule {
             identityResolver,
             identityPermissionProvider,
             permissionProvider,
+            policyTypes: container.resolve(PolicyTypeRegistryInjectionKey),
             oauth2TokenVerifier,
             sessionManager,
             sessionRepository,

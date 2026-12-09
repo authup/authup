@@ -12,6 +12,7 @@ export const ModuleName = {
     MAIL: 'mail',
     RUNTIME: 'runtime',
     DATABASE: 'database',
+    POLICY: 'policy',
     PROVISIONING: 'provisioning',
     LDAP: 'ldap',
     AUTHENTICATION: 'authentication',

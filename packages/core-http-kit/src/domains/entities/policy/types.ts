@@ -9,7 +9,7 @@ import type { IEntitySchemaAPI, IEntityStatsAPI } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type { EntityQueryInput } from '../../../helpers/index.ts';
 
-import type { BuiltInPolicies } from '@authup/access';
+import type { BuiltInPolicies, PolicyTypeDescription } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 
 export type PolicyAPICheckResponse = {
@@ -18,6 +18,15 @@ export type PolicyAPICheckResponse = {
 };
 
 export type PolicyResponse = Policy & Record<string, any>;
+
+/**
+ * Every policy type the deployment can evaluate, built-in and registered.
+ * Not the entity envelope: a type is code, not a record.
+ */
+export type PolicyTypeCollectionResponse = {
+    data: PolicyTypeDescription[],
+    meta: { total: number },
+};
 
 export type BuiltInPolicyResponse<
     T extends Record<string, any> = Record<string, any>,
@@ -39,6 +48,7 @@ export type BuiltInPolicyUpdatePayload<
 > = Partial<Omit<PolicyValidatedFields, 'type'>> & Partial<BuiltInPolicies<T>>;
 
 export interface IPolicyAPI extends IEntitySchemaAPI, IEntityStatsAPI<Policy> {
+    getTypes(options?: APIRequestOptions) : Promise<PolicyTypeCollectionResponse>;
     getMany<OUTPUT extends PolicyResponse = PolicyResponse>(
         data?: EntityQueryInput<Policy & { parentId?: string | null }>,
         options?: APIRequestOptions,

@@ -22,7 +22,7 @@ import {
     RealmEntity,
     RealmRepositoryAdapter,
 } from '../../../../../../src/index.ts';
-import { PolicyService } from '../../../../../../src/core/index.ts';
+import { PolicyService, PolicyTypeRegistry } from '../../../../../../src/core/index.ts';
 import { createTestApplication } from '../../../../../app/index.ts';
 
 /**
@@ -69,6 +69,7 @@ describe('http/controllers/policy (concurrency)', () => {
                 realmRepository,
             }),
             realmRepository: realmRepositoryAdapter,
+            policyTypes: new PolicyTypeRegistry(),
         });
 
         gated = new GatedPolicyRepositoryAdapter({
@@ -79,6 +80,7 @@ describe('http/controllers/policy (concurrency)', () => {
         slowService = new PolicyService({
             repository: gated,
             realmRepository: realmRepositoryAdapter,
+            policyTypes: new PolicyTypeRegistry(),
         });
     });
 

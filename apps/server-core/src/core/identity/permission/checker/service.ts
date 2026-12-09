@@ -92,7 +92,7 @@ export class PermissionCheckerService implements IPermissionCheckerService {
         // the data already says which identity is evaluated, so nothing may re-assert it
         const evaluator = new PermissionEvaluator({
             provider: this.ctx.permissionProvider,
-            policyEngine: new PolicyEngine(),
+            policyEngine: new PolicyEngine(this.ctx.policyTypes),
         });
 
         // the resolved row, not a global permission of the same name

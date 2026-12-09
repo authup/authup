@@ -31,6 +31,7 @@ import {
 } from '../../../../core/helpers/index.ts';
 import { FakeSessionRepository } from '../../../../core/entities/session/fake-repository.ts';
 import { createFakeEvent } from '../../request/fake-event.ts';
+import { PolicyTypeRegistry } from '../../../../../../src/core/security/policy/registry.ts';
 
 const BASE_URL = 'https://authup.test';
 // an https root deployment names the credential with the `__Host-` prefix
@@ -98,6 +99,7 @@ function createSuite(
         sessionRepository,
         oauth2TokenVerifier: tokenVerifier,
         permissionProvider: new PermissionMemoryProvider(),
+        policyTypes: new PolicyTypeRegistry(),
         options,
     });
 

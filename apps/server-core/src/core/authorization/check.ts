@@ -20,11 +20,8 @@ import type {
 import {
     AUTHORIZATION_CHECK_GRANTED,
     BuiltInPolicyType,
-    IdentityPermissionBindingPolicyEvaluator,
     PermissionEvaluator,
     PermissionMemoryProvider,
-    PolicyDefaultEvaluators,
-    PolicyEngine,
     RealmScope,
     buildPermissionKey,
     createPolicyTransitionCollector,
@@ -34,6 +31,7 @@ import {
 } from '@authup/access';
 import { normalizeError } from '@authup/errors';
 import { DecisionStrategy } from '@authup/kit';
+import { PolicyEngine } from '../security/policy/engine.ts';
 import type {
     AuthorizationCheckBuilderContext,
     AuthorizationCheckRequest,
@@ -253,12 +251,7 @@ export async function buildAuthorizationCheck(
     // withhold it holds no grant a verdict could read.
     const grants = request.identity?.grants;
 
-    const policyEngine = new PolicyEngine(PolicyDefaultEvaluators);
-
-    policyEngine.registerEvaluator(
-        BuiltInPolicyType.PERMISSION_BINDING,
-        new IdentityPermissionBindingPolicyEvaluator(),
-    );
+    const policyEngine = new PolicyEngine(ctx.policyTypes);
 
     // Whether the clock of a DENIED pair can move this caller's answer. Held
     // pairs always can. A denied one can unless its definition denies every

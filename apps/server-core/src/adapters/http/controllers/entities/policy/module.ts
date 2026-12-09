@@ -13,6 +13,7 @@ import type {
     PolicyCreatePayload,
     PolicyResponse,
     PolicySavePayload,
+    PolicyTypeCollectionResponse,
     PolicyUpdatePayload,
 } from '@authup/core-http-kit';
 import { EntityType } from '@authup/core-kit';
@@ -89,6 +90,18 @@ export class PolicyController {
             this.statsService,
             describeQuerySchema(policySchema, STATS_QUERY_PARAMETERS),
         );
+    }
+
+    /**
+     * Declared before the record read for the same reason as `@stats`.
+     */
+    @DGet('/@types', [])
+    async getTypes(
+        @DContext() event: IAppEvent,
+    ): Promise<PolicyTypeCollectionResponse> {
+        const data = await this.service.getTypes(buildActorContext(event));
+
+        return { data, meta: { total: data.length } };
     }
 
     @DQuerySchema(EntityType.POLICY, 'collection')

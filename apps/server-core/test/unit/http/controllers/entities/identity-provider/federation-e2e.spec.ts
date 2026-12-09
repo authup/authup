@@ -75,6 +75,7 @@ function createUpstreamApplication(): TestHTTPApplication {
         .withLdap()
         .withMail()
         .withDatabase(createTestDatabaseModuleForSecondaryInstance('upstream'))
+        .withPolicy()
         .withProvisioning(new ProvisionerModule([
             new DefaultProvisioningSource(),
         ]))
