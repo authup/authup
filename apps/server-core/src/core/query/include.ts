@@ -33,7 +33,9 @@ function isOwnIdentity(actor: ActorContext, target: string, row: Record<string, 
 }
 
 function isOwnedDefinition(target: string): boolean {
-    return target === EntityType.PERMISSION || target === EntityType.ROLE;
+    return target === EntityType.PERMISSION ||
+        target === EntityType.ROLE ||
+        target === EntityType.POLICY;
 }
 
 async function reachesJoinedRow(
