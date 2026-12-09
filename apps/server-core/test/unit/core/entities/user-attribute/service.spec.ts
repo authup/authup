@@ -890,7 +890,7 @@ describe('core/entities/user-attribute/service', () => {
 
                 const names = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTE_NAMES) as string[] | undefined;
 
-                if (names?.includes('attributes.tier')) {
+                if (names?.includes('attributes.tier') || names?.includes('attributes.app')) {
                     throw PermissionError.denied('attributes.tier');
                 }
             });
@@ -933,6 +933,18 @@ describe('core/entities/user-attribute/service', () => {
             const entity = seedOwn('color');
 
             await expect(service.update(entity.id, { name: 'tier', value: {} }, createSelfActor({ updateGrant: 'none' })))
+                .rejects.toBeInstanceOf(PermissionError);
+        });
+
+        it('should refuse creating a dotted key below a denied namespace', async () => {
+            await expect(service.create({ name: 'app.theme', value: 'dark' }, createSelfActor({ updateGrant: 'none' })))
+                .rejects.toBeInstanceOf(PermissionError);
+        });
+
+        it('should refuse renaming a key to a dotted key below a denied namespace', async () => {
+            const entity = seedOwn('color');
+
+            await expect(service.update(entity.id, { name: 'app.theme' }, createSelfActor({ updateGrant: 'none' })))
                 .rejects.toBeInstanceOf(PermissionError);
         });
 

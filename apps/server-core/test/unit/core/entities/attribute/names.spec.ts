@@ -24,6 +24,11 @@ describe('core/entities/attribute/names', () => {
             .toEqual(['attributes', 'attributes.tags', 'attributes.tier']);
     });
 
+    it('should name every dotted segment prefix of a key like a nested object', () => {
+        expect(buildSelfWriteAttributeNames({ attributes: { 'app.theme': 'dark' } }).sort())
+            .toEqual(['attributes', 'attributes.app', 'attributes.app.theme']);
+    });
+
     it('should name each path once', () => {
         expect(buildSelfWriteAttributeNames({ attributes: { a: { b: 1, c: 2 } }, locale: 'de' }).sort())
             .toEqual(['attributes', 'attributes.a', 'attributes.a.b', 'attributes.a.c', 'locale']);

@@ -41,8 +41,10 @@ policies:
 The list above is the default list without `attributes`. If you replaced
 `user_self_manage` with your own allowlist, list `attributes` next to any `attributes.<key>`
 entry. A dotted entry covers its path and everything below it: `attributes.tier` refuses `tier`
-whatever it holds (`'gold'`, `{ level: 1 }`, `{}`). An allowlist must therefore also list every
-prefix of a path it allows (`attributes`, `attributes.tier` for `attributes.tier.level`).
+whatever it holds (`'gold'`, `{ level: 1 }`, `{}`), and `attributes.app` refuses a key carrying dots
+below it (`app.theme`). An allowlist must therefore also list every prefix of a path it allows,
+key segments included (`attributes`, `attributes.tier` for `attributes.tier.level`; `attributes`,
+`attributes.app` for `app.theme`).
 
 ### MySQL without TLS must allow RSA key retrieval
 

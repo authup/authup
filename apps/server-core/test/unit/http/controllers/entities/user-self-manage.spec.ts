@@ -302,11 +302,11 @@ describe('http/controllers/user (self-manage)', () => {
         // a dotted entry governs one custom attribute, on both endpoints
         describe('and one custom attribute denied by a dotted entry', () => {
             beforeAll(async () => {
-                await setUserSelfManageDeniedNames(suite, (names) => [...names, 'attributes.tier']);
+                await setUserSelfManageDeniedNames(suite, (names) => [...names, 'attributes.tier', 'attributes.app']);
             });
 
             afterAll(async () => {
-                await setUserSelfManageDeniedNames(suite, (names) => names.filter((name) => name !== 'attributes.tier'));
+                await setUserSelfManageDeniedNames(suite, (names) => names.filter((name) => name !== 'attributes.tier' && name !== 'attributes.app'));
             });
 
             it('should refuse the denied attribute and pass another through the user', async () => {
@@ -337,6 +337,29 @@ describe('http/controllers/user (self-manage)', () => {
                     () => selfClient.userAttribute.create({ name: 'tier', value }),
                     { status: 403 },
                 );
+            });
+
+            // a dotted key is judged like a nested object: `attributes.app`
+            // covers the `app.theme` key
+            it('should refuse a dotted key below a denied namespace on both endpoints', async () => {
+                await expectClientError(
+                    () => selfClient.user.update(entity.id, { attributes: { 'app.theme': 'dark' } }),
+                    { status: 403 },
+                );
+
+                await expectClientError(
+                    () => selfClient.userAttribute.create({ name: 'app.theme', value: 'dark' }),
+                    { status: 403 },
+                );
+
+                const { data: created } = await selfClient.userAttribute.create({ name: 'color', value: 'blue' });
+
+                await expectClientError(
+                    () => selfClient.userAttribute.update(created.id, { name: 'app.theme' }),
+                    { status: 403 },
+                );
+
+                await selfClient.userAttribute.delete(created.id);
             });
 
             it('should pass an allowed attribute holding an object', async () => {
