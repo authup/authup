@@ -11,6 +11,7 @@ import type { Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPolicyRepository } from '../../../entities/index.ts';
 import { POLICY_KEYS } from '../../../entities/policy/attributes-validator.ts';
+import { assertPolicyTreeOwner } from '../../../entities/policy/ownership.ts';
 import type { PolicyProvisioningEntity } from '../../entities/policy/index.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { PolicyProvisioningSynchronizerContext } from './types.ts';
@@ -72,6 +73,14 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
             realmId: input.attributes.realmId || null,
             clientId: input.attributes.clientId || null,
         });
+
+        if (input.attributes.parentId) {
+            const parent = await this.repository.findOneById(input.attributes.parentId);
+
+            if (parent) {
+                assertPolicyTreeOwner(parent, { clientId: input.attributes.clientId ?? null });
+            }
+        }
 
         // an option never reaches a column of the policy
         const options = Object.fromEntries(

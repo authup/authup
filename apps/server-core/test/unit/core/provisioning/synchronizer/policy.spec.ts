@@ -486,5 +486,49 @@ describe('core/provisioning/synchronizer/policy', () => {
             expect(leaf?.clientId).toBe(clientId);
             expect(leaf?.realmId).toBe(realmId);
         });
+
+        it('refuses a declared parent owned by another client', async () => {
+            const foreign = policyRepository.seed({
+                name: 'foreign-tree',
+                type: BuiltInPolicyType.COMPOSITE,
+                realmId,
+                clientId: '33333333-3333-4333-8333-333333333333',
+                parentId: null,
+            });
+
+            await expect(synchronizer.synchronizeOwned([{
+                attributes: {
+                    name: 'gate',
+                    type: BuiltInPolicyType.IDENTITY,
+                    clientId,
+                    realmId,
+                    parentId: foreign.id,
+                },
+            }])).rejects.toThrow(/one owner/);
+
+            expect(policyRepository.getAll().find((p) => p.name === 'gate')).toBeUndefined();
+        });
+
+        it('accepts a declared parent of the same owner', async () => {
+            const own = policyRepository.seed({
+                name: 'own-tree',
+                type: BuiltInPolicyType.COMPOSITE,
+                realmId,
+                clientId,
+                parentId: null,
+            });
+
+            await synchronizer.synchronizeOwned([{
+                attributes: {
+                    name: 'gate',
+                    type: BuiltInPolicyType.IDENTITY,
+                    clientId,
+                    realmId,
+                    parentId: own.id,
+                },
+            }]);
+
+            expect(policyRepository.getAll().find((p) => p.name === 'gate')?.parentId).toBe(own.id);
+        });
     });
 });
