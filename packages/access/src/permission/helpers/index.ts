@@ -10,3 +10,4 @@ export * from './check.ts';
 export * from './equal.ts';
 export * from './grant.ts';
 export * from './key.ts';
+export * from './same-grant.ts';

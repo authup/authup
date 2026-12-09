@@ -17,9 +17,7 @@ import type {
 import {
     BuiltInPolicyType,
     PolicyData,
-    aggregatePermissionPolicyBindings,
-    grantDominates,
-    isPermissionPolicyBindingEqual,
+    isSameGrant,
 } from '@authup/access';
 import type { INarrowablePermissionEvaluator } from '@authup/server-kit';
 import type { IAppEvent } from 'routup';
@@ -158,20 +156,4 @@ export async function useRequestPolicyGrants(
     }
 
     return useRequestGrants(event, identity);
-}
-
-function isSameGrant(a: PermissionPolicyBinding, b: PermissionPolicyBinding) : boolean {
-    if (!isPermissionPolicyBindingEqual(a, b)) {
-        return false;
-    }
-
-    const [left] = aggregatePermissionPolicyBindings([a]);
-    const [right] = aggregatePermissionPolicyBindings([b]);
-
-    if (!left?.grants[0] || !right?.grants[0]) {
-        return false;
-    }
-
-    return grantDominates(left.grants[0], right.grants[0]) &&
-        grantDominates(right.grants[0], left.grants[0]);
 }
