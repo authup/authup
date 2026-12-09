@@ -285,9 +285,12 @@ export function carryAttributeStoreKeys<T extends ObjectLiteral>(
 
 /**
  * Lock the parent row of an attribute write before its custom attributes are
- * counted (#4031): concurrent writers then count one after another. A recount
- * after the write would not see a concurrent insert under READ COMMITTED or
- * REPEATABLE READ. better-sqlite3 runs one write at a time and has no lock.
+ * counted (#4031): on mysql and postgres concurrent writers then count one
+ * after another. A recount after the write would not see a concurrent insert
+ * under READ COMMITTED or REPEATABLE READ. better-sqlite3 takes no lock and
+ * opens no transaction here: it serializes statements, not the count and the
+ * insert, so two writers interleaving between them can both insert at the
+ * bound. The bound is racy there (a development database).
  *
  * The lock must be the transaction's first read: on mysql (REPEATABLE READ)
  * the count is a consistent read whose snapshot starts at the first

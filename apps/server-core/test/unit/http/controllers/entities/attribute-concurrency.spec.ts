@@ -20,7 +20,8 @@ import { createFakeRole, createFakeUser } from '../../../../utils/index.ts';
 
 // Concurrent writes of new custom attributes to one entity (#4031). The
 // bound is held by locking the parent row before counting, which only
-// mysql and postgres do: better-sqlite3 runs one write at a time anyway.
+// mysql and postgres do. better-sqlite3 takes no lock, and two writers
+// interleaving between the count and the insert can pass the bound there.
 const rowLockable = ['mysql', 'postgres'].includes(process.env.DB_TYPE ?? '');
 
 const PREFILLED = ATTRIBUTE_CUSTOM_KEYS_MAX - 5;

@@ -5,17 +5,31 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { flattenObject } from '@authup/kit';
+import { isObject } from '@authup/kit';
+
+function collectPaths(input: Record<string, any>, prefix: string, output: Set<string>): void {
+    for (const [key, value] of Object.entries(input)) {
+        const path = prefix ? `${prefix}.${key}` : key;
+
+        output.add(path);
+
+        if (isObject(value)) {
+            collectPaths(value, path, output);
+        }
+    }
+}
 
 /**
- * The names a self write is judged by: each top-level key, so a denylist
- * entry `attributes` refuses any custom attribute (#4038), and each dotted
- * path the attribute-names evaluator derives from a record, so an entry like
- * `attributes.tier` still governs one of them.
+ * The names a self write is judged by: every path of the record and every
+ * prefix of it, an empty object's or array's own path included. A denylist
+ * entry `attributes` refuses any custom attribute (#4038), and an entry like
+ * `attributes.tier` refuses that attribute whatever value it holds: a
+ * scalar, an object, an empty one.
  */
 export function buildSelfWriteAttributeNames(data: Record<string, any>): string[] {
-    return [...new Set([
-        ...Object.keys(data),
-        ...Object.keys(flattenObject(data)),
-    ])];
+    const output = new Set<string>();
+
+    collectPaths(data, '', output);
+
+    return [...output];
 }

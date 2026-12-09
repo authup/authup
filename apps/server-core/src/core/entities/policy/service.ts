@@ -278,10 +278,12 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
     /**
      * The update is authorized outside its write transaction (#3526) and the
-     * row read again under its lock: a column or an option changed in between
-     * aborts the write, which is then authorized again against the fresh row
-     * (#4047). The options are attribute rows, which assertRowUnchanged does
-     * not compare, so they are compared on their own.
+     * row read again before the write, under its lock on mysql and postgres:
+     * a column or an option changed in between aborts the write, which is
+     * then authorized again against the fresh row (#4047). better-sqlite3
+     * re-reads without a lock, so a write landing after that re-read is not
+     * caught there. The options are attribute rows, which assertRowUnchanged
+     * does not compare, so they are compared on their own.
      */
     private async saveUpdate(
         entity: Policy,

@@ -920,6 +920,28 @@ describe('core/entities/user-attribute/service', () => {
                 .rejects.toBeInstanceOf(PermissionError);
         });
 
+        it.each([
+            ['an object', { v: 'gold' }],
+            ['an empty object', {}],
+            ['a nested object', { level: { v: 'gold' } }],
+        ])('should refuse creating a denied key holding %s', async (_label, value) => {
+            await expect(service.create({ name: 'tier', value }, createSelfActor({ updateGrant: 'none' })))
+                .rejects.toBeInstanceOf(PermissionError);
+        });
+
+        it('should refuse renaming a key into a denied one holding an object', async () => {
+            const entity = seedOwn('color');
+
+            await expect(service.update(entity.id, { name: 'tier', value: {} }, createSelfActor({ updateGrant: 'none' })))
+                .rejects.toBeInstanceOf(PermissionError);
+        });
+
+        it('should create an allowed key holding an object', async () => {
+            const result = await service.create({ name: 'other', value: { v: 'gold' } }, createSelfActor({ updateGrant: 'none' }));
+
+            expect(result.name).toBe('other');
+        });
+
         it('should rename between allowed keys', async () => {
             const entity = seedOwn('color');
 

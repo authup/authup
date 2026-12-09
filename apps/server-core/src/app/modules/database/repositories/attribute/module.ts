@@ -110,7 +110,8 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
             return repository.save(row);
         };
 
-        // the lock, the read and the write share one transaction
+        // on mysql and postgres the lock, the read and the write share one
+        // transaction; better-sqlite3 runs them unlocked, one after another
         const { manager } = this.repository;
         const stored = await this.persist(() => (manager.queryRunner?.isTransactionActive ||
             !isRowLockSupported(manager) ?

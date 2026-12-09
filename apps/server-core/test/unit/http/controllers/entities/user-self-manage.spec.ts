@@ -251,6 +251,18 @@ describe('http/controllers/user (self-manage)', () => {
             );
         });
 
+        it('should refuse an object-valued self write on both endpoints', async () => {
+            await expectClientError(
+                () => selfClient.user.update(entity.id, { attributes: { theme: { v: 'dark' } } }),
+                { status: 403 },
+            );
+
+            await expectClientError(
+                () => selfClient.userAttribute.create({ name: 'theme', value: {} }),
+                { status: 403 },
+            );
+        });
+
         it('should refuse a UserAttribute self update', async () => {
             await expectClientError(
                 () => selfClient.userAttribute.update(own.id, { value: 'changed' }),
@@ -307,6 +319,30 @@ describe('http/controllers/user (self-manage)', () => {
 
                 expect(response.attributes?.other).toEqual('x');
                 expect(response.attributes?.tier).toBeUndefined();
+
+                await selfClient.user.update(entity.id, { attributes: { other: null } });
+            });
+
+            it.each([
+                ['an object', { v: 'gold' }],
+                ['an empty object', {}],
+                ['a nested object', { level: { v: 'gold' } }],
+            ])('should refuse the denied attribute holding %s on both endpoints', async (_label, value) => {
+                await expectClientError(
+                    () => selfClient.user.update(entity.id, { attributes: { tier: value } }),
+                    { status: 403 },
+                );
+
+                await expectClientError(
+                    () => selfClient.userAttribute.create({ name: 'tier', value }),
+                    { status: 403 },
+                );
+            });
+
+            it('should pass an allowed attribute holding an object', async () => {
+                const { data: response } = await selfClient.user.update(entity.id, { attributes: { other: { v: 'gold' } } });
+
+                expect(response.attributes?.other).toEqual({ v: 'gold' });
 
                 await selfClient.user.update(entity.id, { attributes: { other: null } });
             });
