@@ -61,7 +61,8 @@ describe('src/policy/type', () => {
     });
 
     it('should refuse an invalid or reserved type name', () => {
-        for (const type of ['ip', 'IpRange', 'ip-range', 'withheld']) {
+        // 64 is the width of the stored column
+        for (const type of ['ip', 'IpRange', 'ip-range', 'withheld', `a${'b'.repeat(64)}`]) {
             expect(() => definePolicyType({
                 type,
                 options: z.object({}),
@@ -140,11 +141,17 @@ describe('src/policy/type', () => {
             options: z.object({
                 max: z.number().optional(),
                 note: z.string().nullable().optional(),
+                checked: z.string().nullable().refine(async () => true).optional(),
             }),
             evaluator,
         });
 
-        await expect(definition.validator.run({ max: null, note: null })).resolves.toEqual({ note: null });
+        await expect(definition.validator.run({
+            max: null,
+            note: null,
+            checked: null,
+        }))
+            .resolves.toEqual({ note: null, checked: null });
     });
 
     it('should let a custom type travel through the catalog projection', async () => {

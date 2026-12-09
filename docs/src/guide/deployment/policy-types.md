@@ -37,7 +37,7 @@ export default definePolicyType({
 ```
 
 - `type`: the name stored on the policy. It starts with a lowercase letter and holds 3
-  to 128 letters and digits. It must not be the name of a built-in type.
+  to 64 letters and digits. It must not be the name of a built-in type.
 - `options`: the type's options as one zod object. Authup validates every policy of
   the type against it before storing it, and the admin console builds the type's form
   from it. `invert` is added for you.

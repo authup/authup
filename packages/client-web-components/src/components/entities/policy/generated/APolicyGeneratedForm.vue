@@ -53,10 +53,20 @@ function buildFieldSchema(field: GeneratedField) : z.ZodType {
 
 function toInitialValue(field: GeneratedField, value: unknown) : unknown {
     if (field.kind === 'stringList') {
-        return Array.isArray(value) ? value.map((item) => String(item)) : [];
+        if (Array.isArray(value)) {
+            return value.map((item) => String(item));
+        }
+
+        // an optional list stays absent until it holds an item
+        return field.required ? [] : null;
     }
 
-    return typeof value === 'undefined' ? null : value;
+    if (typeof value === 'undefined' || value === null) {
+        // an unchecked box reads false, so a required one holds false
+        return field.kind === 'boolean' && field.required ? false : null;
+    }
+
+    return value;
 }
 
 function toJSONText(value: unknown) : string {
@@ -155,6 +165,10 @@ export default defineComponent({
             return typeof value === 'number' ? value : null;
         };
 
+        const setList = (field: GeneratedField, next: string[]) => {
+            v.fields.at(field.key).$model.value = next.length === 0 && !field.required ? null : next;
+        };
+
         const readList = (field: GeneratedField) : string[] => {
             const { value } = v.fields.at(field.key).$model;
 
@@ -182,6 +196,7 @@ export default defineComponent({
             readNumber,
             readText,
             setJSON,
+            setList,
             setText,
             translations,
             v,
@@ -239,8 +254,8 @@ export default defineComponent({
                     <AFormInputList
                         v-else-if="field.kind === 'stringList'"
                         :names="readList(field)"
-                        :min-items="field.minItems ?? 0"
-                        @changed="(next: string[]) => { v.fields.at(field.key).$model.value = next; }"
+                        :min-items="field.required ? (field.minItems ?? 0) : 0"
+                        @changed="(next: string[]) => setList(field, next)"
                     />
                     <template v-else>
                         <VCFormTextarea

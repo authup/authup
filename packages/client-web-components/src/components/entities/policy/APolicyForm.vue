@@ -140,7 +140,7 @@ export default defineComponent({
                 return null;
             }
 
-            if (type in typeComponents) {
+            if (Object.hasOwn(typeComponents, type)) {
                 return 'component';
             }
 
@@ -191,14 +191,20 @@ export default defineComponent({
                 return;
             }
 
-            const {
-                items = [],
-                ...data
-            } = {
+            const data = {
                 ...extractValidupResultsFromChild(v, 'basic'),
                 ...extractValidupResultsFromChild(v, 'type'),
-                ...(configurationMode.value === 'json' && jsonOptions.value ? jsonOptions.value : {}),
-            } as Partial<Omit<Policy, 'children'>> & { items: string[] };
+                // an option, never a column the general section owns
+                ...(configurationMode.value === 'json' && jsonOptions.value ? extractPolicyOptions(jsonOptions.value) : {}),
+            } as Partial<Omit<Policy, 'children'>> & { items?: string[] };
+
+            // the composite form's child selection, not an option
+            let items : string[] = [];
+
+            if (typeComputed.value === BuiltInPolicyType.COMPOSITE) {
+                items = data.items ?? [];
+                delete data.items;
+            }
 
             if (typeComputed.value) {
                 data.type = typeComputed.value;
@@ -207,10 +213,8 @@ export default defineComponent({
             await manager.createOrUpdate(data);
 
             if (manager.data.value) {
-                if (items.length > 0) {
-                    for (const item of items) {
-                        await httpClient.policy.update(item, { parentId: manager.data.value.id });
-                    }
+                for (const item of items) {
+                    await httpClient.policy.update(item, { parentId: manager.data.value.id });
                 }
             }
         };

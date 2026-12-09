@@ -99,6 +99,7 @@ describe('app/modules/policy', () => {
         const repository = new PolicyRepository(suite.dataSource);
 
         await repository.save(repository.create({ name: createNanoID(), type: 'ghostType' }));
+        await repository.save(repository.create({ name: createNanoID(), type: 'ipList' }));
 
         const { container, warnings } = await setupModule([]);
 

@@ -16,7 +16,12 @@ import { onChange, useTranslations, useUpdatedAt } from '@authup/client-web-kit'
 import { isObject } from '@authup/kit';
 import { VCFormGroup, VCFormTextarea } from '@vuecs/forms';
 import type { PropType } from 'vue';
-import { computed, defineComponent, ref } from 'vue';
+import {
+    computed,
+    defineComponent,
+    onBeforeUnmount,
+    ref,
+} from 'vue';
 import { extractPolicyOptions } from './schema.ts';
 
 /**
@@ -75,6 +80,9 @@ export default defineComponent({
         onChange(updatedAt, () => assign(props.entity));
 
         assign(props.entity);
+
+        // a hidden editor neither blocks the submit nor supplies options
+        onBeforeUnmount(() => emit('changed', {}));
 
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ATTRIBUTE_TYPE_JSON },

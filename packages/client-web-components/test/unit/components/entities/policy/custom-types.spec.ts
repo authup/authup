@@ -44,6 +44,24 @@ const TYPES : PolicyTypeDescription[] = [
         data: {},
     },
     {
+        type: 'flagType',
+        builtIn: false,
+        options: {
+            type: 'object',
+            properties: {
+                items: { type: 'array', items: { type: 'string' } },
+                tags: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    minItems: 1,
+                },
+                enabled: { type: 'boolean' },
+            },
+            required: ['items', 'enabled'],
+        },
+        data: {},
+    },
+    {
         type: 'plainType',
         builtIn: false,
         options: null,
@@ -73,9 +91,9 @@ describe('custom policy types', () => {
 
         const items = wrapper.findAll('.a-picker-item');
 
-        expect(items.at(-2)?.text()).toContain('ipList');
+        expect(items.at(-3)?.text()).toContain('ipList');
         expect(items.at(-1)?.text()).toContain('plainType');
-        expect(items.filter((item) => item.find('[data-picker-custom]').exists())).toHaveLength(2);
+        expect(items.filter((item) => item.find('[data-picker-custom]').exists())).toHaveLength(3);
 
         wrapper.unmount();
     });
@@ -116,6 +134,34 @@ describe('custom policy types', () => {
         wrapper.unmount();
     });
 
+    it('should submit an items option, an absent optional list and an untouched required boolean', async () => {
+        const { wrapper, httpClient } = mountKitComponent(
+            APolicyForm,
+            { entity: policy('flagType', { items: ['a'] }) },
+            {
+                'GET /policies/@types': typesHandler,
+                [`POST /policies/${ID}`]: updated('flagType'),
+            },
+        );
+
+        await flushPromises();
+
+        expect(wrapper.findComponent(AFormSubmit).props('isInvalid')).toBe(false);
+
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        const request = httpClient.requests.find((r) => r.method === 'POST' && r.url === `policies/${ID}`);
+
+        expect(request?.body).toMatchObject({
+            items: ['a'],
+            tags: null,
+            enabled: false,
+        });
+
+        wrapper.unmount();
+    });
+
     it('should hold the submit while a required option is missing', async () => {
         const { wrapper } = mountKitComponent(
             APolicyForm,
@@ -151,13 +197,17 @@ describe('custom policy types', () => {
         expect(wrapper.find('[data-policy-options-json-invalid]').exists()).toBe(true);
         expect(wrapper.findComponent(AFormSubmit).props('isInvalid')).toBe(true);
 
-        await textarea.setValue('{ "bar": 2 }');
+        await textarea.setValue('{ "bar": 2, "invert": true }');
         await wrapper.findComponent(AFormSubmit).emit('submit');
         await flushPromises();
 
         const request = httpClient.requests.find((r) => r.method === 'POST' && r.url === `policies/${ID}`);
 
-        expect(request?.body).toMatchObject({ foo: null, bar: 2 });
+        expect(request?.body).toMatchObject({
+            foo: null,
+            bar: 2,
+            invert: false,
+        });
 
         wrapper.unmount();
     });

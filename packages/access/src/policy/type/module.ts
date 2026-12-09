@@ -18,7 +18,7 @@ import type {
     PolicyTypeRegistries,
 } from './types.ts';
 
-const TYPE_PATTERN = /^[a-z][a-zA-Z0-9]{2,127}$/;
+const TYPE_PATTERN = /^[a-z][a-zA-Z0-9]{2,63}$/;
 
 /**
  * Runs the whole zod object, so its object-level checks (`refine`) and its
@@ -40,10 +40,19 @@ class ZodOptionsContainer extends Container<Record<string, any>> {
     override async run(input: Record<string, any> = {}) : Promise<Record<string, any>> {
         // A null the option does not accept is no value: the form sends it
         // for a cleared option, which the write path then deletes.
-        const declared = Object.fromEntries(Object.entries(this.schema.shape)
-            .filter(([key, schema]) => Object.hasOwn(input, key) &&
-                (input[key] !== null || schema.safeParse(null).success))
-            .map(([key]) => [key, input[key]]));
+        const declared : Record<string, any> = {};
+
+        for (const [key, schema] of Object.entries(this.schema.shape)) {
+            if (!Object.hasOwn(input, key)) {
+                continue;
+            }
+
+            if (input[key] === null && !(await schema.safeParseAsync(null)).success) {
+                continue;
+            }
+
+            declared[key] = input[key];
+        }
 
         const result = await this.schema.safeParseAsync(declared);
 
@@ -75,7 +84,7 @@ function buildOptionsSchema(options: ZodObject) : JSONSchema {
  */
 export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeDefinition {
     if (!TYPE_PATTERN.test(input.type)) {
-        throw new SyntaxError(`The policy type "${input.type}" must start with a lowercase letter and hold 3 to 128 letters and digits.`);
+        throw new SyntaxError(`The policy type "${input.type}" must start with a lowercase letter and hold 3 to 64 letters and digits.`);
     }
 
     if (input.type === AUTHORIZATION_POLICY_WITHHELD_TYPE) {
