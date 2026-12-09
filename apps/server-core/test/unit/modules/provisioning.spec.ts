@@ -837,7 +837,7 @@ describe('app/modules/provisioning', () => {
 
             expect(countAfter).toBe(countBefore);
 
-            const allPolicies = await policyRepositoryAdapter.findManyBy({});
+            const allPolicies = await policyRepositoryAdapter.findManyBy({ realmId: null, clientId: null });
             const systemNames = [
                 SystemPolicyName.DEFAULT,
                 SystemPolicyName.IDENTITY,
