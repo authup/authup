@@ -16,8 +16,8 @@
  * the nullable members coalesced, so a global or client-less row still
  * collides on its name. The DDL around it is generated.
  *
- * `down()` restores UNIQUE(name, realm_id) and fails if two clients of a
- * realm own policies of the same name.
+ * `down()` restores UNIQUE(name, realm_id). While two policies of a realm
+ * (or two global ones) share a name, it refuses before any statement runs.
  */
 
 import type { MigrationInterface, QueryRunner } from 'typeorm';
@@ -53,6 +53,22 @@ export class ClientOwnedPolicies1796816597381 implements MigrationInterface {
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
+        // checked before any DDL: the restored UNIQUE(name, realm_id) would
+        // fail halfway, after the client column is gone
+        const duplicates = await queryRunner.query(`
+            SELECT "name", COALESCE("realm_id"::text, '') AS "realm", COUNT(*) AS "count"
+            FROM "auth_policies"
+            GROUP BY "name", COALESCE("realm_id"::text, '')
+            HAVING COUNT(*) > 1
+        `);
+
+        if (duplicates.length > 0) {
+            throw new Error(
+                `Client-owned policies revert aborted: ${duplicates.length} (name, realm) group(s) of auth_policies hold more than one policy. ` +
+                'Rename or remove the policies of each group until one per name and realm is left, then revert again.',
+            );
+        }
+
         await queryRunner.query(`
             DROP INDEX "IDX_auth_policies_global_name"
         `);
