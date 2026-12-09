@@ -133,6 +133,7 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
         const policy = await this.policyRepository.findOneBy({
             name: relations.globalPermissionsPolicy,
             realmId: null,
+            clientId: null,
         });
 
         if (!policy) {

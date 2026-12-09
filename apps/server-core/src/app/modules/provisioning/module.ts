@@ -396,7 +396,11 @@ export class ProvisionerModule implements IModule {
         dataSource: DataSource,
         policyRepository: PolicyRepositoryAdapter,
     ): Promise<void> {
-        const defaultPolicy = await policyRepository.findOneByName(SystemPolicyName.DEFAULT);
+        const defaultPolicy = await policyRepository.findOneBy({
+            name: SystemPolicyName.DEFAULT,
+            realmId: null,
+            clientId: null,
+        });
 
         if (!defaultPolicy) {
             return;

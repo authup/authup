@@ -6,6 +6,7 @@
  */
 
 import { SystemPolicyName } from '@authup/access';
+import { ValidationError } from '@authup/errors';
 import type { Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPolicyRepository } from '../../../entities/index.ts';
@@ -27,6 +28,16 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
     }
 
     async synchronizeMany(input: PolicyProvisioningEntity[]): Promise<PolicyProvisioningEntity[]> {
+        // a client's policies are declared under its client entry, which
+        // stamps the owner; a top-level one is global
+        const owned = input.find((entity) => !!entity.attributes.clientId);
+
+        if (owned) {
+            throw new ValidationError(
+                `The top-level policy ${owned.attributes.name} must not name a client: declare it under the client entry.`,
+            );
+        }
+
         const output = await super.synchronizeMany(input);
 
         // Prune stale TOP-LEVEL built-in system policies (e.g. a system policy removed

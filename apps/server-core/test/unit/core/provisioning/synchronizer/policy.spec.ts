@@ -435,6 +435,19 @@ describe('core/provisioning/synchronizer/policy', () => {
             expect(names).toEqual(['gate', 'system.default']);
         });
 
+        it('refuses a client owner on a top-level policy', async () => {
+            await expect(synchronizer.synchronizeMany([{
+                attributes: {
+                    name: 'gate',
+                    type: BuiltInPolicyType.IDENTITY,
+                    clientId,
+                    realmId: null,
+                },
+            }])).rejects.toThrow(/gate/);
+
+            expect(policyRepository.getAll()).toEqual([]);
+        });
+
         it('creates a client row next to a clientless one of the same name', async () => {
             policyRepository.seed({
                 name: 'gate',
