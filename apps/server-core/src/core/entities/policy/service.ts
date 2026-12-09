@@ -44,6 +44,7 @@ import {
 } from '../../query/index.ts';
 import { policySchema } from './schema.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
+import { applyOwningClientRealm } from '../client/owner-realm.ts';
 
 export type PolicyServiceContext = {
     repository: IPolicyRepository;
@@ -297,6 +298,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             };
         }
 
+        applyOwningClientRealm(validated);
         validated.realmId = validated.realmId ?? null;
 
         await evaluateRecord(actor.permissionEvaluator, {

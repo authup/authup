@@ -27,6 +27,8 @@ export const POLICY_KEYS = new Set<string>([
     'children',
     'parentId',
     'parent',
+    'clientId',
+    'client',
     'realmId',
     'realm',
     'createdAt',

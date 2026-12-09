@@ -20,10 +20,11 @@ import {
     UpdateDateColumn,
 } from 'typeorm';
 import { dateToISOStringTransformer } from '../../helpers/index.ts';
-import type { Policy, Realm } from '@authup/core-kit';
+import type { Client, Policy, Realm } from '@authup/core-kit';
+import { ClientEntity } from '../client/entity.ts';
 import { RealmEntity } from '../realm/index.ts';
 
-@Unique(['name', 'realmId'])
+@Unique(['name', 'clientId', 'realmId'])
 // A global row (realm_id NULL) is outside the constraint above, since every dialect treats
 // NULLs as distinct. The migration WidenClientSecretAndGlobalUniqueness1788782400000 adds a unique index
 // over the same tuple with the NULL coalesced; it is declared here, under a given name (the
@@ -93,6 +94,17 @@ export class PolicyEntity implements Policy {
     @TreeParent({ onDelete: 'CASCADE' })
     @JoinColumn({ name: 'parent_id' })
     parent: Policy | null;
+
+    @Index()
+    @Column({ name: 'client_id', nullable: true })
+    clientId: Client['id'] | null;
+
+    @ManyToOne(() => ClientEntity, {
+        onDelete: 'CASCADE',
+        nullable: true,
+    })
+    @JoinColumn({ name: 'client_id' })
+    client: Client | null;
 
     @Index()
     @Column({ name: 'realm_id', nullable: true })

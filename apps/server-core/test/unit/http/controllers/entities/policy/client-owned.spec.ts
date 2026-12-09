@@ -1,0 +1,79 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import {
+    afterAll,
+    beforeAll,
+    describe,
+    expect,
+    it,
+} from 'vitest';
+import { createTestApplication } from '../../../../../app/index.ts';
+import { createFakeClient, createFakeRealm, expectClientError } from '../../../../../utils/index.ts';
+import { createFakeTimePolicy } from '../../../../../utils/domains/policy.ts';
+
+describe('client-owned policies', () => {
+    const suite = createTestApplication();
+
+    beforeAll(async () => {
+        await suite.setup();
+    });
+
+    afterAll(async () => {
+        await suite.teardown();
+    });
+
+    it('lets two clients of one realm own a policy of the same name', async () => {
+        const { data: a } = await suite.client.client.create(createFakeClient());
+        const { data: b } = await suite.client.client.create(createFakeClient());
+
+        const first = await suite.client.policy.create(createFakeTimePolicy({
+            name: 'owner-only',
+            clientId: a.id,
+        }));
+        const second = await suite.client.policy.create(createFakeTimePolicy({
+            name: 'owner-only',
+            clientId: b.id,
+        }));
+
+        expect(first.data.clientId).toEqual(a.id);
+        expect(first.data.realmId).toEqual(a.realmId);
+        expect(second.data.clientId).toEqual(b.id);
+        expect(second.data.realmId).toEqual(b.realmId);
+    });
+
+    it('refuses a second policy of the same name for one client', async () => {
+        const { data: a } = await suite.client.client.create(createFakeClient());
+
+        await suite.client.policy.create(createFakeTimePolicy({
+            name: 'owner-twice',
+            clientId: a.id,
+        }));
+
+        await expectClientError(
+            () => suite.client.policy.create(createFakeTimePolicy({
+                name: 'owner-twice',
+                clientId: a.id,
+            })),
+            { status: 409 },
+        );
+    });
+
+    it('takes the owning client realm and refuses another', async () => {
+        const { data: a } = await suite.client.client.create(createFakeClient());
+        const { data: realm } = await suite.client.realm.create(createFakeRealm());
+
+        await expectClientError(
+            () => suite.client.policy.create(createFakeTimePolicy({
+                name: 'owner-realm',
+                clientId: a.id,
+                realmId: realm.id,
+            })),
+            { status: 400 },
+        );
+    });
+});
