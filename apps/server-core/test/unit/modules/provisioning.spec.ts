@@ -384,6 +384,86 @@ describe('app/modules/provisioning', () => {
         expect(userRoles.map((row) => row.role.name).sort()).toEqual(['blog-admin', 'ops']);
     });
 
+    it('should remove an absent client together with the definitions it owns', async () => {
+        const realm = await dataSource.getRepository(RealmEntity).save({ name: 'absent-owned' });
+        const client = await dataSource.getRepository(ClientEntity).save({
+            name: 'doomed-console',
+            realmId: realm.id,
+        });
+        const root = await policyRepositoryAdapter.save(policyRepositoryAdapter.create({
+            name: 'doomed-gate',
+            type: BuiltInPolicyType.COMPOSITE,
+            realmId: realm.id,
+            clientId: client.id,
+            children: [
+                policyRepositoryAdapter.create({
+                    name: 'doomed-gate-child',
+                    type: BuiltInPolicyType.IDENTITY,
+                    realmId: realm.id,
+                    clientId: client.id,
+                    types: ['user'],
+                } as Record<string, any>),
+            ],
+        } as Record<string, any>));
+        const child = await policyRepositoryAdapter.findOneByName('doomed-gate-child', realm.id);
+
+        await dataSource.getRepository(ClientEntity).update({ id: client.id }, { accessPolicyId: root.id });
+
+        const permission = await dataSource.getRepository(PermissionEntity).save({
+            name: 'doomed_read',
+            realmId: realm.id,
+            clientId: client.id,
+        });
+        const role = await dataSource.getRepository(RoleEntity).save({ name: 'doomed-reader', realmId: realm.id });
+        const grant = await dataSource.getRepository(RolePermissionEntity).save({
+            roleId: role.id,
+            roleRealmId: realm.id,
+            permissionId: permission.id,
+            permissionRealmId: realm.id,
+            policyId: root.id,
+        });
+
+        const foreignPolicy = await policyRepositoryAdapter.save(policyRepositoryAdapter.create({
+            name: 'doomed-realm-gate',
+            type: BuiltInPolicyType.IDENTITY,
+            realmId: realm.id,
+            types: ['user'],
+        } as Record<string, any>));
+        const foreignPermission = await dataSource.getRepository(PermissionEntity).save({
+            name: 'doomed_realm_read',
+            realmId: realm.id,
+        });
+        const foreignLink = await dataSource.getRepository(PermissionPolicyEntity).save({
+            permissionId: foreignPermission.id,
+            permissionRealmId: realm.id,
+            policyId: foreignPolicy.id,
+        });
+
+        await new ProvisionerModule([{
+            load: async () => ({
+                realms: [{
+                    attributes: { name: 'absent-owned' },
+                    relations: {
+                        clients: [{
+                            attributes: { name: 'doomed-console' },
+                            strategy: { type: ProvisioningEntityStrategyType.ABSENT },
+                        }],
+                    },
+                }],
+            }),
+        }]).setup(di);
+
+        expect(await dataSource.getRepository(ClientEntity).findOneBy({ id: client.id })).toBeNull();
+        expect(await dataSource.getRepository(PermissionEntity).findOneBy({ id: permission.id })).toBeNull();
+        expect(await dataSource.getRepository(RolePermissionEntity).findOneBy({ id: grant.id })).toBeNull();
+        expect(await dataSource.getRepository(PolicyEntity).findBy({ id: In([root.id, child!.id]) })).toEqual([]);
+
+        expect(await dataSource.getRepository(RoleEntity).findOneBy({ id: role.id })).not.toBeNull();
+        expect(await dataSource.getRepository(PolicyEntity).findOneBy({ id: foreignPolicy.id })).not.toBeNull();
+        expect(await dataSource.getRepository(PermissionEntity).findOneBy({ id: foreignPermission.id })).not.toBeNull();
+        expect(await dataSource.getRepository(PermissionPolicyEntity).findOneBy({ id: foreignLink.id })).not.toBeNull();
+    });
+
     // Every realm carries the console system clients whose provisioned
     // scopes must reach the junction (#3347). Their names are reserved, so
     // a non-built-in row predates the reservation and must not shadow the

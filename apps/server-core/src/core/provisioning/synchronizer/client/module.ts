@@ -18,7 +18,8 @@ import { AuthupError } from '@authup/errors';
 import { isBCryptHash, pickRecord } from '@authup/kit';
 import { ClientCredentialsService } from '../../../authentication/credential/entities/client/module.ts';
 import { assertSecretModeExclusive } from '../../../entities/client/service.ts';
-import type { IClientRepository } from '../../../entities/index.ts';
+import { removeClientOwnedDefinitions } from '../../../entities/client/owned.ts';
+import type { IClientRepository, IPermissionRepository, IPolicyRepository } from '../../../entities/index.ts';
 import { ensurePath } from '../../../entities/path/helpers.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
 import { isRealmCipherBlob } from '../../../key/realm-cipher.ts';
@@ -40,6 +41,10 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
     protected pathRepository?: IPathRepository;
 
     protected cipher?: IRealmCipher;
+
+    protected permissionRepository: IPermissionRepository;
+
+    protected policyRepository?: IPolicyRepository;
 
     protected permissionResolver: ProvisioningEntityResolver<Permission>;
 
@@ -67,6 +72,8 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
         this.clientRepository = ctx.clientRepository;
         this.pathRepository = ctx.pathRepository;
         this.cipher = ctx.cipher;
+        this.permissionRepository = ctx.permissionRepository;
+        this.policyRepository = ctx.policyRepository;
 
         this.permissionResolver = new ProvisioningEntityResolver(ctx.permissionRepository);
         this.roleResolver = new ProvisioningEntityResolver(ctx.roleRepository);
@@ -110,6 +117,14 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
         if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
             if (attributes) {
+                if (this.policyRepository) {
+                    await removeClientOwnedDefinitions(attributes, {
+                        repository: this.clientRepository,
+                        permissionRepository: this.permissionRepository,
+                        policyRepository: this.policyRepository,
+                    });
+                }
+
                 await this.clientRepository.remove(attributes);
             }
 

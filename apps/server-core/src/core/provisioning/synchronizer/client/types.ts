@@ -11,6 +11,7 @@ import type {
     IClientRoleRepository,
     IClientScopeRepository,
     IPermissionRepository,
+    IPolicyRepository,
     IRoleRepository,
     IScopeRepository,
 } from '../../../entities/index.ts';
@@ -31,6 +32,13 @@ export type ClientProvisioningSynchronizerContext = {
     roleRepository: IRoleRepository,
     permissionRepository: IPermissionRepository,
     scopeRepository: IScopeRepository,
+
+    /**
+     * Removes the policies an `absent` client owns, and detaches its access
+     * gate, before the client row; without it such a client is removed
+     * alone, which its own access policy refuses.
+     */
+    policyRepository?: IPolicyRepository,
 
     roleSynchronizer: IProvisioningSynchronizer<RoleProvisioningEntity>,
     policySynchronizer?: Pick<PolicyProvisioningSynchronizer, 'synchronizeOwned'>,

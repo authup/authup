@@ -10,6 +10,8 @@ import type { IQuery } from '@rapiq/core';
 import type { PermissionPolicyBinding } from '@authup/access';
 import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
 import type { IRealmProvisioner } from '../../provisioning/types.ts';
+import type { IPermissionRepository } from '../permission/types.ts';
+import type { IPolicyRepository } from '../policy/types.ts';
 import type { IReadScoper } from '../../query/scope.ts';
 
 /**
@@ -108,3 +110,13 @@ export interface IClientService extends IReadScoper {
      */
     revealSecret(entity: Client): Promise<void>;
 }
+
+/**
+ * The repositories the removal of what a client owns runs through, shared
+ * by the client delete and an `absent` provisioning entry.
+ */
+export type ClientOwnedDefinitionsContext = {
+    repository: IClientRepository,
+    permissionRepository: IPermissionRepository,
+    policyRepository: IPolicyRepository,
+};

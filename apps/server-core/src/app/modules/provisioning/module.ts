@@ -273,6 +273,7 @@ export class ProvisionerModule implements IModule {
 
             roleRepository,
             permissionRepository,
+            policyRepository,
             scopeRepository,
 
             roleSynchronizer,

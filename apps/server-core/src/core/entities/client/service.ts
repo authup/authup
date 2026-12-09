@@ -46,6 +46,7 @@ import { isRealmCipherBlob, isRealmCipherBlobError } from '../../key/index.ts';
 import type { IRealmCipher } from '../../key/index.ts';
 import type { ClientSecretRotateResult, IClientRepository, IClientService } from './types.ts';
 import { CLIENT_READ_PERMISSIONS } from './constants.ts';
+import { removeClientOwnedDefinitions } from './owned.ts';
 import {
     decodeQuery,
     readResponseAttributeNames,
@@ -887,38 +888,16 @@ export class ClientService extends AbstractEntityService implements IClientServi
         return entity;
     }
 
-    /**
-     * Policy references are RESTRICT, so the client's access gate is
-     * detached, then its permissions (their bindings and grants cascade)
-     * and its policy trees (deepest first) go before the client row.
-     */
     protected async removeOwnedDefinitions(client: Client): Promise<void> {
         if (!this.permissionRepository || !this.policyRepository) {
             return;
         }
 
-        if (client.accessPolicyId) {
-            const policy = await this.policyRepository.findOneById(client.accessPolicyId);
-
-            if (policy && policy.clientId === client.id) {
-                // inactive too, so a failure further down leaves a closed client
-                client.accessPolicyId = null;
-                client.active = false;
-                await this.repository.save(client);
-            }
-        }
-
-        const permissions = await this.permissionRepository.findManyBy({ clientId: client.id });
-
-        for (const permission of permissions) {
-            await this.permissionRepository.remove(permission);
-        }
-
-        const roots = await this.policyRepository.findManyBy({ clientId: client.id, parentId: null });
-
-        for (const root of roots) {
-            await this.policyRepository.deleteFromTree(root);
-        }
+        await removeClientOwnedDefinitions(client, {
+            repository: this.repository,
+            permissionRepository: this.permissionRepository,
+            policyRepository: this.policyRepository,
+        });
     }
 }
 
