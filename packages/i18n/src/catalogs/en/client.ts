@@ -74,6 +74,11 @@ export const TranslatorTranslationClientEnglish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED]: 'not registered',
     [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED_HINT]: 'Denies until the type is registered. Read only.',
     [TranslatorTranslationClientKey.POLICY_OPTIONS_JSON_HINT]: 'The type\'s options as one JSON object.',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE]: 'Resource',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_NONE]: '-- None (keys not checked) --',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_HINT]: 'The entity the query reads. Every key of the query must then be one of its fields.',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY]: 'Query',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY_HINT]: 'A MongoDB-style query over the record as a JSON object, e.g. the name equal to admin. The $regex operator is refused.',
 
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_UNANIMOUS]: 'All policies must evaluate positively.',
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_AFFIRMATIVE]: 'At least one policy must evaluate positively.',
