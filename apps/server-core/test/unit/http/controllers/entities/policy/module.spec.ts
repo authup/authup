@@ -146,6 +146,21 @@ describe('src/http/controllers/policy', () => {
         expect(time).toEqual(expect.objectContaining({ start: '08:00:00', end: '16:00:00' }));
     });
 
+    it('should read a tree with every descendant and its options when expanded', async () => {
+        const { data: root } = await suite.client.policy.getOne('group-inline-options');
+        const { data: plain } = await suite.client.policy.getOne(root.id);
+
+        expect(plain).not.toHaveProperty('children');
+
+        const { data: tree } = await suite.client.policy.getOneExpanded(root.id);
+        const identity = tree.children.find((child: Record<string, any>) => child.name === 'group-inline-identity');
+        const nested = tree.children.find((child: Record<string, any>) => child.name === 'group-inline-nested');
+
+        expect(identity).toMatchObject({ type: BuiltInPolicyType.IDENTITY, types: ['client'] });
+        expect(nested).toMatchObject({ decisionStrategy: 'affirmative' });
+        expect(nested?.children).toEqual([expect.objectContaining({ start: '08:00:00', end: '16:00:00' })]);
+    });
+
     it('should read the children of a tree in a stable order', async () => {
         const { data: response } = await suite.client
             .policy.createBuiltIn({

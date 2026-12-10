@@ -43,7 +43,7 @@ export function extractPolicyOptions(entity: Record<string, any> | undefined | n
     return Object.fromEntries(Object.entries(entity).filter(([key]) => !POLICY_COLUMNS.has(key)));
 }
 
-function readKind(schema: Record<string, any>) : GeneratedFieldKind {
+export function readGeneratedFieldKind(schema: Record<string, any>) : GeneratedFieldKind {
     const values : unknown[] = Array.isArray(schema.enum) ? schema.enum : [];
     const isStringEnum = values.length > 0 && values.every((value) => typeof value === 'string');
 
@@ -83,7 +83,7 @@ export function buildGeneratedFields(schema: JSONSchema | null | undefined) : Ge
 
     return Object.entries(schema.properties as Record<string, unknown>).map(([key, value]) => {
         const property = isObject(value) ? value : {};
-        const kind = readKind(property);
+        const kind = readGeneratedFieldKind(property);
         const field : GeneratedField = {
             key,
             kind,

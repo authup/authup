@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { BuiltInPolicyType, PolicyDefaultTypes } from '@authup/access';
 import type { FakeHandlerMap, FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
 import {
@@ -22,6 +23,38 @@ const REALM_ID = '2d4e6f80-1a3b-4c5d-8e7f-9a0b1c2d3e4f';
 const GRANTED_ID = '6f0c8a52-3b1e-4c2d-9a7f-1e2d3c4b5a60';
 const DENIED_ID = '7a1d9b63-4c2f-4d3e-8b80-2f3e4d5c6b71';
 const MISSING_ID = '5e4d3c2b-1a09-4f8e-8d7c-6b5a49382716';
+const POLICY_ID = '3c2b1a09-8f7e-4d6c-9b5a-4f3e2d1c0b9a';
+
+const POLICY_HANDLERS : FakeHandlerMap = {
+    'GET /policies/@types': () => ({
+        data: PolicyDefaultTypes.map((definition) => ({
+            type: definition.type,
+            builtIn: true,
+            options: null,
+            data: definition.descriptor.data,
+        })),
+        meta: { total: PolicyDefaultTypes.length },
+    }),
+    'GET /permission-policies': () => ({
+        data: [{ permissionId: GRANTED_ID, policyId: POLICY_ID }],
+        meta: {
+            total: 1,
+            limit: 50,
+            offset: 0,
+        },
+    }),
+    [`GET /policies/${POLICY_ID}/expanded`]: () => ({
+        data: {
+            id: POLICY_ID,
+            type: BuiltInPolicyType.COMPOSITE,
+            children: [
+                { type: BuiltInPolicyType.ATTRIBUTES },
+                { type: BuiltInPolicyType.IDENTITY },
+            ],
+        },
+        meta: {},
+    }),
+};
 
 const HANDLERS : FakeHandlerMap = {
     'GET /permissions': () => ({
@@ -78,6 +111,13 @@ function mountDialog(handlers: FakeHandlerMap = HANDLERS) {
     mounted.push(result.wrapper);
 
     return result;
+}
+
+function typeInto(element: Element | null, value: string) {
+    const input = element as HTMLTextAreaElement;
+
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
 }
 
 function option(id: string) {
@@ -151,5 +191,76 @@ describe('APermissionCheckDialog', () => {
 
         await vi.waitFor(() => expect(wrapper.emitted('failed')).toHaveLength(1));
         expect((wrapper.emitted('failed')![0][0] as Error).message).toContain('unavailable');
+    });
+
+    it('should generate a field per data key the permission\'s policies read, the JSON merged over them', async () => {
+        const { httpClient } = mountDialog({ ...HANDLERS, ...POLICY_HANDLERS });
+
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull());
+        option(GRANTED_ID)!.click();
+        await flushPromises();
+        await flushPromises();
+
+        const fields = [...document.querySelectorAll('[data-check-data-field]')]
+            .map((field) => field.getAttribute('data-check-data-field'));
+
+        expect(fields).toEqual(['attributes']);
+
+        const attributes = document.querySelector('[data-check-data-field="attributes"] textarea');
+
+        typeInto(attributes, '[1]');
+        await flushPromises();
+
+        expect(document.querySelector('[data-check-data-field-invalid]')).not.toBeNull();
+        expect(document.querySelector<HTMLButtonElement>('[data-check-run]')!.disabled).toBe(true);
+
+        typeInto(attributes, '{ "name": "admin", "realmId": null }');
+        typeInto(document.querySelector('[data-check-data-input]'), '{ "date": "2026-01-01T00:00:00.000Z", "identity": { "id": "other" } }');
+        await flushPromises();
+
+        document.querySelector<HTMLButtonElement>('[data-check-run]')!.click();
+        await flushPromises();
+        await flushPromises();
+
+        expect(checkBodies(httpClient.requests, GRANTED_ID)).toEqual([{
+            attributes: { name: 'admin', realmId: null },
+            date: '2026-01-01T00:00:00.000Z',
+            identity: { type: 'user', id: USER_ID },
+        }]);
+    });
+    it('should read every page of the permission\'s policy bindings', async () => {
+        const second = '4d3c2b1a-0f9e-4d7c-8b6a-5f4e3d2c1b0a';
+
+        mountDialog({
+            ...HANDLERS,
+            ...POLICY_HANDLERS,
+            'GET /permission-policies': (request) => {
+                const offset = Number(/offset%5D=(\d+)|offset\]=(\d+)/.exec(request.url)?.slice(1).find(Boolean) ?? 0);
+
+                return {
+                    data: [{ permissionId: GRANTED_ID, policyId: offset === 0 ? POLICY_ID : second }],
+                    meta: {
+                        total: 2,
+                        limit: 50,
+                        offset,
+                    },
+                };
+            },
+            [`GET /policies/${second}/expanded`]: () => ({
+                data: { id: second, type: BuiltInPolicyType.DATE },
+                meta: {},
+            }),
+        });
+
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull());
+        option(GRANTED_ID)!.click();
+        await flushPromises();
+        await flushPromises();
+        await flushPromises();
+
+        const fields = [...document.querySelectorAll('[data-check-data-field]')]
+            .map((field) => field.getAttribute('data-check-data-field'));
+
+        expect(fields).toEqual(['attributes', 'date']);
     });
 });

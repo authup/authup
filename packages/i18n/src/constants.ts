@@ -593,6 +593,7 @@ export enum TranslatorTranslationAppKey {
     ACTIVITY_RECENT = 'activityRecent',
     PERMISSION_CHECK_DATA = 'permissionCheckData',
     PERMISSION_CHECK_DATA_HINT = 'permissionCheckDataHint',
+    PERMISSION_CHECK_DATA_FIELDS_HINT = 'permissionCheckDataFieldsHint',
     PERMISSION_CHECK_DATA_INVALID = 'permissionCheckDataInvalid',
 }
 

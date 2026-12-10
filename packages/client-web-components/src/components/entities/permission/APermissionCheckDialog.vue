@@ -12,7 +12,7 @@ import {
     useEntityNameTranslator,
     useTranslations,
 } from '@authup/client-web-kit';
-import type { Permission } from '@authup/core-kit';
+import type { Permission, PermissionPolicy } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { AuthupError, ErrorCode, normalizeError } from '@authup/errors';
 import type { AuthupErrorOptions } from '@authup/errors';
@@ -36,9 +36,15 @@ import {
     watch,
 } from 'vue';
 import { buildEntitySearchCondition } from '../../utility/entity/collection/utils/search.ts';
+import { usePolicyTypes } from '../policy/composables.ts';
+import APolicyDataForm from '../policy/data/APolicyDataForm.vue';
+import { buildPolicyDataFields, collectPolicyDataKeys } from '../policy/data/helpers.ts';
+import type { PolicyDataField, PolicyDataTreeNode } from '../policy/data/types.ts';
 import { APagination } from '../../utility/pagination/index.ts';
 
 const PAGE_LIMIT = 20;
+// the most bindings one page of the permission-policy route answers
+const POLICY_PAGE_LIMIT = 50;
 
 /**
  * The codes of an evaluation that ran and refused: a permission the subject
@@ -96,13 +102,15 @@ function parsePolicyData(text: string) : Record<string, unknown> | undefined {
  * by `POST /permissions/:id/check` for that identity. The permission is
  * named by id, so a realm- or client-owned row is evaluated as itself. Only
  * the permissions the identity can be granted are listed: its realm's and
- * the global ones, and for a client its own and the unowned ones. Typed
- * policy data never names the identity (the record does) nor the binding
- * (the server ignores one).
+ * the global ones, and for a client its own and the unowned ones. The
+ * selected permission's own policy trees decide the generated data fields;
+ * the raw JSON is merged over them. Typed policy data never names the
+ * identity (the record does) nor the binding (the server ignores one).
  */
 export default defineComponent({
     components: {
         APagination,
+        APolicyDataForm,
         VCButton,
         VCFormInput,
         VCFormTextarea,
@@ -142,6 +150,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_DENIED },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_DATA },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_FIELDS_HINT },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_INVALID },
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.CLOSE },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SEARCH },
@@ -154,7 +163,15 @@ export default defineComponent({
         const options = ref<Permission[]>([]);
         const selected = ref<Permission | undefined>();
         const data = ref('');
-        const parsed = computed(() => parsePolicyData(data.value));
+        // the generated fields' data, `null` while one does not parse
+        const generated = ref<Record<string, unknown> | null>({});
+        const fields = ref<PolicyDataField[]>([]);
+        const policyTypes = usePolicyTypes();
+        const parsed = computed(() => {
+            const raw = parsePolicyData(data.value);
+
+            return raw && generated.value ? { ...generated.value, ...raw } : undefined;
+        });
         // The verdict per checked permission id, shown in its row.
         const results = ref<Record<string, Verdict>>({});
         const busy = ref(false);
@@ -165,6 +182,55 @@ export default defineComponent({
         const owners = ref<Record<string, string>>({});
 
         let generation = 0;
+        let selecting = 0;
+
+        /** The data fields of the permission's own policy trees; none when they cannot be read. */
+        const loadFields = async (permission: Permission) => {
+            selecting += 1;
+
+            const current = selecting;
+
+            fields.value = [];
+            generated.value = {};
+
+            try {
+                const readJunctions = async () => {
+                    const output : PermissionPolicy[] = [];
+
+                    for (;;) {
+                        const response = await client.permissionPolicy.getMany({
+                            filters: { permissionId: permission.id },
+                            sorts: ['id'],
+                            pagination: { limit: POLICY_PAGE_LIMIT, offset: output.length },
+                        });
+
+                        output.push(...response.data);
+
+                        if (response.data.length === 0 || output.length >= response.meta.total) {
+                            return output;
+                        }
+                    }
+                };
+
+                const [junctions] = await Promise.all([
+                    readJunctions(),
+                    policyTypes.load(),
+                ]);
+
+                const trees = await Promise.all(junctions.map(
+                    (junction) => client.policy.getOneExpanded(junction.policyId).then((response) => response.data),
+                ));
+
+                if (current === selecting) {
+                    fields.value = buildPolicyDataFields(collectPolicyDataKeys(
+                        trees as PolicyDataTreeNode[],
+                        policyTypes.data.value ?? [],
+                    ));
+                }
+            } catch {
+                // the fields are a help: without them the JSON field remains
+            }
+        };
         // Bumped per opening and per policy-data edit, so a check outliving its input leaves a later one alone.
         let opening = 0;
 
@@ -298,12 +364,15 @@ export default defineComponent({
             term.value = '';
             selected.value = undefined;
             data.value = '';
+            selecting += 1;
+            fields.value = [];
+            generated.value = {};
             results.value = {};
             load();
         }, { immediate: true });
 
         // a verdict belongs to the data it was checked with
-        watch(data, () => {
+        watch(() => `${data.value}\0${JSON.stringify(generated.value)}`, () => {
             opening += 1;
             busy.value = false;
             results.value = {};
@@ -325,9 +394,13 @@ export default defineComponent({
         return {
             busy,
             canCheck,
+            fields,
+            setGenerated: (value: Record<string, unknown> | null) => {
+                generated.value = value;
+            },
             check,
             data,
-            dataInvalid: computed(() => !parsed.value),
+            dataInvalid: computed(() => !parsePolicyData(data.value)),
             close: () => emit('update:open', false),
             label,
             loadPage,
@@ -338,7 +411,12 @@ export default defineComponent({
             PAGE_LIMIT,
             results,
             select: (permission: Permission) => {
+                if (!(selected.value?.id !== permission.id)) {
+                    return;
+                }
+
                 selected.value = permission;
+                loadFields(permission);
             },
             selected,
             term,
@@ -418,6 +496,20 @@ export default defineComponent({
                 :meta="paginationMeta"
                 :load="loadPage"
             />
+            <div
+                v-if="fields.length > 0"
+                class="mb-3"
+                data-check-data-fields
+            >
+                <APolicyDataForm
+                    :key="selected?.id"
+                    :fields="fields"
+                    @changed="setGenerated"
+                />
+                <p class="mt-1 text-sm text-fg-muted">
+                    {{ translations.permissionCheckDataFieldsHint }}
+                </p>
+            </div>
             <details class="mb-3">
                 <summary class="cursor-pointer text-sm">
                     {{ translations.permissionCheckData }}

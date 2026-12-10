@@ -38,7 +38,7 @@ import {
     retryOnStaleRow,
 } from '@authup/server-kit';
 import { POLICY_KEYS, PolicyAttributesValidator } from './attributes-validator.ts';
-import type { IPolicyRepository, IPolicyService } from './types.ts';
+import type { IPolicyRepository, IPolicyService, PolicyGetOneOptions } from './types.ts';
 import {
     decodeQuery,
     readResponseAttributeNames,
@@ -182,6 +182,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         idOrName: string,
         actor: ActorContext,
         realm?: string,
+        options: PolicyGetOneOptions = {},
     ): Promise<Policy> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
@@ -197,6 +198,28 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             owner: entity.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
         });
+
+        if (options.expanded) {
+            const tree = await this.repository.findDescendantsTree(entity);
+
+            // an unowned tree may mix realms, and attribute reach differs per node
+            const visit = async (nodes: Policy[] | undefined) => {
+                for (const node of nodes ?? []) {
+                    await evaluateRecordOneOf(actor.permissionEvaluator, {
+                        name: PERMISSION_NAMES,
+                        realm: node.realmId,
+                        owner: node.clientId ?? null,
+                        data: { [BuiltInPolicyType.ATTRIBUTES]: node },
+                    });
+
+                    await visit(node.children);
+                }
+            };
+
+            await visit(tree.children);
+
+            return tree;
+        }
 
         return entity;
     }

@@ -23,6 +23,8 @@ export { default as APolicyForm } from './APolicyForm.vue';
 export { default as APolicyGeneratedForm } from './generated/APolicyGeneratedForm.vue';
 export { default as APolicyOptionsJSONForm } from './generated/APolicyOptionsJSONForm.vue';
 export * from './generated/index.ts';
+export { default as APolicyDataForm } from './data/APolicyDataForm.vue';
+export * from './data/index.ts';
 export * from './composables.ts';
 export { default as APoliciesView } from './APoliciesView.vue';
 export * from './constants.ts';

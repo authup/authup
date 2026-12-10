@@ -19,6 +19,15 @@ export class FakePolicyRepository extends FakeEntityRepository<Policy> implement
         // no-op
     }
 
+    async findDescendantsTree(entity: Policy): Promise<Policy> {
+        const children = this.getAll().filter((item) => item.parentId === entity.id);
+
+        return {
+            ...entity,
+            children: await Promise.all(children.map((child) => this.findDescendantsTree(child))),
+        } as Policy;
+    }
+
     async findDescendants(entity: Policy): Promise<Policy[]> {
         const output: Policy[] = [];
         const queue = [entity.id];

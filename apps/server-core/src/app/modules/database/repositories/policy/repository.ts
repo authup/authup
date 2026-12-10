@@ -147,6 +147,10 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
      * transaction() repository, which also blocks a child insert referencing
      * one of them until commit.
      */
+    async findDescendantsTree(entity: Policy): Promise<Policy> {
+        return this.repository.findDescendantsTree(entity);
+    }
+
     async findDescendants(entity: Policy): Promise<Policy[]> {
         const output: Policy[] = [];
         const seen = new Set<string>([entity.id]);
