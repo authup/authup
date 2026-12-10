@@ -5,13 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { SystemPolicyName } from '@authup/access';
+import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
 import { ValidationError } from '@authup/errors';
 import type { Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPolicyRepository } from '../../../entities/index.ts';
 import { POLICY_KEYS } from '../../../entities/policy/attributes-validator.ts';
 import { assertPolicyTreeOwner } from '../../../entities/policy/ownership.ts';
+import { assertAttributesPolicyResource } from '../../../entities/policy/resource.ts';
 import type { PolicyProvisioningEntity } from '../../entities/policy/index.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { PolicyProvisioningSynchronizerContext } from './types.ts';
@@ -87,6 +88,11 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
             Object.entries(input.extraAttributes || {})
                 .filter(([key]) => !POLICY_KEYS.has(key)),
         );
+
+        // checked on the merged declaration, the set that is stored
+        if (input.attributes.type === BuiltInPolicyType.ATTRIBUTES) {
+            assertAttributesPolicyResource(options);
+        }
 
         if (entity) {
             // Only assign `invert` when the source declares it explicitly.
