@@ -294,6 +294,27 @@ describe('src/policy/remote', () => {
         expect(await evaluate()).toEqual(160_000);
     });
 
+    it('should describe its options as plain form fields and read a cleared option as absent', async () => {
+        const { definition } = setup(createPDP(() => decision(true)).fetch);
+
+        expect(definition.descriptor.options).toMatchObject({
+            properties: {
+                resource: { type: 'string' },
+                properties: { type: 'array', items: { type: 'string' } },
+                requires: { type: 'array', items: { type: 'string' } },
+            },
+        });
+
+        const output = await definition.validator.run({
+            endpoint: 'pdp',
+            resource: null,
+            properties: null,
+        });
+
+        expect(output.resource ?? undefined).toBeUndefined();
+        expect(output.properties ?? undefined).toBeUndefined();
+    });
+
     it('should not evaluate a request that cannot be serialized', async () => {
         const errors : unknown[] = [];
         const pdp = createPDP(() => decision(true));

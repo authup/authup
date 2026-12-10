@@ -232,11 +232,11 @@ export function createRemotePolicyType(options: RemotePolicyTypeOptions) : Polic
         type: REMOTE_POLICY_TYPE,
         options: z.object({
             endpoint: endpoint.describe('The configured policy decision point to ask.'),
-            resource: z.string().trim().min(1).max(64).nullable().optional()
+            resource: z.string().trim().min(1).max(64).optional()
                 .describe('The resource type the decision point is told about; the record is then required.'),
-            properties: z.array(z.string().min(1).max(128)).max(64).nullable().optional()
+            properties: z.array(z.string().min(1).max(128)).max(64).optional()
                 .describe('Fields of the record sent as resource properties.'),
-            requires: z.array(z.string().min(1).max(64)).max(32).nullable().optional()
+            requires: z.array(z.string().min(1).max(64)).max(32).optional()
                 .describe('Further data keys that must be present; they travel as context.'),
         }),
         evaluator: new RemotePolicyEvaluator(options),
