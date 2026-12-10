@@ -84,8 +84,6 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         const now = this.options.now ? this.options.now() : Date.now();
         const ttl = endpoint.cacheTtl ?? 0;
 
-        ctx.transitions?.report(new Date(now + Math.max(ttl, REMOTE_POLICY_DECISION_LIFETIME_MIN)));
-
         let key : string;
         let decision : boolean;
 
@@ -97,9 +95,12 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
             if (cached && cached.expires > now) {
                 this.cache.delete(key);
                 this.cache.set(key, cached);
+                this.reportLifetime(ctx, Math.max(cached.expires, now + REMOTE_POLICY_DECISION_LIFETIME_MIN));
 
                 return { success: maybeInvertPolicyOutcome(cached.decision, policy.invert) };
             }
+
+            this.reportLifetime(ctx, now + Math.max(ttl, REMOTE_POLICY_DECISION_LIFETIME_MIN));
 
             decision = await this.request(endpoint, request);
         } catch (e) {
@@ -196,6 +197,10 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         }
 
         return payload.decision;
+    }
+
+    protected reportLifetime(ctx: PolicyEvaluationContext, until: number) {
+        ctx.transitions?.report(new Date(until));
     }
 
     protected unevaluable(ctx: PolicyEvaluationContext, message: string) : PolicyEvaluationResult {

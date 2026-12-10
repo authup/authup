@@ -264,6 +264,36 @@ describe('src/policy/remote', () => {
         expect(transitions.next?.getTime()).toEqual(now + 120_000);
     });
 
+    it('should report the remaining lifetime of a cached decision', async () => {
+        let now = 0;
+        const { engine } = setup(createPDP(() => decision(true)).fetch, {
+            endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', cacheTtl: 120_000 } },
+            now: () => now,
+        });
+
+        const evaluate = async () => {
+            const transitions = createPolicyTransitionCollector();
+
+            await engine.evaluate(remote(), definePolicyEvaluationContext({
+                data: new PolicyData({
+                    [BuiltInPolicyType.IDENTITY]: IDENTITY,
+                    [BuiltInPolicyType.PERMISSION_BINDING]: BINDING,
+                }),
+                transitions,
+            }));
+
+            return transitions.next?.getTime();
+        };
+
+        expect(await evaluate()).toEqual(120_000);
+
+        now = 30_000;
+        expect(await evaluate()).toEqual(120_000);
+
+        now = 100_000;
+        expect(await evaluate()).toEqual(160_000);
+    });
+
     it('should not evaluate a request that cannot be serialized', async () => {
         const errors : unknown[] = [];
         const pdp = createPDP(() => decision(true));
