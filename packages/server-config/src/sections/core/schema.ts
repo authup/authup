@@ -88,6 +88,22 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             resolve: ({ value, get }) => (value as string[]).map((entry) => resolvePolicyTypeSpecifier(entry, get('rootPath') as string)),
         },
 
+        policyEndpoints: {
+            type: z.record(
+                z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/),
+                z.object({
+                    url: z.url({ protocol: /^https?$/ }),
+                    timeout: positiveIntegerType.max(60_000).default(2_000),
+                    token: z.string().min(1).optional(),
+                    cacheTtl: z.number().int().nonnegative().default(0),
+                }).strict(),
+            ),
+            default: {},
+            description: 'AuthZEN 1.0 policy decision points a remote policy may ask, keyed by the name the policy refers to: ' +
+            '{ url, timeout?, token?, cacheTtl? }. url is the access evaluation endpoint; timeout (ms, default 2000) bounds each request; ' +
+            'token is sent as a bearer token; cacheTtl (ms, default 0) reuses a decision for an identical request. Configuration file only.',
+        },
+
         logger: {
             type: booleanType,
             default: true,

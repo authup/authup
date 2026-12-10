@@ -366,7 +366,12 @@ In server-core every engine, the policy write path (`PolicyService`) and the cat
 projection take the process's `PolicyTypeRegistry` (DI `PolicyTypeRegistryInjectionKey`,
 `PolicyModule`), never `PolicyDefaultEvaluators` / `PolicyDefaultValidators`: a reader on
 the defaults would deny, refuse or withhold a registered custom type the others accept
-(#3676). The registry refuses a type defined twice, a built-in included.
+(#3676). The registry refuses a type defined twice, a built-in included. The `remote`
+(AuthZEN) type is registered only when `core.policyEndpoints` names a PDP, and its name
+is reserved either way. A policy names an endpoint by key, never a url: a url in a row
+would let any `PERMISSION_CREATE` holder make the server request an address (SSRF). It
+never sends the identity's grants, and sends only the record fields a policy lists, since
+the record can be a write payload carrying a secret.
 
 ### Grants are policy data
 

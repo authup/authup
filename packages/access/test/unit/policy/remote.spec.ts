@@ -1,0 +1,256 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import { describe, expect, it } from 'vitest';
+import type { RemotePolicy, RemotePolicyTypeOptions } from '../../../src/index.ts';
+import {
+    BuiltInPolicyType,
+    PolicyData,
+    PolicyDefaultEvaluators,
+    PolicyEngine,
+    createRemotePolicyType,
+    definePolicyEvaluationContext,
+} from '../../../src/index.ts';
+
+type Call = {
+    url: string,
+    init: RequestInit,
+    body: Record<string, any>
+};
+
+function createPDP(answer: (body: Record<string, any>) => Response | Promise<Response>) {
+    const calls : Call[] = [];
+
+    const fetch = (async (url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string);
+
+        calls.push({
+            url,
+            init,
+            body,
+        });
+
+        return answer(body);
+    }) as unknown as typeof globalThis.fetch;
+
+    return { calls, fetch };
+}
+
+function decision(value: unknown, status = 200) {
+    return new Response(JSON.stringify({ decision: value }), { status, headers: { 'content-type': 'application/json' } });
+}
+
+const IDENTITY = {
+    type: 'user',
+    id: 'u1',
+    realmId: 'r1',
+    clientId: null,
+    grants: [{ permission: { name: 'secret_grant' } }],
+};
+
+const BINDING = { permission: { name: 'project_update', realmId: null } };
+
+function setup(fetch: typeof globalThis.fetch, extra: Partial<RemotePolicyTypeOptions> = {}) {
+    const definition = createRemotePolicyType({
+        endpoints: {
+            pdp: {
+                url: 'https://pdp.example/access/v1/evaluation',
+                token: 'abc',
+                ...extra.endpoints?.pdp,
+            },
+        },
+        fetch,
+        ...extra,
+    });
+
+    const engine = new PolicyEngine({ ...PolicyDefaultEvaluators, [definition.type]: definition.evaluator });
+
+    return { definition, engine };
+}
+
+function remote(options: Partial<RemotePolicy> = {}) : RemotePolicy {
+    return {
+        type: 'remote',
+        endpoint: 'pdp',
+        ...options,
+    };
+}
+
+function bag(data: Record<string, unknown> = {}) {
+    return definePolicyEvaluationContext({
+        data: new PolicyData({
+            [BuiltInPolicyType.IDENTITY]: IDENTITY,
+            [BuiltInPolicyType.PERMISSION_BINDING]: BINDING,
+            ...data,
+        }),
+    });
+}
+
+describe('src/policy/remote', () => {
+    it('should ask the decision point and follow its decision', async () => {
+        const pdp = createPDP((body) => decision(body.resource.id === 'p1'));
+        const { engine } = setup(pdp.fetch);
+
+        const policy : RemotePolicy = {
+            type: 'remote',
+            endpoint: 'pdp',
+            resource: 'project',
+            properties: ['name'],
+        };
+
+        const granted = await engine.evaluate(policy, bag({
+            [BuiltInPolicyType.ATTRIBUTES]: {
+                id: 'p1',
+                name: 'alpha',
+                password: 'x',
+            },
+            ip: '10.0.0.1',
+        }));
+        const denied = await engine.evaluate(policy, bag({ [BuiltInPolicyType.ATTRIBUTES]: { id: 'p2' } }));
+
+        expect(granted.success).toBe(true);
+        expect(denied.success).toBe(false);
+        expect(denied.unevaluable).toBeFalsy();
+
+        expect(pdp.calls[0].url).toEqual('https://pdp.example/access/v1/evaluation');
+        expect((pdp.calls[0].init.headers as Record<string, string>).authorization).toEqual('Bearer abc');
+        expect(pdp.calls[0].body).toEqual({
+            subject: {
+                type: 'user',
+                id: 'u1',
+                properties: { realmId: 'r1', clientId: null },
+            },
+            action: { name: 'project_update' },
+            resource: {
+                type: 'project',
+                id: 'p1',
+                properties: { name: 'alpha' },
+            },
+            context: { ip: '10.0.0.1' },
+        });
+    });
+
+    it('should apply invert to the decision', async () => {
+        const pdp = createPDP(() => decision(true));
+        const { engine } = setup(pdp.fetch);
+
+        const result = await engine.evaluate(remote({ invert: true }), bag());
+
+        expect(result.success).toBe(false);
+        expect(result.unevaluable).toBeFalsy();
+    });
+
+    it('should pend without the record its resource needs, without asking', async () => {
+        const pdp = createPDP(() => decision(true));
+        const { engine } = setup(pdp.fetch);
+
+        const result = await engine.evaluate(remote({ resource: 'project' }), bag());
+
+        expect(result.pending).toBe(true);
+        expect(pdp.calls).toHaveLength(0);
+    });
+
+    it('should pend without a data key the policy requires', async () => {
+        const pdp = createPDP(() => decision(true));
+        const { engine } = setup(pdp.fetch);
+
+        const result = await engine.evaluate(remote({ requires: ['ip'] }), bag());
+
+        expect(result.pending).toBe(true);
+        expect(pdp.calls).toHaveLength(0);
+    });
+
+    it.each([
+        ['a server error', () => decision(true, 500)],
+        ['an answer without a decision', () => new Response('{}', { status: 200 })],
+        ['a transport error', () => {
+            throw new TypeError('fetch failed');
+        }],
+    ])('should deny as not evaluable on %s and report it', async (_, answer) => {
+        const errors : unknown[] = [];
+        const pdp = createPDP(answer as () => Response);
+        const { engine } = setup(pdp.fetch, {
+            onError: ({ error }) => {
+                errors.push(error);
+            },
+        });
+
+        const result = await engine.evaluate(remote({ invert: true }), bag());
+
+        expect(result.success).toBe(false);
+        expect(result.unevaluable).toBe(true);
+        expect(errors).toHaveLength(1);
+    });
+
+    it('should deny as not evaluable when the decision point does not answer in time', async () => {
+        const errors : unknown[] = [];
+        const pdp = createPDP(() => new Promise<Response>(() => {}));
+        const { engine } = setup(
+            ((url: string, init: RequestInit) => {
+                const pending = pdp.fetch(url, init);
+
+                return Promise.race([
+                    pending,
+                    new Promise<Response>((_, reject) => {
+                        init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+                    }),
+                ]);
+            }) as unknown as typeof globalThis.fetch,
+            {
+                endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', timeout: 20 } },
+                onError: ({ error }) => {
+                    errors.push(error);
+                },
+            },
+        );
+
+        const result = await engine.evaluate(remote(), bag());
+
+        expect(result.unevaluable).toBe(true);
+        expect((errors[0] as Error).name).toEqual('TimeoutError');
+    });
+
+    it('should reuse a decision for an identical request within the cache ttl', async () => {
+        let now = 1_000;
+        const pdp = createPDP(() => decision(true));
+        const { engine } = setup(pdp.fetch, {
+            endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', cacheTtl: 100 } },
+            now: () => now,
+        });
+
+        const policy = remote();
+
+        await engine.evaluate(policy, bag());
+        await engine.evaluate(policy, bag());
+        expect(pdp.calls).toHaveLength(1);
+
+        await engine.evaluate(policy, bag({ ip: '10.0.0.2' }));
+        expect(pdp.calls).toHaveLength(2);
+
+        now += 101;
+        await engine.evaluate(policy, bag());
+        expect(pdp.calls).toHaveLength(3);
+    });
+
+    it('should not evaluate a policy naming an endpoint that is not configured', async () => {
+        const pdp = createPDP(() => decision(true));
+        const { engine } = setup(pdp.fetch);
+
+        const result = await engine.evaluate(remote({ endpoint: 'other' }), bag());
+
+        expect(result.unevaluable).toBe(true);
+        expect(pdp.calls).toHaveLength(0);
+    });
+
+    it('should accept only a configured endpoint when a policy is written', async () => {
+        const { definition } = setup(createPDP(() => decision(true)).fetch);
+
+        await expect(definition.validator.run({ endpoint: 'pdp', properties: ['name'] })).resolves.toMatchObject({ endpoint: 'pdp' });
+        await expect(definition.validator.run({ endpoint: 'other' })).rejects.toThrow();
+        expect(definition.descriptor.options).toMatchObject({ properties: { endpoint: { enum: ['pdp'] } } });
+    });
+});

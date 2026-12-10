@@ -6,7 +6,12 @@
  */
 
 import type { PolicyTypeDefinition } from '@authup/access';
-import { BuiltInPolicyType, isPolicyTypeDefinition } from '@authup/access';
+import {
+    BuiltInPolicyType,
+    REMOTE_POLICY_TYPE,
+    createRemotePolicyType,
+    isPolicyTypeDefinition,
+} from '@authup/access';
 import { isObject } from '@authup/kit';
 import type { Logger } from '@authup/server-kit';
 import type { IContainer } from 'eldin';
@@ -39,14 +44,22 @@ export class PolicyModule implements IModule {
     }
 
     async setup(container: IContainer): Promise<void> {
+        const logger = container.resolve(LoggerInjectionKey);
+
         if (!container.has(PolicyTypeRegistryInjectionKey)) {
             const config = container.resolve(ConfigInjectionKey);
             const definitions = await loadPolicyTypes(config.policyTypes);
 
+            // the remote type exists only where a decision point is configured
+            if (Object.keys(config.policyEndpoints).length > 0) {
+                definitions.push(createRemotePolicyType({
+                    endpoints: config.policyEndpoints,
+                    onError: ({ endpoint, error }) => logger.warn(describeError(error, `The policy endpoint ${endpoint} gave no decision.`)),
+                }));
+            }
+
             container.register(PolicyTypeRegistryInjectionKey, { useValue: new PolicyTypeRegistry(definitions) });
         }
-
-        const logger = container.resolve(LoggerInjectionKey);
 
         await warnUnregisteredTypes(container, container.resolve(PolicyTypeRegistryInjectionKey), logger);
     }
@@ -54,7 +67,10 @@ export class PolicyModule implements IModule {
 
 async function loadPolicyTypes(specifiers: string[]) : Promise<PolicyTypeDefinition[]> {
     const owners = new Map<string, string>(
-        Object.values(BuiltInPolicyType).map((type) => [type, 'the built-in types']),
+        [
+            ...Object.values(BuiltInPolicyType).map((type) : [string, string] => [type, 'the built-in types']),
+            [REMOTE_POLICY_TYPE, 'the built-in AuthZEN type'],
+        ],
     );
     const output : PolicyTypeDefinition[] = [];
 

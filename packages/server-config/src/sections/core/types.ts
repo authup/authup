@@ -24,6 +24,25 @@ export type MiddlewareOptions = boolean | Record<string, any>;
 /**
  * The `core.*` section: the keys the API and IdP service reads.
  */
+export type PolicyEndpointConfig = {
+    /**
+     * The access evaluation endpoint, e.g. https://pdp.example/access/v1/evaluation.
+     */
+    url: string,
+    /**
+     * Milliseconds to wait for a decision. default: 2000
+     */
+    timeout: number,
+    /**
+     * A bearer token sent with every request.
+     */
+    token?: string,
+    /**
+     * Milliseconds a decision is reused for an identical request. default: 0 (off)
+     */
+    cacheTtl: number,
+};
+
 export type CoreWorkerConfig = {
     /**
      * Run the worker in this process. Under the default mode the API runs it
@@ -78,6 +97,14 @@ export type CoreConfig = {
      * default: []
      */
     policyTypes: string[],
+
+    /**
+     * AuthZEN policy decision points a `remote` policy may ask, keyed by the
+     * name a policy refers to. Read from the configuration file only.
+     *
+     * default: {}
+     */
+    policyEndpoints: Record<string, PolicyEndpointConfig>,
 
     // ----------------------------------------------------
 

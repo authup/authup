@@ -1,0 +1,232 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import { isObject } from '@authup/kit';
+import { z } from 'zod';
+import type { PermissionPolicyBinding } from '../../permission/types.ts';
+import { BuiltInPolicyType } from '../built-in/constants.ts';
+import type { IdentityPolicyData } from '../built-in/identity/types.ts';
+import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../evaluation/index.ts';
+import { maybeInvertPolicyOutcome } from '../helpers/index.ts';
+import { PolicyIssueCode, definePolicyIssueItem } from '../issue/index.ts';
+import { definePolicyType } from '../type/index.ts';
+import type { PolicyTypeDefinition } from '../type/index.ts';
+import { REMOTE_POLICY_CACHE_SIZE, REMOTE_POLICY_TIMEOUT_DEFAULT, REMOTE_POLICY_TYPE } from './constants.ts';
+import type {
+    AuthZENEvaluationRequest,
+    RemotePolicy,
+    RemotePolicyTypeOptions,
+} from './types.ts';
+
+// the keys the request is built from; every other key travels as context
+const OWN_KEYS = new Set<string>([
+    BuiltInPolicyType.IDENTITY,
+    BuiltInPolicyType.PERMISSION_BINDING,
+    BuiltInPolicyType.ATTRIBUTES,
+]);
+
+/**
+ * Asks an AuthZEN 1.0 policy decision point for the decision. A transport
+ * error, a timeout, a status other than 200 or an answer without a boolean
+ * `decision` is not evaluable (a deny), never thrown.
+ */
+export class RemotePolicyEvaluator implements IPolicyEvaluator {
+    protected options: RemotePolicyTypeOptions;
+
+    protected cache = new Map<string, { decision: boolean, expires: number }>();
+
+    constructor(options: RemotePolicyTypeOptions) {
+        this.options = options;
+    }
+
+    requires(value: Record<string, any>) : string[] {
+        const output = [BuiltInPolicyType.IDENTITY, BuiltInPolicyType.PERMISSION_BINDING] as string[];
+
+        if (typeof value.resource === 'string') {
+            output.push(BuiltInPolicyType.ATTRIBUTES);
+        }
+
+        if (Array.isArray(value.requires)) {
+            output.push(...value.requires.filter((key): key is string => typeof key === 'string'));
+        }
+
+        return output;
+    }
+
+    async evaluate(value: Record<string, any>, ctx: PolicyEvaluationContext): Promise<PolicyEvaluationResult> {
+        const policy = value as RemotePolicy;
+        const endpoint = Object.hasOwn(this.options.endpoints, policy.endpoint) ?
+            this.options.endpoints[policy.endpoint] :
+            undefined;
+
+        if (!endpoint) {
+            return this.unevaluable(ctx, `The policy endpoint ${String(policy.endpoint)} is not configured.`);
+        }
+
+        const request = this.buildRequest(policy, ctx);
+
+        if (!request) {
+            return this.unevaluable(ctx, 'The identity or the permission of the evaluation is missing.');
+        }
+
+        const key = `${policy.endpoint}\0${JSON.stringify(request)}`;
+        const now = this.options.now ? this.options.now() : Date.now();
+        const cached = this.cache.get(key);
+
+        if (cached && cached.expires > now) {
+            this.cache.delete(key);
+            this.cache.set(key, cached);
+
+            return { success: maybeInvertPolicyOutcome(cached.decision, policy.invert) };
+        }
+
+        let decision : boolean;
+
+        try {
+            decision = await this.request(endpoint, request);
+        } catch (e) {
+            this.options.onError?.({ endpoint: policy.endpoint, error: e });
+
+            return this.unevaluable(ctx, `The policy endpoint ${policy.endpoint} gave no decision.`);
+        }
+
+        const ttl = endpoint.cacheTtl ?? 0;
+
+        if (ttl > 0) {
+            this.cache.delete(key);
+            this.cache.set(key, { decision, expires: now + ttl });
+
+            if (this.cache.size > REMOTE_POLICY_CACHE_SIZE) {
+                this.cache.delete(this.cache.keys().next().value as string);
+            }
+        }
+
+        return { success: maybeInvertPolicyOutcome(decision, policy.invert) };
+    }
+
+    protected buildRequest(policy: RemotePolicy, ctx: PolicyEvaluationContext) : AuthZENEvaluationRequest | undefined {
+        const identity = ctx.data.get<IdentityPolicyData | null>(BuiltInPolicyType.IDENTITY);
+        const binding = ctx.data.get<PermissionPolicyBinding | null>(BuiltInPolicyType.PERMISSION_BINDING);
+
+        if (!isObject(identity) || !isObject(binding) || typeof binding.permission?.name !== 'string') {
+            return undefined;
+        }
+
+        const record = ctx.data.has(BuiltInPolicyType.ATTRIBUTES) ?
+            ctx.data.get<Record<string, unknown> | null>(BuiltInPolicyType.ATTRIBUTES) :
+            null;
+
+        const properties = Object.fromEntries(
+            (policy.properties ?? [])
+                .filter((name) => isObject(record) && Object.hasOwn(record, name))
+                .map((name) => [name, (record as Record<string, unknown>)[name]]),
+        );
+
+        const context = Object.fromEntries(
+            ctx.data.keys()
+                .filter((key) => !OWN_KEYS.has(key))
+                .map((key) => [key, ctx.data.get(key)]),
+        );
+
+        return {
+            subject: {
+                type: identity.type,
+                id: identity.id,
+                properties: {
+                    realmId: identity.realmId ?? null,
+                    clientId: identity.clientId ?? null,
+                },
+            },
+            action: { name: binding.permission.name },
+            resource: {
+                type: policy.resource ?? 'record',
+                id: isObject(record) && typeof record.id === 'string' ? record.id : '',
+                ...(Object.keys(properties).length > 0 ? { properties } : {}),
+            },
+            ...(Object.keys(context).length > 0 ? { context } : {}),
+        };
+    }
+
+    protected async request(
+        endpoint: RemotePolicyTypeOptions['endpoints'][string],
+        body: AuthZENEvaluationRequest,
+    ) : Promise<boolean> {
+        const fetcher = this.options.fetch ?? globalThis.fetch;
+        const headers : Record<string, string> = {
+            'content-type': 'application/json',
+            accept: 'application/json',
+        };
+
+        if (endpoint.token) {
+            headers.authorization = `Bearer ${endpoint.token}`;
+        }
+
+        const response = await fetcher(endpoint.url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(endpoint.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT),
+            redirect: 'error',
+        });
+
+        if (response.status !== 200) {
+            throw new Error(`The policy decision point answered ${response.status}.`);
+        }
+
+        const payload : unknown = await response.json();
+
+        if (!isObject(payload) || typeof payload.decision !== 'boolean') {
+            throw new Error('The policy decision point answered without a boolean decision.');
+        }
+
+        return payload.decision;
+    }
+
+    protected unevaluable(ctx: PolicyEvaluationContext, message: string) : PolicyEvaluationResult {
+        return {
+            success: false,
+            unevaluable: true,
+            issues: [
+                definePolicyIssueItem({
+                    code: PolicyIssueCode.EVALUATION_DENIED,
+                    message,
+                    path: ctx.path,
+                }),
+            ],
+        };
+    }
+}
+
+/**
+ * The `remote` policy type over the given endpoints. A policy names an
+ * endpoint by key, so only the keys configured here can be written.
+ */
+export function createRemotePolicyType(options: RemotePolicyTypeOptions) : PolicyTypeDefinition {
+    const keys = Object.keys(options.endpoints);
+    const endpoint = keys.length > 0 ?
+        z.enum(keys as [string, ...string[]]) :
+        z.never();
+
+    return definePolicyType({
+        type: REMOTE_POLICY_TYPE,
+        options: z.object({
+            endpoint: endpoint.describe('The configured policy decision point to ask.'),
+            resource: z.string().trim().min(1).max(64).nullable().optional()
+                .describe('The resource type the decision point is told about; the record is then required.'),
+            properties: z.array(z.string().min(1).max(128)).max(64).nullable().optional()
+                .describe('Fields of the record sent as resource properties.'),
+            requires: z.array(z.string().min(1).max(64)).max(32).nullable().optional()
+                .describe('Further data keys that must be present; they travel as context.'),
+        }),
+        evaluator: new RemotePolicyEvaluator(options),
+        data: {
+            [BuiltInPolicyType.IDENTITY]: { kind: 'identity' },
+            [BuiltInPolicyType.PERMISSION_BINDING]: { kind: 'permissionBinding' },
+            [BuiltInPolicyType.ATTRIBUTES]: { kind: 'record' },
+        },
+    });
+}

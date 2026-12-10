@@ -54,7 +54,7 @@ describe('app/modules/policy', () => {
 
         const container = new Container();
 
-        container.register(ConfigInjectionKey, { useValue: { policyTypes } as Config });
+        container.register(ConfigInjectionKey, { useValue: { policyTypes, policyEndpoints: {} } as Partial<Config> as Config });
         container.register(LoggerInjectionKey, { useValue: logger });
         container.register(DatabaseInjectionKey.DataSource, { useValue: suite.dataSource });
 
@@ -111,6 +111,10 @@ describe('app/modules/policy', () => {
 
     it('should fail the boot on a type a built-in already defines', async () => {
         await expect(setupModule([fixture('shadow.ts')])).rejects.toThrow(/"attributes" .* already defined by the built-in types/);
+    });
+
+    it('should fail the boot on a type named like the AuthZEN type', async () => {
+        await expect(setupModule([fixture('remote.ts')])).rejects.toThrow(/"remote" .* already defined by the built-in AuthZEN type/);
     });
 
     it('should fail the boot on a type two modules define', async () => {
