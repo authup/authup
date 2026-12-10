@@ -818,7 +818,13 @@ describe('core/entities/policy/service', () => {
                 name: 'resource-user',
                 type: BuiltInPolicyType.ATTRIBUTES,
                 resource: 'user',
-                query: { $or: [{ name: 'admin' }, { 'attributes.team': 'ops', active: true }] },
+                query: {
+                    $or: [{ name: 'admin' }, {
+                        'attributes.team': 'ops',
+                        'attributes.app.theme': 'dark',
+                        active: true,
+                    }],
+                },
             }, createAllowAllActor());
 
             const stored = await repository.findOneById(entity.id) as Record<string, any>;
@@ -831,8 +837,12 @@ describe('core/entities/policy/service', () => {
                 name: 'resource-typo',
                 type: BuiltInPolicyType.ATTRIBUTES,
                 resource: 'user',
-                query: { nmae: 'admin', $not: { realmIdd: null } },
-            }, createAllowAllActor())).rejects.toThrow('nmae, realmIdd');
+                query: {
+                    nmae: 'admin',
+                    $not: { realmIdd: null },
+                    'attributes.__proto__': 'x',
+                },
+            }, createAllowAllActor())).rejects.toThrow('nmae, realmIdd, attributes.__proto__');
         });
 
         it('should not check the keys of a resource the server does not know', async () => {

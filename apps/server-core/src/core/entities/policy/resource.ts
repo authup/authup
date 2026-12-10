@@ -7,57 +7,41 @@
 
 import { collectAttributesPolicyQueryKeys } from '@authup/access';
 import { ValidationError } from '@authup/errors';
+import type { Schema } from '@rapiq/core';
+import { isFreeFormKeyValid } from '@rapiq/core';
 import { schemaRegistry } from '../../query/index.ts';
 
-/**
- * The fields of a resource the server knows: every field its schema
- * reads, `attributes.*`-style wildcards included. `undefined` for a
- * resource it does not know, whose keys are not checked.
- */
-function readResourceFields(resource: string) : string[] | undefined {
-    const schema = schemaRegistry.get(resource);
-
-    if (!schema) {
-        return undefined;
-    }
-
-    const { fields } = schema.describe();
-
-    return [
-        ...fields?.default ?? [],
-        ...fields?.allowed ?? [],
-        ...fields?.required ?? [],
-    ];
-}
-
-function isField(fields: Set<string>, key: string) : boolean {
-    if (fields.has(key)) {
+// Upstream: tada5hi/rapiq#1112 (local wildcard rule until the fields schema answers it)
+function isField(schema: Schema, key: string) : boolean {
+    if (schema.fields.isValid(key) || schema.fields.required.includes(key)) {
         return true;
     }
 
     const index = key.indexOf('.');
 
-    return index > 0 && fields.has(`${key.slice(0, index)}.*`);
+    return index > 0 &&
+        schema.fields.isWildcardPrefix(key.slice(0, index)) &&
+        isFreeFormKeyValid(key.slice(index + 1));
 }
 
 /**
  * Refuse an attributes policy whose query reads a key its resource does
- * not have: such a query denies every record, silently.
+ * not have: such a query denies every record, silently. A resource
+ * without a schema the server knows is not checked.
  */
 export function assertAttributesPolicyResource(options: Record<string, any>) : void {
     if (typeof options.resource !== 'string') {
         return;
     }
 
-    const known = readResourceFields(options.resource);
+    const schema = schemaRegistry.get(options.resource);
 
-    if (!known) {
+    if (!schema) {
         return;
     }
 
-    const fields = new Set(known);
     const unknown = collectAttributesPolicyQueryKeys(options.query)
-        .filter((key) => !isField(fields, key));
+        .filter((key) => !isField(schema, key));
 
     if (unknown.length > 0) {
         throw new ValidationError(
