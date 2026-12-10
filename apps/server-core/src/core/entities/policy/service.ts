@@ -199,9 +199,26 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
         });
 
-        // a tree has one owner and realm, so the root's gate covers it
         if (options.expanded) {
-            return this.repository.findDescendantsTree(entity);
+            const tree = await this.repository.findDescendantsTree(entity);
+
+            // an unowned tree may mix realms, and attribute reach differs per node
+            const visit = async (nodes: Policy[] | undefined) => {
+                for (const node of nodes ?? []) {
+                    await evaluateRecordOneOf(actor.permissionEvaluator, {
+                        name: PERMISSION_NAMES,
+                        realm: node.realmId,
+                        owner: node.clientId ?? null,
+                        data: { [BuiltInPolicyType.ATTRIBUTES]: node },
+                    });
+
+                    await visit(node.children);
+                }
+            };
+
+            await visit(tree.children);
+
+            return tree;
         }
 
         return entity;

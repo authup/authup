@@ -295,7 +295,7 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DENIED]: 'Denegado',
     [TranslatorTranslationAppKey.ACTIVITY_RECENT]: 'Actividad reciente',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA]: 'Datos de política',
-    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_HINT]: 'Un objeto JSON que leen las políticas, por ejemplo attributes. La identidad es siempre la de este registro.',
-    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_FIELDS_HINT]: 'Los datos que leen las políticas de este permiso; un campo vacío no envía nada. Las políticas de una asignación no están cubiertas: indique sus datos como JSON, que prevalece sobre estos campos.',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_HINT]: 'Un objeto JSON que leen las políticas, por ejemplo attributes, también los datos de las políticas de una asignación, que ningún campo cubre. Prevalece sobre los campos. La identidad es siempre la de este registro.',
+    [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_FIELDS_HINT]: 'Los datos que leen las políticas de este permiso; un campo vacío no envía nada.',
     [TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_INVALID]: 'Introduce un objeto JSON.',
 };

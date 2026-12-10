@@ -535,6 +535,64 @@ describe('core/entities/policy/service', () => {
         });
     });
 
+    describe('expanded read', () => {
+        function seedNode(name: string, extra: Partial<Policy> = {}): Policy {
+            return repository.seed({
+                id: randomUUID(),
+                name,
+                type: BuiltInPolicyType.COMPOSITE,
+                builtIn: false,
+                invert: false,
+                realmId: null,
+                ...extra,
+            } as Policy);
+        }
+
+        function createRealmBoundActor(realmId: string) {
+            const permissionEvaluator = new FakePermissionEvaluator();
+
+            permissionEvaluator.setBehavior((call) => {
+                if (call.method !== 'evaluateOneOf') {
+                    return;
+                }
+
+                if (call.ctx.data?.get(BuiltInPolicyType.REALM_MATCH) !== realmId) {
+                    throw PermissionError.denied('test');
+                }
+            });
+
+            return { permissionEvaluator };
+        }
+
+        it('should refuse a tree holding a descendant out of reach', async () => {
+            const realmId = randomUUID();
+            const root = seedNode('expanded-root', { realmId });
+            const child = seedNode('expanded-child', { realmId, parentId: root.id });
+
+            seedNode('expanded-foreign', { realmId: randomUUID(), parentId: child.id });
+
+            const actor = createRealmBoundActor(realmId);
+
+            await expect(service.getOne(root.id, actor)).resolves.toMatchObject({ id: root.id });
+            await expect(service.getOne(root.id, actor, undefined, { expanded: true }))
+                .rejects.toThrow(PermissionError);
+        });
+
+        it('should answer a tree whose every node is in reach', async () => {
+            const realmId = randomUUID();
+            const root = seedNode('reach-root', { realmId });
+            const child = seedNode('reach-child', { realmId, parentId: root.id });
+            const grandchild = seedNode('reach-grandchild', { realmId, parentId: child.id });
+
+            const tree = await service.getOne(root.id, createRealmBoundActor(realmId), undefined, { expanded: true });
+
+            expect(tree.children).toEqual([expect.objectContaining({
+                id: child.id,
+                children: [expect.objectContaining({ id: grandchild.id })],
+            })]);
+        });
+    });
+
     describe('realm defaulting', () => {
         it('should create a global row when realmId is absent', async () => {
             const result = await service.create({

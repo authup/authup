@@ -71,7 +71,7 @@ export default defineComponent({
 
             switch (field.kind) {
                 case 'boolean':
-                    return input === true ? true : undefined;
+                    return typeof input === 'boolean' ? input : undefined;
                 case 'number':
                 case 'integer':
                     return typeof input === 'number' ? input : undefined;

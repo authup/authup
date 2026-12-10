@@ -228,4 +228,39 @@ describe('APermissionCheckDialog', () => {
             identity: { type: 'user', id: USER_ID },
         }]);
     });
+    it('should read every page of the permission\'s policy bindings', async () => {
+        const second = '4d3c2b1a-0f9e-4d7c-8b6a-5f4e3d2c1b0a';
+
+        mountDialog({
+            ...HANDLERS,
+            ...POLICY_HANDLERS,
+            'GET /permission-policies': (request) => {
+                const offset = Number(/offset%5D=(\d+)|offset\]=(\d+)/.exec(request.url)?.slice(1).find(Boolean) ?? 0);
+
+                return {
+                    data: [{ permissionId: GRANTED_ID, policyId: offset === 0 ? POLICY_ID : second }],
+                    meta: {
+                        total: 2,
+                        limit: 50,
+                        offset,
+                    },
+                };
+            },
+            [`GET /policies/${second}/expanded`]: () => ({
+                data: { id: second, type: BuiltInPolicyType.DATE },
+                meta: {},
+            }),
+        });
+
+        await vi.waitFor(() => expect(option(GRANTED_ID)).not.toBeNull());
+        option(GRANTED_ID)!.click();
+        await flushPromises();
+        await flushPromises();
+        await flushPromises();
+
+        const fields = [...document.querySelectorAll('[data-check-data-field]')]
+            .map((field) => field.getAttribute('data-check-data-field'));
+
+        expect(fields).toEqual(['attributes', 'date']);
+    });
 });

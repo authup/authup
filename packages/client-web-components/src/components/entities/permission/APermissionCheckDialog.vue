@@ -12,7 +12,7 @@ import {
     useEntityNameTranslator,
     useTranslations,
 } from '@authup/client-web-kit';
-import type { Permission } from '@authup/core-kit';
+import type { Permission, PermissionPolicy } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { AuthupError, ErrorCode, normalizeError } from '@authup/errors';
 import type { AuthupErrorOptions } from '@authup/errors';
@@ -43,6 +43,8 @@ import type { PolicyDataField, PolicyDataTreeNode } from '../policy/data/types.t
 import { APagination } from '../../utility/pagination/index.ts';
 
 const PAGE_LIMIT = 20;
+// the most bindings one page of the permission-policy route answers
+const POLICY_PAGE_LIMIT = 50;
 
 /**
  * The codes of an evaluation that ran and refused: a permission the subject
@@ -192,15 +194,30 @@ export default defineComponent({
             generated.value = {};
 
             try {
+                const readJunctions = async () => {
+                    const output : PermissionPolicy[] = [];
+
+                    for (;;) {
+                        const response = await client.permissionPolicy.getMany({
+                            filters: { permissionId: permission.id },
+                            sorts: ['id'],
+                            pagination: { limit: POLICY_PAGE_LIMIT, offset: output.length },
+                        });
+
+                        output.push(...response.data);
+
+                        if (response.data.length === 0 || output.length >= response.meta.total) {
+                            return output;
+                        }
+                    }
+                };
+
                 const [junctions] = await Promise.all([
-                    client.permissionPolicy.getMany({
-                        filters: { permissionId: permission.id },
-                        pagination: { limit: 50 },
-                    }),
+                    readJunctions(),
                     policyTypes.load(),
                 ]);
 
-                const trees = await Promise.all(junctions.data.map(
+                const trees = await Promise.all(junctions.map(
                     (junction) => client.policy.getOneExpanded(junction.policyId).then((response) => response.data),
                 ));
 
