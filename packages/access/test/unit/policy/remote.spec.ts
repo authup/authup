@@ -12,6 +12,7 @@ import {
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
+    createPolicyTransitionCollector,
     createRemotePolicyType,
     definePolicyEvaluationContext,
 } from '../../../src/index.ts';
@@ -234,6 +235,49 @@ describe('src/policy/remote', () => {
         now += 101;
         await engine.evaluate(policy, bag());
         expect(pdp.calls).toHaveLength(3);
+    });
+
+    it('should require the record when the policy lists record properties', () => {
+        const { definition } = setup(createPDP(() => decision(true)).fetch);
+
+        expect(definition.evaluator.requires?.(remote({ properties: ['name'] }))).toContain(BuiltInPolicyType.ATTRIBUTES);
+        expect(definition.evaluator.requires?.(remote())).not.toContain(BuiltInPolicyType.ATTRIBUTES);
+    });
+
+    it('should report when an answer built from the decision stops being current', async () => {
+        const now = 1_000;
+        const { engine } = setup(createPDP(() => decision(true)).fetch, {
+            endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', cacheTtl: 120_000 } },
+            now: () => now,
+        });
+
+        const transitions = createPolicyTransitionCollector();
+
+        await engine.evaluate(remote(), definePolicyEvaluationContext({
+            data: new PolicyData({
+                [BuiltInPolicyType.IDENTITY]: IDENTITY,
+                [BuiltInPolicyType.PERMISSION_BINDING]: BINDING,
+            }),
+            transitions,
+        }));
+
+        expect(transitions.next?.getTime()).toEqual(now + 120_000);
+    });
+
+    it('should not evaluate a request that cannot be serialized', async () => {
+        const errors : unknown[] = [];
+        const pdp = createPDP(() => decision(true));
+        const { engine } = setup(pdp.fetch, {
+            onError: ({ error }) => {
+                errors.push(error);
+            },
+        });
+
+        const result = await engine.evaluate(remote(), bag({ size: 1n }));
+
+        expect(result.unevaluable).toBe(true);
+        expect(errors).toHaveLength(1);
+        expect(pdp.calls).toHaveLength(0);
     });
 
     it('should not evaluate a policy naming an endpoint that is not configured', async () => {

@@ -89,7 +89,7 @@ The `remote` type exists only when at least one endpoint is configured. Its opti
 | Option | Description |
 |---|---|
 | `endpoint` | The name of a configured PDP. Any other name is refused on write. |
-| `resource` | The resource type the PDP is told about. When set, the record must be present before the PDP is asked. |
+| `resource` | The resource type the PDP is told about. When set, or when `properties` lists a field, the record must be present before the PDP is asked. |
 | `properties` | Fields of the record sent as resource properties. None by default: the record may be a write payload carrying a secret. |
 | `requires` | Further data keys that must be present before the PDP is asked. |
 
@@ -103,7 +103,9 @@ Each evaluation sends one access evaluation request:
 The PDP's boolean `decision` is the outcome, with `invert` applied. A timeout, a
 transport error, a status other than 200 or an answer without a boolean `decision`
 denies, and the server logs a warning. A `remote` policy has no query form, so a list
-read asks the PDP once per row; `cacheTtl` reuses a decision for an identical request.
+read asks the PDP once per row; `cacheTtl` reuses a decision for an identical request. The batch
+authorization check reports an answer built from a remote decision as current for `cacheTtl`, at least
+one minute, so a console asks again after that.
 Decisions are cached in the process, not shared between replicas.
 
 A resource server that evaluates the catalog itself registers the same type against the

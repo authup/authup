@@ -15,7 +15,12 @@ import { maybeInvertPolicyOutcome } from '../helpers/index.ts';
 import { PolicyIssueCode, definePolicyIssueItem } from '../issue/index.ts';
 import { definePolicyType } from '../type/index.ts';
 import type { PolicyTypeDefinition } from '../type/index.ts';
-import { REMOTE_POLICY_CACHE_SIZE, REMOTE_POLICY_TIMEOUT_DEFAULT, REMOTE_POLICY_TYPE } from './constants.ts';
+import {
+    REMOTE_POLICY_CACHE_SIZE,
+    REMOTE_POLICY_DECISION_LIFETIME_MIN,
+    REMOTE_POLICY_TIMEOUT_DEFAULT,
+    REMOTE_POLICY_TYPE,
+} from './constants.ts';
 import type {
     AuthZENEvaluationRequest,
     RemotePolicy,
@@ -46,7 +51,10 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
     requires(value: Record<string, any>) : string[] {
         const output = [BuiltInPolicyType.IDENTITY, BuiltInPolicyType.PERMISSION_BINDING] as string[];
 
-        if (typeof value.resource === 'string') {
+        if (
+            typeof value.resource === 'string' ||
+            (Array.isArray(value.properties) && value.properties.length > 0)
+        ) {
             output.push(BuiltInPolicyType.ATTRIBUTES);
         }
 
@@ -73,28 +81,32 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
             return this.unevaluable(ctx, 'The identity or the permission of the evaluation is missing.');
         }
 
-        const key = `${policy.endpoint}\0${JSON.stringify(request)}`;
         const now = this.options.now ? this.options.now() : Date.now();
-        const cached = this.cache.get(key);
+        const ttl = endpoint.cacheTtl ?? 0;
 
-        if (cached && cached.expires > now) {
-            this.cache.delete(key);
-            this.cache.set(key, cached);
+        ctx.transitions?.report(new Date(now + Math.max(ttl, REMOTE_POLICY_DECISION_LIFETIME_MIN)));
 
-            return { success: maybeInvertPolicyOutcome(cached.decision, policy.invert) };
-        }
-
+        let key : string;
         let decision : boolean;
 
         try {
+            key = `${policy.endpoint}\0${JSON.stringify(request)}`;
+
+            const cached = this.cache.get(key);
+
+            if (cached && cached.expires > now) {
+                this.cache.delete(key);
+                this.cache.set(key, cached);
+
+                return { success: maybeInvertPolicyOutcome(cached.decision, policy.invert) };
+            }
+
             decision = await this.request(endpoint, request);
         } catch (e) {
             this.options.onError?.({ endpoint: policy.endpoint, error: e });
 
             return this.unevaluable(ctx, `The policy endpoint ${policy.endpoint} gave no decision.`);
         }
-
-        const ttl = endpoint.cacheTtl ?? 0;
 
         if (ttl > 0) {
             this.cache.delete(key);
