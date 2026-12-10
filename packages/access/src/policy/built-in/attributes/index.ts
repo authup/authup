@@ -7,5 +7,6 @@
 
 export * from './define.ts';
 export * from './evaluator.ts';
+export * from './keys.ts';
 export * from './validator.ts';
 export * from './types.ts';

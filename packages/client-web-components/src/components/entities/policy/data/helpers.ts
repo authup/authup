@@ -53,6 +53,7 @@ export function buildPolicyDataFields(keys: Record<string, PolicyDataKeyDescript
             case 'identity':
             case 'permissionBinding':
                 break;
+            // Upstream: tada5hi/rapiq#1111 (a record stays a JSON object until schemas describe their field types)
             case 'record':
             case 'recordKeys':
                 fields.push({ key, kind: descriptor.kind });

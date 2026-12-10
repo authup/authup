@@ -24,6 +24,18 @@ export class AttributesPolicyValidator<
         );
 
         this.mount(
+            'resource',
+            createValidator(
+                z.string()
+                    .trim()
+                    .min(1)
+                    .max(64)
+                    .or(z.null())
+                    .optional(),
+            ),
+        );
+
+        this.mount(
             'invert',
             createValidator(
                 z.boolean()

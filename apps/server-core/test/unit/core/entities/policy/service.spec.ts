@@ -812,6 +812,51 @@ describe('core/entities/policy/service', () => {
         });
     });
 
+    describe('attributes policy resource', () => {
+        it('should store a query reading fields of its resource, custom attributes included', async () => {
+            const entity = await service.create({
+                name: 'resource-user',
+                type: BuiltInPolicyType.ATTRIBUTES,
+                resource: 'user',
+                query: { $or: [{ name: 'admin' }, { 'attributes.team': 'ops', active: true }] },
+            }, createAllowAllActor());
+
+            const stored = await repository.findOneById(entity.id) as Record<string, any>;
+
+            expect(stored.resource).toEqual('user');
+        });
+
+        it('should refuse a query reading a key its resource does not have', async () => {
+            await expect(service.create({
+                name: 'resource-typo',
+                type: BuiltInPolicyType.ATTRIBUTES,
+                resource: 'user',
+                query: { nmae: 'admin', $not: { realmIdd: null } },
+            }, createAllowAllActor())).rejects.toThrow('nmae, realmIdd');
+        });
+
+        it('should not check the keys of a resource the server does not know', async () => {
+            await expect(service.create({
+                name: 'resource-custom',
+                type: BuiltInPolicyType.ATTRIBUTES,
+                resource: 'project',
+                query: { anything: 1 },
+            }, createAllowAllActor())).resolves.toBeDefined();
+        });
+
+        it('should check an updated query against the stored resource', async () => {
+            const entity = await service.create({
+                name: 'resource-update',
+                type: BuiltInPolicyType.ATTRIBUTES,
+                resource: 'role',
+                query: { name: 'admin' },
+            }, createAllowAllActor());
+
+            await expect(service.update(entity.id, { query: { nmae: 'admin' } }, createAllowAllActor()))
+                .rejects.toThrow(ValidationError);
+        });
+    });
+
     // the update is authorized against the row it stores: an undeclared
     // stored option the save drops is not part of the updated row
     describe('update authorized against the cleaned row', () => {

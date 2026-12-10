@@ -77,6 +77,7 @@ export const POLICY_OPTION_NAMES = Object.freeze([
     'interval',
     'names',
     'query',
+    'resource',
     'scope',
     'start',
     'types',

@@ -388,6 +388,7 @@ Policies use `extraAttributes` for their type-specific configuration. All attrib
 | `realmMatch` | `identityMasterMatchAll` | `boolean` | Whether master realm identities bypass realm checks |
 | `realmMatch` | `attributeNullMatchAll` | `boolean` | Whether `null` attribute values match any realm |
 | `attributes` | `query` | `object` | MongoDB-style query (e.g. `{ realmId: { $ne: null } }`) |
+| `attributes` | `resource` | `string` | Optional: the entity type the query reads (e.g. `user`). For a type authup knows, every query key must be one of its fields, so a misspelled key is refused instead of denying every record |
 | `time` | `start` | `string` | ISO 8601 start datetime |
 | `time` | `end` | `string` | ISO 8601 end datetime |
 

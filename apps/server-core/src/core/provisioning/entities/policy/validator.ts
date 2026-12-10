@@ -12,6 +12,7 @@ import type { ContainerInput, ContainerRunOptions } from 'validup';
 import { Container, ValidupError } from 'validup';
 import { defineIssueItem } from '@ebec/core';
 import { z } from 'zod';
+import { assertAttributesPolicyResource } from '../../../entities/policy/resource.ts';
 import { ProvisioningStrategyValidator } from '../../strategy/index.ts';
 import { createProvisioningEntitiesValidator } from '../utils.ts';
 import type { PolicyProvisioningEntity } from './types.ts';
@@ -38,6 +39,19 @@ export class PolicyProvisioningValidator extends Container<PolicyProvisioningEnt
                     message: 'A composite policy must define at least one child policy.',
                 }),
             ]);
+        }
+
+        if (output.attributes?.type === BuiltInPolicyType.ATTRIBUTES && output.extraAttributes) {
+            try {
+                assertAttributesPolicyResource(output.extraAttributes);
+            } catch (e) {
+                throw new ValidupError([
+                    defineIssueItem({
+                        path: ['extraAttributes', 'query'],
+                        message: Error.isError(e) ? e.message : 'The query does not fit its resource.',
+                    }),
+                ]);
+            }
         }
 
         return output;
