@@ -383,10 +383,10 @@ export class UserService extends AbstractEntityService implements IUserService {
                 validated.emailVerified === entity.emailVerified
             );
 
-            const selfData = {
+            const selfData = () => ({
                 [BuiltInPolicyType.ATTRIBUTES]: validated,
                 [BuiltInPolicyType.ATTRIBUTE_NAMES]: buildSelfWriteAttributeNames(validated),
-            };
+            });
 
             if (isSelfEdit) {
                 await evaluateUserWrite(actor, {
