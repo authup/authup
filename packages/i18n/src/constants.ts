@@ -65,6 +65,13 @@ export enum TranslatorTranslationVuecsKey {
     PAGINATION_LABEL = 'paginationLabel',
     TOAST_LABEL = 'toastLabel',
     TOAST_VIEWPORT_LABEL = 'toastViewportLabel',
+    TABLE_SORT_LABEL = 'tableSortLabel',
+    TABLE_SORT_EMPTY = 'tableSortEmpty',
+    TABLE_SORT_ADD = 'tableSortAdd',
+    TABLE_SORT_CLEAR = 'tableSortClear',
+    TABLE_SORT_REMOVE = 'tableSortRemove',
+    TABLE_SORT_TOGGLE_ASC = 'tableSortToggleAsc',
+    TABLE_SORT_TOGGLE_DESC = 'tableSortToggleDesc',
 }
 
 export enum TranslatorTranslationClientKey {

@@ -91,6 +91,20 @@ describe('core/vuecs: buildVuecsInstallOptions', () => {
         expect(pageLabel(3)).toEqual('Seite 3');
     });
 
+    it('should word the sort chip bar in the active locale', async () => {
+        const app = createKitApp();
+        const options = runInAppScope(app, () => buildVuecsInstallOptions({}));
+        const indicators = options.defaults?.tableSortIndicators as Record<string, unknown>;
+
+        expect(unref(indicators.addLabel)).toEqual('Add column');
+        expect(unref(indicators.removeAriaLabel)).toEqual('Remove from sort');
+
+        app.runWithContext(() => injectLocale()).value = 'de';
+        await flushPromises();
+
+        expect(unref(indicators.addLabel)).toEqual('Spalte hinzufügen');
+    });
+
     it('should stop what ran in the app scope when the app unmounts', () => {
         const app = createKitApp();
         const disposed = vi.fn();
