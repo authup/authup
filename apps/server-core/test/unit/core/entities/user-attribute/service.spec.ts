@@ -325,6 +325,23 @@ describe('core/entities/user-attribute/service', () => {
             expect(result.value).toBe('anything at all');
         });
 
+        it('should accept a value nested deeper than a self write may project under USER_UPDATE', async () => {
+            let value: Record<string, any> = { leaf: true };
+
+            for (let i = 0; i < 40; i++) {
+                value = { level: value };
+            }
+
+            const result = await service.create({
+                name: 'deep',
+                value,
+                userId: randomUUID(),
+            }, createAllowAllActor());
+
+            expect(result.value).toEqual(value);
+            await expect(service.delete(result.id, createAllowAllActor())).resolves.toBeDefined();
+        });
+
         it('should never take the id or timestamps from the body on create', async () => {
             const foreign = repository.seed(createFakeUserAttribute({
                 name: 'foreign',

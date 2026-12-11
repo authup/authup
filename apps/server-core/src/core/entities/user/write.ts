@@ -33,7 +33,7 @@ export async function evaluateUserWrite(actor: ActorContext, input: UserWriteInp
     await evaluateRecord(actor.permissionEvaluator, {
         name: PermissionName.USER_SELF_MANAGE,
         realm: input.realm,
-        data: input.selfData,
+        data: input.selfData(),
     });
 
     return 'self';

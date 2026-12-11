@@ -248,7 +248,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
                 realm: entity.realmId,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
             }),
-            selfData: buildSelfWriteData({ [entity.name]: entity.value }),
+            selfData: () => buildSelfWriteData({ [entity.name]: entity.value }),
         });
 
         await this.repository.save(entity);
@@ -306,7 +306,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             update: () => this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, updated, { realm: (row) => row.realmId }),
             // a rename removes the stored key and writes the new one: the
             // policy judges both, the stored row and the updated row
-            selfData: buildSelfWriteData({
+            selfData: () => buildSelfWriteData({
                 ...(before.name !== updated.name ? { [before.name]: null } : {}),
                 [updated.name]: updated.value,
             }),
@@ -346,7 +346,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
                 realm: entity.realmId,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
             }),
-            selfData: buildSelfWriteData({ [entity.name]: null }),
+            selfData: () => buildSelfWriteData({ [entity.name]: null }),
         });
 
         const { id: entityId } = entity;

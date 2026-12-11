@@ -74,7 +74,9 @@ export type UserWriteInput = {
      */
     update?: () => Promise<void>,
     /**
-     * The policy data the self-manage policy judges the write by.
+     * The policy data the self-manage policy judges the write by, built only
+     * when the write falls back to it: its attribute-name projection refuses
+     * values a USER_UPDATE write accepts.
      */
-    selfData: Record<string, any>,
+    selfData: () => Record<string, any>,
 };
