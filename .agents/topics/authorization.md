@@ -332,6 +332,16 @@ AuthZEN 1.0 over the permission checker (#4074; `core/authzen/`), so the subject
   route embeds it. A batch validates every entry before evaluating any.
 - `max-age` follows the batch check's disclosure rule (`deniesWithoutGrant`).
 
+**The consumer fallback (#4075)** is `AuthorizationEvaluatorOptions.fallback` over the
+`IAuthZENClient` port (`@authup/access`, no HTTP stack). `AuthorizationFallbackPolicyEngine`
+wraps the engine of the binding evaluator and forwards a whole permission only when its
+top-level result is unevaluable AND names a node without an evaluator (withheld or
+unregistered); a settled false never travels. A full evaluation without `attributes` is
+NOT forwarded: the server would pre-gate it, which widens. `compile` answers `post`
+instead. Tombstoned definitions stay as a withheld node only while a fallback is set.
+The `remote` policy type shares `buildAuthZENEvaluationRequest` and `AuthZENHTTPClient`;
+the credential client lives in core-http-kit (`createAuthZENCredentialsClient`).
+
 ### A user's client-owned grants apply through that client's tokens
 
 A permission or role may be owned by a client. For a USER, such a grant applies only
