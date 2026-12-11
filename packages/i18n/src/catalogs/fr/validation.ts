@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { ClientIssueCode, IdentityProviderIssueCode } from '@authup/core-kit';
+import { ClientIssueCode, IdentityProviderIssueCode, PolicyIssueCode } from '@authup/core-kit';
 import type { NamespaceTranslations, ValidationIssueCodeValue } from '../../types.ts';
 
 export const TranslatorTranslationValidationFrench : NamespaceTranslations<ValidationIssueCodeValue> = {
@@ -18,4 +18,5 @@ export const TranslatorTranslationValidationFrench : NamespaceTranslations<Valid
     [IdentityProviderIssueCode.PROTOCOL_MISMATCH]: 'Le protocole doit être {{protocol}}',
     [IdentityProviderIssueCode.PRESET_UNSUPPORTED]: 'Le préréglage doit être un fournisseur OAuth2 ou OpenID Connect',
     [IdentityProviderIssueCode.PRESET_FORBIDDEN]: 'Un préréglage n\'est pas autorisé ici',
+    [PolicyIssueCode.OPTION_UNSELECTED]: 'Choisissez une valeur',
 };

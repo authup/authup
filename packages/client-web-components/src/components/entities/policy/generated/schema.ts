@@ -99,8 +99,20 @@ export function buildGeneratedFields(schema: JSONSchema | null | undefined) : Ge
             field.values = property.enum as string[];
         }
 
-        if (kind === 'stringList' && typeof property.minItems === 'number') {
-            field.minItems = property.minItems;
+        if (kind === 'stringList') {
+            if (typeof property.minItems === 'number') {
+                field.minItems = property.minItems;
+            }
+
+            const items = isObject(property.items) ? property.items : {};
+
+            if (typeof items.minLength === 'number') {
+                field.itemMinLength = items.minLength;
+            }
+
+            if (typeof items.maxLength === 'number') {
+                field.itemMaxLength = items.maxLength;
+            }
         }
 
         return field;
