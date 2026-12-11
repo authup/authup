@@ -29,12 +29,13 @@ import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/serv
 import type { IPermissionPolicyRepository } from '../permission-policy/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';
 import { isRealmReachable } from '../realm/helpers.ts';
+import type { ClientOwnedReadOptions } from '../client/types.ts';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IRoleRepository } from '../role/types.ts';
 import type { IRolePermissionRepository } from '../role-permission/types.ts';
 import { AbstractEntityService } from '@authup/server-kit';
 import type { IPermissionRepository, IPermissionService } from './types.ts';
-import { applyOwningClientRealm, findClientOwnedRowForSave } from '../client/owner-realm.ts';
+import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
     decodeQuery,
     readResponseAttributeNames,
@@ -141,10 +142,15 @@ export class PermissionService extends AbstractEntityService implements IPermiss
         idOrName: string,
         actor: ActorContext,
         realm?: string,
+        options: ClientOwnedReadOptions = {},
     ): Promise<Permission> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName, realm);
+        const row = await findClientOwnedRowByKey(idOrName, {
+            repository: this.repository,
+            realmRepository: this.realmRepository,
+        }, { realm, clientId: options.clientId });
+        const entity = row ? await this.repository.findOneById(row.id) : null;
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -384,7 +390,12 @@ export class PermissionService extends AbstractEntityService implements IPermiss
      * admin). Fail loud so the stranded state is surfaced instead of swallowed.
      */
     private async assignToAdminRole(permission: Permission): Promise<void> {
-        const adminRole = await this.roleRepository.findOneByName(ROLE_ADMIN_NAME);
+        // the global row: a realm or a client may hold a role of the same name
+        const adminRole = await this.roleRepository.findOneBy({
+            name: ROLE_ADMIN_NAME,
+            realmId: null,
+            clientId: null,
+        });
 
         if (!adminRole) {
             throw new AuthupError(`The ${ROLE_ADMIN_NAME} role is not provisioned. Cannot grant the created permission to the administrator role.`);
@@ -442,7 +453,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
             RealmScope.OWN :
             RealmScope.OWN_OR_NULL;
 
-        const realmAdminRoles = await this.roleRepository.findManyBy({ name: ROLE_REALM_ADMIN_NAME });
+        const realmAdminRoles = await this.roleRepository.findManyBy({ name: ROLE_REALM_ADMIN_NAME, clientId: null });
 
         for (const role of realmAdminRoles) {
             if (!isRealmReachable(permission.realmId, role.realmId)) {

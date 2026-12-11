@@ -12,7 +12,12 @@ import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
 import { buildStatsURL } from '../../stats/index.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
+import type {
+    APIRequestOptions,
+    ClientOwnedRequestOptions,
+    EntityCollectionResponse,
+    EntityRecordResponse,
+} from '../../types-base.ts';
 import type {
     BuiltInPolicyCreatePayload,
     BuiltInPolicyResponse,
@@ -24,7 +29,7 @@ import type {
     PolicyTypeCollectionResponse,
     PolicyUpdatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
+import { appendOwnerClientQuery, buildRequestConfig } from '../../utils.ts';
 
 export class PolicyAPI extends BaseAPI implements IPolicyAPI {
     async getTypes(options?: APIRequestOptions): Promise<PolicyTypeCollectionResponse> {
@@ -63,16 +68,22 @@ export class PolicyAPI extends BaseAPI implements IPolicyAPI {
 
     async getOne<
         OUTPUT extends PolicyResponse = PolicyResponse,
-    >(id: Policy['id'], record?: EntityQueryInput<Policy>, options?: APIRequestOptions) : Promise<EntityRecordResponse<OUTPUT>> {
-        const response = await this.client.get(`policies/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
+    >(id: Policy['id'], record?: EntityQueryInput<Policy>, options?: ClientOwnedRequestOptions) : Promise<EntityRecordResponse<OUTPUT>> {
+        const response = await this.client.get(
+            appendOwnerClientQuery(`policies/${encodePathSegment(id)}${buildQueryString(record)}`, options),
+            buildRequestConfig(options),
+        );
 
         return response.data;
     }
 
     async getOneExpanded<
         OUTPUT extends PolicyResponse = PolicyResponse,
-    >(id: Policy['id'], record?: EntityQueryInput<Policy>, options?: APIRequestOptions) : Promise<EntityRecordResponse<OUTPUT>> {
-        const response = await this.client.get(`policies/${encodePathSegment(id)}/expanded${buildQueryString(record)}`, buildRequestConfig(options));
+    >(id: Policy['id'], record?: EntityQueryInput<Policy>, options?: ClientOwnedRequestOptions) : Promise<EntityRecordResponse<OUTPUT>> {
+        const response = await this.client.get(
+            appendOwnerClientQuery(`policies/${encodePathSegment(id)}/expanded${buildQueryString(record)}`, options),
+            buildRequestConfig(options),
+        );
 
         return response.data;
     }
@@ -134,10 +145,10 @@ export class PolicyAPI extends BaseAPI implements IPolicyAPI {
     async check(
         idOrName: string,
         data: Record<string, any> = {},
-        options?: APIRequestOptions,
+        options?: ClientOwnedRequestOptions,
     ) : Promise<PolicyAPICheckResponse> {
         const response = await this.client.post(
-            `policies/${encodePathSegment(idOrName)}/check`,
+            appendOwnerClientQuery(`policies/${encodePathSegment(idOrName)}/check`, options),
             nullifyEmptyObjectProperties(data),
             buildRequestConfig(options),
         );

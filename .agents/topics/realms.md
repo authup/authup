@@ -6,6 +6,8 @@ Loaded on demand, not imported by CLAUDE.md. Read it before changing this area.
 
 A uuid-shaped key that matches no id falls back to the name (`findOneByIdOrName`, `findOneByIdOrNameKey` on the save paths, the identity and OAuth2 client repositories, `resolveId`): names may be shaped like a uuid and are never refused for it (hub names clients after foreign ids); an id that EXISTS wins even where the lookup's realm or client constraint filters it away (the key then matches nothing, never a namesake of another realm), and a token subject resolves by id only (`IIdentityResolver.resolveById`, `isTokenSubject` checks `sub`), never through a namesake (#3848).
 
+A name of a permission, role or policy addresses the clientless row only, never a namesake a client owns (`findClientOwnedRowByKey`, #4059): a client-owned row is named by id or with `?clientId=`. The check routes resolve a name without a realm to the global row.
+
 ## Realm Scoping Model
 
 ### Entity Categories

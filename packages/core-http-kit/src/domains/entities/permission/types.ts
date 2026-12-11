@@ -6,7 +6,13 @@
  */
 
 import type { IEntitySchemaAPI, IEntityStatsAPI } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityRecordResponse, IEntityAPI } from '../../types-base.ts';
+import type {
+    APIRequestOptions,
+    ClientOwnedRequestOptions,
+    EntityRecordResponse,
+    IEntityAPI,
+} from '../../types-base.ts';
+import type { EntityQueryInput } from '../../../helpers/index.ts';
 
 import type { Permission } from '@authup/core-kit';
 
@@ -24,5 +30,6 @@ export type PermissionSavePayload = PermissionCreatePayload;
 export interface IPermissionAPI extends IEntityAPI<Permission, PermissionCreatePayload, PermissionUpdatePayload>,
     IEntitySchemaAPI, IEntityStatsAPI<Permission> {
     createOrUpdate(idOrName: string, data: PermissionSavePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<Permission>>;
-    check(idOrName: string, data?: Record<string, any>, options?: APIRequestOptions) : Promise<PermissionAPICheckResponse>;
+    getOne(id: Permission['id'], record?: EntityQueryInput<Permission>, options?: ClientOwnedRequestOptions) : Promise<EntityRecordResponse<Permission>>;
+    check(idOrName: string, data?: Record<string, any>, options?: ClientOwnedRequestOptions) : Promise<PermissionAPICheckResponse>;
 }

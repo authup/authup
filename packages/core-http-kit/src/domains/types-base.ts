@@ -66,6 +66,15 @@ export type APIRequestOptions = {
     timeout?: number,
 };
 
+/**
+ * The read and check options of a client-ownable entity (permission, role,
+ * policy): a name key addresses the row no client owns, or with `clientId`
+ * the row that client owns.
+ */
+export type ClientOwnedRequestOptions = APIRequestOptions & {
+    clientId?: string,
+};
+
 export interface IEntityAPISlim<
     T extends ObjectLiteral,
     TCreate = Partial<T>,

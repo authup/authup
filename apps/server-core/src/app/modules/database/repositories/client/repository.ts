@@ -12,6 +12,7 @@ import type { PermissionPolicyBinding } from '@authup/access';
 import type { Repository } from 'typeorm';
 import type { IClientRepository } from '../../../../../core/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
+import { resolveRowWriteLockMode } from '../helpers.ts';
 import { loadBoundPermissions, loadBoundRoles } from '../bindings.ts';
 import type { IQueryCache } from '../../cache/index.ts';
 import {
@@ -68,7 +69,7 @@ export class ClientRepositoryAdapter extends EntityRepositoryAdapter<Client> imp
         qb.addSelect('client.secret');
 
         if (this.options.lockRows) {
-            qb.setLock('pessimistic_write');
+            qb.setLock(resolveRowWriteLockMode(this.repository.manager));
         }
 
         return qb.getOne();

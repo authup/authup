@@ -11,6 +11,7 @@ import type { Client, Realm } from '@authup/core-kit';
 import type { ActorContext, IEntityRepository } from '@authup/server-kit';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IdOrNameCondition } from '../id-or-name.ts';
+import type { ClientOwnedRowKeyContext, ClientOwnedRowKeyOptions } from './types.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 
 type ClientOwnedInput = {
@@ -141,5 +142,46 @@ async function findClientOwnedRow<T extends ClientOwnedRow>(
         ...where,
         realmId: null,
         clientId: null,
+    });
+}
+
+/**
+ * Find the row a read or a check of a client-ownable entity (permission,
+ * role, policy) addresses: by id the one row, by name the row the given
+ * client owns, or with no client the clientless row only, never a
+ * namesake a client owns.
+ */
+export async function findClientOwnedRowByKey<T extends ClientOwnedRow>(
+    key: string,
+    ctx: ClientOwnedRowKeyContext<T>,
+    options: ClientOwnedRowKeyOptions = {},
+): Promise<T | null> {
+    return findOneByIdOrNameKey(key, ctx.repository, async (where) => {
+        if (where.id) {
+            return ctx.repository.findOneBy(where);
+        }
+
+        if (options.clientId && !isUUID(options.clientId)) {
+            return null;
+        }
+
+        const criteria: Record<string, any> = {
+            ...where,
+            clientId: options.clientId ? options.clientId.toLowerCase() : null,
+        };
+
+        if (typeof options.realm === 'string') {
+            const realmId = await ctx.realmRepository.resolveId(options.realm);
+
+            if (!realmId) {
+                return null;
+            }
+
+            criteria.realmId = realmId;
+        } else if (options.realm === null && !options.clientId) {
+            criteria.realmId = null;
+        }
+
+        return ctx.repository.findOneBy(criteria);
     });
 }

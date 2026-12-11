@@ -12,7 +12,12 @@ import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
 import { buildStatsURL } from '../../stats/index.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
+import type {
+    APIRequestOptions,
+    ClientOwnedRequestOptions,
+    EntityCollectionResponse,
+    EntityRecordResponse,
+} from '../../types-base.ts';
 import type {
     IPermissionAPI,
     PermissionAPICheckResponse,
@@ -20,7 +25,7 @@ import type {
     PermissionSavePayload,
     PermissionUpdatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
+import { appendOwnerClientQuery, buildRequestConfig } from '../../utils.ts';
 
 export class PermissionAPI extends BaseAPI implements IPermissionAPI {
     async getStats(query: EntityStatsQuery<Permission> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
@@ -47,8 +52,11 @@ export class PermissionAPI extends BaseAPI implements IPermissionAPI {
         return response.data;
     }
 
-    async getOne(id: Permission['id'], record?: EntityQueryInput<Permission>, options?: APIRequestOptions): Promise<EntityRecordResponse<Permission>> {
-        const response = await this.client.get(`permissions/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
+    async getOne(id: Permission['id'], record?: EntityQueryInput<Permission>, options?: ClientOwnedRequestOptions): Promise<EntityRecordResponse<Permission>> {
+        const response = await this.client.get(
+            appendOwnerClientQuery(`permissions/${encodePathSegment(id)}${buildQueryString(record)}`, options),
+            buildRequestConfig(options),
+        );
 
         return response.data;
     }
@@ -78,10 +86,10 @@ export class PermissionAPI extends BaseAPI implements IPermissionAPI {
     async check(
         idOrName: string,
         data: Record<string, any> = {},
-        options?: APIRequestOptions,
+        options?: ClientOwnedRequestOptions,
     ) : Promise<PermissionAPICheckResponse> {
         const response = await this.client.post(
-            `permissions/${encodePathSegment(idOrName)}/check`,
+            appendOwnerClientQuery(`permissions/${encodePathSegment(idOrName)}/check`, options),
             nullifyEmptyObjectProperties(data),
             buildRequestConfig(options),
         );

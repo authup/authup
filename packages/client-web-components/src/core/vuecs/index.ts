@@ -8,5 +8,6 @@
 export * from './empty-state.ts';
 export * from './module.ts';
 export * from './pagination.ts';
+export * from './table-sort-indicators.ts';
 export * from './translations.ts';
 export * from './types.ts';

@@ -160,6 +160,16 @@ export type AuthorizationEvaluatorOptions = {
      * introspected grants.
      */
     evaluators?: PolicyEvaluators,
+    /**
+     * References (`permission:<key>`, `policy:<id>`) a read made after the
+     * grants were found stale confirmed absent: a grant of such a definition
+     * is dropped like a grant of a definition the server could not project,
+     * and such a policy is withheld on the grant, instead of throwing
+     * `AuthorizationCatalogStaleError` again. Any other missing reference
+     * still throws, so a definition created after the read is still found.
+     * Kept per read by `AuthorizationCatalogCache`.
+     */
+    catalogAbsent?: ReadonlySet<string>,
 };
 
 /**

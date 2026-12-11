@@ -17,6 +17,7 @@ import type {
     UserAuthenticatorSecretsFilter,
 } from '../../../../../core/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
+import { resolveRowWriteLockMode } from '../helpers.ts';
 import { UserAuthenticatorEntity, UserEntity } from '../../../../../adapters/database/domains/index.ts';
 
 export class UserAuthenticatorRepositoryAdapter implements IUserAuthenticatorRepository {
@@ -60,7 +61,7 @@ export class UserAuthenticatorRepositoryAdapter implements IUserAuthenticatorRep
                 .createQueryBuilder('user')
                 .select('user.id')
                 .where('user.id = :id', { id: userId })
-                .setLock('pessimistic_write')
+                .setLock(resolveRowWriteLockMode(manager))
                 .getOne();
 
             return fn(new UserAuthenticatorRepositoryAdapter(manager.getRepository(UserAuthenticatorEntity)));

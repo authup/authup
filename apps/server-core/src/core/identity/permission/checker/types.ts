@@ -13,6 +13,7 @@ import type {
     IRealmRepository,
 } from '../../../entities/index.ts';
 import type { IIdentityResolver } from '../../resolver/types.ts';
+import type { ClientOwnedReadOptions } from '../../../entities/client/types.ts';
 import type { IPolicyTypeRegistry } from '../../../security/policy/types.ts';
 import type { IIdentityPermissionProvider } from '../types.ts';
 
@@ -41,14 +42,16 @@ export interface IPermissionCheckerService {
      * its `realmId` reaches the realm reach factor under `realmMatch`;
      * otherwise it runs a `preEvaluate` (data-less gate check).
      *
-     * @param idOrName Permission UUID or name. Names are resolved within
-     *   the supplied realm (or the resolved fallback realm).
+     * @param idOrName Permission UUID or name. A name is resolved within the
+     *   supplied realm (none: the global row) and addresses the row
+     *   `options.clientId` owns (none: the clientless row).
      * @param data Caller-supplied evaluation input. A copy is used
      *   internally.
      * @param actor The caller context: its identity is the default (the HTTP
      *   route passes one only when the request's scopes include `global`),
      *   and its evaluator gates a check for another subject.
      * @param realm Optional realm id used to disambiguate name lookups.
+     * @param options The client owning the row a name addresses.
      * @throws {ValidationError} When `data[identity]` is present but malformed.
      * @throws {PermissionError} When the actor may not check for the subject.
      * @throws {EntityNotFoundError} When no permission or subject matches.
@@ -59,6 +62,7 @@ export interface IPermissionCheckerService {
         data: Record<string, any>,
         actor: ActorContext,
         realm?: string,
+        options?: ClientOwnedReadOptions,
     ): Promise<void>;
 
     /**
@@ -73,5 +77,6 @@ export interface IPermissionCheckerService {
         data: Record<string, any>,
         actor: ActorContext,
         realm?: string,
+        options?: ClientOwnedReadOptions,
     ): Promise<Result<null>>;
 }

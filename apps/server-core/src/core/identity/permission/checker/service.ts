@@ -17,7 +17,8 @@ import type {
     IPermissionCheckerService,
     PermissionCheckerServiceContext,
 } from './types.ts';
-import { findOneByIdOrNameKey } from '../../../entities/id-or-name.ts';
+import { findClientOwnedRowByKey } from '../../../entities/client/owner-realm.ts';
+import type { ClientOwnedReadOptions } from '../../../entities/client/types.ts';
 
 export class PermissionCheckerService implements IPermissionCheckerService {
     protected ctx: PermissionCheckerServiceContext;
@@ -31,10 +32,11 @@ export class PermissionCheckerService implements IPermissionCheckerService {
         data: Record<string, any>,
         actor: ActorContext,
         realm?: string,
+        options: ClientOwnedReadOptions = {},
     ): Promise<void> {
         const input = await buildPermissionCheckerData(data, actor, this.ctx);
 
-        await this.evaluate(idOrName, input, realm);
+        await this.evaluate(idOrName, input, realm, options);
     }
 
     async safeCheck(
@@ -42,12 +44,13 @@ export class PermissionCheckerService implements IPermissionCheckerService {
         data: Record<string, any>,
         actor: ActorContext,
         realm?: string,
+        options: ClientOwnedReadOptions = {},
     ): Promise<Result<null>> {
         // outside the try: being refused the subject answers the request, not the check
         const input = await buildPermissionCheckerData(data, actor, this.ctx);
 
         try {
-            await this.evaluate(idOrName, input, realm);
+            await this.evaluate(idOrName, input, realm, options);
 
             return { success: true, data: null };
         } catch (e) {
@@ -59,21 +62,12 @@ export class PermissionCheckerService implements IPermissionCheckerService {
         idOrName: string,
         input: Record<string, any>,
         realm: string | undefined,
+        options: ClientOwnedReadOptions,
     ): Promise<void> {
-        const entity = await findOneByIdOrNameKey(idOrName, this.ctx.repository, async (key) => {
-            const criteria: Record<string, any> = { ...key };
-
-            if (realm && key.name) {
-                const realmId = await this.ctx.realmRepository.resolveId(realm);
-
-                if (!realmId) {
-                    throw new EntityNotFoundError();
-                }
-
-                criteria.realmId = realmId;
-            }
-
-            return this.ctx.repository.findOneBy(criteria);
+        // a name without a realm names the global row, without a client the clientless one
+        const entity = await findClientOwnedRowByKey(idOrName, this.ctx, {
+            realm: realm ?? null,
+            clientId: options.clientId,
         });
 
         if (!entity) {

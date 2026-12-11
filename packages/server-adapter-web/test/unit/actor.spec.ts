@@ -10,7 +10,6 @@ import {
     AuthorizationCatalogCache,
     PolicyDefaultEvaluators,
     PolicyDefaultValidators,
-    isAuthorizationCatalogStaleError,
     isPermissionError,
 } from '@authup/access';
 import { createValidator } from '@validup/zod';
@@ -230,7 +229,7 @@ describe('buildActor', () => {
         expect(reads).toBe(2);
     });
 
-    it('fails closed when the refreshed catalog is still stale', async () => {
+    it('drops a grant the refreshed catalog still lacks', async () => {
         let reads = 0;
         const catalog = new AuthorizationCatalogCache({
             read: async () => {
@@ -245,7 +244,8 @@ describe('buildActor', () => {
             grants: [grant('post_read', { realm_scope: 'any' })],
         });
 
-        await expect(actor.grants!()).rejects.toSatisfy(isAuthorizationCatalogStaleError);
+        await expect(actor.grants!()).resolves.toEqual([]);
+        await expect(actor.permissionEvaluator.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
         expect(reads).toBe(2);
     });
 

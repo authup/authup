@@ -50,6 +50,7 @@ import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import {
     applyRouteRealmIDToBody,
     buildActorContext,
+    getRequestOwnerClientID,
     getRequestRealmID,
 } from '../../../request/index.ts';
 import { serveEntityStats } from '../stats.ts';
@@ -145,7 +146,10 @@ export class PolicyController {
             id,
             actor,
             getRequestRealmID(event),
-            { expanded: options.expanded === true },
+            {
+                expanded: options.expanded === true,
+                clientId: getRequestOwnerClientID(event),
+            },
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(policySchema, RECORD_QUERY_PARAMETERS) } };
@@ -166,6 +170,7 @@ export class PolicyController {
             data,
             actor,
             getRequestRealmID(event),
+            { clientId: getRequestOwnerClientID(event) },
         );
 
         if (result.success) {
