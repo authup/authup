@@ -23,7 +23,10 @@ export const AUTHORIZATION_CATALOG_CACHE_MAX_AGE = 60_000;
 /**
  * The authorization catalog of a resource server, read once per `maxAge`.
  * A stale catalog is dropped only by the caller that found it stale on the
- * read it used, so concurrent stale callers share one refetch.
+ * read it used, so concurrent stale callers share one refetch. The read that
+ * refetch yields is fresh: a grant it still lacks is dropped rather than
+ * reported stale, so a token naming a removed definition costs one refetch
+ * per read, not one per request.
  */
 export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
     protected options: AuthorizationCatalogCacheOptions;
@@ -37,6 +40,8 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
     protected readAt: number | undefined;
 
     protected maxAge: number;
+
+    protected fresh = new WeakSet<Promise<Catalog>>();
 
     constructor(options: AuthorizationCatalogCacheOptions) {
         const maxAge = options.maxAge ?? AUTHORIZATION_CATALOG_CACHE_MAX_AGE;
@@ -88,11 +93,12 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
 
     async withCatalog<T>(use: (view: AuthorizationCatalogView) => Promise<T>): Promise<T> {
         const read = this.get();
+        const fresh = this.fresh.has(read);
 
         try {
-            return await use(this.pin(await read));
+            return await use(this.pin(await read, fresh));
         } catch (e) {
-            if (!isAuthorizationCatalogStaleError(e)) {
+            if (fresh || !isAuthorizationCatalogStaleError(e)) {
                 throw e;
             }
         }
@@ -101,21 +107,28 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
             this.current = undefined;
         }
 
-        return use(this.pin(await this.get()));
+        const next = this.get();
+
+        this.fresh.add(next);
+
+        return use(this.pin(await next, true));
     }
 
     createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator> {
         return this.withCatalog((view) => view.createEvaluator(input));
     }
 
-    protected pin(catalog: Catalog): AuthorizationCatalogView {
+    protected pin(catalog: Catalog, fresh: boolean): AuthorizationCatalogView {
         return {
             catalog,
             buildSnapshot: (grants: AuthorizationGrant[]) => buildAuthorizationSnapshot(
                 { catalog, grants },
-                { validators: this.options.evaluator?.validators },
+                { validators: this.options.evaluator?.validators, catalogFresh: fresh },
             ),
-            createEvaluator: (input) => createAuthorizationEvaluator({ ...input, catalog }, this.options.evaluator),
+            createEvaluator: (input) => createAuthorizationEvaluator(
+                { ...input, catalog },
+                { ...this.options.evaluator, catalogFresh: fresh },
+            ),
         };
     }
 }

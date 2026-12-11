@@ -64,14 +64,16 @@ export interface IAuthorizationCatalogCache {
     /**
      * Runs `use` over a pinned view of the cached catalog. When it throws
      * `AuthorizationCatalogStaleError` the catalog is read again and `use`
-     * runs once more; still stale, the error propagates.
+     * runs once more over a fresh view, which drops a grant the catalog
+     * still lacks instead of throwing. Every later caller of that read gets
+     * a fresh view too, until `maxAge` or `invalidate()` replaces it.
      */
     withCatalog<T>(use: (view: AuthorizationCatalogView) => Promise<T>): Promise<T>;
 
     /**
      * An evaluator over the cached catalog. A catalog the grants outdate
-     * (`AuthorizationCatalogStaleError`) is read again once; still stale,
-     * the error propagates.
+     * (`AuthorizationCatalogStaleError`) is read again once; a grant the
+     * fresh read still lacks is dropped.
      */
     createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator>;
 }

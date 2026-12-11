@@ -161,7 +161,10 @@ evaluators get the validator output once, unconverted.
   reach baked in for one realm (lossy: it drops every grant it cannot express).
 
 - A grant naming a definition or policy the catalog lacks throws
-  `AuthorizationCatalogStaleError`: refetch and rebuild. Never read an absence as a deny.
+  `AuthorizationCatalogStaleError`: refetch and rebuild. Never read an absence as a deny. A
+  refetched read is authoritative (`catalogFresh`, set by `AuthorizationCatalogCache` on the
+  read its retry yields): the grant is dropped, a missing policy withheld, so a token naming a
+  removed definition costs one refetch per read, not per request (#4062).
 - `policies: null` is NOT stale: deny the permission, drop its grants.
 - A tree the consumer cannot project (unknown type, refused config) tombstones only the
   definitions referencing it; a grant naming it keeps the tree's partial projection, only

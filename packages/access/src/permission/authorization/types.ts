@@ -160,6 +160,15 @@ export type AuthorizationEvaluatorOptions = {
      * introspected grants.
      */
     evaluators?: PolicyEvaluators,
+    /**
+     * The catalog was read after the grants were found stale on an earlier
+     * read, so it is authoritative: a grant of a definition it lacks is
+     * dropped like a grant of a definition the server could not project, and
+     * a policy it does not declare is withheld on the grant, instead of
+     * throwing `AuthorizationCatalogStaleError` again. Set by
+     * `AuthorizationCatalogCache` on the read its retry pins.
+     */
+    catalogFresh?: boolean,
 };
 
 /**
