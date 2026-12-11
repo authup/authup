@@ -86,6 +86,11 @@ export const TranslatorTranslationClientSpanish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED]: 'no registrado',
     [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED_HINT]: 'Deniega hasta que el tipo esté registrado. Solo lectura.',
     [TranslatorTranslationClientKey.POLICY_OPTIONS_JSON_HINT]: 'Las opciones del tipo como un objeto JSON.',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE]: 'Recurso',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_NONE]: '-- Ninguno (claves sin comprobar) --',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_HINT]: 'La entidad que lee la consulta. Cada clave de la consulta debe ser entonces uno de sus campos.',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY]: 'Consulta',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY_HINT]: 'Una consulta de estilo MongoDB sobre el registro como objeto JSON, por ejemplo el nombre igual a admin. El operador $regex se rechaza.',
 
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_UNANIMOUS]: 'Todas las políticas deben evaluarse positivamente.',
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_AFFIRMATIVE]: 'Al menos una política debe evaluarse positivamente.',

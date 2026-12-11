@@ -531,4 +531,37 @@ describe('core/provisioning/synchronizer/policy', () => {
             expect(policyRepository.getAll().find((p) => p.name === 'gate')?.parentId).toBe(own.id);
         });
     });
+    describe('attributes policy resource', () => {
+        const declare = (extraAttributes: Record<string, any>) : PolicyProvisioningEntity => ({
+            attributes: {
+                name: 'provisioned-attributes',
+                type: BuiltInPolicyType.ATTRIBUTES,
+                realmId: null,
+            },
+            extraAttributes,
+        });
+
+        it('should store a query reading fields of its resource', async () => {
+            await synchronizer.synchronize(declare({ resource: 'user', query: { firstName: 'alice' } }));
+
+            expect(policyRepository.getAll()).toHaveLength(1);
+        });
+
+        it('should refuse the merged declaration when its query does not fit its resource', async () => {
+            // one file names the query, a later one the resource: merged, they do not fit
+            await expect(synchronizer.synchronize(declare({ resource: 'role', query: { firstName: 'alice' } })))
+                .rejects.toThrow('firstName');
+
+            expect(policyRepository.getAll()).toHaveLength(0);
+        });
+
+        it('should check and store a padded resource name trimmed', async () => {
+            await expect(synchronizer.synchronize(declare({ resource: ' role ', query: { firstName: 'alice' } })))
+                .rejects.toThrow('firstName');
+
+            await synchronizer.synchronize(declare({ resource: ' user ', query: { firstName: 'alice' } }));
+
+            expect(policyRepository.getAll()[0]).toMatchObject({ resource: 'user' });
+        });
+    });
 });
