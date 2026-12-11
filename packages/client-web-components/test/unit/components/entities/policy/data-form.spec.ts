@@ -52,4 +52,51 @@ describe('APolicyDataForm', () => {
 
         expect(wrapper.emitted('changed')!.at(-1)).toEqual([null]);
     });
+
+    it('should keep a descendant inside its ancestor and refuse a prototype path', async () => {
+        const { wrapper } = mountKitComponent(APolicyDataForm, {
+            fields: [{
+                key: 'attributes',
+                kind: 'record',
+                fields: [
+                    { key: 'attributes.team', kind: 'string' },
+                    { key: 'attributes', kind: 'json' },
+                    { key: '__proto__.polluted', kind: 'string' },
+                ],
+            }],
+        }, {}, {}, { stubs: { VCIcon: true } });
+
+        await flushPromises();
+
+        await wrapper.find('[data-check-data-field="attributes.attributes.team"] input').setValue('a');
+        await wrapper.find('[data-check-data-field="attributes.attributes"] textarea').setValue('{"other":"b"}');
+        await wrapper.find('[data-check-data-field="attributes.__proto__.polluted"] input').setValue('x');
+
+        expect(wrapper.emitted('changed')!.at(-1)).toEqual([{ attributes: { attributes: { other: 'b', team: 'a' } } }]);
+        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    });
+
+    it('should keep a top-level key apart from a record key of the same label', async () => {
+        const { wrapper } = mountKitComponent(APolicyDataForm, {
+            fields: [
+                { key: 'attributes.team', kind: 'string' },
+                {
+                    key: 'attributes',
+                    kind: 'record',
+                    fields: [{ key: 'team', kind: 'string' }],
+                },
+            ],
+        }, {}, {}, { stubs: { VCIcon: true } });
+
+        await flushPromises();
+
+        const inputs = wrapper.findAll('[data-check-data-field="attributes.team"] input');
+
+        expect(inputs).toHaveLength(2);
+
+        await inputs[0]!.setValue('top');
+        await inputs[1]!.setValue('nested');
+
+        expect(wrapper.emitted('changed')!.at(-1)).toEqual([{ 'attributes.team': 'top', attributes: { team: 'nested' } }]);
+    });
 });

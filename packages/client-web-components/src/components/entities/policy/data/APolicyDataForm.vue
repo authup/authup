@@ -40,25 +40,53 @@ function readJSON(field: PolicyDataField, text: string) : unknown {
     }
 }
 
-/** One input of the form: a field, or a key of a typed record field. */
+/**
+ * One input of the form: a field, or a key of a typed record field. The
+ * id is the key tuple, since a dotted label may name either.
+ */
 type Row = {
     id: string,
+    label: string,
     field: PolicyDataField,
 };
 
-function readRows(fields: PolicyDataField[]) : Row[] {
-    return fields.flatMap((field) => (field.kind === 'record' && field.fields && field.fields.length > 0 ?
-        field.fields.map((sub) => ({ id: `${field.key}.${sub.key}`, field: sub })) :
-        { id: field.key, field }));
+function buildRowId(...keys: string[]) : string {
+    return JSON.stringify(keys);
 }
 
-/** Set a dotted path into the object, creating the objects it passes. */
+function readRows(fields: PolicyDataField[]) : Row[] {
+    return fields.flatMap((field) => (field.kind === 'record' && field.fields && field.fields.length > 0 ?
+        field.fields.map((sub) => ({
+            id: buildRowId(field.key, sub.key),
+            label: `${field.key}.${sub.key}`,
+            field: sub,
+        })) :
+        {
+            id: buildRowId(field.key),
+            label: field.key,
+            field,
+        }));
+}
+
+const RESERVED_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Set a dotted path into the object, creating the objects it passes. A
+ * path through a reserved segment is not set.
+ */
 function setPath(target: Record<string, unknown>, path: string, value: unknown) {
     const parts = path.split('.');
+
+    const reserved = parts.some((part) => RESERVED_SEGMENTS.has(part));
+
+    if (reserved) {
+        return;
+    }
+
     let current = target;
 
     for (const part of parts.slice(0, -1)) {
-        if (!isObject(current[part])) {
+        if (!Object.hasOwn(current, part) || !isObject(current[part])) {
             current[part] = {};
         }
 
@@ -131,21 +159,27 @@ export default defineComponent({
 
         const inputValues = computed(() => Object.fromEntries(rows.value.map((row) => [row.id, read(row.id, row.field)])));
 
+        const readInput = (...keys: string[]) => inputValues.value[buildRowId(...keys)];
+
         const isInvalid = (row: Row) => inputValues.value[row.id] === INVALID;
 
         const readRecord = (key: string, fields: PolicyDataField[]) : unknown => {
             const output : Record<string, unknown> = {};
             let empty = true;
 
-            for (const sub of fields) {
-                const value = inputValues.value[`${key}.${sub.key}`];
+            // an ancestor first, so a descendant's value lands inside it
+            const ordered = [...fields].sort((a, b) => a.key.split('.').length - b.key.split('.').length);
+
+            for (const sub of ordered) {
+                const value = readInput(key, sub.key);
 
                 if (value === INVALID) {
                     return INVALID;
                 }
 
                 if (typeof value !== 'undefined') {
-                    setPath(output, sub.key, value);
+                    // a copy: the parsed input is cached, a descendant writes into it
+                    setPath(output, sub.key, typeof value === 'object' && value !== null ? structuredClone(value) : value);
                     empty = false;
                 }
             }
@@ -157,7 +191,7 @@ export default defineComponent({
             field.key,
             field.kind === 'record' && field.fields && field.fields.length > 0 ?
                 readRecord(field.key, field.fields) :
-                inputValues.value[field.key],
+                readInput(field.key),
         ])));
 
         watch(values, (next) => {
@@ -204,13 +238,13 @@ export default defineComponent({
         <VCFormGroup
             v-for="row in rows"
             :key="row.id"
-            :data-check-data-field="row.id"
+            :data-check-data-field="row.label"
         >
             <template
                 v-if="row.field.kind !== 'boolean'"
                 #label
             >
-                {{ row.id }}
+                {{ row.label }}
                 <span
                     v-if="row.field.kind === 'record' || row.field.kind === 'json'"
                     class="text-xs font-normal text-fg-muted"
@@ -235,7 +269,7 @@ export default defineComponent({
             />
             <VCFormCheckbox
                 v-else-if="row.field.kind === 'boolean'"
-                :label-content="row.id"
+                :label-content="row.label"
                 :model-value="isChecked(row)"
                 @update:model-value="(next: boolean) => set(row, next)"
             />

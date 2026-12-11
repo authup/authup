@@ -186,8 +186,8 @@ and decoding, adapters only execute.
   hence `user.email` stays out), leads a real index, and compares correctly
   once bound.
 - **`createdAt`/`updatedAt` take range operators only** (#3639). The declared
-  `date` field type refuses a malformed date before the adapter, and the
-  condition matches no row (tada5hi/rapiq#1118), never every row.
+  `date` field type refuses a malformed date before the adapter: the
+  condition matches no row, a negated one every row (tada5hi/rapiq#1118).
   - Equality is refused: stored precision differs by dialect while the API
     answers milliseconds, so `eq` against a returned value matches nothing.
     `createTimestampFiltersGate` (`core/query/filters.ts`) admits only

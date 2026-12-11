@@ -237,7 +237,7 @@ describe('src/http/controllers/entities (widened query surface)', () => {
         });
 
         // the declared date type refuses it and the leaf fails closed
-        // (tada5hi/rapiq#1118): no row, never every row
+        // (tada5hi/rapiq#1118): a positive condition matches no row
         it('should match nothing for a date that denotes no instant', async () => {
             const response = await httpRequest(suite, 'GET', `/roles?filter[createdAt]=${encodeURIComponent('>not-a-date')}`, { headers: { Authorization: basic } });
 
