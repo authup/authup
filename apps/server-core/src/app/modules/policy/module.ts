@@ -25,6 +25,7 @@ import { ConfigInjectionKey } from '../config/index.ts';
 import { ModuleName } from '../constants.ts';
 import { DatabaseInjectionKey } from '../database/index.ts';
 import { LoggerInjectionKey } from '../logger/index.ts';
+import { createPolicyEndpointAuthorization } from './authorization.ts';
 import { PolicyTypeRegistryInjectionKey } from './constants.ts';
 
 /**
@@ -54,6 +55,7 @@ export class PolicyModule implements IModule {
             if (Object.keys(config.policyEndpoints).length > 0) {
                 definitions.push(createRemotePolicyType({
                     endpoints: config.policyEndpoints,
+                    authorization: createPolicyEndpointAuthorization(config.policyEndpoints),
                     onError: ({ endpoint, error }) => logger.warn(describeError(error, `The policy endpoint ${endpoint} gave no decision.`)),
                 }));
             }

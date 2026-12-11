@@ -60,10 +60,10 @@ function setup(fetch: typeof globalThis.fetch, extra: Partial<RemotePolicyTypeOp
         endpoints: {
             pdp: {
                 url: 'https://pdp.example/access/v1/evaluation',
-                token: 'abc',
                 ...extra.endpoints?.pdp,
             },
         },
+        authorization: { get: () => 'Bearer abc' },
         fetch,
         ...extra,
     });
@@ -329,6 +329,46 @@ describe('src/policy/remote', () => {
         expect(result.unevaluable).toBe(true);
         expect(errors).toHaveLength(1);
         expect(pdp.calls).toHaveLength(0);
+    });
+
+    it('should renew a rejected authorization once and ask again', async () => {
+        const issued = ['Bearer stale', 'Bearer fresh'];
+        const invalidated : string[] = [];
+        let current = issued.shift();
+
+        const pdp = createPDP((_body) => decision(true));
+        const fetch = (async (url: string, init: RequestInit) => {
+            const header = (init.headers as Record<string, string>).authorization;
+            const response = await pdp.fetch(url, init);
+
+            return header === 'Bearer fresh' ? response : new Response(null, { status: 401 });
+        }) as unknown as typeof globalThis.fetch;
+
+        const { engine } = setup(fetch, {
+            authorization: {
+                get: () => current,
+                invalidate: (name) => {
+                    invalidated.push(name);
+                    current = issued.shift();
+                },
+            },
+        });
+
+        const result = await engine.evaluate(remote(), bag());
+
+        expect(result.success).toBe(true);
+        expect(invalidated).toEqual(['pdp']);
+        expect(pdp.calls).toHaveLength(2);
+    });
+
+    it('should not retry a rejected request without a way to renew the authorization', async () => {
+        const pdp = createPDP(() => new Response(null, { status: 401 }));
+        const { engine } = setup(pdp.fetch);
+
+        const result = await engine.evaluate(remote(), bag());
+
+        expect(result.unevaluable).toBe(true);
+        expect(pdp.calls).toHaveLength(1);
     });
 
     it('should not evaluate a policy naming an endpoint that is not configured', async () => {

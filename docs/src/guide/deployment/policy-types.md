@@ -79,10 +79,23 @@ core:
   policyEndpoints:
     pdp:
       url: https://pdp.example/access/v1/evaluation
-      token: <bearer token>
       timeout: 2000   # ms, default 2000
       cacheTtl: 0     # ms, default 0 (off)
+      auth:
+        type: oauth2
+        tokenUrl: https://idp.example/token
+        grantType: client_credentials   # or password
+        clientId: authup
+        clientSecret: <secret>
+        scope: authzen                  # optional
 ```
+
+`auth` is optional. `type: bearer` sends a fixed `token`. `type: oauth2` obtains a token
+from `tokenUrl` and reuses it until shortly before its `expires_in` runs out; when the PDP
+answers 401, the token is discarded and the request is sent once more with a new one. A
+client secret is sent as HTTP Basic. The password grant (`username`, `password`) is
+deprecated by OAuth 2.1: prefer client credentials where the PDP's authorization server
+offers them. A failed token request denies like any other failure.
 
 The `remote` type exists only when at least one endpoint is configured. Its options:
 
@@ -116,7 +129,11 @@ import { PolicyDefaultTypes, buildPolicyTypeRegistries, createRemotePolicyType }
 
 const registries = buildPolicyTypeRegistries([
     ...PolicyDefaultTypes,
-    createRemotePolicyType({ endpoints: { pdp: { url, token } } }),
+    createRemotePolicyType({
+        endpoints: { pdp: { url } },
+        // the Authorization header per endpoint; invalidate is called after a 401
+        authorization: { get: async () => `Bearer ${await mintToken()}`, invalidate: () => forgetToken() },
+    }),
 ]);
 ```
 

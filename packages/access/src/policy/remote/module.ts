@@ -102,7 +102,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
 
             this.reportLifetime(ctx, now + Math.max(ttl, REMOTE_POLICY_DECISION_LIFETIME_MIN));
 
-            decision = await this.request(endpoint, request);
+            decision = await this.request(policy.endpoint, endpoint, request);
         } catch (e) {
             this.options.onError?.({ endpoint: policy.endpoint, error: e });
 
@@ -165,26 +165,17 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
     }
 
     protected async request(
+        name: string,
         endpoint: RemotePolicyTypeOptions['endpoints'][string],
         body: AuthZENEvaluationRequest,
     ) : Promise<boolean> {
-        const fetcher = this.options.fetch ?? globalThis.fetch;
-        const headers : Record<string, string> = {
-            'content-type': 'application/json',
-            accept: 'application/json',
-        };
+        let response = await this.send(name, endpoint, body);
 
-        if (endpoint.token) {
-            headers.authorization = `Bearer ${endpoint.token}`;
+        if (response.status === 401 && this.options.authorization?.invalidate) {
+            this.options.authorization.invalidate(name);
+
+            response = await this.send(name, endpoint, body);
         }
-
-        const response = await fetcher(endpoint.url, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(endpoint.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT),
-            redirect: 'error',
-        });
 
         if (response.status !== 200) {
             throw new Error(`The policy decision point answered ${response.status}.`);
@@ -197,6 +188,32 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         }
 
         return payload.decision;
+    }
+
+    protected async send(
+        name: string,
+        endpoint: RemotePolicyTypeOptions['endpoints'][string],
+        body: AuthZENEvaluationRequest,
+    ) : Promise<Response> {
+        const fetcher = this.options.fetch ?? globalThis.fetch;
+        const headers : Record<string, string> = {
+            'content-type': 'application/json',
+            accept: 'application/json',
+        };
+
+        const authorization = await this.options.authorization?.get(name);
+
+        if (authorization) {
+            headers.authorization = authorization;
+        }
+
+        return fetcher(endpoint.url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(endpoint.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT),
+            redirect: 'error',
+        });
     }
 
     protected reportLifetime(ctx: PolicyEvaluationContext, until: number) {

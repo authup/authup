@@ -54,7 +54,7 @@ describe('app/modules/policy (remote)', () => {
                 pdp: {
                     url: `http://127.0.0.1:${port}/access/v1/evaluation`,
                     timeout: 2_000,
-                    token: 'pdp-token',
+                    auth: { type: 'bearer', token: 'pdp-token' },
                     cacheTtl: 0,
                 },
             };

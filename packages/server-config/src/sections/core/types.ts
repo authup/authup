@@ -24,6 +24,39 @@ export type MiddlewareOptions = boolean | Record<string, any>;
 /**
  * The `core.*` section: the keys the API and IdP service reads.
  */
+/**
+ * A fixed bearer token.
+ */
+export type PolicyEndpointBearerAuthConfig = {
+    type: 'bearer',
+    token: string,
+};
+
+/**
+ * A token an OAuth2 grant mints at `tokenUrl` and renews before it expires.
+ */
+export type PolicyEndpointOAuth2AuthConfig = {
+    type: 'oauth2',
+    tokenUrl: string,
+    /**
+     * default: client_credentials
+     */
+    grantType: 'client_credentials' | 'password',
+    clientId: string,
+    clientSecret?: string,
+    /**
+     * Required by the password grant.
+     */
+    username?: string,
+    /**
+     * Required by the password grant.
+     */
+    password?: string,
+    scope?: string,
+};
+
+export type PolicyEndpointAuthConfig = PolicyEndpointBearerAuthConfig | PolicyEndpointOAuth2AuthConfig;
+
 export type PolicyEndpointConfig = {
     /**
      * The access evaluation endpoint, e.g. https://pdp.example/access/v1/evaluation.
@@ -34,9 +67,9 @@ export type PolicyEndpointConfig = {
      */
     timeout: number,
     /**
-     * A bearer token sent with every request.
+     * How a request authenticates. Unset, it carries no credentials.
      */
-    token?: string,
+    auth?: PolicyEndpointAuthConfig,
     /**
      * Milliseconds a decision is reused for an identical request. default: 0 (off)
      */

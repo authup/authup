@@ -18,10 +18,6 @@ export type RemotePolicyEndpoint = {
      */
     timeout?: number,
     /**
-     * A bearer token the request carries.
-     */
-    token?: string,
-    /**
      * Milliseconds a decision is reused for an identical request. Default 0
      * (off): AuthZEN leaves caching to the caller.
      */
@@ -69,8 +65,26 @@ export type RemotePolicyErrorContext = {
     error: unknown,
 };
 
+/**
+ * Supplies the `Authorization` header of the requests to an endpoint, so a
+ * host can hand out a token it renews (e.g. one an OAuth2 grant mints).
+ */
+export type RemotePolicyAuthorization = {
+    /**
+     * The header value for a request to the endpoint, or undefined to send
+     * none.
+     */
+    get(endpoint: string): Promise<string | undefined> | string | undefined,
+    /**
+     * Called once when the endpoint answered 401: the value given is stale.
+     * The request is then sent once more with a new value.
+     */
+    invalidate?(endpoint: string): void,
+};
+
 export type RemotePolicyTypeOptions = {
     endpoints: Record<string, RemotePolicyEndpoint>,
+    authorization?: RemotePolicyAuthorization,
     /**
      * Called when a decision could not be obtained; the policy then evaluates
      * as not evaluable (a deny).
