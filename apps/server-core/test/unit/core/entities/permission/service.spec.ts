@@ -221,6 +221,51 @@ describe('core/entities/permission/service', () => {
             expect(adminGrant!.realmScope).toBe(RealmScope.ANY);
         });
 
+        it('should grant the created permission to the global admin role, not a namesake (#4059)', async () => {
+            // the namesakes sit first: a name-only lookup would pick one
+            const shadowed = new FakeRoleRepository();
+            const [realmAdmin, ownedAdmin, globalAdmin] = shadowed.seed([
+                {
+                    id: randomUUID(),
+                    name: ROLE_ADMIN_NAME,
+                    realmId: randomUUID(),
+                    clientId: null,
+                },
+                {
+                    id: randomUUID(),
+                    name: ROLE_ADMIN_NAME,
+                    realmId: null,
+                    clientId: randomUUID(),
+                },
+                {
+                    id: randomUUID(),
+                    name: ROLE_ADMIN_NAME,
+                    builtIn: true,
+                    realmId: null,
+                    clientId: null,
+                },
+            ]);
+
+            service = new PermissionService({
+                repository,
+                realmRepository,
+                roleRepository: shadowed,
+                rolePermissionRepository,
+                policyRepository,
+                permissionPolicyRepository,
+            });
+
+            const permission = await service.create({ name: 'admin-lookup' }, createAllowAllActor());
+
+            const roleIds = rolePermissionRepository.getAll()
+                .filter((g) => g.permissionId === permission.id)
+                .map((g) => g.roleId);
+
+            expect(roleIds).toEqual([globalAdmin.id]);
+            expect(roleIds).not.toContain(realmAdmin.id);
+            expect(roleIds).not.toContain(ownedAdmin.id);
+        });
+
         it.each([
             PermissionName.ROLE_PERMISSION_UPDATE,
             PermissionName.KEY_CREATE,

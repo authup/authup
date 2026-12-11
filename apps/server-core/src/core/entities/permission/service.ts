@@ -390,7 +390,12 @@ export class PermissionService extends AbstractEntityService implements IPermiss
      * admin). Fail loud so the stranded state is surfaced instead of swallowed.
      */
     private async assignToAdminRole(permission: Permission): Promise<void> {
-        const adminRole = await this.roleRepository.findOneByName(ROLE_ADMIN_NAME);
+        // the global row: a realm or a client may hold a role of the same name
+        const adminRole = await this.roleRepository.findOneBy({
+            name: ROLE_ADMIN_NAME,
+            realmId: null,
+            clientId: null,
+        });
 
         if (!adminRole) {
             throw new AuthupError(`The ${ROLE_ADMIN_NAME} role is not provisioned. Cannot grant the created permission to the administrator role.`);
