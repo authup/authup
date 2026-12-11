@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.0-beta.78](https://github.com/authup/authup/compare/v1.0.0-beta.78...v1.0.0-beta.78) (2026-12-11)
+
+
+### Features
+
+* **access:** ask an AuthZEN policy decision point through a remote policy ([#4073](https://github.com/authup/authup/issues/4073)) ([093c561](https://github.com/authup/authup/commit/093c56129e5bc4b9213b87deffc5013d88bb6b3e))
+* **client-web-components:** generated options form for custom policy types ([#2600](https://github.com/authup/authup/issues/2600)) ([4f53790](https://github.com/authup/authup/commit/4f53790f965b894f851ca9997d994b074ab6a322))
+* **server-core:** register custom policy types from configured modules ([#3676](https://github.com/authup/authup/issues/3676)) ([4f53790](https://github.com/authup/authup/commit/4f53790f965b894f851ca9997d994b074ab6a322))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/kit bumped from ^1.0.0-beta.78 to ^1.0.1-beta.78
+    * @authup/server-config-kit bumped from ^1.0.0-beta.78 to ^1.0.1-beta.78
+
 ## [1.0.0-beta.78](https://github.com/authup/authup/compare/v1.0.0-beta.77...v1.0.0-beta.78) (2026-12-08)
 
 
