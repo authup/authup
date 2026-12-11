@@ -6,7 +6,12 @@
  */
 
 import type { IEntitySchemaAPI, IEntityStatsAPI } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
+import type {
+    APIRequestOptions,
+    ClientOwnedRequestOptions,
+    EntityCollectionResponse,
+    EntityRecordResponse,
+} from '../../types-base.ts';
 import type { EntityQueryInput } from '../../../helpers/index.ts';
 
 import type { BuiltInPolicies, PolicyTypeDescription } from '@authup/access';
@@ -54,8 +59,8 @@ export interface IPolicyAPI extends IEntitySchemaAPI, IEntityStatsAPI<Policy> {
         options?: APIRequestOptions,
     ) : Promise<EntityCollectionResponse<OUTPUT>>;
     delete<OUTPUT extends PolicyResponse = PolicyResponse>(id: Policy['id'], options?: APIRequestOptions) : Promise<EntityRecordResponse<OUTPUT>>;
-    getOne<OUTPUT extends PolicyResponse = PolicyResponse>(id: Policy['id'], record?: EntityQueryInput<Policy>, options?: APIRequestOptions) : Promise<EntityRecordResponse<OUTPUT>>;
-    getOneExpanded<OUTPUT extends PolicyResponse = PolicyResponse>(id: Policy['id'], record?: EntityQueryInput<Policy>, options?: APIRequestOptions) : Promise<EntityRecordResponse<OUTPUT>>;
+    getOne<OUTPUT extends PolicyResponse = PolicyResponse>(id: Policy['id'], record?: EntityQueryInput<Policy>, options?: ClientOwnedRequestOptions) : Promise<EntityRecordResponse<OUTPUT>>;
+    getOneExpanded<OUTPUT extends PolicyResponse = PolicyResponse>(id: Policy['id'], record?: EntityQueryInput<Policy>, options?: ClientOwnedRequestOptions) : Promise<EntityRecordResponse<OUTPUT>>;
     create<INPUT extends PolicyCreatePayload = PolicyCreatePayload, OUTPUT extends PolicyResponse = PolicyResponse>(
         data: INPUT,
         options?: APIRequestOptions,
@@ -77,5 +82,5 @@ export interface IPolicyAPI extends IEntitySchemaAPI, IEntityStatsAPI<Policy> {
         data: BuiltInPolicyCreatePayload,
         options?: APIRequestOptions,
     ) : Promise<EntityRecordResponse<BuiltInPolicyResponse>>;
-    check(idOrName: string, data?: Record<string, any>, options?: APIRequestOptions) : Promise<PolicyAPICheckResponse>;
+    check(idOrName: string, data?: Record<string, any>, options?: ClientOwnedRequestOptions) : Promise<PolicyAPICheckResponse>;
 }

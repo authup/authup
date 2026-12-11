@@ -6,7 +6,13 @@
  */
 
 import type { IEntitySchemaAPI, IEntityStatsAPI } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityRecordResponse, IEntityAPI } from '../../types-base.ts';
+import type {
+    APIRequestOptions,
+    ClientOwnedRequestOptions,
+    EntityRecordResponse,
+    IEntityAPI,
+} from '../../types-base.ts';
+import type { EntityQueryInput } from '../../../helpers/index.ts';
 
 import type { Role } from '@authup/core-kit';
 
@@ -18,5 +24,6 @@ export type RoleSavePayload = RoleCreatePayload;
 
 export interface IRoleAPI extends IEntityAPI<Role, RoleCreatePayload, RoleUpdatePayload>,
     IEntitySchemaAPI, IEntityStatsAPI<Role> {
+    getOne(id: Role['id'], record?: EntityQueryInput<Role>, options?: ClientOwnedRequestOptions) : Promise<EntityRecordResponse<Role>>;
     createOrUpdate(idOrName: string, data: RoleSavePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<Role>>;
 }

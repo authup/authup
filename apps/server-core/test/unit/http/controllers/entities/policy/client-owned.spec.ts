@@ -210,6 +210,12 @@ describe('client-owned policies', () => {
             const check = await httpRequest(suite, 'POST', `/policies/${name}/check?clientId=${owner.id}`, { headers, body: '{}' });
 
             expect((await check.json()).status).toEqual('error');
+
+            const typed = await suite.client.policy.getOne(name, undefined, { clientId: owner.id });
+
+            expect(typed.data.id).toEqual(owned.id);
+            await expect(suite.client.policy.check(name, {}, { clientId: owner.id }))
+                .resolves.toMatchObject({ status: 'error' });
         });
 
         it('answers 404 when only a client owns the name', async () => {
