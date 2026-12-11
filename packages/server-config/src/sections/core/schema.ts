@@ -88,6 +88,42 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             resolve: ({ value, get }) => (value as string[]).map((entry) => resolvePolicyTypeSpecifier(entry, get('rootPath') as string)),
         },
 
+        policyEndpoints: {
+            type: z.record(
+                z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/),
+                z.object({
+                    url: z.url({ protocol: /^https?$/ }),
+                    timeout: positiveIntegerType.max(60_000).default(2_000),
+                    auth: z.discriminatedUnion('type', [
+                        z.object({
+                            type: z.literal('bearer'),
+                            token: z.string().min(1),
+                        }).strict(),
+                        z.object({
+                            type: z.literal('oauth2'),
+                            tokenUrl: z.url({ protocol: /^https?$/ }),
+                            grantType: z.enum(['client_credentials', 'password']).default('client_credentials'),
+                            clientId: z.string().min(1),
+                            clientSecret: z.string().min(1).optional(),
+                            username: z.string().min(1).optional(),
+                            password: z.string().min(1).optional(),
+                            scope: z.string().min(1).optional(),
+                        }).strict().refine(
+                            (value) => value.grantType !== 'password' || (!!value.username && !!value.password),
+                            { message: 'The password grant needs a username and a password.', path: ['username'] },
+                        ),
+                    ]).optional(),
+                    cacheTtl: z.number().int().nonnegative().default(0),
+                }).strict(),
+            ),
+            default: {},
+            description: 'AuthZEN 1.0 policy decision points a remote policy may ask, keyed by the name the policy refers to: ' +
+            '{ url, timeout?, auth?, cacheTtl? }. url is the access evaluation endpoint; timeout (ms, default 2000) bounds each request; ' +
+            'auth is { type: bearer, token } or { type: oauth2, tokenUrl, grantType (client_credentials | password), clientId, clientSecret?, ' +
+            'username?, password?, scope? }, whose token is renewed before it expires; cacheTtl (ms, default 0) reuses a decision for an ' +
+            'identical request. Configuration file only.',
+        },
+
         logger: {
             type: booleanType,
             default: true,

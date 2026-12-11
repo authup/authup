@@ -8,6 +8,7 @@
 export interface IPolicyData {
     set(key: string, value: unknown) : void;
     has(key: string): boolean;
+    keys(): string[];
     get<T = unknown>(key: string) : T;
     delete(key: string) : void;
 
@@ -45,6 +46,10 @@ export class PolicyData implements IPolicyData {
 
     has(key: string): boolean {
         return key in this.data;
+    }
+
+    keys(): string[] {
+        return Object.keys(this.data);
     }
 
     delete(key: string) : void {

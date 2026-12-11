@@ -63,6 +63,7 @@
         "@rapiq/core": "^2.9.0",
         "@rapiq/parser-mongo": "^2.9.0",
         "@validup/zod": "^2.1.0",
+        "lru-cache": "^11.6.0",
         "smob": "^1.6.2",
         "validup": "^2.0.2",
         "zod": "^4.6.7"

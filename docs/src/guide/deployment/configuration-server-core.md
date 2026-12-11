@@ -303,6 +303,16 @@ export default {
         policyTypes: [],
 
         /**
+         * AuthZEN 1.0 policy decision points a `remote` policy may ask,
+         * keyed by the name the policy refers to. Each entry is
+         * { url, timeout?, auth?, cacheTtl? }, auth being a bearer
+         * token or an OAuth2 grant (client credentials or password). See "Custom Policy Types".
+         * File-only (no environment variable).
+         * default: {}
+         */
+        policyEndpoints: {},
+
+        /**
          * Enable logging. File-only (no environment variable).
          * default: true
          */
