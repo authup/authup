@@ -36,6 +36,7 @@ describe('AAttributesPolicyForm', () => {
         const form = wrapper.findComponent(AAttributesPolicyForm);
 
         form.findComponent(VCFormSelect).vm.$emit('update:modelValue', 'user');
+        await form.find('[data-attributes-policy-mode="json"]').trigger('click');
         await form.find('[data-attributes-policy-query] textarea').setValue('{ "name": "admin" }');
         await flushPromises();
         await wrapper.findComponent(AFormSubmit).emit('submit');
@@ -66,6 +67,7 @@ describe('AAttributesPolicyForm', () => {
 
         expect(httpClient.requests.some((r) => r.method === 'POST' && r.url === 'policies')).toBe(false);
 
+        await form.find('[data-attributes-policy-mode="json"]').trigger('click');
         await form.find('[data-attributes-policy-query] textarea').setValue('[1]');
 
         expect(form.find('[data-attributes-policy-query-invalid]').exists()).toBe(true);
@@ -90,8 +92,256 @@ describe('AAttributesPolicyForm', () => {
         await flushPromises();
 
         expect(wrapper.find('[data-attributes-policy-resource] .vc-form-select-value').text()).toEqual('project');
+        expect(wrapper.find<HTMLInputElement>('[data-attributes-rule-field] input, input[data-attributes-rule-field]').element.value)
+            .toEqual('owner');
+        expect(wrapper.find<HTMLInputElement>('[data-attributes-rule-value] input, input[data-attributes-rule-value]').element.value)
+            .toEqual('admin');
+
+        wrapper.unmount();
+    });
+
+    it('should submit the query its rules build, nested groups included', async () => {
+        const { wrapper, httpClient } = mountKitComponent(APolicyForm, { type: BuiltInPolicyType.ATTRIBUTES }, HANDLERS);
+
+        await flushPromises();
+
+        const form = wrapper.findComponent(AAttributesPolicyForm);
+
+        const setRule = async (index: number, field: string, value: string) => {
+            const rule = form.findAll('[data-attributes-rule]')[index]!;
+
+            await rule.find('input[data-attributes-rule-field]').setValue(field);
+            await rule.find('input[data-attributes-rule-value]').setValue(value);
+        };
+
+        await setRule(0, 'name', 'admin');
+        await form.find('[data-attributes-rule-add-group]').trigger('click');
+        await setRule(1, 'email', 'a@b.c');
+        await form.findAll('[data-attributes-rule-group="or"] [data-attributes-rule-add]')[0]!.trigger('click');
+        await setRule(2, 'email', 'd@e.f');
+        await flushPromises();
+
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        const request = httpClient.requests.find((r) => r.method === 'POST' && r.url === 'policies');
+
+        expect(request?.body).toMatchObject({
+            query: {
+                name: 'admin',
+                $or: [{ email: 'a@b.c' }, { email: 'd@e.f' }],
+            },
+        });
+
+        wrapper.unmount();
+    });
+
+    it('should not submit while a rule is incomplete', async () => {
+        const { wrapper, httpClient } = mountKitComponent(APolicyForm, { type: BuiltInPolicyType.ATTRIBUTES }, HANDLERS);
+
+        await flushPromises();
+
+        const form = wrapper.findComponent(AAttributesPolicyForm);
+
+        expect(form.find('[data-attributes-policy-rules-incomplete]').exists()).toBe(false);
+
+        await form.find('input[data-attributes-rule-field]').setValue('name');
+
+        expect(form.find('[data-attributes-policy-rules-incomplete]').exists()).toBe(true);
+
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        expect(httpClient.requests.some((r) => r.method === 'POST' && r.url === 'policies')).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it('should open a query the rules cannot show as JSON, and keep it there', async () => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {
+            entity: {
+                type: BuiltInPolicyType.ATTRIBUTES,
+                query: { tags: { $elemMatch: { name: 'a' } } },
+            } as Record<string, unknown>,
+        });
+
+        await flushPromises();
+
+        expect(wrapper.find('[data-attributes-policy-rules-unsupported]').exists()).toBe(true);
         expect(JSON.parse(wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea').element.value))
-            .toEqual({ owner: 'admin' });
+            .toEqual({ tags: { $elemMatch: { name: 'a' } } });
+
+        await wrapper.find('[data-attributes-policy-mode="rules"]').trigger('click');
+
+        expect(wrapper.find('[data-attributes-rule]').exists()).toBe(false);
+        expect(wrapper.find('[data-attributes-policy-query] textarea').exists()).toBe(true);
+
+        wrapper.unmount();
+    });
+
+    it('should carry the query across a switch between rules and JSON', async () => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {
+            entity: {
+                type: BuiltInPolicyType.ATTRIBUTES,
+                query: { name: { $in: ['alice', 'bob'] } },
+            } as Record<string, unknown>,
+        });
+
+        await flushPromises();
+
+        await wrapper.find('[data-attributes-policy-mode="json"]').trigger('click');
+
+        const textarea = wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea');
+
+        expect(JSON.parse(textarea.element.value)).toEqual({ name: { $in: ['alice', 'bob'] } });
+
+        await textarea.setValue('{ "$or": [{ "a": 1 }, { "b": 2 }] }');
+        await wrapper.find('[data-attributes-policy-mode="rules"]').trigger('click');
+
+        expect(wrapper.find('[data-attributes-rule-group]').attributes('data-attributes-rule-group')).toEqual('or');
+        expect(wrapper.findAll('[data-attributes-rule]')).toHaveLength(2);
+
+        wrapper.unmount();
+    });
+
+    it('should type a value by the field type the resource declares', async () => {
+        const { wrapper, httpClient } = mountKitComponent(APolicyForm, { type: BuiltInPolicyType.ATTRIBUTES }, {
+            ...HANDLERS,
+            'GET /schemas': () => ({
+                data: [{
+                    name: 'user',
+                    strict: true,
+                    indexes: null,
+                    types: { active: { type: 'boolean' }, age: { type: 'integer' } },
+                    fields: {
+                        default: ['active', 'age'],
+                        allowed: null,
+                        required: null,
+                    },
+                }],
+                meta: {},
+            }),
+        });
+
+        await flushPromises();
+
+        const form = wrapper.findComponent(AAttributesPolicyForm);
+
+        form.findComponent(VCFormSelect).vm.$emit('update:modelValue', 'user');
+        await flushPromises();
+
+        expect(form.findAll('datalist option').map((option) => option.attributes('value'))).toEqual(['active', 'age']);
+
+        await form.find('input[data-attributes-rule-field]').setValue('active');
+
+        const value = form.findAllComponents(VCFormSelect)
+            .find((select) => (select.props('options') as { value: string }[]).some((option) => option.value === 'true'));
+
+        value!.vm.$emit('update:modelValue', 'true');
+        await form.find('[data-attributes-rule-add]').trigger('click');
+
+        const rules = form.findAll('[data-attributes-rule]');
+
+        await rules[1]!.find('input[data-attributes-rule-field]').setValue('age');
+        await rules[1]!.find('input[data-attributes-rule-value]').setValue('42');
+        await flushPromises();
+
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        const request = httpClient.requests.find((r) => r.method === 'POST' && r.url === 'policies');
+
+        expect(request?.body).toMatchObject({ resource: 'user', query: { active: true, age: 42 } });
+
+        wrapper.unmount();
+    });
+
+    it('should refuse to switch an unfinished draft to JSON instead of restoring older text', async () => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {
+            entity: {
+                type: BuiltInPolicyType.ATTRIBUTES,
+                query: { name: 'alice' },
+            } as Record<string, unknown>,
+        });
+
+        await flushPromises();
+
+        await wrapper.find('input[data-attributes-rule-value]').setValue('bob');
+        await wrapper.find('[data-attributes-rule-add]').trigger('click');
+        await wrapper.find('[data-attributes-policy-mode="json"]').trigger('click');
+
+        expect(wrapper.find('[data-attributes-policy-query] textarea').exists()).toBe(false);
+        expect(wrapper.find('[data-attributes-policy-rules-incomplete]').exists()).toBe(true);
+        expect(wrapper.find<HTMLInputElement>('input[data-attributes-rule-value]').element.value).toEqual('bob');
+
+        await wrapper.findAll('[data-attributes-rule-remove]')[1]!.trigger('click');
+        await wrapper.find('[data-attributes-policy-mode="json"]').trigger('click');
+
+        expect(JSON.parse(wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea').element.value))
+            .toEqual({ name: 'bob' });
+
+        wrapper.unmount();
+    });
+
+    it('should retype an entered value when the resource schema arrives', async () => {
+        const { wrapper, httpClient } = mountKitComponent(APolicyForm, { type: BuiltInPolicyType.ATTRIBUTES }, {
+            ...HANDLERS,
+            'GET /schemas': () => ({
+                data: [{
+                    name: 'user',
+                    strict: true,
+                    indexes: null,
+                    types: { active: { type: 'boolean' } },
+                    fields: {
+                        default: ['active'],
+                        allowed: null,
+                        required: null,
+                    },
+                }],
+                meta: {},
+            }),
+        });
+
+        await flushPromises();
+
+        const form = wrapper.findComponent(AAttributesPolicyForm);
+
+        await form.find('input[data-attributes-rule-field]').setValue('active');
+        await form.find('input[data-attributes-rule-value]').setValue('true');
+
+        form.findComponent(VCFormSelect).vm.$emit('update:modelValue', 'user');
+        await flushPromises();
+
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        const request = httpClient.requests.find((r) => r.method === 'POST' && r.url === 'policies');
+
+        expect(request?.body).toMatchObject({ resource: 'user', query: { active: true } });
+
+        wrapper.unmount();
+    });
+
+    it('should keep a stored list when only the operator changes', async () => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {
+            entity: {
+                type: BuiltInPolicyType.ATTRIBUTES,
+                query: { age: { $in: [1, 2] } },
+            } as Record<string, unknown>,
+        });
+
+        await flushPromises();
+
+        const operator = wrapper.findAllComponents(VCFormSelect)
+            .find((select) => (select.props('options') as { value: string }[]).some((option) => option.value === 'nin'));
+
+        operator!.vm.$emit('update:modelValue', 'nin');
+        await flushPromises();
+
+        await wrapper.find('[data-attributes-policy-mode="json"]').trigger('click');
+
+        expect(JSON.parse(wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea').element.value))
+            .toEqual({ age: { $nin: [1, 2] } });
 
         wrapper.unmount();
     });
