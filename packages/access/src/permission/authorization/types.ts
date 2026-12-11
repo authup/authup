@@ -6,6 +6,7 @@
  */
 
 import type { DecisionStrategy } from '@authup/kit';
+import type { IAuthZENClient } from '../../authzen/types.ts';
 import type { IdentityPolicyData, PolicyEvaluators, PolicyValidators } from '../../policy/index.ts';
 import type { RealmScope } from '../realm-scope/index.ts';
 import type { PermissionPolicyBinding } from '../types.ts';
@@ -170,6 +171,40 @@ export type AuthorizationEvaluatorOptions = {
      * Kept per read by `AuthorizationCatalogCache`.
      */
     catalogAbsent?: ReadonlySet<string>,
+    /**
+     * Opt-in: a permission the local engine cannot evaluate because a node
+     * has no evaluator (withheld by the catalog, or a type not registered
+     * here) is asked of authup's AuthZEN evaluation endpoint instead of
+     * denied. A locally settled false is never forwarded.
+     */
+    fallback?: AuthorizationEvaluatorFallback,
+};
+
+export type AuthorizationEvaluatorFallback = {
+    /**
+     * The client of authup's evaluation endpoint, e.g. the one
+     * `createAuthZENClient` of `@authup/core-http-kit` builds with client
+     * credentials it mints and renews.
+     */
+    client: IAuthZENClient,
+    /**
+     * Milliseconds to wait for a decision. Default 2000; a timeout denies.
+     */
+    timeout?: number,
+    /**
+     * Milliseconds a decision is reused for an identical request, capped by
+     * the answer's own `max-age`. Default 0 (off).
+     */
+    cacheTtl?: number,
+    /**
+     * How many decisions the cache holds at most. Default 1000.
+     */
+    cacheSize?: number,
+    /**
+     * Called when no decision could be obtained; the permission then denies.
+     */
+    onError?: (error: unknown) => void,
+    now?: () => number,
 };
 
 /**

@@ -314,6 +314,34 @@ realms, so a `realmScope: none` grant does not enable a control.
 - Commits swap the delegate of ONE stable `StorePermissionEvaluator`; consumers hold
   `store.permissionEvaluator`. The server stays the enforcement point.
 
+### The AuthZEN decision point (`POST /access/v1/evaluation`, `/evaluations`)
+
+AuthZEN 1.0 over the permission checker (#4074; `core/authzen/`), so the subject gate
+(#3604) stays in `buildPermissionCheckerData` alone; never re-check it in the service.
+
+- The subject is evaluated AS STORED (`storedIdentity`): only `type` and `id` are read
+  from the request, realm and client come from the stored subject, so a PEP cannot
+  move a subject into another realm by `subject.properties`.
+- `action.properties.realmId` / `clientId` select the definition by its exact key
+  (`safeCheckDefinition`, absent = `null`), never a same-named one.
+- `resource.properties` becomes `attributes`, which switches the checker from pre-gate
+  to full evaluation, as on the check route. A `context` naming `identity`,
+  `attributes` or `permissionBinding` is refused (400): it would override the subject.
+- A refusal of the request is an HTTP error (401, 400, gate 403, unknown subject 404);
+  an unknown permission is `decision: false` with a 404 in `context`, the way the check
+  route embeds it. A batch validates every entry before evaluating any.
+- `max-age` follows the batch check's disclosure rule (`deniesWithoutGrant`).
+
+**The consumer fallback (#4075)** is `AuthorizationEvaluatorOptions.fallback` over the
+`IAuthZENClient` port (`@authup/access`, no HTTP stack). `AuthorizationFallbackPolicyEngine`
+wraps the engine of the binding evaluator and forwards a whole permission only when its
+top-level result is unevaluable AND names a node without an evaluator (withheld or
+unregistered); a settled false never travels. A full evaluation without `attributes` is
+NOT forwarded: the server would pre-gate it, which widens. `compile` answers `post`
+instead. Tombstoned definitions stay as a withheld node only while a fallback is set.
+The `remote` policy type shares `buildAuthZENEvaluationRequest` and `AuthZENHTTPClient`;
+the credential client lives in core-http-kit (`createAuthZENCredentialsClient`).
+
 ### A user's client-owned grants apply through that client's tokens
 
 A permission or role may be owned by a client. For a USER, such a grant applies only

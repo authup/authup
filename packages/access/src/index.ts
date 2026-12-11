@@ -6,6 +6,7 @@
  */
 
 export * from './actor/index.ts';
+export * from './authzen/index.ts';
 export * from './permission/index.ts';
 export * from './policy/index.ts';
 

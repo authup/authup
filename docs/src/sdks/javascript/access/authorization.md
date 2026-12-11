@@ -442,3 +442,73 @@ Two limits to hold on to:
   policies against the row and lower a collection query through `compile()`.
 - **A bare name means "in at least one requested target realm".** A `realmScope: none`
   grant therefore does not pass, where a realm-less check would let it through.
+
+## Asking authup for a decision (AuthZEN)
+
+authup is an [AuthZEN 1.0](https://openid.net/specs/authorization-api-1_0.html)
+policy decision point. `GET /.well-known/authzen-configuration` names its two
+endpoints, `POST /access/v1/evaluation` and the batch form
+`POST /access/v1/evaluations`:
+
+```typescript
+const { decision } = await client.authzen.evaluate({
+    subject: { type: 'user', id: '<user id>' },
+    action: { name: 'report_export', properties: { realmId: '<owning realm id>' } },
+    resource: { type: 'report', id: '<report id>', properties: { realmId: '<realm id>', visible: true } },
+    context: { realmMatch: '<realm id>' },
+});
+```
+
+- `subject` is an identity of this authup, a `user` or `client` by id. It is
+  evaluated as authup stores it, with its grants. Asking about anyone but your
+  own identity needs `permission_check` reaching the subject's realm (403
+  otherwise, 404 for an unknown subject), the rule of `POST /permissions/:id/check`.
+- `action.name` is a permission; `action.properties.realmId` / `clientId`
+  name the definition's owner (omitted: the global definition).
+- `resource.properties` is the record. With it the permission is evaluated in
+  full, without it as the pre-gate. Every `context` key is evaluation data as
+  itself; `identity`, `attributes` and `permissionBinding` are refused there.
+- The answer is `{ "decision": boolean }`, `false` for a denial and for a
+  pending or unevaluable one. A permission that does not exist is answered
+  `false` with `context.error.status` 404, as the check route embeds it. A
+  malformed request is 400, an anonymous one 401.
+- The batch form takes `subject`, `action`, `resource` and `context` as
+  defaults each entry of `evaluations` replaces key by key, and
+  `options.evaluations_semantic` (`execute_all`, `deny_on_first_deny`,
+  `permit_on_first_permit`). At most 64 evaluations.
+- The answer carries `Cache-Control: private, no-cache`, plus `max-age=N` when
+  a `date` or `time` policy could change it, under the batch check's rule. An
+  `X-Request-ID` is echoed.
+
+### Forwarding what a resource server cannot evaluate
+
+A local evaluator denies a permission whose tree holds a node it cannot
+evaluate: a type the catalog withholds or the resource server does not
+register. With a `fallback`, it asks authup instead:
+
+```typescript
+import { createAuthorizationEvaluator } from '@authup/access';
+import { createAuthZENCredentialsClient } from '@authup/core-http-kit';
+
+const evaluator = await createAuthorizationEvaluator({ catalog, grants, identity }, {
+    fallback: {
+        client: createAuthZENCredentialsClient({
+            client: { baseURL: 'https://authup.example' },
+            credentials: { id: '<client id>', secret: '<client secret>' },
+        }),
+        cacheTtl: 30_000,
+    },
+});
+```
+
+Only that permission travels, as one evaluation: the identity as subject, the
+permission and its owner as action, the record as resource properties and
+every other data key as context. Everything settled locally stays local, a
+false included. A timeout (`timeout`, default 2 s), a transport error or an
+answer without a boolean decision denies, reported to `onError`. A decision is
+reused for `cacheTtl` (default off, capped by the answer's `max-age`), and the
+expiry reaches a `transitions` sink. A pre-gate forwards without the record; a
+full evaluation forwards only with one, and `compile` answers `post` for such
+a permission so it is decided per row. Concurrent forwards travel as one batch.
+The resource server's client needs `permission_check`, since it asks about its
+users.

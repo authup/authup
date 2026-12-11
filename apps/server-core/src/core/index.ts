@@ -7,6 +7,7 @@
 
 export * from './authentication/index.ts';
 export * from './authorization/index.ts';
+export * from './authzen/index.ts';
 export * from './client-certificate/index.ts';
 export * from './entities/index.ts';
 export * from './key/index.ts';

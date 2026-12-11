@@ -47,19 +47,6 @@ export type RemotePolicy = BasePolicy & {
     requires?: string[] | null,
 };
 
-export type AuthZENEntity = {
-    type: string,
-    id: string,
-    properties?: Record<string, unknown>,
-};
-
-export type AuthZENEvaluationRequest = {
-    subject: AuthZENEntity,
-    action: { name: string },
-    resource: AuthZENEntity,
-    context?: Record<string, unknown>,
-};
-
 export type RemotePolicyErrorContext = {
     endpoint: string,
     error: unknown,

@@ -32,6 +32,7 @@ import { normalizeRealmScope } from '../realm-scope/index.ts';
 import type { RealmScope } from '../realm-scope/index.ts';
 import type { BasePermission, PermissionPolicyBinding } from '../types.ts';
 import { AuthorizationCatalogStaleError } from './error.ts';
+import { AuthorizationFallbackPolicyEngine } from './fallback.ts';
 import { AUTHORIZATION_POLICY_WITHHELD_TYPE } from './constants.ts';
 import { projectAuthorizationPolicy, projectAuthorizationPolicyPartially } from './policy.ts';
 import { parseAuthorizationCheckEvaluatorInput } from './check-schema.ts';
@@ -241,6 +242,12 @@ function toBinding(
 type AuthorizationBindings = {
     definitions: PermissionPolicyBinding[],
     grants: PermissionPolicyBinding[],
+    /**
+     * The definitions that exist but cannot be evaluated here: the server
+     * sent `policies: null`, or a tree does not project under this copy's
+     * validators.
+     */
+    tombstones?: BasePermission[],
 };
 
 /**
@@ -279,6 +286,7 @@ async function resolveAuthorizationBindings(
     };
 
     const definitions : PermissionPolicyBinding[] = [];
+    const tombstones : BasePermission[] = [];
     const permissions = new Map<string, BasePermission | null>();
 
     for (const [index, entry] of catalog.permissions.entries()) {
@@ -296,6 +304,7 @@ async function resolveAuthorizationBindings(
 
         if (hasUnevaluablePolicies || entry.policies === null) {
             permissions.set(key, null);
+            tombstones.push(permission);
 
             continue;
         }
@@ -369,7 +378,11 @@ async function resolveAuthorizationBindings(
         bindings.push(toBinding(permission, policies, normalizeRealmScope(grant.realm_scope)));
     }
 
-    return { definitions, grants: bindings };
+    return {
+        definitions,
+        grants: bindings,
+        tombstones,
+    };
 }
 
 /**
@@ -531,12 +544,15 @@ export async function createAuthorizationSnapshotEvaluator(
     const { identity } = parsed;
 
     const definitions : PermissionPolicyBinding[] = [];
+    const tombstones : BasePermission[] = [];
     const permissions = new Map<string, BasePermission>();
 
     for (const entry of parsed.snapshot.definitions) {
         const policies = await reprojectDefinitionPolicies(entry, options.validators);
 
         if (!policies) {
+            tombstones.push(toPermission(entry.permission));
+
             continue;
         }
 
@@ -564,7 +580,11 @@ export async function createAuthorizationSnapshotEvaluator(
         grants.push(toBinding(permission, policies, entry.realmScope));
     }
 
-    return createBindingEvaluator({ definitions, grants }, identity, options);
+    return createBindingEvaluator({
+        definitions,
+        grants,
+        tombstones,
+    }, identity, options);
 }
 
 /**
@@ -578,7 +598,17 @@ function createBindingEvaluator(
     identity: IdentityPolicyData | undefined,
     options: AuthorizationEvaluatorOptions,
 ) : IPermissionEvaluator {
-    const { definitions, grants } = bindings;
+    const { grants } = bindings;
+
+    // With a fallback, a definition that cannot be evaluated here stays one
+    // withheld node instead of disappearing, so it is forwarded like any
+    // other permission the local engine cannot settle.
+    const definitions = options.fallback ?
+        [
+            ...bindings.definitions,
+            ...(bindings.tombstones ?? []).map((permission) => toBinding(permission, [withheldPolicy()])),
+        ] :
+        bindings.definitions;
 
     const engine = new PolicyEngine(Object.fromEntries(
         Object.entries(options.evaluators ?? PolicyDefaultEvaluators)
@@ -592,7 +622,9 @@ function createBindingEvaluator(
 
     const evaluator = new PermissionEvaluator({
         provider: new PermissionMemoryProvider(definitions),
-        policyEngine: engine,
+        policyEngine: options.fallback ?
+            new AuthorizationFallbackPolicyEngine(engine, options.fallback) :
+            engine,
     });
 
     const withIdentity = (input?: PolicyData) : PolicyData => {
@@ -633,8 +665,13 @@ function createBindingEvaluator(
             realmId: ctx.realmId,
             clientId: ctx.clientId,
             data: withIdentity(ctx.data),
-            ...(ctx.options?.decisionStrategy ?
-                { options: { decisionStrategy: ctx.options.decisionStrategy } } :
+            ...(ctx.options?.decisionStrategy || ctx.options?.transitions ?
+                {
+                    options: {
+                        ...(ctx.options.decisionStrategy ? { decisionStrategy: ctx.options.decisionStrategy } : {}),
+                        ...(ctx.options.transitions ? { transitions: ctx.options.transitions } : {}),
+                    },
+                } :
                 {}),
         };
     };
@@ -748,6 +785,10 @@ function createBindingEvaluator(
  * projected it with and the evaluator the server decides it with; given only
  * the first it projects and then denies. The binding evaluator is always this
  * function's own, since it is what binds the introspected grants.
+ *
+ * With `options.fallback`, a permission that is not evaluable here because a
+ * node has no evaluator is asked of authup's AuthZEN endpoint instead
+ * (`AuthorizationFallbackPolicyEngine`).
  */
 export async function createAuthorizationEvaluator(
     input: AuthorizationEvaluatorInput,
