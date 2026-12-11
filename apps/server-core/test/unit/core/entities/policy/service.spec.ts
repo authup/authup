@@ -845,6 +845,22 @@ describe('core/entities/policy/service', () => {
             }, createAllowAllActor())).rejects.toThrow('nmae, realmIdd, attributes.__proto__');
         });
 
+        it('should check the dotted path a nested object reads', async () => {
+            await expect(service.create({
+                name: 'resource-nested',
+                type: BuiltInPolicyType.ATTRIBUTES,
+                resource: 'user',
+                query: { attributes: { team: 'ops' } },
+            }, createAllowAllActor())).resolves.toBeDefined();
+
+            await expect(service.create({
+                name: 'resource-nested-typo',
+                type: BuiltInPolicyType.ATTRIBUTES,
+                resource: 'user',
+                query: { profile: { team: 'ops' } },
+            }, createAllowAllActor())).rejects.toThrow('profile.team');
+        });
+
         it('should not check the keys of a resource the server does not know', async () => {
             await expect(service.create({
                 name: 'resource-custom',

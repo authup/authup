@@ -23,6 +23,14 @@ describe('collectAttributesPolicyQueryKeys', () => {
         expect(collectAttributesPolicyQueryKeys({ tags: { $elemMatch: { label: 'x' } } })).toEqual(['tags']);
     });
 
+    it('should list the dotted path below a nested object without operators', () => {
+        expect(collectAttributesPolicyQueryKeys({
+            attributes: { team: 'ops', meta: { level: 2 } },
+            realmId: { $in: ['a'] },
+            parent: {},
+        })).toEqual(['attributes.team', 'attributes.meta.level', 'realmId', 'parent']);
+    });
+
     it('should list no key for a query that is not an object', () => {
         expect(collectAttributesPolicyQueryKeys(null)).toEqual([]);
         expect(collectAttributesPolicyQueryKeys([{ name: 'x' }])).toEqual([]);
