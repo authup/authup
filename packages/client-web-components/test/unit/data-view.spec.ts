@@ -355,3 +355,51 @@ describe('data view sort indicator', () => {
         expect(indicators).toEqual(['↑2', '↓1']);
     });
 });
+
+describe('data view sort chip bar', () => {
+    const chips = (wrapper: ReturnType<typeof mountView>['wrapper']) => wrapper
+        .findAll('[data-sort-indicators] [data-sort-key]')
+        .map((chip) => chip.attributes('data-sort-key'));
+
+    it('should add a sort key from the bar', async () => {
+        const store = createMemoryFilterStore();
+        const { wrapper, urls } = mountView(store);
+
+        await flushPromises();
+
+        expect(chips(wrapper)).toEqual([]);
+
+        await wrapper.get('[data-sort-indicators] select').setValue('name');
+        await flushPromises();
+
+        expect(store.values.value.sort).toEqual('name');
+        expect(chips(wrapper)).toEqual(['name']);
+        expect(urls.at(-1)).toContain('sort=name');
+    });
+
+    it('should drop a key but never the last one', async () => {
+        const store = createMemoryFilterStore({ sort: 'name,-createdAt' });
+        const { wrapper } = mountView(store);
+
+        await flushPromises();
+
+        expect(chips(wrapper)).toEqual(['name', 'createdAt']);
+        // must sort: there is no clear-all
+        expect(wrapper.findAll('[data-sort-indicators] > button')).toHaveLength(0);
+
+        await wrapper.get('[data-sort-key="name"] button[aria-label]').trigger('click');
+        await flushPromises();
+
+        expect(store.values.value.sort).toEqual('-createdAt');
+        expect(chips(wrapper)).toEqual(['createdAt']);
+
+        const remove = wrapper.get('[data-sort-key="createdAt"] button[aria-label]');
+
+        expect(remove.classes()).toContain('hidden');
+
+        await remove.trigger('click');
+        await flushPromises();
+
+        expect(store.values.value.sort).toEqual('-createdAt');
+    });
+});

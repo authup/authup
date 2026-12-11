@@ -9,6 +9,7 @@ import fontAwesome from '@vuecs/icons-font-awesome';
 import { buildSubmitButtonDefaults } from '../form/index.ts';
 import { buildEmptyStateDefaults } from './empty-state.ts';
 import { buildPaginationDefaults } from './pagination.ts';
+import { buildTableSortIndicatorsDefaults } from './table-sort-indicators.ts';
 import { buildTranslations } from './translations.ts';
 import type { VuecsInstallOptions, VuecsInstallOptionsInput } from './types.ts';
 
@@ -41,6 +42,7 @@ export function buildVuecsInstallOptions(input: VuecsInstallOptionsInput = {}) :
             submitButton: buildSubmitButtonDefaults(),
             emptyState: buildEmptyStateDefaults(),
             pagination: buildPaginationDefaults(),
+            tableSortIndicators: buildTableSortIndicatorsDefaults(),
         },
     };
 }
