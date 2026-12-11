@@ -9,8 +9,9 @@ import type { PolicyTypeDescription } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
 import type { IReadScoper } from '../../query/scope.ts';
+import type { ClientOwnedReadOptions } from '../client/types.ts';
 
-export type PolicyGetOneOptions = {
+export type PolicyGetOneOptions = ClientOwnedReadOptions & {
     /**
      * Answer the policy's descendants as `children`, at any depth.
      */

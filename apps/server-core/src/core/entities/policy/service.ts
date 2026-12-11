@@ -47,7 +47,7 @@ import {
     widenToSchema,
 } from '../../query/index.ts';
 import { policySchema } from './schema.ts';
-import { applyOwningClientRealm, findClientOwnedRowForSave } from '../client/owner-realm.ts';
+import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import { assertPolicyTreeOwner } from './ownership.ts';
 
 function readOptions(row: Record<string, any>): Record<string, any> {
@@ -187,7 +187,11 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
     ): Promise<Policy> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName, realm);
+        const row = await findClientOwnedRowByKey(idOrName, {
+            repository: this.repository,
+            realmRepository: this.realmRepository,
+        }, { realm, clientId: options.clientId });
+        const entity = row ? await this.repository.findOneById(row.id) : null;
 
         if (!entity) {
             throw new EntityNotFoundError();

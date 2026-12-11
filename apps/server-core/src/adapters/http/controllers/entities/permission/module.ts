@@ -49,6 +49,7 @@ import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import {
     applyRouteRealmIDToBody,
     buildActorContext,
+    getRequestOwnerClientID,
     getRequestRealmID,
 } from '../../../request/index.ts';
 import { serveEntityStats } from '../stats.ts';
@@ -140,6 +141,7 @@ export class PermissionController {
             data,
             actor,
             getRequestRealmID(event),
+            { clientId: getRequestOwnerClientID(event) },
         );
 
         if (result.success) {
@@ -163,6 +165,7 @@ export class PermissionController {
             id,
             actor,
             getRequestRealmID(event),
+            { clientId: getRequestOwnerClientID(event) },
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(permissionSchema, RECORD_QUERY_PARAMETERS) } };

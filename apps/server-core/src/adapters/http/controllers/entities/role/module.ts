@@ -40,7 +40,7 @@ import {
 } from '../../../../../core/index.ts';
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
-import { buildActorContext } from '../../../request/index.ts';
+import { buildActorContext, getRequestOwnerClientID } from '../../../request/index.ts';
 import { serveEntityStats } from '../stats.ts';
 
 export type RoleControllerContext = {
@@ -99,7 +99,7 @@ export class RoleController {
     @DGet('/:id', [ForceLoggedInMiddleware])
     async get(@DPath('id') id: string, @DContext() event: IAppEvent): Promise<EntityRecordResponse<Role>> {
         const actor = buildActorContext(event);
-        const entity = await this.service.getOne(id, actor);
+        const entity = await this.service.getOne(id, actor, { clientId: getRequestOwnerClientID(event) });
 
         return { data: entity, meta: { schema: describeQuerySchema(roleSchema, RECORD_QUERY_PARAMETERS) } };
     }

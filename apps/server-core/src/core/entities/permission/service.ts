@@ -29,12 +29,13 @@ import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/serv
 import type { IPermissionPolicyRepository } from '../permission-policy/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';
 import { isRealmReachable } from '../realm/helpers.ts';
+import type { ClientOwnedReadOptions } from '../client/types.ts';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IRoleRepository } from '../role/types.ts';
 import type { IRolePermissionRepository } from '../role-permission/types.ts';
 import { AbstractEntityService } from '@authup/server-kit';
 import type { IPermissionRepository, IPermissionService } from './types.ts';
-import { applyOwningClientRealm, findClientOwnedRowForSave } from '../client/owner-realm.ts';
+import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
     decodeQuery,
     readResponseAttributeNames,
@@ -141,10 +142,15 @@ export class PermissionService extends AbstractEntityService implements IPermiss
         idOrName: string,
         actor: ActorContext,
         realm?: string,
+        options: ClientOwnedReadOptions = {},
     ): Promise<Permission> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName, realm);
+        const row = await findClientOwnedRowByKey(idOrName, {
+            repository: this.repository,
+            realmRepository: this.realmRepository,
+        }, { realm, clientId: options.clientId });
+        const entity = row ? await this.repository.findOneById(row.id) : null;
 
         if (!entity) {
             throw new EntityNotFoundError();

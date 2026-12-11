@@ -6,6 +6,7 @@
  */
 
 import type { Client, Realm, Role } from '@authup/core-kit';
+import type { ObjectLiteral } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
 import type { PermissionPolicyBinding } from '@authup/access';
 import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
@@ -13,6 +14,7 @@ import type { IRealmProvisioner } from '../../provisioning/types.ts';
 import type { IPermissionRepository } from '../permission/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';
 import type { IReadScoper } from '../../query/scope.ts';
+import type { IRealmRepository } from '../realm/types.ts';
 
 /**
  * One system-provisioned public client (plan 079): `admin-console` or
@@ -119,4 +121,26 @@ export type ClientOwnedDefinitionsContext = {
     repository: IClientRepository,
     permissionRepository: IPermissionRepository,
     policyRepository: IPolicyRepository,
+};
+
+/**
+ * Addresses a client-owned row by name: without a client a name names
+ * the clientless row only.
+ */
+export type ClientOwnedReadOptions = {
+    clientId?: string,
+};
+
+export type ClientOwnedRowKeyContext<T extends ObjectLiteral> = {
+    repository: Pick<IEntityRepository<T>, 'findOneBy'>,
+    realmRepository: Pick<IRealmRepository, 'resolveId'>,
+};
+
+export type ClientOwnedRowKeyOptions = ClientOwnedReadOptions & {
+    /**
+     * The realm (id or name) a name is looked up in. `null` pins the
+     * global row, `undefined` leaves the realm open. An owning client
+     * fixes the realm on its own.
+     */
+    realm?: string | null,
 };

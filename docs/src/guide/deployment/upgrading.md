@@ -46,6 +46,17 @@ below it (`app.theme`). An allowlist must therefore also list every prefix of a 
 key segments included (`attributes`, `attributes.tier` for `attributes.tier.level`; `attributes`,
 `attributes.app` for `app.theme`).
 
+### A permission, role or policy name addresses the row no client owns
+
+A name in the path of `GET /permissions/:id`, `GET /roles/:id`, `GET /policies/:id` and the
+`POST /permissions/:id/check` and `POST /policies/:id/check` routes addresses only the row no
+client owns. When a realm holds only a client-owned row of that name, the name answers `404`.
+Address a client-owned row by its id, or by its name with `?clientId=<owning client id>`.
+
+The two check routes also resolve a name without a realm (no `/realms/:realmId/...` prefix)
+to the global row only, never to a row of some realm. Call the realm route to check a realm's
+permission or policy by name, or use its id.
+
 ### MySQL without TLS must allow RSA key retrieval
 
 <!-- Upstream: tada5hi/typeorm-extension#1538 (the closed-state message masks the driver's own error) -->
