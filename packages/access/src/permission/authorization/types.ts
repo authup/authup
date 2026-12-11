@@ -161,14 +161,15 @@ export type AuthorizationEvaluatorOptions = {
      */
     evaluators?: PolicyEvaluators,
     /**
-     * The catalog was read after the grants were found stale on an earlier
-     * read, so it is authoritative: a grant of a definition it lacks is
-     * dropped like a grant of a definition the server could not project, and
-     * a policy it does not declare is withheld on the grant, instead of
-     * throwing `AuthorizationCatalogStaleError` again. Set by
-     * `AuthorizationCatalogCache` on the read its retry pins.
+     * References (`permission:<key>`, `policy:<id>`) a read made after the
+     * grants were found stale confirmed absent: a grant of such a definition
+     * is dropped like a grant of a definition the server could not project,
+     * and such a policy is withheld on the grant, instead of throwing
+     * `AuthorizationCatalogStaleError` again. Any other missing reference
+     * still throws, so a definition created after the read is still found.
+     * Kept per read by `AuthorizationCatalogCache`.
      */
-    catalogFresh?: boolean,
+    catalogAbsent?: ReadonlySet<string>,
 };
 
 /**

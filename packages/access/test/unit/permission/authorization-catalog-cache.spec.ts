@@ -211,6 +211,35 @@ describe('core/authorization/catalog-cache', () => {
         expect(reads).toBe(2);
     });
 
+    it('still refetches for a definition created after a read that dropped a removed one', async () => {
+        const catalogs = [
+            buildCatalog(['post_read']),
+            buildCatalog(['post_read']),
+            buildCatalog(['post_read', 'post_create']),
+        ];
+        let reads = 0;
+        const cache = new AuthorizationCatalogCache({
+            maxAge: Infinity,
+            read: async () => catalogs[Math.min(reads++, catalogs.length - 1)],
+        });
+
+        const removed = await cache.createEvaluator({
+            identity,
+            grants: [buildGrant('post_read'), buildGrant('post_delete')],
+        });
+
+        expect(await reachesRecord(removed, { name: 'post_read', realm: false })).toBe(true);
+        expect(reads).toBe(2);
+
+        const created = await cache.createEvaluator({
+            identity,
+            grants: [buildGrant('post_read'), buildGrant('post_create')],
+        });
+
+        expect(await reachesRecord(created, { name: 'post_create', realm: false })).toBe(true);
+        expect(reads).toBe(3);
+    });
+
     it('refetches once more after maxAge replaces the fresh read', async () => {
         vi.useFakeTimers();
 
