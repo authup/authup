@@ -34,7 +34,7 @@ const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'
  * Every other key is one block per parameter, named after it, which is what
  * lets a record description be read off the full one.
  */
-const DESCRIPTION_CONSTANT_KEYS = ['name', 'strict', 'indexes'];
+const DESCRIPTION_CONSTANT_KEYS = ['name', 'strict', 'indexes', 'types'];
 
 /**
  * A rapiq parameter and the query key(s) that carry it. Three of the five are

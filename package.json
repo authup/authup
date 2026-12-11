@@ -75,5 +75,11 @@
         "*.ts": "eslint --fix",
         "{CLAUDE,AGENTS}.md": "eslint",
         ".agents/{*,topics/**/*}.md": "eslint"
+    },
+    "overrides": {
+        "@trapi/core": {
+            "validup": "^3.0.0",
+            "@validup/zod": "^3.0.0"
+        }
     }
 }

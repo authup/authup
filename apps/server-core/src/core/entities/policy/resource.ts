@@ -8,20 +8,11 @@
 import { collectAttributesPolicyQueryKeys } from '@authup/access';
 import { ValidationError } from '@authup/errors';
 import type { Schema } from '@rapiq/core';
-import { isFreeFormKeyValid } from '@rapiq/core';
 import { schemaRegistry } from '../../query/index.ts';
 
-// Upstream: tada5hi/rapiq#1112 (local wildcard rule until the fields schema answers it)
+// a required column is read whether listed or not
 function isField(schema: Schema, key: string) : boolean {
-    if (schema.fields.isValid(key) || schema.fields.required.includes(key)) {
-        return true;
-    }
-
-    const index = key.indexOf('.');
-
-    return index > 0 &&
-        schema.fields.isWildcardPrefix(key.slice(0, index)) &&
-        isFreeFormKeyValid(key.slice(index + 1));
+    return schema.fields.covers(key) || schema.fields.required.includes(key);
 }
 
 /**
