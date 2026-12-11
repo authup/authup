@@ -19,3 +19,22 @@ export interface IUserAttributeService {
     update(id: string, data: Record<string, any>, actor: ActorContext): Promise<UserAttribute>;
     delete(id: string, actor: ActorContext): Promise<UserAttribute>;
 }
+
+export type UserAttributeWriteInput = {
+    /**
+     * The write targets the actor's own user.
+     */
+    self: boolean,
+    /**
+     * The realm of the user the write changes.
+     */
+    realm: string | null,
+    /**
+     * The USER_UPDATE evaluation of the write at record level.
+     */
+    update: () => Promise<void>,
+    /**
+     * The custom attributes the write sets, a removed key as null.
+     */
+    attributes: Record<string, unknown>,
+};

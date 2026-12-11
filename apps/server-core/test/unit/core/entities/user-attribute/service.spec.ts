@@ -978,6 +978,40 @@ describe('core/entities/user-attribute/service', () => {
             expect(await repository.findOneBy({ id: entity.id })).toBeFalsy();
         });
 
+        describe('every verb through a restricted USER_UPDATE grant (#4063)', () => {
+            const actor = () => createSelfActor({ updateGrant: 'restricted' });
+
+            it('should create, update and delete an allowed key', async () => {
+                const created = await service.create({ name: 'color', value: 'red' }, actor());
+
+                expect(created.userId).toBe(userId);
+
+                const updated = await service.update(created.id, { name: 'theme', value: 'dark' }, actor());
+
+                expect(updated.name).toBe('theme');
+
+                await service.delete(created.id, actor());
+
+                expect(await repository.findOneBy({ id: created.id })).toBeFalsy();
+            });
+
+            it('should refuse creating, updating and deleting a denied key', async () => {
+                await expect(service.create({ name: 'tier', value: 'gold' }, actor()))
+                    .rejects.toBeInstanceOf(PermissionError);
+
+                const own = seedOwn('color');
+
+                await expect(service.update(own.id, { name: 'tier' }, actor()))
+                    .rejects.toBeInstanceOf(PermissionError);
+
+                const denied = seedOwn('tier');
+
+                await expect(service.delete(denied.id, actor()))
+                    .rejects.toBeInstanceOf(PermissionError);
+                expect(await repository.findOneBy({ id: denied.id })).toBeTruthy();
+            });
+        });
+
         it('should delete a denied key through an unrestricted USER_UPDATE grant', async () => {
             const entity = seedOwn('tier');
 
