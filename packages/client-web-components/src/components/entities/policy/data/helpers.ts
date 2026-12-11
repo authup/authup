@@ -6,8 +6,14 @@
  */
 
 import type { PolicyDataKeyDescriptor, PolicyTypeDescription } from '@authup/access';
+import { BuiltInPolicyType, collectAttributesPolicyQueryKeys } from '@authup/access';
+import type { FieldTypeNormalized } from '@rapiq/core';
 import { readGeneratedFieldKind } from '../generated/schema.ts';
-import type { PolicyDataField, PolicyDataTreeNode } from './types.ts';
+import type {
+    PolicyDataField,
+    PolicyDataRecordReads,
+    PolicyDataTreeNode,
+} from './types.ts';
 
 /**
  * The data keys the types of the given trees read, composites walked. The
@@ -42,10 +48,84 @@ export function collectPolicyDataKeys(
 }
 
 /**
+ * The record keys the attributes policies of the trees read, composites
+ * walked, and the resource they read it from.
+ */
+export function collectPolicyDataRecordReads(trees: PolicyDataTreeNode[]) : PolicyDataRecordReads {
+    const keys = new Set<string>();
+    const resources = new Set<string | null>();
+
+    const visit = (node: PolicyDataTreeNode) => {
+        if (node.type === BuiltInPolicyType.ATTRIBUTES) {
+            resources.add(typeof node.resource === 'string' ? node.resource : null);
+
+            for (const key of collectAttributesPolicyQueryKeys(node.query)) {
+                keys.add(key);
+            }
+        }
+
+        for (const child of node.children ?? []) {
+            visit(child);
+        }
+    };
+
+    for (const tree of trees) {
+        visit(tree);
+    }
+
+    const [resource] = [...resources];
+
+    return {
+        ...(typeof resource === 'string' && resources.size === 1 ? { resource } : {}),
+        keys: [...keys],
+    };
+}
+
+/**
+ * How a record key of a declared field type is entered. An untyped key
+ * (one below a wildcard entry, or of an unknown resource) is JSON.
+ */
+export function readFieldTypeKind(type?: FieldTypeNormalized) : Pick<PolicyDataField, 'kind' | 'values'> {
+    if (!type) {
+        return { kind: 'json' };
+    }
+
+    if (type.type === 'string' && Array.isArray(type.enum)) {
+        return { kind: 'enum', values: [...type.enum] };
+    }
+
+    switch (type.type) {
+        case 'string':
+            return { kind: type.format === 'date-time' ? 'dateTime' : 'string' };
+        case 'date':
+            return { kind: 'dateTime' };
+        case 'boolean':
+            return { kind: 'boolean' };
+        case 'integer':
+            return { kind: 'integer' };
+        case 'number':
+            return { kind: 'number' };
+        default:
+            return { kind: 'json' };
+    }
+}
+
+export type PolicyDataFieldsOptions = {
+    /** The record keys to type, with the field types of their resource. */
+    record?: {
+        keys: string[],
+        types?: Record<string, FieldTypeNormalized> | null,
+    },
+};
+
+/**
  * One field per data key a caller supplies. The identity comes from the
  * checked record and the grants from the server, so neither is a field.
  */
-export function buildPolicyDataFields(keys: Record<string, PolicyDataKeyDescriptor>) : PolicyDataField[] {
+export function buildPolicyDataFields(
+    keys: Record<string, PolicyDataKeyDescriptor>,
+    options: PolicyDataFieldsOptions = {},
+) : PolicyDataField[] {
     const fields : PolicyDataField[] = [];
 
     for (const [key, descriptor] of Object.entries(keys)) {
@@ -53,8 +133,19 @@ export function buildPolicyDataFields(keys: Record<string, PolicyDataKeyDescript
             case 'identity':
             case 'permissionBinding':
                 break;
-            // Upstream: tada5hi/rapiq#1111 (a record stays a JSON object until schemas describe their field types)
-            case 'record':
+            case 'record': {
+                const reads = options.record?.keys ?? [];
+
+                fields.push(reads.length > 0 ?
+                    {
+                        key,
+                        kind: 'record',
+                        fields: reads.map((read) => ({ key: read, ...readFieldTypeKind(options.record?.types?.[read] ?? undefined) })),
+                    } :
+                    { key, kind: 'record' });
+
+                break;
+            }
             case 'recordKeys':
                 fields.push({ key, kind: descriptor.kind });
 

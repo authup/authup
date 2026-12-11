@@ -8,7 +8,7 @@
 import type { PolicyTypeDescription } from '@authup/access';
 import { BuiltInPolicyType, PolicyDefaultTypes } from '@authup/access';
 import { describe, expect, it } from 'vitest';
-import { buildPolicyDataFields, collectPolicyDataKeys } from '../../../../../src/components/entities/policy/data/helpers.ts';
+import { buildPolicyDataFields, collectPolicyDataKeys, collectPolicyDataRecordReads } from '../../../../../src/components/entities/policy/data/helpers.ts';
 
 const TYPES : PolicyTypeDescription[] = [
     ...PolicyDefaultTypes.map((definition) => ({
@@ -64,6 +64,67 @@ describe('policy data fields', () => {
                 key: 'mode',
                 kind: 'enum',
                 values: ['v4', 'v6'],
+            },
+        ]);
+    });
+
+    it('should read the record keys and the one resource of the attributes policies', () => {
+        const trees = [
+            {
+                type: BuiltInPolicyType.COMPOSITE,
+                children: [
+                    {
+                        type: BuiltInPolicyType.ATTRIBUTES,
+                        resource: 'user',
+                        query: { active: true, attributes: { team: 'a' } },
+                    },
+                    {
+                        type: BuiltInPolicyType.ATTRIBUTES,
+                        resource: 'user',
+                        query: { createdAt: { $gt: '2026-01-01' } },
+                    },
+                ],
+            },
+        ];
+
+        expect(collectPolicyDataRecordReads(trees)).toEqual({ resource: 'user', keys: ['active', 'attributes.team', 'createdAt'] });
+
+        expect(collectPolicyDataRecordReads([
+            ...trees,
+            {
+                type: BuiltInPolicyType.ATTRIBUTES,
+                resource: 'role',
+                query: { name: 'admin' },
+            },
+        ]).resource).toBeUndefined();
+    });
+
+    it('should type the record keys by their resource, an untyped key as JSON', () => {
+        const fields = buildPolicyDataFields(collectPolicyDataKeys([{ type: BuiltInPolicyType.ATTRIBUTES }], TYPES), {
+            record: {
+                keys: ['active', 'createdAt', 'status', 'attributes.team'],
+                types: {
+                    active: { type: 'boolean' },
+                    createdAt: { type: 'date' },
+                    status: { type: 'string', enum: ['open', 'closed'] },
+                },
+            },
+        });
+
+        expect(fields).toEqual([
+            {
+                key: 'attributes',
+                kind: 'record',
+                fields: [
+                    { key: 'active', kind: 'boolean' },
+                    { key: 'createdAt', kind: 'dateTime' },
+                    {
+                        key: 'status',
+                        kind: 'enum',
+                        values: ['open', 'closed'],
+                    },
+                    { key: 'attributes.team', kind: 'json' },
+                ],
             },
         ]);
     });

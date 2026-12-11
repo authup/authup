@@ -26,7 +26,7 @@ import { VCButton } from '@vuecs/button';
 import { VCFormInput, VCFormTextarea } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
-import type { ICondition } from '@rapiq/core';
+import type { ICondition, SchemaDescription } from '@rapiq/core';
 import { and, inArray } from '@rapiq/core';
 import type { PropType } from 'vue';
 import {
@@ -38,7 +38,7 @@ import {
 import { buildEntitySearchCondition } from '../../utility/entity/collection/utils/search.ts';
 import { usePolicyTypes } from '../policy/composables.ts';
 import APolicyDataForm from '../policy/data/APolicyDataForm.vue';
-import { buildPolicyDataFields, collectPolicyDataKeys } from '../policy/data/helpers.ts';
+import { buildPolicyDataFields, collectPolicyDataKeys, collectPolicyDataRecordReads } from '../policy/data/helpers.ts';
 import type { PolicyDataField, PolicyDataTreeNode } from '../policy/data/types.ts';
 import { APagination } from '../../utility/pagination/index.ts';
 
@@ -181,6 +181,9 @@ export default defineComponent({
         // clients may each own a permission of the same name.
         const owners = ref<Record<string, string>>({});
 
+        // the schema descriptions, read once per dialog for the record's field types
+        let schemas : Promise<SchemaDescription[]> | undefined;
+
         let generation = 0;
         let selecting = 0;
 
@@ -221,11 +224,28 @@ export default defineComponent({
                     (junction) => client.policy.getOneExpanded(junction.policyId).then((response) => response.data),
                 ));
 
+                const reads = collectPolicyDataRecordReads(trees as PolicyDataTreeNode[]);
+
+                let types : SchemaDescription['types'] = null;
+
+                if (reads.resource) {
+                    try {
+                        schemas ??= client.schema.getMany().then((response) => response.data);
+
+                        const schema = (await schemas).find((entry) => entry.name === reads.resource);
+
+                        types = schema ? schema.types : null;
+                    } catch {
+                        // an untyped record key is entered as JSON
+                        schemas = undefined;
+                    }
+                }
+
                 if (current === selecting) {
                     fields.value = buildPolicyDataFields(collectPolicyDataKeys(
                         trees as PolicyDataTreeNode[],
                         policyTypes.data.value ?? [],
-                    ));
+                    ), { record: { keys: reads.keys, types } });
                 }
             } catch {
                 // the fields are a help: without them the JSON field remains

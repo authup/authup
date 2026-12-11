@@ -40,9 +40,38 @@ function readJSON(field: PolicyDataField, text: string) : unknown {
     }
 }
 
+/** One input of the form: a field, or a key of a typed record field. */
+type Row = {
+    id: string,
+    field: PolicyDataField,
+};
+
+function readRows(fields: PolicyDataField[]) : Row[] {
+    return fields.flatMap((field) => (field.kind === 'record' && field.fields && field.fields.length > 0 ?
+        field.fields.map((sub) => ({ id: `${field.key}.${sub.key}`, field: sub })) :
+        { id: field.key, field }));
+}
+
+/** Set a dotted path into the object, creating the objects it passes. */
+function setPath(target: Record<string, unknown>, path: string, value: unknown) {
+    const parts = path.split('.');
+    let current = target;
+
+    for (const part of parts.slice(0, -1)) {
+        if (!isObject(current[part])) {
+            current[part] = {};
+        }
+
+        current = current[part] as Record<string, unknown>;
+    }
+
+    current[parts[parts.length - 1]] = value;
+}
+
 /**
  * The policy data a permission check sends, one field per data key the
- * permission's policies read. An empty field sends no key. Emits `changed`
+ * permission's policies read; a typed record takes one input per key its
+ * policies read. An empty field sends no key. Emits `changed`
  * with the data, or `null` while a JSON field does not parse.
  */
 export default defineComponent({
@@ -66,8 +95,10 @@ export default defineComponent({
         // the entered text (or list, number, flag) per key
         const inputs = reactive<Record<string, unknown>>({});
 
-        const read = (field: PolicyDataField) : unknown => {
-            const input = inputs[field.key];
+        const rows = computed(() => readRows(props.fields));
+
+        const read = (id: string, field: PolicyDataField) : unknown => {
+            const input = inputs[id];
 
             switch (field.kind) {
                 case 'boolean':
@@ -98,9 +129,36 @@ export default defineComponent({
             }
         };
 
-        const values = computed(() => Object.fromEntries(props.fields.map((field) => [field.key, read(field)])));
+        const inputValues = computed(() => Object.fromEntries(rows.value.map((row) => [row.id, read(row.id, row.field)])));
 
-        const isInvalid = (field: PolicyDataField) => values.value[field.key] === INVALID;
+        const isInvalid = (row: Row) => inputValues.value[row.id] === INVALID;
+
+        const readRecord = (key: string, fields: PolicyDataField[]) : unknown => {
+            const output : Record<string, unknown> = {};
+            let empty = true;
+
+            for (const sub of fields) {
+                const value = inputValues.value[`${key}.${sub.key}`];
+
+                if (value === INVALID) {
+                    return INVALID;
+                }
+
+                if (typeof value !== 'undefined') {
+                    setPath(output, sub.key, value);
+                    empty = false;
+                }
+            }
+
+            return empty ? undefined : output;
+        };
+
+        const values = computed(() => Object.fromEntries(props.fields.map((field) => [
+            field.key,
+            field.kind === 'record' && field.fields && field.fields.length > 0 ?
+                readRecord(field.key, field.fields) :
+                inputValues.value[field.key],
+        ])));
 
         watch(values, (next) => {
             const entries = Object.entries(next).filter(([, value]) => typeof value !== 'undefined');
@@ -110,14 +168,14 @@ export default defineComponent({
             emit('changed', invalid ? null : Object.fromEntries(entries));
         }, { immediate: true });
 
-        const readText = (field: PolicyDataField) => (typeof inputs[field.key] === 'string' ? inputs[field.key] as string : '');
-        const readNumber = (field: PolicyDataField) => (typeof inputs[field.key] === 'number' ? inputs[field.key] as number : null);
-        const readList = (field: PolicyDataField) => (Array.isArray(inputs[field.key]) ? inputs[field.key] as string[] : []);
+        const readText = (row: Row) => (typeof inputs[row.id] === 'string' ? inputs[row.id] as string : '');
+        const readNumber = (row: Row) => (typeof inputs[row.id] === 'number' ? inputs[row.id] as number : null);
+        const readList = (row: Row) => (Array.isArray(inputs[row.id]) ? inputs[row.id] as string[] : []);
 
-        const isChecked = (field: PolicyDataField) => inputs[field.key] === true;
+        const isChecked = (row: Row) => inputs[row.id] === true;
 
-        const set = (field: PolicyDataField, value: unknown) => {
-            inputs[field.key] = value;
+        const set = (row: Row, value: unknown) => {
+            inputs[row.id] = value;
         };
 
         const translations = useTranslationsForNamespace(
@@ -134,6 +192,7 @@ export default defineComponent({
             readList,
             readNumber,
             readText,
+            rows,
             set,
             translations,
         };
@@ -143,65 +202,65 @@ export default defineComponent({
 <template>
     <div class="flex flex-col gap-3">
         <VCFormGroup
-            v-for="field in fields"
-            :key="field.key"
-            :data-check-data-field="field.key"
+            v-for="row in rows"
+            :key="row.id"
+            :data-check-data-field="row.id"
         >
             <template
-                v-if="field.kind !== 'boolean'"
+                v-if="row.field.kind !== 'boolean'"
                 #label
             >
-                {{ field.key }}
+                {{ row.id }}
                 <span
-                    v-if="field.kind === 'record' || field.kind === 'json'"
+                    v-if="row.field.kind === 'record' || row.field.kind === 'json'"
                     class="text-xs font-normal text-fg-muted"
                 > {{ translations.attributeTypeJson }}</span>
             </template>
 
             <VCFormInput
-                v-if="field.kind === 'string'"
-                :model-value="readText(field)"
-                @update:model-value="(next: string) => set(field, next)"
+                v-if="row.field.kind === 'string'"
+                :model-value="readText(row)"
+                @update:model-value="(next: string) => set(row, next)"
             />
             <VCFormInput
-                v-else-if="field.kind === 'dateTime'"
+                v-else-if="row.field.kind === 'dateTime'"
                 type="datetime-local"
-                :model-value="readText(field)"
-                @update:model-value="(next: string) => set(field, next)"
+                :model-value="readText(row)"
+                @update:model-value="(next: string) => set(row, next)"
             />
             <VCFormNumber
-                v-else-if="field.kind === 'number' || field.kind === 'integer'"
-                :model-value="readNumber(field)"
-                @update:model-value="(next: number | null) => set(field, next)"
+                v-else-if="row.field.kind === 'number' || row.field.kind === 'integer'"
+                :model-value="readNumber(row)"
+                @update:model-value="(next: number | null) => set(row, next)"
             />
             <VCFormCheckbox
-                v-else-if="field.kind === 'boolean'"
-                :label-content="field.key"
-                :model-value="isChecked(field)"
-                @update:model-value="(next: boolean) => set(field, next)"
+                v-else-if="row.field.kind === 'boolean'"
+                :label-content="row.id"
+                :model-value="isChecked(row)"
+                @update:model-value="(next: boolean) => set(row, next)"
             />
             <VCFormSelect
-                v-else-if="field.kind === 'enum'"
-                :model-value="readText(field)"
-                :options="(field.values || []).map((value) => ({ value, label: value }))"
-                @update:model-value="(next: string) => set(field, next)"
+                v-else-if="row.field.kind === 'enum'"
+                :model-value="readText(row)"
+                :options="(row.field.values || []).map((value) => ({ value, label: value }))"
+                @update:model-value="(next: string) => set(row, next)"
             />
             <AFormInputList
-                v-else-if="field.kind === 'stringList' || field.kind === 'recordKeys'"
-                :names="readList(field)"
+                v-else-if="row.field.kind === 'stringList' || row.field.kind === 'recordKeys'"
+                :names="readList(row)"
                 :min-items="0"
-                @changed="(next: string[]) => set(field, next)"
+                @changed="(next: string[]) => set(row, next)"
             />
             <template v-else>
                 <VCFormTextarea
-                    :model-value="readText(field)"
+                    :model-value="readText(row)"
                     :rows="3"
                     class="font-mono text-sm"
-                    :aria-invalid="isInvalid(field)"
-                    @update:model-value="(next: string) => set(field, next)"
+                    :aria-invalid="isInvalid(row)"
+                    @update:model-value="(next: string) => set(row, next)"
                 />
                 <p
-                    v-if="isInvalid(field)"
+                    v-if="isInvalid(row)"
                     class="mt-1 text-sm text-error-600"
                     data-check-data-field-invalid
                 >
