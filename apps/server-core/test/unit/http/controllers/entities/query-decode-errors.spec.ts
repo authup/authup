@@ -61,13 +61,20 @@ describe('src/http/controllers/entities (query decode errors)', () => {
         expect(body.code).toEqual(ErrorCode.BAD_REQUEST);
     });
 
-    // #3647: the adapter refuses a non-uuid operand on a uuid column
-    // before the query runs, so every dialect answers 400.
-    it('should answer 400 for a non-uuid value on a uuid column', async () => {
-        const read = await httpRequest(suite, 'GET', '/sessions?filter[userId]=not-a-uuid', { headers: { Authorization: basic } });
+    // #3647: a non-uuid value on a uuid column answers the same on every
+    // dialect. The declared field type refuses it at decode and the leaf
+    // fails closed (tada5hi/rapiq#1118): the read matches nothing instead of
+    // dropping the filter.
+    it('should match nothing for a non-uuid value on a uuid column', async () => {
+        // control: the unfiltered read has rows, so an empty answer means the filter held
+        const all = await httpRequest(suite, 'GET', '/roles', { headers: { Authorization: basic } });
 
-        expect(read.status).toEqual(400);
-        expect((await read.json()).code).toEqual(ErrorCode.BAD_REQUEST);
+        expect((await all.json()).data.length).toBeGreaterThan(0);
+
+        const read = await httpRequest(suite, 'GET', '/roles?filter[realmId]=not-a-uuid', { headers: { Authorization: basic } });
+
+        expect(read.status).toEqual(200);
+        expect((await read.json()).data).toEqual([]);
 
         const revoke = await httpRequest(suite, 'DELETE', '/sessions?filter[id]=not-a-uuid', { headers: { Authorization: basic } });
 

@@ -12,6 +12,7 @@ import type { Policy } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = {
     children: EntityType.POLICY,
@@ -43,6 +44,20 @@ export const policySchema = defineSchema<PolicyRecord>({
         ['createdAt'],
         ['updatedAt'],
     ],
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        builtIn: 'boolean',
+        clientId: UUID_FIELD_TYPE,
+        description: 'string',
+        displayName: 'string',
+        id: UUID_FIELD_TYPE,
+        invert: 'boolean',
+        name: 'string',
+        parentId: UUID_FIELD_TYPE,
+        realmId: UUID_FIELD_TYPE,
+        type: 'string',
+    },
     fields: {
         required: ['realmId', 'clientId'],
         default: [

@@ -11,6 +11,7 @@ import { EntityType } from '@authup/core-kit';
 import { IDENTITY_PROVIDER_ACCOUNT_FILTER_KEYS } from './types.ts';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 // `provider` is a deliberately ungated include target: the provider list
 // is anonymous and its columns are benign. Its settings are opt-in fields,
@@ -30,6 +31,18 @@ export const identityProviderAccountSchema = defineSchema<IdentityProviderAccoun
         ['createdAt'],
         ['updatedAt'],
     ],
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        id: UUID_FIELD_TYPE,
+        providerId: UUID_FIELD_TYPE,
+        providerRealmId: UUID_FIELD_TYPE,
+        providerUserEmail: 'string',
+        providerUserId: 'string',
+        providerUserName: 'string',
+        userId: UUID_FIELD_TYPE,
+        userRealmId: UUID_FIELD_TYPE,
+    },
     fields: {
         required: ['userRealmId', 'userId'],
         // The external-token columns (accessToken/refreshToken + their expiry

@@ -8,12 +8,19 @@
 import { defineSchema } from '@rapiq/core';
 import type { EventReference } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 export const eventReferenceSchema = defineSchema<EventReference>({
     name: EntityType.EVENT_REFERENCE,
     indexes: [
         ['refId', 'refType'],
     ],
+    types: {
+        eventId: UUID_FIELD_TYPE,
+        id: UUID_FIELD_TYPE,
+        refId: 'string',
+        refType: 'string',
+    },
     fields: { default: ['id', 'eventId', 'refType', 'refId'] },
     filters: {
         allowed: ['refType', 'refId'],

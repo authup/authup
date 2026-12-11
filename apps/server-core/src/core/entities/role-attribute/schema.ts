@@ -10,6 +10,7 @@ import type { RoleAttribute } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { role: EntityType.ROLE, realm: EntityType.REALM };
 
@@ -24,6 +25,17 @@ export const roleAttributeSchema = defineSchema<RoleAttribute>({
         ['updatedAt'],
     ],
     // see user-role schema — explicit root projection for include= decodes
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        id: UUID_FIELD_TYPE,
+        kind: 'string',
+        name: 'string',
+        realmId: UUID_FIELD_TYPE,
+        roleId: UUID_FIELD_TYPE,
+        value: 'string',
+        valueType: 'string',
+    },
     fields: {
         required: ['realmId', 'valueType'],
         default: [

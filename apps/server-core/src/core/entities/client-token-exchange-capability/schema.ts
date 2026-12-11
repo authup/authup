@@ -10,6 +10,7 @@ import type { ClientTokenExchangeCapability } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { client: EntityType.CLIENT, realm: EntityType.REALM };
 
@@ -24,6 +25,17 @@ export const clientTokenExchangeCapabilitySchema = defineSchema<ClientTokenExcha
         ['updatedAt'],
     ],
     // see user-role schema: explicit root projection for include= decodes
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        audience: 'string',
+        clientId: UUID_FIELD_TYPE,
+        id: UUID_FIELD_TYPE,
+        maxAge: 'integer',
+        realmId: UUID_FIELD_TYPE,
+        realmScope: 'string',
+        value: 'string',
+    },
     fields: {
         required: ['realmId'],
         default: [

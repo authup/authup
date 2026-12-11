@@ -10,6 +10,7 @@ import type { User } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = {
     realm: EntityType.REALM,
@@ -31,6 +32,25 @@ export const userSchema = defineSchema<User>({
         ['colorMode'],
         ['attributes.*'],
     ],
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        active: 'boolean',
+        avatar: 'string',
+        cover: 'string',
+        displayName: 'string',
+        email: 'string',
+        emailVerified: 'boolean',
+        firstName: 'string',
+        id: UUID_FIELD_TYPE,
+        lastName: 'string',
+        name: 'string',
+        nameLocked: 'boolean',
+        pathId: UUID_FIELD_TYPE,
+        realmId: UUID_FIELD_TYPE,
+        status: 'string',
+        statusMessage: 'string',
+    },
     fields: {
         required: ['id', 'realmId'],
         default: [

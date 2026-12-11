@@ -10,6 +10,7 @@ import type { UserRole } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { user: EntityType.USER, role: EntityType.ROLE };
 
@@ -27,6 +28,15 @@ export const userRoleSchema = defineSchema<UserRole>({
     // `default` pins an explicit root projection: an include= decodes the
     // relation's fields, and the adapter's select-replace would otherwise
     // drop every root column (incl. the id the DISTINCT wrapper needs).
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        id: UUID_FIELD_TYPE,
+        roleId: UUID_FIELD_TYPE,
+        roleRealmId: UUID_FIELD_TYPE,
+        userId: UUID_FIELD_TYPE,
+        userRealmId: UUID_FIELD_TYPE,
+    },
     fields: {
         required: ['userRealmId'],
         default: [

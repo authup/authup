@@ -10,6 +10,7 @@ import type { ClientScope } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { client: EntityType.CLIENT, scope: EntityType.SCOPE };
 
@@ -26,6 +27,16 @@ export const clientScopeSchema = defineSchema<ClientScope>({
         ['updatedAt'],
     ],
     // see user-role schema — explicit root projection for include= decodes
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        clientId: UUID_FIELD_TYPE,
+        clientRealmId: UUID_FIELD_TYPE,
+        'default': 'boolean',
+        id: UUID_FIELD_TYPE,
+        scopeId: UUID_FIELD_TYPE,
+        scopeRealmId: UUID_FIELD_TYPE,
+    },
     fields: {
         required: ['clientRealmId'],
         default: [

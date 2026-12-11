@@ -10,6 +10,7 @@ import type { Event } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
 import { createRelationsReadGate } from '../../query/relations.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { references: EntityType.EVENT_REFERENCE };
 
@@ -32,6 +33,27 @@ export const eventSchema = defineSchema<Event>({
         ['realmId', 'createdAt'],
         ['createdAt'],
     ],
+    types: {
+        createdAt: 'date',
+        actorId: UUID_FIELD_TYPE,
+        actorName: 'string',
+        actorType: 'string',
+        clientId: UUID_FIELD_TYPE,
+        data: 'string',
+        expiresAt: 'string',
+        expiring: 'boolean',
+        id: UUID_FIELD_TYPE,
+        name: 'string',
+        realmId: UUID_FIELD_TYPE,
+        refId: 'string',
+        refType: 'string',
+        requestIpAddress: 'string',
+        requestMethod: 'string',
+        requestPath: 'string',
+        requestUserAgent: 'string',
+        scope: 'string',
+        sessionId: UUID_FIELD_TYPE,
+    },
     fields: {
         required: ['id', 'realmId', 'actorId', 'actorType'],
         allowed: [

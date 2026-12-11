@@ -10,6 +10,7 @@ import type { Key } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { realm: EntityType.REALM };
 
@@ -26,6 +27,20 @@ export const keySchema = defineSchema<Key>({
         ['createdAt'],
         ['updatedAt'],
     ],
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        certificate: 'string',
+        encryptionKey: 'string',
+        id: UUID_FIELD_TYPE,
+        name: 'string',
+        priority: 'integer',
+        realmId: UUID_FIELD_TYPE,
+        signatureAlgorithm: 'string',
+        status: 'string',
+        type: 'string',
+        use: 'string',
+    },
     fields: {
         required: ['realmId'],
         default: [

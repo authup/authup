@@ -10,6 +10,7 @@ import type { TrustAnchor } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { realm: EntityType.REALM };
 
@@ -23,6 +24,15 @@ export const trustAnchorSchema = defineSchema<TrustAnchor>({
         ['createdAt'],
         ['updatedAt'],
     ],
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        certificate: 'string',
+        enabled: 'boolean',
+        id: UUID_FIELD_TYPE,
+        name: 'string',
+        realmId: UUID_FIELD_TYPE,
+    },
     fields: {
         required: ['realmId'],
         allowed: [

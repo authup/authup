@@ -11,6 +11,7 @@ import { EntityType } from '@authup/core-kit';
 import { CONSENT_FILTER_KEYS } from './types.ts';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { realm: EntityType.REALM };
 
@@ -27,6 +28,18 @@ export const consentSchema = defineSchema<Consent>({
         ['createdAt'],
         ['updatedAt'],
     ],
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        clientId: UUID_FIELD_TYPE,
+        expiresAt: 'string',
+        id: UUID_FIELD_TYPE,
+        realmId: UUID_FIELD_TYPE,
+        scope: 'string',
+        sub: 'string',
+        subKind: 'string',
+        userId: UUID_FIELD_TYPE,
+    },
     fields: {
         required: ['realmId', 'sub', 'subKind'],
         default: [
