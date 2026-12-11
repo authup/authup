@@ -10,6 +10,7 @@ export * from './check.ts';
 export * from './check-schema.ts';
 export * from './constants.ts';
 export * from './error.ts';
+export * from './fallback.ts';
 export * from './module.ts';
 export * from './policy.ts';
 export * from './schema.ts';

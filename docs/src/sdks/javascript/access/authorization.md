@@ -479,3 +479,36 @@ const { decision } = await client.authzen.evaluate({
 - The answer carries `Cache-Control: private, no-cache`, plus `max-age=N` when
   a `date` or `time` policy could change it, under the batch check's rule. An
   `X-Request-ID` is echoed.
+
+### Forwarding what a resource server cannot evaluate
+
+A local evaluator denies a permission whose tree holds a node it cannot
+evaluate: a type the catalog withholds or the resource server does not
+register. With a `fallback`, it asks authup instead:
+
+```typescript
+import { createAuthorizationEvaluator } from '@authup/access';
+import { createAuthZENCredentialsClient } from '@authup/core-http-kit';
+
+const evaluator = await createAuthorizationEvaluator({ catalog, grants, identity }, {
+    fallback: {
+        client: createAuthZENCredentialsClient({
+            client: { baseURL: 'https://authup.example' },
+            credentials: { id: '<client id>', secret: '<client secret>' },
+        }),
+        cacheTtl: 30_000,
+    },
+});
+```
+
+Only that permission travels, as one evaluation: the identity as subject, the
+permission and its owner as action, the record as resource properties and
+every other data key as context. Everything settled locally stays local, a
+false included. A timeout (`timeout`, default 2 s), a transport error or an
+answer without a boolean decision denies, reported to `onError`. A decision is
+reused for `cacheTtl` (default off, capped by the answer's `max-age`), and the
+expiry reaches a `transitions` sink. A pre-gate forwards without the record; a
+full evaluation forwards only with one, and `compile` answers `post` for such
+a permission so it is decided per row. Concurrent forwards travel as one batch.
+The resource server's client needs `permission_check`, since it asks about its
+users.
