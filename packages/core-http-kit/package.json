@@ -66,8 +66,8 @@
         "@authup/specs": "^1.0.0-beta.78",
         "@hapic/oauth2": "^4.4.1",
         "@posva/event-emitter": "^2.0.0",
-        "@rapiq/codec-url": "^2.9.0",
-        "@rapiq/core": "^2.9.0",
+        "@rapiq/codec-url": "^2.10.0",
+        "@rapiq/core": "^2.10.0",
         "hapic": "^3.4.0"
     },
     "devDependencies": {

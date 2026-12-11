@@ -45,7 +45,7 @@
         "@ilingo/vue": "^6.2.0",
         "@ilingo/vuecs": "^0.1.0",
         "@nuxt/icon": "^2.6.4",
-        "@rapiq/core": "^2.9.0",
+        "@rapiq/core": "^2.10.0",
         "@tailwindcss/vite": "^4.3.5",
         "@validup/vue": "^2.0.2",
         "@vitejs/plugin-vue": "^6.1.1",
