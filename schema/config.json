@@ -119,6 +119,112 @@
                     "default": [],
                     "x-authup-env": "POLICY_TYPES"
                 },
+                "policyEndpoints": {
+                    "type": "object",
+                    "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+                    },
+                    "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                            "url": {
+                                "type": "string",
+                                "format": "uri"
+                            },
+                            "timeout": {
+                                "default": 2000,
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 60000
+                            },
+                            "auth": {
+                                "oneOf": [
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "type": {
+                                                "type": "string",
+                                                "const": "bearer"
+                                            },
+                                            "token": {
+                                                "type": "string",
+                                                "minLength": 1
+                                            }
+                                        },
+                                        "required": [
+                                            "type",
+                                            "token"
+                                        ],
+                                        "additionalProperties": false
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "type": {
+                                                "type": "string",
+                                                "const": "oauth2"
+                                            },
+                                            "tokenUrl": {
+                                                "type": "string",
+                                                "format": "uri"
+                                            },
+                                            "grantType": {
+                                                "default": "client_credentials",
+                                                "type": "string",
+                                                "enum": [
+                                                    "client_credentials",
+                                                    "password"
+                                                ]
+                                            },
+                                            "clientId": {
+                                                "type": "string",
+                                                "minLength": 1
+                                            },
+                                            "clientSecret": {
+                                                "type": "string",
+                                                "minLength": 1
+                                            },
+                                            "username": {
+                                                "type": "string",
+                                                "minLength": 1
+                                            },
+                                            "password": {
+                                                "type": "string",
+                                                "minLength": 1
+                                            },
+                                            "scope": {
+                                                "type": "string",
+                                                "minLength": 1
+                                            }
+                                        },
+                                        "required": [
+                                            "type",
+                                            "tokenUrl",
+                                            "grantType",
+                                            "clientId"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                ]
+                            },
+                            "cacheTtl": {
+                                "default": 0,
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                            }
+                        },
+                        "required": [
+                            "url",
+                            "timeout",
+                            "cacheTtl"
+                        ],
+                        "additionalProperties": false
+                    },
+                    "description": "AuthZEN 1.0 policy decision points a remote policy may ask, keyed by the name the policy refers to: { url, timeout?, auth?, cacheTtl? }. url is the access evaluation endpoint; timeout (ms, default 2000) bounds each request; auth is { type: bearer, token } or { type: oauth2, tokenUrl, grantType (client_credentials | password), clientId, clientSecret?, username?, password?, scope? }, whose token is renewed before it expires; cacheTtl (ms, default 0) reuses a decision for an identical request. Configuration file only.",
+                    "default": {}
+                },
                 "logger": {
                     "type": "boolean",
                     "description": "Enable the application logger.",
