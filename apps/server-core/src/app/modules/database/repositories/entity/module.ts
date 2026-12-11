@@ -22,6 +22,7 @@ import {
 } from 'typeorm-extension';
 import {
     hasUnmatchableId,
+    resolveRowWriteLockMode,
     translateWhereConditions,
 } from '../helpers.ts';
 import { applyQuery, fetchMany, fetchOne } from '../query.ts';
@@ -139,7 +140,7 @@ export abstract class EntityRepositoryAdapter<
 
         return this.repository.findOne({
             where: translateWhereConditions(where),
-            ...(this.options.lockRows ? { lock: { mode: 'pessimistic_write' } } : {}),
+            ...(this.options.lockRows ? { lock: { mode: resolveRowWriteLockMode(this.repository.manager) } } : {}),
         });
     }
 
