@@ -1,5 +1,7 @@
 # Changelog
 
+## [1.0.1-beta.78](https://github.com/authup/authup/compare/v1.0.0-beta.78...v1.0.1-beta.78) (2026-12-11)
+
 ## [1.0.0-beta.78](https://github.com/authup/authup/compare/v1.0.0-beta.77...v1.0.0-beta.78) (2026-12-08)
 
 

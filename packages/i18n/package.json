@@ -54,7 +54,7 @@
     "dependencies": {
         "@authup/access": "^1.0.0-beta.78",
         "@authup/core-kit": "^1.0.0-beta.78",
-        "@authup/errors": "^1.0.0-beta.78",
+        "@authup/errors": "^1.0.1-beta.78",
         "ilingo": "^6.2.3"
     },
     "devDependencies": {

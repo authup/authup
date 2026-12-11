@@ -1,5 +1,21 @@
 # Change Log
 
+## [1.0.0-beta.78](https://github.com/authup/authup/compare/v1.0.0-beta.78...v1.0.0-beta.78) (2026-12-11)
+
+
+### Features
+
+* **server-core:** let clients own policies ([#4058](https://github.com/authup/authup/issues/4058)) ([03222b6](https://github.com/authup/authup/commit/03222b65539394eba6d13f62f87afababd079ac6))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/errors bumped from ^1.0.0-beta.78 to ^1.0.1-beta.78
+    * @authup/kit bumped from ^1.0.0-beta.78 to ^1.0.1-beta.78
+    * @authup/specs bumped from ^1.0.0-beta.78 to ^1.0.1-beta.78
+
 ## [1.0.0-beta.78](https://github.com/authup/authup/compare/v1.0.0-beta.77...v1.0.0-beta.78) (2026-12-08)
 
 

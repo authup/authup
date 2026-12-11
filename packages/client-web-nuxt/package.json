@@ -35,7 +35,7 @@
         "@authup/access": "^1.0.0-beta.78",
         "@authup/client-web-kit": "^1.0.0-beta.78",
         "@authup/core-http-kit": "^1.0.0-beta.78",
-        "@authup/kit": "^1.0.0-beta.78",
+        "@authup/kit": "^1.0.1-beta.78",
         "@nuxt/kit": "^4.7.1",
         "pathtrace": "^2.2.3",
         "zod": "^4.6.7"
