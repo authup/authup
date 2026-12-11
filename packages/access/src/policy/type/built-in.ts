@@ -54,15 +54,13 @@ const DATA : Record<BuiltInPolicyType, Record<string, PolicyDataKeyDescriptor>> 
 
 /**
  * Every built-in policy type, holding the instances of
- * `PolicyDefaultValidators` and `PolicyDefaultEvaluators`. Their options are
- * not described: each has a form of its own.
+ * `PolicyDefaultValidators` and `PolicyDefaultEvaluators`.
  */
 export const PolicyDefaultTypes : readonly PolicyTypeDefinition[] = Object.freeze(
     (Object.values(BuiltInPolicyType) as BuiltInPolicyType[]).map((type) => definePolicyType({
         type,
         validator: PolicyDefaultValidators[type]!,
         evaluator: PolicyDefaultEvaluators[type],
-        options: null,
         data: DATA[type],
     })),
 );

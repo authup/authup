@@ -6,12 +6,12 @@
  */
 
 import { BuiltInPolicyType, definePolicyType } from '@authup/access';
-import { z } from 'zod';
+import { Container } from 'validup';
 
 export default [
     definePolicyType({
         type: BuiltInPolicyType.ATTRIBUTES,
-        options: z.object({}),
+        validator: new Container(),
         evaluator: { evaluate: async () => ({ success: true }) },
     }),
 ];

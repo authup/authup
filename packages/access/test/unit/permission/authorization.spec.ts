@@ -7,7 +7,7 @@
 
 import { compileFilters } from '@rapiq/adapter-memory';
 import type { IFilter, IFilters } from '@rapiq/core';
-import { Container, isValidupError  } from 'validup';
+import { Container, defineSchema, isValidupError } from 'validup';
 import { describe, expect, it } from 'vitest';
 import { createValidator } from '@validup/zod';
 import { z } from 'zod';
@@ -969,7 +969,7 @@ describe('authorization catalog consumer', () => {
             ...PolicyDefaultTypes,
             definePolicyType({
                 type: 'weekday',
-                options: z.object({ weekday: z.number().int().min(0).max(6) }),
+                validator: defineSchema().mount('weekday', createValidator(z.number().int().min(0).max(6))).build(),
                 evaluator: weekdayEvaluator,
             }),
         ]);

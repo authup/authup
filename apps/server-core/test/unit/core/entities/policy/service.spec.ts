@@ -18,7 +18,7 @@ import {
     createNonMasterRealmActor,
 } from '@authup/server-test-kit';
 import { createValidator } from '@validup/zod';
-import { Container } from 'validup';
+import { Container, defineSchema } from 'validup';
 import {
     beforeEach,
     describe,
@@ -1197,7 +1197,7 @@ describe('core/entities/policy/service', () => {
                 policyTypes: new PolicyTypeRegistry([
                     definePolicyType({
                         type: 'ipRange',
-                        options: z.object({ cidrs: z.array(z.string()) }),
+                        validator: defineSchema().mount('cidrs', createValidator(z.array(z.string()))).build(),
                         evaluator: { evaluate: async () => ({ success: true }) },
                     }),
                 ]),

@@ -12,6 +12,8 @@ import {
     expect,
     it,
 } from 'vitest';
+import { createValidator } from '@validup/zod';
+import { defineSchema } from 'validup';
 import { z } from 'zod';
 import type { PolicyEvaluationContext } from '@authup/access';
 import { BuiltInPolicyType, definePolicyType } from '@authup/access';
@@ -23,7 +25,7 @@ import { httpRequest } from '../../../../../utils/index.ts';
 
 const ipList = definePolicyType({
     type: 'ipList',
-    options: z.object({ ips: z.array(z.string()).min(1) }),
+    validator: defineSchema().mount('ips', createValidator(z.array(z.string()).min(1))).build(),
     evaluator: {
         evaluate: async (value: Record<string, any>, ctx: PolicyEvaluationContext) => {
             const ip = ctx.data.get<string>('ip');

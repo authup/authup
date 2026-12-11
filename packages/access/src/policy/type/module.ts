@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { buildIssuesForZodError } from '@validup/zod';
-import { Container, ValidupError } from 'validup';
-import type { ZodObject } from 'zod';
+import { createValidator } from '@validup/zod';
+import type { ContainerRunOptions } from 'validup';
+import { Container } from 'validup';
 import { z } from 'zod';
 import { isObject } from '@authup/kit';
 import { AUTHORIZATION_POLICY_WITHHELD_TYPE } from '../../permission/authorization/constants.ts';
@@ -20,67 +20,70 @@ import type {
 
 const TYPE_PATTERN = /^[a-z][a-zA-Z0-9]{2,63}$/;
 
-/**
- * Runs the whole zod object, so its object-level checks (`refine`) and its
- * defaults apply. The input is first reduced to the declared keys: a policy
- * row carries its entity columns (`id`, `name`, ...), which a strict object
- * would otherwise refuse.
- */
-class ZodOptionsContainer extends Container<Record<string, any>> {
-    protected schema: ZodObject;
+const INVERT_KEY = 'invert';
 
-    constructor(options: ZodObject) {
+/**
+ * A type's options validator plus the optional `invert` every policy takes.
+ * A null sent for an optional option is no value: the form sends it for a
+ * cleared option, which the write path then deletes.
+ */
+class PolicyOptionsContainer extends Container<Record<string, any>> {
+    constructor(options: Container<Record<string, any>>) {
         super();
 
-        this.schema = Object.hasOwn(options.shape, 'invert') ?
-            options :
-            options.safeExtend({ invert: z.boolean().nullable().optional() });
+        this.mount(options);
+        this.mount(INVERT_KEY, { optional: true }, createValidator(z.boolean().nullable()));
     }
 
-    override async run(input: Record<string, any> = {}) : Promise<Record<string, any>> {
-        // A null the option does not accept is no value: the form sends it
-        // for a cleared option, which the write path then deletes.
-        const declared : Record<string, any> = {};
-
-        for (const [key, schema] of Object.entries(this.schema.shape)) {
-            if (!Object.hasOwn(input, key)) {
-                continue;
-            }
-
-            if (input[key] === null && !(await schema.safeParseAsync(null)).success) {
-                continue;
-            }
-
-            declared[key] = input[key];
-        }
-
-        const result = await this.schema.safeParseAsync(declared);
-
-        if (!result.success) {
-            throw new ValidupError(buildIssuesForZodError(result.error, declared));
-        }
-
-        return result.data;
+    override async run(
+        input: Record<string, any> = {},
+        options: ContainerRunOptions<Record<string, any>> = {},
+    ) : Promise<Record<string, any>> {
+        return super.run(input, { optionalValue: ['undefined', 'null'], ...options });
     }
 }
 
-function buildOptionsSchema(options: ZodObject) : JSONSchema {
-    const shape = Object.fromEntries(Object.entries(options.shape).filter(([key]) => key !== 'invert'));
-    const output = z.toJSONSchema(z.object(shape), { io: 'input', unrepresentable: 'any' }) as JSONSchema;
+function readProperties(schema: JSONSchema) : Record<string, unknown> {
+    return isObject(schema.properties) ? schema.properties : {};
+}
+
+/**
+ * The options schema of a validator, `invert` excluded. A part the
+ * validator cannot describe is `{}` (any value).
+ */
+function buildOptionsSchema(validator: Container<Record<string, any>>) : JSONSchema {
+    const output = { ...validator.describe() };
 
     delete output.$schema;
+
+    const properties = readProperties(output);
+
+    if (!Object.hasOwn(properties, INVERT_KEY)) {
+        return output;
+    }
+
+    output.properties = Object.fromEntries(Object.entries(properties).filter(([key]) => key !== INVERT_KEY));
+
+    const required = Array.isArray(output.required) ?
+        output.required.filter((key) => key !== INVERT_KEY) :
+        [];
+
+    if (required.length > 0) {
+        output.required = required;
+    } else {
+        delete output.required;
+    }
 
     return output;
 }
 
 /**
  * Define a policy type: its validator, its evaluator and the descriptor a UI
- * renders its options and its data from.
+ * renders its options and its data from. The options schema is the
+ * validator's own description, so the two cannot disagree.
  *
- * Given its options as one zod object, the validator and the options schema
- * both derive from it, so they cannot disagree.
- *
- * Upstream: tada5hi/validup#536 (zod-first until validup describes containers)
+ * A validator mounting `invert` itself is used as is; any other gets an
+ * optional `invert` mounted next to its options.
  */
 export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeDefinition {
     if (!TYPE_PATTERN.test(input.type)) {
@@ -91,24 +94,16 @@ export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeD
         throw new SyntaxError(`The policy type "${input.type}" is reserved.`);
     }
 
-    if ('validator' in input) {
-        return {
-            type: input.type,
-            validator: input.validator,
-            evaluator: input.evaluator,
-            descriptor: {
-                options: input.options ?? null,
-                data: input.data ?? {},
-            },
-        };
-    }
+    const description = input.validator.describe();
 
     return {
         type: input.type,
-        validator: new ZodOptionsContainer(input.options),
+        validator: Object.hasOwn(readProperties(description), INVERT_KEY) ?
+            input.validator :
+            new PolicyOptionsContainer(input.validator),
         evaluator: input.evaluator,
         descriptor: {
-            options: buildOptionsSchema(input.options),
+            options: buildOptionsSchema(input.validator),
             data: input.data ?? {},
         },
     };

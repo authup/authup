@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import { Container } from 'validup';
 import {
     BuiltInPolicyType,
     IdentityPermissionBindingPolicyEvaluator,
@@ -20,7 +20,7 @@ import { PolicyEngine, PolicyTypeRegistry } from '../../../../src/core/index.ts'
 
 const defineAlways = (type: string) => definePolicyType({
     type,
-    options: z.object({}),
+    validator: new Container(),
     evaluator: { evaluate: async () => ({ success: true }) },
 });
 

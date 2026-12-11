@@ -14,6 +14,7 @@ export class IdentityPolicyValidator extends Container<IdentityPolicy> {
     override initialize() {
         this.mount(
             'types',
+            { optional: true },
             createValidator(
                 z.array(z.string())
                     .or(z.null())
@@ -24,6 +25,7 @@ export class IdentityPolicyValidator extends Container<IdentityPolicy> {
 
         this.mount(
             'invert',
+            { optional: true },
             createValidator(
                 z.boolean()
                     .or(z.null())

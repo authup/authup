@@ -14,6 +14,7 @@ export class PermissionBindingPolicyValidator extends Container<PermissionBindin
     override initialize() {
         this.mount(
             'invert',
+            { optional: true },
             createValidator(
                 z.boolean()
                     .or(z.null())

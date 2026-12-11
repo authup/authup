@@ -14,7 +14,7 @@ export class DatePolicyValidator extends Container<DatePolicy> {
     override initialize() {
         super.initialize();
 
-        this.mount('start', createValidator(
+        this.mount('start', { optional: true }, createValidator(
             z.date()
                 .or(z.iso.date())
                 .or(z.number())
@@ -22,7 +22,7 @@ export class DatePolicyValidator extends Container<DatePolicy> {
                 .or(z.undefined())
                 .optional(),
         ));
-        this.mount('end', createValidator(
+        this.mount('end', { optional: true }, createValidator(
             z.date()
                 .or(z.iso.date())
                 .or(z.number())
@@ -31,7 +31,7 @@ export class DatePolicyValidator extends Container<DatePolicy> {
                 .optional(),
         ));
 
-        this.mount('invert', createValidator(
+        this.mount('invert', { optional: true }, createValidator(
             z.boolean()
                 .or(z.undefined())
                 .or(z.null())

@@ -18,6 +18,7 @@ export class RealmMatchPolicyValidator extends Container<RealmMatchPolicy> {
 
         this.mount(
             'decisionStrategy',
+            { optional: true },
             createValidator(
                 z.enum(DecisionStrategy)
                     .or(z.null())
@@ -28,6 +29,7 @@ export class RealmMatchPolicyValidator extends Container<RealmMatchPolicy> {
 
         this.mount(
             'attributeName',
+            { optional: true },
             createValidator(
                 z.string()
                     .min(3)
@@ -39,6 +41,7 @@ export class RealmMatchPolicyValidator extends Container<RealmMatchPolicy> {
         );
         this.mount(
             'attributeNameStrict',
+            { optional: true },
             createValidator(
                 z.boolean()
                     .or(z.null())
@@ -48,6 +51,7 @@ export class RealmMatchPolicyValidator extends Container<RealmMatchPolicy> {
         );
         this.mount(
             'attributeNullMatchAll',
+            { optional: true },
             createValidator(
                 z.boolean()
                     .or(z.null())
@@ -58,6 +62,7 @@ export class RealmMatchPolicyValidator extends Container<RealmMatchPolicy> {
 
         this.mount(
             'scope',
+            { optional: true },
             createValidator(
                 z.enum(RealmScope)
                     .or(z.null())
@@ -68,6 +73,7 @@ export class RealmMatchPolicyValidator extends Container<RealmMatchPolicy> {
 
         this.mount(
             'invert',
+            { optional: true },
             createValidator(
                 z.boolean()
                     .or(z.null())
