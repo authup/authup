@@ -23,10 +23,11 @@ export const AUTHORIZATION_CATALOG_CACHE_MAX_AGE = 60_000;
 /**
  * The authorization catalog of a resource server, read once per `maxAge`.
  * A stale catalog is dropped only by the caller that found it stale on the
- * read it used, so concurrent stale callers share one refetch. The read that
- * refetch yields is fresh: a grant it still lacks is dropped rather than
- * reported stale, so a token naming a removed definition costs one refetch
- * per read, not one per request.
+ * read it used, so concurrent stale callers share one refetch. A reference
+ * the refetched read still lacks is remembered as absent for that read and
+ * its grant dropped, so a token naming a removed definition costs one
+ * refetch per read, not one per request, while a reference no read has
+ * confirmed absent (a definition created later) still triggers a refetch.
  */
 export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
     protected options: AuthorizationCatalogCacheOptions;
@@ -41,7 +42,7 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
 
     protected maxAge: number;
 
-    protected fresh = new WeakSet<Promise<Catalog>>();
+    protected absent = new WeakMap<Promise<Catalog>, Set<string>>();
 
     constructor(options: AuthorizationCatalogCacheOptions) {
         const maxAge = options.maxAge ?? AUTHORIZATION_CATALOG_CACHE_MAX_AGE;
@@ -93,12 +94,11 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
 
     async withCatalog<T>(use: (view: AuthorizationCatalogView) => Promise<T>): Promise<T> {
         const read = this.get();
-        const fresh = this.fresh.has(read);
 
         try {
-            return await use(this.pin(await read, fresh));
+            return await use(this.pin(await read, this.absentOf(read)));
         } catch (e) {
-            if (fresh || !isAuthorizationCatalogStaleError(e)) {
+            if (!isAuthorizationCatalogStaleError(e)) {
                 throw e;
             }
         }
@@ -108,26 +108,55 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
         }
 
         const next = this.get();
+        const absent = this.absentOf(next);
+        const confirmed = new Set<string>();
 
-        this.fresh.add(next);
+        // each pass confirms one more reference the refetched read lacks,
+        // so the loop ends after at most one pass per grant; the set is
+        // shared with concurrent callers, so progress is tracked per call
+        while (true) {
+            try {
+                return await use(this.pin(await next, absent));
+            } catch (e) {
+                if (
+                    !isAuthorizationCatalogStaleError(e) ||
+                    !e.reference ||
+                    confirmed.has(e.reference)
+                ) {
+                    throw e;
+                }
 
-        return use(this.pin(await next, true));
+                confirmed.add(e.reference);
+                absent.add(e.reference);
+            }
+        }
     }
 
     createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator> {
         return this.withCatalog((view) => view.createEvaluator(input));
     }
 
-    protected pin(catalog: Catalog, fresh: boolean): AuthorizationCatalogView {
+    protected absentOf(read: Promise<Catalog>): Set<string> {
+        let absent = this.absent.get(read);
+
+        if (!absent) {
+            absent = new Set();
+            this.absent.set(read, absent);
+        }
+
+        return absent;
+    }
+
+    protected pin(catalog: Catalog, absent: ReadonlySet<string>): AuthorizationCatalogView {
         return {
             catalog,
             buildSnapshot: (grants: AuthorizationGrant[]) => buildAuthorizationSnapshot(
                 { catalog, grants },
-                { validators: this.options.evaluator?.validators, catalogFresh: fresh },
+                { validators: this.options.evaluator?.validators, catalogAbsent: absent },
             ),
             createEvaluator: (input) => createAuthorizationEvaluator(
                 { ...input, catalog },
-                { ...this.options.evaluator, catalogFresh: fresh },
+                { ...this.options.evaluator, catalogAbsent: absent },
             ),
         };
     }

@@ -251,7 +251,7 @@ async function resolveAuthorizationBindings(
     catalog: AuthorizationCatalog,
     grants: AuthorizationGrant[],
     validators: AuthorizationEvaluatorOptions['validators'],
-    catalogFresh = false,
+    catalogAbsent: ReadonlySet<string> = new Set(),
 ) : Promise<AuthorizationBindings> {
     const trees = new Map<string, AuthorizationPolicy>();
     const unevaluable = new Set<string>();
@@ -331,11 +331,11 @@ async function resolveAuthorizationBindings(
         const permission = permissions.get(key);
 
         if (typeof permission === 'undefined') {
-            if (catalogFresh) {
+            if (catalogAbsent.has(`permission:${key}`)) {
                 continue;
             }
 
-            throw new AuthorizationCatalogStaleError(`The catalog does not define the permission ${key}.`);
+            throw new AuthorizationCatalogStaleError(`The catalog does not define the permission ${key}.`, `permission:${key}`);
         }
 
         if (permission === null) {
@@ -354,13 +354,13 @@ async function resolveAuthorizationBindings(
             const tree = trees.get(id);
 
             if (!tree) {
-                if (catalogFresh) {
+                if (catalogAbsent.has(`policy:${id}`)) {
                     policies.push(withheldPolicy());
 
                     continue;
                 }
 
-                throw new AuthorizationCatalogStaleError(`The catalog does not declare the policy ${id}.`);
+                throw new AuthorizationCatalogStaleError(`The catalog does not declare the policy ${id}.`, `policy:${id}`);
             }
 
             policies.push(toPolicy(tree));
@@ -380,7 +380,7 @@ async function resolveAuthorizationBindings(
  *
  * Its rules are the evaluator's. A grant referencing a definition or a policy
  * the catalog lacks throws `AuthorizationCatalogStaleError`, the signal to
- * refetch the catalog, unless `options.catalogFresh` is set. A definition
+ * refetch the catalog, unless `options.catalogAbsent` names it. A definition
  * the server could not project (`policies: null`) or whose tree this copy cannot project under
  * `options.validators` is left out, which denies it, and every grant of it is
  * dropped. A grant whose junction tree carries a binding check is kept with
@@ -413,10 +413,10 @@ async function resolveAuthorizationBindings(
  */
 export async function buildAuthorizationSnapshot(
     input: AuthorizationSnapshotInput,
-    options: Pick<AuthorizationEvaluatorOptions, 'validators' | 'catalogFresh'> = {},
+    options: Pick<AuthorizationEvaluatorOptions, 'validators' | 'catalogAbsent'> = {},
 ) : Promise<AuthorizationSnapshot> {
     const { catalog, grants } = await parseAuthorizationSnapshotInput(input);
-    const bindings = await resolveAuthorizationBindings(catalog, grants, options.validators, options.catalogFresh);
+    const bindings = await resolveAuthorizationBindings(catalog, grants, options.validators, options.catalogAbsent);
 
     const definitions : PermissionPolicyBinding[] = [];
     const permissions = new Set<string>();
@@ -706,9 +706,9 @@ function createBindingEvaluator(
  * and unsupported input. A grant referencing a definition or a policy the
  * catalog lacks throws `AuthorizationCatalogStaleError`, the signal to
  * refetch the catalog: the grants come from a fresh introspection while the
- * catalog may predate the definition or the junction row. Over a refetched
- * catalog (`options.catalogFresh`) such a grant is dropped instead, and a
- * policy it names but the catalog lacks is withheld. A definition the
+ * catalog may predate the definition or the junction row. A reference a
+ * refetched read confirmed absent (`options.catalogAbsent`) is dropped
+ * instead, or withheld when it names a policy. A definition the
  * server could not project travels with `policies: null` instead of being
  * left out, so a grant of it is dropped rather than reported stale: the
  * definition layer cannot be evaluated here, a refetch changes nothing, and
@@ -759,7 +759,7 @@ export async function createAuthorizationEvaluator(
         identity,
     } = await parseAuthorizationEvaluatorInput(input);
 
-    const bindings = await resolveAuthorizationBindings(catalog, grants, options.validators, options.catalogFresh);
+    const bindings = await resolveAuthorizationBindings(catalog, grants, options.validators, options.catalogAbsent);
 
     return createBindingEvaluator(bindings, identity, options);
 }

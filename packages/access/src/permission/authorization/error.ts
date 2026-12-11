@@ -22,8 +22,15 @@ export const AUTHORIZATION_CATALOG_STALE_ERROR_INSTANCE = Symbol.for('@authup/ac
  * state into an unrecoverable one.
  */
 export class AuthorizationCatalogStaleError extends AuthupError {
-    constructor(message: string) {
+    /**
+     * The reference the catalog lacks: `permission:<key>` or `policy:<id>`.
+     */
+    readonly reference?: string;
+
+    constructor(message: string, reference?: string) {
         super({ message });
+
+        this.reference = reference;
 
         this.name = 'AuthorizationCatalogStaleError';
         markInstanceof(this, AUTHORIZATION_CATALOG_STALE_ERROR_INSTANCE);
