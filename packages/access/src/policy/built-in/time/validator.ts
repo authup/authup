@@ -15,14 +15,14 @@ export class TimePolicyValidator extends Container<TimePolicy> {
     override initialize() {
         super.initialize();
 
-        this.mount('dayOfWeek', createValidator(
+        this.mount('dayOfWeek', { optional: true }, createValidator(
             z.number()
                 .min(0).max(6)
                 .or(z.null())
                 .or(z.undefined())
                 .optional(),
         ));
-        this.mount('dayOfMonth', createValidator(
+        this.mount('dayOfMonth', { optional: true }, createValidator(
             z.number()
                 .min(1)
                 .max(31)
@@ -30,7 +30,7 @@ export class TimePolicyValidator extends Container<TimePolicy> {
                 .or(z.undefined())
                 .optional(),
         ));
-        this.mount('dayOfYear', createValidator(
+        this.mount('dayOfYear', { optional: true }, createValidator(
             z.number()
                 .min(1)
                 .max(365)
@@ -39,7 +39,7 @@ export class TimePolicyValidator extends Container<TimePolicy> {
                 .optional(),
         ));
 
-        this.mount('start', createValidator(
+        this.mount('start', { optional: true }, createValidator(
             z.date()
                 .or(z.iso.datetime())
                 .or(z.iso.time())
@@ -48,7 +48,7 @@ export class TimePolicyValidator extends Container<TimePolicy> {
                 .or(z.undefined())
                 .optional(),
         ));
-        this.mount('end', createValidator(
+        this.mount('end', { optional: true }, createValidator(
             z.date()
                 .or(z.iso.datetime())
                 .or(z.iso.time())
@@ -60,6 +60,7 @@ export class TimePolicyValidator extends Container<TimePolicy> {
 
         this.mount(
             'interval',
+            { optional: true },
             createValidator(
                 z.enum(TimePolicyInterval)
                     .or(z.null())
@@ -70,6 +71,7 @@ export class TimePolicyValidator extends Container<TimePolicy> {
 
         this.mount(
             'invert',
+            { optional: true },
             createValidator(
                 z.boolean()
                     .or(z.undefined())

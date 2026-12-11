@@ -29,6 +29,8 @@ import {
     eq,
     gte,
     inArray,
+    isFilter,
+    isFilters,
     lt,
     or,
 } from '@rapiq/core';
@@ -273,10 +275,19 @@ describe('EntityStatsService', () => {
     it('ends an open window at the read instant', async () => {
         await service.getMany(wire(), allowed());
 
-        const encoded = decodeURIComponent(buildQueryString(repository.aggregateCalls[0]));
+        // a typed bound is a Date, an appended one its ISO text: compare both as instants
+        const bounds : Record<string, string> = {};
+        const visit = (condition: ICondition) => {
+            if (isFilters(condition)) {
+                condition.value.forEach(visit);
+            } else if (isFilter(condition) && condition.field === 'createdAt') {
+                bounds[condition.operator] = new Date(condition.value as string | Date).toISOString();
+            }
+        };
 
-        expect(encoded).toContain(`gte(createdAt,'${WEEK_AGO}')`);
-        expect(encoded).toContain(`lt(createdAt,'${NOW}')`);
+        visit(repository.aggregateCalls[0].filters);
+
+        expect(bounds).toMatchObject({ gte: WEEK_AGO, lt: NOW });
     });
 
     it('leaves rows outside the window out', async () => {

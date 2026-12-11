@@ -7,7 +7,7 @@
 
 import { BuiltInPolicyType } from '../built-in/index.ts';
 import { PolicyDefaultEvaluators, PolicyDefaultValidators } from '../constants.ts';
-import { definePolicyType } from './module.ts';
+import { buildPolicyOptionsSchema } from './options.ts';
 import type { PolicyDataKeyDescriptor, PolicyTypeDefinition } from './types.ts';
 
 const DATE_TIME : PolicyDataKeyDescriptor = {
@@ -54,15 +54,21 @@ const DATA : Record<BuiltInPolicyType, Record<string, PolicyDataKeyDescriptor>> 
 
 /**
  * Every built-in policy type, holding the instances of
- * `PolicyDefaultValidators` and `PolicyDefaultEvaluators`. Their options are
- * not described: each has a form of its own.
+ * `PolicyDefaultValidators` and `PolicyDefaultEvaluators`.
  */
 export const PolicyDefaultTypes : readonly PolicyTypeDefinition[] = Object.freeze(
-    (Object.values(BuiltInPolicyType) as BuiltInPolicyType[]).map((type) => definePolicyType({
-        type,
-        validator: PolicyDefaultValidators[type]!,
-        evaluator: PolicyDefaultEvaluators[type],
-        options: null,
-        data: DATA[type],
-    })),
+    (Object.values(BuiltInPolicyType) as BuiltInPolicyType[]).map((type) => {
+        // used as is: a built-in validator decides what its null options mean
+        const validator = PolicyDefaultValidators[type]!;
+
+        return {
+            type,
+            validator,
+            evaluator: PolicyDefaultEvaluators[type],
+            descriptor: {
+                options: buildPolicyOptionsSchema(validator),
+                data: DATA[type],
+            },
+        };
+    }),
 );

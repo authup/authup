@@ -17,6 +17,7 @@ export class CompositePolicyValidator extends Container<CompositePolicy> {
 
         this.mount(
             'decisionStrategy',
+            { optional: true },
             createValidator(
                 z.enum(DecisionStrategy)
                     .or(z.null())
@@ -34,6 +35,7 @@ export class CompositePolicyValidator extends Container<CompositePolicy> {
 
         this.mount(
             'invert',
+            { optional: true },
             createValidator(
                 z.boolean()
                     .or(z.null())

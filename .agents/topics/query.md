@@ -185,9 +185,9 @@ and decoding, adapters only execute.
   may become filterable when it is readable (never a `select: false` secret,
   hence `user.email` stays out), leads a real index, and compares correctly
   once bound.
-- **`createdAt`/`updatedAt` take range operators only** (#3639). The adapter
-  binds the operand in storage form and refuses a malformed date with
-  `AdapterError` `KEY_VALUE_INVALID`, which `sanitizeError` maps to 400.
+- **`createdAt`/`updatedAt` take range operators only** (#3639). The declared
+  `date` field type refuses a malformed date before the adapter: the
+  condition matches no row, a negated one every row (tada5hi/rapiq#1118).
   - Equality is refused: stored precision differs by dialect while the API
     answers milliseconds, so `eq` against a returned value matches nothing.
     `createTimestampFiltersGate` (`core/query/filters.ts`) admits only

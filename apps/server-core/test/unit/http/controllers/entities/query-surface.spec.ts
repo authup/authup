@@ -236,14 +236,13 @@ describe('src/http/controllers/entities (widened query surface)', () => {
             }
         });
 
-        it('should answer 400 for a date that denotes no instant', async () => {
+        // the declared date type refuses it and the leaf fails closed
+        // (tada5hi/rapiq#1118): a positive condition matches no row
+        it('should match nothing for a date that denotes no instant', async () => {
             const response = await httpRequest(suite, 'GET', `/roles?filter[createdAt]=${encodeURIComponent('>not-a-date')}`, { headers: { Authorization: basic } });
 
-            expect(response.status).toEqual(400);
-
-            const body = await response.json();
-
-            expect(body.code).toEqual(ErrorCode.BAD_REQUEST);
+            expect(response.status).toEqual(200);
+            expect((await response.json()).data).toEqual([]);
         });
     });
 });

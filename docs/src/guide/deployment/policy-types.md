@@ -17,13 +17,16 @@ A module's default export is one definition, or an array of them, built with
 ```typescript
 // policy-types/ip-list.ts
 import { definePolicyType } from '@authup/access';
+import { createValidator } from '@validup/zod';
+import { defineSchema } from 'validup';
 import { z } from 'zod';
 
 export default definePolicyType({
     type: 'ipList',
-    options: z.object({
-        ips: z.array(z.string()).min(1),
-    }),
+    validator: defineSchema()
+        .mount('ips', createValidator(z.array(z.string()).min(1)))
+        .mount('note', { optional: true }, createValidator(z.string()))
+        .build(),
     evaluator: {
         async evaluate(value, ctx) {
             return { success: value.ips.includes(ctx.data.get('ip')) };
@@ -38,9 +41,12 @@ export default definePolicyType({
 
 - `type`: the name stored on the policy. It starts with a lowercase letter and holds 3
   to 64 letters and digits. It must not be the name of a built-in type.
-- `options`: the type's options as one zod object. Authup validates every policy of
-  the type against it before storing it, and the admin console builds the type's form
-  from it. `invert` is added for you.
+- `validator`: a [validup](https://github.com/tada5hi/validup) container for the type's
+  options. Authup validates every policy of the type with it before storing it, and the
+  admin console builds the type's form from its description (`container.describe()`), so
+  an option it cannot describe shows as a JSON field. Mount an optional option
+  with `{ optional: true }`: a cleared form field sends `null`, which counts as no value.
+  `invert` is added for you unless the container mounts it.
 - `evaluator`: decides a policy. `requires()` names the data keys it needs; when one
   is missing the policy is pending instead of failing. A policy that cannot be decided
   answers `{ success: false, unevaluable: true }`.

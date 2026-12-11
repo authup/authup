@@ -7,7 +7,6 @@
 
 import { isObject } from '@authup/kit';
 import { LRUCache } from 'lru-cache';
-import { z } from 'zod';
 import type { PermissionPolicyBinding } from '../../permission/types.ts';
 import { BuiltInPolicyType } from '../built-in/constants.ts';
 import type { IdentityPolicyData } from '../built-in/identity/types.ts';
@@ -27,6 +26,7 @@ import type {
     RemotePolicy,
     RemotePolicyTypeOptions,
 } from './types.ts';
+import { RemotePolicyValidator } from './validator.ts';
 
 // the keys the request is built from; every other key travels as context
 const OWN_KEYS = new Set<string>([
@@ -247,22 +247,9 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
  * endpoint by key, so only the keys configured here can be written.
  */
 export function createRemotePolicyType(options: RemotePolicyTypeOptions) : PolicyTypeDefinition {
-    const keys = Object.keys(options.endpoints);
-    const endpoint = keys.length > 0 ?
-        z.enum(keys as [string, ...string[]]) :
-        z.never();
-
     return definePolicyType({
         type: REMOTE_POLICY_TYPE,
-        options: z.object({
-            endpoint: endpoint.describe('The configured policy decision point to ask.'),
-            resource: z.string().trim().min(1).max(64).optional()
-                .describe('The resource type the decision point is told about; the record is then required.'),
-            properties: z.array(z.string().min(1).max(128)).max(64).optional()
-                .describe('Fields of the record sent as resource properties.'),
-            requires: z.array(z.string().min(1).max(64)).max(32).optional()
-                .describe('Further data keys that must be present; they travel as context.'),
-        }),
+        validator: new RemotePolicyValidator(Object.keys(options.endpoints)),
         evaluator: new RemotePolicyEvaluator(options),
         data: {
             [BuiltInPolicyType.IDENTITY]: { kind: 'identity' },

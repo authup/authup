@@ -25,6 +25,7 @@ export class AttributesPolicyValidator<
 
         this.mount(
             'resource',
+            { optional: true },
             createValidator(
                 z.string()
                     .trim()
@@ -37,6 +38,7 @@ export class AttributesPolicyValidator<
 
         this.mount(
             'invert',
+            { optional: true },
             createValidator(
                 z.boolean()
                     .or(z.null())

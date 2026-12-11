@@ -9,6 +9,7 @@ import { defineSchema } from '@rapiq/core';
 import type { Permission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 export const permissionSchema = defineSchema<Permission>({
     name: EntityType.PERMISSION,
@@ -25,6 +26,18 @@ export const permissionSchema = defineSchema<Permission>({
     // explicit root projection so an include=permission decodes columns
     // (a schema without fields selects all as a query root but nothing as
     // an include child — see client-permission/user-role schema comments)
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        builtIn: 'boolean',
+        clientId: UUID_FIELD_TYPE,
+        decisionStrategy: 'string',
+        description: 'string',
+        displayName: 'string',
+        id: UUID_FIELD_TYPE,
+        name: 'string',
+        realmId: UUID_FIELD_TYPE,
+    },
     fields: {
         required: ['realmId', 'clientId'],
         allowed: [

@@ -6,12 +6,12 @@
  */
 
 import { definePolicyType } from '@authup/access';
-import { z } from 'zod';
+import { Container } from 'validup';
 
 export default [
     definePolicyType({
         type: 'remote',
-        options: z.object({}),
+        validator: new Container(),
         evaluator: { evaluate: async () => ({ success: true }) },
     }),
 ];

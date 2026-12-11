@@ -6,7 +6,6 @@
  */
 
 import type { Container } from 'validup';
-import type { ZodObject } from 'zod';
 import type { IPolicyEvaluator, PolicyEvaluators } from '../evaluation/index.ts';
 import type { PolicyValidators } from '../types.ts';
 
@@ -53,20 +52,10 @@ export type PolicyTypeDefinition = {
 export type PolicyTypeDefinitionInput = {
     type: string,
     /**
-     * The options as one zod object: the validator and the options schema
-     * both derive from it. An optional `invert` is added unless declared.
+     * The options validator. Its description is the options schema.
      */
-    options: ZodObject,
-    evaluator: IPolicyEvaluator,
-    data?: Record<string, PolicyDataKeyDescriptor>,
-} | {
-    type: string,
     validator: Container<Record<string, any>>,
     evaluator: IPolicyEvaluator,
-    /**
-     * The options schema, stated by hand next to an explicit validator.
-     */
-    options?: JSONSchema | null,
     data?: Record<string, PolicyDataKeyDescriptor>,
 };
 

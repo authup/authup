@@ -16,6 +16,7 @@ export class ClientMatchPolicyValidator extends Container<ClientMatchPolicy> {
 
         this.mount(
             'invert',
+            { optional: true },
             createValidator(
                 z.boolean()
                     .or(z.null())

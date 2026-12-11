@@ -316,11 +316,11 @@ describe('src/http/controllers/entities/event (stats)', () => {
         );
     });
 
-    it('refuses an unparsable bound next to a valid one on a day read', async () => {
-        await expectClientError(
-            () => suite.client.event.getStats(buildQuery('day', since(7 * DAY_IN_MS), lt('createdAt', 'nope'))),
-            { status: 400 },
-        );
+    // the declared date type refuses the bound and it fails closed (tada5hi/rapiq#1118)
+    it('counts nothing for an unparsable bound next to a valid one on a day read', async () => {
+        const { data } = await suite.client.event.getStats(buildQuery('day', since(7 * DAY_IN_MS), lt('createdAt', 'nope')));
+
+        expect(data.every((row) => row.count === 0)).toBe(true);
     });
 
     it('bounds the window above by the filter', async () => {

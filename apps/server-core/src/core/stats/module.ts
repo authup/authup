@@ -15,7 +15,7 @@ import {
     not,
 } from '@rapiq/core';
 import type { IQuery } from '@rapiq/core';
-import { decodeQuery, queryCodec } from '../query/module.ts';
+import { decodeQuery } from '../query/module.ts';
 import { STATS_CACHE_TTL } from './constants.ts';
 import type {
     EntityStatsDefinition,
@@ -54,6 +54,16 @@ export type EntityStatsServiceContext = {
     definition: EntityStatsDefinition,
     cache: ICache,
 };
+
+/**
+ * The cache key of a decoded query. The decode canonicalized it already, so
+ * two spellings of one filter serialize alike; a value its field type cast
+ * (a date) serializes as its ISO text, which the URL codec cannot write
+ * without validating the query again.
+ */
+function serializeQueryKey(query: IQuery) : string {
+    return JSON.stringify([query.filters, query.groups, query.aggregates]);
+}
 
 export class EntityStatsService<
     G extends Record<string, any> = Record<string, unknown>,
@@ -163,7 +173,7 @@ export class EntityStatsService<
             ...prefix,
             ...(translated ? ['rollup'] : []),
             ...(own ? ['split'] : []),
-            queryCodec.encode(scoped) ?? '',
+            serializeQueryKey(scoped),
         ].join(':');
 
         const cached = await this.cache.get<EntityStatsResult<G, M>>(key);
@@ -259,7 +269,7 @@ export class EntityStatsService<
      * counting a table like auth_events again.
      */
     protected async countTotal(prefix: string[], query: IQuery): Promise<number> {
-        const key = [...prefix, queryCodec.encode(query) ?? '', 'total'].join(':');
+        const key = [...prefix, serializeQueryKey(query), 'total'].join(':');
         const cached = await this.cache.get<number>(key);
 
         if (typeof cached === 'number') {

@@ -11,6 +11,7 @@ import { EntityType } from '@authup/core-kit';
 import { SESSION_FILTER_KEYS } from '../../authentication/session/types.ts';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = {
     realm: EntityType.REALM,
@@ -34,6 +35,23 @@ export const sessionSchema = defineSchema<Session>({
         ['createdAt'],
         ['updatedAt'],
     ],
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        authMethod: 'string',
+        clientId: UUID_FIELD_TYPE,
+        expiresAt: 'string',
+        id: UUID_FIELD_TYPE,
+        ipAddress: 'string',
+        mfaAt: 'string',
+        realmId: UUID_FIELD_TYPE,
+        refreshedAt: 'string',
+        seenAt: 'string',
+        sub: 'string',
+        subKind: 'string',
+        userAgent: 'string',
+        userId: UUID_FIELD_TYPE,
+    },
     fields: {
         required: ['realmId', 'sub', 'subKind'],
         allowed: [

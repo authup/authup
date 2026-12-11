@@ -10,6 +10,7 @@ import type { UserPermission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { user: EntityType.USER, permission: EntityType.PERMISSION };
 
@@ -26,6 +27,17 @@ export const userPermissionSchema = defineSchema<UserPermission>({
         ['updatedAt'],
     ],
     // see user-role schema — explicit root projection for include= decodes
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        id: UUID_FIELD_TYPE,
+        permissionId: UUID_FIELD_TYPE,
+        permissionRealmId: UUID_FIELD_TYPE,
+        policyId: UUID_FIELD_TYPE,
+        realmScope: 'string',
+        userId: UUID_FIELD_TYPE,
+        userRealmId: UUID_FIELD_TYPE,
+    },
     fields: {
         required: ['userRealmId'],
         default: [

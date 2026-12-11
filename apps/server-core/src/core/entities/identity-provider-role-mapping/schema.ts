@@ -10,6 +10,7 @@ import type { IdentityProviderRoleMapping } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { role: EntityType.ROLE, provider: EntityType.IDENTITY_PROVIDER };
 
@@ -25,6 +26,19 @@ export const identityProviderRoleMappingSchema = defineSchema<IdentityProviderRo
         ['updatedAt'],
     ],
     // see user-role schema — explicit root projection for include= decodes
+    types: {
+        createdAt: 'date',
+        updatedAt: 'date',
+        id: UUID_FIELD_TYPE,
+        name: 'string',
+        providerId: UUID_FIELD_TYPE,
+        providerRealmId: UUID_FIELD_TYPE,
+        roleId: UUID_FIELD_TYPE,
+        roleRealmId: UUID_FIELD_TYPE,
+        synchronizationMode: 'string',
+        value: 'string',
+        valueIsRegex: 'boolean',
+    },
     fields: {
         required: ['providerRealmId'],
         default: [

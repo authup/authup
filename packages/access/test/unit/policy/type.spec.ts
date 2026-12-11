@@ -6,7 +6,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { isValidupError } from 'validup';
+import { createValidator } from '@validup/zod';
+import { Container, defineSchema } from 'validup';
 import { z } from 'zod';
 import type { IPolicyEvaluator } from '../../../src/index.ts';
 import {
@@ -23,10 +24,10 @@ const evaluator : IPolicyEvaluator = { evaluate: async () => ({ success: true })
 
 const defineIpRange = () => definePolicyType({
     type: 'ipRange',
-    options: z.object({
-        cidrs: z.array(z.string()).min(1),
-        note: z.string().optional(),
-    }),
+    validator: defineSchema()
+        .mount('cidrs', createValidator(z.array(z.string()).min(1)))
+        .mount('note', { optional: true }, createValidator(z.string()))
+        .build(),
     evaluator,
     data: { ip: { kind: 'value', schema: { type: 'string' } } },
 });
@@ -65,13 +66,13 @@ describe('src/policy/type', () => {
         for (const type of ['ip', 'IpRange', 'ip-range', 'withheld', `a${'b'.repeat(64)}`]) {
             expect(() => definePolicyType({
                 type,
-                options: z.object({}),
+                validator: new Container(),
                 evaluator,
             })).toThrow();
         }
     });
 
-    it('should derive the validator and the options schema from one zod object', async () => {
+    it('should describe the options from the validator and take an invert next to them', async () => {
         const definition = defineIpRange();
 
         await expect(definition.validator.run({
@@ -99,59 +100,34 @@ describe('src/policy/type', () => {
         });
     });
 
-    it('should run object-level checks and defaults of the zod object', async () => {
-        const definition = definePolicyType({
-            type: 'range',
-            options: z.strictObject({
-                min: z.number(),
-                max: z.number(),
-                limit: z.number().default(10),
-            }).refine((value) => value.min <= value.max, { path: ['max'] }),
-            evaluator,
-        });
+    it('should read a null sent for an optional option as no value', async () => {
+        const definition = defineIpRange();
 
-        await expect(definition.validator.run({ min: 10, max: 1 })).rejects.toSatisfy(isValidupError);
         await expect(definition.validator.run({
-            id: 'f0000000-0000-7000-8000-000000000000',
-            name: 'range',
-            min: 1,
-            max: 10,
-        })).resolves.toEqual({
-            min: 1,
-            max: 10,
-            limit: 10,
-        });
-        await expect(definition.validator.run({
-            min: 1,
-            max: 10,
-            limit: 3,
-            invert: true,
+            cidrs: ['10.0.0.0/8'],
+            note: null,
+            invert: null,
         }))
-            .resolves.toEqual({
-                min: 1,
-                max: 10,
-                limit: 3,
-                invert: true,
-            });
+            .resolves.toEqual({ cidrs: ['10.0.0.0/8'] });
     });
 
-    it('should read a null the option does not accept as an absent option', async () => {
+    it('should read a null as no value also when the container mounts invert', async () => {
         const definition = definePolicyType({
-            type: 'limits',
-            options: z.object({
-                max: z.number().optional(),
-                note: z.string().nullable().optional(),
-                checked: z.string().nullable().refine(async () => true).optional(),
-            }),
+            type: 'notes',
+            validator: defineSchema()
+                .mount('note', { optional: true }, createValidator(z.string()))
+                .mount('invert', { optional: true }, createValidator(z.boolean()))
+                .build(),
             evaluator,
         });
 
-        await expect(definition.validator.run({
-            max: null,
-            note: null,
-            checked: null,
-        }))
-            .resolves.toEqual({ note: null, checked: null });
+        await expect(definition.validator.run({ note: null, invert: true }))
+            .resolves.toEqual({ invert: true });
+        await expect(definition.validator.run({ invert: 'yes' })).rejects.toThrow();
+        expect(definition.descriptor.options).toEqual({
+            type: 'object',
+            properties: { note: { type: 'string' } },
+        });
     });
 
     it('should let a custom type travel through the catalog projection', async () => {
@@ -171,10 +147,21 @@ describe('src/policy/type', () => {
         await expect(projectAuthorizationPolicy({ type: 'ipRange', cidrs: ['10.0.0.0/8'] })).rejects.toThrow();
     });
 
-    it('should describe no options for a built-in type', () => {
+    it('should describe the options of a built-in type, invert excluded', () => {
         for (const definition of PolicyDefaultTypes) {
-            expect(definition.descriptor.options).toBeNull();
+            expect(definition.descriptor.options).toMatchObject({ type: 'object' });
+            expect(definition.descriptor.options?.properties).not.toHaveProperty('invert');
         }
+
+        const required = Object.fromEntries(PolicyDefaultTypes
+            .filter((definition) => definition.descriptor.options?.required)
+            .map((definition) => [definition.type, definition.descriptor.options?.required]));
+
+        expect(required).toEqual({
+            [BuiltInPolicyType.COMPOSITE]: ['children'],
+            [BuiltInPolicyType.ATTRIBUTE_NAMES]: ['names'],
+            [BuiltInPolicyType.ATTRIBUTES]: ['query'],
+        });
 
         expect(PolicyDefaultTypes.map((definition) => definition.type).sort())
             .toEqual(Object.values(BuiltInPolicyType).sort());

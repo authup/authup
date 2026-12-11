@@ -68,17 +68,19 @@ describe('core/query', () => {
     });
 
     it('should append conditions without displacing client conditions', async () => {
-        const parsed = await decodeQuery({ filter: { realmId: 'client-realm' } }, { schema: roleSchema });
+        const clientRealm = '0198f2a4-0000-7000-8000-000000000001';
+        const routeRealm = '0198f2a4-0000-7000-8000-000000000002';
+        const parsed = await decodeQuery({ filter: { realmId: clientRealm } }, { schema: roleSchema });
 
-        const result = appendQueryConditions(parsed, eq('realmId', 'route-realm'));
+        const result = appendQueryConditions(parsed, eq('realmId', routeRealm));
 
         expect(isFilters(result.filters, FilterCompoundOperator.AND)).toBe(true);
         expect(collectFieldConditions(result.filters)).toEqual([
-            ['realmId', 'client-realm'],
-            ['realmId', 'route-realm'],
+            ['realmId', clientRealm],
+            ['realmId', routeRealm],
         ]);
         // immutable: the input query keeps its own filter tree
-        expect(collectFieldConditions(parsed.filters)).toEqual([['realmId', 'client-realm']]);
+        expect(collectFieldConditions(parsed.filters)).toEqual([['realmId', clientRealm]]);
     });
 
     it('should append onto an empty filter tree', async () => {
@@ -135,13 +137,13 @@ describe('core/query', () => {
             evaluator.deny('preEvaluateOneOf');
 
             const parsed = await decodeQuery(
-                { include: 'user,role', filter: { userId: 'foo' } },
+                { include: 'user,role', filter: { userId: '0198f2a4-0000-7000-8000-000000000003' } },
                 { schema: userRoleSchema, actor: buildActor(evaluator) },
             );
 
             // fail-soft: the include is dropped, the rest of the query survives
             expect(parsed.relations.value).toEqual([]);
-            expect(collectFieldConditions(parsed.filters)).toEqual([['userId', 'foo']]);
+            expect(collectFieldConditions(parsed.filters)).toEqual([['userId', '0198f2a4-0000-7000-8000-000000000003']]);
         });
 
         it('should strip only the denied include', async () => {
