@@ -46,6 +46,16 @@ export default defineComponent({
             type: Number,
             default: 100,
         },
+        /** The shortest entry. */
+        itemMinLength: {
+            type: Number,
+            default: 2,
+        },
+        /** The longest entry; `null` sets no bound. */
+        itemMaxLength: {
+            type: [Number, null] as PropType<number | null>,
+            default: 512,
+        },
         size: {
             type: String as PropType<ButtonSize>,
             default: DEFAULT_BUTTON_SIZE,
@@ -200,6 +210,8 @@ export default defineComponent({
                         :key="item.id"
                         :disabled="!canDrop"
                         :name="item.value"
+                        :min-length="itemMinLength"
+                        :max-length="itemMaxLength"
                         @updated="(input) => { handleUpdated(item.id, input) }"
                         @deleted="() => { handleDeleted(item.id) }"
                     />

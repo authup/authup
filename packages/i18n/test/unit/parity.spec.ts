@@ -11,6 +11,7 @@ import {
     EventName,
     IdentityProviderIssueCode,
     PermissionName,
+    PolicyIssueCode,
     ScopeName,
 } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
@@ -53,6 +54,7 @@ const EXPECTED_KEYS: Record<`${TranslatorTranslationNamespace}`, string[]> = {
     [TranslatorTranslationNamespace.VALIDUP]: [
         ...Object.values(ClientIssueCode),
         ...Object.values(IdentityProviderIssueCode),
+        ...Object.values(PolicyIssueCode),
     ],
 };
 
