@@ -286,6 +286,32 @@ describe('core/entities/permission/service', () => {
             expect(grant!.realmScope).toBe(RealmScope.OWN);
         });
 
+        it('should not grant a created permission to a client-owned role named realm_admin', async () => {
+            const realmAdmin = roleRepository.seed({
+                id: randomUUID(),
+                name: ROLE_REALM_ADMIN_NAME,
+                builtIn: true,
+                realmId: null,
+                clientId: null,
+            });
+            const ownedRealmAdmin = roleRepository.seed({
+                id: randomUUID(),
+                name: ROLE_REALM_ADMIN_NAME,
+                builtIn: false,
+                realmId: null,
+                clientId: randomUUID(),
+            });
+
+            const permission = await service.create({ name: PermissionName.KEY_CREATE }, createAllowAllActor());
+
+            const roleIds = rolePermissionRepository.getAll()
+                .filter((g) => g.permissionId === permission.id)
+                .map((g) => g.roleId);
+
+            expect(roleIds).toContain(realmAdmin.id);
+            expect(roleIds).not.toContain(ownedRealmAdmin.id);
+        });
+
         it('should throw when the admin role is not provisioned', async () => {
             const emptyRoleRepository = new FakeRoleRepository();
             const serviceWithoutAdmin = new PermissionService({
