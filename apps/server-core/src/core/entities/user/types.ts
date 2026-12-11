@@ -52,3 +52,29 @@ export interface IUserService extends IReadScoper {
     }>;
     delete(id: string, actor: ActorContext): Promise<User>;
 }
+
+/**
+ * Which grant authorized a write of a user: USER_UPDATE, or on the actor's
+ * own user the self-manage policy.
+ */
+export type UserWriteGrant = 'update' | 'self';
+
+export type UserWriteInput = {
+    /**
+     * The write targets the actor's own user.
+     */
+    self: boolean,
+    /**
+     * The realm of the user the write changes.
+     */
+    realm: string | null,
+    /**
+     * The USER_UPDATE evaluation of the write at record level; absent when
+     * the actor holds no USER_UPDATE grant at all.
+     */
+    update?: () => Promise<void>,
+    /**
+     * The policy data the self-manage policy judges the write by.
+     */
+    selfData: Record<string, any>,
+};

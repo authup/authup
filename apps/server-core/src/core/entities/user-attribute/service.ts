@@ -10,7 +10,6 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
-    isPermissionError,
     reachesRecord,
     reachesRecordOneOf,
 } from '@authup/access';
@@ -22,7 +21,8 @@ import { ValidatorGroup, isObject } from '@authup/kit';
 import { buildErrorMessageForAttribute } from 'validup';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
 import { AbstractEntityService } from '@authup/server-kit';
-import type { IUserAttributeRepository, IUserAttributeService, UserAttributeWriteInput } from './types.ts';
+import type { IUserAttributeRepository, IUserAttributeService } from './types.ts';
+import { evaluateUserWrite } from '../user/write.ts';
 import {
     decodeQuery,
     readResponseAttributeNames,
@@ -240,7 +240,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             realmId: data.realmId,
         });
 
-        await this.evaluateWrite(actor, {
+        await evaluateUserWrite(actor, {
             self: isSelfTarget,
             realm: entity.realmId,
             update: () => evaluateRecord(actor.permissionEvaluator, {
@@ -248,7 +248,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
                 realm: entity.realmId,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
             }),
-            attributes: { [entity.name]: entity.value },
+            selfData: buildSelfWriteData({ [entity.name]: entity.value }),
         });
 
         await this.repository.save(entity);
@@ -300,16 +300,16 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         const updated = entity;
 
-        await this.evaluateWrite(actor, {
+        await evaluateUserWrite(actor, {
             self: isSelfTarget,
             realm: before.realmId,
             update: () => this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, updated, { realm: (row) => row.realmId }),
             // a rename removes the stored key and writes the new one: the
             // policy judges both, the stored row and the updated row
-            attributes: {
+            selfData: buildSelfWriteData({
                 ...(before.name !== updated.name ? { [before.name]: null } : {}),
                 [updated.name]: updated.value,
-            },
+            }),
         });
 
         await this.repository.save(entity);
@@ -338,7 +338,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             actor.identity.type === 'user' &&
             actor.identity.data.id === entity.userId;
 
-        await this.evaluateWrite(actor, {
+        await evaluateUserWrite(actor, {
             self: isSelfTarget,
             realm: entity.realmId,
             update: () => evaluateRecord(actor.permissionEvaluator, {
@@ -346,7 +346,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
                 realm: entity.realmId,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
             }),
-            attributes: { [entity.name]: null },
+            selfData: buildSelfWriteData({ [entity.name]: null }),
         });
 
         const { id: entityId } = entity;
@@ -369,31 +369,6 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         }
 
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_UPDATE });
-    }
-
-    /**
-     * Decide a write of a user's custom attributes: a USER_UPDATE grant
-     * decides at record level; on the actor's own user a refusal falls
-     * back to the self-manage policy, which judges the write as it changes
-     * the user (`buildSelfWriteData`), so its denylist of user columns never
-     * matches an operator key that shares a column name.
-     */
-    private async evaluateWrite(actor: ActorContext, input: UserAttributeWriteInput): Promise<void> {
-        try {
-            await input.update();
-
-            return;
-        } catch (e) {
-            if (!input.self || !isPermissionError(e)) {
-                throw e;
-            }
-        }
-
-        await evaluateRecord(actor.permissionEvaluator, {
-            name: PermissionName.USER_SELF_MANAGE,
-            realm: input.realm,
-            data: buildSelfWriteData(input.attributes),
-        });
     }
 
     private async canReachUserAttribute(
