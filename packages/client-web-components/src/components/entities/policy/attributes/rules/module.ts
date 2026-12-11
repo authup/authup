@@ -54,6 +54,19 @@ function isPrimitive(input: unknown) : input is Primitive {
         (typeof input === 'number' && Number.isFinite(input));
 }
 
+/**
+ * Whether a list survives its comma-joined text: no item may hold a
+ * comma, be empty or carry edge whitespace.
+ */
+function isTextRepresentable(input: unknown) : boolean {
+    if (!Array.isArray(input)) {
+        return true;
+    }
+
+    return input.every((item) => typeof item !== 'string' ||
+        (item.length > 0 && !item.includes(',') && item.trim() === item));
+}
+
 function isOperator(input: string) : input is AttributesRuleOperator {
     return (OPERATORS as string[]).includes(input);
 }
@@ -131,7 +144,12 @@ function readField(path: string, input: unknown) : AttributesRuleNode[] | null {
     for (const key of keys) {
         const operator = key.slice(1);
 
-        if (!key.startsWith('$') || !isOperator(operator) || !isOperatorValue(operator, input[key])) {
+        if (
+            !key.startsWith('$') ||
+            !isOperator(operator) ||
+            !isOperatorValue(operator, input[key]) ||
+            !isTextRepresentable(input[key])
+        ) {
             return null;
         }
 

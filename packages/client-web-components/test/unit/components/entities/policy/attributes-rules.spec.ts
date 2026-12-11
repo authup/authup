@@ -114,6 +114,8 @@ describe('attributes policy rules', () => {
         [{ a: { $gt: 1, b: 2 } }],
         [{ a: { b: { $or: [{ c: 1 }] } } }],
         [[{ a: 1 }]],
+        [{ name: { $in: ['Doe, Jane'] } }],
+        [{ name: { $nin: [' padded'] } }],
     ])('should refuse a query the rules cannot show: %j', (query) => {
         expect(parseAttributesRules(query)).toBeNull();
     });

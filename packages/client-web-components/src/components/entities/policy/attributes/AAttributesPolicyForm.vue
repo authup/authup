@@ -171,9 +171,12 @@ export default defineComponent({
             if (next === 'json') {
                 const query = serializeAttributesRules(rules.value);
 
-                if (query) {
-                    text.value = JSON.stringify(query, null, 2);
+                // an unfinished draft has no JSON form: older text must not stand in for it
+                if (!query && rulesIncomplete.value) {
+                    return;
                 }
+
+                text.value = query ? JSON.stringify(query, null, 2) : '';
 
                 mode.value = 'json';
                 unsupported.value = false;

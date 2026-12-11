@@ -16,6 +16,7 @@ import {
     defineComponent,
     ref,
     useId,
+    watch,
 } from 'vue';
 import type { PolicyDataFieldKind } from '../data/types.ts';
 import {
@@ -40,6 +41,14 @@ const OPERATOR_LABEL_KEYS : Record<AttributesRuleOperator, string> = {
     endsWith: 'attributesPolicyOperatorEndsWith',
     contains: 'attributesPolicyOperatorContains',
 };
+
+function readOperatorShape(operator: AttributesRuleOperator) : 'list' | 'flag' | 'scalar' {
+    if (operator === 'in' || operator === 'nin') {
+        return 'list';
+    }
+
+    return operator === 'exists' ? 'flag' : 'scalar';
+}
 
 /**
  * One rule of an attributes policy query: field, operator and value. The
@@ -105,10 +114,24 @@ export default defineComponent({
                 return;
             }
 
+            const shape = readOperatorShape(props.rule.operator);
+
             context.update(props.rule.id, { operator: input as AttributesRuleOperator });
 
-            setText(text.value);
+            // an operator of the same shape keeps the value: re-reading the text could change it
+            if (readOperatorShape(input as AttributesRuleOperator) !== shape) {
+                setText(text.value);
+            }
         };
+
+        // a schema arriving late changes a field's kind: the value and operator follow it
+        watch(kind, () => {
+            if (!operators.value.includes(props.rule.operator)) {
+                context.update(props.rule.id, { operator: operators.value[0] });
+            }
+
+            setText(text.value);
+        });
 
         const choice = computed<'boolean' | 'enum' | null>(() => {
             if (props.rule.operator === 'exists' || kind.value === 'boolean') {

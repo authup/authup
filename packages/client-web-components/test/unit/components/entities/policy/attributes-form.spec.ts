@@ -255,4 +255,94 @@ describe('AAttributesPolicyForm', () => {
 
         wrapper.unmount();
     });
+
+    it('should refuse to switch an unfinished draft to JSON instead of restoring older text', async () => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {
+            entity: {
+                type: BuiltInPolicyType.ATTRIBUTES,
+                query: { name: 'alice' },
+            } as Record<string, unknown>,
+        });
+
+        await flushPromises();
+
+        await wrapper.find('input[data-attributes-rule-value]').setValue('bob');
+        await wrapper.find('[data-attributes-rule-add]').trigger('click');
+        await wrapper.find('[data-attributes-policy-mode="json"]').trigger('click');
+
+        expect(wrapper.find('[data-attributes-policy-query] textarea').exists()).toBe(false);
+        expect(wrapper.find('[data-attributes-policy-rules-incomplete]').exists()).toBe(true);
+        expect(wrapper.find<HTMLInputElement>('input[data-attributes-rule-value]').element.value).toEqual('bob');
+
+        await wrapper.findAll('[data-attributes-rule-remove]')[1]!.trigger('click');
+        await wrapper.find('[data-attributes-policy-mode="json"]').trigger('click');
+
+        expect(JSON.parse(wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea').element.value))
+            .toEqual({ name: 'bob' });
+
+        wrapper.unmount();
+    });
+
+    it('should retype an entered value when the resource schema arrives', async () => {
+        const { wrapper, httpClient } = mountKitComponent(APolicyForm, { type: BuiltInPolicyType.ATTRIBUTES }, {
+            ...HANDLERS,
+            'GET /schemas': () => ({
+                data: [{
+                    name: 'user',
+                    strict: true,
+                    indexes: null,
+                    types: { active: { type: 'boolean' } },
+                    fields: {
+                        default: ['active'],
+                        allowed: null,
+                        required: null,
+                    },
+                }],
+                meta: {},
+            }),
+        });
+
+        await flushPromises();
+
+        const form = wrapper.findComponent(AAttributesPolicyForm);
+
+        await form.find('input[data-attributes-rule-field]').setValue('active');
+        await form.find('input[data-attributes-rule-value]').setValue('true');
+
+        form.findComponent(VCFormSelect).vm.$emit('update:modelValue', 'user');
+        await flushPromises();
+
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        const request = httpClient.requests.find((r) => r.method === 'POST' && r.url === 'policies');
+
+        expect(request?.body).toMatchObject({ resource: 'user', query: { active: true } });
+
+        wrapper.unmount();
+    });
+
+    it('should keep a stored list when only the operator changes', async () => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {
+            entity: {
+                type: BuiltInPolicyType.ATTRIBUTES,
+                query: { age: { $in: [1, 2] } },
+            } as Record<string, unknown>,
+        });
+
+        await flushPromises();
+
+        const operator = wrapper.findAllComponents(VCFormSelect)
+            .find((select) => (select.props('options') as { value: string }[]).some((option) => option.value === 'nin'));
+
+        operator!.vm.$emit('update:modelValue', 'nin');
+        await flushPromises();
+
+        await wrapper.find('[data-attributes-policy-mode="json"]').trigger('click');
+
+        expect(JSON.parse(wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea').element.value))
+            .toEqual({ age: { $nin: [1, 2] } });
+
+        wrapper.unmount();
+    });
 });
