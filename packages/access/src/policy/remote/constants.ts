@@ -15,9 +15,10 @@ export const REMOTE_POLICY_TIMEOUT_DEFAULT = 2_000;
 export const REMOTE_POLICY_CACHE_SIZE = 1_000;
 
 /**
- * The shortest time (ms) an answer built from a remote decision is reported
- * current for. A remote decision can change at any moment, so the answer must
- * expire; without a floor an endpoint without a cache would be asked again at
- * once by every client refreshing the expired answer.
+ * The shortest time (ms) an answer built from a fresh remote decision is
+ * reported current for, and the time after which an answer built from a failed
+ * one is retried. A remote decision can change at any moment, so the answer
+ * must expire; without a floor an endpoint without a cache would be asked
+ * again at once by every client refreshing the expired answer.
  */
 export const REMOTE_POLICY_DECISION_LIFETIME_MIN = 60_000;

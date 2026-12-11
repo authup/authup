@@ -95,19 +95,20 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
             if (cached && cached.expires > now) {
                 this.cache.delete(key);
                 this.cache.set(key, cached);
-                this.reportLifetime(ctx, Math.max(cached.expires, now + REMOTE_POLICY_DECISION_LIFETIME_MIN));
+                this.reportLifetime(ctx, cached.expires);
 
                 return { success: maybeInvertPolicyOutcome(cached.decision, policy.invert) };
             }
 
-            this.reportLifetime(ctx, now + Math.max(ttl, REMOTE_POLICY_DECISION_LIFETIME_MIN));
-
             decision = await this.request(policy.endpoint, endpoint, request);
         } catch (e) {
             this.options.onError?.({ endpoint: policy.endpoint, error: e });
+            this.reportLifetime(ctx, now + REMOTE_POLICY_DECISION_LIFETIME_MIN);
 
             return this.unevaluable(ctx, `The policy endpoint ${policy.endpoint} gave no decision.`);
         }
+
+        this.reportLifetime(ctx, now + Math.max(ttl, REMOTE_POLICY_DECISION_LIFETIME_MIN));
 
         if (ttl > 0) {
             this.cache.delete(key);

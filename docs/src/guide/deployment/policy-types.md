@@ -118,7 +118,8 @@ transport error, a status other than 200 or an answer without a boolean `decisio
 denies, and the server logs a warning. A `remote` policy has no query form, so a list
 read asks the PDP once per row; `cacheTtl` reuses a decision for an identical request. The batch
 authorization check reports an answer built from a remote decision as current for `cacheTtl`, at least
-one minute, so a console asks again after that.
+one minute, so a console asks again after that; an answer built from a failed request is retried after
+one minute.
 Decisions are cached in the process, not shared between replicas.
 
 A resource server that evaluates the catalog itself registers the same type against the

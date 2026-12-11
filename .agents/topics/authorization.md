@@ -370,8 +370,8 @@ the defaults would deny, refuse or withhold a registered custom type the others 
 (AuthZEN) type is registered only when `core.policyEndpoints` names a PDP, and its name
 is reserved either way. A policy names an endpoint by key, never a url: a url in a row
 would let any `PERMISSION_CREATE` holder make the server request an address (SSRF). It
-never sends the identity's grants, and sends only the record fields a policy lists, since
-the record can be a write payload carrying a secret.
+never sends the identity's grants, and of the record only its `id` plus the fields a
+policy lists, since the record can be a write payload carrying a secret.
 
 ### Grants are policy data
 

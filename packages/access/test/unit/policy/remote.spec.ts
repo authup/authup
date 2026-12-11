@@ -291,7 +291,27 @@ describe('src/policy/remote', () => {
         expect(await evaluate()).toEqual(120_000);
 
         now = 100_000;
-        expect(await evaluate()).toEqual(160_000);
+        expect(await evaluate()).toEqual(120_000);
+    });
+
+    it('should report a short retry deadline when no decision was obtained', async () => {
+        const now = 1_000;
+        const { engine } = setup(createPDP(() => decision(null, 500)).fetch, {
+            endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', cacheTtl: 3_600_000 } },
+            now: () => now,
+        });
+
+        const transitions = createPolicyTransitionCollector();
+        const result = await engine.evaluate(remote(), definePolicyEvaluationContext({
+            data: new PolicyData({
+                [BuiltInPolicyType.IDENTITY]: IDENTITY,
+                [BuiltInPolicyType.PERMISSION_BINDING]: BINDING,
+            }),
+            transitions,
+        }));
+
+        expect(result.unevaluable).toBe(true);
+        expect(transitions.next?.getTime()).toEqual(now + 60_000);
     });
 
     it('should describe its options as plain form fields and read a cleared option as absent', async () => {
