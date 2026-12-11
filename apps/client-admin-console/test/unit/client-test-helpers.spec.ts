@@ -166,6 +166,7 @@ describe('client sign-in test helpers', () => {
 
     it('forgets an attempt older than ten minutes', () => {
         const now = Date.now();
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
 
         saveAttempt({
             clientId: 'c1',
@@ -177,7 +178,7 @@ describe('client sign-in test helpers', () => {
             createdAt: now,
         });
 
-        vi.spyOn(Date, 'now').mockReturnValue(now + (10 * 60 * 1000) + 1);
+        clock.mockReturnValue(now + (10 * 60 * 1000) + 1);
 
         expect(readAttempt('s1')).toBeUndefined();
         expect(localStorage.length).toEqual(0);
