@@ -453,7 +453,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
             RealmScope.OWN :
             RealmScope.OWN_OR_NULL;
 
-        const realmAdminRoles = await this.roleRepository.findManyBy({ name: ROLE_REALM_ADMIN_NAME });
+        const realmAdminRoles = await this.roleRepository.findManyBy({ name: ROLE_REALM_ADMIN_NAME, clientId: null });
 
         for (const role of realmAdminRoles) {
             if (!isRealmReachable(permission.realmId, role.realmId)) {
