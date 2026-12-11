@@ -26,6 +26,31 @@ export type PermissionCheckerServiceContext = {
     policyTypes: IPolicyTypeRegistry;
 };
 
+/**
+ * A permission definition by its unique key: the name and the realm and
+ * client owning it, `null` (or absent) for none.
+ */
+export type PermissionCheckDefinition = {
+    name: string,
+    realmId?: string | null,
+    clientId?: string | null,
+};
+
+export type PermissionCheckDefinitionOptions = {
+    /**
+     * Evaluate the subject as stored (see `PermissionCheckerDataOptions`).
+     */
+    storedIdentity?: boolean,
+};
+
+export type PermissionCheckDefinitionResult = Result<null> & {
+    /**
+     * The next instant a clock-dependent policy could change the answer,
+     * when one can and the subject may observe it.
+     */
+    expiresAt?: Date,
+};
+
 export interface IPermissionCheckerService {
     /**
      * Resolve a permission by id (UUID) or name and evaluate it against the
@@ -79,4 +104,16 @@ export interface IPermissionCheckerService {
         realm?: string,
         options?: ClientOwnedReadOptions,
     ): Promise<Result<null>>;
+
+    /**
+     * `safeCheck` for the definition with exactly this key, a definition
+     * that does not exist answering `success: false` with
+     * `EntityNotFoundError`, and with the instant the answer expires.
+     */
+    safeCheckDefinition(
+        definition: PermissionCheckDefinition,
+        data: Record<string, any>,
+        actor: ActorContext,
+        options?: PermissionCheckDefinitionOptions,
+    ): Promise<PermissionCheckDefinitionResult>;
 }

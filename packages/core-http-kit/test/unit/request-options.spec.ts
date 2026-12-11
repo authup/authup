@@ -47,6 +47,13 @@ const METHODS : Record<string, MethodTable> = {
         check: (o) => [{}, o],
         checkWithMaxAge: (o) => [{}, o],
     },
+    authzen: {
+        getConfiguration: (o) => [o],
+        evaluate: (o) => [{}, o],
+        evaluateWithMaxAge: (o) => [{}, o],
+        evaluations: (o) => [{}, o],
+        evaluationsWithMaxAge: (o) => [{}, o],
+    },
     authorize: {
         getInfo: (o) => [undefined, o],
         confirm: (o) => [{}, o],
