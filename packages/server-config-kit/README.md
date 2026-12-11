@@ -141,6 +141,25 @@ export async function loadConfig(): Promise<Config> {
 - **`mountSchema` mounts every key as optional.** validup strips what nothing claims, so a section is mounted as a child container rather than skipped.
 - **`resolveSchemaData` runs every `resolve` over merged data.** `get(path)` reaches any other key by its document path and resolves that key first if it derives too. Declaration order does not matter; a cycle throws and names the chain.
 
+### Require keys to be set explicitly
+
+```typescript
+import { assertSchemaRequired } from '@authup/server-config-kit';
+
+// an entry: required: true, or
+//   required: { when: ({ get }) => get('env') === 'production' }
+
+const env = readSchemaFromEnv<Config>(SCHEMA);
+const file = readSchemaFromFileTree<Config>(tree, SCHEMA);
+const data = mergeSchemaData<Config>(SCHEMA, buildSchemaDefaults<Config>(SCHEMA), file, env);
+
+assertSchemaRequired<Config>(SCHEMA, data, { source: { env, file } });
+```
+
+- **Presence is read from the sources given, not from `data`.** A value only the defaults produced, or one equal to its default, counts as unset; a key the environment or the file spelled counts as set.
+- **`when` reads `data` through the resolve pass's lazy `get`**, so it may ask for a derived key.
+- **Every missing key is reported in one envix `NotSetError`.** The message names each key's variable and, when a file source is given, its document path; `keys` lists the variables.
+
 ### Check a document and publish its schema
 
 ```typescript
@@ -163,6 +182,8 @@ const document = buildSchemaJSONSchema(SCHEMA, { title: 'my-service' });
 | `env` | `string` | with `readEnv` | Environment variable the key is read from |
 | `readEnv` | `(raw, name) => unknown` | with `env` | Turns the raw string into a value; answering `undefined` leaves the key to the lower layers |
 | `resolve` | `({ value, get }) => value` | no | Derives the final value from what the merge produced and from other keys |
+| `required` | `true` or `{ when: ({ get }) => boolean }` | no | The key must be supplied explicitly by a source; checked by `assertSchemaRequired` |
+| `blank` | `'skip'` or `'reject'` | no | A set but blank (empty or whitespace-only) variable is skipped so the lower layers apply (`skip`, the default), or fails the environment read with envix's `InvalidValueError` naming it (`reject`) |
 
 ### Environment readers
 
@@ -186,13 +207,14 @@ const document = buildSchemaJSONSchema(SCHEMA, { title: 'my-service' });
 | `buildSchemaDefaults` | function | Static and function-valued defaults |
 | `mergeSchemaData` | function | Section-aware layering of the passes above |
 | `resolveSchemaData` | function | Run every entry's `resolve` |
+| `assertSchemaRequired` | function | Throw naming every `required` entry no given source supplied |
 | `mountSchema` | function | Mount one validup validator per key onto a `Container` |
 | `buildSchemaJSONSchema` | function | JSON Schema draft-07 document of the registry |
 | `findUnknownSchemaPaths` | function | Document paths no entry claims |
 | `readEnvString`, `readEnvRaw`, `readEnvInt`, `readEnvBool`, `readEnvBoolStrict`, `readEnvArray`, `readEnvBoolOrString` | function | Environment readers |
 | `readSchemaEntryFromEnv`, `resolveSchemaEnvNames` | function | Single-entry environment read and its variable names |
 | `isSchema`, `isSchemaInput`, `isSchemaEntry`, `isSchemaEntryInput`, `assertSchemaValue` | function | Tell a registry from an entry |
-| `Schema`, `SchemaEntry`, `SchemaInput`, `SchemaEntryInput`, `SchemaEnvReader`, `SchemaResolveContext`, `SchemaEntryResolver`, `SchemaDefineOptions` | type | Declaration shapes |
+| `Schema`, `SchemaEntry`, `SchemaInput`, `SchemaEntryInput`, `SchemaEnvReader`, `SchemaResolveContext`, `SchemaEntryResolver`, `SchemaDefineOptions`, `SchemaEntryRequired`, `SchemaEntryBlank`, `SchemaRequiredContext`, `SchemaRequiredSource`, `SchemaRequiredOptions` | type | Declaration shapes |
 | `SCHEMA_SYMBOL` | constant | The marker `defineSchema` sets |
 
 ## Notes
