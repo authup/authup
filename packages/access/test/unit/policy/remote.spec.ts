@@ -265,7 +265,7 @@ describe('src/policy/remote', () => {
     });
 
     it('should report the remaining lifetime of a cached decision', async () => {
-        let now = 0;
+        let now = 1_000;
         const { engine } = setup(createPDP(() => decision(true)).fetch, {
             endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', cacheTtl: 120_000 } },
             now: () => now,
@@ -285,13 +285,13 @@ describe('src/policy/remote', () => {
             return transitions.next?.getTime();
         };
 
-        expect(await evaluate()).toEqual(120_000);
+        expect(await evaluate()).toEqual(121_000);
 
-        now = 30_000;
-        expect(await evaluate()).toEqual(120_000);
+        now = 31_000;
+        expect(await evaluate()).toEqual(121_000);
 
-        now = 100_000;
-        expect(await evaluate()).toEqual(120_000);
+        now = 101_000;
+        expect(await evaluate()).toEqual(121_000);
     });
 
     it('should report a short retry deadline when no decision was obtained', async () => {

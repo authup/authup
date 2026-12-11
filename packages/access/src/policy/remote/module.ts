@@ -6,6 +6,7 @@
  */
 
 import { isObject } from '@authup/kit';
+import { LRUCache } from 'lru-cache';
 import { z } from 'zod';
 import type { PermissionPolicyBinding } from '../../permission/types.ts';
 import { BuiltInPolicyType } from '../built-in/constants.ts';
@@ -42,10 +43,20 @@ const OWN_KEYS = new Set<string>([
 export class RemotePolicyEvaluator implements IPolicyEvaluator {
     protected options: RemotePolicyTypeOptions;
 
-    protected cache = new Map<string, { decision: boolean, expires: number }>();
+    protected cache : LRUCache<string, boolean>;
 
     constructor(options: RemotePolicyTypeOptions) {
         this.options = options;
+        this.cache = new LRUCache<string, boolean>({
+            max: REMOTE_POLICY_CACHE_SIZE,
+            // read the clock on every access, so an injected clock decides expiry
+            ttlResolution: 0,
+            perf: { now: () => this.now() },
+        });
+    }
+
+    protected now() : number {
+        return this.options.now ? this.options.now() : Date.now();
     }
 
     requires(value: Record<string, any>) : string[] {
@@ -81,7 +92,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
             return this.unevaluable(ctx, 'The identity or the permission of the evaluation is missing.');
         }
 
-        const now = this.options.now ? this.options.now() : Date.now();
+        const now = this.now();
         const ttl = endpoint.cacheTtl ?? 0;
 
         let key : string;
@@ -92,12 +103,12 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
 
             const cached = this.cache.get(key);
 
-            if (cached && cached.expires > now) {
-                this.cache.delete(key);
-                this.cache.set(key, cached);
-                this.reportLifetime(ctx, cached.expires);
+            if (typeof cached === 'boolean') {
+                const remaining = this.cache.getRemainingTTL(key);
 
-                return { success: maybeInvertPolicyOutcome(cached.decision, policy.invert) };
+                this.reportLifetime(ctx, now + (Number.isFinite(remaining) ? remaining : REMOTE_POLICY_DECISION_LIFETIME_MIN));
+
+                return { success: maybeInvertPolicyOutcome(cached, policy.invert) };
             }
 
             decision = await this.request(policy.endpoint, endpoint, request);
@@ -111,12 +122,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         this.reportLifetime(ctx, now + Math.max(ttl, REMOTE_POLICY_DECISION_LIFETIME_MIN));
 
         if (ttl > 0) {
-            this.cache.delete(key);
-            this.cache.set(key, { decision, expires: now + ttl });
-
-            if (this.cache.size > REMOTE_POLICY_CACHE_SIZE) {
-                this.cache.delete(this.cache.keys().next().value as string);
-            }
+            this.cache.set(key, decision, { ttl });
         }
 
         return { success: maybeInvertPolicyOutcome(decision, policy.invert) };
