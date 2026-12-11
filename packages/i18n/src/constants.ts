@@ -133,6 +133,11 @@ export enum TranslatorTranslationClientKey {
     POLICY_TYPE_NOT_REGISTERED = 'policyTypeNotRegistered',
     POLICY_TYPE_NOT_REGISTERED_HINT = 'policyTypeNotRegisteredHint',
     POLICY_OPTIONS_JSON_HINT = 'policyOptionsJsonHint',
+    ATTRIBUTES_POLICY_RESOURCE = 'attributesPolicyResource',
+    ATTRIBUTES_POLICY_RESOURCE_NONE = 'attributesPolicyResourceNone',
+    ATTRIBUTES_POLICY_RESOURCE_HINT = 'attributesPolicyResourceHint',
+    ATTRIBUTES_POLICY_QUERY = 'attributesPolicyQuery',
+    ATTRIBUTES_POLICY_QUERY_HINT = 'attributesPolicyQueryHint',
 
     DECISION_STRATEGY_HINT_UNANIMOUS = 'decisionStrategyHintUnanimous',
     DECISION_STRATEGY_HINT_AFFIRMATIVE = 'decisionStrategyHintAffirmative',

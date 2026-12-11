@@ -39,6 +39,7 @@ import { extractPolicyOptions } from './generated/schema.ts';
 import APolicyBasicForm from './APolicyBasicForm.vue';
 import APolicyTypePicker from './APolicyTypePicker.vue';
 import AAttributeNamesPolicyForm from './attribute-names/AAttributeNamesPolicyForm.vue';
+import AAttributesPolicyForm from './attributes/AAttributesPolicyForm.vue';
 import ACompositePolicyForm from './composite/ACompositePolicyForm.vue';
 import ADatePolicyForm from './date/ADatePolicyForm.vue';
 import AClientMatchPolicyForm from './client-match/AClientMatchPolicyForm.vue';
@@ -86,6 +87,7 @@ export default defineComponent({
             [BuiltInPolicyType.DATE]: ADatePolicyForm,
             [BuiltInPolicyType.TIME]: ATimePolicyForm,
             [BuiltInPolicyType.ATTRIBUTE_NAMES]: AAttributeNamesPolicyForm,
+            [BuiltInPolicyType.ATTRIBUTES]: AAttributesPolicyForm,
         };
 
         const httpClient = injectHTTPClient();

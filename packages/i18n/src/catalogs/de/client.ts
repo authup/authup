@@ -86,6 +86,11 @@ export const TranslatorTranslationClientGerman : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED]: 'nicht registriert',
     [TranslatorTranslationClientKey.POLICY_TYPE_NOT_REGISTERED_HINT]: 'Verweigert, bis der Typ registriert ist. Nur lesbar.',
     [TranslatorTranslationClientKey.POLICY_OPTIONS_JSON_HINT]: 'Die Optionen des Typs als ein JSON-Objekt.',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE]: 'Ressource',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_NONE]: '-- Keine (Schlüssel nicht geprüft) --',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_HINT]: 'Die Entität, die die Abfrage liest. Jeder Schlüssel der Abfrage muss dann eines ihrer Felder sein.',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY]: 'Abfrage',
+    [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY_HINT]: 'Eine Abfrage im MongoDB-Stil über den Datensatz als JSON-Objekt, z. B. der Name gleich admin. Der Operator $regex wird abgelehnt.',
 
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_UNANIMOUS]: 'Alle Richtlinien müssen positiv ausfallen.',
     [TranslatorTranslationClientKey.DECISION_STRATEGY_HINT_AFFIRMATIVE]: 'Mindestens eine Richtlinie muss positiv ausfallen.',
