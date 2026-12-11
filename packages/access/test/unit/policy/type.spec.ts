@@ -111,6 +111,25 @@ describe('src/policy/type', () => {
             .resolves.toEqual({ cidrs: ['10.0.0.0/8'] });
     });
 
+    it('should read a null as no value also when the container mounts invert', async () => {
+        const definition = definePolicyType({
+            type: 'notes',
+            validator: defineSchema()
+                .mount('note', { optional: true }, createValidator(z.string()))
+                .mount('invert', { optional: true }, createValidator(z.boolean()))
+                .build(),
+            evaluator,
+        });
+
+        await expect(definition.validator.run({ note: null, invert: true }))
+            .resolves.toEqual({ invert: true });
+        await expect(definition.validator.run({ invert: 'yes' })).rejects.toThrow();
+        expect(definition.descriptor.options).toEqual({
+            type: 'object',
+            properties: { note: { type: 'string' } },
+        });
+    });
+
     it('should let a custom type travel through the catalog projection', async () => {
         const { validators } = buildPolicyTypeRegistries([...PolicyDefaultTypes, defineIpRange()]);
 

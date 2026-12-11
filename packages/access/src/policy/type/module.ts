@@ -12,27 +12,28 @@ import { z } from 'zod';
 import { isObject } from '@authup/kit';
 import { AUTHORIZATION_POLICY_WITHHELD_TYPE } from '../../permission/authorization/constants.ts';
 import type {
-    JSONSchema,
     PolicyTypeDefinition,
     PolicyTypeDefinitionInput,
     PolicyTypeRegistries,
 } from './types.ts';
+import { POLICY_INVERT_KEY, buildPolicyOptionsSchema, readPolicyOptionsProperties } from './options.ts';
 
 const TYPE_PATTERN = /^[a-z][a-zA-Z0-9]{2,63}$/;
 
-const INVERT_KEY = 'invert';
-
 /**
- * A type's options validator plus the optional `invert` every policy takes.
- * A null sent for an optional option is no value: the form sends it for a
- * cleared option, which the write path then deletes.
+ * A type's options validator, plus an optional `invert` unless it mounts
+ * one. A null sent for an optional option is no value: the form sends it
+ * for a cleared option, which the write path then deletes.
  */
 class PolicyOptionsContainer extends Container<Record<string, any>> {
     constructor(options: Container<Record<string, any>>) {
         super();
 
         this.mount(options);
-        this.mount(INVERT_KEY, { optional: true }, createValidator(z.boolean().nullable()));
+
+        if (!Object.hasOwn(readPolicyOptionsProperties(options.describe()), POLICY_INVERT_KEY)) {
+            this.mount(POLICY_INVERT_KEY, { optional: true }, createValidator(z.boolean().nullable()));
+        }
     }
 
     override async run(
@@ -43,47 +44,13 @@ class PolicyOptionsContainer extends Container<Record<string, any>> {
     }
 }
 
-function readProperties(schema: JSONSchema) : Record<string, unknown> {
-    return isObject(schema.properties) ? schema.properties : {};
-}
-
-/**
- * The options schema of a validator, `invert` excluded. A part the
- * validator cannot describe is `{}` (any value).
- */
-function buildOptionsSchema(validator: Container<Record<string, any>>) : JSONSchema {
-    const output = { ...validator.describe() };
-
-    delete output.$schema;
-
-    const properties = readProperties(output);
-
-    if (!Object.hasOwn(properties, INVERT_KEY)) {
-        return output;
-    }
-
-    output.properties = Object.fromEntries(Object.entries(properties).filter(([key]) => key !== INVERT_KEY));
-
-    const required = Array.isArray(output.required) ?
-        output.required.filter((key) => key !== INVERT_KEY) :
-        [];
-
-    if (required.length > 0) {
-        output.required = required;
-    } else {
-        delete output.required;
-    }
-
-    return output;
-}
-
 /**
  * Define a policy type: its validator, its evaluator and the descriptor a UI
  * renders its options and its data from. The options schema is the
  * validator's own description, so the two cannot disagree.
  *
- * A validator mounting `invert` itself is used as is; any other gets an
- * optional `invert` mounted next to its options.
+ * A validator not mounting `invert` gets an optional one, and a null sent
+ * for an optional option counts as no value.
  */
 export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeDefinition {
     if (!TYPE_PATTERN.test(input.type)) {
@@ -94,16 +61,12 @@ export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeD
         throw new SyntaxError(`The policy type "${input.type}" is reserved.`);
     }
 
-    const description = input.validator.describe();
-
     return {
         type: input.type,
-        validator: Object.hasOwn(readProperties(description), INVERT_KEY) ?
-            input.validator :
-            new PolicyOptionsContainer(input.validator),
+        validator: new PolicyOptionsContainer(input.validator),
         evaluator: input.evaluator,
         descriptor: {
-            options: buildOptionsSchema(input.validator),
+            options: buildPolicyOptionsSchema(input.validator),
             data: input.data ?? {},
         },
     };
