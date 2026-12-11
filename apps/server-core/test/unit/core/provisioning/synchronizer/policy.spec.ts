@@ -554,5 +554,14 @@ describe('core/provisioning/synchronizer/policy', () => {
 
             expect(policyRepository.getAll()).toHaveLength(0);
         });
+
+        it('should check and store a padded resource name trimmed', async () => {
+            await expect(synchronizer.synchronize(declare({ resource: ' role ', query: { firstName: 'alice' } })))
+                .rejects.toThrow('firstName');
+
+            await synchronizer.synchronize(declare({ resource: ' user ', query: { firstName: 'alice' } }));
+
+            expect(policyRepository.getAll()[0]).toMatchObject({ resource: 'user' });
+        });
     });
 });

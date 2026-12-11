@@ -91,6 +91,11 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
         // checked on the merged declaration, the set that is stored
         if (input.attributes.type === BuiltInPolicyType.ATTRIBUTES) {
+            // the api trims it too: a padded name would skip the check
+            if (typeof options.resource === 'string') {
+                options.resource = options.resource.trim();
+            }
+
             assertAttributesPolicyResource(options);
         }
 
