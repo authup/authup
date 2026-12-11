@@ -25,7 +25,7 @@ import {
     Container,
     ValidupError,
 } from 'validup';
-import type { Validator } from 'validup';
+import type { ValidatorFn } from 'validup';
 import { defineIssueItem } from '@ebec/core';
 import { z } from 'zod';
 import { AFormSubmit } from '../../utility/index.ts';
@@ -34,7 +34,7 @@ import { IFieldValidation } from '@ilingo/validup-vue';
 // Cross-field equality between `password` and `passwordRepeat` — runs
 // as a second mount on `passwordRepeat` so the first mount's length
 // validator surfaces its own message independently.
-const createSameAsPassword = (message: () => string): Validator => (ctx) => {
+const createSameAsPassword = (message: () => string): ValidatorFn => (ctx) => {
     const { value } = ctx;
 
     // If the value isn't a string at this point, the prior length
@@ -69,7 +69,7 @@ const createSameAsPassword = (message: () => string): Validator => (ctx) => {
 // `UserValidator` covers `password` for the entity-edit path. This
 // password-only form has its own length + match contract.
 class UserPasswordValidator extends Container<{ password: string; passwordRepeat: string }> {
-    constructor(sameAsPassword: Validator) {
+    constructor(sameAsPassword: ValidatorFn) {
         super();
 
         // Two mounts on `passwordRepeat` — length first (from

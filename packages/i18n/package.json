@@ -59,7 +59,7 @@
     },
     "devDependencies": {
         "@ebec/core": "^1.3.2",
-        "validup": "^2.0.2",
+        "validup": "^3.0.0",
         "vitest": "^5.1.1"
     },
     "publishConfig": {
@@ -67,7 +67,7 @@
     },
     "peerDependencies": {
         "@ebec/core": "^1.3.2",
-        "validup": "^2.0.2"
+        "validup": "^3.0.0"
     },
     "peerDependenciesMeta": {
         "@ebec/core": {

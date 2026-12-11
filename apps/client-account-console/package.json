@@ -38,7 +38,7 @@
         "@iconify-json/fa6-brands": "^1.2.6",
         "@iconify-json/fa6-solid": "^1.2.4",
         "@iconify/vue": "^5.0.6",
-        "@ilingo/vue": "^6.2.0",
+        "@ilingo/vue": "^6.3.0",
         "@ilingo/vuecs": "^0.1.0",
         "@nuxt/icon": "^2.6.4",
         "@rapiq/core": "^2.10.0",
