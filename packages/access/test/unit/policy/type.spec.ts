@@ -139,6 +139,7 @@ describe('src/policy/type', () => {
             .map((definition) => [definition.type, definition.descriptor.options?.required]));
 
         expect(required).toEqual({
+            [BuiltInPolicyType.COMPOSITE]: ['children'],
             [BuiltInPolicyType.ATTRIBUTE_NAMES]: ['names'],
             [BuiltInPolicyType.ATTRIBUTES]: ['query'],
         });
