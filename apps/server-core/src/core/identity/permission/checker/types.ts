@@ -8,6 +8,7 @@
 import type { IPermissionProvider } from '@authup/access';
 import type { Result } from '@authup/kit';
 import type { ActorContext } from '@authup/server-kit';
+import type { ClientOwnedReadOptions, IClientRepository  } from '../../../entities/client/types.ts';
 import type {
     IPermissionRepository,
     IRealmRepository,
@@ -19,6 +20,7 @@ import type { IIdentityPermissionProvider } from '../types.ts';
 export type PermissionCheckerServiceContext = {
     repository: IPermissionRepository;
     realmRepository: IRealmRepository;
+    clientRepository: IClientRepository;
     identityResolver: IIdentityResolver;
     permissionProvider: IPermissionProvider;
     identityPermissionProvider: IIdentityPermissionProvider;
@@ -41,14 +43,15 @@ export interface IPermissionCheckerService {
      * its `realmId` reaches the realm reach factor under `realmMatch`;
      * otherwise it runs a `preEvaluate` (data-less gate check).
      *
-     * @param idOrName Permission UUID or name. Names are resolved within
-     *   the supplied realm (or the resolved fallback realm).
+     * @param idOrName Permission UUID or name. A name is resolved within the
+     *   realm `options.realmId` names (none: the global row) and addresses the row
+     *   `options.clientId` owns (none: the clientless row).
      * @param data Caller-supplied evaluation input. A copy is used
      *   internally.
      * @param actor The caller context: its identity is the default (the HTTP
      *   route passes one only when the request's scopes include `global`),
      *   and its evaluator gates a check for another subject.
-     * @param realm Optional realm id used to disambiguate name lookups.
+     * @param options The realm and the owning client a name is resolved in.
      * @throws {ValidationError} When `data[identity]` is present but malformed.
      * @throws {PermissionError} When the actor may not check for the subject.
      * @throws {EntityNotFoundError} When no permission or subject matches.
@@ -58,7 +61,7 @@ export interface IPermissionCheckerService {
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realm?: string,
+        options?: ClientOwnedReadOptions,
     ): Promise<void>;
 
     /**
@@ -72,6 +75,6 @@ export interface IPermissionCheckerService {
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realm?: string,
+        options?: ClientOwnedReadOptions,
     ): Promise<Result<null>>;
 }

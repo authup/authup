@@ -44,6 +44,7 @@ import {
 import { userSchema } from './schema.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 import { buildSelfWriteAttributeNames } from '../attribute/index.ts';
+import { evaluateUserWrite } from './write.ts';
 
 export type UserServiceContext = {
     repository: IUserRepository;
@@ -304,15 +305,16 @@ export class UserService extends AbstractEntityService implements IUserService {
 
         let isSelfEdit = false;
 
+        const isSelfTarget = !!entity &&
+            !!actor.identity &&
+            actor.identity.type === 'user' &&
+            actor.identity.data.id === entity.id;
+
         if (entity) {
             try {
                 await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_UPDATE });
             } catch (e) {
-                if (
-                    !actor.identity ||
-                    actor.identity.type !== 'user' ||
-                    actor.identity.data.id !== entity.id
-                ) {
+                if (!isSelfTarget) {
                     throw e;
                 }
 
@@ -381,14 +383,16 @@ export class UserService extends AbstractEntityService implements IUserService {
                 validated.emailVerified === entity.emailVerified
             );
 
+            const selfData = () => ({
+                [BuiltInPolicyType.ATTRIBUTES]: validated,
+                [BuiltInPolicyType.ATTRIBUTE_NAMES]: buildSelfWriteAttributeNames(validated),
+            });
+
             if (isSelfEdit) {
-                await evaluateRecord(actor.permissionEvaluator, {
-                    name: PermissionName.USER_SELF_MANAGE,
+                await evaluateUserWrite(actor, {
+                    self: true,
                     realm: entity.realmId,
-                    data: {
-                        [BuiltInPolicyType.ATTRIBUTES]: validated,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: buildSelfWriteAttributeNames(validated),
-                    },
+                    selfData,
                 });
             }
 
@@ -442,11 +446,20 @@ export class UserService extends AbstractEntityService implements IUserService {
                     }
                 }
 
+                // a USER_UPDATE grant not reaching the actor's own row falls
+                // back to the self-manage policy, which judges the write alone
                 if (!isSelfEdit) {
-                    await this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, {
-                        ...next,
-                        ...requested,
-                    }, { realm: (row) => row.realmId });
+                    const grant = await evaluateUserWrite(actor, {
+                        self: isSelfTarget,
+                        realm: stored.realmId,
+                        update: () => this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, {
+                            ...next,
+                            ...requested,
+                        }, { realm: (row) => row.realmId }),
+                        selfData,
+                    });
+
+                    isSelfEdit = grant === 'self';
                 }
 
                 if (!password && validated.password) {

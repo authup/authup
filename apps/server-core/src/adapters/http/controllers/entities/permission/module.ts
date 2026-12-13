@@ -47,9 +47,10 @@ import {
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import {
-    applyRouteRealmIDToBody,
+    applyRouteRealmIdToBody,
     buildActorContext,
-    getRequestRealmID,
+    getRequestClientId,
+    getRequestRealmId,
 } from '../../../request/index.ts';
 import { serveEntityStats } from '../stats.ts';
 
@@ -117,7 +118,7 @@ export class PermissionController {
         @DBody() data: PermissionCreatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<Permission>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.create(data, actor);
@@ -139,7 +140,10 @@ export class PermissionController {
             id,
             data,
             actor,
-            getRequestRealmID(event),
+            {
+                realmId: getRequestRealmId(event),
+                clientId: getRequestClientId(event),
+            },
         );
 
         if (result.success) {
@@ -162,7 +166,10 @@ export class PermissionController {
         const entity = await this.service.getOne(
             id,
             actor,
-            getRequestRealmID(event),
+            {
+                realmId: getRequestRealmId(event),
+                clientId: getRequestClientId(event),
+            },
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(permissionSchema, RECORD_QUERY_PARAMETERS) } };
@@ -175,7 +182,7 @@ export class PermissionController {
         @DBody() data: PermissionUpdatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<Permission>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.update(
@@ -195,7 +202,7 @@ export class PermissionController {
         @DBody() data: PermissionSavePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<Permission>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const {

@@ -191,7 +191,7 @@ Applies to code comments, `.agents/**`, commit messages, issue and PR text, and 
 Gathering several one-purpose modules behind one object relocates logic rather than deepening it. Tried once and reverted (2026-07-04): the `apps/server-core/src/adapters/http/request/helpers/` files became one `RequestContext`, then went back.
 
 - The goal was not reached: a lazily created blank context let every reader degrade to `undefined` exactly as before.
-- Discoverability got worse: `grep getRequestRealmID` landing in a 30-line file beats a method on a 180-line class.
+- Discoverability got worse: `grep getRequestRealmId` landing in a 30-line file beats a method on a 180-line class.
 - Avoiding churn needed a facade, so both surfaces existed.
 
 The value was the boundary tests (`apps/server-core/test/unit/adapters/http/request/`), which needed no restructure. Offer tests and restructure as separate work. Do not re-attempt this one without a concrete need for a single request-scoped state object, and then commit fully instead of keeping both surfaces.

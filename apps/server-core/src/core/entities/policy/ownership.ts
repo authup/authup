@@ -34,7 +34,7 @@ export function assertPolicyTreeOwner(
     parent: Pick<Policy, 'clientId'>,
     child: Pick<Policy, 'clientId'>,
 ): void {
-    if ((parent.clientId ?? null) === (child.clientId ?? null)) {
+    if ((parent.clientId?.toLowerCase() ?? null) === (child.clientId?.toLowerCase() ?? null)) {
         return;
     }
 

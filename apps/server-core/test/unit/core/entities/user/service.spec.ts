@@ -1085,6 +1085,73 @@ describe('core/entities/user/service', () => {
             ).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
         });
 
+        // a USER_UPDATE grant restricted away from the actor's own row, and a
+        // self-manage policy denying `active` (#4063)
+        describe('through a restricted USER_UPDATE grant', () => {
+            const restrictUserUpdate = (actor: FakeActorContext, userId: string) => {
+                actor.permissionEvaluator.setBehavior((call) => {
+                    if (call.method !== 'evaluate') {
+                        return;
+                    }
+
+                    if (call.ctx.name === PermissionName.USER_UPDATE) {
+                        const attributes = call.ctx.data?.get<Partial<User>>(BuiltInPolicyType.ATTRIBUTES);
+
+                        if (attributes?.id === userId) {
+                            throw PermissionError.denied('bound to another user');
+                        }
+
+                        return;
+                    }
+
+                    if (call.ctx.name !== PermissionName.USER_SELF_MANAGE) {
+                        return;
+                    }
+
+                    const names = call.ctx.data?.get<string[]>(BuiltInPolicyType.ATTRIBUTE_NAMES);
+
+                    if (names?.includes('active')) {
+                        throw PermissionError.denied('active');
+                    }
+                });
+            };
+
+            it('should self-edit an allowed field', async () => {
+                const entity = repository.seed(createFakeUser({ name: 'self-restricted' }));
+                const actor = createSelfActor(entity.id);
+
+                restrictUserUpdate(actor, entity.id);
+
+                const result = await service.update(entity.id, { displayName: 'Updated' }, actor);
+
+                expect(result.displayName).toBe('Updated');
+                expect(actor.permissionEvaluator.evaluateCalls).toContainEqual(
+                    expect.objectContaining({ name: PermissionName.USER_SELF_MANAGE }),
+                );
+            });
+
+            it('should refuse a denied field', async () => {
+                const entity = repository.seed(createFakeUser({ name: 'self-restricted-denied', active: true }));
+                const actor = createSelfActor(entity.id);
+
+                restrictUserUpdate(actor, entity.id);
+
+                await expect(service.update(entity.id, { active: false }, actor))
+                    .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+                expect((await repository.findOneById(entity.id))!.active).toBe(true);
+            });
+
+            it('should still refuse the grant on another user', async () => {
+                const entity = repository.seed(createFakeUser({ name: 'other-restricted' }));
+                const actor = createSelfActor(randomUUID());
+
+                restrictUserUpdate(actor, entity.id);
+
+                await expect(service.update(entity.id, { displayName: 'forbidden' }, actor))
+                    .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+            });
+        });
+
         it('should throw when actor lacks both USER_UPDATE and USER_SELF_MANAGE', async () => {
             const entity = repository.seed(createFakeUser({ name: 'self-user' }));
 

@@ -7,7 +7,7 @@
 
 import type { AuthorizationHeader, RequestBaseOptions } from 'hapic';
 import { stringifyAuthorizationHeader } from 'hapic';
-import type { APIRequestOptions } from './types-base.ts';
+import type { APIRequestOptions, ClientOwnedRequestOptions } from './types-base.ts';
 
 /**
  * The per-request config of a call: only `signal`, `timeout` and an
@@ -39,4 +39,15 @@ export function buildRequestConfig(
     }
 
     return output;
+}
+
+/**
+ * Append the owning client a name key addresses (`?clientId=`) to a url.
+ */
+export function appendOwnerClientQuery(url: string, options?: ClientOwnedRequestOptions): string {
+    if (!options?.clientId) {
+        return url;
+    }
+
+    return `${url}${url.includes('?') ? '&' : '?'}clientId=${encodeURIComponent(options.clientId)}`;
 }

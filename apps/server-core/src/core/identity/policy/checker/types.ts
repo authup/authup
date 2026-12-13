@@ -14,6 +14,7 @@ import type {
 } from '../../../entities/index.ts';
 import type { IIdentityPermissionProvider } from '../../permission/types.ts';
 import type { IIdentityResolver } from '../../resolver/types.ts';
+import type { ClientOwnedReadOptions, IClientRepository } from '../../../entities/client/types.ts';
 import type { IPolicyTypeRegistry } from '../../../security/policy/types.ts';
 
 /**
@@ -28,6 +29,7 @@ export type PolicyCheckerServiceContext = {
     repository: IPolicyRepository;
     treeProvider: IPolicyTreeProvider;
     realmRepository: IRealmRepository;
+    clientRepository: IClientRepository;
     identityResolver: IIdentityResolver;
     identityPermissionProvider: IIdentityPermissionProvider;
     policyTypes: IPolicyTypeRegistry;
@@ -44,14 +46,15 @@ export interface IPolicyCheckerService {
      * identity as given, which needs PERMISSION_CHECK reaching the subject's
      * stored realm when it is not the actor's own.
      *
-     * @param idOrName Policy UUID or name. Names are resolved within the
-     *   supplied realm (or the resolved fallback realm).
+     * @param idOrName Policy UUID or name. A name is resolved within the
+     *   realm `options.realmId` names (none: the global row) and addresses the row
+     *   `options.clientId` owns (none: the clientless row).
      * @param data Caller-supplied evaluation input. A copy is used
      *   internally.
      * @param actor The caller context: its identity is the default (the HTTP
      *   route passes one only when the request's scopes include `global`),
      *   and its evaluator gates a check for another subject.
-     * @param realm Optional realm id used to disambiguate name lookups.
+     * @param options The realm and the owning client a name is resolved in.
      * @throws {ValidationError} When `data[identity]` is present but malformed.
      * @throws {PermissionError} When the actor may not check for the subject.
      * @throws {EntityNotFoundError} When no policy or subject matches.
@@ -61,7 +64,7 @@ export interface IPolicyCheckerService {
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realm?: string,
+        options?: ClientOwnedReadOptions,
     ): Promise<void>;
 
     /**
@@ -75,6 +78,6 @@ export interface IPolicyCheckerService {
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realm?: string,
+        options?: ClientOwnedReadOptions,
     ): Promise<Result<null>>;
 }

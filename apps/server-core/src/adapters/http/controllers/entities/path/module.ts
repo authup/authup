@@ -38,9 +38,9 @@ import {
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import {
-    applyRouteRealmIDToBody,
+    applyRouteRealmIdToBody,
     buildActorContext,
-    getRequestRealmID,
+    getRequestRealmId,
 } from '../../../request/index.ts';
 import { serveEntityStats } from '../stats.ts';
 
@@ -85,7 +85,7 @@ export class PathController {
     ): Promise<EntityCollectionResponse<Path>> {
         const actor = buildActorContext(event);
 
-        const { data, meta } = await this.service.getMany(useRequestQuery(event), actor, { realmId: getRequestRealmID(event) });
+        const { data, meta } = await this.service.getMany(useRequestQuery(event), actor, { realmId: getRequestRealmId(event) });
 
         return {
             data,
@@ -116,7 +116,7 @@ export class PathController {
     ): Promise<EntityRecordResponse<Path>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.getOne(id, actor, getRequestRealmID(event));
+        const entity = await this.service.getOne(id, actor, getRequestRealmId(event));
 
         return { data: entity, meta: { schema: describeQuerySchema(pathSchema, RECORD_QUERY_PARAMETERS) } };
     }
@@ -127,7 +127,7 @@ export class PathController {
         @DBody() data: PathCreatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<Path>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.create(data, actor);
@@ -143,7 +143,7 @@ export class PathController {
     ): Promise<EntityRecordResponse<Path>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.update(id, data, actor, getRequestRealmID(event));
+        const entity = await this.service.update(id, data, actor, getRequestRealmId(event));
 
         return { data: entity, meta: {} };
     }
@@ -156,7 +156,7 @@ export class PathController {
     ): Promise<EntityRecordResponse<Path>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.delete(id, actor, getRequestRealmID(event));
+        const entity = await this.service.delete(id, actor, getRequestRealmId(event));
 
         return { data: entity, meta: {} };
     }

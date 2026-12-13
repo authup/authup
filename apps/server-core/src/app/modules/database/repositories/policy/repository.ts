@@ -19,6 +19,7 @@ import {
     UserPermissionEntity,
 } from '../../../../../adapters/database/domains/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
+import { resolveRowWriteLockMode } from '../helpers.ts';
 import { POLICY_ATTRIBUTE_STORE, carryAttributeStoreKeys, saveWithAttributeStore } from '../attribute/store.ts';
 import { EntityRepositoryAdapter, removeAuditedEntityDependents } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
@@ -167,7 +168,7 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
                     .where('policy.parentId IN (:...ids)', { ids: frontier.slice(i, i + DESCENDANT_CHUNK_SIZE) });
 
                 if (this.options.lockRows) {
-                    qb.setLock('pessimistic_write');
+                    qb.setLock(resolveRowWriteLockMode(this.repository.manager));
                 }
 
                 const children = (await qb.getMany()).filter((child) => !seen.has(child.id));

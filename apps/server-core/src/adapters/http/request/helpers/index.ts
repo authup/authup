@@ -6,6 +6,7 @@
  */
 
 export * from './actor.ts';
+export * from './client-id.ts';
 export * from './error-code.ts';
 export * from './grants.ts';
 export * from './identity.ts';

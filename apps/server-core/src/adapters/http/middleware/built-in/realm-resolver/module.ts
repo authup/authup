@@ -8,7 +8,7 @@
 import { EntityNotFoundError } from '@authup/errors';
 import type { IAppEvent } from 'routup';
 import type { IRealmRepository } from '../../../../../core/index.ts';
-import { setRequestRealmID } from '../../../request/index.ts';
+import { setRequestRealmId } from '../../../request/index.ts';
 import type { RealmResolverMiddlewareContext } from './types.ts';
 
 export class RealmResolverMiddleware {
@@ -33,6 +33,6 @@ export class RealmResolverMiddleware {
             throw new EntityNotFoundError(`realm '${value}' not found`);
         }
 
-        setRequestRealmID(event, realm.id);
+        setRequestRealmId(event, realm.id);
     }
 }

@@ -12,14 +12,19 @@ import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
 import { buildStatsURL } from '../../stats/index.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
+import type {
+    APIRequestOptions,
+    ClientOwnedRequestOptions,
+    EntityCollectionResponse,
+    EntityRecordResponse,
+} from '../../types-base.ts';
 import type {
     IRoleAPI,
     RoleCreatePayload,
     RoleSavePayload,
     RoleUpdatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
+import { appendOwnerClientQuery, buildRequestConfig } from '../../utils.ts';
 
 export class RoleAPI extends BaseAPI implements IRoleAPI {
     async getStats(query: EntityStatsQuery<Role> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
@@ -40,8 +45,11 @@ export class RoleAPI extends BaseAPI implements IRoleAPI {
         return response.data;
     }
 
-    async getOne(roleId: Role['id'], record?: EntityQueryInput<Role>, options?: APIRequestOptions): Promise<EntityRecordResponse<Role>> {
-        const response = await this.client.get(`roles/${encodePathSegment(roleId)}${buildQueryString(record)}`, buildRequestConfig(options));
+    async getOne(roleId: Role['id'], record?: EntityQueryInput<Role>, options?: ClientOwnedRequestOptions): Promise<EntityRecordResponse<Role>> {
+        const response = await this.client.get(
+            appendOwnerClientQuery(`roles/${encodePathSegment(roleId)}${buildQueryString(record)}`, options),
+            buildRequestConfig(options),
+        );
 
         return response.data;
     }

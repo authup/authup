@@ -38,6 +38,7 @@ import {
     createNonMasterRealmActor,
 } from '@authup/server-test-kit';
 import { FakePolicyRepository } from '../policy/fake-repository.ts';
+import { FakeClientRepository } from '../client/fake-repository.ts';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { createClientMatchActor, readEvaluatedRecordRealms } from '../../helpers/index.ts';
 import { FakeRoleRepository } from '../role/fake-repository.ts';
@@ -79,6 +80,7 @@ describe('core/entities/permission/service', () => {
         service = new PermissionService({
             repository,
             realmRepository,
+            clientRepository: new FakeClientRepository(),
             roleRepository,
             rolePermissionRepository,
             policyRepository,
@@ -170,6 +172,7 @@ describe('core/entities/permission/service', () => {
             service = new PermissionService({
                 repository,
                 realmRepository,
+                clientRepository: new FakeClientRepository(),
                 roleRepository,
                 rolePermissionRepository,
                 policyRepository: shadowed,
@@ -221,6 +224,52 @@ describe('core/entities/permission/service', () => {
             expect(adminGrant!.realmScope).toBe(RealmScope.ANY);
         });
 
+        it('should grant the created permission to the global admin role, not a namesake (#4059)', async () => {
+            // the namesakes sit first: a name-only lookup would pick one
+            const shadowed = new FakeRoleRepository();
+            const [realmAdmin, ownedAdmin, globalAdmin] = shadowed.seed([
+                {
+                    id: randomUUID(),
+                    name: ROLE_ADMIN_NAME,
+                    realmId: randomUUID(),
+                    clientId: null,
+                },
+                {
+                    id: randomUUID(),
+                    name: ROLE_ADMIN_NAME,
+                    realmId: null,
+                    clientId: randomUUID(),
+                },
+                {
+                    id: randomUUID(),
+                    name: ROLE_ADMIN_NAME,
+                    builtIn: true,
+                    realmId: null,
+                    clientId: null,
+                },
+            ]);
+
+            service = new PermissionService({
+                repository,
+                realmRepository,
+                clientRepository: new FakeClientRepository(),
+                roleRepository: shadowed,
+                rolePermissionRepository,
+                policyRepository,
+                permissionPolicyRepository,
+            });
+
+            const permission = await service.create({ name: 'admin-lookup' }, createAllowAllActor());
+
+            const roleIds = rolePermissionRepository.getAll()
+                .filter((g) => g.permissionId === permission.id)
+                .map((g) => g.roleId);
+
+            expect(roleIds).toEqual([globalAdmin.id]);
+            expect(roleIds).not.toContain(realmAdmin.id);
+            expect(roleIds).not.toContain(ownedAdmin.id);
+        });
+
         it.each([
             PermissionName.ROLE_PERMISSION_UPDATE,
             PermissionName.KEY_CREATE,
@@ -241,11 +290,38 @@ describe('core/entities/permission/service', () => {
             expect(grant!.realmScope).toBe(RealmScope.OWN);
         });
 
+        it('should not grant a created permission to a client-owned role named realm_admin', async () => {
+            const realmAdmin = roleRepository.seed({
+                id: randomUUID(),
+                name: ROLE_REALM_ADMIN_NAME,
+                builtIn: true,
+                realmId: null,
+                clientId: null,
+            });
+            const ownedRealmAdmin = roleRepository.seed({
+                id: randomUUID(),
+                name: ROLE_REALM_ADMIN_NAME,
+                builtIn: false,
+                realmId: null,
+                clientId: randomUUID(),
+            });
+
+            const permission = await service.create({ name: PermissionName.KEY_CREATE }, createAllowAllActor());
+
+            const roleIds = rolePermissionRepository.getAll()
+                .filter((g) => g.permissionId === permission.id)
+                .map((g) => g.roleId);
+
+            expect(roleIds).toContain(realmAdmin.id);
+            expect(roleIds).not.toContain(ownedRealmAdmin.id);
+        });
+
         it('should throw when the admin role is not provisioned', async () => {
             const emptyRoleRepository = new FakeRoleRepository();
             const serviceWithoutAdmin = new PermissionService({
                 repository,
                 realmRepository,
+                clientRepository: new FakeClientRepository(),
                 roleRepository: emptyRoleRepository,
                 rolePermissionRepository,
                 policyRepository,
@@ -813,9 +889,9 @@ describe('core/entities/permission/service', () => {
                     children: [
                         { type: BuiltInPolicyType.CLIENT_MATCH },
                         {
-                            type: BuiltInPolicyType.ATTRIBUTE_NAMES, 
-                            invert: true, 
-                            names: ['secret'], 
+                            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                            invert: true,
+                            names: ['secret'],
                         },
                     ],
                 },
