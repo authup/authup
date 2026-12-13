@@ -134,10 +134,14 @@ export type ClientOwnedReadOptions = {
      * fixes the realm on its own.
      */
     realmId?: string | null,
+    /**
+     * The owning client: its id, or its name in `realmId`.
+     */
     clientId?: string,
 };
 
 export type ClientOwnedRowKeyContext<T extends ObjectLiteral> = {
     repository: Pick<IEntityRepository<T>, 'findOneBy'>,
     realmRepository: Pick<IRealmRepository, 'resolveId'>,
+    clientRepository: Pick<IEntityRepository<Client>, 'findOneBy'>,
 };

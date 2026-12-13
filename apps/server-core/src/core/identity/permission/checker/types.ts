@@ -8,18 +8,19 @@
 import type { IPermissionProvider } from '@authup/access';
 import type { Result } from '@authup/kit';
 import type { ActorContext } from '@authup/server-kit';
+import type { ClientOwnedReadOptions, IClientRepository  } from '../../../entities/client/types.ts';
 import type {
     IPermissionRepository,
     IRealmRepository,
 } from '../../../entities/index.ts';
 import type { IIdentityResolver } from '../../resolver/types.ts';
-import type { ClientOwnedReadOptions } from '../../../entities/client/types.ts';
 import type { IPolicyTypeRegistry } from '../../../security/policy/types.ts';
 import type { IIdentityPermissionProvider } from '../types.ts';
 
 export type PermissionCheckerServiceContext = {
     repository: IPermissionRepository;
     realmRepository: IRealmRepository;
+    clientRepository: IClientRepository;
     identityResolver: IIdentityResolver;
     permissionProvider: IPermissionProvider;
     identityPermissionProvider: IIdentityPermissionProvider;

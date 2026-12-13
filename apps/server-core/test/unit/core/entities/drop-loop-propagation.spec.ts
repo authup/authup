@@ -79,7 +79,11 @@ const cases: Case[] = [
 
         repository.seed([createFakeRole({ realmId })]);
 
-        const service = new RoleService({ repository, realmRepository: new FakeRealmRepository() });
+        const service = new RoleService({
+            repository,
+            realmRepository: new FakeRealmRepository(),
+            clientRepository: new FakeClientRepository(),
+        });
 
         return (actor) => service.getMany({}, actor);
     }],

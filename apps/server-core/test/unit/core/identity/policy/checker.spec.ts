@@ -20,6 +20,7 @@ import { createAllowAllActor } from '@authup/server-test-kit';
 import type { ActorContext } from '@authup/server-kit';
 import type { UserEntity } from '../../../../../src/index.ts';
 import {
+    ClientEntity,
     PolicyRepository,
     RealmEntity,
     UserRepository,
@@ -27,6 +28,7 @@ import {
 import { PolicyCheckerService, PolicyTypeRegistry } from '../../../../../src/core/index.ts';
 import type { IIdentityPermissionProvider } from '../../../../../src/core/index.ts';
 import { IdentityInjectionKey } from '../../../../../src/app/modules/identity/index.ts';
+import { ClientRepositoryAdapter } from '../../../../../src/app/modules/database/repositories/client/repository.ts';
 import { PolicyRepositoryAdapter } from '../../../../../src/app/modules/database/repositories/policy/repository.ts';
 import { RealmRepositoryAdapter } from '../../../../../src/app/modules/database/repositories/realm/repository.ts';
 import { DatabaseInjectionKey } from '../../../../../src/app/index.ts';
@@ -59,6 +61,10 @@ describe('core/identity/policy/checker', () => {
             repository: policyRepository,
             treeProvider: new PolicyRepository(suite.dataSource),
             realmRepository,
+            clientRepository: new ClientRepositoryAdapter({
+                repository: suite.dataSource.getRepository(ClientEntity),
+                realmRepository: realmEntityRepository,
+            }, suite.container.resolve(DatabaseInjectionKey.QueryCache)),
             identityResolver: suite.container.resolve(IdentityInjectionKey.Resolver),
             identityPermissionProvider,
             policyTypes: new PolicyTypeRegistry(),

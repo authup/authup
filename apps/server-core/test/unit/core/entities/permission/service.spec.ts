@@ -38,6 +38,7 @@ import {
     createNonMasterRealmActor,
 } from '@authup/server-test-kit';
 import { FakePolicyRepository } from '../policy/fake-repository.ts';
+import { FakeClientRepository } from '../client/fake-repository.ts';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { createClientMatchActor, readEvaluatedRecordRealms } from '../../helpers/index.ts';
 import { FakeRoleRepository } from '../role/fake-repository.ts';
@@ -79,6 +80,7 @@ describe('core/entities/permission/service', () => {
         service = new PermissionService({
             repository,
             realmRepository,
+            clientRepository: new FakeClientRepository(),
             roleRepository,
             rolePermissionRepository,
             policyRepository,
@@ -170,6 +172,7 @@ describe('core/entities/permission/service', () => {
             service = new PermissionService({
                 repository,
                 realmRepository,
+                clientRepository: new FakeClientRepository(),
                 roleRepository,
                 rolePermissionRepository,
                 policyRepository: shadowed,
@@ -249,6 +252,7 @@ describe('core/entities/permission/service', () => {
             service = new PermissionService({
                 repository,
                 realmRepository,
+                clientRepository: new FakeClientRepository(),
                 roleRepository: shadowed,
                 rolePermissionRepository,
                 policyRepository,
@@ -317,6 +321,7 @@ describe('core/entities/permission/service', () => {
             const serviceWithoutAdmin = new PermissionService({
                 repository,
                 realmRepository,
+                clientRepository: new FakeClientRepository(),
                 roleRepository: emptyRoleRepository,
                 rolePermissionRepository,
                 policyRepository,
@@ -884,9 +889,9 @@ describe('core/entities/permission/service', () => {
                     children: [
                         { type: BuiltInPolicyType.CLIENT_MATCH },
                         {
-                            type: BuiltInPolicyType.ATTRIBUTE_NAMES, 
-                            invert: true, 
-                            names: ['secret'], 
+                            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                            invert: true,
+                            names: ['secret'],
                         },
                     ],
                 },

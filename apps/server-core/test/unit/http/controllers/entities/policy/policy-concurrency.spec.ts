@@ -16,6 +16,8 @@ import {
     it,
 } from 'vitest';
 import {
+    ClientEntity,
+    ClientRepositoryAdapter,
     DatabaseInjectionKey,
     PolicyRepository,
     PolicyRepositoryAdapter,
@@ -62,6 +64,10 @@ describe('http/controllers/policy (concurrency)', () => {
             realmRepository,
             suite.container.resolve(DatabaseInjectionKey.QueryCache),
         );
+        const clientRepository = new ClientRepositoryAdapter({
+            repository: suite.dataSource.getRepository(ClientEntity),
+            realmRepository,
+        }, suite.container.resolve(DatabaseInjectionKey.QueryCache));
 
         service = new PolicyService({
             repository: new PolicyRepositoryAdapter({
@@ -69,6 +75,7 @@ describe('http/controllers/policy (concurrency)', () => {
                 realmRepository,
             }),
             realmRepository: realmRepositoryAdapter,
+            clientRepository,
             policyTypes: new PolicyTypeRegistry(),
         });
 
@@ -80,6 +87,7 @@ describe('http/controllers/policy (concurrency)', () => {
         slowService = new PolicyService({
             repository: gated,
             realmRepository: realmRepositoryAdapter,
+            clientRepository,
             policyTypes: new PolicyTypeRegistry(),
         });
     });

@@ -26,6 +26,7 @@ import { BuiltInPolicyType, PermissionError } from '@authup/access';
 import { roleSchema } from '../../../../../src/core/entities/role/schema.ts';
 import { RoleService } from '../../../../../src/core/entities/role/service.ts';
 import { decodeQuery, readDefaultFieldNames } from '../../../../../src/core/query/index.ts';
+import { FakeClientRepository } from '../client/fake-repository.ts';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { createClientMatchActor, readEvaluatedRecordRealms } from '../../helpers/index.ts';
 import { FakeRoleRepository } from './fake-repository.ts';
@@ -50,6 +51,7 @@ describe('core/entities/role/service', () => {
         service = new RoleService({
             repository,
             realmRepository,
+            clientRepository: new FakeClientRepository(),
         });
     });
 
@@ -68,9 +70,9 @@ describe('core/entities/role/service', () => {
 
         it('should evaluate the whole row of a projected read and answer the projection', async () => {
             repository.seed([createFakeRole({
-                name: 'projected', 
-                displayName: 'Projected', 
-                realmId: randomUUID(), 
+                name: 'projected',
+                displayName: 'Projected',
+                realmId: randomUUID(),
             })]);
 
             const actor = createAllowAllActor();
@@ -932,9 +934,9 @@ describe('core/entities/role/service', () => {
                     children: [
                         { type: BuiltInPolicyType.CLIENT_MATCH },
                         {
-                            type: BuiltInPolicyType.ATTRIBUTE_NAMES, 
-                            invert: true, 
-                            names: ['secret'], 
+                            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                            invert: true,
+                            names: ['secret'],
                         },
                     ],
                 },

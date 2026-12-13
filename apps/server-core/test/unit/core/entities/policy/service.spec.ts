@@ -28,6 +28,7 @@ import {
 import { z } from 'zod';
 import { PolicyService } from '../../../../../src/core/entities/policy/service.ts';
 import { PolicyTypeRegistry } from '../../../../../src/core/security/policy/registry.ts';
+import { FakeClientRepository } from '../client/fake-repository.ts';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { readEvaluatedRecordRealms } from '../../helpers/index.ts';
 import { FakePolicyRepository } from './fake-repository.ts';
@@ -43,6 +44,7 @@ describe('core/entities/policy/service', () => {
         service = new PolicyService({
             repository,
             realmRepository,
+            clientRepository: new FakeClientRepository(),
             policyTypes: new PolicyTypeRegistry(),
         });
     });
@@ -758,6 +760,7 @@ describe('core/entities/policy/service', () => {
             service = new PolicyService({
                 repository,
                 realmRepository: new FakeRealmRepository(),
+                clientRepository: new FakeClientRepository(),
                 policyTypes: new PolicyTypeRegistry([
                     definePolicyType({
                         type: 'custom',
@@ -1194,6 +1197,7 @@ describe('core/entities/policy/service', () => {
             const custom = new PolicyService({
                 repository,
                 realmRepository,
+                clientRepository: new FakeClientRepository(),
                 policyTypes: new PolicyTypeRegistry([
                     definePolicyType({
                         type: 'ipRange',

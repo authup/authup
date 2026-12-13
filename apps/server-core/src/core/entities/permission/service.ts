@@ -29,7 +29,7 @@ import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/serv
 import type { IPermissionPolicyRepository } from '../permission-policy/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';
 import { isRealmReachable } from '../realm/helpers.ts';
-import type { ClientOwnedReadOptions } from '../client/types.ts';
+import type { ClientOwnedReadOptions, IClientRepository } from '../client/types.ts';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IRoleRepository } from '../role/types.ts';
 import type { IRolePermissionRepository } from '../role-permission/types.ts';
@@ -48,6 +48,7 @@ import { REALM_ADMIN_EXCLUDED_PERMISSIONS, REALM_ADMIN_OWN_REACH_PERMISSIONS } f
 export type PermissionServiceContext = {
     repository: IPermissionRepository;
     realmRepository: IRealmRepository;
+    clientRepository: IClientRepository;
     roleRepository: IRoleRepository;
     rolePermissionRepository: IRolePermissionRepository;
     policyRepository: IPolicyRepository;
@@ -65,6 +66,8 @@ export class PermissionService extends AbstractEntityService implements IPermiss
 
     protected realmRepository: IRealmRepository;
 
+    protected clientRepository: IClientRepository;
+
     protected roleRepository: IRoleRepository;
 
     protected rolePermissionRepository: IRolePermissionRepository;
@@ -79,6 +82,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
         super();
         this.repository = ctx.repository;
         this.realmRepository = ctx.realmRepository;
+        this.clientRepository = ctx.clientRepository;
         this.roleRepository = ctx.roleRepository;
         this.rolePermissionRepository = ctx.rolePermissionRepository;
         this.policyRepository = ctx.policyRepository;
@@ -148,6 +152,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
         const row = await findClientOwnedRowByKey(idOrName, {
             repository: this.repository,
             realmRepository: this.realmRepository,
+            clientRepository: this.clientRepository,
         }, options);
         const entity = row ? await this.repository.findOneById(row.id) : null;
 

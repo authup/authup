@@ -14,7 +14,7 @@ import type {
 } from '../../../entities/index.ts';
 import type { IIdentityPermissionProvider } from '../../permission/types.ts';
 import type { IIdentityResolver } from '../../resolver/types.ts';
-import type { ClientOwnedReadOptions } from '../../../entities/client/types.ts';
+import type { ClientOwnedReadOptions, IClientRepository } from '../../../entities/client/types.ts';
 import type { IPolicyTypeRegistry } from '../../../security/policy/types.ts';
 
 /**
@@ -29,6 +29,7 @@ export type PolicyCheckerServiceContext = {
     repository: IPolicyRepository;
     treeProvider: IPolicyTreeProvider;
     realmRepository: IRealmRepository;
+    clientRepository: IClientRepository;
     identityResolver: IIdentityResolver;
     identityPermissionProvider: IIdentityPermissionProvider;
     policyTypes: IPolicyTypeRegistry;

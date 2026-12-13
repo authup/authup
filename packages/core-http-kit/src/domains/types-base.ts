@@ -72,6 +72,9 @@ export type APIRequestOptions = {
  * the row that client owns.
  */
 export type ClientOwnedRequestOptions = APIRequestOptions & {
+    /**
+     * The owning client's id, or its name when the read names a realm.
+     */
     clientId?: string,
 };
 

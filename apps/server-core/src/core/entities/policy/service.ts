@@ -47,6 +47,7 @@ import {
     widenToSchema,
 } from '../../query/index.ts';
 import { policySchema } from './schema.ts';
+import type { IClientRepository } from '../client/types.ts';
 import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import { assertPolicyTreeOwner } from './ownership.ts';
 
@@ -83,6 +84,7 @@ function applyUpdate<T extends Record<string, any>>(row: T, validated: Partial<T
 export type PolicyServiceContext = {
     repository: IPolicyRepository;
     realmRepository: IRealmRepository;
+    clientRepository: IClientRepository;
     /**
      * The process's policy types: their validators decide which options a
      * policy stores (a type absent here accepts none), and their
@@ -102,6 +104,8 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
     protected realmRepository: IRealmRepository;
 
+    protected clientRepository: IClientRepository;
+
     protected validator: PolicyValidator;
 
     protected attributesValidator: PolicyAttributesValidator;
@@ -112,6 +116,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         super();
         this.repository = ctx.repository;
         this.realmRepository = ctx.realmRepository;
+        this.clientRepository = ctx.clientRepository;
         this.policyTypes = ctx.policyTypes;
         this.validator = new PolicyValidator();
         this.attributesValidator = new PolicyAttributesValidator(ctx.policyTypes.validators);
@@ -189,6 +194,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         const row = await findClientOwnedRowByKey(idOrName, {
             repository: this.repository,
             realmRepository: this.realmRepository,
+            clientRepository: this.clientRepository,
         }, options);
         const entity = row ? await this.repository.findOneById(row.id) : null;
 

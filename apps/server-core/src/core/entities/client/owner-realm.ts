@@ -6,6 +6,7 @@
  */
 
 import { isUUID } from '@authup/kit';
+import type { ObjectLiteral } from '@authup/kit';
 import { ValidationError } from '@authup/errors';
 import type { Client, Realm } from '@authup/core-kit';
 import type { ActorContext, IEntityRepository } from '@authup/server-kit';
@@ -150,6 +151,9 @@ async function findClientOwnedRow<T extends ClientOwnedRow>(
  * role, policy) addresses: by id the one row, by name the row the given
  * client owns, or with no client the clientless row only, never a
  * namesake a client owns.
+ *
+ * The client is a uuid, or a name looked up in the given realm: client
+ * names repeat across realms, so a name without a realm matches nothing.
  */
 export async function findClientOwnedRowByKey<T extends ClientOwnedRow>(
     key: string,
@@ -161,14 +165,7 @@ export async function findClientOwnedRowByKey<T extends ClientOwnedRow>(
             return ctx.repository.findOneBy(where);
         }
 
-        if (options.clientId && !isUUID(options.clientId)) {
-            return null;
-        }
-
-        const criteria: Record<string, any> = {
-            ...where,
-            clientId: options.clientId ? options.clientId.toLowerCase() : null,
-        };
+        const criteria: Record<string, any> = { ...where, clientId: null };
 
         if (typeof options.realmId === 'string') {
             const realmId = await ctx.realmRepository.resolveId(options.realmId);
@@ -182,6 +179,37 @@ export async function findClientOwnedRowByKey<T extends ClientOwnedRow>(
             criteria.realmId = null;
         }
 
+        if (options.clientId) {
+            const clientId = await resolveOwningClientId(options.clientId, criteria.realmId, ctx);
+
+            if (!clientId) {
+                return null;
+            }
+
+            criteria.clientId = clientId;
+        }
+
         return ctx.repository.findOneBy(criteria);
     });
+}
+
+async function resolveOwningClientId<T extends ObjectLiteral>(
+    key: string,
+    realmId: string | null | undefined,
+    ctx: ClientOwnedRowKeyContext<T>,
+): Promise<string | null> {
+    if (isUUID(key)) {
+        return key.toLowerCase();
+    }
+
+    if (!realmId) {
+        return null;
+    }
+
+    const client = await ctx.clientRepository.findOneBy({
+        name: key.trim().toLowerCase(),
+        realmId,
+    });
+
+    return client ? client.id : null;
 }

@@ -21,6 +21,7 @@ import { PermissionService } from '../../../../../src/core/entities/permission/s
 import { PolicyService } from '../../../../../src/core/entities/policy/service.ts';
 import { RoleService } from '../../../../../src/core/entities/role/service.ts';
 import { PolicyTypeRegistry } from '../../../../../src/core/security/policy/registry.ts';
+import { FakeClientRepository } from './fake-repository.ts';
 import { FakePermissionRepository } from '../permission/fake-repository.ts';
 import { FakePolicyRepository } from '../policy/fake-repository.ts';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
@@ -38,12 +39,18 @@ type Subject = {
     getOne(key: string, realm: string | undefined, clientId?: string): Promise<OwnedRow>,
 };
 
-const subjects : Record<string, (realmRepository: FakeRealmRepository) => Subject> = {
-    permission: (realmRepository) => {
+type SubjectContext = {
+    realmRepository: FakeRealmRepository,
+    clientRepository: FakeClientRepository,
+};
+
+const subjects : Record<string, (ctx: SubjectContext) => Subject> = {
+    permission: ({ realmRepository, clientRepository }) => {
         const repository = new FakePermissionRepository();
         const service = new PermissionService({
             repository,
             realmRepository,
+            clientRepository,
             roleRepository: new FakeRoleRepository(),
             rolePermissionRepository: new FakeEntityRepository(),
             policyRepository: new FakePolicyRepository(),
@@ -58,11 +65,12 @@ const subjects : Record<string, (realmRepository: FakeRealmRepository) => Subjec
             }) as Promise<Permission & OwnedRow>,
         };
     },
-    policy: (realmRepository) => {
+    policy: ({ realmRepository, clientRepository }) => {
         const repository = new FakePolicyRepository();
         const service = new PolicyService({
             repository,
             realmRepository,
+            clientRepository,
             policyTypes: new PolicyTypeRegistry(),
         });
 
@@ -71,9 +79,13 @@ const subjects : Record<string, (realmRepository: FakeRealmRepository) => Subjec
             getOne: (key, realm, clientId) => service.getOne(key, createAllowAllActor(), { realmId: realm, clientId }) as Promise<Policy & OwnedRow>,
         };
     },
-    role: (realmRepository) => {
+    role: ({ realmRepository, clientRepository }) => {
         const repository = new FakeRoleRepository();
-        const service = new RoleService({ repository, realmRepository });
+        const service = new RoleService({
+            repository,
+            realmRepository,
+            clientRepository,
+        });
 
         // a role is not read under a realm route: the realm stays open
         return {
@@ -91,7 +103,15 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
         let subject: Subject;
 
         beforeEach(() => {
-            subject = subjects[name](new FakeRealmRepository());
+            const clientRepository = new FakeClientRepository();
+
+            clientRepository.seed({
+                id: clientId,
+                name: 'app',
+                realmId,
+            });
+
+            subject = subjects[name]({ realmRepository: new FakeRealmRepository(), clientRepository });
         });
 
         function seed(owner: string | null): OwnedRow {
@@ -148,6 +168,39 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
                 .rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
         });
 
+        if (name === 'role') {
+            it('should answer 404 for a name with a client name, since a role read leaves the realm open', async () => {
+                seed(clientId);
+
+                await expect(subject.getOne('foo', realmId, 'app'))
+                    .rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+            });
+        } else {
+            it('should answer the owned row for a name with its client name in the realm', async () => {
+                seed(null);
+
+                const owned = seed(clientId);
+
+                const entity = await subject.getOne('foo', realmId, 'App');
+
+                expect(entity.id).toEqual(owned.id);
+            });
+
+            it('should answer 404 for a client name of another realm', async () => {
+                seed(clientId);
+
+                await expect(subject.getOne('foo', randomUUID(), 'app'))
+                    .rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+            });
+
+            it('should answer 404 for a client name no client carries', async () => {
+                seed(clientId);
+
+                await expect(subject.getOne('foo', realmId, 'unknown'))
+                    .rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+            });
+        }
+
         it('should answer an owned row by its id', async () => {
             const owned = seed(clientId);
 
@@ -159,11 +212,24 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
 
     describe('findClientOwnedRowByKey', () => {
         let repository: FakeEntityRepository<OwnedRow>;
-        let realmRepository: FakeRealmRepository;
+        let ctx: {
+            repository: FakeEntityRepository<OwnedRow>,
+            realmRepository: FakeRealmRepository,
+            clientRepository: FakeClientRepository,
+        };
 
         beforeEach(() => {
             repository = new FakeEntityRepository<OwnedRow>({ defaults: { realmId: null, clientId: null } });
-            realmRepository = new FakeRealmRepository();
+            ctx = {
+                repository,
+                realmRepository: new FakeRealmRepository(),
+                clientRepository: new FakeClientRepository(),
+            };
+            ctx.clientRepository.seed({
+                id: clientId,
+                name: 'app',
+                realmId,
+            });
         });
 
         it('should pin the global row when the realm is null', async () => {
@@ -171,7 +237,7 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
 
             const global = repository.seed({ name: 'foo' });
 
-            const entity = await findClientOwnedRowByKey('foo', { repository, realmRepository }, { realmId: null });
+            const entity = await findClientOwnedRowByKey('foo', ctx, { realmId: null });
 
             expect(entity?.id).toEqual(global.id);
         });
@@ -179,7 +245,7 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
         it('should match nothing when the realm is null and only a realm holds the name', async () => {
             repository.seed({ name: 'foo', realmId });
 
-            await expect(findClientOwnedRowByKey('foo', { repository, realmRepository }, { realmId: null }))
+            await expect(findClientOwnedRowByKey('foo', ctx, { realmId: null }))
                 .resolves.toBeNull();
         });
 
@@ -190,15 +256,28 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
                 clientId,
             });
 
-            const entity = await findClientOwnedRowByKey('foo', { repository, realmRepository }, { realmId: null, clientId });
+            const entity = await findClientOwnedRowByKey('foo', ctx, { realmId: null, clientId });
 
             expect(entity?.id).toEqual(owned.id);
+        });
+
+        it('should match nothing for a client name without a realm', async () => {
+            repository.seed({
+                name: 'foo',
+                realmId,
+                clientId,
+            });
+
+            await expect(findClientOwnedRowByKey('foo', ctx, { clientId: 'app' }))
+                .resolves.toBeNull();
+            await expect(findClientOwnedRowByKey('foo', ctx, { realmId: null, clientId: 'app' }))
+                .resolves.toBeNull();
         });
 
         it('should match nothing in a realm that does not resolve', async () => {
             repository.seed({ name: 'foo', realmId });
 
-            await expect(findClientOwnedRowByKey('foo', { repository, realmRepository }, { realmId: 'unknown-realm' }))
+            await expect(findClientOwnedRowByKey('foo', ctx, { realmId: 'unknown-realm' }))
                 .resolves.toBeNull();
         });
     });
