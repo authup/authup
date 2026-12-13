@@ -47,9 +47,9 @@ import {
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import {
-    applyRouteRealmIDToBody,
+    applyRouteRealmIdToBody,
     buildActorContext,
-    getRequestRealmID,
+    getRequestRealmId,
     useRequestIdentity,
     useRequestScopes,
 } from '../../../request/index.ts';
@@ -136,7 +136,7 @@ export class ClientController {
 
             const entity = await this.repository.findOneByIdOrName(
                 identity!.id,
-                getRequestRealmID(event),
+                getRequestRealmId(event),
             );
 
             if (!entity) {
@@ -164,7 +164,7 @@ export class ClientController {
             id,
             actor,
             useRequestQuery(event),
-            getRequestRealmID(event),
+            getRequestRealmId(event),
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(clientSchema, RECORD_QUERY_PARAMETERS) } };
@@ -176,7 +176,7 @@ export class ClientController {
         @DBody() data: ClientCreatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<Client>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.create(data, actor);
@@ -191,7 +191,7 @@ export class ClientController {
         @DBody() data: ClientUpdatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<Client>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.update(id, data, actor);
@@ -207,7 +207,7 @@ export class ClientController {
         @DBody() data: ClientSavePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<Client>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const {
@@ -245,7 +245,7 @@ export class ClientController {
             id,
             data,
             actor,
-            getRequestRealmID(event),
+            getRequestRealmId(event),
         );
 
         return { data: entity, meta: { secret } };

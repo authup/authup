@@ -16,7 +16,7 @@ export interface IPermissionRepository extends IEntityRepository<Permission> {
 
 export interface IPermissionService extends IReadScoper {
     getMany(query: Record<string, any>, actor: ActorContext): Promise<EntityRepositoryFindManyResult<Permission>>;
-    getOne(idOrName: string, actor: ActorContext, realm?: string, options?: ClientOwnedReadOptions): Promise<Permission>;
+    getOne(idOrName: string, actor: ActorContext, options?: ClientOwnedReadOptions): Promise<Permission>;
     create(data: Record<string, any>, actor: ActorContext): Promise<Permission>;
     update(idOrName: string, data: Record<string, any>, actor: ActorContext): Promise<Permission>;
     save(

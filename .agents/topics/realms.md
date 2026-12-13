@@ -232,10 +232,10 @@ trust-anchor, event, session, consent. Junction controllers are flat.
 - `RealmResolverMiddleware` is mounted at `/realms/:realmId/:nested`
   (`HTTPMiddlewareModule.mountRealmResolver`) AHEAD of the authorization
   middleware, which needs the route realm to resolve a Basic name. It resolves
-  a UUID or name and stores the UUID with `setRequestRealmID` on `event.store`,
+  a UUID or name and stores the UUID with `setRequestRealmId` on `event.store`,
   not `event.params`, because the route re-extracts `:realmId` from the URL
   afterwards. An unknown realm answers 404.
-- Controllers read `getRequestRealmID(event)`
+- Controllers read `getRequestRealmId(event)`
   (`adapters/http/request/helpers/realm-id.ts`).
 - The `:nested` segment keeps the middleware off `RealmController`'s own routes
   (`/realms/:id`, `.well-known`, `jwks`): an unknown name on `PUT /realms/:id`
@@ -245,7 +245,7 @@ trust-anchor, event, session, consent. Junction controllers are flat.
   reintroduce `resolve(...)` + `if (realm)`: dropping the filter matches a
   cross-realm row.
 - **Route realm wins silently over body realm on writes**
-  (`applyRouteRealmIDToBody`, no mismatch error).
+  (`applyRouteRealmIdToBody`, no mismatch error).
 - The dual mount is routing only, never an authorization shortcut: reach is
   evaluated against the entity's realm.
 - **`GET /realms/:id` carries `meta.endpoints`** (`{ issuer,

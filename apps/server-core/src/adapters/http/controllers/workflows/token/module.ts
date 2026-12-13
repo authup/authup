@@ -68,7 +68,7 @@ import {
 import type { CertificateSource } from '../../../request/index.ts';
 import {
     buildActorContext,
-    getRequestRealmID,
+    getRequestRealmId,
     setRequestIdentity,
     setRequestScopes,
     useRequestIdentity,
@@ -597,7 +597,7 @@ export class TokenController {
      * addressed by UUID still resolves in its own realm.
      */
     protected async applyRouteRealm(event: IAppEvent) : Promise<void> {
-        const realmId = getRequestRealmID(event);
+        const realmId = getRequestRealmId(event);
 
         if (!realmId) {
             return;

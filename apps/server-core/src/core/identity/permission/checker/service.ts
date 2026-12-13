@@ -31,26 +31,24 @@ export class PermissionCheckerService implements IPermissionCheckerService {
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realm?: string,
         options: ClientOwnedReadOptions = {},
     ): Promise<void> {
         const input = await buildPermissionCheckerData(data, actor, this.ctx);
 
-        await this.evaluate(idOrName, input, realm, options);
+        await this.evaluate(idOrName, input, options);
     }
 
     async safeCheck(
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realm?: string,
         options: ClientOwnedReadOptions = {},
     ): Promise<Result<null>> {
         // outside the try: being refused the subject answers the request, not the check
         const input = await buildPermissionCheckerData(data, actor, this.ctx);
 
         try {
-            await this.evaluate(idOrName, input, realm, options);
+            await this.evaluate(idOrName, input, options);
 
             return { success: true, data: null };
         } catch (e) {
@@ -61,12 +59,11 @@ export class PermissionCheckerService implements IPermissionCheckerService {
     protected async evaluate(
         idOrName: string,
         input: Record<string, any>,
-        realm: string | undefined,
         options: ClientOwnedReadOptions,
     ): Promise<void> {
         // a name without a realm names the global row, without a client the clientless one
         const entity = await findClientOwnedRowByKey(idOrName, this.ctx, {
-            realm: realm ?? null,
+            realmId: options.realmId ?? null,
             clientId: options.clientId,
         });
 

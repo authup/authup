@@ -123,7 +123,7 @@ export class RoleService extends AbstractEntityService implements IRoleService {
         const row = await findClientOwnedRowByKey(idOrName, {
             repository: this.repository,
             realmRepository: this.realmRepository,
-        }, { clientId: options.clientId });
+        }, options);
         const entity = row ? await this.repository.findOneById(row.id) : null;
 
         if (!entity) {

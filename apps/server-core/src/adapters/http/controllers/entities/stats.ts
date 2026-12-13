@@ -10,7 +10,7 @@ import type { SchemaDescription } from '@rapiq/core';
 import { useRequestQuery } from '@routup/basic/query';
 import type { IAppEvent } from 'routup';
 import type { IEntityStatsService } from '../../../../core/index.ts';
-import { buildActorContext, getRequestRealmID } from '../../request/index.ts';
+import { buildActorContext, getRequestRealmId } from '../../request/index.ts';
 
 /**
  * The body of every `GET /<entity>/@stats`: the statistic under the route
@@ -30,7 +30,7 @@ export async function serveEntityStats<
     const { data, meta } = await service.getMany(
         useRequestQuery(event),
         buildActorContext(event),
-        { realmId: getRequestRealmID(event) },
+        { realmId: getRequestRealmId(event) },
     );
 
     return {

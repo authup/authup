@@ -128,19 +128,16 @@ export type ClientOwnedDefinitionsContext = {
  * the clientless row only.
  */
 export type ClientOwnedReadOptions = {
+    /**
+     * The realm (id or name) a name is looked up in. `null` pins the
+     * global row, `undefined` leaves the realm open. An owning client
+     * fixes the realm on its own.
+     */
+    realmId?: string | null,
     clientId?: string,
 };
 
 export type ClientOwnedRowKeyContext<T extends ObjectLiteral> = {
     repository: Pick<IEntityRepository<T>, 'findOneBy'>,
     realmRepository: Pick<IRealmRepository, 'resolveId'>,
-};
-
-export type ClientOwnedRowKeyOptions = ClientOwnedReadOptions & {
-    /**
-     * The realm (id or name) a name is looked up in. `null` pins the
-     * global row, `undefined` leaves the realm open. An owning client
-     * fixes the realm on its own.
-     */
-    realm?: string | null,
 };

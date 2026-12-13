@@ -11,7 +11,7 @@ import type { Client, Realm } from '@authup/core-kit';
 import type { ActorContext, IEntityRepository } from '@authup/server-kit';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IdOrNameCondition } from '../id-or-name.ts';
-import type { ClientOwnedRowKeyContext, ClientOwnedRowKeyOptions } from './types.ts';
+import type { ClientOwnedReadOptions, ClientOwnedRowKeyContext } from './types.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 
 type ClientOwnedInput = {
@@ -154,7 +154,7 @@ async function findClientOwnedRow<T extends ClientOwnedRow>(
 export async function findClientOwnedRowByKey<T extends ClientOwnedRow>(
     key: string,
     ctx: ClientOwnedRowKeyContext<T>,
-    options: ClientOwnedRowKeyOptions = {},
+    options: ClientOwnedReadOptions = {},
 ): Promise<T | null> {
     return findOneByIdOrNameKey(key, ctx.repository, async (where) => {
         if (where.id) {
@@ -170,15 +170,15 @@ export async function findClientOwnedRowByKey<T extends ClientOwnedRow>(
             clientId: options.clientId ? options.clientId.toLowerCase() : null,
         };
 
-        if (typeof options.realm === 'string') {
-            const realmId = await ctx.realmRepository.resolveId(options.realm);
+        if (typeof options.realmId === 'string') {
+            const realmId = await ctx.realmRepository.resolveId(options.realmId);
 
             if (!realmId) {
                 return null;
             }
 
             criteria.realmId = realmId;
-        } else if (options.realm === null && !options.clientId) {
+        } else if (options.realmId === null && !options.clientId) {
             criteria.realmId = null;
         }
 

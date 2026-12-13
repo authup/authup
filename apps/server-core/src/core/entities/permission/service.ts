@@ -141,7 +141,6 @@ export class PermissionService extends AbstractEntityService implements IPermiss
     async getOne(
         idOrName: string,
         actor: ActorContext,
-        realm?: string,
         options: ClientOwnedReadOptions = {},
     ): Promise<Permission> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
@@ -149,7 +148,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
         const row = await findClientOwnedRowByKey(idOrName, {
             repository: this.repository,
             realmRepository: this.realmRepository,
-        }, { realm, clientId: options.clientId });
+        }, options);
         const entity = row ? await this.repository.findOneById(row.id) : null;
 
         if (!entity) {

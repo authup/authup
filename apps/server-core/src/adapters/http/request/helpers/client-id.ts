@@ -12,7 +12,7 @@ import type { IAppEvent } from 'routup';
  * The owning client a name key of a permission, role or policy addresses
  * (`?clientId=`). Without it a name addresses the clientless row.
  */
-export function getRequestOwnerClientID(event: IAppEvent): string | undefined {
+export function getRequestClientId(event: IAppEvent): string | undefined {
     const value = useRequestQuery(event, 'clientId');
 
     if (typeof value !== 'string' || value.length === 0) {

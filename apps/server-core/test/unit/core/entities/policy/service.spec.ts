@@ -574,7 +574,7 @@ describe('core/entities/policy/service', () => {
             const actor = createRealmBoundActor(realmId);
 
             await expect(service.getOne(root.id, actor)).resolves.toMatchObject({ id: root.id });
-            await expect(service.getOne(root.id, actor, undefined, { expanded: true }))
+            await expect(service.getOne(root.id, actor, { expanded: true }))
                 .rejects.toThrow(PermissionError);
         });
 
@@ -584,7 +584,7 @@ describe('core/entities/policy/service', () => {
             const child = seedNode('reach-child', { realmId, parentId: root.id });
             const grandchild = seedNode('reach-grandchild', { realmId, parentId: child.id });
 
-            const tree = await service.getOne(root.id, createRealmBoundActor(realmId), undefined, { expanded: true });
+            const tree = await service.getOne(root.id, createRealmBoundActor(realmId), { expanded: true });
 
             expect(tree.children).toEqual([expect.objectContaining({
                 id: child.id,

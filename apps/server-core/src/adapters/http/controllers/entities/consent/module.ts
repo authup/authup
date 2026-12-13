@@ -30,7 +30,7 @@ import {
 } from '../../../../../core/index.ts';
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
-import { buildActorContext, getRequestRealmID } from '../../../request/index.ts';
+import { buildActorContext, getRequestRealmId } from '../../../request/index.ts';
 
 export type ConsentControllerContext = {
     service: IConsentService,
@@ -54,7 +54,7 @@ export class ConsentController {
         const {
             data,
             meta,
-        } = await this.service.getMany(useRequestQuery(event), actor, { realmId: getRequestRealmID(event) });
+        } = await this.service.getMany(useRequestQuery(event), actor, { realmId: getRequestRealmId(event) });
 
         return {
             data,
@@ -73,7 +73,7 @@ export class ConsentController {
     ): Promise<EntityRecordResponse<Consent>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.getOne(id, actor, { realmId: getRequestRealmID(event) });
+        const entity = await this.service.getOne(id, actor, { realmId: getRequestRealmId(event) });
 
         return { data: entity, meta: { schema: describeQuerySchema(consentSchema, RECORD_QUERY_PARAMETERS) } };
     }
@@ -86,7 +86,7 @@ export class ConsentController {
     ): Promise<EntityRecordResponse<Consent>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.delete(id, actor, { realmId: getRequestRealmID(event) });
+        const entity = await this.service.delete(id, actor, { realmId: getRequestRealmId(event) });
 
         return { data: entity, meta: {} };
     }

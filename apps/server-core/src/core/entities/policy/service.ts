@@ -182,7 +182,6 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
     async getOne(
         idOrName: string,
         actor: ActorContext,
-        realm?: string,
         options: PolicyGetOneOptions = {},
     ): Promise<Policy> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
@@ -190,7 +189,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         const row = await findClientOwnedRowByKey(idOrName, {
             repository: this.repository,
             realmRepository: this.realmRepository,
-        }, { realm, clientId: options.clientId });
+        }, options);
         const entity = row ? await this.repository.findOneById(row.id) : null;
 
         if (!entity) {

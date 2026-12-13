@@ -46,15 +46,14 @@ export interface IPolicyCheckerService {
      * stored realm when it is not the actor's own.
      *
      * @param idOrName Policy UUID or name. A name is resolved within the
-     *   supplied realm (none: the global row) and addresses the row
+     *   realm `options.realmId` names (none: the global row) and addresses the row
      *   `options.clientId` owns (none: the clientless row).
      * @param data Caller-supplied evaluation input. A copy is used
      *   internally.
      * @param actor The caller context: its identity is the default (the HTTP
      *   route passes one only when the request's scopes include `global`),
      *   and its evaluator gates a check for another subject.
-     * @param realm Optional realm id used to disambiguate name lookups.
-     * @param options The client owning the row a name addresses.
+     * @param options The realm and the owning client a name is resolved in.
      * @throws {ValidationError} When `data[identity]` is present but malformed.
      * @throws {PermissionError} When the actor may not check for the subject.
      * @throws {EntityNotFoundError} When no policy or subject matches.
@@ -64,7 +63,6 @@ export interface IPolicyCheckerService {
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realm?: string,
         options?: ClientOwnedReadOptions,
     ): Promise<void>;
 
@@ -79,7 +77,6 @@ export interface IPolicyCheckerService {
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realm?: string,
         options?: ClientOwnedReadOptions,
     ): Promise<Result<null>>;
 }
