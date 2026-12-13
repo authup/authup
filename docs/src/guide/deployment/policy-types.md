@@ -144,6 +144,10 @@ const registries = buildPolicyTypeRegistries([
 ]);
 ```
 
+To ask an endpoint through another transport (mTLS, a proxy, an existing HTTP client),
+pass `clientFactory: ({ endpoint, url }) => client`, returning an `IAuthZENClient`; it is
+called once per endpoint, and `fetch` and `authorization` are then not read.
+
 ## Resource servers
 
 The authorization catalog (`GET /authorization`) carries policies of every type, and

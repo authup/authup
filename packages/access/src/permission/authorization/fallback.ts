@@ -81,9 +81,9 @@ export class AuthorizationFallbackPolicyEngine implements IPolicyEngine {
 
     protected cache: LRUCache<string, boolean>;
 
-    protected inflight = new Map<string, Promise<AuthZENDecision>>();
+    protected inflight: Map<string, Promise<AuthZENDecision>>;
 
-    protected queue: Queued[] = [];
+    protected queue: Queued[];
 
     protected timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -95,6 +95,8 @@ export class AuthorizationFallbackPolicyEngine implements IPolicyEngine {
             ttlResolution: 0,
             perf: { now: () => this.now() },
         });
+        this.inflight = new Map();
+        this.queue = [];
     }
 
     protected now() : number {

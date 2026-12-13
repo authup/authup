@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { IAuthZENClient } from '../../authzen/types.ts';
 import type { BasePolicy } from '../types.ts';
 
 export type RemotePolicyEndpoint = {
@@ -69,8 +70,23 @@ export type RemotePolicyAuthorization = {
     invalidate?(endpoint: string): void,
 };
 
+export type RemotePolicyClientContext = {
+    /**
+     * The key of the configured endpoint.
+     */
+    endpoint: string,
+    url: string,
+};
+
 export type RemotePolicyTypeOptions = {
     endpoints: Record<string, RemotePolicyEndpoint>,
+    /**
+     * Builds the client an endpoint is asked through, once per endpoint
+     * (the least recently used beyond 100 are dropped). Default: an
+     * `AuthZENHTTPClient` over `fetch` and `authorization`, which are not
+     * read when a factory is given.
+     */
+    clientFactory?: (context: RemotePolicyClientContext) => IAuthZENClient,
     authorization?: RemotePolicyAuthorization,
     /**
      * Called when a decision could not be obtained; the policy then evaluates

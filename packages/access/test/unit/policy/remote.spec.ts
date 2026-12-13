@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { RemotePolicy, RemotePolicyTypeOptions } from '../../../src/index.ts';
+import type { RemotePolicy, RemotePolicyClientContext, RemotePolicyTypeOptions } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     PolicyData,
@@ -333,6 +333,32 @@ describe('src/policy/remote', () => {
 
         expect(output.resource ?? undefined).toBeUndefined();
         expect(output.properties ?? undefined).toBeUndefined();
+    });
+
+    it('should ask through the client a factory builds, once per endpoint', async () => {
+        const pdp = createPDP(() => decision(true));
+        const contexts : RemotePolicyClientContext[] = [];
+        const requests : unknown[] = [];
+        const { engine } = setup(pdp.fetch, {
+            clientFactory: (context) => {
+                contexts.push(context);
+
+                return {
+                    evaluate: async (request) => {
+                        requests.push(request);
+
+                        return { decision: false };
+                    },
+                };
+            },
+        });
+
+        expect((await engine.evaluate(remote(), bag())).success).toBe(false);
+        expect((await engine.evaluate(remote(), bag())).success).toBe(false);
+
+        expect(contexts).toEqual([{ endpoint: 'pdp', url: 'https://pdp.example/access/v1/evaluation' }]);
+        expect(requests).toHaveLength(2);
+        expect(pdp.calls).toHaveLength(0);
     });
 
     it('should not evaluate a request that cannot be serialized', async () => {

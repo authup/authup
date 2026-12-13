@@ -42,7 +42,7 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
 
     protected maxAge: number;
 
-    protected absent = new WeakMap<Promise<Catalog>, Set<string>>();
+    protected absent: WeakMap<Promise<Catalog>, Set<string>>;
 
     constructor(options: AuthorizationCatalogCacheOptions) {
         const maxAge = options.maxAge ?? AUTHORIZATION_CATALOG_CACHE_MAX_AGE;
@@ -57,6 +57,7 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
 
         this.options = options;
         this.maxAge = maxAge;
+        this.absent = new WeakMap();
     }
 
     get(): Promise<Catalog> {

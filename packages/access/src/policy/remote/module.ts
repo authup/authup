@@ -39,7 +39,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
 
     protected cache : LRUCache<string, boolean>;
 
-    protected clients = new LRUCache<string, IAuthZENClient>({ max: REMOTE_POLICY_CLIENT_CACHE_SIZE });
+    protected clients: LRUCache<string, IAuthZENClient>;
 
     constructor(options: RemotePolicyTypeOptions) {
         this.options = options;
@@ -49,6 +49,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
             ttlResolution: 0,
             perf: { now: () => this.now() },
         });
+        this.clients = new LRUCache<string, IAuthZENClient>({ max: REMOTE_POLICY_CLIENT_CACHE_SIZE });
     }
 
     protected now() : number {
@@ -134,25 +135,31 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         let client = this.clients.get(name);
 
         if (!client) {
-            const { authorization } = this.options;
-
-            client = new AuthZENHTTPClient({
-                url,
-                fetch: this.options.fetch,
-                ...(authorization ?
-                    {
-                        authorization: {
-                            get: () => authorization.get(name),
-                            ...(authorization.invalidate ? { invalidate: () => authorization.invalidate!(name) } : {}),
-                        },
-                    } :
-                    {}),
-            });
+            client = this.options.clientFactory ?
+                this.options.clientFactory({ endpoint: name, url }) :
+                this.createClient(name, url);
 
             this.clients.set(name, client);
         }
 
         return client;
+    }
+
+    protected createClient(name: string, url: string) : IAuthZENClient {
+        const { authorization } = this.options;
+
+        return new AuthZENHTTPClient({
+            url,
+            fetch: this.options.fetch,
+            ...(authorization ?
+                {
+                    authorization: {
+                        get: () => authorization.get(name),
+                        ...(authorization.invalidate ? { invalidate: () => authorization.invalidate!(name) } : {}),
+                    },
+                } :
+                {}),
+        });
     }
 
     protected reportLifetime(ctx: PolicyEvaluationContext, until: number) {
