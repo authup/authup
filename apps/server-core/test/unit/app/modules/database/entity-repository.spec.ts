@@ -111,8 +111,8 @@ describe('app/modules/database/repositories/entity', () => {
 
             expect((await roles.findOneByIdOrName(role.id))?.id).toEqual(role.id);
             expect((await roles.findOneByIdOrName(role.name))?.id).toEqual(role.id);
-            expect((await roles.findOneByIdOrName(role.name, realm.id))?.id).toEqual(role.id);
-            expect((await roles.findOneByIdOrName(role.name, realm.name))?.id).toEqual(role.id);
+            expect((await roles.findOneByIdOrName(role.name, { realmKey: realm.id }))?.id).toEqual(role.id);
+            expect((await roles.findOneByIdOrName(role.name, { realmKey: realm.name }))?.id).toEqual(role.id);
         });
 
         it('should fall back to a uuid-shaped name when no row has that id', async () => {
@@ -122,7 +122,7 @@ describe('app/modules/database/repositories/entity', () => {
                 created.push({ target: RoleEntity, id: role.id });
 
                 expect((await roles.findOneByIdOrName(name))?.id).toEqual(role.id);
-                expect((await roles.findOneByIdOrName(name, realm.id))?.id).toEqual(role.id);
+                expect((await roles.findOneByIdOrName(name, { realmKey: realm.id }))?.id).toEqual(role.id);
                 await expect(roles.findOneById(name)).resolves.toBeNull();
             }
         });
@@ -134,14 +134,14 @@ describe('app/modules/database/repositories/entity', () => {
             created.push({ target: RoleEntity, id: byName.id });
 
             expect((await roles.findOneByIdOrName(byId.id))?.id).toEqual(byId.id);
-            expect((await roles.findOneByIdOrName(byId.id, realm.id))?.id).toEqual(byId.id);
+            expect((await roles.findOneByIdOrName(byId.id, { realmKey: realm.id }))?.id).toEqual(byId.id);
         });
 
         it('should match nothing within a realm key that resolves to no realm', async () => {
             const role = await createRole();
 
-            await expect(roles.findOneByName(role.name, randomUUID())).resolves.toBeNull();
-            await expect(roles.findOneByName(role.name, 'no-such-realm')).resolves.toBeNull();
+            await expect(roles.findOneByName(role.name, { realmKey: randomUUID() })).resolves.toBeNull();
+            await expect(roles.findOneByName(role.name, { realmKey: 'no-such-realm' })).resolves.toBeNull();
         });
 
         it('should answer null for a non-uuid id without querying', async () => {
@@ -231,7 +231,7 @@ describe('app/modules/database/repositories/entity', () => {
             created.push({ target: UserAttributeEntity, id: property.id });
 
             const byId = await users.findOneById(user.id);
-            const byName = await users.findOneByName(user.name, realm.id);
+            const byName = await users.findOneByName(user.name, { realmKey: realm.id });
             const list = await users.findMany(await decodeQuery(
                 { filter: { id: user.id } },
                 { schema: EntityType.USER },

@@ -23,7 +23,7 @@ import {
 } from '@authup/core-kit';
 import type { User } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
-import type { IRealmRepository } from '../realm/types.ts';
+import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import type { IPathRepository } from '../path/types.ts';
 import type { EventRequestContext } from '../event/types.ts';
 import type { ISessionManager } from '../../authentication/session/types.ts';
@@ -167,7 +167,7 @@ export class UserService extends AbstractEntityService implements IUserService {
         idOrName: string,
         actor: ActorContext,
         query?: Record<string, any>,
-        realmId?: string,
+        options?: RealmReadOptions,
     ): Promise<User> {
         const permissionNames = [
             PermissionName.USER_READ,
@@ -197,7 +197,7 @@ export class UserService extends AbstractEntityService implements IUserService {
             userSchema,
             ['realmId', 'id'],
         );
-        const entity = await this.repository.findOne(idOrName, parsed, realmId);
+        const entity = await this.repository.findOne(idOrName, parsed, options);
 
         if (!entity) {
             throw new EntityNotFoundError();

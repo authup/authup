@@ -9,12 +9,17 @@ import type { Client, Realm, Role } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
 import type { PermissionPolicyBinding } from '@authup/access';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
+import type {
+    ActorContext,
+    EntityRepositoryFindManyResult,
+    EntityRepositoryLookupOptions,
+    IEntityRepository,
+} from '@authup/server-kit';
 import type { IRealmProvisioner } from '../../provisioning/types.ts';
 import type { IPermissionRepository } from '../permission/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';
 import type { IReadScoper } from '../../query/scope.ts';
-import type { IRealmRepository } from '../realm/types.ts';
+import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 
 /**
  * One system-provisioned public client (plan 079): `admin-console` or
@@ -41,7 +46,7 @@ export interface ISystemClientProvisioner extends IRealmProvisioner {
 export interface IClientRepository extends IEntityRepository<Client> {
     checkUniqueness(data: Partial<Client>, existing?: Client): Promise<void>;
 
-    findOne(id: string, query?: IQuery, realm?: string): Promise<Client | null>;
+    findOne(id: string, query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<Client | null>;
 
     findOneWithSecret(where: Record<string, any>): Promise<Client | null>;
 
@@ -79,7 +84,7 @@ export interface IClientService extends IReadScoper {
         idOrName: string,
         actor: ActorContext,
         query?: Record<string, any>,
-        realmId?: string,
+        options?: RealmReadOptions,
     ): Promise<Client>;
     create(data: Record<string, any>, actor: ActorContext): Promise<Client>;
     update(idOrName: string, data: Record<string, any>, actor: ActorContext): Promise<Client>;
@@ -102,7 +107,7 @@ export interface IClientService extends IReadScoper {
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realmId?: string,
+        options?: RealmReadOptions,
     ): Promise<ClientSecretRotateResult>;
     /**
      * Decrypt an encrypted stored secret in place for a reader who passed
@@ -133,11 +138,11 @@ export type ClientOwnedReadOptions = {
      * global row, `undefined` leaves the realm open. An owning client
      * fixes the realm on its own.
      */
-    realmId?: string | null,
+    realmKey?: string | null,
     /**
-     * The owning client: its id, or its name in `realmId`.
+     * The owning client: its id, or its name in `realmKey`.
      */
-    clientId?: string,
+    clientKey?: string,
 };
 
 export type ClientOwnedRowKeyContext<T extends ObjectLiteral> = {

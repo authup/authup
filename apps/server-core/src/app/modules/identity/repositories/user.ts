@@ -9,6 +9,7 @@ import type { User, UserPermission, UserRole } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
 import { buildCollectionTag, buildRecordTag } from '@rapiq/cache';
+import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { Repository } from 'typeorm';
 import { In } from 'typeorm';
 import type { IRealmRepository, IUserIdentityRepository, IdentityProviderMapperElement } from '../../../../core/index.ts';
@@ -54,15 +55,15 @@ export class UserIdentityRepository implements IUserIdentityRepository {
         return isUUID(id) ? this.findById(id) : null;
     }
 
-    async findOneByName(name: string, realm?: string): Promise<User | null> {
-        return this.findByName(name, realm);
+    async findOneByName(name: string, options?: EntityRepositoryLookupOptions): Promise<User | null> {
+        return this.findByName(name, options);
     }
 
     /**
      * A uuid-shaped key is tried as an id first and, on a miss, as a name:
      * a name may be shaped like a uuid. An id match wins.
      */
-    async findOneByIdOrName(idOrName: string, realm?: string): Promise<User | null> {
+    async findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<User | null> {
         if (isUUID(idOrName)) {
             const entity = await this.findById(idOrName);
 
@@ -71,7 +72,7 @@ export class UserIdentityRepository implements IUserIdentityRepository {
             }
         }
 
-        return this.findByName(idOrName, realm);
+        return this.findByName(idOrName, options);
     }
 
     async findOneBy(where: Record<string, any>): Promise<User | null> {
@@ -98,12 +99,12 @@ export class UserIdentityRepository implements IUserIdentityRepository {
         return entity ? this.hydrate(entity) : null;
     }
 
-    private async findByName(name: string, realmKey?: string) : Promise<User | null> {
+    private async findByName(name: string, options?: EntityRepositoryLookupOptions) : Promise<User | null> {
         const entity = await findIdentityByName({
             repository: this.repository,
             alias: 'user',
             realmRepository: this.realmRepository,
-        }, name, realmKey);
+        }, name, options);
 
         return entity ? this.hydrate(entity) : null;
     }

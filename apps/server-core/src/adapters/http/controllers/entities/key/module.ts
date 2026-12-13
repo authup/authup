@@ -104,7 +104,7 @@ export class KeyController {
     ): Promise<EntityRecordResponse<Key>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.getOne(id, actor, getRequestRealmId(event));
+        const entity = await this.service.getOne(id, actor, { realmKey: getRequestRealmId(event) });
 
         return { data: entity, meta: { schema: describeQuerySchema(keySchema, RECORD_QUERY_PARAMETERS) } };
     }
@@ -131,7 +131,7 @@ export class KeyController {
     ): Promise<EntityRecordResponse<Key>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.update(id, data, actor, getRequestRealmId(event));
+        const entity = await this.service.update(id, data, actor, { realmKey: getRequestRealmId(event) });
 
         return { data: entity, meta: {} };
     }

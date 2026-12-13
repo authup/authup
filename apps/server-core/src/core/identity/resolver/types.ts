@@ -6,6 +6,7 @@
  */
 
 import type { Identity, IdentityType } from '@authup/core-kit';
+import type { RealmReadOptions } from '../../entities/realm/types.ts';
 import type {
     IClientIdentityRepository,
     IUserIdentityRepository,
@@ -20,7 +21,7 @@ export interface IIdentityResolver {
     /**
      * A credential entry point: an id or a name, the name scoped by `realmKey`.
      */
-    resolve(type: `${IdentityType}`, key: string, realmKey?: string) : Promise<Identity | null>
+    resolve(type: `${IdentityType}`, key: string, options?: RealmReadOptions) : Promise<Identity | null>
 
     /**
      * A token subject or another stored reference: by id only, never a name.

@@ -176,7 +176,8 @@ const createClientRepository = () : FakeClientRepository => {
 
             return client;
         },
-        findOneByIdOrName: async (idOrName, realmId) => {
+        findOneByIdOrName: async (idOrName, options) => {
+            const realmId = options?.realmKey;
             const client = clients.get(idOrName);
 
             if (!client || (realmId && client.realmId !== realmId)) {

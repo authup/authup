@@ -405,7 +405,7 @@ describe('core/entities/client/service', () => {
                 realmId,
             })]);
 
-            const result = await service.getOne('scoped-client', createAllowAllActor(), undefined, realmId);
+            const result = await service.getOne('scoped-client', createAllowAllActor(), undefined, { realmKey: realmId });
 
             expect(result.name).toBe('scoped-client');
         });
@@ -414,7 +414,7 @@ describe('core/entities/client/service', () => {
             repository.seed([createFakeClient({ name: 'some-client' })]);
 
             await expect(
-                service.getOne('some-client', createAllowAllActor(), undefined, randomUUID()),
+                service.getOne('some-client', createAllowAllActor(), undefined, { realmKey: randomUUID() }),
             ).rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
         });
 

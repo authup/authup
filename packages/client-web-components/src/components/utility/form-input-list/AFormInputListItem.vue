@@ -15,7 +15,7 @@ import { Container } from 'validup';
 import { useValidup } from '@validup/vue';
 import { z } from 'zod';
 import type { PropType } from 'vue';
-import { defineComponent, reactive } from 'vue';
+import { computed, defineComponent, reactive } from 'vue';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { DEFAULT_BUTTON_SIZE } from '../../../core/index.ts';
 
@@ -65,7 +65,8 @@ export default defineComponent({
     setup(props, ctx) {
         const form = reactive({ name: props.name ?? '' });
 
-        const v = useValidup(createItemValidator(props.minLength, props.maxLength), form, { detached: true });
+        const validator = computed(() => createItemValidator(props.minLength, props.maxLength));
+        const v = useValidup(validator, form, { detached: true });
 
         const handleUpdated = () => {
             ctx.emit('updated', v.fields.name.$model.value);
@@ -88,8 +89,8 @@ export default defineComponent({
         v-slot="{ value }"
         :field="v.fields.name"
     >
-        <!-- a new, untouched entry is dropped on submit, so it shows no issue -->
-        <VCFormGroup :validation="v.fields.name.$dirty.value ? value : undefined">
+        <!-- a blank, untouched entry is dropped on submit, so it shows no issue -->
+        <VCFormGroup :validation="v.fields.name.$dirty.value || v.fields.name.$model.value ? value : undefined">
             <VCFormInput
                 v-model="v.fields.name.$model.value"
                 @change="handleUpdated"

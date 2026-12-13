@@ -27,7 +27,7 @@ export class ClientAuthenticator extends BaseCredentialsAuthenticator<Client> {
     }
 
     async authenticate(key: string, secret: string, realmId?: string): Promise<Client> {
-        const identity = await this.identityResolver.resolve(IdentityType.CLIENT, key, realmId);
+        const identity = await this.identityResolver.resolve(IdentityType.CLIENT, key, { realmKey: realmId });
 
         if (!identity || identity.type !== IdentityType.CLIENT) {
             throw new EntityCredentialsInvalidError({ entity: 'client' });

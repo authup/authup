@@ -49,6 +49,7 @@ import {
 import { assertTokenExchangeAuthority } from '../client-token-exchange-capability/helpers.ts';
 import type { IClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/types.ts';
 import { trustAnchorSchema } from './schema.ts';
+import type { RealmReadOptions } from '../realm/types.ts';
 
 export type TrustAnchorServiceContext = {
     repository: ITrustAnchorRepository,
@@ -138,11 +139,11 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
     async getOne(
         idOrName: string,
         actor: ActorContext,
-        realmId?: string,
+        options?: RealmReadOptions,
     ): Promise<TrustAnchor> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName, realmId);
+        const entity = await this.repository.findOneByIdOrName(idOrName, options);
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -212,11 +213,11 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realmId?: string,
+        options?: RealmReadOptions,
     ): Promise<TrustAnchor> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.KEY_UPDATE });
 
-        let entity = await this.repository.findOneByIdOrName(idOrName, realmId);
+        let entity = await this.repository.findOneByIdOrName(idOrName, options);
 
         if (!entity) {
             throw new EntityNotFoundError();
