@@ -103,4 +103,29 @@ describe('AFormInputList', () => {
 
         wrapper.unmount();
     });
+
+    it('should show the issue of a prefilled entry before it is edited', async () => {
+        const { wrapper } = mountKitComponent(AFormInputList, { names: ['a'] });
+
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('The minimum length allowed is 2');
+
+        wrapper.unmount();
+    });
+
+    it('should hold an entry to the bounds the list has now', async () => {
+        const { wrapper } = mountKitComponent(AFormInputList, { names: ['abc'], itemMaxLength: 4 });
+
+        await flushPromises();
+
+        expect(wrapper.text()).not.toContain('maximum length');
+
+        await wrapper.setProps({ itemMaxLength: 2 });
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('The maximum length allowed is 2');
+
+        wrapper.unmount();
+    });
 });
