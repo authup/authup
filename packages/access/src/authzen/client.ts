@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { deserialize, serialize } from '@rapiq/core';
 import { isObject } from '@authup/kit';
 import type {
     AuthZENDecision,
@@ -54,11 +55,11 @@ export class AuthZENHTTPClient implements IAuthZENClient {
         this.options = options;
 
         if (options.batchUrl) {
-            this.evaluations = this.evaluateMany;
+            this.evaluateMany = this.requestMany;
         }
     }
 
-    evaluations?: IAuthZENClient['evaluations'];
+    evaluateMany?: IAuthZENClient['evaluateMany'];
 
     async evaluate(request: AuthZENEvaluationRequest, options: AuthZENRequestOptions = {}) : Promise<AuthZENDecision> {
         const { payload, maxAge } = await this.request(this.options.url, request, options);
@@ -66,7 +67,7 @@ export class AuthZENHTTPClient implements IAuthZENClient {
         return toDecision(payload, maxAge);
     }
 
-    protected async evaluateMany(
+    protected async requestMany(
         request: AuthZENEvaluationsRequest,
         options: AuthZENRequestOptions = {},
     ) : Promise<AuthZENDecision[]> {
@@ -97,7 +98,7 @@ export class AuthZENHTTPClient implements IAuthZENClient {
         }
 
         return {
-            payload: await response.json(),
+            payload: deserialize(await response.text()),
             maxAge: readAuthZENMaxAge(response.headers.get('cache-control')),
         };
     }
@@ -118,7 +119,7 @@ export class AuthZENHTTPClient implements IAuthZENClient {
         return fetcher(url, {
             method: 'POST',
             headers,
-            body: JSON.stringify(body),
+            body: serialize(body),
             ...(options.signal ? { signal: options.signal } : {}),
             redirect: 'error',
         });

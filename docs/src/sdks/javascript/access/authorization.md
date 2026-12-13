@@ -472,8 +472,9 @@ const { decision } = await client.authzen.evaluate({
   pending or unevaluable one. A permission that does not exist is answered
   `false` with `context.error.status` 404, as the check route embeds it. A
   malformed request is 400, an anonymous one 401.
-- The batch form takes `subject`, `action`, `resource` and `context` as
-  defaults each entry of `evaluations` replaces key by key, and
+- The batch form (`client.authzen.evaluateMany()`) takes `subject`, `action`,
+  `resource` and `context` as defaults each entry of `evaluations` replaces
+  key by key, and
   `options.evaluations_semantic` (`execute_all`, `deny_on_first_deny`,
   `permit_on_first_permit`). At most 64 evaluations.
 - The answer carries `Cache-Control: private, no-cache`, plus `max-age=N` when

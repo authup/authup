@@ -76,7 +76,7 @@ export class AuthZENService {
      * `context` are defaults an evaluation replaces key by key. Without
      * evaluations the request is a single evaluation and answered as one.
      */
-    async evaluations(
+    async evaluateMany(
         input: Record<string, any>,
         actor: ActorContext,
     ) : Promise<AuthZENServiceResult<AuthZENEvaluationsResponse | AuthZENEvaluationResponse>> {

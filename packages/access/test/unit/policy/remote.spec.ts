@@ -344,7 +344,11 @@ describe('src/policy/remote', () => {
             },
         });
 
-        const result = await engine.evaluate(remote(), bag({ size: 1n }));
+        const cyclic : Record<string, unknown> = {};
+
+        cyclic.self = cyclic;
+
+        const result = await engine.evaluate(remote(), bag({ size: cyclic }));
 
         expect(result.unevaluable).toBe(true);
         expect(errors).toHaveLength(1);

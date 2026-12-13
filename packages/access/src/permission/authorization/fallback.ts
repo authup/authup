@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { serialize } from '@rapiq/core';
 import type { Issue } from '@ebec/core';
 import { ErrorCode } from '@authup/errors';
 import { LRUCache } from 'lru-cache';
@@ -126,7 +127,7 @@ export class AuthorizationFallbackPolicyEngine implements IPolicyEngine {
         }
 
         const now = this.now();
-        const key = JSON.stringify(request);
+        const key = serialize(request);
         const cached = this.cache.get(key);
 
         if (typeof cached === 'boolean') {
@@ -204,8 +205,8 @@ export class AuthorizationFallbackPolicyEngine implements IPolicyEngine {
         const { client } = this.options;
         const signal = AbortSignal.timeout(this.options.timeout ?? AUTHORIZATION_FALLBACK_TIMEOUT_DEFAULT);
 
-        if (queued.length > 1 && client.evaluations) {
-            client.evaluations({ evaluations: queued.map((entry) => entry.request) }, { signal })
+        if (queued.length > 1 && client.evaluateMany) {
+            client.evaluateMany({ evaluations: queued.map((entry) => entry.request) }, { signal })
                 .then((answers) => {
                     queued.forEach((entry, index) => {
                         const answer = answers[index];

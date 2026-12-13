@@ -75,7 +75,7 @@ describe('src/domains/workflows/authzen', () => {
             { status: 200, body: { evaluations: [{ decision: true }, { decision: false }] } }));
         const client = new Client({ baseURL: 'http://authup.test', transport });
 
-        const response = await client.authzen.evaluations({ ...request, evaluations: [{}, {}] });
+        const response = await client.authzen.evaluateMany({ ...request, evaluations: [{}, {}] });
 
         expect(response).toEqual({ evaluations: [{ decision: true }, { decision: false }] });
         await expect(client.authzen.getConfiguration()).resolves.toEqual({ policy_decision_point: 'http://authup.test' });
@@ -88,7 +88,7 @@ describe('src/domains/workflows/authzen', () => {
         const { transport } = createTransport(() => ({ status: 200, body }));
         const decider = createAuthZENClient(new Client({ baseURL: 'http://authup.test', transport }));
 
-        await expect(decider.evaluations!({ evaluations: [request] })).resolves.toEqual([{ decision: false }]);
+        await expect(decider.evaluateMany!({ evaluations: [request] })).resolves.toEqual([{ decision: false }]);
 
         body = { decision: 'yes' };
 

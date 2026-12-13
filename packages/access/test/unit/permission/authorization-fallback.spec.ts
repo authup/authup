@@ -54,10 +54,10 @@ class FakeClient implements IAuthZENClient {
         return this.answer(request);
     }
 
-    evaluations?: IAuthZENClient['evaluations'];
+    evaluateMany?: IAuthZENClient['evaluateMany'];
 
     enableBatch() {
-        this.evaluations = async (request: AuthZENEvaluationsRequest) => {
+        this.evaluateMany = async (request: AuthZENEvaluationsRequest) => {
             this.batches.push(request);
 
             return Promise.all((request.evaluations ?? [])
@@ -302,6 +302,15 @@ describe('authorization evaluator fallback', () => {
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(true);
         expect(client.calls).toHaveLength(1);
+    });
+
+    it('keeps the cached decisions of records differing only in a pattern apart', async () => {
+        const client = new FakeClient((request) => ({ decision: String(request.resource?.properties?.pattern) === '/^a/' }));
+        const evaluator = await createAuthorizationEvaluator(input(), { fallback: { client, cacheTtl: 120_000 } });
+
+        expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record({ pattern: /^a/ }) }))).toBe(true);
+        expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record({ pattern: /^b/ }) }))).toBe(false);
+        expect(client.calls).toHaveLength(2);
     });
 
     it('caches a decision for cacheTtl, capped by its max-age, and reports its expiry', async () => {

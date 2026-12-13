@@ -54,15 +54,15 @@ export interface IAuthZENAPI {
      * `POST /access/v1/evaluations`: the batch form, answered in request
      * order.
      */
-    evaluations(
+    evaluateMany(
         payload: AuthZENEvaluationsRequest,
         options?: APIRequestOptions,
     ): Promise<AuthZENEvaluationsResponse>;
 
     /**
-     * {@link evaluations}, together with how long the decisions hold.
+     * {@link evaluateMany}, together with how long the decisions hold.
      */
-    evaluationsWithMaxAge(
+    evaluateManyWithMaxAge(
         payload: AuthZENEvaluationsRequest,
         options?: APIRequestOptions,
     ): Promise<AuthZENResponseWithMaxAge<AuthZENEvaluationsResponse>>;

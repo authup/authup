@@ -233,7 +233,7 @@ describe('src/http/controllers/workflows/authzen', () => {
 
         await suite.client.userPermission.create({ userId: subject.id, permissionId: userRead.id });
 
-        const response = await suite.client.authzen.evaluations({
+        const response = await suite.client.authzen.evaluateMany({
             subject: subjectOf(subject),
             resource,
             evaluations: [
@@ -245,7 +245,7 @@ describe('src/http/controllers/workflows/authzen', () => {
 
         expect(response.evaluations.map((entry) => entry.decision)).toEqual([true, false, true]);
 
-        const shortened = await suite.client.authzen.evaluations({
+        const shortened = await suite.client.authzen.evaluateMany({
             subject: subjectOf(subject),
             resource,
             options: { evaluations_semantic: 'deny_on_first_deny' },

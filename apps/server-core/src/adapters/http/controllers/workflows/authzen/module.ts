@@ -74,11 +74,11 @@ export class AuthZENController {
 
     @DPost('/access/v1/evaluations', [ForceLoggedInMiddleware])
     @DConsumes('application/json')
-    async evaluations(
+    async evaluateMany(
         @DBody() data: AuthZENEvaluationsRequest,
         @DContext() event: IAppEvent,
     ): Promise<AuthZENEvaluationsResponse | AuthZENEvaluationResponse> {
-        const result = await this.ctx.service.evaluations(data, buildActorContext(event));
+        const result = await this.ctx.service.evaluateMany(data, buildActorContext(event));
 
         this.decorate(event, result.expiresAt);
 

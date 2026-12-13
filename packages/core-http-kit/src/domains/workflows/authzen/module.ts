@@ -66,16 +66,16 @@ export class AuthZENAPI extends BaseAPI implements IAuthZENAPI {
         return postWithMaxAge(this.client, AUTHZEN_EVALUATION_PATH, payload, options);
     }
 
-    async evaluations(
+    async evaluateMany(
         payload: AuthZENEvaluationsRequest,
         options?: APIRequestOptions,
     ) : Promise<AuthZENEvaluationsResponse> {
-        const { data } = await this.evaluationsWithMaxAge(payload, options);
+        const { data } = await this.evaluateManyWithMaxAge(payload, options);
 
         return data;
     }
 
-    async evaluationsWithMaxAge(
+    async evaluateManyWithMaxAge(
         payload: AuthZENEvaluationsRequest,
         options?: APIRequestOptions,
     ) : Promise<AuthZENResponseWithMaxAge<AuthZENEvaluationsResponse>> {

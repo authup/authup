@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { serialize } from '@rapiq/core';
 import { LRUCache } from 'lru-cache';
 import { AuthZENHTTPClient } from '../../authzen/client.ts';
 import { buildAuthZENEvaluationRequest } from '../../authzen/request.ts';
@@ -17,6 +18,7 @@ import { definePolicyType } from '../type/index.ts';
 import type { PolicyTypeDefinition } from '../type/index.ts';
 import {
     REMOTE_POLICY_CACHE_SIZE,
+    REMOTE_POLICY_CLIENT_CACHE_SIZE,
     REMOTE_POLICY_DECISION_LIFETIME_MIN,
     REMOTE_POLICY_TIMEOUT_DEFAULT,
     REMOTE_POLICY_TYPE,
@@ -37,7 +39,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
 
     protected cache : LRUCache<string, boolean>;
 
-    protected clients = new Map<string, IAuthZENClient>();
+    protected clients = new LRUCache<string, IAuthZENClient>({ max: REMOTE_POLICY_CLIENT_CACHE_SIZE });
 
     constructor(options: RemotePolicyTypeOptions) {
         this.options = options;
@@ -96,7 +98,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         let decision : boolean;
 
         try {
-            key = `${policy.endpoint}\0${JSON.stringify(request)}`;
+            key = `${policy.endpoint}\0${serialize(request)}`;
 
             const cached = this.cache.get(key);
 

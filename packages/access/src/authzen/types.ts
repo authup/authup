@@ -89,7 +89,7 @@ export interface IAuthZENClient {
      * The batch endpoint, answered in request order. Optional: without it a
      * caller asks once per request.
      */
-    evaluations?(request: AuthZENEvaluationsRequest, options?: AuthZENRequestOptions): Promise<AuthZENDecision[]>;
+    evaluateMany?(request: AuthZENEvaluationsRequest, options?: AuthZENRequestOptions): Promise<AuthZENDecision[]>;
 }
 
 /**

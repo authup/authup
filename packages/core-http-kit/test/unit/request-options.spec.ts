@@ -51,8 +51,8 @@ const METHODS : Record<string, MethodTable> = {
         getConfiguration: (o) => [o],
         evaluate: (o) => [{}, o],
         evaluateWithMaxAge: (o) => [{}, o],
-        evaluations: (o) => [{}, o],
-        evaluationsWithMaxAge: (o) => [{}, o],
+        evaluateMany: (o) => [{}, o],
+        evaluateManyWithMaxAge: (o) => [{}, o],
     },
     authorize: {
         getInfo: (o) => [undefined, o],
