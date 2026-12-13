@@ -20,4 +20,8 @@ export type GeneratedField = {
     values?: string[],
     /** The fewest items of a `stringList` field. */
     minItems?: number,
+    /** The shortest item of a `stringList` field. */
+    itemMinLength?: number,
+    /** The longest item of a `stringList` field. */
+    itemMaxLength?: number,
 };

@@ -19,13 +19,15 @@ import { defineComponent, reactive } from 'vue';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { DEFAULT_BUTTON_SIZE } from '../../../core/index.ts';
 
-// Per-row input validator — local because there's no
+// Per-row input validator, local because there is no
 // "list item name" entity in core-kit.
-class FormInputListItemValidator extends Container<{ name: string }> {
-    protected override initialize() {
-        super.initialize();
-        this.mount('name', createValidator(z.string().min(2).max(512)));
-    }
+function createItemValidator(minLength: number, maxLength: number | null) {
+    const container = new Container<{ name: string }>();
+    const schema = z.string().min(minLength);
+
+    container.mount('name', createValidator(maxLength === null ? schema : schema.max(maxLength)));
+
+    return container;
 }
 
 export default defineComponent({
@@ -45,6 +47,15 @@ export default defineComponent({
             type: Boolean,
             default: false,
         },
+        minLength: {
+            type: Number,
+            default: 2,
+        },
+        /** `null` sets no upper bound. */
+        maxLength: {
+            type: [Number, null] as PropType<number | null>,
+            default: 512,
+        },
         size: {
             type: String as PropType<ButtonSize>,
             default: DEFAULT_BUTTON_SIZE,
@@ -54,7 +65,7 @@ export default defineComponent({
     setup(props, ctx) {
         const form = reactive({ name: props.name ?? '' });
 
-        const v = useValidup(new FormInputListItemValidator(), form, { detached: true });
+        const v = useValidup(createItemValidator(props.minLength, props.maxLength), form, { detached: true });
 
         const handleUpdated = () => {
             ctx.emit('updated', v.fields.name.$model.value);
@@ -77,7 +88,8 @@ export default defineComponent({
         v-slot="{ value }"
         :field="v.fields.name"
     >
-        <VCFormGroup :validation="value">
+        <!-- a new, untouched entry is dropped on submit, so it shows no issue -->
+        <VCFormGroup :validation="v.fields.name.$dirty.value ? value : undefined">
             <VCFormInput
                 v-model="v.fields.name.$model.value"
                 @change="handleUpdated"

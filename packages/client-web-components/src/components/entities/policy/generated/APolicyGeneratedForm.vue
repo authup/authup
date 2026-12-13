@@ -8,6 +8,7 @@
 <script lang="ts">
 import type { JSONSchema } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
+import { PolicyIssueCode } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { onChange, useTranslationsForNamespace, useUpdatedAt } from '@authup/client-web-kit';
 import { IFieldValidation } from '@ilingo/validup-vue';
@@ -42,10 +43,20 @@ function buildFieldSchema(field: GeneratedField) : z.ZodType {
             return z.number().int();
         case 'boolean':
             return z.boolean();
-        case 'enum':
-            return z.enum(field.values as [string, ...string[]]);
-        case 'stringList':
-            return z.array(z.string().min(1)).min(field.minItems ?? (field.required ? 1 : 0));
+        case 'enum': {
+            const values = field.values || [];
+
+            return z.custom((value) => typeof value === 'string' && values.includes(value), {
+                message: 'Choose a value',
+                params: { code: PolicyIssueCode.OPTION_UNSELECTED },
+            });
+        }
+        case 'stringList': {
+            const item = z.string().min(field.itemMinLength ?? 1);
+
+            return z.array(typeof field.itemMaxLength === 'number' ? item.max(field.itemMaxLength) : item)
+                .min(field.minItems ?? (field.required ? 1 : 0));
+        }
         default:
             return z.custom((value) => value !== INVALID_JSON && typeof value !== 'undefined');
     }
@@ -214,8 +225,10 @@ export default defineComponent({
                 v-slot="{ value }"
                 :field="v.fields.at(field.key)"
             >
+                <!-- a pristine field holds its issues back, so a form
+                     opened for a type does not start out refusing it -->
                 <VCFormGroup
-                    :validation="value"
+                    :validation="v.fields.at(field.key).$dirty.value ? value : undefined"
                     :data-generated-field="field.key"
                 >
                     <template
@@ -255,6 +268,8 @@ export default defineComponent({
                         v-else-if="field.kind === 'stringList'"
                         :names="readList(field)"
                         :min-items="field.required ? (field.minItems ?? 0) : 0"
+                        :item-min-length="field.itemMinLength ?? 1"
+                        :item-max-length="field.itemMaxLength ?? null"
                         @changed="(next: string[]) => setList(field, next)"
                     />
                     <template v-else>
