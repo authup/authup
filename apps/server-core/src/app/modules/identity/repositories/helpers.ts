@@ -6,6 +6,7 @@
  */
 
 import type { ObjectLiteral, Repository, SelectQueryBuilder } from 'typeorm';
+import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { IRealmRepository } from '../../../../core/index.ts';
 
 /**
@@ -40,13 +41,13 @@ export async function findIdentityByName<T extends ObjectLiteral>(
         realmRepository: Pick<IRealmRepository, 'resolveId'>,
     },
     name: string,
-    realmKey?: string,
+    options: EntityRepositoryLookupOptions = {},
 ) : Promise<T | null> {
     const query = buildIdentityQuery(ctx.repository, ctx.alias)
         .where(`${ctx.alias}.name = :name`, { name: name.trim().toLowerCase() });
 
-    if (realmKey) {
-        const realmId = await ctx.realmRepository.resolveId(realmKey);
+    if (options.realmKey) {
+        const realmId = await ctx.realmRepository.resolveId(options.realmKey);
 
         if (!realmId) {
             return null;

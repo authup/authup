@@ -182,7 +182,7 @@ export class HTTPPasswordGrant extends PasswordGrantType implements IHTTPOAuth2G
         }
 
         try {
-            const identity = await this.identityResolver.resolve(IdentityType.USER, key, realmId);
+            const identity = await this.identityResolver.resolve(IdentityType.USER, key, { realmKey: realmId });
 
             return identity && identity.type === IdentityType.USER ? identity.data.id : null;
         } catch {

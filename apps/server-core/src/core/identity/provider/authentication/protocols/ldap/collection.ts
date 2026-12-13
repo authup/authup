@@ -38,7 +38,7 @@ export class IdentityProviderLdapCollectionAuthenticator extends BaseCredentials
 
     async authenticate(name: string, password: string, realmId?: string): Promise<User> {
         let error : Error | undefined;
-        const entities = await this.repository.findByProtocol(IdentityProviderProtocol.LDAP, realmId);
+        const entities = await this.repository.findByProtocol(IdentityProviderProtocol.LDAP, { realmKey: realmId });
 
         for (const provider of entities) {
             if (!provider.enabled || !isLdapIdentityProvider(provider)) {

@@ -8,6 +8,7 @@
 import type { Realm, Role, User } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
+import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { PermissionPolicyBinding } from '@authup/access';
 import type { Repository } from 'typeorm';
 import type { IUserRepository } from '../../../../../core/index.ts';
@@ -56,8 +57,8 @@ export class UserRepositoryAdapter extends EntityRepositoryAdapter<User, UserRep
         this.cache = cache;
     }
 
-    async findOne(id: string, query?: IQuery, realmKey?: string): Promise<User | null> {
-        return this.findOneWithQuery(id, query, realmKey);
+    async findOne(id: string, query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<User | null> {
+        return this.findOneWithQuery(id, query, options);
     }
 
 

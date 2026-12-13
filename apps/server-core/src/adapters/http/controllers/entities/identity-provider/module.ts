@@ -200,7 +200,7 @@ export class IdentityProviderController {
         const entity = await this.service.getOne(
             useRequestParamID(event, { isUUID: false }),
             buildActorContext(event),
-            getRequestRealmId(event),
+            { realmKey: getRequestRealmId(event) },
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(identityProviderSchema, RECORD_QUERY_PARAMETERS) } };

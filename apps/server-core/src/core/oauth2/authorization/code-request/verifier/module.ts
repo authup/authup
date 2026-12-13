@@ -55,7 +55,7 @@ export class OAuth2AuthorizationCodeRequestVerifier implements IOAuth2Authorizat
             throw OAuth2RequestError.malformed('A realm is required to resolve a client by name.');
         }
 
-        const client = await this.clientRepository.findOneByIdOrName(data.client_id, data.realm_id);
+        const client = await this.clientRepository.findOneByIdOrName(data.client_id, { realmKey: data.realm_id });
 
         if (!client) {
             throw OAuth2ClientError.invalid();

@@ -14,6 +14,7 @@ import {
     AsymmetricKey,
     CryptoAsymmetricAlgorithm,
     type EntityRepositoryFindManyResult,
+    type EntityRepositoryLookupOptions,
     type ISymmetricCipher,
     type Logger,
     createAsymmetricKeyPair,
@@ -357,11 +358,11 @@ export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
         return this.findOneBy({ id });
     }
 
-    async findOneByName(name: string, realmKey?: string): Promise<Key | null> {
+    async findOneByName(name: string, options: EntityRepositoryLookupOptions = {}): Promise<Key | null> {
         const where : FindOptionsWhere<KeyEntity> = { name };
 
-        if (realmKey) {
-            const realmId = await this.realmRepository.resolveId(realmKey);
+        if (options.realmKey) {
+            const realmId = await this.realmRepository.resolveId(options.realmKey);
 
             if (!realmId) {
                 return null;
@@ -373,7 +374,7 @@ export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
         return this.repository.findOneBy(where);
     }
 
-    async findOneByIdOrName(idOrName: string, realm?: string): Promise<Key | null> {
+    async findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<Key | null> {
         if (isUUID(idOrName)) {
             const entity = await this.findOneById(idOrName);
 
@@ -382,7 +383,7 @@ export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
             }
         }
 
-        return this.findOneByName(idOrName, realm);
+        return this.findOneByName(idOrName, options);
     }
 
     async findManyBy(where: Record<string, any>): Promise<Key[]> {

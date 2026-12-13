@@ -21,8 +21,8 @@ export type EntityRepositoryFindManyResult<T> = {
 export interface IEntityRepository<T extends ObjectLiteral = ObjectLiteral> {
     findMany(query: Record<string, any>): Promise<EntityRepositoryFindManyResult<T>>;
     findOneById(id: string): Promise<T | null>;
-    findOneByName(name: string, realm?: string): Promise<T | null>;
-    findOneByIdOrName(idOrName: string, realm?: string): Promise<T | null>;
+    findOneByName(name: string, options?: { realmKey?: string }): Promise<T | null>;
+    findOneByIdOrName(idOrName: string, options?: { realmKey?: string }): Promise<T | null>;
     findManyBy(where: Record<string, any>): Promise<T[]>;
     findOneBy(where: Record<string, any>): Promise<T | null>;
     create(data: Partial<T>): T;

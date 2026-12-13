@@ -152,7 +152,7 @@ async function findClientOwnedRow<T extends ClientOwnedRow>(
  * client owns, or with no client the clientless row only, never a
  * namesake a client owns.
  *
- * The client is a uuid, or a name looked up in the given realm: client
+ * The client key is a uuid, or a name looked up in the given realm: client
  * names repeat across realms, so a name without a realm matches nothing.
  */
 export async function findClientOwnedRowByKey<T extends ClientOwnedRow>(
@@ -167,20 +167,20 @@ export async function findClientOwnedRowByKey<T extends ClientOwnedRow>(
 
         const criteria: Record<string, any> = { ...where, clientId: null };
 
-        if (typeof options.realmId === 'string') {
-            const realmId = await ctx.realmRepository.resolveId(options.realmId);
+        if (typeof options.realmKey === 'string') {
+            const realmId = await ctx.realmRepository.resolveId(options.realmKey);
 
             if (!realmId) {
                 return null;
             }
 
             criteria.realmId = realmId;
-        } else if (options.realmId === null && !options.clientId) {
+        } else if (options.realmKey === null && !options.clientKey) {
             criteria.realmId = null;
         }
 
-        if (options.clientId) {
-            const clientId = await resolveOwningClientId(options.clientId, criteria.realmId, ctx);
+        if (options.clientKey) {
+            const clientId = await resolveOwningClientId(options.clientKey, criteria.realmId, ctx);
 
             if (!clientId) {
                 return null;

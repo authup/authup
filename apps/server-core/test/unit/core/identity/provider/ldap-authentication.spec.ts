@@ -101,7 +101,7 @@ describe('core/identity/provider/ldap-authentication', () => {
         const authenticator = new IdentityProviderLdapCollectionAuthenticator(ctx);
 
         await expect(authenticator.authenticate('alice', 'password', 'realm')).resolves.toBe(ctx.user);
-        expect(ctx.repository.findByProtocol).toHaveBeenCalledWith(IdentityProviderProtocol.LDAP, 'realm');
+        expect(ctx.repository.findByProtocol).toHaveBeenCalledWith(IdentityProviderProtocol.LDAP, { realmKey: 'realm' });
         expect(ctx.clientFactory.create).toHaveBeenCalledTimes(1);
         expect(ctx.accountManager.save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ provider: enabled }));
     });

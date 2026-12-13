@@ -60,8 +60,8 @@ const subjects : Record<string, (ctx: SubjectContext) => Subject> = {
         return {
             repository,
             getOne: (key, realm, clientId) => service.getOne(key, createAllowAllActor(), {
-                realmId: realm,
-                clientId,
+                realmKey: realm,
+                clientKey: clientId,
             }) as Promise<Permission & OwnedRow>,
         };
     },
@@ -76,7 +76,10 @@ const subjects : Record<string, (ctx: SubjectContext) => Subject> = {
 
         return {
             repository,
-            getOne: (key, realm, clientId) => service.getOne(key, createAllowAllActor(), { realmId: realm, clientId }) as Promise<Policy & OwnedRow>,
+            getOne: (key, realm, clientId) => service.getOne(key, createAllowAllActor(), {
+                realmKey: realm,
+                clientKey: clientId,
+            }) as Promise<Policy & OwnedRow>,
         };
     },
     role: ({ realmRepository, clientRepository }) => {
@@ -90,7 +93,7 @@ const subjects : Record<string, (ctx: SubjectContext) => Subject> = {
         // a role is not read under a realm route: the realm stays open
         return {
             repository,
-            getOne: (key, _realm, clientId) => service.getOne(key, createAllowAllActor(), { clientId }) as Promise<Role & OwnedRow>,
+            getOne: (key, _realm, clientId) => service.getOne(key, createAllowAllActor(), { clientKey: clientId }) as Promise<Role & OwnedRow>,
         };
     },
 };
@@ -237,7 +240,7 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
 
             const global = repository.seed({ name: 'foo' });
 
-            const entity = await findClientOwnedRowByKey('foo', ctx, { realmId: null });
+            const entity = await findClientOwnedRowByKey('foo', ctx, { realmKey: null });
 
             expect(entity?.id).toEqual(global.id);
         });
@@ -245,7 +248,7 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
         it('should match nothing when the realm is null and only a realm holds the name', async () => {
             repository.seed({ name: 'foo', realmId });
 
-            await expect(findClientOwnedRowByKey('foo', ctx, { realmId: null }))
+            await expect(findClientOwnedRowByKey('foo', ctx, { realmKey: null }))
                 .resolves.toBeNull();
         });
 
@@ -256,7 +259,7 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
                 clientId,
             });
 
-            const entity = await findClientOwnedRowByKey('foo', ctx, { realmId: null, clientId });
+            const entity = await findClientOwnedRowByKey('foo', ctx, { realmKey: null, clientKey: clientId });
 
             expect(entity?.id).toEqual(owned.id);
         });
@@ -268,16 +271,16 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
                 clientId,
             });
 
-            await expect(findClientOwnedRowByKey('foo', ctx, { clientId: 'app' }))
+            await expect(findClientOwnedRowByKey('foo', ctx, { clientKey: 'app' }))
                 .resolves.toBeNull();
-            await expect(findClientOwnedRowByKey('foo', ctx, { realmId: null, clientId: 'app' }))
+            await expect(findClientOwnedRowByKey('foo', ctx, { realmKey: null, clientKey: 'app' }))
                 .resolves.toBeNull();
         });
 
         it('should match nothing in a realm that does not resolve', async () => {
             repository.seed({ name: 'foo', realmId });
 
-            await expect(findClientOwnedRowByKey('foo', ctx, { realmId: 'unknown-realm' }))
+            await expect(findClientOwnedRowByKey('foo', ctx, { realmKey: 'unknown-realm' }))
                 .resolves.toBeNull();
         });
     });

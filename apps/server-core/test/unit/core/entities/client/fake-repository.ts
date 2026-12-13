@@ -10,6 +10,7 @@ import type { Client, Role } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
 import type { PermissionPolicyBinding } from '@authup/access';
 import { FakeEntityRepository } from '@authup/server-test-kit';
+import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { IClientRepository } from '../../../../../src/core/entities/client/types.ts';
 
 export class FakeClientRepository extends FakeEntityRepository<Client> implements IClientRepository {
@@ -30,8 +31,8 @@ export class FakeClientRepository extends FakeEntityRepository<Client> implement
         return entity ? { ...entity } : null;
     }
 
-    async findOne(id: string, _query?: IQuery, realm?: string): Promise<Client | null> {
-        return this.findOneByIdOrName(id, realm);
+    async findOne(id: string, _query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<Client | null> {
+        return this.findOneByIdOrName(id, options);
     }
 
     async findOneWithSecret(where: Record<string, any>): Promise<Client | null> {

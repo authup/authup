@@ -31,7 +31,7 @@ import {
 } from '@authup/core-kit';
 import type { Client } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
-import type { IRealmRepository } from '../realm/types.ts';
+import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import type { IPathRepository } from '../path/types.ts';
 import type { IPermissionRepository } from '../permission/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';
@@ -204,7 +204,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
         idOrName: string,
         actor: ActorContext,
         query?: Record<string, any>,
-        realmId?: string,
+        options?: RealmReadOptions,
     ): Promise<Client> {
         let isMe = !!actor.identity &&
             actor.identity.type === 'client' &&
@@ -228,7 +228,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             clientSchema,
             ['realmId', 'id'],
         );
-        const entity = await this.repository.findOne(idOrName, parsed, realmId);
+        const entity = await this.repository.findOne(idOrName, parsed, options);
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -693,12 +693,12 @@ export class ClientService extends AbstractEntityService implements IClientServi
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realmId?: string,
+        options: RealmReadOptions = {},
     ): Promise<ClientSecretRotateResult> {
         let scopedRealmId: string | undefined;
 
-        if (realmId) {
-            const realm = await this.realmRepository.resolve(realmId);
+        if (options.realmKey) {
+            const realm = await this.realmRepository.resolve(options.realmKey);
 
             if (!realm) {
                 throw new EntityNotFoundError();

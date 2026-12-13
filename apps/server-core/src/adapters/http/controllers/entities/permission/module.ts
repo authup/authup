@@ -141,8 +141,8 @@ export class PermissionController {
             data,
             actor,
             {
-                realmId: getRequestRealmId(event),
-                clientId: getRequestClientId(event),
+                realmKey: getRequestRealmId(event),
+                clientKey: getRequestClientId(event),
             },
         );
 
@@ -167,8 +167,8 @@ export class PermissionController {
             id,
             actor,
             {
-                realmId: getRequestRealmId(event),
-                clientId: getRequestClientId(event),
+                realmKey: getRequestRealmId(event),
+                clientKey: getRequestClientId(event),
             },
         );
 

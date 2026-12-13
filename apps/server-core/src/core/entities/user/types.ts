@@ -8,13 +8,19 @@
 import type { Role, User } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
 import type { PermissionPolicyBinding } from '@authup/access';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
+import type {
+    ActorContext,
+    EntityRepositoryFindManyResult,
+    EntityRepositoryLookupOptions,
+    IEntityRepository,
+} from '@authup/server-kit';
+import type { RealmReadOptions } from '../realm/types.ts';
 import type { IReadScoper } from '../../query/scope.ts';
 
 export interface IUserRepository extends IEntityRepository<User> {
     checkUniqueness(data: Partial<User>, existing?: User): Promise<void>;
 
-    findOne(id: string, query?: IQuery, realm?: string): Promise<User | null>;
+    findOne(id: string, query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<User | null>;
 
     findOneByWithEmail(where: Record<string, any>): Promise<User | null>;
 
@@ -38,7 +44,12 @@ export interface IUserRepository extends IEntityRepository<User> {
 
 export interface IUserService extends IReadScoper {
     getMany(query: Record<string, any>, actor: ActorContext): Promise<EntityRepositoryFindManyResult<User>>;
-    getOne(idOrName: string, actor: ActorContext, query?: Record<string, any>, realmId?: string): Promise<User>;
+    getOne(
+        idOrName: string,
+        actor: ActorContext,
+        query?: Record<string, any>,
+        options?: RealmReadOptions,
+    ): Promise<User>;
     create(data: Record<string, any>, actor: ActorContext): Promise<User>;
     update(idOrName: string, data: Record<string, any>, actor: ActorContext): Promise<User>;
     save(

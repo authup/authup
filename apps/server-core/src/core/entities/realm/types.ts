@@ -8,6 +8,15 @@
 import type { Realm } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
 
+/** Narrows a single-record read of a realm-bound entity by id or name. */
+export type RealmReadOptions = {
+    /**
+     * The realm (id or name) a name is looked up in. Absent leaves the
+     * realm open.
+     */
+    realmKey?: string,
+};
+
 export interface IRealmRepository extends IEntityRepository<Realm> {
     /**
      * @throws InternalError when withFallback is set but the master realm does not exist
