@@ -11,6 +11,7 @@ import type { ObjectLiteral } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
 import type {
     EntityRepositoryFindManyResult,
+    EntityRepositoryLookupOptions,
     IEntityRepository,
 } from '@authup/server-kit';
 
@@ -50,7 +51,9 @@ export class FakeEntityRepository<T extends ObjectLiteral> implements IEntityRep
         return this.store.find((e) => e.id === id) ?? null;
     }
 
-    async findOneByName(name: string, realm?: string): Promise<T | null> {
+    async findOneByName(name: string, options: EntityRepositoryLookupOptions = {}): Promise<T | null> {
+        const realm = options.realmKey;
+
         return this.store.find((e) => {
             if (e.name !== name) {
                 return false;
@@ -64,12 +67,12 @@ export class FakeEntityRepository<T extends ObjectLiteral> implements IEntityRep
         }) ?? null;
     }
 
-    async findOneByIdOrName(idOrName: string, realm?: string): Promise<T | null> {
+    async findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<T | null> {
         if (isUUID(idOrName)) {
             return this.findOneById(idOrName);
         }
 
-        return this.findOneByName(idOrName, realm);
+        return this.findOneByName(idOrName, options);
     }
 
     async findManyBy(where: Record<string, any>): Promise<T[]> {

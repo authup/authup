@@ -116,7 +116,7 @@ export class PathController {
     ): Promise<EntityRecordResponse<Path>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.getOne(id, actor, getRequestRealmId(event));
+        const entity = await this.service.getOne(id, actor, { realmKey: getRequestRealmId(event) });
 
         return { data: entity, meta: { schema: describeQuerySchema(pathSchema, RECORD_QUERY_PARAMETERS) } };
     }
@@ -143,7 +143,7 @@ export class PathController {
     ): Promise<EntityRecordResponse<Path>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.update(id, data, actor, getRequestRealmId(event));
+        const entity = await this.service.update(id, data, actor, { realmKey: getRequestRealmId(event) });
 
         return { data: entity, meta: {} };
     }
@@ -156,7 +156,7 @@ export class PathController {
     ): Promise<EntityRecordResponse<Path>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.delete(id, actor, getRequestRealmId(event));
+        const entity = await this.service.delete(id, actor, { realmKey: getRequestRealmId(event) });
 
         return { data: entity, meta: {} };
     }

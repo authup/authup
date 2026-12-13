@@ -8,6 +8,7 @@
 import type { Path } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
 import type { IReadScoper } from '../../query/scope.ts';
+import type { RealmReadOptions } from '../realm/types.ts';
 
 export interface IPathRepository extends IEntityRepository<Path> {
     checkUniqueness(data: Partial<Path>, existing?: Path): Promise<void>;
@@ -30,8 +31,8 @@ export type PathReadOptions = {
 
 export interface IPathService extends IReadScoper {
     getMany(query: Record<string, any>, actor: ActorContext, options?: PathReadOptions): Promise<EntityRepositoryFindManyResult<Path>>;
-    getOne(id: string, actor: ActorContext, realmKey?: string): Promise<Path>;
+    getOne(id: string, actor: ActorContext, options?: RealmReadOptions): Promise<Path>;
     create(data: Record<string, any>, actor: ActorContext): Promise<Path>;
-    update(id: string, data: Record<string, any>, actor: ActorContext, realmKey?: string): Promise<Path>;
-    delete(id: string, actor: ActorContext, realmKey?: string): Promise<Path>;
+    update(id: string, data: Record<string, any>, actor: ActorContext, options?: RealmReadOptions): Promise<Path>;
+    delete(id: string, actor: ActorContext, options?: RealmReadOptions): Promise<Path>;
 }

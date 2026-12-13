@@ -188,7 +188,9 @@ describe('OAuth2EndSessionService', () => {
             tokenVerifier: buildVerifier(async () => ({ ...validPayload, realm_id: hintRealm.id })),
             sessionManager,
             clientRepository: {
-                findOneByIdOrName: async (idOrName, realmId) => {
+                findOneByIdOrName: async (idOrName, options) => {
+                    const realmId = options?.realmKey;
+
                     resolveCalls.push([idOrName, realmId]);
 
                     return idOrName === client.name && realmId === hintRealm.id ? client : null;

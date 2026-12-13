@@ -59,6 +59,7 @@ import {
     widenToSchema,
 } from '../../query/index.ts';
 import { keySchema } from './schema.ts';
+import type { RealmReadOptions } from '../realm/types.ts';
 
 export type KeyServiceContext = {
     repository: IKeyRepository;
@@ -156,11 +157,11 @@ export class KeyService extends AbstractEntityService implements IKeyService {
     async getOne(
         idOrName: string,
         actor: ActorContext,
-        realmId?: string,
+        options?: RealmReadOptions,
     ): Promise<Key> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName, realmId);
+        const entity = await this.repository.findOneByIdOrName(idOrName, options);
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -294,11 +295,11 @@ export class KeyService extends AbstractEntityService implements IKeyService {
         idOrName: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realmId?: string,
+        options?: RealmReadOptions,
     ): Promise<Key> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.KEY_UPDATE });
 
-        let entity = await this.repository.findOneByIdOrName(idOrName, realmId);
+        let entity = await this.repository.findOneByIdOrName(idOrName, options);
 
         if (!entity) {
             throw new EntityNotFoundError();

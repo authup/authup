@@ -100,8 +100,8 @@ export class RoleController {
     async get(@DPath('id') id: string, @DContext() event: IAppEvent): Promise<EntityRecordResponse<Role>> {
         const actor = buildActorContext(event);
         const entity = await this.service.getOne(id, actor, {
-            realmId: getRequestRealmId(event),
-            clientId: getRequestClientId(event),
+            realmKey: getRequestRealmId(event),
+            clientKey: getRequestClientId(event),
         });
 
         return { data: entity, meta: { schema: describeQuerySchema(roleSchema, RECORD_QUERY_PARAMETERS) } };

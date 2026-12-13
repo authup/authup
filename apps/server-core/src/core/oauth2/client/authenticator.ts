@@ -122,7 +122,7 @@ export class OAuth2ClientAuthenticator {
     }
 
     async resolve(clientId: string, realmId?: string): Promise<Client> {
-        const identity = await this.identityResolver.resolve(IdentityType.CLIENT, clientId, realmId);
+        const identity = await this.identityResolver.resolve(IdentityType.CLIENT, clientId, { realmKey: realmId });
 
         if (!identity || identity.type !== IdentityType.CLIENT) {
             throw OAuth2ClientError.invalid();

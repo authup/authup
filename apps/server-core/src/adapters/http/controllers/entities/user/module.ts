@@ -123,7 +123,7 @@ export class UserController {
             paramId,
             actor,
             useRequestQuery(event),
-            getRequestRealmId(event),
+            { realmKey: getRequestRealmId(event) },
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(userSchema, RECORD_QUERY_PARAMETERS) } };

@@ -6,13 +6,11 @@
  */
 
 import type { Client } from '@authup/core-kit';
+import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 
 export interface IOAuth2ClientRepository {
     /**
      * Find client with realm.
-     *
-     * @param idOrName
-     * @param realmId
      */
-    findOneByIdOrName(idOrName: string, realmId?: string) : Promise<Client | null>
+    findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions) : Promise<Client | null>
 }

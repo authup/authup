@@ -8,6 +8,7 @@
 import type { Key } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
 import type { IReadScoper } from '../../query/scope.ts';
+import type { RealmReadOptions } from '../realm/types.ts';
 
 export interface IKeyRepository extends IEntityRepository<Key> {
     checkUniqueness(data: Partial<Key>, existing?: Key): Promise<void>;
@@ -47,8 +48,8 @@ export type KeyDeleteOptions = {
 
 export interface IKeyService extends IReadScoper {
     getMany(query: Record<string, any>, actor: ActorContext, options?: KeyServiceReadOptions): Promise<EntityRepositoryFindManyResult<Key>>;
-    getOne(idOrName: string, actor: ActorContext, realmId?: string): Promise<Key>;
+    getOne(idOrName: string, actor: ActorContext, options?: RealmReadOptions): Promise<Key>;
     create(data: Record<string, any>, actor: ActorContext): Promise<Key>;
-    update(idOrName: string, data: Record<string, any>, actor: ActorContext, realmId?: string): Promise<Key>;
+    update(idOrName: string, data: Record<string, any>, actor: ActorContext, options?: RealmReadOptions): Promise<Key>;
     delete(id: string, actor: ActorContext, options?: KeyDeleteOptions): Promise<Key>;
 }

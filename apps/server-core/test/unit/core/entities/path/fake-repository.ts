@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Path } from '@authup/core-kit';
 import { FakeEntityRepository } from '@authup/server-test-kit';
+import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { IPathRepository } from '../../../../../src/core/entities/path/types.ts';
 
 export type FakePathRepositoryOptions = {
@@ -58,10 +59,10 @@ export class FakePathRepository extends FakeEntityRepository<Path> implements IP
      * `name`, so the name lookup the base class offers is re-pointed here
      * exactly as the repository adapter re-points it onto `path.path`.
      */
-    async findOneByName(name: string, realm?: string): Promise<Path | null> {
-        return this.findOneBy(realm ? {
+    async findOneByName(name: string, options: EntityRepositoryLookupOptions = {}): Promise<Path | null> {
+        return this.findOneBy(options.realmKey ? {
             path: name,
-            realmId: realm,
+            realmKey: options.realmKey,
         } : { path: name });
     }
 

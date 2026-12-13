@@ -136,7 +136,7 @@ export class ClientController {
 
             const entity = await this.repository.findOneByIdOrName(
                 identity!.id,
-                getRequestRealmId(event),
+                { realmKey: getRequestRealmId(event) },
             );
 
             if (!entity) {
@@ -164,7 +164,7 @@ export class ClientController {
             id,
             actor,
             useRequestQuery(event),
-            getRequestRealmId(event),
+            { realmKey: getRequestRealmId(event) },
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(clientSchema, RECORD_QUERY_PARAMETERS) } };
@@ -245,7 +245,7 @@ export class ClientController {
             id,
             data,
             actor,
-            getRequestRealmId(event),
+            { realmKey: getRequestRealmId(event) },
         );
 
         return { data: entity, meta: { secret } };

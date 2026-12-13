@@ -6,7 +6,13 @@
  */
 
 import type { IdentityProvider, IdentityProviderProtocol } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type {
+    ActorContext,
+    EntityRepositoryFindManyResult,
+    EntityRepositoryLookupOptions,
+    IEntityRepository,
+} from '@authup/server-kit';
+import type { RealmReadOptions } from '../realm/types.ts';
 
 export type IdentityProviderSaveOptions = {
     /**
@@ -22,12 +28,12 @@ export interface IIdentityProviderRepository extends IEntityRepository<IdentityP
 
     save(entity: IdentityProvider, options?: IdentityProviderSaveOptions): Promise<IdentityProvider>;
 
-    findByProtocol(protocol: IdentityProviderProtocol, realmKey?: string): Promise<IdentityProvider[]>;
+    findByProtocol(protocol: IdentityProviderProtocol, options?: EntityRepositoryLookupOptions): Promise<IdentityProvider[]>;
 }
 
 export interface IIdentityProviderService {
     getMany(query: Record<string, any>, actor: ActorContext): Promise<EntityRepositoryFindManyResult<IdentityProvider>>;
-    getOne(idOrName: string, actor: ActorContext, realmKey?: string): Promise<IdentityProvider>;
+    getOne(idOrName: string, actor: ActorContext, options?: RealmReadOptions): Promise<IdentityProvider>;
     create(data: Record<string, any>, actor: ActorContext): Promise<IdentityProvider>;
     update(idOrName: string, data: Record<string, any>, actor: ActorContext): Promise<IdentityProvider>;
     save(

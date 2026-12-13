@@ -256,7 +256,7 @@ describe('src/http/controllers/identity-provider (settings)', () => {
         expect((read as OAuth2IdentityProvider).clientId).toEqual(input.clientId);
 
         const repository = suite.container.resolve(IdentityInjectionKey.ProviderRepository);
-        const providers = await repository.findByProtocol(IdentityProviderProtocol.OAUTH2, created.realmId);
+        const providers = await repository.findByProtocol(IdentityProviderProtocol.OAUTH2, { realmKey: created.realmId });
         const provider = providers.find((entity) => entity.id === created.id);
 
         expect(provider).toBeDefined();
@@ -327,7 +327,7 @@ describe('src/http/controllers/identity-provider (settings)', () => {
         expect(readLdap).toMatchObject(expectedLdap);
 
         const providers = suite.container.resolve(IdentityInjectionKey.ProviderRepository);
-        const [byProtocol] = (await providers.findByProtocol(IdentityProviderProtocol.LDAP, createdLdap.realmId))
+        const [byProtocol] = (await providers.findByProtocol(IdentityProviderProtocol.LDAP, { realmKey: createdLdap.realmId }))
             .filter((entity) => entity.id === createdLdap.id);
 
         expect(byProtocol).toMatchObject(expectedLdap);

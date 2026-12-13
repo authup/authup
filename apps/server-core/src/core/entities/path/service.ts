@@ -30,7 +30,7 @@ import {
     assertRowUnchanged,
     retryOnStaleRow,
 } from '@authup/server-kit';
-import type { IRealmRepository } from '../realm/types.ts';
+import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import type { IPathRepository, IPathService, PathReadOptions } from './types.ts';
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
 import {
@@ -127,13 +127,13 @@ export class PathService extends AbstractEntityService implements IPathService {
     async getOne(
         id: string,
         actor: ActorContext,
-        realmKey?: string,
+        options?: RealmReadOptions,
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
         // a folder is addressed by id or by its FULL path: the repository's
         // name lookup matches `path`, never the single segment `name`
-        const entity = await this.repository.findOneByIdOrName(id, realmKey);
+        const entity = await this.repository.findOneByIdOrName(id, options);
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -230,11 +230,11 @@ export class PathService extends AbstractEntityService implements IPathService {
         id: string,
         data: Record<string, any>,
         actor: ActorContext,
-        realmKey?: string,
+        options?: RealmReadOptions,
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.PATH_UPDATE });
 
-        const entity = await this.repository.findOneByIdOrName(id, realmKey);
+        const entity = await this.repository.findOneByIdOrName(id, options);
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -349,11 +349,11 @@ export class PathService extends AbstractEntityService implements IPathService {
     async delete(
         id: string,
         actor: ActorContext,
-        realmKey?: string,
+        options?: RealmReadOptions,
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.PATH_DELETE });
 
-        const entity = await this.repository.findOneByIdOrName(id, realmKey);
+        const entity = await this.repository.findOneByIdOrName(id, options);
 
         if (!entity) {
             throw new EntityNotFoundError();

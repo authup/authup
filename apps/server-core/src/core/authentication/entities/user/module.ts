@@ -25,7 +25,7 @@ export class UserAuthenticator extends BaseCredentialsAuthenticator<User> {
     }
 
     async authenticate(key: string, secret: string, realmId?: string): Promise<User> {
-        const identity = await this.identityResolver.resolve(IdentityType.USER, key, realmId);
+        const identity = await this.identityResolver.resolve(IdentityType.USER, key, { realmKey: realmId });
 
         if (!identity || identity.type !== IdentityType.USER) {
             // an unknown name costs the same as a wrong password

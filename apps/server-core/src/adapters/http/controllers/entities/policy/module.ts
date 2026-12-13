@@ -147,8 +147,8 @@ export class PolicyController {
             actor,
             {
                 expanded: options.expanded === true,
-                realmId: getRequestRealmId(event),
-                clientId: getRequestClientId(event),
+                realmKey: getRequestRealmId(event),
+                clientKey: getRequestClientId(event),
             },
         );
 
@@ -170,8 +170,8 @@ export class PolicyController {
             data,
             actor,
             {
-                realmId: getRequestRealmId(event),
-                clientId: getRequestClientId(event),
+                realmKey: getRequestRealmId(event),
+                clientKey: getRequestClientId(event),
             },
         );
 

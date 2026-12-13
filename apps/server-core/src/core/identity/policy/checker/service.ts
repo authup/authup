@@ -61,8 +61,8 @@ export class PolicyCheckerService implements IPolicyCheckerService {
     ): Promise<void> {
         // a name without a realm names the global row, without a client the clientless one
         const entity = await findClientOwnedRowByKey(idOrName, this.ctx, {
-            realmId: options.realmId ?? null,
-            clientId: options.clientId,
+            realmKey: options.realmKey ?? null,
+            clientKey: options.clientKey,
         });
 
         if (!entity) {

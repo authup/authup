@@ -127,7 +127,7 @@ describe('core/identity/permission/checker', () => {
         }));
 
         await expect(
-            service.check(permission.name, {}, createAllowAllActor(), { realmId: randomUUID() }),
+            service.check(permission.name, {}, createAllowAllActor(), { realmKey: randomUUID() }),
         ).rejects.toBeInstanceOf(EntityNotFoundError);
     });
 

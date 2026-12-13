@@ -114,7 +114,7 @@ export class OAuth2EndSessionService implements IOAuth2EndSessionService {
             // /authorize verifier). A UUID is globally unique and needs no
             // scope; the sole-aud-derived clientId is always a UUID.
             if (realm) {
-                client = await this.clientRepository.findOneByIdOrName(clientId, realm.id);
+                client = await this.clientRepository.findOneByIdOrName(clientId, { realmKey: realm.id });
             } else if (!realmKey && isUUID(clientId)) {
                 client = await this.clientRepository.findOneByIdOrName(clientId);
             }
