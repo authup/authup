@@ -84,8 +84,8 @@ export class PermissionCheckerService implements IPermissionCheckerService {
         // the owner-key rule of every other check: no realm names the global
         // row, a client its own row (in the client's realm), none the clientless one
         const entity = await findClientOwnedRowByKey(definition.name, this.ctx, {
-            realmId: definition.realmId ?? null,
-            clientId: definition.clientId ?? undefined,
+            realmKey: definition.realmId ?? null,
+            clientKey: definition.clientId ?? undefined,
         });
 
         if (!entity) {
