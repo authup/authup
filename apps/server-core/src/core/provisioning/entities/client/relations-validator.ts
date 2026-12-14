@@ -27,17 +27,9 @@ export class ClientProvisioningRelationsValidator extends Container<ClientProvis
 
         this.mount('path', { optional: true }, createPathValidator());
 
-        this.mount('policies', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(policyValidator)),
-        ));
+        this.mount('policies', { optional: true }, createProvisioningEntitiesValidator(policyValidator));
 
-        this.mount('permissions', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(permissionValidator)),
-        ));
+        this.mount('permissions', { optional: true }, createProvisioningEntitiesValidator(permissionValidator));
 
         this.mount('realmPermissions', { optional: true }, createValidator(
             z.array(z.string()),
@@ -51,11 +43,7 @@ export class ClientProvisioningRelationsValidator extends Container<ClientProvis
             z.record(z.string(), z.array(z.string())),
         ));
 
-        this.mount('roles', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(roleValidator)),
-        ));
+        this.mount('roles', { optional: true }, createProvisioningEntitiesValidator(roleValidator));
 
         this.mount('realmRoles', { optional: true }, createValidator(
             z.array(z.string()),
@@ -77,10 +65,6 @@ export class ClientProvisioningRelationsValidator extends Container<ClientProvis
             z.array(z.string()),
         ));
 
-        this.mount('tokenExchangeCapabilities', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(tokenExchangeCapabilityValidator)),
-        ));
+        this.mount('tokenExchangeCapabilities', { optional: true }, createProvisioningEntitiesValidator(tokenExchangeCapabilityValidator));
     }
 }

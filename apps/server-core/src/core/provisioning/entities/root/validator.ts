@@ -5,9 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
-import { z } from 'zod';
 import { ProvisioningStrategyValidator } from '../../strategy/index.ts';
 import { PermissionProvisioningValidator } from '../permission/index.ts';
 import { PolicyProvisioningValidator } from '../policy/index.ts';
@@ -28,42 +26,22 @@ export class RootProvisioningValidator extends Container<RootProvisioningEntity>
 
         const policyValidator = new PolicyProvisioningValidator();
 
-        this.mount('policies', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(policyValidator)),
-        ));
+        this.mount('policies', { optional: true }, createProvisioningEntitiesValidator(policyValidator));
 
         const realmValidator = new RealmProvisioningValidator();
 
-        this.mount('realms', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(realmValidator)),
-        ));
+        this.mount('realms', { optional: true }, createProvisioningEntitiesValidator(realmValidator));
 
         const roleValidator = new GlobalRoleProvisioningValidator();
 
-        this.mount('roles', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(roleValidator)),
-        ));
+        this.mount('roles', { optional: true }, createProvisioningEntitiesValidator(roleValidator));
 
         const scopeValidator = new ScopeProvisioningValidator();
 
-        this.mount('scopes', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(scopeValidator)),
-        ));
+        this.mount('scopes', { optional: true }, createProvisioningEntitiesValidator(scopeValidator));
 
         const permissionValidator = new PermissionProvisioningValidator();
 
-        this.mount('permissions', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(permissionValidator)),
-        ));
+        this.mount('permissions', { optional: true }, createProvisioningEntitiesValidator(permissionValidator));
     }
 }

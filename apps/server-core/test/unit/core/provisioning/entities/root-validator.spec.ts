@@ -273,17 +273,17 @@ describe('core/provisioning/entities/root-validator', () => {
 
 describe('core/provisioning/entities/root-validator collections', () => {
     it.each([
-        ['a string', 'foo', 'string'],
-        ['an object', {}, 'object'],
-        ['null', null, 'null'],
-    ])('should refuse %s where a collection is expected', async (_label, value, received) => {
+        ['a string', 'foo'],
+        ['an object', {}],
+        ['null', null],
+    ])('should refuse %s where a collection is expected', async (_label, value) => {
         const issues = await readIssues(run({ roles: value }));
 
         expect(issues).toHaveLength(1);
         expect(issues[0]).toMatchObject({
             type: 'item',
             code: 'value_invalid',
-            message: `Invalid input: expected array, received ${received}`,
+            message: 'Value must be an array.',
             path: ['roles'],
         });
     });
