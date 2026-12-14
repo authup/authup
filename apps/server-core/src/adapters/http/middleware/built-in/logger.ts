@@ -86,7 +86,13 @@ export function createLoggerMiddleware(options: LoggerMiddlewareOptions) : Handl
             }
 
             if (options.env === EnvironmentName.PRODUCTION) {
-                return (response?.status ?? 0) < 400;
+                if (response) {
+                    return response.status < 400;
+                }
+
+                // an error no handler answered: routup builds its response
+                // after the logger returned
+                return !event.error;
             }
 
             return false;
