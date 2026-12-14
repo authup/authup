@@ -96,6 +96,7 @@
         "@rapiq/cache-redis": "^0.1.10",
         "@rapiq/codec-url": "^2.11.0",
         "@rapiq/core": "^2.11.0",
+        "@rapiq/parser-mongo": "^2.11.0",
         "@routup/basic": "^3.3.0",
         "@routup/cors": "^2.3.0",
         "@routup/decorators": "^5.6.0",

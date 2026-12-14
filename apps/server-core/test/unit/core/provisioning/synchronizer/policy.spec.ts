@@ -563,6 +563,17 @@ describe('core/provisioning/synchronizer/policy', () => {
 
             expect(policyRepository.getAll()[0]).toMatchObject({ resource: 'user' });
         });
+
+        it('should refuse a value the field type of its resource does not hold', async () => {
+            await expect(synchronizer.synchronize(declare({ resource: 'user', query: { active: 'yes' } })))
+                .rejects.toThrow('active (boolean)');
+
+            expect(policyRepository.getAll()).toHaveLength(0);
+
+            await synchronizer.synchronize(declare({ resource: 'user', query: { active: true } }));
+
+            expect(policyRepository.getAll()).toHaveLength(1);
+        });
     });
 
     describe('attribute names policy resource', () => {
