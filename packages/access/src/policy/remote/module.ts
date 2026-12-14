@@ -136,9 +136,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         let client = this.clients.get(name);
 
         if (!client) {
-            client = this.options.clientFactory ?
-                this.options.clientFactory(endpoint, name) :
-                this.createClient(endpoint, name);
+            client = this.createClient(endpoint, name);
 
             this.clients.set(name, client);
         }

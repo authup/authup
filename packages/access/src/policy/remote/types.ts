@@ -6,7 +6,6 @@
  */
 
 import type { ITransport, ProxyOptions } from 'hapic';
-import type { IAuthZENClient } from '../../authzen/types.ts';
 import type { BasePolicy } from '../types.ts';
 
 export type RemotePolicyEndpoint = {
@@ -73,13 +72,6 @@ export type RemotePolicyAuthorization = {
 
 export type RemotePolicyTypeOptions = {
     endpoints: Record<string, RemotePolicyEndpoint>,
-    /**
-     * Builds the client an endpoint is asked through, from the endpoint and
-     * its key, once per endpoint (the least recently used beyond 100 are
-     * dropped). Default: an `AuthZENHTTPClient` over `authorization`,
-     * `proxy` and `transport`, which are not read when a factory is given.
-     */
-    clientFactory?: (endpoint: RemotePolicyEndpoint, name: string) => IAuthZENClient,
     authorization?: RemotePolicyAuthorization,
     /**
      * Called when a decision could not be obtained; the policy then evaluates

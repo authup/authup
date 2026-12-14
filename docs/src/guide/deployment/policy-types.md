@@ -153,11 +153,9 @@ const registries = buildPolicyTypeRegistries([
 ```
 
 The default client dials through the proxy the environment names (`HTTPS_PROXY`,
-`HTTP_PROXY`); pass `proxy` to name another one, or `proxy: false` to dial directly. To ask
-an endpoint through another client (mTLS, an existing HTTP client), pass
-`clientFactory: (endpoint, name) => client`, returning an `IAuthZENClient`; it is called once
-per endpoint with the configured endpoint and its key, and `authorization`, `proxy` and
-`transport` are then not read.
+`HTTP_PROXY`); pass `proxy` to name another one, or `proxy: false` to dial directly. For
+mTLS or another HTTP stack, pass a hapic `transport`, e.g.
+`new FetchTransport({ fetch })` with a `fetch` bound to your agent or dispatcher.
 
 ## Resource servers
 
