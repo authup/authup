@@ -167,8 +167,8 @@ evaluators get the validator output once, unconverted.
   withheld, so a token naming a removed definition costs one refetch per read, not per request
   (#4062). Never mark the whole read authoritative: a definition created after it would deny.
 - `policies: null` is NOT stale: deny the permission, drop its grants.
-- A tree the consumer cannot project (unknown type, refused config) tombstones only the
-  definitions referencing it; a grant naming it keeps the tree's partial projection, only
+- A tree the consumer cannot project (unknown type, refused config) leaves only the
+  definitions referencing it unresolved (`definitionsUnresolved`); a grant naming it keeps the tree's partial projection, only
   the subtree that cannot be projected withheld (#3823). Exact because the engine answers a
   node without an evaluator, or whose validator refuses it, as not evaluable; a composite
   whose own validator refuses its children is withheld whole, as it fails whole on the
@@ -341,7 +341,7 @@ remote one only sees whole permissions. `AuthorizationEvaluatorOptions.decisionP
 appends e.g. an `AuthZENPolicyDecisionPoint` per endpoint (`IAuthZENClient` port, no HTTP
 stack), which abstains when it gets no answer. A full evaluation without `attributes` is
 NOT forwarded: the server would pre-gate it, which widens. `compile` answers `post`
-instead. Tombstoned definitions stay as a withheld node only while a decision point is set.
+instead. Unresolved definitions stay as a withheld node only while a decision point is set.
 The `remote` policy type shares `buildAuthZENEvaluationRequest` and `AuthZENHTTPClient`;
 the credential client lives in core-http-kit (`createAuthZENCredentialsClient`).
 

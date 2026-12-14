@@ -92,7 +92,7 @@ function toPolicy(tree: AuthorizationPolicy) : BasePolicy {
 
 /**
  * The node a grant tree the snapshot cannot store is kept as: no evaluator
- * answers its type (`createBindingEvaluator` removes one a caller registers),
+ * answers its type (`createResolvedAuthorizationEvaluator` removes one a caller registers),
  * so the grant stays a term that cannot be evaluated. Dropping the grant
  * instead would let an inverted binding check pass where the server denies.
  */
@@ -239,7 +239,13 @@ function toBinding(
     };
 }
 
-type AuthorizationBindings = {
+/**
+ * What an authorization evaluator is built from: the catalog and the
+ * identity's grants (or a snapshot of them), resolved into permissions with
+ * their policy trees. A definition and a grant share one shape, a permission
+ * with the trees bound to it; they differ in role.
+ */
+type ResolvedAuthorization = {
     /**
      * Every permission of the catalog with the policies of its own
      * definition: what the permission demands of whoever asks, the same for
@@ -256,23 +262,24 @@ type AuthorizationBindings = {
      */
     grants: PermissionPolicyBinding[],
     /**
-     * The definitions that exist but cannot be evaluated here: the server
-     * sent `policies: null`, or a tree does not project under this copy's
-     * validators.
+     * The permissions whose definition exists but could not be resolved into
+     * policy trees here: the server sent `policies: null`, or a tree does not
+     * project under this copy's validators. Asked of a decision point when
+     * there is one, denied otherwise, and their grants are dropped.
      */
-    tombstones?: BasePermission[],
+    definitionsUnresolved?: BasePermission[],
 };
 
 /**
  * The catalog and the grants reduced to the definition and grant bindings,
  * each tree as the validators produced it.
  */
-async function resolveAuthorizationBindings(
+async function resolveAuthorization(
     catalog: AuthorizationCatalog,
     grants: AuthorizationGrant[],
     validators: AuthorizationEvaluatorOptions['validators'],
     catalogAbsent: ReadonlySet<string> = new Set(),
-) : Promise<AuthorizationBindings> {
+) : Promise<ResolvedAuthorization> {
     const trees = new Map<string, AuthorizationPolicy>();
     const unevaluable = new Set<string>();
 
@@ -285,7 +292,7 @@ async function resolveAuthorizationBindings(
     }
 
     // a tree that does not project in full is projected partially, once, and
-    // only for a grant: a definition naming it is tombstoned instead
+    // only for a grant: a definition naming it stays unresolved instead
     const partialTrees = new Map<string, AuthorizationPolicy>();
     const projectGrantTree = async (id: string) : Promise<AuthorizationPolicy> => {
         let tree = partialTrees.get(id);
@@ -299,7 +306,7 @@ async function resolveAuthorizationBindings(
     };
 
     const definitions : PermissionPolicyBinding[] = [];
-    const tombstones : BasePermission[] = [];
+    const definitionsUnresolved : BasePermission[] = [];
     const permissions = new Map<string, BasePermission | null>();
 
     for (const [index, entry] of catalog.permissions.entries()) {
@@ -317,7 +324,7 @@ async function resolveAuthorizationBindings(
 
         if (hasUnevaluablePolicies || entry.policies === null) {
             permissions.set(key, null);
-            tombstones.push(permission);
+            definitionsUnresolved.push(permission);
 
             continue;
         }
@@ -394,7 +401,7 @@ async function resolveAuthorizationBindings(
     return {
         definitions,
         grants: bindings,
-        tombstones,
+        definitionsUnresolved,
     };
 }
 
@@ -442,12 +449,12 @@ export async function buildAuthorizationSnapshot(
     options: Pick<AuthorizationEvaluatorOptions, 'validators' | 'catalogAbsent'> = {},
 ) : Promise<AuthorizationSnapshot> {
     const { catalog, grants } = await parseAuthorizationSnapshotInput(input);
-    const bindings = await resolveAuthorizationBindings(catalog, grants, options.validators, options.catalogAbsent);
+    const resolved = await resolveAuthorization(catalog, grants, options.validators, options.catalogAbsent);
 
     const definitions : PermissionPolicyBinding[] = [];
     const permissions = new Set<string>();
 
-    for (const binding of bindings.definitions) {
+    for (const binding of resolved.definitions) {
         const policies : BasePolicy[] = [];
 
         for (const policy of binding.policies ?? []) {
@@ -472,7 +479,7 @@ export async function buildAuthorizationSnapshot(
 
     const stored : PermissionPolicyBinding[] = [];
 
-    for (const binding of bindings.grants) {
+    for (const binding of resolved.grants) {
         const permission = toPermission(binding.permission);
 
         if (!permissions.has(buildPermissionKey(permission))) {
@@ -557,14 +564,14 @@ export async function createAuthorizationSnapshotEvaluator(
     const { identity } = parsed;
 
     const definitions : PermissionPolicyBinding[] = [];
-    const tombstones : BasePermission[] = [];
+    const definitionsUnresolved : BasePermission[] = [];
     const permissions = new Map<string, BasePermission>();
 
     for (const entry of parsed.snapshot.definitions) {
         const policies = await reprojectDefinitionPolicies(entry, options.validators);
 
         if (!policies) {
-            tombstones.push(toPermission(entry.permission));
+            definitionsUnresolved.push(toPermission(entry.permission));
 
             continue;
         }
@@ -593,10 +600,10 @@ export async function createAuthorizationSnapshotEvaluator(
         grants.push(toBinding(permission, policies, entry.realmScope));
     }
 
-    return createBindingEvaluator({
+    return createResolvedAuthorizationEvaluator({
         definitions,
         grants,
-        tombstones,
+        definitionsUnresolved,
     }, identity, options);
 }
 
@@ -606,12 +613,12 @@ export async function createAuthorizationSnapshotEvaluator(
  * removal, the bypass-option refusal, the `realmMatch` data check and
  * `compile`.
  */
-function createBindingEvaluator(
-    bindings: AuthorizationBindings,
+function createResolvedAuthorizationEvaluator(
+    resolved: ResolvedAuthorization,
     identity: IdentityPolicyData | undefined,
     options: AuthorizationEvaluatorOptions,
 ) : IPermissionEvaluator {
-    const { grants } = bindings;
+    const { grants } = resolved;
 
     // With decision points, a definition that cannot be evaluated here stays one
     // withheld node instead of disappearing, so it is forwarded like any
@@ -619,10 +626,10 @@ function createBindingEvaluator(
     const decisionPoints = options.decisionPoints ?? [];
     const definitions = decisionPoints.length > 0 ?
         [
-            ...bindings.definitions,
-            ...(bindings.tombstones ?? []).map((permission) => toBinding(permission, [withheldPolicy()])),
+            ...resolved.definitions,
+            ...(resolved.definitionsUnresolved ?? []).map((permission) => toBinding(permission, [withheldPolicy()])),
         ] :
-        bindings.definitions;
+        resolved.definitions;
 
     const local = new LocalPolicyDecisionPoint(Object.fromEntries(
         Object.entries(options.evaluators ?? PolicyDefaultEvaluators)
@@ -812,9 +819,9 @@ export async function createAuthorizationEvaluator(
         identity,
     } = await parseAuthorizationEvaluatorInput(input);
 
-    const bindings = await resolveAuthorizationBindings(catalog, grants, options.validators, options.catalogAbsent);
+    const resolved = await resolveAuthorization(catalog, grants, options.validators, options.catalogAbsent);
 
-    return createBindingEvaluator(bindings, identity, options);
+    return createResolvedAuthorizationEvaluator(resolved, identity, options);
 }
 
 /**
