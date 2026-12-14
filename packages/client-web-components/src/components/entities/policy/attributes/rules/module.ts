@@ -465,3 +465,15 @@ export function findAttributesRuleNode(root: AttributesRuleGroup, id: string) : 
 
     return slot ? slot.parent.children[slot.index]! : null;
 }
+
+/**
+ * Whether the combobox a key event came from has an option highlighted,
+ * i.e. the list already knows which entry Enter picks.
+ */
+export function isAttributesRuleOptionHighlighted(event: unknown) : boolean {
+    if (!(event instanceof Event) || !(event.target instanceof Element)) {
+        return false;
+    }
+
+    return event.target.hasAttribute('aria-activedescendant');
+}

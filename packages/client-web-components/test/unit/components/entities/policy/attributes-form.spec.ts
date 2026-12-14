@@ -6,8 +6,9 @@
  */
 
 import { BuiltInPolicyType } from '@authup/access';
-import { VCFormSelect } from '@vuecs/forms';
+import { VCFormSelect, VCFormSelectSearch } from '@vuecs/forms';
 import { flushPromises } from '@vue/test-utils';
+import type { BaseWrapper } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import APolicyForm from '../../../../../src/components/entities/policy/APolicyForm.vue';
 import AAttributesPolicyForm from '../../../../../src/components/entities/policy/attributes/AAttributesPolicyForm.vue';
@@ -26,6 +27,11 @@ const HANDLERS = {
         meta: {},
     }),
 };
+
+async function pickField(scope: BaseWrapper<Node>, field: string) {
+    scope.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', field);
+    await flushPromises();
+}
 
 describe('AAttributesPolicyForm', () => {
     it('should submit the resource and the query as an object', async () => {
@@ -110,7 +116,7 @@ describe('AAttributesPolicyForm', () => {
         const setRule = async (index: number, field: string, value: string) => {
             const rule = form.findAll('[data-attributes-rule]')[index]!;
 
-            await rule.find('input[data-attributes-rule-field]').setValue(field);
+            await pickField(rule, field);
             await rule.find('input[data-attributes-rule-value]').setValue(value);
         };
 
@@ -145,7 +151,7 @@ describe('AAttributesPolicyForm', () => {
 
         expect(form.find('[data-attributes-policy-rules-incomplete]').exists()).toBe(false);
 
-        await form.find('input[data-attributes-rule-field]').setValue('name');
+        await pickField(form, 'name');
 
         expect(form.find('[data-attributes-policy-rules-incomplete]').exists()).toBe(true);
 
@@ -230,9 +236,12 @@ describe('AAttributesPolicyForm', () => {
         form.findComponent(VCFormSelect).vm.$emit('update:modelValue', 'user');
         await flushPromises();
 
-        expect(form.findAll('datalist option').map((option) => option.attributes('value'))).toEqual(['active', 'age']);
+        expect(form.findComponent(VCFormSelectSearch).props('options')).toEqual([
+            { value: 'active', label: 'active' },
+            { value: 'age', label: 'age' },
+        ]);
 
-        await form.find('input[data-attributes-rule-field]').setValue('active');
+        await pickField(form, 'active');
 
         const value = form.findAllComponents(VCFormSelect)
             .find((select) => (select.props('options') as { value: string }[]).some((option) => option.value === 'true'));
@@ -242,7 +251,7 @@ describe('AAttributesPolicyForm', () => {
 
         const rules = form.findAll('[data-attributes-rule]');
 
-        await rules[1]!.find('input[data-attributes-rule-field]').setValue('age');
+        await pickField(rules[1]!, 'age');
         await rules[1]!.find('input[data-attributes-rule-value]').setValue('42');
         await flushPromises();
 
@@ -306,7 +315,7 @@ describe('AAttributesPolicyForm', () => {
 
         const form = wrapper.findComponent(AAttributesPolicyForm);
 
-        await form.find('input[data-attributes-rule-field]').setValue('active');
+        await pickField(form, 'active');
         await form.find('input[data-attributes-rule-value]').setValue('true');
 
         form.findComponent(VCFormSelect).vm.$emit('update:modelValue', 'user');
@@ -342,6 +351,56 @@ describe('AAttributesPolicyForm', () => {
 
         expect(JSON.parse(wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea').element.value))
             .toEqual({ age: { $nin: [1, 2] } });
+
+        wrapper.unmount();
+    });
+    it('should offer the matching fields before the typed path and take the best match on Enter', async () => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {}, {
+            ...HANDLERS,
+            'GET /schemas': () => ({
+                data: [{
+                    name: 'user',
+                    strict: true,
+                    indexes: null,
+                    types: { active: { type: 'boolean' }, age: { type: 'integer' } },
+                    fields: {
+                        default: ['active', 'age'],
+                        allowed: null,
+                        required: null,
+                    },
+                }],
+                meta: {},
+            }),
+        });
+
+        await flushPromises();
+
+        wrapper.findComponent(VCFormSelect).vm.$emit('update:modelValue', 'user');
+        await flushPromises();
+
+        const field = () => wrapper.findComponent(VCFormSelectSearch);
+
+        field().vm.$emit('update:search', 'a');
+        await flushPromises();
+
+        expect(field().props('options')).toEqual([
+            { value: 'active', label: 'active' },
+            { value: 'age', label: 'age' },
+            { value: 'a', label: 'a' },
+        ]);
+
+        await wrapper.find('input[data-attributes-rule-field]').trigger('keydown', { key: 'Enter' });
+
+        expect(field().props('modelValue')).toEqual('active');
+
+        field().vm.$emit('update:search', 'attributes.team');
+        await flushPromises();
+
+        expect(field().props('options')).toEqual([{ value: 'attributes.team', label: 'attributes.team' }]);
+
+        await wrapper.find('input[data-attributes-rule-field]').trigger('keydown', { key: 'Enter' });
+
+        expect(field().props('modelValue')).toEqual('attributes.team');
 
         wrapper.unmount();
     });

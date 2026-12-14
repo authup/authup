@@ -7,7 +7,7 @@
 
 <script lang="ts">
 import { VCButton } from '@vuecs/button';
-import { VCFormInput, VCFormSelect } from '@vuecs/forms';
+import { VCFormInput, VCFormSelect, VCFormSelectSearch } from '@vuecs/forms';
 import type { FormOption } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import type { PropType } from 'vue';
@@ -15,13 +15,13 @@ import {
     computed,
     defineComponent,
     ref,
-    useId,
     watch,
 } from 'vue';
 import type { PolicyDataFieldKind } from '../data/types.ts';
 import {
     formatAttributesRuleValue,
     injectAttributesRulesContext,
+    isAttributesRuleOptionHighlighted,
     parseAttributesRuleValue,
     readAttributesRuleOperators,
 } from './rules/index.ts';
@@ -52,14 +52,16 @@ function readOperatorShape(operator: AttributesRuleOperator) : 'list' | 'flag' |
 
 /**
  * One rule of an attributes policy query: field, operator and value. The
- * field is typed in, with the resource's fields offered; its type picks
- * the operators and how the value is entered.
+ * field is picked from the resource's fields, or typed in as a path the
+ * schema does not list; its type picks the operators and how the value
+ * is entered.
  */
 export default defineComponent({
     components: {
         VCButton,
         VCFormInput,
         VCFormSelect,
+        VCFormSelectSearch,
         VCIcon,
     },
     props: {
@@ -72,7 +74,7 @@ export default defineComponent({
         const context = injectAttributesRulesContext();
         const { translations } = context;
 
-        const fieldsId = `attributes-rule-fields-${useId()}`;
+        const term = ref('');
 
         const kind = computed<PolicyDataFieldKind>(() => {
             const field = context.fields().find((entry) => entry.key === props.rule.field.trim());
@@ -99,7 +101,32 @@ export default defineComponent({
             context.update(props.rule.id, { value: parseAttributesRuleValue(input, kind.value, props.rule.operator) });
         };
 
-        const setField = (input: string) => {
+        // the schema's fields matching the term first, then the term itself when no field is named so
+        const fieldOptions = computed<FormOption[]>(() => {
+            const search = term.value.trim();
+            const needle = search.toLowerCase();
+            const keys = context.fields()
+                .map((field) => field.key)
+                .filter((key) => key.toLowerCase().includes(needle));
+
+            const current = props.rule.field.trim();
+
+            if (current && !search && !keys.includes(current)) {
+                keys.unshift(current);
+            }
+
+            if (search && !keys.includes(search)) {
+                keys.push(search);
+            }
+
+            return keys.map((key) => ({ value: key, label: key }));
+        });
+
+        const setField = (input: unknown) => {
+            if (typeof input !== 'string') {
+                return;
+            }
+
             context.update(props.rule.id, { field: input });
 
             if (!operators.value.includes(props.rule.operator)) {
@@ -107,6 +134,19 @@ export default defineComponent({
             }
 
             setText(text.value);
+        };
+
+        // remote mode commits nothing on Enter without a highlighted row: take the best match
+        const pickFirstField = (event: unknown) => {
+            if (isAttributesRuleOptionHighlighted(event)) {
+                return;
+            }
+
+            const [first] = fieldOptions.value;
+
+            if (first) {
+                setField(first.value);
+            }
         };
 
         const setOperator = (input: unknown) => {
@@ -161,16 +201,19 @@ export default defineComponent({
         return {
             choice,
             choiceOptions,
-            fieldsId,
+            fieldOptions,
             isList,
             operatorOptions,
+            pickFirstField,
             remove: () => context.remove(props.rule.id),
             setField,
             setOperator,
             setText,
+            setTerm: (input: string) => {
+                term.value = input;
+            },
             text,
             translations,
-            fields: computed(() => context.fields()),
         };
     },
 });
@@ -180,23 +223,18 @@ export default defineComponent({
         class="grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_auto] gap-1.5"
         data-attributes-rule
     >
-        <div>
-            <VCFormInput
-                :model-value="rule.field"
-                :list="fieldsId"
-                :placeholder="translations.attributesPolicyField"
-                :aria-label="translations.attributesPolicyField"
-                data-attributes-rule-field
-                @update:model-value="setField"
-            />
-            <datalist :id="fieldsId">
-                <option
-                    v-for="field in fields"
-                    :key="field.key"
-                    :value="field.key"
-                />
-            </datalist>
-        </div>
+        <VCFormSelectSearch
+            :model-value="rule.field || null"
+            :options="fieldOptions"
+            :placeholder="translations.attributesPolicyField"
+            :aria-label="translations.attributesPolicyField"
+            :search-debounce="0"
+            remote
+            data-attributes-rule-field
+            @update:search="setTerm"
+            @update:model-value="setField"
+            @keydown.enter="pickFirstField"
+        />
         <VCFormSelect
             :model-value="rule.operator"
             :options="operatorOptions"
