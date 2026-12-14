@@ -19,6 +19,8 @@ import type {
 
 type Primitive = string | number | boolean;
 
+const TYPED_KINDS : PolicyDataFieldKind[] = ['string', 'enum', 'dateTime', 'number', 'integer', 'boolean'];
+
 const OPERATORS : AttributesRuleOperator[] = [
     'eq',
     'ne',
@@ -88,7 +90,7 @@ function isOperatorValue(operator: AttributesRuleOperator, value: unknown) : boo
         case 'contains':
             return typeof value === 'string' && value.length > 0;
         default:
-            return isPrimitive(value);
+            return value === null || isPrimitive(value);
     }
 }
 
@@ -119,7 +121,7 @@ export function createAttributesRuleGroup(
 }
 
 function readField(path: string, input: unknown) : AttributesRuleNode[] | null {
-    if (isPrimitive(input)) {
+    if (input === null || isPrimitive(input)) {
         return [{ ...createAttributesRule(path), value: input }];
     }
 
@@ -212,7 +214,8 @@ function readConditions(input: Record<string, unknown>, prefix?: string) : Attri
 /**
  * The rule tree of an attributes policy query, or `null` when the query
  * uses something the rules cannot show (another operator, `$nor`, `$not`,
- * an array or `null` operand): such a query is edited as JSON.
+ * an array operand, `null` outside `eq` / `ne`, no condition at all):
+ * such a query is edited as JSON.
  */
 export function parseAttributesRules(query: unknown) : AttributesRuleGroup | null {
     if (!isPlainObject(query)) {
@@ -221,7 +224,7 @@ export function parseAttributesRules(query: unknown) : AttributesRuleGroup | nul
 
     const conditions = readConditions(query);
 
-    if (!conditions) {
+    if (!conditions || conditions.length === 0) {
         return null;
     }
 
@@ -347,7 +350,26 @@ export function buildAttributesRuleFields(schema?: Pick<SchemaDescription, 'fiel
         .map((key) => ({ key, ...readFieldTypeKind(schema.types?.[key] as FieldTypeNormalized | undefined) }));
 }
 
-function readItemValue(text: string, kind: PolicyDataFieldKind) : Primitive | undefined {
+/**
+ * How a value is read for an operator: `exists` takes a flag and the
+ * string operators take text, whatever the field's kind.
+ */
+function readValueKind(kind: PolicyDataFieldKind, operator: AttributesRuleOperator) : PolicyDataFieldKind {
+    if (operator === 'exists') {
+        return 'boolean';
+    }
+
+    if (
+        (operator === 'startsWith' || operator === 'endsWith' || operator === 'contains') &&
+        !TYPED_KINDS.includes(kind)
+    ) {
+        return 'string';
+    }
+
+    return kind;
+}
+
+function readItemValue(text: string, kind: PolicyDataFieldKind) : Primitive | null | undefined {
     const trimmed = text.trim();
 
     if (trimmed.length === 0) {
@@ -376,41 +398,113 @@ function readItemValue(text: string, kind: PolicyDataFieldKind) : Primitive | un
         return undefined;
     }
 
+    if (TYPED_KINDS.includes(kind)) {
+        return text;
+    }
+
+    // an untyped field takes a JSON literal as that literal, any other text as written
+    let value : unknown;
+
+    try {
+        value = JSON.parse(trimmed);
+    } catch {
+        return text;
+    }
+
+    if (value === null) {
+        return null;
+    }
+
+    return isPrimitive(value) ? value : text;
+}
+
+function formatItemValue(value: unknown, kind: PolicyDataFieldKind) : string {
+    const text = typeof value === 'string' ? value : String(value);
+
+    // a string read back as something else is shown quoted
+    if (typeof value === 'string' && readItemValue(text, kind) !== value) {
+        return JSON.stringify(value);
+    }
+
     return text;
 }
 
 /** A rule's value as its input shows it; a list joined by commas. */
-export function formatAttributesRuleValue(value: unknown) : string {
-    if (Array.isArray(value)) {
-        return value.map((item) => String(item)).join(', ');
+export function formatAttributesRuleValue(
+    value: unknown,
+    kind: PolicyDataFieldKind = 'json',
+    operator: AttributesRuleOperator = 'eq',
+) : string {
+    if (value === undefined) {
+        return '';
     }
 
-    return value === undefined ? '' : String(value);
+    const valueKind = readValueKind(kind, operator);
+
+    if (Array.isArray(value)) {
+        return value.map((item) => formatItemValue(item, valueKind)).join(', ');
+    }
+
+    return formatItemValue(value, valueKind);
 }
 
 /**
  * The value a rule's input text stands for, by the field's kind and the
  * operator: a list for `in` / `nin` (comma separated), a number for a
- * numeric field. `undefined` when the text is no such value.
+ * numeric field, a JSON literal or else the text on an untyped field.
+ * `undefined` when the text is no such value.
  */
 export function parseAttributesRuleValue(
     text: string,
     kind: PolicyDataFieldKind,
     operator: AttributesRuleOperator,
 ) : unknown {
-    if (operator === 'exists') {
-        return readItemValue(text, 'boolean');
-    }
+    const valueKind = readValueKind(kind, operator);
 
     if (operator === 'in' || operator === 'nin') {
-        const items = text.split(',').map((item) => readItemValue(item.trim(), kind));
+        const items = text.split(',').map((item) => readItemValue(item.trim(), valueKind));
 
         const complete = items.every((item) => item !== undefined);
 
         return complete ? items : undefined;
     }
 
-    return readItemValue(text, kind);
+    return readItemValue(text, valueKind);
+}
+
+/** The kind of a rule's field among the given fields; `json` when unlisted. */
+export function readAttributesRuleFieldKind(fields: AttributesRuleField[], field: string) : PolicyDataFieldKind {
+    const key = field.trim();
+
+    return fields.find((entry) => entry.key === key)?.kind ?? 'json';
+}
+
+/**
+ * A rule as a field of the given kind reads it: an operator the kind
+ * offers, and the value its own text gives back under the kind.
+ */
+export function retypeAttributesRule(rule: AttributesRule, kind: PolicyDataFieldKind) : AttributesRule {
+    const operators = readAttributesRuleOperators(kind);
+    const operator = operators.includes(rule.operator) ? rule.operator : operators[0]!;
+
+    return {
+        ...rule,
+        operator,
+        value: rule.value === undefined ?
+            undefined :
+            parseAttributesRuleValue(formatAttributesRuleValue(rule.value, kind, rule.operator), kind, operator),
+    };
+}
+
+/** A copy of a rule tree with every rule replaced by what the callback returns. */
+export function mapAttributesRules(
+    group: AttributesRuleGroup,
+    fn: (rule: AttributesRule) => AttributesRule,
+) : AttributesRuleGroup {
+    return {
+        ...group,
+        children: group.children.map((child) => (child.kind === 'rule' ? fn(child) : mapAttributesRules(child, fn))),
+    };
 }
 
 function findAttributesRuleSlot(

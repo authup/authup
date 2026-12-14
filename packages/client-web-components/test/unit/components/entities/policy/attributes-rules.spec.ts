@@ -108,7 +108,8 @@ describe('attributes policy rules', () => {
         [{ $nor: [{ a: 1 }] }],
         [{ a: { $not: { $eq: 1 } } }],
         [{ tags: { $elemMatch: { a: 1 } } }],
-        [{ a: null }],
+        [{}],
+        [{ a: { $gt: null } }],
         [{ a: [1, 2] }],
         [{ a: { $in: [] } }],
         [{ a: { $gt: 1, b: 2 } }],
@@ -126,6 +127,7 @@ describe('attributes policy rules', () => {
             { $or: [{ a: 1, b: 2 }, { c: 3 }] },
             { age: { $gt: 1, $lt: 5 } },
             { name: { $startsWith: 'a' }, email: { $exists: true } },
+            { a: null, b: { $ne: null } },
         ];
 
         for (const query of queries) {
@@ -167,7 +169,11 @@ describe('attributes policy rules', () => {
         expect(parseAttributesRuleValue('1.5', 'integer', 'eq')).toBeUndefined();
         expect(parseAttributesRuleValue('1.5', 'number', 'gt')).toBe(1.5);
         expect(parseAttributesRuleValue('false', 'string', 'exists')).toBe(false);
-        expect(parseAttributesRuleValue('42', 'json', 'eq')).toBe('42');
+        expect(parseAttributesRuleValue('42', 'json', 'eq')).toBe(42);
+        expect(parseAttributesRuleValue('42', 'string', 'eq')).toBe('42');
+        expect(parseAttributesRuleValue('"42"', 'json', 'eq')).toBe('42');
+        expect(parseAttributesRuleValue('true, x', 'json', 'in')).toEqual([true, 'x']);
+        expect(parseAttributesRuleValue('42', 'json', 'contains')).toBe('42');
         expect(parseAttributesRuleValue('', 'string', 'eq')).toBeUndefined();
     });
 

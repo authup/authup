@@ -41,9 +41,12 @@ import {
     createAttributesRule,
     createAttributesRuleGroup,
     findAttributesRuleNode,
+    mapAttributesRules,
     parseAttributesRules,
     provideAttributesRulesContext,
+    readAttributesRuleFieldKind,
     removeAttributesRuleNode,
+    retypeAttributesRule,
     serializeAttributesRules,
     ungroupAttributesRuleNode,
 } from './rules/index.ts';
@@ -101,7 +104,9 @@ const RULE_TRANSLATION_KEYS : string[] = [
 /**
  * The options of an attributes policy: the resource its query reads and
  * the query, built from rules or written as JSON. A query the rules
- * cannot show opens as JSON.
+ * cannot show opens as JSON, and so does one the rules would change once
+ * the resource's field types are known: the stored query is only
+ * rewritten from the rules after a rule is edited.
  */
 export default defineComponent({
     components: {
@@ -126,14 +131,36 @@ export default defineComponent({
         const mode = ref<Mode>('rules');
         const unsupported = ref(false);
         const rules = ref<AttributesRuleGroup>(createAttributesRuleGroup('and', [createAttributesRule()]));
+        const edited = new Set<string>();
 
-        const writeRules = () => {
-            if (mode.value === 'rules') {
-                v.fields.query.$model.value = serializeAttributesRules(rules.value);
+        // the JSON editor falls back to it while the rules are an unfinished draft
+        let lastQuery : Record<string, unknown> | null = null;
+
+        const fields = usePolicyResourceFields(() => v.fields.resource.$model.value);
+
+        const setQuery = (value: Record<string, unknown> | null) => {
+            v.fields.query.$model.value = value;
+
+            if (value) {
+                lastQuery = value;
             }
         };
 
-        watch(rules, writeRules, { deep: true });
+        const writeRules = () => {
+            if (mode.value === 'rules') {
+                setQuery(serializeAttributesRules(rules.value));
+            }
+        };
+
+        // whether every untouched rule, read under its field's kind, still writes the same query
+        const isRepresentable = (group: AttributesRuleGroup) => {
+            const retyped = mapAttributesRules(group, (rule) => (edited.has(rule.id) ?
+                rule :
+                retypeAttributesRule(rule, readAttributesRuleFieldKind(fields.value, rule.field))));
+
+            // both sides are written from one tree shape, so their key order agrees
+            return JSON.stringify(serializeAttributesRules(retyped)) === JSON.stringify(serializeAttributesRules(group));
+        };
 
         const setText = (input: string) => {
             text.value = input;
@@ -146,11 +173,19 @@ export default defineComponent({
                 // not JSON
             }
 
-            v.fields.query.$model.value = isObject(value) ? value : null;
+            setQuery(isObject(value) ? value : null);
         };
 
         const setResource = (value: string | null) => {
             v.fields.resource.$model.value = value;
+        };
+
+        const showJSON = (isUnsupported: boolean) => {
+            const query = v.fields.query.$model.value ?? lastQuery;
+
+            mode.value = 'json';
+            unsupported.value = isUnsupported;
+            setText(query ? JSON.stringify(query, null, 2) : '');
         };
 
         const setMode = (next: Mode) => {
@@ -159,18 +194,7 @@ export default defineComponent({
             }
 
             if (next === 'json') {
-                const query = serializeAttributesRules(rules.value);
-
-                // an unfinished draft has no JSON form: older text must not stand in for it
-                if (!query && rulesIncomplete.value) {
-                    return;
-                }
-
-                text.value = query ? JSON.stringify(query, null, 2) : '';
-
-                mode.value = 'json';
-                unsupported.value = false;
-                setText(text.value);
+                showJSON(false);
 
                 return;
             }
@@ -188,7 +212,7 @@ export default defineComponent({
 
                 const parsed = parseAttributesRules(value);
 
-                if (!parsed) {
+                if (!parsed || !isRepresentable(parsed)) {
                     unsupported.value = true;
 
                     return;
@@ -197,9 +221,9 @@ export default defineComponent({
                 rules.value = parsed;
             }
 
+            edited.clear();
             mode.value = 'rules';
             unsupported.value = false;
-            writeRules();
         };
 
         const assign = (entity: Partial<Policy> = {}) => {
@@ -210,18 +234,25 @@ export default defineComponent({
             const query = isObject(options.query) ? options.query : null;
             const parsed = query ? parseAttributesRules(query) : createAttributesRuleGroup('and', [createAttributesRule()]);
 
-            text.value = query ? JSON.stringify(query, null, 2) : '';
-            unsupported.value = !parsed;
+            edited.clear();
+            lastQuery = null;
+            setText(query ? JSON.stringify(query, null, 2) : '');
 
-            if (parsed) {
+            if (parsed && isRepresentable(parsed)) {
                 mode.value = 'rules';
+                unsupported.value = false;
                 rules.value = parsed;
-                writeRules();
             } else {
                 mode.value = 'json';
-                setText(text.value);
+                unsupported.value = true;
             }
         };
+
+        watch(fields, () => {
+            if (mode.value === 'rules' && !isRepresentable(rules.value)) {
+                showJSON(true);
+            }
+        });
 
         const updatedAt = useUpdatedAt(() => props.entity as Policy);
 
@@ -257,27 +288,39 @@ export default defineComponent({
                 first.value !== undefined;
         });
 
-        const fields = usePolicyResourceFields(() => v.fields.resource.$model.value);
-
         provideAttributesRulesContext({
             fields: () => fields.value,
             translations,
             add: (groupId, node) => {
                 const group = findAttributesRuleNode(rules.value, groupId);
 
-                if (group?.kind === 'group') {
-                    group.children.push(node);
+                if (group?.kind !== 'group') {
+                    return;
                 }
+
+                group.children.push(node);
+                writeRules();
             },
             update: (id, patch) => {
                 const node = findAttributesRuleNode(rules.value, id);
 
-                if (node) {
-                    Object.assign(node, patch);
+                if (!node) {
+                    return;
                 }
+
+                edited.add(id);
+                Object.assign(node, patch);
+                writeRules();
             },
-            remove: (id) => removeAttributesRuleNode(rules.value, id),
-            ungroup: (id) => ungroupAttributesRuleNode(rules.value, id),
+            edited: (id) => edited.has(id),
+            remove: (id) => {
+                removeAttributesRuleNode(rules.value, id);
+                writeRules();
+            },
+            ungroup: (id) => {
+                ungroupAttributesRuleNode(rules.value, id);
+                writeRules();
+            },
         });
 
         return {
