@@ -20,7 +20,8 @@ export function readPolicyOptionsProperties(schema: JSONSchema) : Record<string,
  * validator cannot describe is `{}` (any value).
  */
 export function buildPolicyOptionsSchema(validator: Container<Record<string, any>>) : JSONSchema {
-    const output = { ...validator.describe() };
+    // every mount, a write-only one included, is an option a form fills
+    const output = { ...validator.describe({ group: '*' }) };
 
     delete output.$schema;
 

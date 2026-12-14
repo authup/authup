@@ -9,7 +9,7 @@ import { serialize } from '@rapiq/core';
 import { LRUCache } from 'lru-cache';
 import { AuthZENHTTPClient } from '../../authzen/client.ts';
 import { buildAuthZENEvaluationRequest } from '../../authzen/request.ts';
-import type { IAuthZENClient } from '../../authzen/types.ts';
+import type { AuthZENAuthorization, IAuthZENClient } from '../../authzen/types.ts';
 import { BuiltInPolicyType } from '../built-in/constants.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../evaluation/index.ts';
 import { maybeInvertPolicyOutcome } from '../helpers/index.ts';
@@ -20,15 +20,31 @@ import {
     REMOTE_POLICY_CACHE_SIZE,
     REMOTE_POLICY_CLIENT_CACHE_SIZE,
     REMOTE_POLICY_DECISION_LIFETIME_MIN,
+    REMOTE_POLICY_SECRETS,
     REMOTE_POLICY_TIMEOUT_DEFAULT,
     REMOTE_POLICY_TYPE,
 } from './constants.ts';
+import { isRemotePolicyOriginAllowed } from './origin.ts';
 import type {
     RemotePolicy,
-    RemotePolicyEndpoint,
     RemotePolicyTypeOptions,
 } from './types.ts';
 import { RemotePolicyValidator } from './validator.ts';
+
+/**
+ * Policies asking the same endpoint with the same credentials share one
+ * client and one decision cache.
+ */
+function buildClientKey(policy: RemotePolicy) : string {
+    return JSON.stringify([
+        policy.url,
+        policy.token ?? null,
+        policy.tokenUrl ?? null,
+        policy.clientId ?? null,
+        policy.clientSecret ?? null,
+        policy.scope ?? null,
+    ]);
+}
 
 /**
  * Asks an AuthZEN 1.0 policy decision point for the decision. A transport
@@ -76,12 +92,13 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
 
     async evaluate(value: Record<string, any>, ctx: PolicyEvaluationContext): Promise<PolicyEvaluationResult> {
         const policy = value as RemotePolicy;
-        const endpoint = Object.hasOwn(this.options.endpoints, policy.endpoint) ?
-            this.options.endpoints[policy.endpoint] :
-            undefined;
 
-        if (!endpoint) {
-            return this.unevaluable(ctx, `The policy endpoint ${String(policy.endpoint)} is not configured.`);
+        if (
+            typeof policy.url !== 'string' ||
+            !isRemotePolicyOriginAllowed(policy.url, this.options.origins) ||
+            (typeof policy.tokenUrl === 'string' && !isRemotePolicyOriginAllowed(policy.tokenUrl, this.options.origins))
+        ) {
+            return this.unevaluable(ctx, 'The policy endpoint is not allowed.');
         }
 
         const request = buildAuthZENEvaluationRequest(ctx.data, {
@@ -94,13 +111,14 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         }
 
         const now = this.now();
-        const ttl = endpoint.cacheTtl ?? 0;
+        const ttl = policy.cacheTtl ?? 0;
+        const clientKey = buildClientKey(policy);
 
         let key : string;
         let decision : boolean;
 
         try {
-            key = `${policy.endpoint}\0${serialize(request)}`;
+            key = `${clientKey}\0${serialize(request)}`;
 
             const cached = this.cache.get(key);
 
@@ -112,15 +130,15 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
                 return { success: maybeInvertPolicyOutcome(cached, policy.invert) };
             }
 
-            const answer = await this.getClient(endpoint, policy.endpoint)
-                .evaluate(request, { signal: AbortSignal.timeout(endpoint.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT) });
+            const answer = await this.getClient(policy, clientKey)
+                .evaluate(request, { signal: AbortSignal.timeout(policy.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT) });
 
             decision = answer.decision;
         } catch (e) {
-            this.options.onError?.({ endpoint: policy.endpoint, error: e });
+            this.options.onError?.({ url: policy.url, error: e });
             this.reportLifetime(ctx, now + REMOTE_POLICY_DECISION_LIFETIME_MIN);
 
-            return this.unevaluable(ctx, `The policy endpoint ${policy.endpoint} gave no decision.`);
+            return this.unevaluable(ctx, 'The policy endpoint gave no decision.');
         }
 
         this.reportLifetime(ctx, now + Math.max(ttl, REMOTE_POLICY_DECISION_LIFETIME_MIN));
@@ -132,39 +150,43 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         return { success: maybeInvertPolicyOutcome(decision, policy.invert) };
     }
 
-    protected getClient(endpoint: RemotePolicyEndpoint, name: string) : IAuthZENClient {
-        let client = this.clients.get(name);
+    protected getClient(policy: RemotePolicy, key: string) : IAuthZENClient {
+        let client = this.clients.get(key);
 
         if (!client) {
             client = this.options.clientFactory ?
-                this.options.clientFactory(endpoint, name) :
-                this.createClient(endpoint, name);
+                this.options.clientFactory(policy) :
+                this.createClient(policy);
 
-            this.clients.set(name, client);
+            this.clients.set(key, client);
         }
 
         return client;
     }
 
-    protected createClient(endpoint: RemotePolicyEndpoint, name: string) : IAuthZENClient {
+    protected createClient(policy: RemotePolicy) : IAuthZENClient {
         const {
             authorization,
             proxy,
             transport,
         } = this.options;
 
+        let header : AuthZENAuthorization | undefined;
+
+        if (authorization) {
+            header = {
+                get: () => authorization.get(policy),
+                ...(authorization.invalidate ? { invalidate: () => authorization.invalidate!(policy) } : {}),
+            };
+        } else if (policy.token) {
+            header = { get: () => `Bearer ${policy.token}` };
+        }
+
         return new AuthZENHTTPClient({
-            url: endpoint.url,
+            url: policy.url,
             ...(typeof proxy !== 'undefined' ? { proxy } : {}),
             ...(transport ? { transport } : {}),
-            ...(authorization ?
-                {
-                    authorization: {
-                        get: () => authorization.get(name),
-                        ...(authorization.invalidate ? { invalidate: () => authorization.invalidate!(name) } : {}),
-                    },
-                } :
-                {}),
+            ...(header ? { authorization: header } : {}),
         });
     }
 
@@ -188,18 +210,20 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
 }
 
 /**
- * The `remote` policy type over the given endpoints. A policy names an
- * endpoint by key, so only the keys configured here can be written.
+ * The `remote` policy type. A policy names the endpoint it asks; `origins`
+ * bounds where it may point, on write and again on evaluation. `token` and
+ * `clientSecret` are secrets: written, never projected.
  */
-export function createRemotePolicyType(options: RemotePolicyTypeOptions) : PolicyTypeDefinition {
+export function createRemotePolicyType(options: RemotePolicyTypeOptions = {}) : PolicyTypeDefinition {
     return definePolicyType({
         type: REMOTE_POLICY_TYPE,
-        validator: new RemotePolicyValidator(Object.keys(options.endpoints)),
+        validator: new RemotePolicyValidator({ origins: options.origins }),
         evaluator: new RemotePolicyEvaluator(options),
         data: {
             [BuiltInPolicyType.IDENTITY]: { kind: 'identity' },
             [BuiltInPolicyType.PERMISSION_BINDING]: { kind: 'permissionBinding' },
             [BuiltInPolicyType.ATTRIBUTES]: { kind: 'record' },
         },
+        secrets: [...REMOTE_POLICY_SECRETS],
     });
 }

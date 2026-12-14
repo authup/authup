@@ -1430,6 +1430,7 @@ export class HTTPControllerModule {
             realmRepository: realmRepositoryAdapter,
             clientRepository,
             policyTypes,
+            cipher: container.resolve(OAuth2InjectionToken.RealmCipher),
         });
         const identityPermissionProvider = container.resolve(IdentityInjectionKey.PermissionProvider);
         const checkerService = new PolicyCheckerService({

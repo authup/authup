@@ -69,6 +69,7 @@ export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeD
             options: buildPolicyOptionsSchema(input.validator),
             data: input.data ?? {},
         },
+        ...(input.secrets ? { secrets: [...input.secrets] } : {}),
     };
 }
 
@@ -97,7 +98,11 @@ export function isPolicyTypeDefinition(input: unknown) : input is PolicyTypeDefi
         isObject(evaluator) && typeof evaluator.evaluate === 'function' &&
         isObject(descriptor) &&
         (descriptor.options === null || isObject(descriptor.options)) &&
-        isObject(descriptor.data);
+        isObject(descriptor.data) &&
+        (
+            typeof input.secrets === 'undefined' ||
+            (Array.isArray(input.secrets) && input.secrets.every((key) => typeof key === 'string'))
+        );
 }
 
 /**

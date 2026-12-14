@@ -69,6 +69,7 @@ export class PolicyAttributesValidator extends Container<Record<string, any>> {
 
     override async run(
         data: Record<string, any>,
+        options: { group?: string } = {},
     ) : Promise<Record<string, any>> {
         if (!this.has(data.type)) {
             const options = Object.keys(data).filter((key) => !POLICY_KEYS.has(key));
@@ -86,7 +87,10 @@ export class PolicyAttributesValidator extends Container<Record<string, any>> {
         // service validates each one with its own type's validator
         const output = await this.validators[data.type].run(
             data,
-            data.type === BuiltInPolicyType.COMPOSITE ? { pathsToExclude: ['children'] } : {},
+            {
+                ...(options.group ? { group: options.group } : {}),
+                ...(data.type === BuiltInPolicyType.COMPOSITE ? { pathsToExclude: ['children'] } : {}),
+            },
         );
 
         // a pattern runs synchronously against caller-supplied values on the

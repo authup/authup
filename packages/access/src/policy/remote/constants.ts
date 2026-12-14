@@ -28,3 +28,8 @@ export const REMOTE_POLICY_CLIENT_CACHE_SIZE = 100;
  * again at once by every client refreshing the expired answer.
  */
 export const REMOTE_POLICY_DECISION_LIFETIME_MIN = 60_000;
+
+/**
+ * The options of a remote policy holding a secret.
+ */
+export const REMOTE_POLICY_SECRETS = ['token', 'clientSecret'] as const;

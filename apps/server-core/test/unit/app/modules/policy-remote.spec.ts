@@ -18,6 +18,7 @@ import {
     expect,
     it,
 } from 'vitest';
+import { PolicyAttributeEntity } from '../../../../src/adapters/database/domains/index.ts';
 import { LoggerInjectionKey } from '../../../../src/app/modules/logger/index.ts';
 import { createTestApplication } from '../../../app/index.ts';
 
@@ -50,14 +51,7 @@ describe('app/modules/policy (remote)', () => {
 
     const suite = createTestApplication({
         config: (config) => {
-            config.policyEndpoints = {
-                pdp: {
-                    url: `http://127.0.0.1:${port}/access/v1/evaluation`,
-                    timeout: 2_000,
-                    auth: { type: 'bearer', token: 'pdp-token' },
-                    cacheTtl: 0,
-                },
-            };
+            config.policyEndpointOrigins = [`http://127.0.0.1:${port}`];
         },
     });
 
@@ -92,11 +86,14 @@ describe('app/modules/policy (remote)', () => {
         answer = { status: 200, body: { decision: true } };
     });
 
+    const url = () => `http://127.0.0.1:${port}/access/v1/evaluation`;
+
     async function createBoundPermission() {
         const { data: policy } = await suite.client.policy.create({
             name: createNanoID(),
             type: 'remote',
-            endpoint: 'pdp',
+            url: url(),
+            token: 'pdp-token',
         });
 
         const { data: permission } = await suite.client.permission.create({ name: `remote_${createNanoID(8)}` });
@@ -106,21 +103,53 @@ describe('app/modules/policy (remote)', () => {
         return permission;
     }
 
-    it('should describe the type with the configured endpoints', async () => {
+    it('should describe the type with its options', async () => {
         const { data: types } = await suite.client.policy.getTypes();
 
         expect(types.find((type) => type.type === 'remote')).toMatchObject({
             builtIn: false,
-            options: { properties: { endpoint: { enum: ['pdp'] } } },
+            options: { properties: { url: { type: 'string' }, token: { type: 'string' } } },
         });
     });
 
-    it('should refuse a policy naming an endpoint that is not configured', async () => {
+    it('should refuse a policy pointing at an origin that is not allowed', async () => {
         await expect(suite.client.policy.create({
             name: createNanoID(),
             type: 'remote',
-            endpoint: 'elsewhere',
+            url: 'http://169.254.169.254/latest/meta-data',
         })).rejects.toMatchObject({ response: { status: 400 } });
+    });
+
+    it('should store a secret encrypted, never answer it, and keep it on an update', async () => {
+        const { data: created } = await suite.client.policy.create({
+            name: createNanoID(),
+            type: 'remote',
+            url: url(),
+            token: 'pdp-token',
+        });
+
+        expect(created).toMatchObject({ url: url() });
+        expect(created).not.toHaveProperty('token');
+
+        const { data: read } = await suite.client.policy.getOne(created.id);
+
+        expect(read).not.toHaveProperty('token');
+
+        const { data: listed } = await suite.client.policy.getMany({ filters: { id: created.id } });
+
+        expect(listed[0]).not.toHaveProperty('token');
+
+        const stored = await suite.dataSource.getRepository(PolicyAttributeEntity)
+            .findOneByOrFail({ policyId: created.id, name: 'token' });
+
+        expect(stored.value).not.toContain('pdp-token');
+
+        await suite.client.policy.update(created.id, { requires: ['ip'] });
+
+        const kept = await suite.dataSource.getRepository(PolicyAttributeEntity)
+            .findOneByOrFail({ policyId: created.id, name: 'token' });
+
+        expect(kept.value).toEqual(stored.value);
     });
 
     it('should ask the decision point with the identity and the permission', async () => {
@@ -143,6 +172,11 @@ describe('app/modules/policy (remote)', () => {
 
         await expect(suite.client.permission.check(permission.id, {}))
             .resolves.toMatchObject({ status: 'error' });
+
+        const catalog = JSON.stringify(await suite.client.authorization.get());
+
+        expect(catalog).toContain(url());
+        expect(catalog).not.toContain('"token"');
     });
 
     it('should deny and log when the decision point fails', async () => {
@@ -154,6 +188,6 @@ describe('app/modules/policy (remote)', () => {
         await expect(suite.client.permission.check(permission.id, {}))
             .resolves.toMatchObject({ status: 'error' });
 
-        expect(warnings.some((line) => line.includes('The policy endpoint pdp gave no decision.'))).toBe(true);
+        expect(warnings.some((line) => line.includes(`The policy endpoint ${url()} gave no decision.`))).toBe(true);
     });
 });

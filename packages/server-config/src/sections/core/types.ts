@@ -24,58 +24,6 @@ export type MiddlewareOptions = boolean | Record<string, any>;
 /**
  * The `core.*` section: the keys the API and IdP service reads.
  */
-/**
- * A fixed bearer token.
- */
-export type PolicyEndpointBearerAuthConfig = {
-    type: 'bearer',
-    token: string,
-};
-
-/**
- * A token an OAuth2 grant mints at `tokenUrl` and renews before it expires.
- */
-export type PolicyEndpointOAuth2AuthConfig = {
-    type: 'oauth2',
-    tokenUrl: string,
-    /**
-     * default: client_credentials
-     */
-    grantType: 'client_credentials' | 'password',
-    clientId: string,
-    clientSecret?: string,
-    /**
-     * Required by the password grant.
-     */
-    username?: string,
-    /**
-     * Required by the password grant.
-     */
-    password?: string,
-    scope?: string,
-};
-
-export type PolicyEndpointAuthConfig = PolicyEndpointBearerAuthConfig | PolicyEndpointOAuth2AuthConfig;
-
-export type PolicyEndpointConfig = {
-    /**
-     * The access evaluation endpoint, e.g. https://pdp.example/access/v1/evaluation.
-     */
-    url: string,
-    /**
-     * Milliseconds to wait for a decision. default: 2000
-     */
-    timeout: number,
-    /**
-     * How a request authenticates. Unset, it carries no credentials.
-     */
-    auth?: PolicyEndpointAuthConfig,
-    /**
-     * Milliseconds a decision is reused for an identical request. default: 0 (off)
-     */
-    cacheTtl: number,
-};
-
 export type CoreWorkerConfig = {
     /**
      * Run the worker in this process. Under the default mode the API runs it
@@ -132,12 +80,12 @@ export type CoreConfig = {
     policyTypes: string[],
 
     /**
-     * AuthZEN policy decision points a `remote` policy may ask, keyed by the
-     * name a policy refers to. Read from the configuration file only.
+     * The origins a `remote` policy may ask a decision point (and mint its
+     * token) at. Empty: any.
      *
-     * default: {}
+     * default: []
      */
-    policyEndpoints: Record<string, PolicyEndpointConfig>,
+    policyEndpointOrigins: string[],
 
     // ----------------------------------------------------
 

@@ -29,6 +29,7 @@ import {
 } from '@authup/core-kit';
 import type { Policy } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
+import type { IRealmCipher } from '../../key/types.ts';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IPolicyTypeRegistry } from '../../security/policy/types.ts';
 import {
@@ -91,6 +92,12 @@ export type PolicyServiceContext = {
      * descriptions are served to the UI.
      */
     policyTypes: IPolicyTypeRegistry;
+    /**
+     * Encrypts the secrets a policy type declares (`secrets`) under the key of
+     * the policy's realm, the master realm's for a global policy. Without it
+     * they are stored as given.
+     */
+    cipher?: IRealmCipher;
 };
 
 const PERMISSION_NAMES = [
@@ -112,12 +119,15 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
     protected policyTypes: IPolicyTypeRegistry;
 
+    protected cipher?: IRealmCipher;
+
     constructor(ctx: PolicyServiceContext) {
         super();
         this.repository = ctx.repository;
         this.realmRepository = ctx.realmRepository;
         this.clientRepository = ctx.clientRepository;
         this.policyTypes = ctx.policyTypes;
+        this.cipher = ctx.cipher;
         this.validator = new PolicyValidator();
         this.attributesValidator = new PolicyAttributesValidator(ctx.policyTypes.validators);
     }
@@ -155,7 +165,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         const { data: entities, meta } = await this.repository.findMany(scope.query);
 
         if (!scope.post) {
-            return { data: await redactUnreachedRelations(entities, parsed, policySchema, actor), meta };
+            return { data: this.concealSecrets(await redactUnreachedRelations(entities, parsed, policySchema, actor)), meta };
         }
 
         const data: Policy[] = [];
@@ -179,7 +189,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         }
 
         return {
-            data: await redactUnreachedRelations(data, scope.query, policySchema, actor),
+            data: this.concealSecrets(await redactUnreachedRelations(data, scope.query, policySchema, actor)),
             meta,
         };
     }
@@ -228,10 +238,10 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
             await visit(tree.children);
 
-            return tree;
+            return this.concealSecret(tree);
         }
 
-        return entity;
+        return this.concealSecret(entity);
     }
 
     async create(
@@ -292,7 +302,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             }
 
             return {
-                entity: await this.saveUpdate(entity, data, actor),
+                entity: this.concealSecret(await this.saveUpdate(entity, data, actor)),
                 created: false,
             };
         }
@@ -335,11 +345,13 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
         await this.repository.checkUniqueness(validated);
 
+        await this.protectSecrets(validated, data, validated.type, validated.realmId);
+
         entity = this.repository.create(validated);
         await this.repository.save(entity);
 
         return {
-            entity,
+            entity: this.concealSecret(entity),
             created: true,
         };
     }
@@ -416,6 +428,9 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
             await this.repository.checkUniqueness(validated, stored);
 
+            // a secret the body does not carry is kept, and was encrypted when written
+            await this.protectSecrets(validated, data, stored.type, stored.realmId);
+
             return this.repository.transaction(async (repository) => {
                 const current = await repository.findOneById(id);
 
@@ -436,6 +451,75 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 return current;
             });
         });
+    }
+
+    /**
+     * Encrypt the secrets the body supplies, on the node and on each child
+     * the body creates with it. The policy keeps the plaintext until the
+     * write was authorized, so its policies read the value given.
+     */
+    private async protectSecrets(
+        node: Record<string, any>,
+        input: Record<string, any>,
+        type: unknown,
+        realmId: string | null | undefined,
+    ): Promise<void> {
+        const secrets = typeof type === 'string' ? this.policyTypes.get(type)?.secrets ?? [] : [];
+
+        for (const key of secrets) {
+            const value = input[key];
+
+            if (typeof value === 'string' && value.length > 0 && node[key] === value) {
+                node[key] = await this.encryptSecret(value, realmId);
+            }
+        }
+
+        if (Array.isArray(node.children) && Array.isArray(input.children)) {
+            for (const [index, child] of node.children.entries()) {
+                const childInput = input.children[index];
+
+                if (child && childInput && typeof childInput === 'object') {
+                    await this.protectSecrets(child, childInput, child.type, child.realmId ?? realmId);
+                }
+            }
+        }
+    }
+
+    private async encryptSecret(value: string, realmId: string | null | undefined): Promise<string> {
+        if (!this.cipher) {
+            return value;
+        }
+
+        const id = realmId || (await this.realmRepository.resolve(undefined, true)).id;
+
+        return this.cipher.encrypt(value, id);
+    }
+
+    /**
+     * A secret is written, never answered: removed from the policy and every
+     * child it carries.
+     */
+    private concealSecret<T extends Policy>(policy: T): T {
+        const secrets = this.policyTypes.get(policy.type)?.secrets ?? [];
+        const record = policy as Record<string, any>;
+
+        for (const key of secrets) {
+            delete record[key];
+        }
+
+        if (Array.isArray(policy.children)) {
+            this.concealSecrets(policy.children);
+        }
+
+        return policy;
+    }
+
+    private concealSecrets<T extends Policy>(policies: T[]): T[] {
+        for (const policy of policies) {
+            this.concealSecret(policy);
+        }
+
+        return policies;
     }
 
     private assertParentType(validated: Policy): void {
@@ -548,8 +632,8 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 ...kept,
                 ...input,
                 type: resolvedType,
-            }) :
-            { ...kept, ...await this.attributesValidator.run({ ...input, type: resolvedType }) };
+            }, { group }) :
+            { ...kept, ...await this.attributesValidator.run({ ...input, type: resolvedType }, { group }) };
 
         Object.assign(attributes, cleared);
 

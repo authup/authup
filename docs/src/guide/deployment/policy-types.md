@@ -77,40 +77,52 @@ warning per such type at startup, with the number of policies using it.
 
 A `remote` policy hands its decision to a policy decision point (PDP) that speaks the
 [AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html).
-Configure each PDP under a name. A policy refers to the name, never to a url, so writing
-a policy cannot make the server request an address of its choice:
+The policy itself names the PDP and how to authenticate to it:
 
-```yaml
-core:
-  policyEndpoints:
-    pdp:
-      url: https://pdp.example/access/v1/evaluation
-      timeout: 2000   # ms, default 2000
-      cacheTtl: 0     # ms, default 0 (off)
-      auth:
-        type: oauth2
-        tokenUrl: https://idp.example/token
-        grantType: client_credentials   # or password
-        clientId: authup
-        clientSecret: <secret>
-        scope: authzen                  # optional
+```json
+{
+    "type": "remote",
+    "url": "https://pdp.example/access/v1/evaluation",
+    "tokenUrl": "https://idp.example/token",
+    "clientId": "authup",
+    "clientSecret": "<secret>"
+}
 ```
-
-`auth` is optional. `type: bearer` sends a fixed `token`. `type: oauth2` obtains a token
-from `tokenUrl` and reuses it until shortly before its `expires_in` runs out; when the PDP
-answers 401, the token is discarded and the request is sent once more with a new one. A
-client secret is sent as HTTP Basic. The password grant (`username`, `password`) is
-deprecated by OAuth 2.1: prefer client credentials where the PDP's authorization server
-offers them. A failed token request denies like any other failure.
-
-The `remote` type exists only when at least one endpoint is configured. Its options:
 
 | Option | Description |
 |---|---|
-| `endpoint` | The name of a configured PDP. Any other name is refused on write. |
+| `url` | The access evaluation endpoint of the PDP (http or https). |
+| `timeout` | Milliseconds to wait for a decision. Default 2000, at most 60000. |
+| `cacheTtl` | Milliseconds a decision is reused for an identical request. Default 0 (off). |
+| `token` | A bearer token sent with each request. |
+| `tokenUrl`, `clientId`, `clientSecret`, `scope` | A client credentials grant at `tokenUrl` mints the bearer token instead. Not together with `token`. |
 | `resource` | The resource type the PDP is told about. When set, or when `properties` lists a field, the record must be present before the PDP is asked. |
 | `properties` | Fields of the record sent as resource properties. None by default: the record may be a write payload carrying a secret. |
 | `requires` | Further data keys that must be present before the PDP is asked. |
+
+A minted token is reused until shortly before its `expires_in` runs out; when the PDP
+answers 401, it is discarded and the request is sent once more with a new one. The client
+secret is sent as HTTP Basic. A failed token request denies like any other failure.
+
+`token` and `clientSecret` are write-only: they are stored encrypted under the key of the
+policy's realm (the master realm's for a global policy), never answered by a read, and never
+carried by the authorization catalog. An update that omits them keeps the stored ones.
+
+### Allowed origins
+
+By default a policy may point at any http(s) address. Every holder of `permission_create`
+can then make the server send requests to an address of its choice, an internal one
+included. List the origins a PDP (and its token endpoint) may live at to bound that:
+
+```yaml
+core:
+  policyEndpointOrigins:
+    - https://pdp.example
+    - https://idp.example
+```
+
+or `POLICY_ENDPOINT_ORIGINS=https://pdp.example,https://idp.example`. A policy pointing
+elsewhere is refused on write, and one written before the list changed denies.
 
 Each evaluation sends one access evaluation request:
 
@@ -128,8 +140,8 @@ one minute, so a console asks again after that; an answer built from a failed re
 one minute.
 Decisions are cached in the process, not shared between replicas.
 
-A resource server that evaluates the catalog itself registers the same type against the
-same PDP:
+A resource server that evaluates the catalog itself registers the same type. The catalog
+carries no secret, so it supplies the `Authorization` header itself:
 
 ```typescript
 import { PolicyDefaultTypes, buildPolicyTypeRegistries, createRemotePolicyType } from '@authup/access';
@@ -137,8 +149,8 @@ import { PolicyDefaultTypes, buildPolicyTypeRegistries, createRemotePolicyType }
 const registries = buildPolicyTypeRegistries([
     ...PolicyDefaultTypes,
     createRemotePolicyType({
-        endpoints: { pdp: { url } },
-        // the Authorization header per endpoint; invalidate is called after a 401
+        origins: ['https://pdp.example'],
+        // the Authorization header per policy; invalidate is called after a 401
         authorization: { get: async () => `Bearer ${await mintToken()}`, invalidate: () => forgetToken() },
     }),
 ]);
@@ -146,10 +158,9 @@ const registries = buildPolicyTypeRegistries([
 
 The default client dials through the proxy the environment names (`HTTPS_PROXY`,
 `HTTP_PROXY`); pass `proxy` to name another one, or `proxy: false` to dial directly. To ask
-an endpoint through another client (mTLS, an existing HTTP client), pass
-`clientFactory: (endpoint, name) => client`, returning an `IAuthZENClient`; it is called once
-per endpoint with the configured endpoint and its key, and `authorization`, `proxy` and
-`transport` are then not read.
+a PDP through another client (mTLS, an existing HTTP client), pass
+`clientFactory: (policy) => client`, returning an `IAuthZENClient`; it is called once per
+url and credentials, and `authorization`, `proxy` and `transport` are then not read.
 
 ## Resource servers
 
