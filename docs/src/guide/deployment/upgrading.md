@@ -57,6 +57,57 @@ The two check routes also resolve a name without a realm (no `/realms/:realmId/.
 to the global row only, never to a row of some realm. Call the realm route to check a realm's
 permission or policy by name, or use its id.
 
+### `PolicyEngine` takes decision points
+
+A resource server that builds its own `PolicyEngine` from `@authup/access` must move its evaluators
+to a `LocalPolicyDecisionPoint`. The constructor takes `{ decisionPoints }`, and
+`registerEvaluator` / `registerEvaluators` moved from the engine to the decision point. An engine
+built the old way, `new PolicyEngine(evaluators)`, ignores the map: every policy is then
+unevaluable and every check denies, without an error.
+
+```typescript
+import { LocalPolicyDecisionPoint, PolicyDefaultEvaluators, PolicyEngine } from '@authup/access';
+
+const local = new LocalPolicyDecisionPoint(PolicyDefaultEvaluators);
+local.registerEvaluator('my-type', new MyTypeEvaluator());
+
+const engine = new PolicyEngine({ decisionPoints: [local] });
+```
+
+`new PolicyEngine()` without options keeps the built-in evaluators.
+
+### The authorization catalog cache drops a grant it cannot resolve
+
+`AuthorizationCatalogCache.createEvaluator` (`@authup/access`, re-exported by `@authup/server-kit`)
+no longer throws `AuthorizationCatalogStaleError` when a grant names a permission or policy that a
+fresh read of the catalog still lacks. It reads the catalog once more, then drops that grant (or
+withholds that policy) for every caller of the read until it expires, so the check denies with a
+`403` instead of failing the request. A resource server that mapped the error to a response sees it
+less often; nothing needs to change.
+
+A class of your own that implements `IAuthorizationCatalogCache` must add
+`withCatalog(use)`, which the evaluators now call.
+
+### Entity repositories take the lookup realm as an option
+
+`IEntityRepository.findOneByName(name, realm)` and `findOneByIdOrName(idOrName, realm)` of
+`@authup/server-kit` take an options object: `findOneByName(name, { realmKey })`. A string passed
+as the second argument is ignored, so the lookup is no longer bound to that realm: update every
+implementation and every call.
+
+### `extractBearerToken` refuses a value that is not one token
+
+`extractBearerToken` of `@authup/server-adapter-kit` (used by the node, web and socket.io adapters)
+accepts only the token form of RFC 6750 after `Bearer` and one or more spaces. A header carrying two
+values (`Bearer a b`), a repeated header line (`Bearer x, Bearer x`), surrounding whitespace or a
+character outside that form is refused with `BearerTokenMalformedError` (`401`) instead of being
+sent to the introspection. A JWT is always accepted.
+
+### `@authup/client-web-kit` and `@authup/client-web-components` need validup 3
+
+Both packages peer `validup` and `@validup/vue` `^3.0.0`. Upgrade both in an application that
+installs them.
+
 ### MySQL without TLS must allow RSA key retrieval
 
 <!-- Upstream: tada5hi/typeorm-extension#1538 (the closed-state message masks the driver's own error) -->

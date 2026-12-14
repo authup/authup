@@ -184,13 +184,11 @@ evaluators get the validator output once, unconverted.
   `PolicyDefaultEvaluators`; `projectAuthorizationPolicy(input, validators?)` refuses what
   its registry lacks (and the withheld node always). Passed registries REPLACE the
   defaults; spread them. A validator without an evaluator projects and then denies.
-- **server-core's type set stays closed**: every engine starts from
-  `PolicyDefaultEvaluators`, so a custom-type tree travels as `policies: null`. Opening it
-  means changing engine construction, the catalog builder and the introspection together;
-  a validator seam on the builder alone would publish trees the server denies. A custom
-  `type` written via `POST /policies` is accepted, evaluates as
-  `POLICY_EVALUATOR_NOT_FOUND`, and accepts no options (400) until a validator is
-  registered (#3669, #3676).
+- **server-core's type set is the `PolicyTypeRegistry`** (see *Policy evaluators are per
+  decision point*): engines, the write path and the catalog read the one registry, so a custom or
+  `remote` tree is projected into the catalog; a reader whose own registry lacks the type
+  denies it. A stored policy of a type no module registers evaluates as
+  `POLICY_EVALUATOR_NOT_FOUND` and accepts no options (400) (#3669, #3676).
 - A `realmMatch` key is a realm key, `null`, or a list of either (#3636). Empty key and
   empty list deny; `undefined` is refused (the server would coerce it to `null` and reach
   global rows).
