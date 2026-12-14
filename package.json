@@ -62,7 +62,7 @@
     },
     "scripts": {
         "build": "npx nx run-many -t build",
-        "dev": "npm run dev --workspace=apps/authup",
+        "dev": "npm run cli:dev --workspace=apps/authup -- dev",
         "test": "npx nx run-many -t test",
         "lint": "eslint --ext .ts ./packages ./apps ./CLAUDE.md ./AGENTS.md ./.agents",
         "lint:fix": "npm run lint -- --fix",
