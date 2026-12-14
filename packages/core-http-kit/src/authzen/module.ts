@@ -20,9 +20,9 @@ import type { ClientTokenCreatorCredentials } from '../token-creator/index.ts';
 import { createClientTokenCreator } from '../token-creator/index.ts';
 
 /**
- * The `IAuthZENClient` of `@authup/access` over a `Client`: what the
- * fallback of an authorization evaluator asks authup's evaluation endpoint
- * through. Whatever credential the client carries is the one asking, so it
+ * The `IAuthZENClient` of `@authup/access` over a `Client`: the client an
+ * authorization evaluator asks authup's evaluation endpoint through (a
+ * `servers` entry). Whatever credential the client carries is the one asking, so it
  * needs `permission_check` to ask about anyone but itself.
  */
 export function createAuthZENClient(client: Pick<IClient, 'authzen'>) : IAuthZENClient {

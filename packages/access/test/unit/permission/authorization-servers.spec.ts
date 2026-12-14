@@ -5,12 +5,17 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { describe, expect, it } from 'vitest';
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import type {
     AuthZENDecision,
     AuthZENEvaluationRequest,
     AuthZENEvaluationsRequest,
-    AuthorizationEvaluatorFallback,
     IAuthZENClient,
     IPermissionEvaluator,
     IdentityPolicyData,
@@ -125,8 +130,12 @@ function record(data: Record<string, unknown> = {}) {
     });
 }
 
-describe('authorization evaluator fallback', () => {
-    it('denies a withheld node without a fallback', async () => {
+describe('authorization evaluator servers', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('denies a withheld node without a server', async () => {
         const evaluator = await createAuthorizationEvaluator(input());
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(false);
@@ -134,7 +143,7 @@ describe('authorization evaluator fallback', () => {
 
     it('forwards the whole permission and uses the decision', async () => {
         const client = new FakeClient(() => ({ decision: true }));
-        const evaluator = await createAuthorizationEvaluator(input(), { fallback: { client } });
+        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client }] });
 
         expect(await allowed(evaluator, (e) => e.evaluate({
             name: 'event_read',
@@ -170,7 +179,7 @@ describe('authorization evaluator fallback', () => {
         const client = new FakeClient();
         const evaluator = await createAuthorizationEvaluator(
             input(['secret'], { realmId: realmA, clientId: clientA }),
-            { fallback: { client } },
+            { servers: [{ client }] },
         );
 
         await evaluator.evaluate({
@@ -205,7 +214,7 @@ describe('authorization evaluator fallback', () => {
                     },
                 },
             },
-        }, { fallback: { client } });
+        }, { servers: [{ client }] });
 
         expect(await allowed(evaluator, (e) => e.evaluate({
             name: 'event_read',
@@ -220,12 +229,12 @@ describe('authorization evaluator fallback', () => {
             throw new Error('down');
         });
         const evaluator = await createAuthorizationEvaluator(input(), {
-            fallback: {
+            servers: [{
                 client,
                 onError: (e) => {
                     errors.push(e);
                 },
-            },
+            }],
         });
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(false);
@@ -234,7 +243,7 @@ describe('authorization evaluator fallback', () => {
 
     it('forwards a pre-gate without the record and keeps a full evaluation without one local', async () => {
         const client = new FakeClient();
-        const evaluator = await createAuthorizationEvaluator(input(), { fallback: { client } });
+        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client }] });
 
         expect(await allowed(evaluator, (e) => e.preEvaluate({ name: 'event_read' }))).toBe(true);
         expect(client.calls).toHaveLength(1);
@@ -246,7 +255,7 @@ describe('authorization evaluator fallback', () => {
 
     it('compiles a forwardable permission to a per-row check', async () => {
         const client = new FakeClient();
-        const evaluator = await createAuthorizationEvaluator(input(), { fallback: { client } });
+        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client }] });
 
         expect(await evaluator.compile({ name: 'event_read' })).toEqual({ verdict: 'post' });
         expect(client.calls).toHaveLength(0);
@@ -261,7 +270,7 @@ describe('authorization evaluator fallback', () => {
                 ...base.catalog,
                 permissions: [{ ...base.catalog.permissions[0]!, policies: ['binding', 'secret'] }],
             },
-        }, { fallback: { client } });
+        }, { servers: [{ client }] });
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(true);
         expect(client.calls).toHaveLength(1);
@@ -281,7 +290,7 @@ describe('authorization evaluator fallback', () => {
                 },
             ],
         }, {
-            fallback: { client },
+            servers: [{ client }],
             catalogAbsent: new Set(['policy:gone', 'permission:*/*/report_read']),
         });
 
@@ -298,7 +307,7 @@ describe('authorization evaluator fallback', () => {
 
         expect(JSON.stringify(snapshot)).toContain(AUTHORIZATION_POLICY_WITHHELD_TYPE);
 
-        const evaluator = await createAuthorizationSnapshotEvaluator({ snapshot, identity }, { fallback: { client } });
+        const evaluator = await createAuthorizationSnapshotEvaluator({ snapshot, identity }, { servers: [{ client }] });
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(true);
         expect(client.calls).toHaveLength(1);
@@ -306,7 +315,7 @@ describe('authorization evaluator fallback', () => {
 
     it('keeps the cached decisions of records differing only in a pattern apart', async () => {
         const client = new FakeClient((request) => ({ decision: String(request.resource?.properties?.pattern) === '/^a/' }));
-        const evaluator = await createAuthorizationEvaluator(input(), { fallback: { client, cacheTtl: 120_000 } });
+        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client, cacheTtl: 120_000 }] });
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record({ pattern: /^a/ }) }))).toBe(true);
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record({ pattern: /^b/ }) }))).toBe(false);
@@ -314,14 +323,18 @@ describe('authorization evaluator fallback', () => {
     });
 
     it('caches a decision for cacheTtl, capped by its max-age, and reports its expiry', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+
         let now = 1_000_000;
-        const client = new FakeClient(() => ({ decision: true }));
-        const fallback : AuthorizationEvaluatorFallback = {
-            client,
-            cacheTtl: 120_000,
-            now: () => now,
+        const tick = (ms: number) => {
+            now += ms;
+            vi.setSystemTime(now);
         };
-        const evaluator = await createAuthorizationEvaluator(input(), { fallback });
+
+        tick(0);
+
+        const client = new FakeClient(() => ({ decision: true }));
+        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client, cacheTtl: 120_000 }] });
 
         const transitions = createPolicyTransitionCollector();
 
@@ -332,11 +345,11 @@ describe('authorization evaluator fallback', () => {
         });
         expect(transitions.next?.getTime()).toEqual(now + 120_000);
 
-        now += 10_000;
+        tick(10_000);
         await evaluator.evaluate({ name: 'event_read', data: record() });
         expect(client.calls).toHaveLength(1);
 
-        now += 120_000;
+        tick(120_000);
         await evaluator.evaluate({ name: 'event_read', data: record() });
         expect(client.calls).toHaveLength(2);
 
@@ -355,7 +368,7 @@ describe('authorization evaluator fallback', () => {
 
     it('sends concurrent forwards as one batch', async () => {
         const client = new FakeClient((request) => ({ decision: request.resource.id !== 'r2' })).enableBatch();
-        const evaluator = await createAuthorizationEvaluator(input(), { fallback: { client } });
+        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client }] });
 
         const outcomes = await Promise.all(['r1', 'r2', 'r3'].map((id) => allowed(
             evaluator,
@@ -365,5 +378,57 @@ describe('authorization evaluator fallback', () => {
         expect(outcomes).toEqual([true, false, true]);
         expect(client.batches).toHaveLength(1);
         expect(client.batches[0]!.evaluations).toHaveLength(3);
+    });
+
+    it('asks the next server only for what the one before gave no decision for', async () => {
+        const errors : unknown[] = [];
+        const down = new FakeClient(() => {
+            throw new Error('down');
+        }).enableBatch();
+        const partial = new FakeClient((request) => ({ decision: request.resource.id === 'r1' })).enableBatch();
+
+        partial.evaluateMany = async (request) => {
+            partial.batches.push(request);
+
+            return [{ decision: true }];
+        };
+
+        const backup = new FakeClient(() => ({ decision: false }));
+        const evaluator = await createAuthorizationEvaluator(input(), {
+            servers: [
+                {
+                    client: down,
+                    onError: (e) => {
+                        errors.push(e);
+                    },
+                },
+                { client: partial },
+                { client: backup },
+            ],
+        });
+
+        const outcomes = await Promise.all(['r1', 'r2'].map((id) => allowed(
+            evaluator,
+            (e) => e.evaluate({ name: 'event_read', data: record({ id }) }),
+        )));
+
+        expect(outcomes).toEqual([true, false]);
+        expect(down.batches).toHaveLength(1);
+        expect(errors).toHaveLength(1);
+        expect(partial.batches).toHaveLength(1);
+        expect(backup.calls.map((call) => call.resource.id)).toEqual(['r2']);
+    });
+
+    it('denies when no server decides', async () => {
+        const failing = () => new FakeClient(() => {
+            throw new Error('down');
+        });
+        const first = failing();
+        const second = failing();
+        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client: first }, { client: second }] });
+
+        expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(false);
+        expect(first.calls).toHaveLength(1);
+        expect(second.calls).toHaveLength(1);
     });
 });

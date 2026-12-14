@@ -175,35 +175,47 @@ export type AuthorizationEvaluatorOptions = {
      * Opt-in: a permission the local engine cannot evaluate because a node
      * has no evaluator (withheld by the catalog, or a type not registered
      * here) is asked of authup's AuthZEN evaluation endpoint instead of
-     * denied. A locally settled false is never forwarded.
+     * denied, of these servers in order: the next only when one gives no
+     * decision. A locally settled false is never forwarded.
      */
-    fallback?: AuthorizationEvaluatorFallback,
+    servers?: AuthorizationServer[],
 };
 
-export type AuthorizationEvaluatorFallback = {
+/**
+ * An AuthZEN evaluation endpoint of authup an authorization evaluator asks.
+ */
+export type AuthorizationServer = {
     /**
-     * The client of authup's evaluation endpoint, e.g. the one
-     * `createAuthZENClient` of `@authup/core-http-kit` builds with client
-     * credentials it mints and renews.
+     * The client of the endpoint, e.g. the one `createAuthZENClient` of
+     * `@authup/core-http-kit` builds with client credentials it mints and
+     * renews.
      */
     client: IAuthZENClient,
     /**
-     * Milliseconds to wait for a decision. Default 2000; a timeout denies.
+     * Milliseconds to wait for a decision. Default 2000; a timeout moves on
+     * to the next server.
      */
     timeout?: number,
     /**
-     * Milliseconds a decision is reused for an identical request, capped by
-     * the answer's own `max-age`. Default 0 (off).
+     * Milliseconds a decision of this server is reused for an identical
+     * request, capped by the answer's own `max-age`. Default 0 (off).
      */
     cacheTtl?: number,
+    /**
+     * Called when this server gave no decision.
+     */
+    onError?: (error: unknown) => void,
+};
+
+export type AuthorizationPolicyEngineOptions = {
+    /**
+     * Asked in order; at least one.
+     */
+    servers: AuthorizationServer[],
     /**
      * How many decisions the cache holds at most. Default 1000.
      */
     cacheSize?: number,
-    /**
-     * Called when no decision could be obtained; the permission then denies.
-     */
-    onError?: (error: unknown) => void,
     now?: () => number,
 };
 
