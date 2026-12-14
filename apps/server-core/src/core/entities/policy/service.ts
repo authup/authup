@@ -38,7 +38,7 @@ import {
     retryOnStaleRow,
 } from '@authup/server-kit';
 import { POLICY_KEYS, PolicyAttributesValidator } from './attributes-validator.ts';
-import { assertAttributesPolicyResource } from './resource.ts';
+import { assertPolicyResource } from './resource.ts';
 import type { IPolicyRepository, IPolicyService, PolicyGetOneOptions } from './types.ts';
 import {
     decodeQuery,
@@ -553,9 +553,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
         Object.assign(attributes, cleared);
 
-        if (resolvedType === BuiltInPolicyType.ATTRIBUTES) {
-            assertAttributesPolicyResource(attributes);
-        }
+        assertPolicyResource(resolvedType, attributes);
 
         // An identity policy naming no type passes every identity, and its
         // evaluator does not apply `invert` to that: the combination would be

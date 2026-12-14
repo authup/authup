@@ -143,6 +143,8 @@ export enum TranslatorTranslationClientKey {
     ATTRIBUTES_POLICY_RESOURCE = 'attributesPolicyResource',
     ATTRIBUTES_POLICY_RESOURCE_NONE = 'attributesPolicyResourceNone',
     ATTRIBUTES_POLICY_RESOURCE_HINT = 'attributesPolicyResourceHint',
+    ATTRIBUTE_NAMES_POLICY_NAMES = 'attributeNamesPolicyNames',
+    ATTRIBUTE_NAMES_POLICY_RESOURCE_HINT = 'attributeNamesPolicyResourceHint',
     ATTRIBUTES_POLICY_QUERY = 'attributesPolicyQuery',
     ATTRIBUTES_POLICY_QUERY_HINT = 'attributesPolicyQueryHint',
     ATTRIBUTES_POLICY_RULES = 'attributesPolicyRules',

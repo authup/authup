@@ -177,6 +177,11 @@ pending.
 export interface AttributeNamesPolicy {
     names: string[],
     /**
+     * The resource the names belong to, e.g. an entity type. When the
+     * server knows it, every name must be one of its fields.
+     */
+    resource?: string | null,
+    /**
      * default: false; treat `names` as a denylist instead of an allowlist.
      */
     invert?: boolean | null,

@@ -477,3 +477,41 @@ export function isAttributesRuleOptionHighlighted(event: unknown) : boolean {
 
     return event.target.hasAttribute('aria-activedescendant');
 }
+
+/**
+ * The options of a field picker: the known keys matching the term, then
+ * the term itself when no key is named so (a path the schema does not
+ * list). Without a term the chosen keys are offered too, so a chosen key
+ * the schema does not list keeps its label.
+ */
+export function buildAttributesRuleFieldOptions(
+    keys: string[],
+    term: string,
+    chosen: string[] = [],
+) : { value: string, label: string }[] {
+    const search = term.trim();
+    const needle = search.toLowerCase();
+    const output = keys.filter((key) => key.toLowerCase().includes(needle));
+
+    if (!search) {
+        output.unshift(...chosen.filter((key) => key && !output.includes(key)));
+    } else if (!output.includes(search)) {
+        output.push(search);
+    }
+
+    return output.map((key) => ({ value: key, label: key }));
+}
+
+/**
+ * Empty the search input a key event came from, through an input event so
+ * the combobox reads the change: a name added by Enter starts the next
+ * search blank.
+ */
+export function clearAttributesRuleSearch(event: unknown) : void {
+    if (!(event instanceof Event) || !(event.target instanceof HTMLInputElement)) {
+        return;
+    }
+
+    event.target.value = '';
+    event.target.dispatchEvent(new Event('input', { bubbles: true }));
+}

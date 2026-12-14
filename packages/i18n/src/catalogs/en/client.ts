@@ -77,6 +77,8 @@ export const TranslatorTranslationClientEnglish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE]: 'Resource',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_NONE]: '-- None (keys not checked) --',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_HINT]: 'The entity the query reads. Every key of the query must then be one of its fields.',
+    [TranslatorTranslationClientKey.ATTRIBUTE_NAMES_POLICY_NAMES]: 'Names',
+    [TranslatorTranslationClientKey.ATTRIBUTE_NAMES_POLICY_RESOURCE_HINT]: 'The entity the names belong to. Every name must then be one of its fields.',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY]: 'Query',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY_HINT]: 'A MongoDB-style query over the record as a JSON object, e.g. the name equal to admin. The $regex operator is refused.',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RULES]: 'Rules',

@@ -564,4 +564,26 @@ describe('core/provisioning/synchronizer/policy', () => {
             expect(policyRepository.getAll()[0]).toMatchObject({ resource: 'user' });
         });
     });
+
+    describe('attribute names policy resource', () => {
+        const declare = (extraAttributes: Record<string, any>) : PolicyProvisioningEntity => ({
+            attributes: {
+                name: 'provisioned-attribute-names',
+                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                realmId: null,
+            },
+            extraAttributes,
+        });
+
+        it('should refuse names its resource does not have, and store fitting ones trimmed', async () => {
+            await expect(synchronizer.synchronize(declare({ resource: ' role ', names: ['firstName'] })))
+                .rejects.toThrow('firstName');
+
+            expect(policyRepository.getAll()).toHaveLength(0);
+
+            await synchronizer.synchronize(declare({ resource: ' user ', names: ['firstName', 'attributes.team'] }));
+
+            expect(policyRepository.getAll()[0]).toMatchObject({ resource: 'user' });
+        });
+    });
 });

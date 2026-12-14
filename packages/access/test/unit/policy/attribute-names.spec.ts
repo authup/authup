@@ -49,6 +49,19 @@ describe('src/policy/attribute-names', () => {
         expect(output.names).toEqual(['foo', 'bar']);
     });
 
+    it('should parse the resource trimmed, and refuse an empty one', async () => {
+        const validator = new AttributeNamesPolicyValidator();
+        const output = await validator.run({ names: ['name'], resource: ' user ' } satisfies AttributeNamesPolicy);
+
+        expect(output.resource).toEqual('user');
+
+        const cleared = await validator.run({ names: ['name'], resource: null } satisfies AttributeNamesPolicy);
+
+        expect(cleared.resource).toBeNull();
+
+        await expect(validator.run({ names: ['name'], resource: ' ' })).rejects.toThrow();
+    });
+
     it('should parse options with unknown', async () => {
         const validator = new AttributeNamesPolicyValidator();
         const input : AttributeNamesPolicy & { foo?: string } = {

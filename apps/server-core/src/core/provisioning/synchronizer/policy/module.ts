@@ -5,14 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
+import { SystemPolicyName } from '@authup/access';
 import { ValidationError } from '@authup/errors';
 import type { Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPolicyRepository } from '../../../entities/index.ts';
 import { POLICY_KEYS } from '../../../entities/policy/attributes-validator.ts';
 import { assertPolicyTreeOwner } from '../../../entities/policy/ownership.ts';
-import { assertAttributesPolicyResource } from '../../../entities/policy/resource.ts';
+import { assertPolicyResource } from '../../../entities/policy/resource.ts';
 import type { PolicyProvisioningEntity } from '../../entities/policy/index.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { PolicyProvisioningSynchronizerContext } from './types.ts';
@@ -90,14 +90,12 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
         );
 
         // checked on the merged declaration, the set that is stored
-        if (input.attributes.type === BuiltInPolicyType.ATTRIBUTES) {
-            // the api trims it too: a padded name would skip the check
-            if (typeof options.resource === 'string') {
-                options.resource = options.resource.trim();
-            }
-
-            assertAttributesPolicyResource(options);
+        // the api trims it too: a padded name would skip the check
+        if (typeof options.resource === 'string') {
+            options.resource = options.resource.trim();
         }
+
+        assertPolicyResource(input.attributes.type, options);
 
         if (entity) {
             // Only assign `invert` when the source declares it explicitly.

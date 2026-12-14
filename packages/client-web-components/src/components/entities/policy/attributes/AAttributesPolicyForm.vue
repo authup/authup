@@ -8,7 +8,6 @@
 <script lang="ts">
 import type { AttributesPolicy } from '@authup/access';
 import {
-    injectHTTPClient,
     onChange,
     useTranslations,
     useUpdatedAt,
@@ -17,21 +16,14 @@ import type { Policy } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationClientKey,
-    TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { isObject } from '@authup/kit';
-import type { SchemaDescription } from '@rapiq/core';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { useValidup } from '@validup/vue';
 import { createValidator } from '@validup/zod';
 import { VCButton } from '@vuecs/button';
-import {
-    VCFormGroup,
-    VCFormSelect,
-    VCFormTextarea,
-} from '@vuecs/forms';
-import type { FormOption } from '@vuecs/forms';
+import { VCFormGroup, VCFormTextarea } from '@vuecs/forms';
 import { Container } from 'validup';
 import type { PropType } from 'vue';
 import {
@@ -42,9 +34,10 @@ import {
     watch,
 } from 'vue';
 import { z } from 'zod';
+import APolicyResourceSelect from '../resource/APolicyResourceSelect.vue';
+import { usePolicyResourceFields } from '../resource/composable.ts';
 import AAttributesPolicyRuleGroup from './AAttributesPolicyRuleGroup.vue';
 import {
-    buildAttributesRuleFields,
     createAttributesRule,
     createAttributesRuleGroup,
     findAttributesRuleNode,
@@ -54,10 +47,7 @@ import {
     serializeAttributesRules,
     ungroupAttributesRuleNode,
 } from './rules/index.ts';
-import type { AttributesRuleField, AttributesRuleGroup } from './rules/index.ts';
-
-// the select's stand-in for "no resource": a select option cannot be empty
-const RESOURCE_NONE = '-';
+import type { AttributesRuleGroup } from './rules/index.ts';
 
 type Form = {
     resource: string | null,
@@ -116,10 +106,10 @@ const RULE_TRANSLATION_KEYS : string[] = [
 export default defineComponent({
     components: {
         AAttributesPolicyRuleGroup,
+        APolicyResourceSelect,
         IFieldValidation,
         VCButton,
         VCFormGroup,
-        VCFormSelect,
         VCFormTextarea,
     },
     props: { entity: { type: Object as PropType<Partial<Policy>> } },
@@ -159,8 +149,8 @@ export default defineComponent({
             v.fields.query.$model.value = isObject(value) ? value : null;
         };
 
-        const setResource = (value: unknown) => {
-            v.fields.resource.$model.value = typeof value === 'string' && value !== RESOURCE_NONE ? value : null;
+        const setResource = (value: string | null) => {
+            v.fields.resource.$model.value = value;
         };
 
         const setMode = (next: Mode) => {
@@ -239,42 +229,14 @@ export default defineComponent({
 
         assign(props.entity);
 
-        const resources = Object.values(TranslatorTranslationEntityKey) as string[];
-
         const translations = useTranslations([
-            ...resources.map((key) => ({
-                namespace: TranslatorTranslationNamespace.ENTITY,
-                key,
-                count: 1,
-            })),
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE },
-            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_NONE },
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_HINT },
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY },
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY_HINT },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PERMISSION_CHECK_DATA_INVALID },
             ...RULE_TRANSLATION_KEYS.map((key) => ({ namespace: TranslatorTranslationNamespace.CLIENT, key })),
         ]);
-
-        const resourceOptions = computed<FormOption[]>(() => {
-            const options : FormOption[] = [
-                { value: RESOURCE_NONE, label: translations.attributesPolicyResourceNone },
-                ...resources
-                    .map((key) => ({ value: key, label: translations[key] || key }))
-                    .sort((a, b) => a.label.localeCompare(b.label)),
-            ];
-
-            // a resource the console has no noun for (a resource server's own) stays selectable
-            const stored = v.fields.resource.$model.value;
-
-            if (stored && !resources.includes(stored)) {
-                options.push({ value: stored, label: stored });
-            }
-
-            return options;
-        });
-
-        const resourceChoice = computed(() => v.fields.resource.$model.value || RESOURCE_NONE);
 
         // an empty query blocks the submit without a message: nothing was entered yet
         const queryInvalid = computed(() => mode.value === 'json' &&
@@ -295,31 +257,7 @@ export default defineComponent({
                 first.value !== undefined;
         });
 
-        // the fields of the selected resource, read once per form
-        const client = injectHTTPClient();
-        const fields = ref<AttributesRuleField[]>([]);
-        let schemas : Promise<SchemaDescription[]> | undefined;
-
-        watch(() => v.fields.resource.$model.value, async (resource) => {
-            fields.value = [];
-
-            if (!resource) {
-                return;
-            }
-
-            try {
-                schemas ??= client.schema.getMany().then((response) => response.data);
-
-                const schema = (await schemas).find((entry) => entry.name === resource);
-
-                if (v.fields.resource.$model.value === resource) {
-                    fields.value = buildAttributesRuleFields(schema);
-                }
-            } catch {
-                // without the schema every field is typed in
-                schemas = undefined;
-            }
-        }, { immediate: true });
+        const fields = usePolicyResourceFields(() => v.fields.resource.$model.value);
 
         provideAttributesRulesContext({
             fields: () => fields.value,
@@ -349,8 +287,6 @@ export default defineComponent({
             rulesIncomplete,
             setMode,
             unsupported,
-            resourceChoice,
-            resourceOptions,
             setResource,
             setText,
             text,
@@ -373,9 +309,8 @@ export default defineComponent({
                 <template #label>
                     {{ translations.attributesPolicyResource }}
                 </template>
-                <VCFormSelect
-                    :model-value="resourceChoice"
-                    :options="resourceOptions"
+                <APolicyResourceSelect
+                    :model-value="v.fields.resource.$model.value"
                     @update:model-value="setResource"
                 />
                 <template #hint>
