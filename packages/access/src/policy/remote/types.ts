@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { ITransport, ProxyOptions } from 'hapic';
 import type { IAuthZENClient } from '../../authzen/types.ts';
 import type { BasePolicy } from '../types.ts';
 
@@ -70,29 +71,30 @@ export type RemotePolicyAuthorization = {
     invalidate?(endpoint: string): void,
 };
 
-export type RemotePolicyClientContext = {
-    /**
-     * The key of the configured endpoint.
-     */
-    endpoint: string,
-    url: string,
-};
-
 export type RemotePolicyTypeOptions = {
     endpoints: Record<string, RemotePolicyEndpoint>,
     /**
-     * Builds the client an endpoint is asked through, once per endpoint
-     * (the least recently used beyond 100 are dropped). Default: an
-     * `AuthZENHTTPClient` over `fetch` and `authorization`, which are not
-     * read when a factory is given.
+     * Builds the client an endpoint is asked through, from the endpoint and
+     * its key, once per endpoint (the least recently used beyond 100 are
+     * dropped). Default: an `AuthZENHTTPClient` over `authorization`,
+     * `proxy` and `transport`, which are not read when a factory is given.
      */
-    clientFactory?: (context: RemotePolicyClientContext) => IAuthZENClient,
+    clientFactory?: (endpoint: RemotePolicyEndpoint, name: string) => IAuthZENClient,
     authorization?: RemotePolicyAuthorization,
     /**
      * Called when a decision could not be obtained; the policy then evaluates
      * as not evaluable (a deny).
      */
     onError?: (context: RemotePolicyErrorContext) => void,
-    fetch?: typeof globalThis.fetch,
+    /**
+     * The proxy the default client dials through. Default: the one the
+     * environment names (`HTTPS_PROXY`, `HTTP_PROXY`); `false` dials directly.
+     */
+    proxy?: ProxyOptions | boolean,
+    /**
+     * The transport the default client dispatches through. Default: hapic's
+     * fetch transport.
+     */
+    transport?: ITransport,
     now?: () => number,
 };

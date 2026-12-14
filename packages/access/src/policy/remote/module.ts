@@ -25,6 +25,7 @@ import {
 } from './constants.ts';
 import type {
     RemotePolicy,
+    RemotePolicyEndpoint,
     RemotePolicyTypeOptions,
 } from './types.ts';
 import { RemotePolicyValidator } from './validator.ts';
@@ -111,7 +112,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
                 return { success: maybeInvertPolicyOutcome(cached, policy.invert) };
             }
 
-            const answer = await this.getClient(policy.endpoint, endpoint.url)
+            const answer = await this.getClient(endpoint, policy.endpoint)
                 .evaluate(request, { signal: AbortSignal.timeout(endpoint.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT) });
 
             decision = answer.decision;
@@ -131,13 +132,13 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         return { success: maybeInvertPolicyOutcome(decision, policy.invert) };
     }
 
-    protected getClient(name: string, url: string) : IAuthZENClient {
+    protected getClient(endpoint: RemotePolicyEndpoint, name: string) : IAuthZENClient {
         let client = this.clients.get(name);
 
         if (!client) {
             client = this.options.clientFactory ?
-                this.options.clientFactory({ endpoint: name, url }) :
-                this.createClient(name, url);
+                this.options.clientFactory(endpoint, name) :
+                this.createClient(endpoint, name);
 
             this.clients.set(name, client);
         }
@@ -145,12 +146,17 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         return client;
     }
 
-    protected createClient(name: string, url: string) : IAuthZENClient {
-        const { authorization } = this.options;
+    protected createClient(endpoint: RemotePolicyEndpoint, name: string) : IAuthZENClient {
+        const {
+            authorization,
+            proxy,
+            transport,
+        } = this.options;
 
         return new AuthZENHTTPClient({
-            url,
-            fetch: this.options.fetch,
+            url: endpoint.url,
+            ...(typeof proxy !== 'undefined' ? { proxy } : {}),
+            ...(transport ? { transport } : {}),
             ...(authorization ?
                 {
                     authorization: {

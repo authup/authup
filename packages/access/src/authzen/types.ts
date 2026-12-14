@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { ITransport, ProxyOptions } from 'hapic';
+
 /**
  * A subject or resource of an AuthZEN 1.0 request.
  */
@@ -119,5 +121,14 @@ export type AuthZENHTTPClientOptions = {
      */
     batchUrl?: string,
     authorization?: AuthZENAuthorization,
-    fetch?: typeof globalThis.fetch,
+    /**
+     * The proxy the requests go through. Default: the one the environment
+     * names (`HTTPS_PROXY`, `HTTP_PROXY`); `false` dials directly.
+     */
+    proxy?: ProxyOptions | boolean,
+    /**
+     * The transport the requests are dispatched through. Default: hapic's
+     * fetch transport.
+     */
+    transport?: ITransport,
 };

@@ -5,10 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { parseAuthZENDecision } from '@authup/access';
 import type {
-    AuthZENDecision,
     AuthZENEvaluationRequest,
-    AuthZENEvaluationResponse,
     AuthZENEvaluationsRequest,
     AuthZENRequestOptions,
     IAuthZENClient,
@@ -19,17 +18,6 @@ import type { ClientOptions, IClient } from '../client/index.ts';
 import { ClientAuthenticationHook } from '../hook/index.ts';
 import type { ClientTokenCreatorCredentials } from '../token-creator/index.ts';
 import { createClientTokenCreator } from '../token-creator/index.ts';
-
-function toDecision(entry: AuthZENEvaluationResponse | undefined, maxAge: number | undefined) : AuthZENDecision {
-    if (!isObject(entry) || typeof entry.decision !== 'boolean') {
-        throw new Error('authup answered without a boolean decision.');
-    }
-
-    return {
-        decision: entry.decision,
-        ...(typeof maxAge === 'number' ? { maxAge } : {}),
-    };
-}
 
 /**
  * The `IAuthZENClient` of `@authup/access` over a `Client`: what the
@@ -42,7 +30,7 @@ export function createAuthZENClient(client: Pick<IClient, 'authzen'>) : IAuthZEN
         async evaluate(request: AuthZENEvaluationRequest, options: AuthZENRequestOptions = {}) {
             const { data, maxAge } = await client.authzen.evaluateWithMaxAge(request, options);
 
-            return toDecision(data, maxAge);
+            return parseAuthZENDecision(data, maxAge);
         },
         async evaluateMany(request: AuthZENEvaluationsRequest, options: AuthZENRequestOptions = {}) {
             const { data, maxAge } = await client.authzen.evaluateManyWithMaxAge(request, options);
@@ -51,7 +39,7 @@ export function createAuthZENClient(client: Pick<IClient, 'authzen'>) : IAuthZEN
                 throw new Error('authup answered without evaluations.');
             }
 
-            return data.evaluations.map((entry) => toDecision(entry, maxAge));
+            return data.evaluations.map((entry) => parseAuthZENDecision(entry, maxAge));
         },
     };
 }

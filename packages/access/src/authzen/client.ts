@@ -6,6 +6,8 @@
  */
 
 import { deserialize, serialize } from '@rapiq/core';
+import { Client, isClientErrorWithStatusCode } from 'hapic';
+import type { Response } from 'hapic';
 import { isObject } from '@authup/kit';
 import type {
     AuthZENDecision,
@@ -33,7 +35,11 @@ export function readAuthZENMaxAge(value: string | null | undefined) : number | u
     return Number.parseInt(match[1]!, 10);
 }
 
-function toDecision(payload: unknown, maxAge: number | undefined) : AuthZENDecision {
+/**
+ * The decision of an answer to an AuthZEN evaluation, holding for `maxAge`
+ * seconds when given. Throws when the answer carries no boolean decision.
+ */
+export function parseAuthZENDecision(payload: unknown, maxAge?: number) : AuthZENDecision {
     if (!isObject(payload) || typeof payload.decision !== 'boolean') {
         throw new Error('The policy decision point answered without a boolean decision.');
     }
@@ -45,26 +51,34 @@ function toDecision(payload: unknown, maxAge: number | undefined) : AuthZENDecis
 }
 
 /**
- * An AuthZEN 1.0 client over `fetch`. A redirect is refused, so the
- * configured url is the only address asked.
+ * An AuthZEN 1.0 client over hapic, which dials through the proxy the
+ * environment names (`HTTPS_PROXY`, `HTTP_PROXY`) unless told otherwise.
+ * A redirect is refused, so the configured url is the only address asked.
  */
 export class AuthZENHTTPClient implements IAuthZENClient {
     protected options: AuthZENHTTPClientOptions;
 
+    protected client: Client;
+
+    evaluateMany?: IAuthZENClient['evaluateMany'];
+
     constructor(options: AuthZENHTTPClientOptions) {
         this.options = options;
+        this.client = new Client({
+            ...(options.transport ? { transport: options.transport } : {}),
+            ...(typeof options.proxy !== 'undefined' ? { proxy: options.proxy } : {}),
+            redirect: 'error',
+        });
 
         if (options.batchUrl) {
             this.evaluateMany = this.requestMany;
         }
     }
 
-    evaluateMany?: IAuthZENClient['evaluateMany'];
-
     async evaluate(request: AuthZENEvaluationRequest, options: AuthZENRequestOptions = {}) : Promise<AuthZENDecision> {
         const { payload, maxAge } = await this.request(this.options.url, request, options);
 
-        return toDecision(payload, maxAge);
+        return parseAuthZENDecision(payload, maxAge);
     }
 
     protected async requestMany(
@@ -77,7 +91,7 @@ export class AuthZENHTTPClient implements IAuthZENClient {
             throw new Error('The policy decision point answered without evaluations.');
         }
 
-        return payload.evaluations.map((entry: unknown) => toDecision(entry, maxAge));
+        return payload.evaluations.map((entry: unknown) => parseAuthZENDecision(entry, maxAge));
     }
 
     protected async request(
@@ -85,9 +99,15 @@ export class AuthZENHTTPClient implements IAuthZENClient {
         body: unknown,
         options: AuthZENRequestOptions,
     ) : Promise<{ payload: unknown, maxAge?: number }> {
-        let response = await this.send(url, body, options);
+        let response : Response<string>;
 
-        if (response.status === 401 && this.options.authorization?.invalidate) {
+        try {
+            response = await this.send(url, body, options);
+        } catch (e) {
+            if (!this.options.authorization?.invalidate || !isClientErrorWithStatusCode(e, 401)) {
+                throw e;
+            }
+
             this.options.authorization.invalidate();
 
             response = await this.send(url, body, options);
@@ -98,13 +118,12 @@ export class AuthZENHTTPClient implements IAuthZENClient {
         }
 
         return {
-            payload: deserialize(await response.text()),
+            payload: deserialize(response.data),
             maxAge: readAuthZENMaxAge(response.headers.get('cache-control')),
         };
     }
 
-    protected async send(url: string, body: unknown, options: AuthZENRequestOptions) : Promise<Response> {
-        const fetcher = this.options.fetch ?? globalThis.fetch;
+    protected async send(url: string, body: unknown, options: AuthZENRequestOptions) : Promise<Response<string>> {
         const headers : Record<string, string> = {
             'content-type': 'application/json',
             accept: 'application/json',
@@ -116,12 +135,10 @@ export class AuthZENHTTPClient implements IAuthZENClient {
             headers.authorization = authorization;
         }
 
-        return fetcher(url, {
-            method: 'POST',
+        return this.client.post<string, 'text'>(url, serialize(body), {
             headers,
-            body: serialize(body),
+            responseType: 'text',
             ...(options.signal ? { signal: options.signal } : {}),
-            redirect: 'error',
         });
     }
 }

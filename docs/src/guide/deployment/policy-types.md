@@ -144,9 +144,12 @@ const registries = buildPolicyTypeRegistries([
 ]);
 ```
 
-To ask an endpoint through another transport (mTLS, a proxy, an existing HTTP client),
-pass `clientFactory: ({ endpoint, url }) => client`, returning an `IAuthZENClient`; it is
-called once per endpoint, and `fetch` and `authorization` are then not read.
+The default client dials through the proxy the environment names (`HTTPS_PROXY`,
+`HTTP_PROXY`); pass `proxy` to name another one, or `proxy: false` to dial directly. To ask
+an endpoint through another client (mTLS, an existing HTTP client), pass
+`clientFactory: (endpoint, name) => client`, returning an `IAuthZENClient`; it is called once
+per endpoint with the configured endpoint and its key, and `authorization`, `proxy` and
+`transport` are then not read.
 
 ## Resource servers
 

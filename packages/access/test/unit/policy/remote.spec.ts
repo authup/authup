@@ -5,8 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { MemoryTransport, isClientErrorDueTimeout } from 'hapic';
+import type { TransportRequest } from 'hapic';
 import { describe, expect, it } from 'vitest';
-import type { RemotePolicy, RemotePolicyClientContext, RemotePolicyTypeOptions } from '../../../src/index.ts';
+import type { RemotePolicy, RemotePolicyEndpoint, RemotePolicyTypeOptions } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     PolicyData,
@@ -18,27 +20,24 @@ import {
 } from '../../../src/index.ts';
 
 type Call = {
-    url: string,
-    init: RequestInit,
+    request: TransportRequest,
     body: Record<string, any>
 };
 
-function createPDP(answer: (body: Record<string, any>) => Response | Promise<Response>) {
+function createPDP(answer: (body: Record<string, any>, request: TransportRequest) => Response | Promise<Response>) {
     const calls : Call[] = [];
 
-    const fetch = (async (url: string, init: RequestInit) => {
-        const body = JSON.parse(init.body as string);
+    const transport = new MemoryTransport({
+        fetch: async (request) => {
+            const body = JSON.parse(request.body as string);
 
-        calls.push({
-            url,
-            init,
-            body,
-        });
+            calls.push({ request, body });
 
-        return answer(body);
-    }) as unknown as typeof globalThis.fetch;
+            return answer(body, request);
+        },
+    });
 
-    return { calls, fetch };
+    return { calls, transport };
 }
 
 function decision(value: unknown, status = 200) {
@@ -55,7 +54,7 @@ const IDENTITY = {
 
 const BINDING = { permission: { name: 'project_update', realmId: null } };
 
-function setup(fetch: typeof globalThis.fetch, extra: Partial<RemotePolicyTypeOptions> = {}) {
+function setup(transport: MemoryTransport, extra: Partial<RemotePolicyTypeOptions> = {}) {
     const definition = createRemotePolicyType({
         endpoints: {
             pdp: {
@@ -64,7 +63,7 @@ function setup(fetch: typeof globalThis.fetch, extra: Partial<RemotePolicyTypeOp
             },
         },
         authorization: { get: () => 'Bearer abc' },
-        fetch,
+        transport,
         ...extra,
     });
 
@@ -94,7 +93,7 @@ function bag(data: Record<string, unknown> = {}) {
 describe('src/policy/remote', () => {
     it('should ask the decision point and follow its decision', async () => {
         const pdp = createPDP((body) => decision(body.resource.id === 'p1'));
-        const { engine } = setup(pdp.fetch);
+        const { engine } = setup(pdp.transport);
 
         const policy : RemotePolicy = {
             type: 'remote',
@@ -117,8 +116,9 @@ describe('src/policy/remote', () => {
         expect(denied.success).toBe(false);
         expect(denied.unevaluable).toBeFalsy();
 
-        expect(pdp.calls[0].url).toEqual('https://pdp.example/access/v1/evaluation');
-        expect((pdp.calls[0].init.headers as Record<string, string>).authorization).toEqual('Bearer abc');
+        expect(pdp.calls[0].request.url).toEqual('https://pdp.example/access/v1/evaluation');
+        expect(new Headers(pdp.calls[0].request.headers).get('authorization')).toEqual('Bearer abc');
+        expect(pdp.calls[0].request.redirect).toEqual('error');
         expect(pdp.calls[0].body).toEqual({
             subject: {
                 type: 'user',
@@ -137,7 +137,7 @@ describe('src/policy/remote', () => {
 
     it('should apply invert to the decision', async () => {
         const pdp = createPDP(() => decision(true));
-        const { engine } = setup(pdp.fetch);
+        const { engine } = setup(pdp.transport);
 
         const result = await engine.evaluate(remote({ invert: true }), bag());
 
@@ -147,7 +147,7 @@ describe('src/policy/remote', () => {
 
     it('should pend without the record its resource needs, without asking', async () => {
         const pdp = createPDP(() => decision(true));
-        const { engine } = setup(pdp.fetch);
+        const { engine } = setup(pdp.transport);
 
         const result = await engine.evaluate(remote({ resource: 'project' }), bag());
 
@@ -157,7 +157,7 @@ describe('src/policy/remote', () => {
 
     it('should pend without a data key the policy requires', async () => {
         const pdp = createPDP(() => decision(true));
-        const { engine } = setup(pdp.fetch);
+        const { engine } = setup(pdp.transport);
 
         const result = await engine.evaluate(remote({ requires: ['ip'] }), bag());
 
@@ -174,7 +174,7 @@ describe('src/policy/remote', () => {
     ])('should deny as not evaluable on %s and report it', async (_, answer) => {
         const errors : unknown[] = [];
         const pdp = createPDP(answer as () => Response);
-        const { engine } = setup(pdp.fetch, {
+        const { engine } = setup(pdp.transport, {
             onError: ({ error }) => {
                 errors.push(error);
             },
@@ -191,16 +191,7 @@ describe('src/policy/remote', () => {
         const errors : unknown[] = [];
         const pdp = createPDP(() => new Promise<Response>(() => {}));
         const { engine } = setup(
-            ((url: string, init: RequestInit) => {
-                const pending = pdp.fetch(url, init);
-
-                return Promise.race([
-                    pending,
-                    new Promise<Response>((_, reject) => {
-                        init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
-                    }),
-                ]);
-            }) as unknown as typeof globalThis.fetch,
+            pdp.transport,
             {
                 endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', timeout: 20 } },
                 onError: ({ error }) => {
@@ -212,13 +203,13 @@ describe('src/policy/remote', () => {
         const result = await engine.evaluate(remote(), bag());
 
         expect(result.unevaluable).toBe(true);
-        expect((errors[0] as Error).name).toEqual('TimeoutError');
+        expect(isClientErrorDueTimeout(errors[0])).toBe(true);
     });
 
     it('should reuse a decision for an identical request within the cache ttl', async () => {
         let now = 1_000;
         const pdp = createPDP(() => decision(true));
-        const { engine } = setup(pdp.fetch, {
+        const { engine } = setup(pdp.transport, {
             endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', cacheTtl: 100 } },
             now: () => now,
         });
@@ -238,7 +229,7 @@ describe('src/policy/remote', () => {
     });
 
     it('should require the record when the policy lists record properties', () => {
-        const { definition } = setup(createPDP(() => decision(true)).fetch);
+        const { definition } = setup(createPDP(() => decision(true)).transport);
 
         expect(definition.evaluator.requires?.(remote({ properties: ['name'] }))).toContain(BuiltInPolicyType.ATTRIBUTES);
         expect(definition.evaluator.requires?.(remote())).not.toContain(BuiltInPolicyType.ATTRIBUTES);
@@ -246,7 +237,7 @@ describe('src/policy/remote', () => {
 
     it('should report when an answer built from the decision stops being current', async () => {
         const now = 1_000;
-        const { engine } = setup(createPDP(() => decision(true)).fetch, {
+        const { engine } = setup(createPDP(() => decision(true)).transport, {
             endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', cacheTtl: 120_000 } },
             now: () => now,
         });
@@ -266,7 +257,7 @@ describe('src/policy/remote', () => {
 
     it('should report the remaining lifetime of a cached decision', async () => {
         let now = 1_000;
-        const { engine } = setup(createPDP(() => decision(true)).fetch, {
+        const { engine } = setup(createPDP(() => decision(true)).transport, {
             endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', cacheTtl: 120_000 } },
             now: () => now,
         });
@@ -296,7 +287,7 @@ describe('src/policy/remote', () => {
 
     it('should report a short retry deadline when no decision was obtained', async () => {
         const now = 1_000;
-        const { engine } = setup(createPDP(() => decision(null, 500)).fetch, {
+        const { engine } = setup(createPDP(() => decision(null, 500)).transport, {
             endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', cacheTtl: 3_600_000 } },
             now: () => now,
         });
@@ -315,7 +306,7 @@ describe('src/policy/remote', () => {
     });
 
     it('should describe its options as plain form fields and read a cleared option as absent', async () => {
-        const { definition } = setup(createPDP(() => decision(true)).fetch);
+        const { definition } = setup(createPDP(() => decision(true)).transport);
 
         expect(definition.descriptor.options).toMatchObject({
             properties: {
@@ -337,11 +328,11 @@ describe('src/policy/remote', () => {
 
     it('should ask through the client a factory builds, once per endpoint', async () => {
         const pdp = createPDP(() => decision(true));
-        const contexts : RemotePolicyClientContext[] = [];
+        const contexts : [RemotePolicyEndpoint, string][] = [];
         const requests : unknown[] = [];
-        const { engine } = setup(pdp.fetch, {
-            clientFactory: (context) => {
-                contexts.push(context);
+        const { engine } = setup(pdp.transport, {
+            clientFactory: (endpoint, name) => {
+                contexts.push([endpoint, name]);
 
                 return {
                     evaluate: async (request) => {
@@ -356,7 +347,7 @@ describe('src/policy/remote', () => {
         expect((await engine.evaluate(remote(), bag())).success).toBe(false);
         expect((await engine.evaluate(remote(), bag())).success).toBe(false);
 
-        expect(contexts).toEqual([{ endpoint: 'pdp', url: 'https://pdp.example/access/v1/evaluation' }]);
+        expect(contexts).toEqual([[{ url: 'https://pdp.example/access/v1/evaluation' }, 'pdp']]);
         expect(requests).toHaveLength(2);
         expect(pdp.calls).toHaveLength(0);
     });
@@ -364,7 +355,7 @@ describe('src/policy/remote', () => {
     it('should not evaluate a request that cannot be serialized', async () => {
         const errors : unknown[] = [];
         const pdp = createPDP(() => decision(true));
-        const { engine } = setup(pdp.fetch, {
+        const { engine } = setup(pdp.transport, {
             onError: ({ error }) => {
                 errors.push(error);
             },
@@ -386,15 +377,11 @@ describe('src/policy/remote', () => {
         const invalidated : string[] = [];
         let current = issued.shift();
 
-        const pdp = createPDP((_body) => decision(true));
-        const fetch = (async (url: string, init: RequestInit) => {
-            const header = (init.headers as Record<string, string>).authorization;
-            const response = await pdp.fetch(url, init);
+        const pdp = createPDP((_body, request) => (new Headers(request.headers).get('authorization') === 'Bearer fresh' ?
+            decision(true) :
+            new Response(null, { status: 401 })));
 
-            return header === 'Bearer fresh' ? response : new Response(null, { status: 401 });
-        }) as unknown as typeof globalThis.fetch;
-
-        const { engine } = setup(fetch, {
+        const { engine } = setup(pdp.transport, {
             authorization: {
                 get: () => current,
                 invalidate: (name) => {
@@ -413,7 +400,7 @@ describe('src/policy/remote', () => {
 
     it('should not retry a rejected request without a way to renew the authorization', async () => {
         const pdp = createPDP(() => new Response(null, { status: 401 }));
-        const { engine } = setup(pdp.fetch);
+        const { engine } = setup(pdp.transport);
 
         const result = await engine.evaluate(remote(), bag());
 
@@ -423,7 +410,7 @@ describe('src/policy/remote', () => {
 
     it('should not evaluate a policy naming an endpoint that is not configured', async () => {
         const pdp = createPDP(() => decision(true));
-        const { engine } = setup(pdp.fetch);
+        const { engine } = setup(pdp.transport);
 
         const result = await engine.evaluate(remote({ endpoint: 'other' }), bag());
 
@@ -432,7 +419,7 @@ describe('src/policy/remote', () => {
     });
 
     it('should accept only a configured endpoint when a policy is written', async () => {
-        const { definition } = setup(createPDP(() => decision(true)).fetch);
+        const { definition } = setup(createPDP(() => decision(true)).transport);
 
         await expect(definition.validator.run({ endpoint: 'pdp', properties: ['name'] })).resolves.toMatchObject({ endpoint: 'pdp' });
         await expect(definition.validator.run({ endpoint: 'other' })).rejects.toThrow();
