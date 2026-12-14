@@ -89,6 +89,8 @@ export const TranslatorTranslationClientFrench : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE]: 'Ressource',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_NONE]: '-- Aucune (clés non vérifiées) --',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_HINT]: 'L’entité que lit la requête. Chaque clé de la requête doit alors être l’un de ses champs.',
+    [TranslatorTranslationClientKey.ATTRIBUTE_NAMES_POLICY_NAMES]: 'Noms',
+    [TranslatorTranslationClientKey.ATTRIBUTE_NAMES_POLICY_RESOURCE_HINT]: 'L’entité à laquelle appartiennent les noms. Chaque nom doit alors être l’un de ses champs.',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY]: 'Requête',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY_HINT]: 'Une requête de style MongoDB sur l’enregistrement, sous forme d’objet JSON, par exemple le nom égal à admin. L’opérateur $regex est refusé.',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RULES]: 'Règles',

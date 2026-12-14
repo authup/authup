@@ -89,6 +89,8 @@ export const TranslatorTranslationClientGerman : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE]: 'Ressource',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_NONE]: '-- Keine (Schlüssel nicht geprüft) --',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_HINT]: 'Die Entität, die die Abfrage liest. Jeder Schlüssel der Abfrage muss dann eines ihrer Felder sein.',
+    [TranslatorTranslationClientKey.ATTRIBUTE_NAMES_POLICY_NAMES]: 'Namen',
+    [TranslatorTranslationClientKey.ATTRIBUTE_NAMES_POLICY_RESOURCE_HINT]: 'Die Entität, zu der die Namen gehören. Jeder Name muss dann eines ihrer Felder sein.',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY]: 'Abfrage',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY_HINT]: 'Eine Abfrage im MongoDB-Stil über den Datensatz als JSON-Objekt, z. B. der Name gleich admin. Der Operator $regex wird abgelehnt.',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RULES]: 'Regeln',

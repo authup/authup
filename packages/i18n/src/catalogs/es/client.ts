@@ -89,6 +89,8 @@ export const TranslatorTranslationClientSpanish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE]: 'Recurso',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_NONE]: '-- Ninguno (claves sin comprobar) --',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RESOURCE_HINT]: 'La entidad que lee la consulta. Cada clave de la consulta debe ser entonces uno de sus campos.',
+    [TranslatorTranslationClientKey.ATTRIBUTE_NAMES_POLICY_NAMES]: 'Nombres',
+    [TranslatorTranslationClientKey.ATTRIBUTE_NAMES_POLICY_RESOURCE_HINT]: 'La entidad a la que pertenecen los nombres. Cada nombre debe ser entonces uno de sus campos.',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY]: 'Consulta',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_QUERY_HINT]: 'Una consulta de estilo MongoDB sobre el registro como objeto JSON, por ejemplo el nombre igual a admin. El operador $regex se rechaza.',
     [TranslatorTranslationClientKey.ATTRIBUTES_POLICY_RULES]: 'Reglas',
