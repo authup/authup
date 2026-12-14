@@ -886,6 +886,51 @@ describe('core/entities/policy/service', () => {
         });
     });
 
+    describe('attribute names policy resource', () => {
+        it('should store names of its resource, custom attributes included', async () => {
+            const entity = await service.create({
+                name: 'names-resource-user',
+                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                resource: 'user',
+                names: ['name', 'attributes.team'],
+            }, createAllowAllActor());
+
+            const stored = await repository.findOneById(entity.id) as Record<string, any>;
+
+            expect(stored.resource).toEqual('user');
+        });
+
+        it('should refuse a name its resource does not have', async () => {
+            await expect(service.create({
+                name: 'names-resource-typo',
+                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                resource: 'user',
+                names: ['name', 'nmae'],
+            }, createAllowAllActor())).rejects.toThrow('nmae');
+        });
+
+        it('should not check the names of a resource the server does not know', async () => {
+            await expect(service.create({
+                name: 'names-resource-custom',
+                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                resource: 'project',
+                names: ['anything'],
+            }, createAllowAllActor())).resolves.toBeDefined();
+        });
+
+        it('should check updated names against the stored resource', async () => {
+            const entity = await service.create({
+                name: 'names-resource-update',
+                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                resource: 'role',
+                names: ['name'],
+            }, createAllowAllActor());
+
+            await expect(service.update(entity.id, { names: ['nmae'] }, createAllowAllActor()))
+                .rejects.toThrow(ValidationError);
+        });
+    });
+
     // the update is authorized against the row it stores: an undeclared
     // stored option the save drops is not part of the updated row
     describe('update authorized against the cleaned row', () => {

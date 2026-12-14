@@ -389,6 +389,8 @@ Policies use `extraAttributes` for their type-specific configuration. All attrib
 | `realmMatch` | `attributeNullMatchAll` | `boolean` | Whether `null` attribute values match any realm |
 | `attributes` | `query` | `object` | MongoDB-style query (e.g. `{ realmId: { $ne: null } }`) |
 | `attributes` | `resource` | `string` | Optional: the entity type the query reads (e.g. `user`). For a type authup knows, every query key must be one of its fields, so a misspelled key is refused instead of denying every record |
+| `attributeNames` | `names` | `string[]` | The attribute names the policy allows (or, with `invert`, denies) |
+| `attributeNames` | `resource` | `string` | Optional: the entity type the names belong to (e.g. `user`). For a type authup knows, every name must be one of its fields |
 | `time` | `start` | `string` | ISO 8601 start datetime |
 | `time` | `end` | `string` | ISO 8601 end datetime |
 
