@@ -1,0 +1,63 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "version": {
+            "type": "number",
+            "const": 1
+        },
+        "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+        },
+        "favicon": {
+            "type": "string",
+            "pattern": "^assets\\/[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+        },
+        "logo": {
+            "type": "string",
+            "pattern": "^assets\\/[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+        },
+        "logoDark": {
+            "type": "string",
+            "pattern": "^assets\\/[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+        },
+        "stylesheet": {
+            "type": "string",
+            "pattern": "^assets\\/[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+        },
+        "tokens": {
+            "type": "object",
+            "propertyNames": {
+                "type": "string",
+                "pattern": "^--[a-z][a-z0-9-]*$"
+            },
+            "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+            }
+        },
+        "tokensDark": {
+            "type": "object",
+            "propertyNames": {
+                "type": "string",
+                "pattern": "^--[a-z][a-z0-9-]*$"
+            },
+            "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+            }
+        }
+    },
+    "required": [
+        "version"
+    ],
+    "title": "Authup theme manifest",
+    "additionalProperties": false
+}
