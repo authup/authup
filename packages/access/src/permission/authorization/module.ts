@@ -262,12 +262,13 @@ type ResolvedAuthorization = {
      */
     grants: PermissionPolicyBinding[],
     /**
-     * The permissions whose definition exists but could not be resolved into
-     * policy trees here: the server sent `policies: null`, or a tree does not
-     * project under this copy's validators. Asked of a decision point when
-     * there is one, denied otherwise, and their grants are dropped.
+     * The definitions that exist but could not be resolved into policy trees
+     * here: the server sent `policies: null`, or a tree does not project
+     * under this copy's validators. Each binds the withheld node alone, which
+     * no evaluator handles, so it fails closed: asked of a decision point
+     * when there is one, denied otherwise. Their grants are dropped.
      */
-    definitionsUnresolved?: BasePermission[],
+    definitionsUnresolved: PermissionPolicyBinding[],
 };
 
 /**
@@ -306,7 +307,7 @@ async function resolveAuthorization(
     };
 
     const definitions : PermissionPolicyBinding[] = [];
-    const definitionsUnresolved : BasePermission[] = [];
+    const definitionsUnresolved : PermissionPolicyBinding[] = [];
     const permissions = new Map<string, BasePermission | null>();
 
     for (const [index, entry] of catalog.permissions.entries()) {
@@ -324,7 +325,7 @@ async function resolveAuthorization(
 
         if (hasUnevaluablePolicies || entry.policies === null) {
             permissions.set(key, null);
-            definitionsUnresolved.push(permission);
+            definitionsUnresolved.push(toBinding(permission, [withheldPolicy()]));
 
             continue;
         }
@@ -564,14 +565,14 @@ export async function createAuthorizationSnapshotEvaluator(
     const { identity } = parsed;
 
     const definitions : PermissionPolicyBinding[] = [];
-    const definitionsUnresolved : BasePermission[] = [];
+    const definitionsUnresolved : PermissionPolicyBinding[] = [];
     const permissions = new Map<string, BasePermission>();
 
     for (const entry of parsed.snapshot.definitions) {
         const policies = await reprojectDefinitionPolicies(entry, options.validators);
 
         if (!policies) {
-            definitionsUnresolved.push(toPermission(entry.permission));
+            definitionsUnresolved.push(toBinding(toPermission(entry.permission), [withheldPolicy()]));
 
             continue;
         }
@@ -627,7 +628,7 @@ function createResolvedAuthorizationEvaluator(
     const definitions = decisionPoints.length > 0 ?
         [
             ...resolved.definitions,
-            ...(resolved.definitionsUnresolved ?? []).map((permission) => toBinding(permission, [withheldPolicy()])),
+            ...resolved.definitionsUnresolved,
         ] :
         resolved.definitions;
 
