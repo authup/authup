@@ -5,30 +5,27 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyTypeDefinition, RemotePolicy } from '@authup/access';
+import type { PolicyTypeDefinition } from '@authup/access';
 import {
     BuiltInPolicyType,
     REMOTE_POLICY_TYPE,
     createRemotePolicyType,
     isPolicyTypeDefinition,
 } from '@authup/access';
-import { REALM_MASTER_NAME } from '@authup/core-kit';
 import { isObject } from '@authup/kit';
 import type { Logger } from '@authup/server-kit';
 import type { IContainer } from 'eldin';
 import { read } from 'locter';
 import type { IModule } from 'orkos';
 import { PolicyEntity } from '../../../adapters/database/domains/policy/entity.ts';
-import { RealmEntity } from '../../../adapters/database/domains/realm/entity.ts';
 import type { IPolicyTypeRegistry } from '../../../core/index.ts';
-import { PolicyTypeRegistry, isRealmCipherBlob } from '../../../core/index.ts';
+import { PolicyTypeRegistry } from '../../../core/index.ts';
 import { describeError } from '../../../utils/error.ts';
 import { ConfigInjectionKey } from '../config/index.ts';
 import { ModuleName } from '../constants.ts';
 import { DatabaseInjectionKey } from '../database/index.ts';
 import { LoggerInjectionKey } from '../logger/index.ts';
-import { OAuth2InjectionToken } from '../oauth2/constants.ts';
-import { createRemotePolicyAuthorization } from './authorization.ts';
+import { createPolicyEndpointAuthorization } from './authorization.ts';
 import { PolicyTypeRegistryInjectionKey } from './constants.ts';
 
 /**
@@ -54,53 +51,20 @@ export class PolicyModule implements IModule {
             const config = container.resolve(ConfigInjectionKey);
             const definitions = await loadPolicyTypes(config.policyTypes);
 
-            definitions.push(createRemotePolicyType({
-                origins: config.policyEndpointOrigins,
-                authorization: createRemotePolicyAuthorization({ reveal: createSecretRevealer(container) }),
-                onError: ({ url, error }) => logger.warn(describeError(error, `The policy endpoint ${url} gave no decision.`)),
-            }));
+            // the remote type exists only where a decision point is configured
+            if (Object.keys(config.policyEndpoints).length > 0) {
+                definitions.push(createRemotePolicyType({
+                    endpoints: config.policyEndpoints,
+                    authorization: createPolicyEndpointAuthorization(config.policyEndpoints),
+                    onError: ({ endpoint, error }) => logger.warn(describeError(error, `The policy endpoint ${endpoint} gave no decision.`)),
+                }));
+            }
 
             container.register(PolicyTypeRegistryInjectionKey, { useValue: new PolicyTypeRegistry(definitions) });
         }
 
         await warnUnregisteredTypes(container, container.resolve(PolicyTypeRegistryInjectionKey), logger);
     }
-}
-
-/**
- * Decrypts a secret a policy stores, under the key of the policy's realm (the
- * master realm's for a global policy), as the policy service encrypted it.
- * A plaintext (a provisioned policy) passes as is. The cipher is resolved on
- * first use: it is registered by a module that depends on this one.
- */
-function createSecretRevealer(container: IContainer) {
-    let masterRealmId : Promise<string> | undefined;
-
-    const resolveMasterRealmId = () => {
-        if (!masterRealmId) {
-            masterRealmId = container.resolve(DatabaseInjectionKey.DataSource)
-                .getRepository(RealmEntity)
-                .findOneByOrFail({ name: REALM_MASTER_NAME })
-                .then((realm) => realm.id);
-
-            masterRealmId.catch(() => {
-                masterRealmId = undefined;
-            });
-        }
-
-        return masterRealmId;
-    };
-
-    return async (value: string, policy: RemotePolicy) : Promise<string> => {
-        if (!isRealmCipherBlob(value)) {
-            return value;
-        }
-
-        const { realmId } = policy as RemotePolicy & { realmId?: string | null };
-
-        return container.resolve(OAuth2InjectionToken.RealmCipher)
-            .decrypt(value, realmId || await resolveMasterRealmId());
-    };
 }
 
 async function loadPolicyTypes(specifiers: string[]) : Promise<PolicyTypeDefinition[]> {

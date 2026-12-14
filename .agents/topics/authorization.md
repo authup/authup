@@ -399,14 +399,11 @@ projection take the process's `PolicyTypeRegistry` (DI `PolicyTypeRegistryInject
 `PolicyModule`), never `PolicyDefaultEvaluators` / `PolicyDefaultValidators`: a reader on
 the defaults would deny, refuse or withhold a registered custom type the others accept
 (#3676). The registry refuses a type defined twice, a built-in included. The `remote`
-(AuthZEN) type is always registered. Its row holds the PDP url, bounded on write and on
-evaluation by `core.policyEndpointOrigins` (empty allows any: the operator accepts that a
-`PERMISSION_CREATE` holder can make the server request an address). A type's `secrets`
-are mounted in the write groups only, so the catalog projection strips them;
-`PolicyService` encrypts the ones a body carries (realm cipher, master realm for a global
-policy) and answers none, and only the remote request hook decrypts. It never sends the
-identity's grants, and of the record only its `id` plus the fields a policy lists, since
-the record can be a write payload carrying a secret.
+(AuthZEN) type is registered only when `core.policyEndpoints` names a PDP, and its name
+is reserved either way. A policy names an endpoint by key, never a url: a url in a row
+would let any `PERMISSION_CREATE` holder make the server request an address (SSRF). It
+never sends the identity's grants, and of the record only its `id` plus the fields a
+policy lists, since the record can be a write payload carrying a secret.
 
 ### Grants are policy data
 

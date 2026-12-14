@@ -7,7 +7,7 @@
 
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { RemotePolicy } from '@authup/access';
+import type { PolicyEndpointConfig } from '@authup/server-config';
 import {
     afterAll,
     beforeAll,
@@ -16,9 +16,9 @@ import {
     expect,
     it,
 } from 'vitest';
-import { createRemotePolicyAuthorization } from '../../../../src/app/modules/policy/authorization.ts';
+import { createPolicyEndpointAuthorization } from '../../../../src/app/modules/policy/authorization.ts';
 
-describe('app/modules/policy (remote policy authorization)', () => {
+describe('app/modules/policy (endpoint authorization)', () => {
     const grants : { authorization?: string, body: Record<string, string> }[] = [];
     let expiresIn : number | undefined = 120;
     let status = 200;
@@ -70,54 +70,35 @@ describe('app/modules/policy (remote policy authorization)', () => {
         status = 200;
     });
 
-    function policy(options: Partial<RemotePolicy> = {}) : RemotePolicy {
+    function endpoint(auth: PolicyEndpointConfig['auth']) : Record<string, PolicyEndpointConfig> {
         return {
-            type: 'remote',
-            url: 'http://127.0.0.1:1/access/v1/evaluation',
-            ...options,
+            pdp: {
+                url: 'http://127.0.0.1:1/access/v1/evaluation',
+                timeout: 2_000,
+                cacheTtl: 0,
+                auth,
+            },
         };
     }
 
     it('should send no header without auth and a fixed bearer token as is', async () => {
-        const authorization = createRemotePolicyAuthorization();
-
-        expect(await authorization.get(policy())).toBeUndefined();
-        expect(await authorization.get(policy({ token: 'abc' }))).toEqual('Bearer abc');
-    });
-
-    it('should reveal a stored secret before it is sent', async () => {
-        const revealed : string[] = [];
-        const authorization = createRemotePolicyAuthorization({
-            reveal: (value) => {
-                revealed.push(value);
-
-                return value.replace('enc:', '');
-            },
-        });
-
-        expect(await authorization.get(policy({ token: 'enc:abc' }))).toEqual('Bearer abc');
-
-        await authorization.get(policy({
-            tokenUrl,
-            clientId: 'authup',
-            clientSecret: 'enc:secret',
-        }));
-
-        expect(revealed).toEqual(['enc:abc', 'enc:secret']);
-        expect(grants[0].authorization).toEqual(`Basic ${new TextEncoder().encode('authup:secret').toBase64()}`);
+        expect(await createPolicyEndpointAuthorization(endpoint(undefined)).get('pdp')).toBeUndefined();
+        expect(await createPolicyEndpointAuthorization(endpoint({ type: 'bearer', token: 'abc' })).get('pdp')).toEqual('Bearer abc');
+        expect(await createPolicyEndpointAuthorization(endpoint(undefined)).get('other')).toBeUndefined();
     });
 
     it('should mint a client credentials token once and reuse it until shortly before it expires', async () => {
         let now = 0;
-        const authorization = createRemotePolicyAuthorization({ now: () => now });
-        const value = policy({
+        const authorization = createPolicyEndpointAuthorization(endpoint({
+            type: 'oauth2',
             tokenUrl,
+            grantType: 'client_credentials',
             clientId: 'authup',
             clientSecret: 'secret',
             scope: 'authzen',
-        });
+        }), { now: () => now });
 
-        const [first, second] = await Promise.all([authorization.get(value), authorization.get({ ...value })]);
+        const [first, second] = await Promise.all([authorization.get('pdp'), authorization.get('pdp')]);
 
         expect(first).toEqual(second);
         expect(first).toMatch(/^Bearer token-\d+$/);
@@ -127,48 +108,71 @@ describe('app/modules/policy (remote policy authorization)', () => {
         expect(grants[0].body.client_secret).toBeUndefined();
 
         now = 80_000;
-        expect(await authorization.get(value)).toEqual(first);
+        expect(await authorization.get('pdp')).toEqual(first);
         expect(grants).toHaveLength(1);
 
         now = 95_000;
-        expect(await authorization.get(value)).not.toEqual(first);
+        expect(await authorization.get('pdp')).not.toEqual(first);
         expect(grants).toHaveLength(2);
     });
 
     it('should mint a new token after the endpoint rejected the current one', async () => {
         expiresIn = undefined;
 
-        const authorization = createRemotePolicyAuthorization();
-        const value = policy({
+        const authorization = createPolicyEndpointAuthorization(endpoint({
+            type: 'oauth2',
             tokenUrl,
+            grantType: 'client_credentials',
             clientId: 'authup',
             clientSecret: 'secret',
-        });
+        }));
 
-        const first = await authorization.get(value);
+        const first = await authorization.get('pdp');
 
-        expect(await authorization.get(value)).toEqual(first);
+        expect(await authorization.get('pdp')).toEqual(first);
 
-        authorization.invalidate?.(value);
+        authorization.invalidate?.('pdp');
 
-        expect(await authorization.get(value)).not.toEqual(first);
+        expect(await authorization.get('pdp')).not.toEqual(first);
         expect(grants).toHaveLength(2);
+    });
+
+    it('should mint a token with the password grant', async () => {
+        const authorization = createPolicyEndpointAuthorization(endpoint({
+            type: 'oauth2',
+            tokenUrl,
+            grantType: 'password',
+            clientId: 'authup',
+            username: 'pdp-user',
+            password: 'pdp-password',
+        }));
+
+        await authorization.get('pdp');
+
+        expect(grants[0].authorization).toBeUndefined();
+        expect(grants[0].body).toMatchObject({
+            grant_type: 'password',
+            username: 'pdp-user',
+            password: 'pdp-password',
+            client_id: 'authup',
+        });
     });
 
     it('should reject when the token endpoint refuses, and try again on the next request', async () => {
         status = 401;
 
-        const authorization = createRemotePolicyAuthorization();
-        const value = policy({
+        const authorization = createPolicyEndpointAuthorization(endpoint({
+            type: 'oauth2',
             tokenUrl,
+            grantType: 'client_credentials',
             clientId: 'authup',
             clientSecret: 'wrong',
-        });
+        }));
 
-        await expect(authorization.get(value)).rejects.toThrow();
+        await expect(authorization.get('pdp')).rejects.toThrow();
 
         status = 200;
-        await expect(authorization.get(value)).resolves.toMatch(/^Bearer /);
+        await expect(authorization.get('pdp')).resolves.toMatch(/^Bearer /);
         expect(grants).toHaveLength(2);
     });
 });

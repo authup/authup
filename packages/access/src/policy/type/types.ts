@@ -47,11 +47,6 @@ export type PolicyTypeDefinition = {
     validator: Container<Record<string, any>>,
     evaluator: IPolicyEvaluator,
     descriptor: PolicyTypeDescriptor,
-    /**
-     * The options holding a secret: a host stores them encrypted and never
-     * answers them. Absent: none.
-     */
-    secrets?: string[],
 };
 
 export type PolicyTypeDefinitionInput = {
@@ -62,11 +57,6 @@ export type PolicyTypeDefinitionInput = {
     validator: Container<Record<string, any>>,
     evaluator: IPolicyEvaluator,
     data?: Record<string, PolicyDataKeyDescriptor>,
-    /**
-     * The options holding a secret. The validator should accept them in the
-     * write groups only (`create`, `update`), so no projection carries them.
-     */
-    secrets?: string[],
 };
 
 export type PolicyTypeRegistries = {

@@ -303,14 +303,14 @@ export default {
         policyTypes: [],
 
         /**
-         * The http(s) origins a `remote` policy may ask a policy decision
-         * point (and mint its token) at. Empty allows any origin, so every
-         * policy author can make the server request an address of its
-         * choice. See "Custom Policy Types".
-         * env: POLICY_ENDPOINT_ORIGINS (comma-separated)
-         * default: []
+         * AuthZEN 1.0 policy decision points a `remote` policy may ask,
+         * keyed by the name the policy refers to. Each entry is
+         * { url, timeout?, auth?, cacheTtl? }, auth being a bearer
+         * token or an OAuth2 grant (client credentials or password). See "Custom Policy Types".
+         * File-only (no environment variable).
+         * default: {}
          */
-        policyEndpointOrigins: [],
+        policyEndpoints: {},
 
         /**
          * Enable logging. File-only (no environment variable).

@@ -5,7 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { RemotePolicy, RemotePolicyAuthorization } from '@authup/access';
+import type { RemotePolicyAuthorization } from '@authup/access';
+import type { PolicyEndpointConfig, PolicyEndpointOAuth2AuthConfig } from '@authup/server-config';
 import { OAuth2Client } from '@hapic/oauth2';
 
 /**
@@ -19,56 +20,49 @@ type MintedToken = {
     expires: number,
 };
 
-export type RemotePolicyAuthorizationOptions = {
-    /**
-     * The plaintext of a secret the policy stores (`token`,
-     * `clientSecret`). Default: the stored value as is.
-     */
-    reveal?: (value: string, policy: RemotePolicy) => Promise<string> | string,
+export type PolicyEndpointAuthorizationOptions = {
     now?: () => number,
 };
 
 /**
- * The `Authorization` header of the requests a remote policy sends: its
- * `token` as a bearer token, or one a client credentials grant mints at its
- * `tokenUrl`, reused until shortly before it expires and minted again after
- * the endpoint rejected it. Policies naming the same token url and client
- * share one token, and concurrent requests one grant.
+ * The `Authorization` header of the requests to each policy endpoint: a fixed
+ * bearer token, or one an OAuth2 grant mints at the endpoint's token url,
+ * reused until shortly before it expires and minted again after the endpoint
+ * rejected it. Concurrent requests share one grant.
  */
-export function createRemotePolicyAuthorization(
-    options: RemotePolicyAuthorizationOptions = {},
+export function createPolicyEndpointAuthorization(
+    endpoints: Record<string, PolicyEndpointConfig>,
+    options: PolicyEndpointAuthorizationOptions = {},
 ) : RemotePolicyAuthorization {
     const now = () => (options.now ? options.now() : Date.now());
-    const reveal = async (value: string, policy: RemotePolicy) => (options.reveal ? options.reveal(value, policy) : value);
     const tokens = new Map<string, MintedToken>();
     const pending = new Map<string, Promise<string>>();
 
-    const buildKey = (policy: RemotePolicy) => JSON.stringify([
-        policy.tokenUrl,
-        policy.clientId,
-        policy.clientSecret ?? null,
-        policy.scope ?? null,
-    ]);
-
-    const mint = async (policy: RemotePolicy & { tokenUrl: string }) : Promise<MintedToken> => {
-        const clientSecret = policy.clientSecret ? await reveal(policy.clientSecret, policy) : undefined;
+    const mint = async (endpoint: PolicyEndpointConfig, auth: PolicyEndpointOAuth2AuthConfig) : Promise<MintedToken> => {
         const client = new OAuth2Client({
             options: {
-                tokenEndpoint: policy.tokenUrl,
-                clientId: policy.clientId ?? undefined,
-                clientSecret,
-                scope: policy.scope ?? undefined,
+                tokenEndpoint: auth.tokenUrl,
+                clientId: auth.clientId,
+                clientSecret: auth.clientSecret,
+                scope: auth.scope,
             },
         });
 
+        const requestOptions = {
+            clientCredentialsAsHeader: !!auth.clientSecret,
+            timeout: endpoint.timeout,
+        };
+
         const issuedAt = now();
-        const response = await client.token.createWithClientCredentials({}, {
-            clientCredentialsAsHeader: !!clientSecret,
-            ...(policy.timeout ? { timeout: policy.timeout } : {}),
-        });
+        const response = auth.grantType === 'password' ?
+            await client.token.createWithPassword({
+                username: auth.username as string,
+                password: auth.password as string,
+            }, requestOptions) :
+            await client.token.createWithClientCredentials({}, requestOptions);
 
         if (typeof response.access_token !== 'string' || response.access_token.length === 0) {
-            throw new Error(`The token endpoint ${policy.tokenUrl} answered without an access token.`);
+            throw new Error(`The token endpoint ${auth.tokenUrl} answered without an access token.`);
         }
 
         let expires = Infinity;
@@ -83,42 +77,42 @@ export function createRemotePolicyAuthorization(
     };
 
     return {
-        async get(policy) {
-            if (policy.token) {
-                return `Bearer ${await reveal(policy.token, policy)}`;
-            }
+        async get(name) {
+            const endpoint = Object.hasOwn(endpoints, name) ? endpoints[name] : undefined;
+            const auth = endpoint?.auth;
 
-            if (!policy.tokenUrl) {
+            if (!endpoint || !auth) {
                 return undefined;
             }
 
-            const key = buildKey(policy);
-            const token = tokens.get(key);
+            if (auth.type === 'bearer') {
+                return `Bearer ${auth.token}`;
+            }
+
+            const token = tokens.get(name);
 
             if (token && token.expires > now()) {
                 return token.value;
             }
 
-            let promise = pending.get(key);
+            let promise = pending.get(name);
 
             if (!promise) {
-                promise = mint(policy as RemotePolicy & { tokenUrl: string })
+                promise = mint(endpoint, auth)
                     .then((minted) => {
-                        tokens.set(key, minted);
+                        tokens.set(name, minted);
 
                         return minted.value;
                     })
-                    .finally(() => pending.delete(key));
+                    .finally(() => pending.delete(name));
 
-                pending.set(key, promise);
+                pending.set(name, promise);
             }
 
             return promise;
         },
-        invalidate(policy) {
-            if (policy.tokenUrl) {
-                tokens.delete(buildKey(policy));
-            }
+        invalidate(name) {
+            tokens.delete(name);
         },
     };
 }

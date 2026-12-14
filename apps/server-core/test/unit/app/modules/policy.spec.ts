@@ -54,7 +54,7 @@ describe('app/modules/policy', () => {
 
         const container = new Container();
 
-        container.register(ConfigInjectionKey, { useValue: { policyTypes, policyEndpointOrigins: [] } as Partial<Config> as Config });
+        container.register(ConfigInjectionKey, { useValue: { policyTypes, policyEndpoints: {} } as Partial<Config> as Config });
         container.register(LoggerInjectionKey, { useValue: logger });
         container.register(DatabaseInjectionKey.DataSource, { useValue: suite.dataSource });
 
@@ -92,7 +92,7 @@ describe('app/modules/policy', () => {
 
         const catalog = await suite.client.authorization.get();
 
-        expect(catalog.meta).toEqual({ policyTypes: ['ipList', 'remote'] });
+        expect(catalog.meta).toEqual({ policyTypes: ['ipList'] });
     });
 
     it('should warn about stored policies of a type nothing registers', async () => {
