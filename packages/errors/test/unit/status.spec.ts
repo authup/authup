@@ -17,6 +17,16 @@ describe('src/status', () => {
         expect(httpStatusFromCode('something_unmapped')).toEqual(400);
     });
 
+    it.each([
+        'toString',
+        'constructor',
+        '__proto__',
+        'hasOwnProperty',
+    ])('should fall back for %s, a member every object inherits', (code) => {
+        expect(httpStatusFromCode(code)).toEqual(400);
+        expect(httpStatusFromCode(code, 500)).toEqual(500);
+    });
+
     // A bearer the server cannot accept is 401 (RFC 6750 3.1), not the
     // unlisted-code 400 fallback these three used to take. That left a dead
     // bearer answering 400 while a MISSING one answered 401, so no client
