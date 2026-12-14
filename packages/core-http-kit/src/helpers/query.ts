@@ -19,6 +19,7 @@ export type EntityQueryInput<
     T extends ObjectLiteral = ObjectLiteral,
 > = QueryBuildInput<T> | IQuery;
 
+// Upstream: tada5hi/rapiq#1125 (without a schema, a string that reads as another scalar is refused)
 const codec = createURLCodec();
 
 /**
