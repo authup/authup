@@ -11,6 +11,7 @@ import type { ParsePayload } from 'zod/v4/core';
 import type { Container } from 'validup';
 import { isValidupError } from 'validup';
 
+// Upstream: tada5hi/validup#546 (arrayOf cannot run its elements under a fixed group)
 /**
  * Run a provisioning entity validator over every array element with the
  * PROVISIONING group (zod check closures do not inherit the validup run

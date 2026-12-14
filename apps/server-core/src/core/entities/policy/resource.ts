@@ -36,6 +36,7 @@ function readKeys(type: string | undefined, options: Record<string, any>) : stri
     return undefined;
 }
 
+// Upstream: tada5hi/rapiq#1126 (the leaves are cast one by one until the parser checks field types alone and refuses a converting cast)
 function collectFilters(condition: ICondition, output: IFilter[] = []) : IFilter[] {
     if (isFilter(condition)) {
         output.push(condition);
