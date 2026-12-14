@@ -68,4 +68,24 @@ describe('extractBearerToken', () => {
         expect(extractBearerToken('BEARER abc.def.ghi')).toBe('abc.def.ghi');
         expect(extractBearerToken('BeArEr abc.def.ghi')).toBe('abc.def.ghi');
     });
+
+    it('should accept more than one space after the scheme', () => {
+        expect(extractBearerToken('Bearer   abc.def.ghi')).toBe('abc.def.ghi');
+    });
+
+    it('should accept every character of a b64token', () => {
+        expect(extractBearerToken('Bearer aZ09-._~+/==')).toBe('aZ09-._~+/==');
+    });
+
+    it.each([
+        ['a value of two tokens', 'Bearer a b'],
+        ['a repeated header line', 'Bearer x, Bearer x'],
+        ['a trailing space', 'Bearer abc '],
+        ['only spaces', 'Bearer   '],
+        ['a character outside the b64token', 'Bearer abc"def'],
+        ['padding in the middle', 'Bearer ab=cd'],
+        ['a tab as separator', 'Bearer\tabc'],
+    ])('should throw for %s', (_name, header) => {
+        expect(() => extractBearerToken(header)).toThrow(BearerTokenMalformedError);
+    });
 });

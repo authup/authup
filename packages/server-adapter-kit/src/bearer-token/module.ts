@@ -7,6 +7,9 @@
 
 import { BearerTokenMalformedError } from '@authup/errors';
 
+// the b64token of RFC 6750 section 2.1, after the scheme and one or more spaces
+const BEARER_PATTERN = /^bearer +([A-Za-z0-9\-._~+/]+=*)$/i;
+
 export function extractBearerToken(authorization: string | undefined): string | undefined {
     if (typeof authorization !== 'string') {
         return undefined;
@@ -26,11 +29,15 @@ export function extractBearerToken(authorization: string | undefined): string | 
         );
     }
 
-    const token = authorization.substring(spaceIndex + 1);
-
-    if (token.length === 0) {
+    if (authorization.length === spaceIndex + 1) {
         throw new BearerTokenMalformedError('The bearer token value is empty.');
     }
 
-    return token;
+    const match = BEARER_PATTERN.exec(authorization);
+
+    if (!match || !match[1]) {
+        throw new BearerTokenMalformedError('The bearer token value is not a single token.');
+    }
+
+    return match[1];
 }
