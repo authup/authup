@@ -20,12 +20,16 @@ import type { CTSEvents, STCEvents, STSEvents } from '../../src/index.ts';
 describe('src/manager', () => {
     let server : Server<CTSEvents, STCEvents, STSEvents>;
     let port : number;
+    let handshakes : Record<string, unknown>[];
 
     beforeAll(async () => {
         const httpServer = createServer();
 
         server = new Server(httpServer);
+        handshakes = [];
         server.use((socket, next) => {
+            handshakes.push(socket.handshake.auth);
+
             setTimeout(() => {
                 socket.emit('token', socket.handshake.auth.token);
             });
@@ -119,6 +123,36 @@ describe('src/manager', () => {
         await manager.connect();
 
         expect(await token).toEqual('foo-bar-baz');
+
+        socket.disconnect();
+    });
+
+    it('should send the handshake auth object of the caller instead of the token', async () => {
+        const manager = new ClientManager({
+            url: `http://localhost:${port}`,
+            token: 'foo-bar-baz',
+            auth: () => Promise.resolve({ seatToken: 'seat' }),
+        });
+
+        const socket = await manager.connect();
+
+        expect(handshakes.at(-1)).toEqual({ seatToken: 'seat' });
+
+        socket.disconnect();
+    });
+
+    it('should connect without a handshake auth object when the auth function throws', async () => {
+        const manager = new ClientManager({
+            url: `http://localhost:${port}`,
+            auth: () => {
+                throw new Error('no seat');
+            },
+        });
+
+        const socket = await manager.connect();
+
+        expect(socket.connected).toBeTruthy();
+        expect(handshakes.at(-1)).toEqual({});
 
         socket.disconnect();
     });

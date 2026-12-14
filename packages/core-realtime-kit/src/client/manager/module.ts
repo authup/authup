@@ -9,7 +9,7 @@ import type { ManagerOptions, Socket } from 'socket.io-client';
 import { Manager } from 'socket.io-client';
 import type { CTSEvents, DefaultEvents, STCEvents } from '../../types.ts';
 import { cleanDoubleSlashes } from '../../utils/index.ts';
-import type { ClientManagerContext, ClientManagerTokenFn } from './types.ts';
+import type { ClientManagerAuthFn, ClientManagerContext, ClientManagerTokenFn } from './types.ts';
 import { isDisconnectDescription, toClientManagerTokenAsyncFn } from './utils.ts';
 
 export class ClientManager<
@@ -21,6 +21,8 @@ export class ClientManager<
     protected sockets: Map<string, Socket<ListenEvents, EmitEvents>>;
 
     protected tokenFn : ClientManagerTokenFn;
+
+    protected authFn : ClientManagerAuthFn;
 
     constructor(ctx: ClientManagerContext) {
         this.sockets = new Map();
@@ -48,6 +50,7 @@ export class ClientManager<
         });
 
         this.tokenFn = toClientManagerTokenAsyncFn(ctx.token);
+        this.authFn = ctx.auth ?? (async () => ({ token: await this.tokenFn() }));
     }
 
     get options() {
@@ -144,9 +147,9 @@ export class ClientManager<
         socket = this.manager.socket(namespace, {
             auth: (cb: CallableFunction) => {
                 Promise.resolve()
-                    .then(() => this.tokenFn())
-                    .then((token) => {
-                        cb({ token });
+                    .then(() => this.authFn())
+                    .then((auth) => {
+                        cb(auth);
                     })
                     .catch(() => cb());
             },
