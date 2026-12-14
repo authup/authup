@@ -215,7 +215,7 @@ if (!document) {
  * invariant rather than produce anything.
  *
  * The source half needs no build and always runs. The document half is skipped
- * when `dist/swagger.json` was not generated, since `build:server:js` wipes
+ * when `dist/swagger.json` was not generated, since `build:js` wipes
  * `dist/` and a checkout in that state is ordinary rather than broken.
  */
 describe('openapi query surface coverage', () => {

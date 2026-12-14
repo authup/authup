@@ -1,0 +1,12 @@
+{
+    "extends": "../../tsconfig.build.json",
+
+    "compilerOptions": {
+        "noEmit": true,
+        "strictPropertyInitialization": false
+    },
+
+    "include": [
+        "src/**/*.ts"
+    ]
+}

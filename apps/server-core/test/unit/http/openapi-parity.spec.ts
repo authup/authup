@@ -186,7 +186,7 @@ function expectedQueryKeys(description: SchemaDescription, marker: QuerySchemaMa
  * The two halves fail for different reasons and are separated for that. The
  * registry-and-wire half needs no build and always runs. The document half is
  * skipped when `dist/swagger.json` was not generated, because a checkout that
- * has not run the swagger build step is an ordinary state (`build:server:js`
+ * has not run the swagger build step is an ordinary state (`build:js`
  * wipes `dist/`) and not a regression.
  */
 describe('openapi document parity', () => {

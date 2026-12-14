@@ -10,8 +10,9 @@
     "scripts": {
         "cli": "node dist/index.mjs",
         "cli:dev": "node --conditions=authup-source --loader ts-node/esm src/index.ts",
+        "build:types": "tsc -p tsconfig.build.json",
         "build:js": "tsdown",
-        "build": "rimraf ./dist && npm run build:js",
+        "build": "rimraf ./dist && npm run build:js && npm run build:types",
         "check:types": "tsc -p tsconfig.test.json",
         "test": "cross-env NODE_ENV=test vitest run --config test/vitest.config.ts",
         "test:smoke": "node test/smoke/run.mjs",

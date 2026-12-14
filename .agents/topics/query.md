@@ -271,7 +271,7 @@ generate.
   `fields` lists the union of `default` and `allowed`.
 
 **Coverage guards** live in `test/unit/http/openapi-coverage.spec.ts`. The
-two that read `dist/swagger.json` skip when it is absent (`build:server:js`
+two that read `dist/swagger.json` skip when it is absent (`build:js`
 wipes `dist/`), so a run that never regenerated the document checked only the
 source pairing.
 

@@ -221,7 +221,7 @@ A same-origin POST (e.g. the federated login completion, which rides `isSameOrig
 
 `test/unit/http/openapi-parity.spec.ts` checks that the generated OpenAPI document, the rapiq decode allow-lists and the `meta.schema` wire key are projections of one schema registry. It reads the built `dist/swagger.json`, asks a running server the same questions and requires byte-identical answers, `indexes` included, in both read shapes (a record read is compared against the `x-authup-schemas` entry projected onto its `x-query-schema` parameters). Completeness is checked against `schemaRegistry.getAll()`, not against the projection under test. It also requires every operation to declare every variable of its own path template.
 
-The document half is skipped when `dist/swagger.json` is absent (`build:server:js` wipes `dist/`, so that is an ordinary state); the registry-against-wire half always runs. A skip notice must go to `process.stderr`: this runner swallows `console` output. The sibling coverage guards live in `test/unit/http/openapi-coverage.spec.ts`; see `.agents/topics/query.md` for the mechanism.
+The document half is skipped when `dist/swagger.json` is absent (`build:js` wipes `dist/`, so that is an ordinary state); the registry-against-wire half always runs. A skip notice must go to `process.stderr`: this runner swallows `console` output. The sibling coverage guards live in `test/unit/http/openapi-coverage.spec.ts`; see `.agents/topics/query.md` for the mechanism.
 
 ## Page Tests (apps/client-auth-console)
 
