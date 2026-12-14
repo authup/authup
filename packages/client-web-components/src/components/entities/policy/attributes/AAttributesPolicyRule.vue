@@ -19,6 +19,7 @@ import {
 } from 'vue';
 import type { PolicyDataFieldKind } from '../data/types.ts';
 import {
+    buildAttributesRuleFieldOptions,
     formatAttributesRuleValue,
     injectAttributesRulesContext,
     isAttributesRuleOptionHighlighted,
@@ -101,26 +102,11 @@ export default defineComponent({
             context.update(props.rule.id, { value: parseAttributesRuleValue(input, kind.value, props.rule.operator) });
         };
 
-        // the schema's fields matching the term first, then the term itself when no field is named so
-        const fieldOptions = computed<FormOption[]>(() => {
-            const search = term.value.trim();
-            const needle = search.toLowerCase();
-            const keys = context.fields()
-                .map((field) => field.key)
-                .filter((key) => key.toLowerCase().includes(needle));
-
-            const current = props.rule.field.trim();
-
-            if (current && !search && !keys.includes(current)) {
-                keys.unshift(current);
-            }
-
-            if (search && !keys.includes(search)) {
-                keys.push(search);
-            }
-
-            return keys.map((key) => ({ value: key, label: key }));
-        });
+        const fieldOptions = computed<FormOption[]>(() => buildAttributesRuleFieldOptions(
+            context.fields().map((field) => field.key),
+            term.value,
+            [props.rule.field.trim()],
+        ));
 
         const setField = (input: unknown) => {
             if (typeof input !== 'string') {
