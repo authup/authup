@@ -6,12 +6,12 @@
  */
 
 export type ObjectLiteral = Record<string | number, any>;
-export type Result<T> = {
+export type Result<T, E extends Error = Error> = {
     success: true;
     data: T
 } | {
     success: false;
-    error: Error
+    error: E
 };
 
 export type ObjectRequired<
