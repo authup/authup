@@ -160,6 +160,29 @@ describe('SCHEMA', () => {
         expect((resolve(file, readSchemaFromEnv<AuthupConfig>(SCHEMA, source)) as any).core.worker.port).toEqual(4003);
     });
 
+    it('reads the policy endpoints from the environment as a JSON document', () => {
+        const value = {
+            pdp: {
+                url: 'https://pdp.example/access/v1/evaluation',
+                auth: { type: 'bearer', token: 'abc' },
+            },
+        };
+        const source = new Envix({ read: (key) => (key === 'POLICY_ENDPOINTS' ? JSON.stringify(value) : undefined) });
+        const env = readSchemaFromEnv<AuthupConfig>(SCHEMA, source) as any;
+
+        expect(env.core.policyEndpoints).toEqual(value);
+
+        const { type } = DECLARATIONS.find(({ key }) => key === 'core.policyEndpoints')!.entry;
+
+        expect(type.safeParse(env.core.policyEndpoints).success).toBe(true);
+        expect(type.safeParse({ pdp: { url: 'file:///etc/passwd' } }).success).toBe(false);
+
+        const file = readSchemaFromFileTree<AuthupConfig>({ core: { policyEndpoints: { other: { url: 'https://other.example' } } } }, SCHEMA);
+        const merged = mergeSchemaData<AuthupConfig>(SCHEMA, file, env) as any;
+
+        expect(merged.core.policyEndpoints).toEqual(value);
+    });
+
     it('accepts only TCP ports or zero for the worker listener', () => {
         const { type } = DECLARATIONS.find(({ key }) => key === 'core.worker.port')!.entry;
 

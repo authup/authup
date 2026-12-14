@@ -96,6 +96,14 @@ core:
         scope: authzen                  # optional
 ```
 
+Without a configuration file, set the same map as a JSON document:
+
+```bash
+POLICY_ENDPOINTS='{"pdp":{"url":"https://pdp.example/access/v1/evaluation","auth":{"type":"bearer","token":"<token>"}}}'
+```
+
+The environment replaces the file's map as a whole.
+
 `auth` is optional. `type: bearer` sends a fixed `token`. `type: oauth2` obtains a token
 from `tokenUrl` and reuses it until shortly before its `expires_in` runs out; when the PDP
 answers 401, the token is discarded and the request is sent once more with a new one. A

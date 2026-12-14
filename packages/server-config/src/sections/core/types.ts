@@ -133,7 +133,8 @@ export type CoreConfig = {
 
     /**
      * AuthZEN policy decision points a `remote` policy may ask, keyed by the
-     * name a policy refers to. Read from the configuration file only.
+     * name a policy refers to. In the environment (`POLICY_ENDPOINTS`), the
+     * same map as a JSON document.
      *
      * default: {}
      */
