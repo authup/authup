@@ -10,3 +10,19 @@ export const AUTHZEN_EVALUATION_PATH = 'access/v1/evaluation';
 export const AUTHZEN_EVALUATIONS_PATH = 'access/v1/evaluations';
 
 export const AUTHZEN_CONFIGURATION_PATH = '.well-known/authzen-configuration';
+
+/**
+ * How many evaluations one batch may carry. The spec names no bound; authup
+ * refuses a larger batch, and a client splits one at it.
+ */
+export const AUTHZEN_EVALUATIONS_MAX = 64;
+
+/**
+ * How a batch is evaluated (`options.evaluations_semantic`): every entry, or
+ * up to the first deny or the first permit.
+ */
+export enum AuthZENEvaluationsSemantic {
+    EXECUTE_ALL = 'execute_all',
+    DENY_ON_FIRST_DENY = 'deny_on_first_deny',
+    PERMIT_ON_FIRST_PERMIT = 'permit_on_first_permit',
+}

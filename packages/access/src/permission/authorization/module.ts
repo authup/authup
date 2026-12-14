@@ -240,7 +240,20 @@ function toBinding(
 }
 
 type AuthorizationBindings = {
+    /**
+     * Every permission of the catalog with the policies of its own
+     * definition: what the permission demands of whoever asks, the same for
+     * every identity. The evaluator looks a permission up here, and an
+     * unknown name denies.
+     */
     definitions: PermissionPolicyBinding[],
+    /**
+     * The permissions the identity holds, each with the realm reach and the
+     * junction policies of that grant: what the identity was given. They are
+     * evaluated as the identity's grants (`permissionBinding`) inside a
+     * definition, so a permission passes only when its definition passes
+     * and, where it binds them, one of these grants does.
+     */
     grants: PermissionPolicyBinding[],
     /**
      * The definitions that exist but cannot be evaluated here: the server

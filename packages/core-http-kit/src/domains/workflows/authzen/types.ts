@@ -9,6 +9,7 @@ import type {
     AuthZENConfiguration,
     AuthZENEvaluationRequest,
     AuthZENEvaluationResponse,
+    AuthZENEvaluationsBatchRequest,
     AuthZENEvaluationsRequest,
     AuthZENEvaluationsResponse,
 } from '@authup/access';
@@ -52,18 +53,27 @@ export interface IAuthZENAPI {
 
     /**
      * `POST /access/v1/evaluations`: the batch form, answered in request
-     * order.
+     * order. Without `evaluations` (or with none) it is the single form and
+     * answered with one decision, as the spec defines.
      */
+    evaluateMany(
+        payload: AuthZENEvaluationsBatchRequest,
+        options?: APIRequestOptions,
+    ): Promise<AuthZENEvaluationsResponse>;
     evaluateMany(
         payload: AuthZENEvaluationsRequest,
         options?: APIRequestOptions,
-    ): Promise<AuthZENEvaluationsResponse>;
+    ): Promise<AuthZENEvaluationsResponse | AuthZENEvaluationResponse>;
 
     /**
      * {@link evaluateMany}, together with how long the decisions hold.
      */
     evaluateManyWithMaxAge(
-        payload: AuthZENEvaluationsRequest,
+        payload: AuthZENEvaluationsBatchRequest,
         options?: APIRequestOptions,
     ): Promise<AuthZENResponseWithMaxAge<AuthZENEvaluationsResponse>>;
+    evaluateManyWithMaxAge(
+        payload: AuthZENEvaluationsRequest,
+        options?: APIRequestOptions,
+    ): Promise<AuthZENResponseWithMaxAge<AuthZENEvaluationsResponse | AuthZENEvaluationResponse>>;
 }

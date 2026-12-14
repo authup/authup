@@ -9,6 +9,7 @@ import type {
     AuthZENConfiguration,
     AuthZENEvaluationRequest,
     AuthZENEvaluationResponse,
+    AuthZENEvaluationsBatchRequest,
     AuthZENEvaluationsRequest,
     AuthZENEvaluationsResponse,
 } from '@authup/access';
@@ -66,19 +67,39 @@ export class AuthZENAPI extends BaseAPI implements IAuthZENAPI {
         return postWithMaxAge(this.client, AUTHZEN_EVALUATION_PATH, payload, options);
     }
 
+    evaluateMany(
+        payload: AuthZENEvaluationsBatchRequest,
+        options?: APIRequestOptions,
+    ) : Promise<AuthZENEvaluationsResponse>;
+
+    evaluateMany(
+        payload: AuthZENEvaluationsRequest,
+        options?: APIRequestOptions,
+    ) : Promise<AuthZENEvaluationsResponse | AuthZENEvaluationResponse>;
+
     async evaluateMany(
         payload: AuthZENEvaluationsRequest,
         options?: APIRequestOptions,
-    ) : Promise<AuthZENEvaluationsResponse> {
+    ) : Promise<AuthZENEvaluationsResponse | AuthZENEvaluationResponse> {
         const { data } = await this.evaluateManyWithMaxAge(payload, options);
 
         return data;
     }
 
+    evaluateManyWithMaxAge(
+        payload: AuthZENEvaluationsBatchRequest,
+        options?: APIRequestOptions,
+    ) : Promise<AuthZENResponseWithMaxAge<AuthZENEvaluationsResponse>>;
+
+    evaluateManyWithMaxAge(
+        payload: AuthZENEvaluationsRequest,
+        options?: APIRequestOptions,
+    ) : Promise<AuthZENResponseWithMaxAge<AuthZENEvaluationsResponse | AuthZENEvaluationResponse>>;
+
     async evaluateManyWithMaxAge(
         payload: AuthZENEvaluationsRequest,
         options?: APIRequestOptions,
-    ) : Promise<AuthZENResponseWithMaxAge<AuthZENEvaluationsResponse>> {
+    ) : Promise<AuthZENResponseWithMaxAge<AuthZENEvaluationsResponse | AuthZENEvaluationResponse>> {
         return postWithMaxAge(this.client, AUTHZEN_EVALUATIONS_PATH, payload, options);
     }
 }

@@ -22,6 +22,7 @@ import type {
 } from '../../../src/index.ts';
 import {
     AUTHORIZATION_POLICY_WITHHELD_TYPE,
+    AUTHZEN_EVALUATIONS_MAX,
     BuiltInPolicyType,
     PolicyData,
     buildAuthorizationSnapshot,
@@ -77,7 +78,11 @@ class FakeClient implements IAuthZENClient {
  * A catalog whose grant tree holds a `secret` type this process does not
  * register: the grant keeps it as a withheld node.
  */
-function input(grantPolicies: string[] = ['secret'], definitionOverrides: Record<string, unknown> = {}) {
+function input(
+    grantPolicies: string[] = ['secret'],
+    definitionOverrides: Record<string, unknown> = {},
+    realmScope: 'any' | 'own' = 'any',
+) {
     return {
         catalog: {
             policies: {
@@ -98,7 +103,7 @@ function input(grantPolicies: string[] = ['secret'], definitionOverrides: Record
             name: 'event_read',
             realm_id: (definitionOverrides.realmId as string | undefined) ?? null,
             client_id: (definitionOverrides.clientId as string | undefined) ?? null,
-            realm_scope: 'any' as const,
+            realm_scope: realmScope,
             policies: grantPolicies,
         }],
         identity,
@@ -259,6 +264,15 @@ describe('authorization evaluator servers', () => {
 
         expect(await evaluator.compile({ name: 'event_read' })).toEqual({ verdict: 'post' });
         expect(client.calls).toHaveLength(0);
+    });
+
+    it('compiles a forwardable permission held at own reach to a per-row check', async () => {
+        const client = new FakeClient();
+        const evaluator = await createAuthorizationEvaluator(input(['secret'], {}, 'own'), { servers: [{ client }] });
+
+        expect(await evaluator.compile({ name: 'event_read' })).toEqual({ verdict: 'post' });
+        expect(client.calls).toHaveLength(0);
+        expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(true);
     });
 
     it('forwards a definition this copy cannot project', async () => {
@@ -430,5 +444,29 @@ describe('authorization evaluator servers', () => {
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(false);
         expect(first.calls).toHaveLength(1);
         expect(second.calls).toHaveLength(1);
+    });
+
+    it('splits a batch beyond the bound authup accepts', async () => {
+        const client = new FakeClient(() => ({ decision: true })).enableBatch();
+        const { evaluateMany } = client;
+
+        client.evaluateMany = async (request, options) => {
+            if ((request.evaluations ?? []).length > AUTHZEN_EVALUATIONS_MAX) {
+                throw new Error('The batch is too large.');
+            }
+
+            return evaluateMany!(request, options);
+        };
+
+        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client }] });
+        const ids = Array.from({ length: AUTHZEN_EVALUATIONS_MAX + 1 }, (_, index) => `r${index}`);
+
+        const outcomes = await Promise.all(ids.map((id) => allowed(
+            evaluator,
+            (e) => e.evaluate({ name: 'event_read', data: record({ id }) }),
+        )));
+
+        expect(outcomes.every(Boolean)).toBe(true);
+        expect(client.batches.map((batch) => batch.evaluations?.length)).toEqual([AUTHZEN_EVALUATIONS_MAX, 1]);
     });
 });

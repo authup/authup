@@ -112,8 +112,8 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
                 return { success: maybeInvertPolicyOutcome(cached, policy.invert) };
             }
 
-            const answer = await this.getClient(endpoint, policy.endpoint)
-                .evaluate(request, { signal: AbortSignal.timeout(endpoint.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT) });
+            const client = this.getClient(endpoint, policy.endpoint);
+            const answer = await client.evaluate(request, { signal: AbortSignal.timeout(endpoint.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT) });
 
             decision = answer.decision;
         } catch (e) {

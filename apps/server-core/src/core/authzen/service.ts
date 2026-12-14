@@ -11,7 +11,7 @@ import type {
     AuthZENEvaluationsRequest,
     AuthZENEvaluationsResponse,
 } from '@authup/access';
-import { BuiltInPolicyType } from '@authup/access';
+import { AuthZENEvaluationsSemantic, BuiltInPolicyType } from '@authup/access';
 import { isEntityNotFoundError } from '@authup/errors';
 import type { ActorContext } from '@authup/server-kit';
 import type { AuthZENServiceContext, AuthZENServiceResult } from './types.ts';
@@ -99,7 +99,7 @@ export class AuthZENService {
             requests.push(await this.validator.run({ ...defaults, ...entry }));
         }
 
-        const semantic = options?.evaluations_semantic ?? 'execute_all';
+        const semantic = options?.evaluations_semantic ?? AuthZENEvaluationsSemantic.EXECUTE_ALL;
         const output : AuthZENEvaluationResponse[] = [];
 
         let expiresAt : Date | undefined;
@@ -111,8 +111,8 @@ export class AuthZENService {
             expiresAt = earliest(expiresAt, result.expiresAt);
 
             if (
-                (semantic === 'deny_on_first_deny' && !result.data.decision) ||
-                (semantic === 'permit_on_first_permit' && result.data.decision)
+                (semantic === AuthZENEvaluationsSemantic.DENY_ON_FIRST_DENY && !result.data.decision) ||
+                (semantic === AuthZENEvaluationsSemantic.PERMIT_ON_FIRST_PERMIT && result.data.decision)
             ) {
                 break;
             }

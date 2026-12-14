@@ -9,6 +9,7 @@ import { serialize } from '@rapiq/core';
 import type { Issue } from '@ebec/core';
 import { ErrorCode } from '@authup/errors';
 import { LRUCache } from 'lru-cache';
+import { AUTHZEN_EVALUATIONS_MAX } from '../../authzen/constants.ts';
 import { buildAuthZENEvaluationRequest } from '../../authzen/request.ts';
 import type { AuthZENDecision, AuthZENEvaluationRequest } from '../../authzen/types.ts';
 import type {
@@ -112,17 +113,25 @@ export class AuthorizationPolicyEngine implements IPolicyEngine {
 
     async evaluate(policy: BasePolicy, ctx: PolicyEvaluationContext) : Promise<PolicyEvaluationResult> {
         const result = await this.engine.evaluate(policy, ctx);
+        const forwardable = hasWithheldNode(result.issues);
 
-        if (!result.unevaluable || !hasWithheldNode(result.issues)) {
-            return result;
-        }
-
+        // A compilation short of a pass that a withheld node took part in is
+        // decided per row: a condition (e.g. own realm reach) may already have
+        // folded the node into a fail the forward could turn into a pass.
         if (ctx.withConditions) {
+            if (!forwardable || result.success) {
+                return result;
+            }
+
             return {
                 success: false,
                 pending: true,
                 ...(result.issues ? { issues: result.issues } : {}),
             };
+        }
+
+        if (!forwardable || !result.unevaluable) {
+            return result;
         }
 
         if (!ctx.preliminary && !ctx.data.has(BuiltInPolicyType.ATTRIBUTES)) {
@@ -243,25 +252,32 @@ export class AuthorizationPolicyEngine implements IPolicyEngine {
         const signal = AbortSignal.timeout(server.timeout ?? AUTHORIZATION_SERVER_TIMEOUT_DEFAULT);
 
         if (queued.length > 1 && client.evaluateMany) {
-            client.evaluateMany({ evaluations: queued.map((entry) => entry.request) }, { signal })
-                .then((answers) => {
-                    const missing : Queued[] = [];
+            const { evaluateMany } = client;
 
-                    queued.forEach((entry, index) => {
-                        const answer = answers[index];
+            // authup refuses a batch beyond its bound, so a larger one travels in parts
+            for (let i = 0; i < queued.length; i += AUTHZEN_EVALUATIONS_MAX) {
+                const chunk = queued.slice(i, i + AUTHZEN_EVALUATIONS_MAX);
 
-                        if (answer) {
-                            entry.resolve({ decision: answer, server });
-                        } else {
-                            missing.push(entry);
+                evaluateMany.call(client, { evaluations: chunk.map((entry) => entry.request) }, { signal })
+                    .then((answers) => {
+                        const missing : Queued[] = [];
+
+                        chunk.forEach((entry, index) => {
+                            const answer = answers[index];
+
+                            if (answer) {
+                                entry.resolve({ decision: answer, server });
+                            } else {
+                                missing.push(entry);
+                            }
+                        });
+
+                        if (missing.length > 0) {
+                            fail(missing, new Error('The policy decision point answered fewer evaluations than asked.'));
                         }
-                    });
-
-                    if (missing.length > 0) {
-                        fail(missing, new Error('The policy decision point answered fewer evaluations than asked.'));
-                    }
-                })
-                .catch((e) => fail(queued, e));
+                    })
+                    .catch((e) => fail(chunk, e));
+            }
 
             return;
         }

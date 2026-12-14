@@ -6,6 +6,7 @@
  */
 
 import type { ITransport, ProxyOptions } from 'hapic';
+import type { AuthZENEvaluationsSemantic } from './constants.ts';
 
 /**
  * A subject or resource of an AuthZEN 1.0 request.
@@ -33,7 +34,6 @@ export type AuthZENEvaluationResponse = {
     context?: Record<string, unknown>,
 };
 
-export type AuthZENEvaluationsSemantic = 'execute_all' | 'deny_on_first_deny' | 'permit_on_first_permit';
 
 /**
  * The batch form: the top-level members are the defaults each entry of
@@ -45,10 +45,18 @@ export type AuthZENEvaluationsRequest = {
     resource?: AuthZENEntity,
     context?: Record<string, unknown>,
     options?: {
-        evaluations_semantic?: AuthZENEvaluationsSemantic,
+        evaluations_semantic?: `${AuthZENEvaluationsSemantic}`,
         [key: string]: unknown,
     },
     evaluations?: Partial<AuthZENEvaluationRequest>[],
+};
+
+/**
+ * An evaluations request carrying at least one evaluation, which the spec
+ * answers in the batch form.
+ */
+export type AuthZENEvaluationsBatchRequest = AuthZENEvaluationsRequest & {
+    evaluations: [Partial<AuthZENEvaluationRequest>, ...Partial<AuthZENEvaluationRequest>[]],
 };
 
 export type AuthZENEvaluationsResponse = {

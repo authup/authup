@@ -12,12 +12,6 @@ import { Container } from 'validup';
 import { z } from 'zod';
 
 /**
- * How many evaluations one batch may carry: each is a definition lookup and a
- * policy-tree walk, like one call of the single form.
- */
-export const AUTHZEN_EVALUATIONS_MAX = 64;
-
-/**
  * The data keys an AuthZEN request names through its own members (the
  * subject, the record); a `context` carrying one is refused rather than let
  * it override them.

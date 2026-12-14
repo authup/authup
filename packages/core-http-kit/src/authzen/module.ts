@@ -35,7 +35,7 @@ export function createAuthZENClient(client: Pick<IClient, 'authzen'>) : IAuthZEN
         async evaluateMany(request: AuthZENEvaluationsRequest, options: AuthZENRequestOptions = {}) {
             const { data, maxAge } = await client.authzen.evaluateManyWithMaxAge(request, options);
 
-            if (!isObject(data) || !Array.isArray(data.evaluations)) {
+            if (!isObject(data) || !('evaluations' in data) || !Array.isArray(data.evaluations)) {
                 throw new Error('authup answered without evaluations.');
             }
 
