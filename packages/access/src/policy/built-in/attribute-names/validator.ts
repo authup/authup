@@ -26,6 +26,18 @@ export class AttributeNamesPolicyValidator extends Container<AttributeNamesPolic
         );
 
         this.mount(
+            'resource',
+            { optional: true },
+            createValidator(
+                z.string()
+                    .trim()
+                    .min(1)
+                    .max(64)
+                    .or(z.null())
+                    .optional(),
+            ),
+        );
+        this.mount(
             'invert',
             { optional: true },
             createValidator(
