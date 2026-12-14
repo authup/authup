@@ -52,10 +52,11 @@ fetches it only when allowed: connect over TLS (`ssl`), pin the key (`serverPubl
 trusted network, set `allowPublicKeyRetrieval` in `db.extra` (env:
 `DB_DRIVER_EXTRA={"allowPublicKeyRetrieval":true}`, read only together with `DB_TYPE`).
 
-A server running the `NO_BACKSLASH_ESCAPES` SQL mode needs no setting: the driver reads the mode
-of the session and escapes values for it. To escape in a way that is valid in either mode, for
-example when the mode changes during a session, set `noBackslashEscapes` in `db.extra` next to
-any other driver option (env: `DB_DRIVER_EXTRA={"noBackslashEscapes":true}`).
+When the server may run the `NO_BACKSLASH_ESCAPES` SQL mode, set `noBackslashEscapes` in
+`db.extra` next to any other driver option (env: `DB_DRIVER_EXTRA={"noBackslashEscapes":true}`),
+so every value is escaped in a way that is valid in either mode. Without it the driver escapes for
+the mode the server last reported, and a mode set after the login (`init_connect`) or changed
+during a session is seen only with the next reply.
 
 ## Postgres
 

@@ -17,6 +17,8 @@ import type {
     AuthenticationResponseJSON,
     RegistrationResponseJSON,
 } from '@simplewebauthn/server';
+import type { Logger } from '@authup/server-kit';
+import { describeError } from '../../../utils/index.ts';
 import type { UserAuthenticatorWebauthnParameters } from './types.ts';
 
 export type WebauthnContext = {
@@ -77,6 +79,7 @@ export async function verifyWebauthnRegistration(
     ctx: WebauthnContext,
     response: RegistrationResponseJSON,
     challenge: string,
+    logger?: Logger,
 ): Promise<UserAuthenticatorWebauthnParameters | null> {
     let verification : Awaited<ReturnType<typeof verifyRegistrationResponse>>;
 
@@ -92,6 +95,8 @@ export async function verifyWebauthnRegistration(
         if (isWebauthnServerFault(e)) {
             throw e;
         }
+
+        logger?.warn(describeError(e, 'A webauthn registration response was refused.'));
 
         return null;
     }

@@ -22,8 +22,8 @@ import {
 import { JWKType, JWKUse } from '@authup/specs';
 import { eq } from '@rapiq/core';
 import { applyQuery } from '@rapiq/adapter-memory';
-import { MemoryCache, buildCacheKey } from '@authup/server-kit';
-import type { ActorContext } from '@authup/server-kit';
+import { MemoryCache, buildCacheKey, createNoopLogger } from '@authup/server-kit';
+import type { ActorContext, Logger } from '@authup/server-kit';
 import { Secret, TOTP } from 'otpauth';
 import {
     beforeEach,
@@ -1054,6 +1054,28 @@ describe('UserAuthenticatorService', () => {
 
             await expect(service.confirm(enrolled.data.id, build(challenge), makeActor()))
                 .rejects.toSatisfy(isMfaThrottledError);
+        });
+
+        it('logs why the library refused a registration response', async () => {
+            const lines : string[] = [];
+            const logger = createNoopLogger();
+
+            logger.warn = ((message: unknown) => {
+                lines.push(String(message));
+
+                return logger;
+            }) as Logger['warn'];
+
+            service = buildService(undefined, { logger });
+
+            const enrolled = await service.enroll({ kind: UserAuthenticatorKind.WEBAUTHN }, makeActor());
+            const { challenge } = enrolled.meta.webauthn as { challenge: string };
+
+            await expect(service.confirm(enrolled.data.id, buildMalformedRegistrationResponse(challenge), makeActor()))
+                .rejects.toSatisfy(isEntityCredentialsInvalidError);
+
+            expect(lines).toHaveLength(1);
+            expect(lines[0]).toContain('A webauthn registration response was refused.');
         });
 
         it('keeps a fault of the server configuration a server fault', async () => {
