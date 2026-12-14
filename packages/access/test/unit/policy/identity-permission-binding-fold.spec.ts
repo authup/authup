@@ -21,6 +21,7 @@ import type {
 import {
     BuiltInPolicyType,
     IdentityPermissionBindingPolicyEvaluator,
+    LocalPolicyDecisionPoint,
     PolicyDefaultEvaluators,
     PolicyEngine,
     definePolicyData,
@@ -90,13 +91,15 @@ const rowEvaluator : IPolicyEvaluator = {
 };
 
 const engine = new PolicyEngine({
-    ...PolicyDefaultEvaluators,
-    [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
-    t: createSettledEvaluator(true),
-    f: createSettledEvaluator(false),
-    p: rowEvaluator,
-    // the same leaf without a condition form: it pends, and nothing lowers it
-    q: { requires: rowEvaluator.requires, evaluate: rowEvaluator.evaluate },
+    decisionPoints: [new LocalPolicyDecisionPoint({
+        ...PolicyDefaultEvaluators,
+        [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+        t: createSettledEvaluator(true),
+        f: createSettledEvaluator(false),
+        p: rowEvaluator,
+        // the same leaf without a condition form: it pends, and nothing lowers it
+        q: { requires: rowEvaluator.requires, evaluate: rowEvaluator.evaluate },
+    })],
 });
 
 const REACHES : Reach[] = ['in', 'out', 'row', 'rowOrNull'];

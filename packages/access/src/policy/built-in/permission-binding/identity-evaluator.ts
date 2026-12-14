@@ -10,7 +10,7 @@ import type { PermissionPolicyBinding, PermissionPolicyBindingAggregated } from 
 import { aggregatePermissionPolicyBindings } from '../../../permission/helpers/index.ts';
 import { RealmScope, normalizeRealmScope } from '../../../permission/realm-scope/index.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
-import { PolicyEngine } from '../../engine/index.ts';
+import { LocalPolicyDecisionPoint } from '../../engine/index.ts';
 import type { PolicyWithType } from '../../types.ts';
 import { maybeInvertPolicyOutcome } from '../../helpers/index.ts';
 import { PolicyError, isPolicyError } from '../../error/index.ts';
@@ -258,12 +258,12 @@ export class IdentityPermissionBindingPolicyEvaluator implements IPolicyEvaluato
                     path: ctx.path,
                 }));
             } else {
-                // Missing evaluators is a misconfiguration: let the engine fail CLOSED with a
-                // surfaced POLICY_EVALUATOR_NOT_FOUND issue (new PolicyEngine(undefined) defaults
+                // Missing evaluators is a misconfiguration: let the decision point fail CLOSED with a
+                // surfaced POLICY_EVALUATOR_NOT_FOUND issue (new LocalPolicyDecisionPoint(undefined) defaults
                 // to an empty registry, so grant.policy resolves to no evaluator) rather than
                 // swallowing the grant with a silent issue-less deny.
-                const engine = new PolicyEngine(ctx.evaluators);
-                const outcome = await engine.evaluate(grant.policy, {
+                const decisionPoint = new LocalPolicyDecisionPoint(ctx.evaluators);
+                const outcome = await decisionPoint.decide(grant.policy, {
                     ...ctx,
                     path: [
                         ...(ctx.path || []),

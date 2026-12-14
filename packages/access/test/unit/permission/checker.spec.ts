@@ -11,6 +11,7 @@ import { ErrorCode } from '@authup/errors';
 import type { PermissionPolicyBinding } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
+    LocalPolicyDecisionPoint,
     PermissionError,
     PermissionEvaluator,
     PermissionMemoryProvider,
@@ -34,7 +35,7 @@ const abilities : PermissionPolicyBinding[] = [
 const provider = new PermissionMemoryProvider(abilities);
 const evaluator = new PermissionEvaluator({
     provider,
-    policyEngine: new PolicyEngine(PolicyDefaultEvaluators),
+    policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
 });
 
 describe('src/ability/manager.ts', () => {

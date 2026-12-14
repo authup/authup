@@ -29,7 +29,7 @@ In Authup a grant is more than a permission name. Each grant carries a realm rea
 |---|---|---|
 | **Permission checks** | `if (token.permissions.includes('user_update'))`, which ignores realm reach and policies | `evaluateRecord(evaluator, { name: 'user_update', realm })` answers the way the server would |
 | **Realm reach** | Hand-written tenant comparisons per route | `own`, `ownOrNull` and `any` are evaluated per grant against the record's realm |
-| **Policies** | A second, partial implementation of attribute, time and identity rules | The built-in policy evaluators, plus your own types through `PolicyEngine` |
+| **Policies** | A second, partial implementation of attribute, time and identity rules | The built-in policy evaluators, plus your own types through `LocalPolicyDecisionPoint` |
 | **Stale data** | Silent denials after a permission is added on the server | `AuthorizationCatalogStaleError` says the copy is old, so you refetch |
 | **List queries** | Fetch everything, then filter in memory | `compile()` lowers a decision to a rapiq condition you can push into the query |
 
@@ -225,7 +225,9 @@ Every policy accepts `invert`. Policy data is a `PolicyData` bag keyed by the ty
 | `AuthorizationCatalogStaleError`, `isAuthorizationCatalogStaleError` | class, function | The refetch signal |
 | `projectAuthorizationPolicy`, `AUTHORIZATION_POLICY_WITHHELD_TYPE` | function, const | The wire projection of a policy tree, and the node type the server sends in place of a tree the caller may not read |
 | `AuthorizationCatalog`, `AuthorizationGrant`, `AuthorizationCheckPermissions`, `authorizationCatalogSchema`, ... | type, schema | Wire types and their zod schemas |
-| `PolicyEngine`, `IPolicyEngine`, `IPolicyEvaluator` | class, interface | Evaluate a policy tree; `registerEvaluator(type, evaluator)` adds a type |
+| `PolicyEngine`, `IPolicyEngine` | class, interface | Evaluate a policy tree by asking its decision points in order |
+| `LocalPolicyDecisionPoint`, `IPolicyDecisionPoint`, `IPolicyEvaluator` | class, interface | Decide a policy tree in process; `registerEvaluator(type, evaluator)` adds a type |
+| `AuthZENPolicyDecisionPoint` | class | Decide what cannot be evaluated here by asking an AuthZEN endpoint |
 | `PolicyDefaultEvaluators`, `PolicyDefaultValidators` | const | The built-in registries |
 | `BuiltInPolicyType`, `SystemPolicyName` | enum, const | Policy type names; the names of the provisioned system policies (`system.default`, ...) |
 | `<Type>Policy`, `<Type>PolicyEvaluator`, `<Type>PolicyValidator` | type, class | One trio per built-in policy type |
@@ -241,7 +243,7 @@ Every policy accepts `invert`. Policy data is a `PolicyData` bag keyed by the ty
 - **Realm reach is enforced by the `permissionBinding` policy.** A `PermissionEvaluator` over `PermissionMemoryProvider` ignores a binding's `realmScope`, and its default `permissionBinding` evaluator always passes. `createAuthorizationEvaluator` wires `IdentityPermissionBindingPolicyEvaluator`, and Authup binds `system.default` (which contains a `permissionBinding` policy) to every permission it creates, so that is where reach is checked. Build from the catalog when reach matters.
 - **Identity data uses UUIDs.** The identity data validator checks `id`, `clientId` and `realmId` as UUIDs; any other value makes every `identity` policy fail.
 - **`compile` can answer `post`.** That means the decision cannot be expressed as a query condition; evaluate every candidate row before you page, or the page and its total are wrong.
-- **Each `PolicyEngine` owns its evaluator map.** The constructor copies the map, so `registerEvaluator` on one engine never reaches another.
+- **Each `LocalPolicyDecisionPoint` owns its evaluator map.** The constructor copies the map, so `registerEvaluator` on one never reaches another.
 
 ## License
 

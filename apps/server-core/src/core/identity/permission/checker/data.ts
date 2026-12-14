@@ -6,6 +6,7 @@
  */
 
 import type { IdentityPolicyData, PermissionPolicyBinding } from '@authup/access';
+import type { Identity } from '@authup/core-kit';
 import { BuiltInPolicyType, evaluateRecord } from '@authup/access';
 import { IdentityType, PermissionName } from '@authup/core-kit';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
@@ -18,6 +19,16 @@ import type { IIdentityPermissionProvider } from '../types.ts';
 export type PermissionCheckerDataContext = {
     identityResolver: IIdentityResolver,
     identityPermissionProvider: Pick<IIdentityPermissionProvider, 'getFor'>,
+};
+
+export type PermissionCheckerDataOptions = {
+    /**
+     * Evaluate an identity as authup stores it rather than as the data gives
+     * it: only `type` and `id` are read off the data, realm and client come
+     * from the stored subject (the actor's own from the request). For a
+     * caller that names a subject by reference, like an AuthZEN request.
+     */
+    storedIdentity?: boolean,
 };
 
 /**
@@ -40,6 +51,7 @@ export async function buildPermissionCheckerData(
     data: Record<string, any>,
     actor: ActorContext,
     ctx: PermissionCheckerDataContext,
+    options: PermissionCheckerDataOptions = {},
 ) : Promise<Record<string, any>> {
     const output = { ...data };
 
@@ -61,13 +73,23 @@ export async function buildPermissionCheckerData(
         return output;
     }
 
-    if (!isOwnIdentity(identity, own)) {
-        await authorizeCheckFor(identity, own, actor, ctx.identityResolver);
+    let evaluated : IdentityPolicyData = identity;
+
+    if (isOwnIdentity(identity, own)) {
+        if (options.storedIdentity) {
+            evaluated = own!;
+        }
+    } else {
+        const subject = await authorizeCheckFor(identity, own, actor, ctx.identityResolver);
+
+        if (options.storedIdentity) {
+            evaluated = toIdentityPolicyData(subject)!;
+        }
     }
 
     output[BuiltInPolicyType.IDENTITY] = {
-        ...identity,
-        grants: await loadCheckerGrants(identity, own, actor, ctx),
+        ...evaluated,
+        grants: await loadCheckerGrants(evaluated, own, actor, ctx),
     };
 
     return output;
@@ -95,7 +117,7 @@ async function authorizeCheckFor(
     own: IdentityPolicyData | undefined,
     actor: ActorContext,
     identityResolver: IIdentityResolver,
-) : Promise<void> {
+) : Promise<Identity> {
     if (
         !isObject(identity) ||
         !Object.values(IdentityType).includes(identity.type) ||
@@ -118,6 +140,8 @@ async function authorizeCheckFor(
         realm: subject.data.realmId ?? null,
         data: own ? { [BuiltInPolicyType.IDENTITY]: own } : {},
     });
+
+    return subject;
 }
 
 /**

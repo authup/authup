@@ -30,6 +30,49 @@ export type SchemaResolveContext = {
 export type SchemaEntryResolver<V> = (ctx: SchemaResolveContext) => V;
 
 /**
+ * The resolve pass's lazy getter over a copy of a document: `output` is that
+ * copy, which `get` writes each resolved value into, and `paths` every
+ * absolute path the registry holds.
+ */
+export type SchemaPathGetter = {
+    output: Record<string, unknown>,
+    paths: string[],
+    get: (path: string) => unknown
+};
+
+export type SchemaRequiredContext = Pick<SchemaResolveContext, 'get'>;
+
+/**
+ * `true` requires the key unconditionally; `when` decides per document, over
+ * the same lazy path getter the resolve pass uses (e.g. production only).
+ */
+export type SchemaEntryRequired = true | {
+    when: (ctx: SchemaRequiredContext) => boolean
+};
+
+/**
+ * What a set but blank (empty or whitespace-only) environment variable means:
+ * `skip` (the default) leaves the key to the lower layers, `reject` fails the
+ * environment read naming the variable.
+ */
+export type SchemaEntryBlank = 'skip' | 'reject';
+
+/**
+ * The source data {@link assertSchemaRequired} checks a required key's
+ * presence in: what `readSchemaFromEnv` and `readSchemaFromFileTree` returned.
+ * Only the sources given count, so a value equal to its default, or one the
+ * defaults alone produced, is unset.
+ */
+export type SchemaRequiredSource<T> = {
+    env?: Partial<T>,
+    file?: Partial<T>
+};
+
+export type SchemaRequiredOptions<T> = {
+    source: SchemaRequiredSource<T>
+};
+
+/**
  * The strict declaration shape a registry is written in: every key needs an
  * entry, a default is required unless K is one of the derived keys D, env
  * and readEnv are paired, and E narrows the environment variable name type.
@@ -71,7 +114,13 @@ export type SchemaEntry<
      * by spreading, which flattens sections. The absolute path is the one
      * address that survives both.
      */
-    resolve?: SchemaEntryResolver<T[KEY]>
+    resolve?: SchemaEntryResolver<T[KEY]>,
+    /**
+     * The key must be supplied explicitly by a source, see
+     * {@link assertSchemaRequired}.
+     */
+    required?: SchemaEntryRequired,
+    blank?: SchemaEntryBlank
 } & (KEY extends DEFAULT_KEY ?
     { default?: undefined } :
     { default: T[KEY] | (() => T[KEY]) }
@@ -119,7 +168,9 @@ export type SchemaEntryInput<T, K extends keyof T> = {
     default?: T[K] | (() => T[K]),
     env?: string,
     readEnv?: SchemaEnvReader,
-    resolve?: SchemaEntryResolver<T[K]>
+    resolve?: SchemaEntryResolver<T[K]>,
+    required?: SchemaEntryRequired,
+    blank?: SchemaEntryBlank
 };
 
 export type SchemaInput<T> = {

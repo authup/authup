@@ -12,9 +12,11 @@ import {
     it,
 } from 'vitest';
 import type { BasePolicy } from '../../../src/index.ts';
+import { ErrorCode } from '@authup/errors';
 import { DecisionStrategy } from '@authup/kit';
 import {
     BuiltInPolicyType,
+    LocalPolicyDecisionPoint,
     PolicyData,
     PolicyEngine,
     defineAttributesPolicy,
@@ -34,7 +36,7 @@ describe('src/policy', () => {
     let compositePolicy : BasePolicy;
 
     beforeAll(() => {
-        enforcer = new PolicyEngine(PolicyDefaultEvaluators);
+        enforcer = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
 
         const attributePolicy = definePolicyWithType(
             BuiltInPolicyType.ATTRIBUTES,
@@ -96,18 +98,19 @@ describe('src/policy', () => {
         const probePolicy = { type: CUSTOM_TYPE } as BasePolicy;
 
         it('should not write a registration back onto the supplied evaluators', () => {
-            const engine = new PolicyEngine(PolicyDefaultEvaluators);
+            const decisionPoint = new LocalPolicyDecisionPoint(PolicyDefaultEvaluators);
 
-            engine.registerEvaluator(CUSTOM_TYPE, probeEvaluator);
+            decisionPoint.registerEvaluator(CUSTOM_TYPE, probeEvaluator);
 
             expect(CUSTOM_TYPE in PolicyDefaultEvaluators).toBeFalsy();
         });
 
         it('should keep sibling engines built from the same defaults independent', async () => {
-            const first = new PolicyEngine(PolicyDefaultEvaluators);
-            const second = new PolicyEngine(PolicyDefaultEvaluators);
+            const first = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
+            const secondDecisionPoint = new LocalPolicyDecisionPoint(PolicyDefaultEvaluators);
+            const second = new PolicyEngine({ decisionPoints: [secondDecisionPoint] });
 
-            second.registerEvaluator(CUSTOM_TYPE, probeEvaluator);
+            secondDecisionPoint.registerEvaluator(CUSTOM_TYPE, probeEvaluator);
 
             const registered = await second.evaluate(probePolicy, definePolicyEvaluationContext({ data: new PolicyData({}) }));
 
@@ -118,6 +121,55 @@ describe('src/policy', () => {
             const foreign = await first.evaluate(probePolicy, definePolicyEvaluationContext({ data: new PolicyData({}) }));
 
             expect(foreign.success).toBeFalsy();
+        });
+    });
+
+    describe('decision points', () => {
+        const unknown = { type: 'unknown-type' } as BasePolicy;
+        const ctx = () => definePolicyEvaluationContext({ data: new PolicyData({}) });
+
+        const recording = (answer: boolean | undefined) => {
+            const calls : BasePolicy[] = [];
+
+            return {
+                calls,
+                async decide(policy: BasePolicy) {
+                    calls.push(policy);
+
+                    return typeof answer === 'boolean' ? { success: answer } : undefined;
+                },
+            };
+        };
+
+        it('should ask the next decision point only for a node without an evaluator', async () => {
+            const next = recording(true);
+            const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators), next] });
+
+            const settled = await engine.evaluate(
+                { type: BuiltInPolicyType.IDENTITY, types: ['client'] } as BasePolicy,
+                definePolicyEvaluationContext({ data: new PolicyData({ [BuiltInPolicyType.IDENTITY]: { type: 'user', id: 'u1' } }) }),
+            );
+
+            expect(settled.success).toBe(false);
+            expect(next.calls).toHaveLength(0);
+
+            await expect(engine.evaluate(unknown, ctx())).resolves.toEqual({ success: true });
+            expect(next.calls).toEqual([unknown]);
+        });
+
+        it('should skip an abstaining decision point and keep the last result when none decides', async () => {
+            const abstaining = recording(undefined);
+            const deciding = recording(false);
+
+            const decided = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(), abstaining, deciding] });
+
+            await expect(decided.evaluate(unknown, ctx())).resolves.toEqual({ success: false });
+
+            const undecided = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(), recording(undefined)] });
+            const result = await undecided.evaluate(unknown, ctx());
+
+            expect(result.unevaluable).toBe(true);
+            expect(result.issues?.[0]?.code).toEqual(ErrorCode.POLICY_EVALUATOR_NOT_FOUND);
         });
     });
 

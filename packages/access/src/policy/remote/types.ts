@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { ITransport, ProxyOptions } from 'hapic';
 import type { BasePolicy } from '../types.ts';
 
 export type RemotePolicyEndpoint = {
@@ -47,19 +48,6 @@ export type RemotePolicy = BasePolicy & {
     requires?: string[] | null,
 };
 
-export type AuthZENEntity = {
-    type: string,
-    id: string,
-    properties?: Record<string, unknown>,
-};
-
-export type AuthZENEvaluationRequest = {
-    subject: AuthZENEntity,
-    action: { name: string },
-    resource: AuthZENEntity,
-    context?: Record<string, unknown>,
-};
-
 export type RemotePolicyErrorContext = {
     endpoint: string,
     error: unknown,
@@ -90,6 +78,15 @@ export type RemotePolicyTypeOptions = {
      * as not evaluable (a deny).
      */
     onError?: (context: RemotePolicyErrorContext) => void,
-    fetch?: typeof globalThis.fetch,
+    /**
+     * The proxy the default client dials through. Default: the one the
+     * environment names (`HTTPS_PROXY`, `HTTP_PROXY`); `false` dials directly.
+     */
+    proxy?: ProxyOptions | boolean,
+    /**
+     * The transport the default client dispatches through. Default: hapic's
+     * fetch transport.
+     */
+    transport?: ITransport,
     now?: () => number,
 };

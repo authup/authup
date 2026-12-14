@@ -5,11 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isObject } from '@authup/kit';
+import { serialize } from '@rapiq/core';
 import { LRUCache } from 'lru-cache';
-import type { PermissionPolicyBinding } from '../../permission/types.ts';
+import { AuthZENHTTPClient } from '../../authzen/client.ts';
+import { buildAuthZENEvaluationRequest } from '../../authzen/request.ts';
+import type { IAuthZENClient } from '../../authzen/types.ts';
 import { BuiltInPolicyType } from '../built-in/constants.ts';
-import type { IdentityPolicyData } from '../built-in/identity/types.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../evaluation/index.ts';
 import { maybeInvertPolicyOutcome } from '../helpers/index.ts';
 import { PolicyIssueCode, definePolicyIssueItem } from '../issue/index.ts';
@@ -17,23 +18,17 @@ import { definePolicyType } from '../type/index.ts';
 import type { PolicyTypeDefinition } from '../type/index.ts';
 import {
     REMOTE_POLICY_CACHE_SIZE,
+    REMOTE_POLICY_CLIENT_CACHE_SIZE,
     REMOTE_POLICY_DECISION_LIFETIME_MIN,
     REMOTE_POLICY_TIMEOUT_DEFAULT,
     REMOTE_POLICY_TYPE,
 } from './constants.ts';
 import type {
-    AuthZENEvaluationRequest,
     RemotePolicy,
+    RemotePolicyEndpoint,
     RemotePolicyTypeOptions,
 } from './types.ts';
 import { RemotePolicyValidator } from './validator.ts';
-
-// the keys the request is built from; every other key travels as context
-const OWN_KEYS = new Set<string>([
-    BuiltInPolicyType.IDENTITY,
-    BuiltInPolicyType.PERMISSION_BINDING,
-    BuiltInPolicyType.ATTRIBUTES,
-]);
 
 /**
  * Asks an AuthZEN 1.0 policy decision point for the decision. A transport
@@ -45,6 +40,8 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
 
     protected cache : LRUCache<string, boolean>;
 
+    protected clients: LRUCache<string, IAuthZENClient>;
+
     constructor(options: RemotePolicyTypeOptions) {
         this.options = options;
         this.cache = new LRUCache<string, boolean>({
@@ -53,6 +50,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
             ttlResolution: 0,
             perf: { now: () => this.now() },
         });
+        this.clients = new LRUCache<string, IAuthZENClient>({ max: REMOTE_POLICY_CLIENT_CACHE_SIZE });
     }
 
     protected now() : number {
@@ -86,7 +84,10 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
             return this.unevaluable(ctx, `The policy endpoint ${String(policy.endpoint)} is not configured.`);
         }
 
-        const request = this.buildRequest(policy, ctx);
+        const request = buildAuthZENEvaluationRequest(ctx.data, {
+            resource: policy.resource,
+            properties: policy.properties,
+        });
 
         if (!request) {
             return this.unevaluable(ctx, 'The identity or the permission of the evaluation is missing.');
@@ -99,7 +100,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         let decision : boolean;
 
         try {
-            key = `${policy.endpoint}\0${JSON.stringify(request)}`;
+            key = `${policy.endpoint}\0${serialize(request)}`;
 
             const cached = this.cache.get(key);
 
@@ -111,7 +112,10 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
                 return { success: maybeInvertPolicyOutcome(cached, policy.invert) };
             }
 
-            decision = await this.request(policy.endpoint, endpoint, request);
+            const client = this.getClient(endpoint, policy.endpoint);
+            const answer = await client.evaluate(request, { signal: AbortSignal.timeout(endpoint.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT) });
+
+            decision = answer.decision;
         } catch (e) {
             this.options.onError?.({ endpoint: policy.endpoint, error: e });
             this.reportLifetime(ctx, now + REMOTE_POLICY_DECISION_LIFETIME_MIN);
@@ -128,98 +132,37 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         return { success: maybeInvertPolicyOutcome(decision, policy.invert) };
     }
 
-    protected buildRequest(policy: RemotePolicy, ctx: PolicyEvaluationContext) : AuthZENEvaluationRequest | undefined {
-        const identity = ctx.data.get<IdentityPolicyData | null>(BuiltInPolicyType.IDENTITY);
-        const binding = ctx.data.get<PermissionPolicyBinding | null>(BuiltInPolicyType.PERMISSION_BINDING);
+    protected getClient(endpoint: RemotePolicyEndpoint, name: string) : IAuthZENClient {
+        let client = this.clients.get(name);
 
-        if (!isObject(identity) || !isObject(binding) || typeof binding.permission?.name !== 'string') {
-            return undefined;
+        if (!client) {
+            client = this.createClient(endpoint, name);
+
+            this.clients.set(name, client);
         }
 
-        const record = ctx.data.has(BuiltInPolicyType.ATTRIBUTES) ?
-            ctx.data.get<Record<string, unknown> | null>(BuiltInPolicyType.ATTRIBUTES) :
-            null;
-
-        const properties = Object.fromEntries(
-            (policy.properties ?? [])
-                .filter((name) => isObject(record) && Object.hasOwn(record, name))
-                .map((name) => [name, (record as Record<string, unknown>)[name]]),
-        );
-
-        const context = Object.fromEntries(
-            ctx.data.keys()
-                .filter((key) => !OWN_KEYS.has(key))
-                .map((key) => [key, ctx.data.get(key)]),
-        );
-
-        return {
-            subject: {
-                type: identity.type,
-                id: identity.id,
-                properties: {
-                    realmId: identity.realmId ?? null,
-                    clientId: identity.clientId ?? null,
-                },
-            },
-            action: { name: binding.permission.name },
-            resource: {
-                type: policy.resource ?? 'record',
-                id: isObject(record) && typeof record.id === 'string' ? record.id : '',
-                ...(Object.keys(properties).length > 0 ? { properties } : {}),
-            },
-            ...(Object.keys(context).length > 0 ? { context } : {}),
-        };
+        return client;
     }
 
-    protected async request(
-        name: string,
-        endpoint: RemotePolicyTypeOptions['endpoints'][string],
-        body: AuthZENEvaluationRequest,
-    ) : Promise<boolean> {
-        let response = await this.send(name, endpoint, body);
+    protected createClient(endpoint: RemotePolicyEndpoint, name: string) : IAuthZENClient {
+        const {
+            authorization,
+            proxy,
+            transport,
+        } = this.options;
 
-        if (response.status === 401 && this.options.authorization?.invalidate) {
-            this.options.authorization.invalidate(name);
-
-            response = await this.send(name, endpoint, body);
-        }
-
-        if (response.status !== 200) {
-            throw new Error(`The policy decision point answered ${response.status}.`);
-        }
-
-        const payload : unknown = await response.json();
-
-        if (!isObject(payload) || typeof payload.decision !== 'boolean') {
-            throw new Error('The policy decision point answered without a boolean decision.');
-        }
-
-        return payload.decision;
-    }
-
-    protected async send(
-        name: string,
-        endpoint: RemotePolicyTypeOptions['endpoints'][string],
-        body: AuthZENEvaluationRequest,
-    ) : Promise<Response> {
-        const fetcher = this.options.fetch ?? globalThis.fetch;
-        const headers : Record<string, string> = {
-            'content-type': 'application/json',
-            accept: 'application/json',
-        };
-
-        const authorization = await this.options.authorization?.get(name);
-
-        if (authorization) {
-            headers.authorization = authorization;
-        }
-
-        return fetcher(endpoint.url, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(endpoint.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT),
-            redirect: 'error',
+        return new AuthZENHTTPClient({
+            url: endpoint.url,
+            ...(typeof proxy !== 'undefined' ? { proxy } : {}),
+            ...(transport ? { transport } : {}),
+            ...(authorization ?
+                {
+                    authorization: {
+                        get: () => authorization.get(name),
+                        ...(authorization.invalidate ? { invalidate: () => authorization.invalidate!(name) } : {}),
+                    },
+                } :
+                {}),
         });
     }
 

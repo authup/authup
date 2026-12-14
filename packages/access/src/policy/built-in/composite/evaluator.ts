@@ -7,7 +7,7 @@
 
 import { defineIssueGroup } from '@ebec/core';
 import { DecisionStrategy } from '@authup/kit';
-import { PolicyEngine } from '../../engine/index.ts';
+import { LocalPolicyDecisionPoint } from '../../engine/index.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
 import { maybeInvertPolicyOutcome } from '../../helpers/index.ts';
 import type { PolicyIssue } from '../../issue/index.ts';
@@ -64,7 +64,8 @@ export class CompositePolicyEvaluator implements IPolicyEvaluator {
         const decisionStrategy = policy.decisionStrategy ??
             DecisionStrategy.UNANIMOUS;
 
-        const engine = new PolicyEngine(ctx.evaluators);
+        // children are decided in this process: only a whole tree ever leaves it
+        const decisionPoint = new LocalPolicyDecisionPoint(ctx.evaluators);
         const issues : PolicyIssue[] = [];
         const pendingIssues : PolicyIssue[] = [];
         const unevaluableIssues : PolicyIssue[] = [];
@@ -80,7 +81,7 @@ export class CompositePolicyEvaluator implements IPolicyEvaluator {
                 ...(childPolicy.type ? [childPolicy.type] : []),
             ];
 
-            const outcome = await engine.evaluate(childPolicy, {
+            const outcome = await decisionPoint.decide(childPolicy, {
                 ...ctx,
                 path,
             });

@@ -6,7 +6,12 @@
  */
 
 import type { DecisionStrategy } from '@authup/kit';
-import type { IdentityPolicyData, PolicyEvaluators, PolicyValidators } from '../../policy/index.ts';
+import type {
+    IPolicyDecisionPoint,
+    IdentityPolicyData,
+    PolicyEvaluators,
+    PolicyValidators,
+} from '../../policy/index.ts';
 import type { RealmScope } from '../realm-scope/index.ts';
 import type { PermissionPolicyBinding } from '../types.ts';
 import type { AUTHORIZATION_CHECK_GRANTED } from './constants.ts';
@@ -170,6 +175,14 @@ export type AuthorizationEvaluatorOptions = {
      * Kept per read by `AuthorizationCatalogCache`.
      */
     catalogAbsent?: ReadonlySet<string>,
+    /**
+     * Opt-in: the decision points a permission is asked of, in order, when
+     * the local one cannot evaluate it because a node has no evaluator
+     * (withheld by the catalog, or a type not registered here), instead of
+     * denying it. E.g. an `AuthZENPolicyDecisionPoint` per authup endpoint.
+     * A locally settled false is never asked about.
+     */
+    decisionPoints?: IPolicyDecisionPoint[],
 };
 
 /**

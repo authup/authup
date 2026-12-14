@@ -11,6 +11,7 @@ import type { PermissionPolicyBinding, RealmScope } from '../../../src/index.ts'
 import {
     BuiltInPolicyType,
     IdentityPermissionBindingPolicyEvaluator,
+    LocalPolicyDecisionPoint,
     PermissionError,
     PermissionEvaluator,
     PermissionMemoryProvider,
@@ -57,7 +58,7 @@ const abilities : PermissionPolicyBinding[] = [
 
 const evaluator = new PermissionEvaluator({
     provider: new PermissionMemoryProvider(abilities),
-    policyEngine: new PolicyEngine(PolicyDefaultEvaluators),
+    policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
 });
 
 describe('src/permission/evaluator (derived pre-gate)', () => {
@@ -222,8 +223,10 @@ describe('src/permission/evaluator (not evaluable)', () => {
     const bindingEvaluator = new PermissionEvaluator({
         provider: new PermissionMemoryProvider(bindings),
         policyEngine: new PolicyEngine({
-            ...PolicyDefaultEvaluators,
-            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            decisionPoints: [new LocalPolicyDecisionPoint({
+                ...PolicyDefaultEvaluators,
+                [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            })],
         }),
     });
 
@@ -317,12 +320,14 @@ describe('src/permission/evaluator (realm reach at the pre-gate)', () => {
         },
     ];
 
-    const reachEngine = new PolicyEngine(PolicyDefaultEvaluators);
+    const reachDecisionPoint = new LocalPolicyDecisionPoint(PolicyDefaultEvaluators);
 
-    reachEngine.registerEvaluator(
+    reachDecisionPoint.registerEvaluator(
         BuiltInPolicyType.PERMISSION_BINDING,
         new IdentityPermissionBindingPolicyEvaluator(),
     );
+
+    const reachEngine = new PolicyEngine({ decisionPoints: [reachDecisionPoint] });
 
     const reachEvaluator = new PermissionEvaluator({
         provider: new PermissionMemoryProvider(reachDefinitions),

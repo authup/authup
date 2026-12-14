@@ -12,6 +12,7 @@ import type { ClientOptionsInput, IClient as IBaseClient } from 'hapic';
 import type {
     APIRequestOptions,
     IAccountAPI,
+    IAuthZENAPI,
     IAuthorizationAPI,
     IClientAPI,
     IClientPermissionAPI,
@@ -72,6 +73,12 @@ export interface IClient extends IBaseClient {
      * it holds with the grants behind it, and the policy trees those reference.
      */
     readonly authorization : IAuthorizationAPI;
+
+    /**
+     * The AuthZEN 1.0 decision point: decisions about any identity of this
+     * authup, asked by a resource server or another policy enforcement point.
+     */
+    readonly authzen : IAuthZENAPI;
 
     readonly authorize : IOAuth2AuthorizeAPI;
 

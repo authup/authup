@@ -561,7 +561,7 @@ describe('authorization snapshot', () => {
                 .rejects.toThrow(AuthorizationCatalogStaleError);
         });
 
-        it('leaves out a tombstoned or unprojectable definition and drops its grants, keeping an unprojectable junction as the marker', async () => {
+        it('leaves out an unresolved or unprojectable definition and drops its grants, keeping an unprojectable junction as the marker', async () => {
             const snapshot = await buildAuthorizationSnapshot({
                 catalog: {
                     policies: {

@@ -459,7 +459,7 @@ describe('authorization catalog consumer', () => {
         // is a free string, so a type this copy does not know must deny the
         // permissions that use it rather than take the evaluator down for
         // every other one. A refetch cannot change it, so it is the
-        // `policies: null` tombstone, never a stale catalog.
+        // `policies: null` unresolved definition, never a stale catalog.
         const evaluator = await build({
             catalog: catalog([
                 definition(['binding']),

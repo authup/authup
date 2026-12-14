@@ -101,6 +101,27 @@ export const readEnvBoolOrString : SchemaEnvReader = (raw) => toBool(raw) ?? (ra
 export const readEnvRaw : SchemaEnvReader = (raw) => (raw.trim().length > 0 ? raw : undefined);
 
 /**
+ * A JSON document, for a key whose value is a structure. A set value that
+ * does not parse FAILS LOUD naming the variable; the value stays out of the
+ * message, since it may carry a secret. The schema type validates the
+ * parsed value. Returns `undefined` when the var is blank.
+ */
+export const readEnvJSON : SchemaEnvReader = (raw, name) => {
+    if (raw.trim().length === 0) {
+        return undefined;
+    }
+
+    try {
+        return JSON.parse(raw);
+    } catch {
+        throw new InvalidValueError({
+            message: `The environment variable ${name} must be a JSON document.`,
+            keys: [name],
+        });
+    }
+};
+
+/**
  * The values every schema key carrying an environment variable name reads
  * from the environment. A key without one, an unset variable, and a reader
  * answering undefined are all skipped, so the caller's own defaults stand.

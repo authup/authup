@@ -13,6 +13,7 @@ import type { PermissionPolicyBinding } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     IdentityPermissionBindingPolicyEvaluator,
+    LocalPolicyDecisionPoint,
     PermissionEvaluator,
     PermissionMemoryProvider,
     PolicyDefaultEvaluators,
@@ -51,7 +52,7 @@ const abilities : PermissionPolicyBinding[] = [
 
 const evaluator = new PermissionEvaluator({
     provider: new PermissionMemoryProvider(abilities),
-    policyEngine: new PolicyEngine(PolicyDefaultEvaluators),
+    policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
 });
 
 const test = (condition: ICondition) => compileFilters(condition as IFilter | IFilters, { caseSensitive: true });
@@ -189,7 +190,7 @@ describe('src/permission/evaluator (compile, not evaluable)', () => {
 
     const unevaluableEvaluator = new PermissionEvaluator({
         provider: new PermissionMemoryProvider(bindings),
-        policyEngine: new PolicyEngine(PolicyDefaultEvaluators),
+        policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
     });
 
     const allows = (name: string, row: Record<string, any>) => unevaluableEvaluator.evaluate({
@@ -280,8 +281,10 @@ describe('src/permission/evaluator (compile, a not evaluable grant with an open 
             },
         ]),
         policyEngine: new PolicyEngine({
-            ...PolicyDefaultEvaluators,
-            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            decisionPoints: [new LocalPolicyDecisionPoint({
+                ...PolicyDefaultEvaluators,
+                [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            })],
         }),
     });
 
@@ -375,8 +378,10 @@ describe('src/permission/evaluator (compile, a not evaluable grant next to a wor
             },
         ]),
         policyEngine: new PolicyEngine({
-            ...PolicyDefaultEvaluators,
-            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            decisionPoints: [new LocalPolicyDecisionPoint({
+                ...PolicyDefaultEvaluators,
+                [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            })],
         }),
     });
 
