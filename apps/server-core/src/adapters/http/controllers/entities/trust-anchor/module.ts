@@ -38,9 +38,9 @@ import {
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import {
-    applyRouteRealmIDToBody,
+    applyRouteRealmIdToBody,
     buildActorContext,
-    getRequestRealmID,
+    getRequestRealmId,
 } from '../../../request/index.ts';
 import { serveEntityStats } from '../stats.ts';
 
@@ -85,7 +85,7 @@ export class TrustAnchorController {
     ): Promise<EntityCollectionResponse<TrustAnchor>> {
         const actor = buildActorContext(event);
 
-        const { data, meta } = await this.service.getMany(useRequestQuery(event), actor, { realmId: getRequestRealmID(event) });
+        const { data, meta } = await this.service.getMany(useRequestQuery(event), actor, { realmId: getRequestRealmId(event) });
 
         return {
             data,
@@ -104,7 +104,7 @@ export class TrustAnchorController {
     ): Promise<EntityRecordResponse<TrustAnchor>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.getOne(id, actor, getRequestRealmID(event));
+        const entity = await this.service.getOne(id, actor, { realmKey: getRequestRealmId(event) });
 
         return { data: entity, meta: { schema: describeQuerySchema(trustAnchorSchema, RECORD_QUERY_PARAMETERS) } };
     }
@@ -115,7 +115,7 @@ export class TrustAnchorController {
         @DBody() data: TrustAnchorCreatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<TrustAnchor>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.create(data, actor);
@@ -131,7 +131,7 @@ export class TrustAnchorController {
     ): Promise<EntityRecordResponse<TrustAnchor>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.update(id, data, actor, getRequestRealmID(event));
+        const entity = await this.service.update(id, data, actor, { realmKey: getRequestRealmId(event) });
 
         return { data: entity, meta: {} };
     }

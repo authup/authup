@@ -12,6 +12,7 @@ import type { PermissionPolicyBinding, PolicyWithType } from '../../../src/index
 import {
     BuiltInPolicyType,
     IdentityPermissionBindingPolicyEvaluator,
+    LocalPolicyDecisionPoint,
     PolicyDefaultEvaluators,
     PolicyEngine,
     PolicyIssueCode,
@@ -43,8 +44,10 @@ describe('identity permission binding compilation', () => {
             },
         ];
         const engine = new PolicyEngine({
-            ...PolicyDefaultEvaluators,
-            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            decisionPoints: [new LocalPolicyDecisionPoint({
+                ...PolicyDefaultEvaluators,
+                [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            })],
         });
         const policy = definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, { invert });
         const data = () => definePolicyData({
@@ -104,7 +107,7 @@ describe('identity permission binding compilation', () => {
     });
 
     it('denies null-realm rows to a realm-less actor with ownOrNull reach', async () => {
-        const engine = new PolicyEngine(PolicyDefaultEvaluators);
+        const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
         const policy = definePolicyWithType(BuiltInPolicyType.REALM_MATCH, { scope: 'ownOrNull' });
         const data = definePolicyData({ [BuiltInPolicyType.IDENTITY]: { ...identity, realmId: null } });
         const compiled = await engine.evaluate(policy, definePolicyEvaluationContext({ data, withConditions: true }));
@@ -128,8 +131,10 @@ describe('identity permission binding compilation', () => {
         // have (issue #3594)
         const bindings: PermissionPolicyBinding[] = [{ permission, realmScope: 'ownOrNull' }];
         const engine = new PolicyEngine({
-            ...PolicyDefaultEvaluators,
-            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            decisionPoints: [new LocalPolicyDecisionPoint({
+                ...PolicyDefaultEvaluators,
+                [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            })],
         });
         const policy = definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {});
         const data = definePolicyData({
@@ -185,8 +190,10 @@ describe('identity permission binding compilation', () => {
             policies: [grantPolicy],
         }];
         const build = () => new PolicyEngine({
-            ...PolicyDefaultEvaluators,
-            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            decisionPoints: [new LocalPolicyDecisionPoint({
+                ...PolicyDefaultEvaluators,
+                [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            })],
         });
         const policy = definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {});
         const data = () => definePolicyData({
@@ -250,8 +257,10 @@ describe('identity permission binding on a named realm column: a grant policy th
         })],
     };
     const evaluate = (bindings: PermissionPolicyBinding[]) => new PolicyEngine({
-        ...PolicyDefaultEvaluators,
-        [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+        decisionPoints: [new LocalPolicyDecisionPoint({
+            ...PolicyDefaultEvaluators,
+            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+        })],
     }).evaluate(
         definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {}),
         definePolicyEvaluationContext({
@@ -297,8 +306,10 @@ describe('identity permission binding on a named realm column: a grant policy th
 describe('identity permission binding recursion (#3633)', () => {
     const run = (bindings: PermissionPolicyBinding[]) => {
         const engine = new PolicyEngine({
-            ...PolicyDefaultEvaluators,
-            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            decisionPoints: [new LocalPolicyDecisionPoint({
+                ...PolicyDefaultEvaluators,
+                [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            })],
         });
 
         return engine.evaluate(
@@ -384,8 +395,10 @@ describe('identity permission binding recursion (#3633)', () => {
 // pending.
 describe('identity permission binding grants data', () => {
     const engine = new PolicyEngine({
-        ...PolicyDefaultEvaluators,
-        [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+        decisionPoints: [new LocalPolicyDecisionPoint({
+            ...PolicyDefaultEvaluators,
+            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+        })],
     });
     const policy = definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {});
     const bindings : PermissionPolicyBinding[] = [{ permission, realmScope: 'any' }];
@@ -435,8 +448,10 @@ describe('identity permission binding grants data', () => {
 // passing grant still wins, but nothing may be concluded from its absence.
 describe('identity permission binding grant disjunction (not evaluable)', () => {
     const engine = new PolicyEngine({
-        ...PolicyDefaultEvaluators,
-        [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+        decisionPoints: [new LocalPolicyDecisionPoint({
+            ...PolicyDefaultEvaluators,
+            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+        })],
     });
 
     const passing : PermissionPolicyBinding = { permission, realmScope: 'any' };

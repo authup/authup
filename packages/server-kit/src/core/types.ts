@@ -25,6 +25,15 @@ export type EntityRepositoryFindManyResult<T> = {
     }
 };
 
+/** Narrows a single-record read of `IEntityRepository`. */
+export type EntityRepositoryLookupOptions = {
+    /**
+     * The realm (id or name) a name is looked up in. Absent leaves the
+     * realm open.
+     */
+    realmKey?: string,
+};
+
 export interface IEntityRepository<
     T extends ObjectLiteral = ObjectLiteral,
 > {
@@ -32,9 +41,9 @@ export interface IEntityRepository<
 
     findOneById(id: string) : Promise<T | null>;
 
-    findOneByName(name: string, realm?: string) : Promise<T | null>;
+    findOneByName(name: string, options?: EntityRepositoryLookupOptions) : Promise<T | null>;
 
-    findOneByIdOrName(idOrName: string, realm?: string): Promise<T | null>;
+    findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<T | null>;
 
     findManyBy(where: Record<string, any>): Promise<T[]>;
 

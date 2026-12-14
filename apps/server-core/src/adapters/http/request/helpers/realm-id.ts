@@ -10,11 +10,11 @@ import { getRequestStringParam } from './param-id.ts';
 
 const sym = Symbol('RRealmID');
 
-export function setRequestRealmID(event: IAppEvent, id: string): void {
+export function setRequestRealmId(event: IAppEvent, id: string): void {
     event.store[sym] = id;
 }
 
-export function getRequestRealmID(event: IAppEvent): string | undefined {
+export function getRequestRealmId(event: IAppEvent): string | undefined {
     const stored = event.store[sym] as string | undefined;
 
     if (stored) {
@@ -24,8 +24,8 @@ export function getRequestRealmID(event: IAppEvent): string | undefined {
     return getRequestStringParam(event, 'realmId');
 }
 
-export function applyRouteRealmIDToBody(event: IAppEvent, data: Record<string, any>): void {
-    const routeRealmId = getRequestRealmID(event);
+export function applyRouteRealmIdToBody(event: IAppEvent, data: Record<string, any>): void {
+    const routeRealmId = getRequestRealmId(event);
 
     if (routeRealmId) {
         data.realmId = routeRealmId;

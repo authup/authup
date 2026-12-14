@@ -12,7 +12,9 @@ import {
     expect,
     it,
 } from 'vitest';
-import { SystemPolicyName } from '@authup/access';
+import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
+import { ErrorCode } from '@authup/errors';
+import { createNanoID } from '@authup/kit';
 import { createTestApplication } from '../../../../../app/index.ts';
 import {
     createFakeClient,
@@ -145,5 +147,111 @@ describe('client-owned policies', () => {
 
         expect(global.data).toHaveLength(1);
         expect(links.data[0].policyId).toEqual(global.data[0].id);
+    });
+    describe('a name key (#4059)', () => {
+        const headers = {
+            authorization: `Basic ${Buffer.from('admin:start123').toBase64()}`,
+            'content-type': 'application/json',
+        };
+
+        // the clientless row passes a check, the owned one fails it: the
+        // check's outcome tells which row a key resolved
+        async function createPair(name: string, options: { clientless: boolean }) {
+            const { data: owner } = await suite.client.client.create(createFakeClient());
+            const { data: owned } = await suite.client.policy.create({
+                name,
+                type: BuiltInPolicyType.DATE,
+                end: '2000-01-01',
+                clientId: owner.id,
+            });
+
+            if (!options.clientless) {
+                return { owner, owned };
+            }
+
+            const { data: clientless } = await suite.client.policy.create({
+                name,
+                type: BuiltInPolicyType.DATE,
+                start: '2000-01-01',
+                realmId: owner.realmId,
+            });
+
+            return {
+                owner,
+                owned,
+                clientless,
+            };
+        }
+
+        it('addresses the clientless row, not the namesake a client owns', async () => {
+            const name = `name-key-${createNanoID().toLowerCase()}`;
+            const { owner, clientless } = await createPair(name, { clientless: true });
+
+            const read = await httpRequest(suite, 'GET', `/realms/${owner.realmId}/policies/${name}`, { headers });
+
+            expect(read.status).toEqual(200);
+            expect((await read.json()).data.id).toEqual(clientless!.id);
+
+            const check = await httpRequest(suite, 'POST', `/realms/${owner.realmId}/policies/${name}/check`, { headers, body: '{}' });
+
+            expect(check.status).toEqual(202);
+            expect((await check.json()).status).toEqual('success');
+        });
+
+        it('addresses the row a client owns with that client', async () => {
+            const name = `name-key-${createNanoID().toLowerCase()}`;
+            const { owner, owned } = await createPair(name, { clientless: true });
+
+            const read = await httpRequest(suite, 'GET', `/policies/${name}?clientId=${owner.id}`, { headers });
+
+            expect(read.status).toEqual(200);
+            expect((await read.json()).data.id).toEqual(owned.id);
+
+            const check = await httpRequest(suite, 'POST', `/policies/${name}/check?clientId=${owner.id}`, { headers, body: '{}' });
+
+            expect((await check.json()).status).toEqual('error');
+
+            const typed = await suite.client.policy.getOne(name, undefined, { clientId: owner.id });
+
+            expect(typed.data.id).toEqual(owned.id);
+            await expect(suite.client.policy.check(name, {}, { clientId: owner.id }))
+                .resolves.toMatchObject({ status: 'error' });
+        });
+
+        it('answers 404 when only a client owns the name', async () => {
+            const name = `name-key-${createNanoID().toLowerCase()}`;
+            const { owner } = await createPair(name, { clientless: false });
+
+            const read = await httpRequest(suite, 'GET', `/realms/${owner.realmId}/policies/${name}`, { headers });
+
+            expect(read.status).toEqual(404);
+
+            const check = await httpRequest(suite, 'POST', `/realms/${owner.realmId}/policies/${name}/check`, { headers, body: '{}' });
+            const body = await check.json();
+
+            expect(body.status).toEqual('error');
+            expect(body.data.code).toEqual(ErrorCode.ENTITY_NOT_FOUND);
+        });
+
+        it('checks the global row for a name without a realm', async () => {
+            const name = `name-key-${createNanoID().toLowerCase()}`;
+            const { owner } = await createPair(name, { clientless: true });
+
+            const realmCheck = await httpRequest(suite, 'POST', `/policies/${name}/check`, { headers, body: '{}' });
+
+            expect((await realmCheck.json()).data.code).toEqual(ErrorCode.ENTITY_NOT_FOUND);
+
+            const { data: global } = await suite.client.policy.create({
+                name,
+                type: BuiltInPolicyType.DATE,
+                end: '2000-01-01',
+            });
+
+            const check = await httpRequest(suite, 'POST', `/policies/${name}/check`, { headers, body: '{}' });
+
+            expect((await check.json()).status).toEqual('error');
+            expect(global.realmId ?? null).toBeNull();
+            expect(owner.realmId).not.toBeNull();
+        });
     });
 });

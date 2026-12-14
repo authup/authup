@@ -95,9 +95,9 @@ import {
     normalizeDeviceUserCode,
 } from '../../../../../core/index.ts';
 import {
-    applyRouteRealmIDToBody,
+    applyRouteRealmIdToBody,
     buildActorContext,
-    getRequestRealmID,
+    getRequestRealmId,
     isSameOriginRequest,
     useRequestEventContext,
     useRequestIdentityOrFail,
@@ -200,7 +200,7 @@ export class IdentityProviderController {
         const entity = await this.service.getOne(
             useRequestParamID(event, { isUUID: false }),
             buildActorContext(event),
-            getRequestRealmID(event),
+            { realmKey: getRequestRealmId(event) },
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(identityProviderSchema, RECORD_QUERY_PARAMETERS) } };
@@ -213,7 +213,7 @@ export class IdentityProviderController {
         @DBody() data: IdentityProviderUpdatePayload,
         @DContext() event: IAppEvent,
     ) : Promise<EntityRecordResponse<IdentityProvider>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const entity = await this.service.update(
             useRequestParamID(event, { isUUID: false }),
@@ -232,7 +232,7 @@ export class IdentityProviderController {
         @DBody() data: IdentityProviderSavePayload,
         @DContext() event: IAppEvent,
     ) : Promise<EntityRecordResponse<IdentityProvider>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const { entity, created } = await this.service.save(
             useRequestParamID(event, { isUUID: false }),
@@ -262,7 +262,7 @@ export class IdentityProviderController {
         @DBody() data: IdentityProviderCreatePayload,
         @DContext() event: IAppEvent,
     ) : Promise<EntityRecordResponse<IdentityProvider>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const entity = await this.service.create(data, buildActorContext(event));
 

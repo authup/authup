@@ -32,7 +32,7 @@ import {
 } from '../../../../../core/index.ts';
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
-import { buildActorContext, getRequestRealmID } from '../../../request/index.ts';
+import { buildActorContext, getRequestRealmId } from '../../../request/index.ts';
 import { serveEntityStats } from '../stats.ts';
 
 export type EventControllerContext = {
@@ -85,7 +85,7 @@ export class EventController {
         } = await this.service.getFeed(
             useRequestQuery(event),
             actor,
-            { realmId: getRequestRealmID(event) },
+            { realmId: getRequestRealmId(event) },
         );
 
         return {
@@ -109,7 +109,7 @@ export class EventController {
         } = await this.service.getMany(
             useRequestQuery(event),
             actor,
-            { realmId: getRequestRealmID(event) },
+            { realmId: getRequestRealmId(event) },
         );
 
         return {
@@ -129,7 +129,7 @@ export class EventController {
     ): Promise<EntityRecordResponse<Event>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.getOne(id, actor, { realmId: getRequestRealmID(event) });
+        const entity = await this.service.getOne(id, actor, { realmId: getRequestRealmId(event) });
 
         return { data: entity, meta: { schema: describeQuerySchema(eventSchema, RECORD_QUERY_PARAMETERS) } };
     }

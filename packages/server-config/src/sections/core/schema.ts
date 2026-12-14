@@ -12,6 +12,7 @@ import {
     readEnvBool,
     readEnvBoolStrict,
     readEnvInt,
+    readEnvJSON,
     readEnvRaw,
     readEnvString,
 } from '@authup/server-config-kit';
@@ -121,7 +122,9 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             '{ url, timeout?, auth?, cacheTtl? }. url is the access evaluation endpoint; timeout (ms, default 2000) bounds each request; ' +
             'auth is { type: bearer, token } or { type: oauth2, tokenUrl, grantType (client_credentials | password), clientId, clientSecret?, ' +
             'username?, password?, scope? }, whose token is renewed before it expires; cacheTtl (ms, default 0) reuses a decision for an ' +
-            'identical request. Configuration file only.',
+            'identical request. In the environment, the same map as a JSON document.',
+            env: EnvironmentVariable.POLICY_ENDPOINTS,
+            readEnv: readEnvJSON,
         },
 
         logger: {

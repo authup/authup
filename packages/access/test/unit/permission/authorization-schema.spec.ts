@@ -68,7 +68,7 @@ describe('permission/authorization/schema', () => {
         expect(parsed.policies.b).toEqual({ type: 'composite', children: [] });
     });
 
-    it('accepts a definition that names no policy, and one carrying the null tombstone', async () => {
+    it('accepts a definition that names no policy, and one the server could not project (policies: null)', async () => {
         await expect(parseCatalog(createCatalog([{
             name: 'user_read',
             realmId: null,
@@ -77,7 +77,7 @@ describe('permission/authorization/schema', () => {
             policies: [],
         }]))).resolves.toBeDefined();
 
-        const tombstoned = await parseCatalog(createCatalog([{
+        const unresolved = await parseCatalog(createCatalog([{
             name: 'user_read',
             realmId: null,
             clientId: null,
@@ -85,7 +85,7 @@ describe('permission/authorization/schema', () => {
             policies: null,
         }]));
 
-        expect(tombstoned.permissions[0]!.policies).toBeNull();
+        expect(unresolved.permissions[0]!.policies).toBeNull();
     });
 
     it('refuses a definition id that no policy declares', async () => {

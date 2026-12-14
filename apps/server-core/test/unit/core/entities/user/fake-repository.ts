@@ -10,6 +10,7 @@ import type { Role, User } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
 import type { PermissionPolicyBinding } from '@authup/access';
 import { FakeEntityRepository } from '@authup/server-test-kit';
+import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { IUserRepository } from '../../../../../src/core/entities/user/types.ts';
 
 export class FakeUserRepository extends FakeEntityRepository<User> implements IUserRepository {
@@ -30,8 +31,8 @@ export class FakeUserRepository extends FakeEntityRepository<User> implements IU
         return entity ? { ...entity } : null;
     }
 
-    async findOne(id: string, _query?: IQuery, realm?: string): Promise<User | null> {
-        return this.findOneByIdOrName(id, realm);
+    async findOne(id: string, _query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<User | null> {
+        return this.findOneByIdOrName(id, options);
     }
 
     async findOneByWithEmail(where: Record<string, any>): Promise<User | null> {

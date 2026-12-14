@@ -7,6 +7,7 @@
 
 export * from './account/index.ts';
 export * from './authorization/index.ts';
+export * from './authzen/index.ts';
 export * from './oauth2/index.ts';
 export * from './schema/index.ts';
 export * from './status/index.ts';

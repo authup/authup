@@ -6,13 +6,19 @@
  */
 
 import type { TrustAnchor } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type {
+    ActorContext,
+    EntityRepositoryFindManyResult,
+    EntityRepositoryLookupOptions,
+    IEntityRepository,
+} from '@authup/server-kit';
+import type { RealmReadOptions } from '../realm/types.ts';
 import type { IReadScoper } from '../../query/scope.ts';
 
 export interface ITrustAnchorRepository extends IEntityRepository<TrustAnchor> {
     checkUniqueness(data: Partial<TrustAnchor>, existing?: TrustAnchor): Promise<void>;
 
-    findOneByIdOrName(idOrName: string, realm?: string): Promise<TrustAnchor | null>;
+    findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<TrustAnchor | null>;
 
     transaction<R>(fn: (repository: ITrustAnchorRepository) => Promise<R>): Promise<R>;
 }
@@ -32,8 +38,13 @@ export interface ITrustAnchorService extends IReadScoper {
         actor: ActorContext,
         options?: TrustAnchorServiceReadOptions,
     ): Promise<EntityRepositoryFindManyResult<TrustAnchor>>;
-    getOne(idOrName: string, actor: ActorContext, realmId?: string): Promise<TrustAnchor>;
+    getOne(idOrName: string, actor: ActorContext, options?: RealmReadOptions): Promise<TrustAnchor>;
     create(data: Record<string, any>, actor: ActorContext): Promise<TrustAnchor>;
-    update(idOrName: string, data: Record<string, any>, actor: ActorContext, realmId?: string): Promise<TrustAnchor>;
+    update(
+        idOrName: string,
+        data: Record<string, any>,
+        actor: ActorContext,
+        options?: RealmReadOptions,
+    ): Promise<TrustAnchor>;
     delete(id: string, actor: ActorContext): Promise<TrustAnchor>;
 }

@@ -26,6 +26,7 @@ import {
     readEnvBoolOrString,
     readEnvBoolStrict,
     readEnvInt,
+    readEnvJSON,
     readEnvString,
     readSchemaFromEnv,
     readSchemaFromFileTree,
@@ -445,6 +446,19 @@ describe('readEnvBoolOrString', () => {
 
     it('should pass a connection string through', () => {
         expect(readEnvBoolOrString('redis://127.0.0.1', 'REDIS')).toEqual('redis://127.0.0.1');
+    });
+});
+
+describe('readEnvJSON', () => {
+    it('should skip a blank value and parse a document', () => {
+        expect(readEnvJSON('  ', 'POLICY_ENDPOINTS')).toBeUndefined();
+        expect(readEnvJSON('{"pdp":{"url":"https://pdp.example"}}', 'POLICY_ENDPOINTS'))
+            .toEqual({ pdp: { url: 'https://pdp.example' } });
+    });
+
+    it('should refuse a value that does not parse, naming the variable but not the value', () => {
+        expect(() => readEnvJSON('{"token":"s3cret"', 'POLICY_ENDPOINTS')).toThrow(/POLICY_ENDPOINTS/);
+        expect(() => readEnvJSON('{"token":"s3cret"', 'POLICY_ENDPOINTS')).not.toThrow(/s3cret/);
     });
 });
 

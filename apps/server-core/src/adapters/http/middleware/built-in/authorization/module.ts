@@ -57,7 +57,7 @@ import {
     RequestIdentity,
     RequestPermissionEvaluator,
     extractClientCertificateEvidence,
-    getRequestRealmID,
+    getRequestRealmId,
     isSameOriginRequest,
     setRequestGrantsResolver,
     setRequestIdentity,
@@ -583,7 +583,7 @@ export class AuthorizationMiddleware {
         authenticator: ICredentialsAuthenticator<T>,
         header: BasicAuthorizationHeader,
     ): Promise<Result<T>> {
-        const realmId = getRequestRealmID(event);
+        const realmId = getRequestRealmId(event);
 
         if (!realmId) {
             return authenticator.safeAuthenticate(header.username, header.password, REALM_MASTER_NAME);

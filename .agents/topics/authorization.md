@@ -161,10 +161,14 @@ evaluators get the validator output once, unconverted.
   reach baked in for one realm (lossy: it drops every grant it cannot express).
 
 - A grant naming a definition or policy the catalog lacks throws
-  `AuthorizationCatalogStaleError`: refetch and rebuild. Never read an absence as a deny.
+  `AuthorizationCatalogStaleError`: refetch and rebuild. Never read an absence as a deny. A
+  reference the refetched read still lacks is remembered absent for that read
+  (`catalogAbsent`, kept by `AuthorizationCatalogCache`): its grant is dropped, a missing policy
+  withheld, so a token naming a removed definition costs one refetch per read, not per request
+  (#4062). Never mark the whole read authoritative: a definition created after it would deny.
 - `policies: null` is NOT stale: deny the permission, drop its grants.
-- A tree the consumer cannot project (unknown type, refused config) tombstones only the
-  definitions referencing it; a grant naming it keeps the tree's partial projection, only
+- A tree the consumer cannot project (unknown type, refused config) leaves only the
+  definitions referencing it unresolved (`definitionsUnresolved`); a grant naming it keeps the tree's partial projection, only
   the subtree that cannot be projected withheld (#3823). Exact because the engine answers a
   node without an evaluator, or whose validator refuses it, as not evaluable; a composite
   whose own validator refuses its children is withheld whole, as it fails whole on the
@@ -310,6 +314,37 @@ realms, so a `realmScope: none` grant does not enable a control.
 - Commits swap the delegate of ONE stable `StorePermissionEvaluator`; consumers hold
   `store.permissionEvaluator`. The server stays the enforcement point.
 
+### The AuthZEN decision point (`POST /access/v1/evaluation`, `/evaluations`)
+
+AuthZEN 1.0 over the permission checker (#4074; `core/authzen/`), so the subject gate
+(#3604) stays in `buildPermissionCheckerData` alone; never re-check it in the service.
+
+- The subject is evaluated AS STORED (`storedIdentity`): only `type` and `id` are read
+  from the request, realm and client come from the stored subject, so a PEP cannot
+  move a subject into another realm by `subject.properties`.
+- `action.properties.realmId` / `clientId` select the definition by its exact key
+  (`safeCheckDefinition`, absent = `null`), never a same-named one.
+- `resource.properties` becomes `attributes`, which switches the checker from pre-gate
+  to full evaluation, as on the check route. A `context` naming `identity`,
+  `attributes` or `permissionBinding` is refused (400): it would override the subject.
+- A refusal of the request is an HTTP error (401, 400, gate 403, unknown subject 404);
+  an unknown permission is `decision: false` with a 404 in `context`, the way the check
+  route embeds it. A batch validates every entry before evaluating any.
+- `max-age` follows the batch check's disclosure rule (`deniesWithoutGrant`).
+
+**Decision points (#4075).** `PolicyEngine` asks its `IPolicyDecisionPoint`s in order:
+`LocalPolicyDecisionPoint` (the evaluator map) first, the next only while the result names a
+node without an evaluator (withheld or unregistered) and is unevaluable (for a compile: short
+of a pass); a settled false never travels. Nested nodes never reach a decision point: the
+composite and binding evaluators decide children on a `LocalPolicyDecisionPoint`, so a
+remote one only sees whole permissions. `AuthorizationEvaluatorOptions.decisionPoints`
+appends e.g. an `AuthZENPolicyDecisionPoint` per endpoint (`IAuthZENClient` port, no HTTP
+stack), which abstains when it gets no answer. A full evaluation without `attributes` is
+NOT forwarded: the server would pre-gate it, which widens. `compile` answers `post`
+instead. Unresolved definitions stay as a withheld node only while a decision point is set.
+The `remote` policy type shares `buildAuthZENEvaluationRequest` and `AuthZENHTTPClient`;
+the credential client lives in core-http-kit (`createAuthZENCredentialsClient`).
+
 ### A user's client-owned grants apply through that client's tokens
 
 A permission or role may be owned by a client. For a USER, such a grant applies only
@@ -352,12 +387,12 @@ apply through every token.
 - `isSuperset`'s role side includes every permission the role carries, regardless of
   client ownership (#3607).
 
-### Policy engine evaluators are per engine
+### Policy evaluators are per decision point
 
-`PolicyEngine`'s constructor COPIES the evaluator map (`{ ...evaluators }`,
-`packages/access/src/policy/engine/module.ts`). Never hold the caller's object: every
-engine starts from the shared `PolicyDefaultEvaluators`, so `registerEvaluator` would leak
-into every engine in the process, and an evaluator with per-application state would
+`LocalPolicyDecisionPoint`'s constructor COPIES the evaluator map (`{ ...evaluators }`,
+`packages/access/src/policy/engine/local.ts`). Never hold the caller's object: every
+one starts from the shared `PolicyDefaultEvaluators`, so `registerEvaluator` would leak
+into every decision point in the process, and an evaluator with per-application state would
 evaluate against another application's data. Only visible with two applications in one
 process (the federation e2e spec, testing.md -> *A second application in one spec*). A
 caller wanting a shared registry passes the same object to `registerEvaluators` on each.

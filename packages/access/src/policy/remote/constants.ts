@@ -15,6 +15,12 @@ export const REMOTE_POLICY_TIMEOUT_DEFAULT = 2_000;
 export const REMOTE_POLICY_CACHE_SIZE = 1_000;
 
 /**
+ * How many endpoint clients an evaluator keeps; the least recently used
+ * one is dropped beyond it.
+ */
+export const REMOTE_POLICY_CLIENT_CACHE_SIZE = 100;
+
+/**
  * The shortest time (ms) an answer built from a fresh remote decision is
  * reported current for, and the time after which an answer built from a failed
  * one is retried. A remote decision can change at any moment, so the answer

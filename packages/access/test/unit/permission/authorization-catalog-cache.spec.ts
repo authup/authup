@@ -143,7 +143,7 @@ describe('core/authorization/catalog-cache', () => {
         expect(reads).toBe(2);
     });
 
-    it('throws when the refetched catalog is still stale', async () => {
+    it('drops a grant the refetched catalog still lacks, refetching once over many requests', async () => {
         let reads = 0;
         const cache = new AuthorizationCatalogCache({
             read: async () => {
@@ -153,9 +153,121 @@ describe('core/authorization/catalog-cache', () => {
             },
         });
 
-        await expect(cache.createEvaluator({ identity, grants: [buildGrant('post_update')] }))
-            .rejects.toSatisfy(isAuthorizationCatalogStaleError);
+        const grants = [buildGrant('post_read'), buildGrant('post_delete')];
+
+        for (let i = 0; i < 5; i++) {
+            const evaluator = await cache.createEvaluator({ identity, grants });
+
+            expect(await reachesRecord(evaluator, { name: 'post_read', realm: false })).toBe(true);
+            expect(await reachesRecord(evaluator, { name: 'post_delete', realm: false })).toBe(false);
+        }
+
+        const snapshot = await cache.withCatalog((view) => view.buildSnapshot(grants));
+
+        expect(snapshot.grants?.map((grant) => grant.permission.name)).toEqual(['post_read']);
         expect(reads).toBe(2);
+    });
+
+    it('shares one refetch when concurrent callers name a removed permission', async () => {
+        let reads = 0;
+        const cache = new AuthorizationCatalogCache({
+            read: async () => {
+                reads++;
+
+                return buildCatalog(['post_read']);
+            },
+        });
+
+        await cache.get();
+
+        const evaluators = await Promise.all(Array.from({ length: 5 }, () => cache.createEvaluator({
+            identity,
+            grants: [buildGrant('post_read'), buildGrant('post_delete')],
+        })));
+
+        for (const evaluator of evaluators) {
+            expect(await reachesRecord(evaluator, { name: 'post_read', realm: false })).toBe(true);
+        }
+
+        expect(reads).toBe(2);
+    });
+
+    it('withholds a policy the refetched catalog does not declare', async () => {
+        let reads = 0;
+        const cache = new AuthorizationCatalogCache({
+            read: async () => {
+                reads++;
+
+                return buildCatalog(['post_read']);
+            },
+        });
+
+        const evaluator = await cache.createEvaluator({
+            identity,
+            grants: [{ ...buildGrant('post_read'), policies: ['removed'] }],
+        });
+
+        expect(await reachesRecord(evaluator, { name: 'post_read', realm: false })).toBe(false);
+        expect(reads).toBe(2);
+    });
+
+    it('still refetches for a definition created after a read that dropped a removed one', async () => {
+        const catalogs = [
+            buildCatalog(['post_read']),
+            buildCatalog(['post_read']),
+            buildCatalog(['post_read', 'post_create']),
+        ];
+        let reads = 0;
+        const cache = new AuthorizationCatalogCache({
+            maxAge: Infinity,
+            read: async () => catalogs[Math.min(reads++, catalogs.length - 1)],
+        });
+
+        const removed = await cache.createEvaluator({
+            identity,
+            grants: [buildGrant('post_read'), buildGrant('post_delete')],
+        });
+
+        expect(await reachesRecord(removed, { name: 'post_read', realm: false })).toBe(true);
+        expect(reads).toBe(2);
+
+        const created = await cache.createEvaluator({
+            identity,
+            grants: [buildGrant('post_read'), buildGrant('post_create')],
+        });
+
+        expect(await reachesRecord(created, { name: 'post_create', realm: false })).toBe(true);
+        expect(reads).toBe(3);
+    });
+
+    it('refetches once more after maxAge replaces the fresh read', async () => {
+        vi.useFakeTimers();
+
+        try {
+            let reads = 0;
+            const cache = new AuthorizationCatalogCache({
+                maxAge: 1_000,
+                read: async () => {
+                    reads++;
+
+                    return buildCatalog(['post_read']);
+                },
+            });
+
+            const grants = [buildGrant('post_delete')];
+
+            await cache.createEvaluator({ identity, grants });
+            await cache.createEvaluator({ identity, grants });
+
+            expect(reads).toBe(2);
+
+            vi.advanceTimersByTime(1_000);
+            await cache.createEvaluator({ identity, grants });
+
+            expect(reads).toBe(4);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('drops the cached catalog on invalidate', async () => {

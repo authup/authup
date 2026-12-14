@@ -10,6 +10,7 @@ export * from './activate/index.ts';
 export * from './admin/index.ts';
 export * from './authenticator-challenge/index.ts';
 export * from './authorization/index.ts';
+export * from './authzen/index.ts';
 export * from './authorize/index.ts';
 export * from './console-login/index.ts';
 export * from './device/index.ts';

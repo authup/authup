@@ -438,10 +438,12 @@ export interface IPolicyEvaluator {
 ```
 
 ```typescript
-import { PolicyDefaultEvaluators, PolicyEngine } from '@authup/access';
+import { LocalPolicyDecisionPoint, PolicyDefaultEvaluators, PolicyEngine } from '@authup/access';
 
-const engine = new PolicyEngine(PolicyDefaultEvaluators);
-engine.registerEvaluator('ipRange', new IpRangePolicyEvaluator());
+const decisionPoint = new LocalPolicyDecisionPoint(PolicyDefaultEvaluators);
+decisionPoint.registerEvaluator('ipRange', new IpRangePolicyEvaluator());
+
+const engine = new PolicyEngine({ decisionPoints: [decisionPoint] });
 ```
 
 Guidelines:

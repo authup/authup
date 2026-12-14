@@ -76,19 +76,19 @@ describe('app/modules (uuid-shaped names on the auth surface)', () => {
         const named = await createClient(randomUUID());
 
         expect((await clients.findOneByIdOrName(named.name))?.id).toEqual(named.id);
-        expect((await clients.findOneByIdOrName(named.name, realm.name))?.id).toEqual(named.id);
-        expect((await clients.findOneByName(named.name, realm.id))?.id).toEqual(named.id);
+        expect((await clients.findOneByIdOrName(named.name, { realmKey: realm.name }))?.id).toEqual(named.id);
+        expect((await clients.findOneByName(named.name, { realmKey: realm.id }))?.id).toEqual(named.id);
         await expect(clients.findOneById(named.name)).resolves.toBeNull();
 
-        expect((await oauth2Clients.findOneByIdOrName(named.name, realm.id))?.id).toEqual(named.id);
+        expect((await oauth2Clients.findOneByIdOrName(named.name, { realmKey: realm.id }))?.id).toEqual(named.id);
         // a name without a realm is ambiguous on the oauth2 surface
         await expect(oauth2Clients.findOneByIdOrName(named.name)).resolves.toBeNull();
 
         const shadow = await createClient(named.id);
 
         expect((await clients.findOneByIdOrName(named.id))?.id).toEqual(named.id);
-        expect((await oauth2Clients.findOneByIdOrName(named.id, realm.id))?.id).toEqual(named.id);
-        expect((await clients.findOneByName(named.id, realm.id))?.id).toEqual(shadow.id);
+        expect((await oauth2Clients.findOneByIdOrName(named.id, { realmKey: realm.id }))?.id).toEqual(named.id);
+        expect((await clients.findOneByName(named.id, { realmKey: realm.id }))?.id).toEqual(shadow.id);
     });
 
     it('resolves a user by a uuid-shaped name', async () => {
@@ -99,8 +99,8 @@ describe('app/modules (uuid-shaped names on the auth surface)', () => {
             realmId: realm.id,
         });
 
-        expect((await users.findOneByIdOrName(name, realm.name))?.id).toEqual(user.id);
-        expect((await users.findOneByName(name, realm.id))?.id).toEqual(user.id);
+        expect((await users.findOneByIdOrName(name, { realmKey: realm.name }))?.id).toEqual(user.id);
+        expect((await users.findOneByName(name, { realmKey: realm.id }))?.id).toEqual(user.id);
         expect((await users.findOneByIdOrName(user.id))?.id).toEqual(user.id);
     });
 
@@ -133,12 +133,12 @@ describe('app/modules (uuid-shaped names on the auth surface)', () => {
             realmId: impostor.id,
         });
 
-        await expect(clients.findOneByName(name, realm.id)).resolves.toBeNull();
-        await expect(users.findOneByName(name, realm.id)).resolves.toBeNull();
-        await expect(oauth2Clients.findOneByIdOrName(name, realm.id)).resolves.toBeNull();
+        await expect(clients.findOneByName(name, { realmKey: realm.id })).resolves.toBeNull();
+        await expect(users.findOneByName(name, { realmKey: realm.id })).resolves.toBeNull();
+        await expect(oauth2Clients.findOneByIdOrName(name, { realmKey: realm.id })).resolves.toBeNull();
 
-        expect((await clients.findOneByName(name, impostor.id))?.id).toEqual(client.id);
-        expect((await users.findOneByName(name, impostor.id))?.id).toEqual(user.id);
+        expect((await clients.findOneByName(name, { realmKey: impostor.id }))?.id).toEqual(client.id);
+        expect((await users.findOneByName(name, { realmKey: impostor.id }))?.id).toEqual(user.id);
 
         await suite.dataSource.getRepository(UserEntity).delete({ id: user.id });
         await suite.dataSource.getRepository(ClientEntity).delete({ id: client.id });

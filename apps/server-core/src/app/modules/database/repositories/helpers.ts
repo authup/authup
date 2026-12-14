@@ -6,13 +6,27 @@
  */
 
 import type {
+    DataSource,
+    EntityManager,
     FindOptionsSelect,
     FindOptionsWhere,
     ObjectLiteral,
     Repository,
 } from 'typeorm';
 import { isUUID } from '@authup/kit';
-import { In, IsNull } from 'typeorm';
+import { In, InstanceChecker, IsNull } from 'typeorm';
+
+/**
+ * The lock a writer takes on a row it reads before writing it. On postgres
+ * `FOR NO KEY UPDATE`: writers still serialize, while an insert of a row
+ * referencing it (a session, an authenticator) takes the FK check's
+ * `FOR KEY SHARE` without waiting (#4064). mysql has no such mode.
+ */
+export function resolveRowWriteLockMode(source: DataSource | EntityManager): 'for_no_key_update' | 'pessimistic_write' {
+    const { type } = InstanceChecker.isDataSource(source) ? source.options : source.connection.options;
+
+    return type === 'postgres' ? 'for_no_key_update' : 'pessimistic_write';
+}
 
 /**
  * Resolve a caller-supplied sweep batch size against its default. A

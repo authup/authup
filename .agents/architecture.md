@@ -103,8 +103,8 @@ export type EntityRepositoryFindManyResult<T> = {
 export interface IEntityRepository<T extends ObjectLiteral = ObjectLiteral> {
     findMany(query: IQuery): Promise<EntityRepositoryFindManyResult<T>>;
     findOneById(id: string): Promise<T | null>;
-    findOneByName(name: string, realm?: string): Promise<T | null>;
-    findOneByIdOrName(idOrName: string, realm?: string): Promise<T | null>;
+    findOneByName(name: string, options?: { realmKey?: string }): Promise<T | null>;
+    findOneByIdOrName(idOrName: string, options?: { realmKey?: string }): Promise<T | null>;
     findOneBy(where: Record<string, any>): Promise<T | null>;
     create(data: Partial<T>): T;
     merge(entity: T, data: Partial<T>): T;
@@ -157,7 +157,7 @@ export class UserRoleRepositoryAdapter extends EntityRepositoryAdapter<UserRole>
 }
 ```
 
-The options (`EntityRepositoryAdapterOptions`): `alias`, `target`, `entity`; `realmRepository` (the entity has names; without it `findOneByName` answers `null` and `findOneByIdOrName` is a lookup by id, which is every junction and attribute table); `nameColumn` (default `name`; the path adapter looks up by `path`); `lockRows` (the instance a `transaction()` hands its callback reads `FOR UPDATE`). What the base guarantees, once for all of them:
+The options (`EntityRepositoryAdapterOptions`): `alias`, `target`, `entity`; `realmRepository` (the entity has names; without it `findOneByName` answers `null` and `findOneByIdOrName` is a lookup by id, which is every junction and attribute table); `nameColumn` (default `name`; the path adapter looks up by `path`); `lockRows` (the instance a `transaction()` hands its callback reads `FOR UPDATE`, on postgres `FOR NO KEY UPDATE` so an FK child insert does not wait, #4064). What the base guarantees, once for all of them:
 
 - **`findMany`** groups by id, executes the decoded IR through `applyQuery` and reads through `fetchMany` (`findOneWithQuery`: `fetchOne`), whose `complete()` is the only place the field redaction runs (#3329). **The columns the per-row realm gate reads are the schema's `fields.required`** (`realmId` or the junction's owner realm key, plus `id` and any ownership column), so no `fields=` projection strips them: `GET /users/:id?fields=name` otherwise returned a foreign-realm user to a `realm_admin` (pinned in `realm-isolation-field-projection.spec.ts`). A required column outside `fields.allowed` is removed by `complete()` before the service's check runs, so every one must be allowed.
 - **Extension runs on reads that answer a caller, never on the read a write loads through.** `findMany`, `findOneById`, `findOneByName` and the protected `findOneWithQuery` call the overridable `extendMany` / `extendOne` (no-ops by default); `findOneBy` and `findManyBy` never do. That is the attribute read/write rule as structure: an attribute store hydrates there, and identity-provider reveals its decrypted secrets on single reads only (its list is the anonymous login surface).
@@ -457,13 +457,13 @@ export class RoleController {
 ```
 
 Controller conventions:
-- Return type is a literal annotation (`Promise<EntityRecordResponse<Role>>`, `Promise<EntityCollectionResponse<Role>>`). This lets `@trapi/swagger` extract the response schema from the method signature. Services still return bare domain entities. The controller owns the envelope. Excluded from the envelope (protocol/bespoke shapes, stay flat): the OAuth2/OIDC surface (`/token*`, `/authorize`, jwks + openid-configuration, `/userinfo`, `/logout`), the register/activate/password workflows, `/`, the authenticator-challenge surface, permission/policy `check`, the batch `POST /authorization/check` (a bare array), and session `deleteMany` (`{ count }`).
+- Return type is a literal annotation (`Promise<EntityRecordResponse<Role>>`, `Promise<EntityCollectionResponse<Role>>`). This lets `@trapi/swagger` extract the response schema from the method signature. Services still return bare domain entities. The controller owns the envelope. Excluded from the envelope (protocol/bespoke shapes, stay flat): the OAuth2/OIDC surface (`/token*`, `/authorize`, jwks + openid-configuration, `/userinfo`, `/logout`), the register/activate/password workflows, `/`, the authenticator-challenge surface, permission/policy `check`, the batch `POST /authorization/check` (a bare array), the AuthZEN decision point (`/access/v1/*`, its well-known document), and session `deleteMany` (`{ count }`).
 - Body parameter type is the concrete payload type (`@DBody() data: RoleCreatePayload`): sourced from `@authup/core-http-kit`. Naming convention: `<Entity>CreatePayload` for POST, `<Entity>UpdatePayload` for POST `/:id`, `<Entity>SavePayload` for PUT `/:id`. Response shapes that genuinely diverge from the domain entity (e.g. `PolicyResponse`, `RegisterResponse`, `PasswordForgotResponse`) keep a named alias; trivial passthrough aliases are not introduced.
 - **No business logic**: no permission checks, no validation, no entity manipulation; delegate all work to `this.service.*()`
 - Read the event via `@DContext() event: IAppEvent`, the query via `useRequestQuery(event)` (`@routup/basic/query`), path params via `@DPath('id')` or `event.params.id`, and build the actor via `buildActorContext(event)`
 - Read the body via `@DBody() data: <RequestType>`. A body-taking entity controller carries class-level `@DConsumes` (json, urlencoded; 415 otherwise, #3916); browser-facing workflow controllers carry none
 - A method that decodes one additionally carries `@DQuerySchema(<EntityType>, 'collection' | 'record' | 'filters')` next to its `@DGet` (or its `@DDelete`, for the two bulk revokes). It is a build-time marker with no runtime effect, and it is what puts the endpoint's query parameters into the OpenAPI document; a `describeQuerySchema` call in an unmarked method fails the build. See *Query vocabulary discovery*.
-- For realm-scoped writes (create / update / save) on controllers that are dual-mounted at `/realms/:realmId/<entity>`, call `applyRouteRealmIDToBody(event, data)` before delegating: route realm wins silently over body realm. For realm-scoped reads, pass `getRequestRealmID(event)` as the realm key argument. See *Realm Scoping Model → Nested Route Mounting*.
+- For realm-scoped writes (create / update / save) on controllers that are dual-mounted at `/realms/:realmId/<entity>`, call `applyRouteRealmIdToBody(event, data)` before delegating: route realm wins silently over body realm. For realm-scoped reads, pass `getRequestRealmId(event)` as the realm key argument. See *Realm Scoping Model → Nested Route Mounting*.
 - A method that always answers a non-200 status declares it with `@DStatus(201)` / `@DStatus(202)`, which also documents the return type under that status. Set `event.response.status` only when the status depends on the outcome (a `PUT` upsert answers `created ? 201 : 202`); the method's status wins at runtime, so it documents both with `@DStatus(201)` + `@DReturns<...>(202)`. Never use `sendCreated`/`sendAccepted` because they erase the typed return value that trapi extracts.
 
 Exceptions where controllers retain some logic:

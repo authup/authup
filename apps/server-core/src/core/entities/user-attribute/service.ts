@@ -10,7 +10,6 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
-    isPermissionError,
     reachesRecord,
     reachesRecordOneOf,
 } from '@authup/access';
@@ -23,6 +22,7 @@ import { buildErrorMessageForAttribute } from 'validup';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
 import { AbstractEntityService } from '@authup/server-kit';
 import type { IUserAttributeRepository, IUserAttributeService } from './types.ts';
+import { evaluateUserWrite } from '../user/write.ts';
 import {
     decodeQuery,
     readResponseAttributeNames,
@@ -213,18 +213,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             actor.identity.type === 'user' &&
             (!targetUserId || targetUserId === actor.identity.data.id);
 
-        let isSelfFallback = false;
-
-        try {
-            await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_UPDATE });
-        } catch (e) {
-            if (!isSelfTarget) {
-                throw e;
-            }
-
-            isSelfFallback = true;
-            await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_SELF_MANAGE });
-        }
+        await this.preEvaluateWrite(actor, isSelfTarget);
 
         Object.assign(data, await this.validator.run(data, { group: ValidatorGroup.CREATE }));
 
@@ -251,22 +240,16 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             realmId: data.realmId,
         });
 
-        if (isSelfFallback) {
-            await evaluateRecord(actor.permissionEvaluator, {
-                name: PermissionName.USER_SELF_MANAGE,
-                realm: entity.realmId,
-                // the write as it changes the user: one key of its custom
-                // attributes, so the self-manage denylist of user columns
-                // never matches an operator key that shares a column name
-                data: buildSelfWriteData({ [data.name]: data.value }),
-            });
-        } else {
-            await evaluateRecord(actor.permissionEvaluator, {
+        await evaluateUserWrite(actor, {
+            self: isSelfTarget,
+            realm: entity.realmId,
+            update: () => evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_UPDATE,
                 realm: entity.realmId,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-            });
-        }
+            }),
+            selfData: () => buildSelfWriteData({ [entity.name]: entity.value }),
+        });
 
         await this.repository.save(entity);
 
@@ -294,18 +277,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             actor.identity.type === 'user' &&
             actor.identity.data.id === entity.userId;
 
-        let isSelfFallback = false;
-
-        try {
-            await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_UPDATE });
-        } catch (e) {
-            if (!isSelfTarget) {
-                throw e;
-            }
-
-            isSelfFallback = true;
-            await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_SELF_MANAGE });
-        }
+        await this.preEvaluateWrite(actor, isSelfTarget);
 
         // Only the name and value are writable: the id, the owner and the
         // user-derived realmId are IMMUTABLE on update. isSelfTarget was
@@ -326,34 +298,19 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         entity = this.repository.merge(entity, patch);
 
-        // A USER_UPDATE grant decides at record level; on the actor's own
-        // row a refusal falls back to the self-manage policy, as when the
-        // grant is not held at all.
-        if (!isSelfFallback) {
-            try {
-                await this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, entity, { realm: (row) => row.realmId });
-            } catch (e) {
-                if (!isSelfTarget || !isPermissionError(e)) {
-                    throw e;
-                }
+        const updated = entity;
 
-                isSelfFallback = true;
-                await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_SELF_MANAGE });
-            }
-        }
-
-        if (isSelfFallback) {
+        await evaluateUserWrite(actor, {
+            self: isSelfTarget,
+            realm: before.realmId,
+            update: () => this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, updated, { realm: (row) => row.realmId }),
             // a rename removes the stored key and writes the new one: the
             // policy judges both, the stored row and the updated row
-            await evaluateRecord(actor.permissionEvaluator, {
-                name: PermissionName.USER_SELF_MANAGE,
-                realm: before.realmId,
-                data: buildSelfWriteData({
-                    ...(before.name !== entity.name ? { [before.name]: null } : {}),
-                    [entity.name]: entity.value,
-                }),
-            });
-        }
+            selfData: () => buildSelfWriteData({
+                ...(before.name !== updated.name ? { [before.name]: null } : {}),
+                [updated.name]: updated.value,
+            }),
+        });
 
         await this.repository.save(entity);
 
@@ -377,33 +334,20 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             throw new EntityNotFoundError();
         }
 
-        const canDelete = await this.canReachUserAttribute(actor, entity, PermissionName.USER_UPDATE);
-
-        if (!canDelete) {
-            throw new PermissionError();
-        }
-
         const isSelfTarget = !!actor.identity &&
             actor.identity.type === 'user' &&
             actor.identity.data.id === entity.userId;
 
-        // the own row is deleted under a USER_UPDATE grant only when the
-        // grant reaches this record; otherwise the self-manage policy decides
-        if (isSelfTarget) {
-            const viaUpdate = await reachesRecord(actor.permissionEvaluator, {
+        await evaluateUserWrite(actor, {
+            self: isSelfTarget,
+            realm: entity.realmId,
+            update: () => evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_UPDATE,
                 realm: entity.realmId,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-            });
-
-            if (!viaUpdate) {
-                await evaluateRecord(actor.permissionEvaluator, {
-                    name: PermissionName.USER_SELF_MANAGE,
-                    realm: entity.realmId,
-                    data: buildSelfWriteData({ [entity.name]: null }),
-                });
-            }
-        }
+            }),
+            selfData: () => buildSelfWriteData({ [entity.name]: null }),
+        });
 
         const { id: entityId } = entity;
 
@@ -411,6 +355,20 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         entity.id = entityId;
 
         return entity;
+    }
+
+    /**
+     * The gate before the body is read: a write needs USER_UPDATE, or on
+     * the actor's own user USER_SELF_MANAGE.
+     */
+    private async preEvaluateWrite(actor: ActorContext, self: boolean): Promise<void> {
+        if (self) {
+            await actor.permissionEvaluator.preEvaluateOneOf({ name: [PermissionName.USER_UPDATE, PermissionName.USER_SELF_MANAGE] });
+
+            return;
+        }
+
+        await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_UPDATE });
     }
 
     private async canReachUserAttribute(

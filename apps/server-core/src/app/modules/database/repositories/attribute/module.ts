@@ -13,6 +13,7 @@ import {
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import type { FindOptionsWhere, Repository, SelectQueryBuilder } from 'typeorm';
 import { isRowLockSupported } from 'typeorm-extension';
+import { resolveRowWriteLockMode } from '../helpers.ts';
 import { encodeAttributeColumns } from '../../../../../adapters/database/helpers/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import type { EntityRepositoryAdapterOptions } from '../entity/index.ts';
@@ -90,7 +91,7 @@ export abstract class AttributeRepositoryAdapter<T extends AttributeRow> extends
                 const where : Record<string, unknown> = { id, kind: AttributeKind.CUSTOM };
                 const current = await repository.findOne({
                     where: where as FindOptionsWhere<T>,
-                    ...(isRowLockSupported(repository.manager) ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+                    ...(isRowLockSupported(repository.manager) ? { lock: { mode: resolveRowWriteLockMode(repository.manager) } } : {}),
                 });
 
                 if (!current) {

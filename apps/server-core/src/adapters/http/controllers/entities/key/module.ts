@@ -38,9 +38,9 @@ import {
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import {
-    applyRouteRealmIDToBody,
+    applyRouteRealmIdToBody,
     buildActorContext,
-    getRequestRealmID,
+    getRequestRealmId,
 } from '../../../request/index.ts';
 import { serveEntityStats } from '../stats.ts';
 
@@ -85,7 +85,7 @@ export class KeyController {
     ): Promise<EntityCollectionResponse<Key>> {
         const actor = buildActorContext(event);
 
-        const { data, meta } = await this.service.getMany(useRequestQuery(event), actor, { realmId: getRequestRealmID(event) });
+        const { data, meta } = await this.service.getMany(useRequestQuery(event), actor, { realmId: getRequestRealmId(event) });
 
         return {
             data,
@@ -104,7 +104,7 @@ export class KeyController {
     ): Promise<EntityRecordResponse<Key>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.getOne(id, actor, getRequestRealmID(event));
+        const entity = await this.service.getOne(id, actor, { realmKey: getRequestRealmId(event) });
 
         return { data: entity, meta: { schema: describeQuerySchema(keySchema, RECORD_QUERY_PARAMETERS) } };
     }
@@ -115,7 +115,7 @@ export class KeyController {
         @DBody() data: KeyCreatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<Key>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.create(data, actor);
@@ -131,7 +131,7 @@ export class KeyController {
     ): Promise<EntityRecordResponse<Key>> {
         const actor = buildActorContext(event);
 
-        const entity = await this.service.update(id, data, actor, getRequestRealmID(event));
+        const entity = await this.service.update(id, data, actor, { realmKey: getRequestRealmId(event) });
 
         return { data: entity, meta: {} };
     }

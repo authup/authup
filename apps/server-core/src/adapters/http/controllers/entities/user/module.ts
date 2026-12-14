@@ -41,9 +41,9 @@ import {
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import {
-    applyRouteRealmIDToBody,
+    applyRouteRealmIdToBody,
     buildActorContext,
-    getRequestRealmID,
+    getRequestRealmId,
 } from '../../../request/index.ts';
 import { isSelfToken } from '../../../../../utils/index.ts';
 import { serveEntityStats } from '../stats.ts';
@@ -123,7 +123,7 @@ export class UserController {
             paramId,
             actor,
             useRequestQuery(event),
-            getRequestRealmID(event),
+            { realmKey: getRequestRealmId(event) },
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(userSchema, RECORD_QUERY_PARAMETERS) } };
@@ -135,7 +135,7 @@ export class UserController {
         @DBody() data: UserCreatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<User>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.create(data, actor);
@@ -150,7 +150,7 @@ export class UserController {
         @DBody() data: UserUpdatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<User>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.update(
@@ -170,7 +170,7 @@ export class UserController {
         @DBody() data: UserSavePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<User>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const {

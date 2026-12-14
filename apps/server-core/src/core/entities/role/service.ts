@@ -23,10 +23,11 @@ import {
 } from '@authup/core-kit';
 import type { Role } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
+import type { ClientOwnedReadOptions, IClientRepository } from '../client/types.ts';
 import type { IRealmRepository } from '../realm/types.ts';
 import { AbstractEntityService } from '@authup/server-kit';
 import type { IRoleRepository, IRoleService } from './types.ts';
-import { applyOwningClientRealm, findClientOwnedRowForSave } from '../client/owner-realm.ts';
+import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
     decodeQuery,
     readResponseAttributeNames,
@@ -38,6 +39,7 @@ import { roleSchema } from './schema.ts';
 export type RoleServiceContext = {
     repository: IRoleRepository;
     realmRepository: IRealmRepository;
+    clientRepository: IClientRepository;
 };
 
 const PERMISSION_NAMES = [
@@ -51,12 +53,15 @@ export class RoleService extends AbstractEntityService implements IRoleService {
 
     protected realmRepository: IRealmRepository;
 
+    protected clientRepository: IClientRepository;
+
     protected validator: RoleValidator;
 
     constructor(ctx: RoleServiceContext) {
         super();
         this.repository = ctx.repository;
         this.realmRepository = ctx.realmRepository;
+        this.clientRepository = ctx.clientRepository;
         this.validator = new RoleValidator();
     }
 
@@ -115,10 +120,16 @@ export class RoleService extends AbstractEntityService implements IRoleService {
     async getOne(
         idOrName: string,
         actor: ActorContext,
+        options: ClientOwnedReadOptions = {},
     ): Promise<Role> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName);
+        const row = await findClientOwnedRowByKey(idOrName, {
+            repository: this.repository,
+            realmRepository: this.realmRepository,
+            clientRepository: this.clientRepository,
+        }, options);
+        const entity = row ? await this.repository.findOneById(row.id) : null;
 
         if (!entity) {
             throw new EntityNotFoundError();

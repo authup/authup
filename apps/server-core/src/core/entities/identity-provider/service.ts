@@ -24,7 +24,7 @@ import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/serve
 import { AbstractEntityService } from '@authup/server-kit';
 import { decodeQuery } from '../../query/index.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
-import type { IRealmRepository } from '../realm/types.ts';
+import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import { identityProviderSchema } from './schema.ts';
 import type { IIdentityProviderRepository, IIdentityProviderService } from './types.ts';
 
@@ -75,9 +75,9 @@ export class IdentityProviderService extends AbstractEntityService implements II
     async getOne(
         idOrName: string,
         actor: ActorContext,
-        realmKey?: string,
+        options?: RealmReadOptions,
     ): Promise<IdentityProvider> {
-        const entity = await this.repository.findOneByIdOrName(idOrName, realmKey);
+        const entity = await this.repository.findOneByIdOrName(idOrName, options);
 
         if (!entity) {
             throw new EntityNotFoundError();

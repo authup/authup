@@ -128,7 +128,7 @@ function resolveOwners(
  * inverted or CONSENSUS included, answers false, which only ever keeps a
  * transition that could have been dropped.
  */
-function deniesWithoutGrant(policy: BasePolicy & Record<string, any>) : boolean {
+export function deniesWithoutGrant(policy: BasePolicy & Record<string, any>) : boolean {
     if (policy.invert) {
         return false;
     }

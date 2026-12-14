@@ -22,6 +22,7 @@ import type {
 import {
     BuiltInPolicyType,
     IdentityPermissionBindingPolicyEvaluator,
+    LocalPolicyDecisionPoint,
     PermissionEvaluator,
     PermissionMemoryProvider,
     PolicyDefaultEvaluators,
@@ -94,11 +95,13 @@ const opaqueRowEvaluator : IPolicyEvaluator = {
 };
 
 const tableEngine = new PolicyEngine({
-    ...PolicyDefaultEvaluators,
-    t: createSettledEvaluator(true),
-    f: createSettledEvaluator(false),
-    p: rowEvaluator,
-    q: opaqueRowEvaluator,
+    decisionPoints: [new LocalPolicyDecisionPoint({
+        ...PolicyDefaultEvaluators,
+        t: createSettledEvaluator(true),
+        f: createSettledEvaluator(false),
+        p: rowEvaluator,
+        q: opaqueRowEvaluator,
+    })],
 });
 
 const LEAVES : Leaf[] = ['t', 'f', 'p', 'q', 'u'];
@@ -515,10 +518,12 @@ const throwingRequiresEvaluator : IPolicyEvaluator = {
 };
 
 const sourceEngine = new PolicyEngine({
-    ...PolicyDefaultEvaluators,
-    [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
-    throwing: throwingEvaluator,
-    throwingRequires: throwingRequiresEvaluator,
+    decisionPoints: [new LocalPolicyDecisionPoint({
+        ...PolicyDefaultEvaluators,
+        [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+        throwing: throwingEvaluator,
+        throwingRequires: throwingRequiresEvaluator,
+    })],
 });
 
 const bindingPolicy = definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {});
@@ -712,8 +717,10 @@ describe('src/policy (not evaluable): a custom evaluator flagging both', () => {
     };
 
     const mixedEngine = new PolicyEngine({
-        ...PolicyDefaultEvaluators,
-        mixed: mixedEvaluator,
+        decisionPoints: [new LocalPolicyDecisionPoint({
+            ...PolicyDefaultEvaluators,
+            mixed: mixedEvaluator,
+        })],
     });
 
     it('is not evaluable without pending or a condition', async () => {
@@ -756,32 +763,34 @@ describe('src/policy (not evaluable): what a custom evaluator states', () => {
     });
 
     const engine = new PolicyEngine({
-        ...PolicyDefaultEvaluators,
-        settled: stub({
-            success: false,
-            reachable: 'pass',
-            condition,
-            failCondition,
-        }),
-        passOnly: stub({
-            success: false,
-            pending: true,
-            reachable: 'pass',
-            condition,
-            failCondition,
-        }),
-        failOnly: stub({
-            success: false,
-            pending: true,
-            reachable: 'fail',
-            condition,
-            failCondition,
-        }),
-        single: stub({
-            success: false,
-            pending: true,
-            condition,
-        }),
+        decisionPoints: [new LocalPolicyDecisionPoint({
+            ...PolicyDefaultEvaluators,
+            settled: stub({
+                success: false,
+                reachable: 'pass',
+                condition,
+                failCondition,
+            }),
+            passOnly: stub({
+                success: false,
+                pending: true,
+                reachable: 'pass',
+                condition,
+                failCondition,
+            }),
+            failOnly: stub({
+                success: false,
+                pending: true,
+                reachable: 'fail',
+                condition,
+                failCondition,
+            }),
+            single: stub({
+                success: false,
+                pending: true,
+                condition,
+            }),
+        })],
     });
     const evaluate = (type: string, policy: Record<string, any> = {}) => engine.evaluate(
         { ...policy, type },

@@ -72,6 +72,11 @@ describe('core/entities/policy/ownership', () => {
             expect(() => assertPolicyTreeOwner({ clientId: OWNER_A }, { clientId: OWNER_A })).not.toThrow();
         });
 
+        it('compares the owner case-insensitively', () => {
+            expect(() => assertPolicyTreeOwner({ clientId: OWNER_A }, { clientId: OWNER_A.toUpperCase() })).not.toThrow();
+            expect(() => assertPolicyTreeOwner({ clientId: OWNER_A.toUpperCase() }, { clientId: OWNER_A })).not.toThrow();
+        });
+
         it('throws when the parent is owned and the child is global', () => {
             expectValidationError(
                 () => assertPolicyTreeOwner({ clientId: OWNER_A }, { clientId: null }),

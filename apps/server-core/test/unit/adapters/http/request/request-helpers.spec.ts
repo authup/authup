@@ -13,12 +13,12 @@ import { describe, expect, it } from 'vitest';
 import {
     RequestIdentity,
     RequestPermissionEvaluator,
-    applyRouteRealmIDToBody,
+    applyRouteRealmIdToBody,
     buildActorContext,
-    getRequestRealmID,
+    getRequestRealmId,
     setRequestIdentity,
     setRequestPermissionEvaluator,
-    setRequestRealmID,
+    setRequestRealmId,
     setRequestScopes,
     setRequestToken,
     useRequestIdentity,
@@ -128,34 +128,34 @@ describe('request token', () => {
 
 describe('request realm id', () => {
     it('should return undefined when no realm is known', () => {
-        expect(getRequestRealmID(createFakeEvent())).toBeUndefined();
+        expect(getRequestRealmId(createFakeEvent())).toBeUndefined();
     });
 
     it('should fall back to the realmId route param', () => {
         const event = createFakeEvent({ params: { realmId: 'master' } });
 
-        expect(getRequestRealmID(event)).toEqual('master');
+        expect(getRequestRealmId(event)).toEqual('master');
     });
 
     it('should let a stored realm id win over the route param', () => {
         const event = createFakeEvent({ params: { realmId: 'master' } });
 
-        setRequestRealmID(event, 'resolved-uuid');
-        expect(getRequestRealmID(event)).toEqual('resolved-uuid');
+        setRequestRealmId(event, 'resolved-uuid');
+        expect(getRequestRealmId(event)).toEqual('resolved-uuid');
     });
 
     it('should apply the route realm over a body realm', () => {
         const event = createFakeEvent({ params: { realmId: 'route' } });
         const body: Record<string, any> = { realmId: 'body', name: 'x' };
 
-        applyRouteRealmIDToBody(event, body);
+        applyRouteRealmIdToBody(event, body);
         expect(body.realmId).toEqual('route');
     });
 
     it('should leave the body realm untouched when no realm is known', () => {
         const body: Record<string, any> = { realmId: 'body' };
 
-        applyRouteRealmIDToBody(createFakeEvent(), body);
+        applyRouteRealmIdToBody(createFakeEvent(), body);
         expect(body.realmId).toEqual('body');
     });
 });

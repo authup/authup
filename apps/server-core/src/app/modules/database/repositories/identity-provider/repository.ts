@@ -6,6 +6,7 @@
  */
 
 import type { IdentityProvider, IdentityProviderProtocol, Realm } from '@authup/core-kit';
+import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { Repository } from 'typeorm';
 import { IDENTITY_PROVIDER_PROPERTY_NAMES } from '@authup/core-kit';
 import type {
@@ -107,13 +108,16 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
         return saved;
     }
 
-    async findByProtocol(protocol: IdentityProviderProtocol, realmKey?: string): Promise<IdentityProvider[]> {
+    async findByProtocol(
+        protocol: IdentityProviderProtocol,
+        options: EntityRepositoryLookupOptions = {},
+    ): Promise<IdentityProvider[]> {
         const qb = this.repository.createQueryBuilder('provider');
 
         qb.where('provider.protocol = :protocol', { protocol });
 
-        if (realmKey) {
-            const realmId = await this.options.realmRepository?.resolveId(realmKey);
+        if (options.realmKey) {
+            const realmId = await this.options.realmRepository?.resolveId(options.realmKey);
 
             if (!realmId) {
                 return [];

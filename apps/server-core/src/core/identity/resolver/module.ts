@@ -15,6 +15,7 @@ import type {
 import { IdentityType } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
 import type { IIdentityResolver, IdentityResolverContext } from './types.ts';
+import type { RealmReadOptions } from '../../entities/realm/types.ts';
 import type { IClientIdentityRepository, IUserIdentityRepository } from '../entities/index.ts';
 
 export class IdentityResolver implements IIdentityResolver {
@@ -37,14 +38,14 @@ export class IdentityResolver implements IIdentityResolver {
     async resolve(
         type: `${IdentityType}`,
         key: string,
-        realmKey?: string,
+        options?: RealmReadOptions,
     ): Promise<Identity | null> {
         switch (type) {
             case IdentityType.CLIENT: {
-                return this.toClientIdentity(await this.clientRepository.findOneByIdOrName(key, realmKey));
+                return this.toClientIdentity(await this.clientRepository.findOneByIdOrName(key, options));
             }
             case IdentityType.USER: {
-                return this.toUserIdentity(await this.userRepository.findOneByIdOrName(key, realmKey));
+                return this.toUserIdentity(await this.userRepository.findOneByIdOrName(key, options));
             }
         }
 

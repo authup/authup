@@ -6,6 +6,7 @@
  */
 
 import type { Identity, IdentityType } from '@authup/core-kit';
+import type { RealmReadOptions } from '../../../../src/core/entities/realm/types.ts';
 import type { IIdentityResolver } from '../../../../src/core/identity/resolver/types.ts';
 
 export class FakeIdentityResolver implements IIdentityResolver {
@@ -21,11 +22,11 @@ export class FakeIdentityResolver implements IIdentityResolver {
         this.identity = identity;
     }
 
-    async resolve(type: `${IdentityType}`, key: string, realmKey?: string): Promise<Identity | null> {
+    async resolve(type: `${IdentityType}`, key: string, options: RealmReadOptions = {}): Promise<Identity | null> {
         this.resolveCalls.push({
             type,
             key,
-            realmKey,
+            realmKey: options.realmKey,
         });
 
         return this.identity;

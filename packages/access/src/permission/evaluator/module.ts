@@ -14,6 +14,7 @@ import { DecisionStrategy } from '@authup/kit';
 import type { BasePolicy, CompositePolicy, IPolicyEngine } from '../../policy/index.ts';
 import {
     BuiltInPolicyType,
+    LocalPolicyDecisionPoint,
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
@@ -52,7 +53,7 @@ export class PermissionEvaluator implements IPermissionEvaluator {
         if (options.policyEngine) {
             this.policyEngine = options.policyEngine;
         } else {
-            this.policyEngine = new PolicyEngine(PolicyDefaultEvaluators);
+            this.policyEngine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
         }
     }
 

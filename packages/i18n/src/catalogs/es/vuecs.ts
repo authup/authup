@@ -26,4 +26,11 @@ export const TranslatorTranslationVuecsSpanish : NamespaceTranslations<`${Transl
     [TranslatorTranslationVuecsKey.PAGINATION_LABEL]: 'Paginación',
     [TranslatorTranslationVuecsKey.TOAST_LABEL]: 'Notificación',
     [TranslatorTranslationVuecsKey.TOAST_VIEWPORT_LABEL]: 'Notificaciones ({{hotkey}})',
+    [TranslatorTranslationVuecsKey.TABLE_SORT_LABEL]: 'Ordenado por',
+    [TranslatorTranslationVuecsKey.TABLE_SORT_EMPTY]: 'Sin ordenar',
+    [TranslatorTranslationVuecsKey.TABLE_SORT_ADD]: 'Añadir columna',
+    [TranslatorTranslationVuecsKey.TABLE_SORT_CLEAR]: 'Quitar el orden',
+    [TranslatorTranslationVuecsKey.TABLE_SORT_REMOVE]: 'Quitar del orden',
+    [TranslatorTranslationVuecsKey.TABLE_SORT_TOGGLE_ASC]: 'Ordenar de forma descendente',
+    [TranslatorTranslationVuecsKey.TABLE_SORT_TOGGLE_DESC]: 'Ordenar de forma ascendente',
 };

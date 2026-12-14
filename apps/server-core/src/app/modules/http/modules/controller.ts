@@ -121,6 +121,7 @@ import {
     AccountController,
     ActivateController,
     AdminController,
+    AuthZENController,
     AuthenticatorChallengeController,
     AuthorizationController,
     AuthorizeController,
@@ -139,6 +140,7 @@ import {
 } from '../../../../adapters/http/controllers/index.ts';
 import type { IContainer } from 'eldin';
 import {
+    AuthZENService,
     ClientCertificateValidator,
     ClientPermissionService,
     ClientRoleService,
@@ -265,6 +267,7 @@ export class HTTPControllerModule {
                 this.createAuthenticatorChallengeController(container),
                 this.createUserInfoController(container),
                 this.createAuthorizationController(container),
+                this.createAuthZENController(container),
                 this.createAccountController(container),
                 this.createAdminController(container),
 
@@ -733,6 +736,13 @@ export class HTTPControllerModule {
         });
     }
 
+    protected createClientRepository(container: IContainer) {
+        return new ClientRepositoryAdapter({
+            repository: container.resolve<Repository<Client>>(ClientEntity),
+            realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
+        }, container.resolve(DatabaseInjectionKey.QueryCache));
+    }
+
     createClientController(container: IContainer) {
         const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
         const repository = new ClientRepositoryAdapter({
@@ -814,23 +824,18 @@ export class HTTPControllerModule {
             container.resolve<Repository<PermissionPolicy>>(PermissionPolicyEntity),
         );
 
+        const clientRepository = this.createClientRepository(container);
         const service = new PermissionService({
             repository,
             realmRepository: realmRepositoryAdapter,
+            clientRepository,
             roleRepository,
             rolePermissionRepository,
             policyRepository,
             permissionPolicyRepository,
         });
 
-        const checkerService = new PermissionCheckerService({
-            repository,
-            realmRepository: realmRepositoryAdapter,
-            identityResolver: container.resolve(IdentityInjectionKey.Resolver),
-            permissionProvider: new PermissionDatabaseProvider(dataSource, container.resolve(DatabaseInjectionKey.QueryCache)),
-            identityPermissionProvider: container.resolve(IdentityInjectionKey.PermissionProvider),
-            policyTypes: container.resolve(PolicyTypeRegistryInjectionKey),
-        });
+        const checkerService = this.createPermissionCheckerService(container);
 
         return new PermissionController({
             service,
@@ -855,6 +860,7 @@ export class HTTPControllerModule {
         const service = new RoleService({
             repository,
             realmRepository,
+            clientRepository: this.createClientRepository(container),
         });
 
         return new RoleController({
@@ -1333,6 +1339,33 @@ export class HTTPControllerModule {
         return new UserInfoController({ service: this.createUserService(container) });
     }
 
+    createPermissionCheckerService(container: IContainer) {
+        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
+        const queryCache = container.resolve(DatabaseInjectionKey.QueryCache);
+
+        return new PermissionCheckerService({
+            repository: new PermissionRepositoryAdapter({
+                repository: container.resolve<Repository<Permission>>(PermissionEntity),
+                realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
+            }),
+            realmRepository: new RealmRepositoryAdapter(container.resolve<Repository<Realm>>(RealmEntity), queryCache),
+            clientRepository: this.createClientRepository(container),
+            identityResolver: container.resolve(IdentityInjectionKey.Resolver),
+            permissionProvider: new PermissionDatabaseProvider(dataSource, queryCache),
+            identityPermissionProvider: container.resolve(IdentityInjectionKey.PermissionProvider),
+            policyTypes: container.resolve(PolicyTypeRegistryInjectionKey),
+        });
+    }
+
+    createAuthZENController(container: IContainer) {
+        const config = container.resolve(ConfigInjectionKey);
+
+        return new AuthZENController({
+            service: new AuthZENService({ checker: this.createPermissionCheckerService(container) }),
+            publicUrl: config.publicUrl,
+        });
+    }
+
     createAuthorizationController(container: IContainer) {
         return new AuthorizationController({
             catalogRepository: new PermissionDatabaseProvider(
@@ -1391,9 +1424,11 @@ export class HTTPControllerModule {
         });
         const realmRepositoryAdapter = new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache));
         const policyTypes = container.resolve(PolicyTypeRegistryInjectionKey);
+        const clientRepository = this.createClientRepository(container);
         const service = new PolicyService({
             repository,
             realmRepository: realmRepositoryAdapter,
+            clientRepository,
             policyTypes,
         });
         const identityPermissionProvider = container.resolve(IdentityInjectionKey.PermissionProvider);
@@ -1401,6 +1436,7 @@ export class HTTPControllerModule {
             repository,
             treeProvider: new PolicyRepository(dataSource),
             realmRepository: realmRepositoryAdapter,
+            clientRepository,
             identityResolver: container.resolve(IdentityInjectionKey.Resolver),
             identityPermissionProvider,
             policyTypes,

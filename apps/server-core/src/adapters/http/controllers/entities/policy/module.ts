@@ -48,9 +48,10 @@ import {
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import {
-    applyRouteRealmIDToBody,
+    applyRouteRealmIdToBody,
     buildActorContext,
-    getRequestRealmID,
+    getRequestClientId,
+    getRequestRealmId,
 } from '../../../request/index.ts';
 import { serveEntityStats } from '../stats.ts';
 
@@ -144,8 +145,11 @@ export class PolicyController {
         const entity = await this.service.getOne(
             id,
             actor,
-            getRequestRealmID(event),
-            { expanded: options.expanded === true },
+            {
+                expanded: options.expanded === true,
+                realmKey: getRequestRealmId(event),
+                clientKey: getRequestClientId(event),
+            },
         );
 
         return { data: entity, meta: { schema: describeQuerySchema(policySchema, RECORD_QUERY_PARAMETERS) } };
@@ -165,7 +169,10 @@ export class PolicyController {
             id,
             data,
             actor,
-            getRequestRealmID(event),
+            {
+                realmKey: getRequestRealmId(event),
+                clientKey: getRequestClientId(event),
+            },
         );
 
         if (result.success) {
@@ -185,7 +192,7 @@ export class PolicyController {
         @DBody() data: PolicyUpdatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<PolicyResponse>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.update(
@@ -205,7 +212,7 @@ export class PolicyController {
         @DBody() data: PolicySavePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<PolicyResponse>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
 
@@ -241,7 +248,7 @@ export class PolicyController {
         @DBody() data: PolicyCreatePayload,
         @DContext() event: IAppEvent,
     ): Promise<EntityRecordResponse<PolicyResponse>> {
-        applyRouteRealmIDToBody(event, data);
+        applyRouteRealmIdToBody(event, data);
 
         const actor = buildActorContext(event);
         const entity = await this.service.create(data, actor);

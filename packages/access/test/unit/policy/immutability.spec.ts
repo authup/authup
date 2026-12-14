@@ -23,6 +23,7 @@ import type {
 import {
     BuiltInPolicyType,
     IdentityPermissionBindingPolicyEvaluator,
+    LocalPolicyDecisionPoint,
     PolicyDefaultEvaluators,
     PolicyEngine,
     RealmMatchPolicyValidator,
@@ -280,7 +281,7 @@ describe('src/policy/built-in (immutability)', () => {
 
         deepFreeze(policy);
 
-        const engine = new PolicyEngine(PolicyDefaultEvaluators);
+        const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
         const {
             settled,
             missing,
@@ -320,8 +321,10 @@ describe('src/policy/built-in (immutability)', () => {
         const policy = deepFreeze(definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {}));
 
         const engine = new PolicyEngine({
-            ...PolicyDefaultEvaluators,
-            [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            decisionPoints: [new LocalPolicyDecisionPoint({
+                ...PolicyDefaultEvaluators,
+                [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+            })],
         });
 
         const data = () : PolicyInput => ({
@@ -359,7 +362,7 @@ describe('src/policy/built-in (immutability)', () => {
     it('reads an attributes policy through a proxy that refuses writes', async () => {
         const policy = createWriteRefusingProxy(createAttributesPolicy());
 
-        const engine = new PolicyEngine(PolicyDefaultEvaluators);
+        const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
         const { settled, conditions } = await evaluateThreeWays(engine, policy, createAttributesData);
 
         expect(toVerdict(settled), JSON.stringify(settled.issues)).toEqual('pass');

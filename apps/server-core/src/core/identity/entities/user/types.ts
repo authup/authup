@@ -6,12 +6,13 @@
  */
 
 import type { User } from '@authup/core-kit';
+import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { IdentityProviderMapperElement } from '../../provider/index.ts';
 
 export interface IUserIdentityRepository {
     findOneById(id: string): Promise<User | null>;
-    findOneByName(name: string, realm?: string): Promise<User | null>;
-    findOneByIdOrName(idOrName: string, realm?: string): Promise<User | null>;
+    findOneByName(name: string, options?: EntityRepositoryLookupOptions): Promise<User | null>;
+    findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<User | null>;
     findOneBy(where: Record<string, any>): Promise<User | null>;
 
     savePermissions(user: User, items: IdentityProviderMapperElement[]) : Promise<void>;

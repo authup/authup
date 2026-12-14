@@ -6,7 +6,7 @@
  */
 
 import type { SystemPolicyName } from '@authup/access';
-import type { ClientIssueCode, IdentityProviderIssueCode } from '@authup/core-kit';
+import type { ClientIssueCode, IdentityProviderIssueCode, PolicyIssueCode } from '@authup/core-kit';
 import type { PluralNode } from 'ilingo';
 
 /**
@@ -19,7 +19,7 @@ export type SystemPolicyNameValue = (typeof SystemPolicyName)[keyof typeof Syste
  * The domain validation issue codes, the key set authup authors under the
  * `validup` namespace.
  */
-export type ValidationIssueCodeValue = `${ClientIssueCode}` | `${IdentityProviderIssueCode}`;
+export type ValidationIssueCodeValue = `${ClientIssueCode}` | `${IdentityProviderIssueCode}` | `${PolicyIssueCode}`;
 
 export type LocaleDescriptor = {
     code: string,

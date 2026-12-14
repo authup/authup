@@ -19,6 +19,7 @@ import type {
 } from 'typeorm';
 import { In } from 'typeorm';
 import { isDatabaseUniqueViolationError, isRowLockSupported } from 'typeorm-extension';
+import { resolveRowWriteLockMode } from '../helpers.ts';
 import { EntityConflictError, ValidationError } from '@authup/errors';
 import {
     ATTRIBUTE_CUSTOM_KEYS_MAX,
@@ -312,7 +313,7 @@ export async function lockAttributeParent(
     await manager.createQueryBuilder(parent.target, 'parent')
         .select('parent.id')
         .where('parent.id = :id', { id: parentId })
-        .setLock('pessimistic_write')
+        .setLock(resolveRowWriteLockMode(manager))
         .getRawOne();
 }
 

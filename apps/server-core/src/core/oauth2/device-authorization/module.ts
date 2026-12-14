@@ -292,7 +292,7 @@ export class OAuth2DeviceAuthorizationService implements IOAuth2DeviceAuthorizat
 
         const canonical = typeof userCode === 'string' ? normalizeDeviceUserCode(userCode) : null;
         const code = canonical ? await this.repository.findOneByUserCode(canonical) : null;
-        const client = code ? await this.clientRepository.findOneByIdOrName(code.client_id, code.realm_id) : null;
+        const client = code ? await this.clientRepository.findOneByIdOrName(code.client_id, { realmKey: code.realm_id }) : null;
         const now = Math.floor(Date.now() / 1000);
 
         if (

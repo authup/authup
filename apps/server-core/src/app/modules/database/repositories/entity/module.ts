@@ -8,7 +8,11 @@
 import { isUUID } from '@authup/kit';
 import { EntityConflictError } from '@authup/errors';
 import type { IQuery } from '@rapiq/core';
-import type { EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type {
+    EntityRepositoryFindManyResult,
+    EntityRepositoryLookupOptions,
+    IEntityRepository,
+} from '@authup/server-kit';
 import type {
     DeepPartial,
     ObjectLiteral,
@@ -22,6 +26,7 @@ import {
 } from 'typeorm-extension';
 import {
     hasUnmatchableId,
+    resolveRowWriteLockMode,
     translateWhereConditions,
 } from '../helpers.ts';
 import { applyQuery, fetchMany, fetchOne } from '../query.ts';
@@ -91,12 +96,12 @@ export abstract class EntityRepositoryAdapter<
         return entity;
     }
 
-    async findOneByName(name: string, realmKey?: string): Promise<T | null> {
+    async findOneByName(name: string, options?: EntityRepositoryLookupOptions): Promise<T | null> {
         if (!this.options.realmRepository) {
             return null;
         }
 
-        const qb = await this.createNameQueryBuilder(name, realmKey);
+        const qb = await this.createNameQueryBuilder(name, options);
 
         if (!qb) {
             return null;
@@ -112,7 +117,7 @@ export abstract class EntityRepositoryAdapter<
         return entity;
     }
 
-    async findOneByIdOrName(idOrName: string, realmKey?: string): Promise<T | null> {
+    async findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<T | null> {
         if (!this.options.realmRepository) {
             return this.findOneById(idOrName);
         }
@@ -125,7 +130,7 @@ export abstract class EntityRepositoryAdapter<
             }
         }
 
-        return this.findOneByName(idOrName, realmKey);
+        return this.findOneByName(idOrName, options);
     }
 
     async findManyBy(where: Record<string, any>): Promise<T[]> {
@@ -139,7 +144,7 @@ export abstract class EntityRepositoryAdapter<
 
         return this.repository.findOne({
             where: translateWhereConditions(where),
-            ...(this.options.lockRows ? { lock: { mode: 'pessimistic_write' } } : {}),
+            ...(this.options.lockRows ? { lock: { mode: resolveRowWriteLockMode(this.repository.manager) } } : {}),
         });
     }
 
@@ -213,7 +218,11 @@ export abstract class EntityRepositoryAdapter<
      * A single read by id or name that also applies a decoded query
      * (fields, relations) to the row.
      */
-    protected async findOneWithQuery(idOrName: string, query?: IQuery, realmKey?: string): Promise<T | null> {
+    protected async findOneWithQuery(
+        idOrName: string,
+        query?: IQuery,
+        options?: EntityRepositoryLookupOptions,
+    ): Promise<T | null> {
         const { alias } = this.options;
 
         if (isUUID(idOrName)) {
@@ -231,7 +240,7 @@ export abstract class EntityRepositoryAdapter<
             }
         }
 
-        const qb = await this.createNameQueryBuilder(idOrName, realmKey);
+        const qb = await this.createNameQueryBuilder(idOrName, options);
 
         if (!qb) {
             return null;
@@ -257,7 +266,10 @@ export abstract class EntityRepositoryAdapter<
      * Undefined when the realm key resolves to no realm: a name lookup
      * scoped to a realm that does not exist matches nothing (fail closed).
      */
-    protected async createNameQueryBuilder(name: string, realmKey?: string): Promise<SelectQueryBuilder<T> | undefined> {
+    protected async createNameQueryBuilder(
+        name: string,
+        options: EntityRepositoryLookupOptions = {},
+    ): Promise<SelectQueryBuilder<T> | undefined> {
         const {
             alias,
             nameColumn = 'name',
@@ -268,8 +280,8 @@ export abstract class EntityRepositoryAdapter<
 
         qb.where(`${alias}.${nameColumn} = :name`, { name });
 
-        if (realmKey && realmRepository) {
-            const realmId = await realmRepository.resolveId(realmKey);
+        if (realmRepository && options.realmKey) {
+            const realmId = await realmRepository.resolveId(options.realmKey);
 
             if (!realmId) {
                 return undefined;

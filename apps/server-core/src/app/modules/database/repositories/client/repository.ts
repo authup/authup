@@ -8,10 +8,12 @@
 import type { Client, Realm, Role } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
+import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { PermissionPolicyBinding } from '@authup/access';
 import type { Repository } from 'typeorm';
 import type { IClientRepository } from '../../../../../core/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
+import { resolveRowWriteLockMode } from '../helpers.ts';
 import { loadBoundPermissions, loadBoundRoles } from '../bindings.ts';
 import type { IQueryCache } from '../../cache/index.ts';
 import {
@@ -51,8 +53,8 @@ export class ClientRepositoryAdapter extends EntityRepositoryAdapter<Client> imp
         this.cache = cache;
     }
 
-    async findOne(id: string, query?: IQuery, realmKey?: string): Promise<Client | null> {
-        return this.findOneWithQuery(id, query, realmKey);
+    async findOne(id: string, query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<Client | null> {
+        return this.findOneWithQuery(id, query, options);
     }
 
 
@@ -68,7 +70,7 @@ export class ClientRepositoryAdapter extends EntityRepositoryAdapter<Client> imp
         qb.addSelect('client.secret');
 
         if (this.options.lockRows) {
-            qb.setLock('pessimistic_write');
+            qb.setLock(resolveRowWriteLockMode(this.repository.manager));
         }
 
         return qb.getOne();

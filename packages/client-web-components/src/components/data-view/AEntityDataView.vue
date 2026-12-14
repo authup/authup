@@ -4,12 +4,15 @@ import { useTranslations } from '@authup/client-web-kit';
 import { APagination } from '../utility/pagination/APagination.ts';
 import { TranslatorTranslationActionKey, TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { VCButton } from '@vuecs/button';
+import { extend } from '@vuecs/core';
 import { VCAlert } from '@vuecs/elements';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import { VCFilterLayout, VCFilterPanel } from '@vuecs/filters';
-import type { TableColumn } from '@vuecs/table';
+import type { TableColumn, TableSortState } from '@vuecs/table';
+import { VCTableSortIndicators } from '@vuecs/table';
 import type { Component, PropType } from 'vue';
 import {
+    computed,
     defineComponent,
     nextTick,
     onMounted,
@@ -33,6 +36,7 @@ export default defineComponent({
         VCButton,
         VCFilterLayout,
         VCFilterPanel,
+        VCTableSortIndicators,
     },
     props: {
         view: {
@@ -71,7 +75,7 @@ export default defineComponent({
     emits: ['deleted', 'failed'],
     setup(props, { emit, slots }) {
         const collection = ref<ReloadableCollection | null>(null);
-        const { pagination } = props.view;
+        const { pagination, sort } = props.view;
 
         const reload = createCollectionReloader(
             () => collection.value,
@@ -181,6 +185,21 @@ export default defineComponent({
         // would never pick up a cell slot the parent adds later.
         const cellSlots = () => Object.keys(slots).filter((name) => name.startsWith('cell-'));
 
+        // The table must sort: the chip bar may reorder, flip and drop keys,
+        // but never drop the last one (it offers no clear, and the last
+        // chip has no remove button).
+        const setSortFromIndicators = (next: TableSortState) => {
+            if (next.length === 0) {
+                return;
+            }
+
+            sort.value = next;
+        };
+
+        const indicatorsThemeClass = computed(() => (sort.value.length > 1 ?
+            undefined :
+            { chipRemove: 'hidden', chipToggle: extend('rounded-r-full') }));
+
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PATH_SCOPE_TRUNCATED },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.PATH_SCOPE_FAILED },
@@ -198,7 +217,9 @@ export default defineComponent({
             filterActive: props.view.filter.active,
             filterReset: props.view.filter.reset,
             pending: props.view.pending,
-            sort: props.view.sort,
+            indicatorsThemeClass,
+            setSortFromIndicators,
+            sort,
             loadOnSetup: () => !owed,
             pagination,
             translations,
@@ -273,6 +294,16 @@ export default defineComponent({
                 />
             </template>
             <template #body="props">
+                <VCTableSortIndicators
+                    v-if="view.multiSort"
+                    :sort="sort"
+                    :columns="columns"
+                    hide-clear
+                    :theme-class="indicatorsThemeClass"
+                    class="mb-2"
+                    data-sort-indicators
+                    @update:sort="setSortFromIndicators"
+                />
                 <VCTable
                     v-model:sort="sort"
                     :data="props.data"

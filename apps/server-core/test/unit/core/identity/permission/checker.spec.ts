@@ -23,6 +23,7 @@ import type { ActorContext } from '@authup/server-kit';
 import type { IAppEvent } from 'routup';
 import type { UserEntity } from '../../../../../src/index.ts';
 import {
+    ClientEntity,
     PermissionEntity,
     PermissionPolicyEntity,
     PolicyRepository,
@@ -35,6 +36,7 @@ import type { IIdentityPermissionProvider } from '../../../../../src/core/index.
 import { IdentityInjectionKey } from '../../../../../src/app/modules/identity/index.ts';
 import { PermissionDatabaseProvider } from '../../../../../src/app/modules/database/repositories/permission-provider/module.ts';
 import { DatabaseInjectionKey } from '../../../../../src/app/index.ts';
+import { ClientRepositoryAdapter } from '../../../../../src/app/modules/database/repositories/client/repository.ts';
 import { PermissionRepositoryAdapter } from '../../../../../src/app/modules/database/repositories/permission/repository.ts';
 import { RealmRepositoryAdapter } from '../../../../../src/app/modules/database/repositories/realm/repository.ts';
 import {
@@ -96,6 +98,10 @@ describe('core/identity/permission/checker', () => {
         service = new PermissionCheckerService({
             repository: permissionRepository,
             realmRepository,
+            clientRepository: new ClientRepositoryAdapter({
+                repository: suite.dataSource.getRepository(ClientEntity),
+                realmRepository: realmEntityRepository,
+            }, suite.container.resolve(DatabaseInjectionKey.QueryCache)),
             identityResolver: suite.container.resolve(IdentityInjectionKey.Resolver),
             permissionProvider: new PermissionDatabaseProvider(suite.dataSource, suite.container.resolve(DatabaseInjectionKey.QueryCache)),
             identityPermissionProvider,
@@ -121,7 +127,7 @@ describe('core/identity/permission/checker', () => {
         }));
 
         await expect(
-            service.check(permission.name, {}, createAllowAllActor(), randomUUID()),
+            service.check(permission.name, {}, createAllowAllActor(), { realmKey: randomUUID() }),
         ).rejects.toBeInstanceOf(EntityNotFoundError);
     });
 
