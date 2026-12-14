@@ -143,6 +143,23 @@ describe('UserAuthenticatorService', () => {
         origin: 'http://localhost:3000',
     };
 
+    function buildMalformedRegistrationResponse(challenge: string) : string {
+        return JSON.stringify({
+            id: 'Y3JlZC1pZA',
+            rawId: 'Y3JlZC1pZA',
+            type: 'public-key',
+            clientExtensionResults: {},
+            response: {
+                clientDataJSON: Buffer.from(JSON.stringify({
+                    type: 'webauthn.create',
+                    challenge,
+                    origin: webauthnOptions.origin,
+                })).toBase64({ alphabet: 'base64url', omitPadding: true }),
+                attestationObject: Buffer.from([0x01]).toBase64({ alphabet: 'base64url', omitPadding: true }),
+            },
+        });
+    }
+
     function buildService(
         options: UserAuthenticatorServiceOptions = { enabled: true },
         ctx: Partial<UserAuthenticatorServiceContext> = {},
@@ -1021,6 +1038,32 @@ describe('UserAuthenticatorService', () => {
             expect(first.data.id).not.toEqual(second.data.id);
             expect(await cache.get(regKey(first.data.id))).not.toBeNull();
             expect(await cache.get(regKey(second.data.id))).not.toBeNull();
+        });
+
+        it.each([
+            ['a response without a credential', () => '{}'],
+            ['an attestation object that is not a CBOR map', buildMalformedRegistrationResponse],
+        ])('refuses %s as a failed attempt, not as a server fault', async (_name, build) => {
+            const enrolled = await service.enroll({ kind: UserAuthenticatorKind.WEBAUTHN }, makeActor());
+            const { challenge } = enrolled.meta.webauthn as { challenge: string };
+
+            await expect(service.confirm(enrolled.data.id, build(challenge), makeActor()))
+                .rejects.toSatisfy(isEntityCredentialsInvalidError);
+
+            expect(await service.hasConfirmed(userId)).toBeFalsy();
+
+            await expect(service.confirm(enrolled.data.id, build(challenge), makeActor()))
+                .rejects.toSatisfy(isMfaThrottledError);
+        });
+
+        it('keeps a fault of the server configuration a server fault', async () => {
+            service = buildService({ enabled: true, webauthn: { ...webauthnOptions, origin: 'https://localhost/' } });
+
+            const enrolled = await service.enroll({ kind: UserAuthenticatorKind.WEBAUTHN }, makeActor());
+            const { challenge } = enrolled.meta.webauthn as { challenge: string };
+
+            await expect(service.confirm(enrolled.data.id, buildMalformedRegistrationResponse(challenge), makeActor()))
+                .rejects.toSatisfy((e) => !isEntityCredentialsInvalidError(e));
         });
 
         it('throttles repeated failed webauthn confirms (brute-force backoff)', async () => {
