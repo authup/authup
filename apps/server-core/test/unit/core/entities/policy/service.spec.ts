@@ -932,9 +932,9 @@ describe('core/entities/policy/service', () => {
         });
 
         it('should refuse a value an evaluation would not compare as its type', async () => {
-            await expect(create('types-boolean-text', { active: 'true' })).rejects.toThrow('active (true)');
-            await expect(create('types-uuid-case', { id: uuid.toUpperCase() })).rejects.toThrow(`id ("${uuid}")`);
-            await expect(create('types-string-number', { name: { $in: ['admin', 5] } })).rejects.toThrow('name ("5")');
+            await expect(create('types-boolean-text', { active: 'true' })).rejects.toThrow('active (boolean)');
+            await expect(create('types-uuid-case', { id: uuid.toUpperCase() })).rejects.toThrow('id (uuid)');
+            await expect(create('types-string-number', { name: { $in: ['admin', 5] } })).rejects.toThrow('name (string)');
         });
 
         it('should refuse an operator the field type does not support', async () => {

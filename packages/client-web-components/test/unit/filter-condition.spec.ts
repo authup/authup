@@ -41,6 +41,14 @@ describe('buildFilterValueCondition', () => {
         expect(buildFilterValueCondition('scope', value)).toEqual(new Filter(operator, 'scope', expected));
     });
 
+    it.each([
+        ['007', 'eq', '007'],
+        ['true', 'eq', 'true'],
+        ['007,1e3', 'in', ['007', '1e3']],
+    ])('should keep %j as the text it is', (value, operator, expected) => {
+        expect(buildFilterValueCondition('name', value)).toEqual(new Filter(operator, 'name', expected));
+    });
+
     it('should read no value and a value that decodes to nothing as no condition', () => {
         expect(buildFilterValueCondition('scope', '')).toBeUndefined();
         expect(buildFilterValueCondition('scope', '!')).toBeUndefined();

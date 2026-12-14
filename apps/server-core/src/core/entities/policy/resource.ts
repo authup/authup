@@ -7,13 +7,10 @@
 
 import { BuiltInPolicyType, collectAttributesPolicyQueryKeys } from '@authup/access';
 import { ValidationError } from '@authup/errors';
-import type {
-    FieldType,
-    ICondition,
-    IFilter,
-    Schema,
-} from '@rapiq/core';
-import { castFilterValue, isFilter, isFilters } from '@rapiq/core';
+import type { Issue } from '@ebec/core';
+import { flattenIssueItems, isBaseError } from '@ebec/core';
+import type { FieldType, Schema } from '@rapiq/core';
+import { ErrorCode } from '@rapiq/core';
 import { MongoFiltersParser } from '@rapiq/parser-mongo';
 import { schemaRegistry } from '../../query/index.ts';
 
@@ -36,19 +33,6 @@ function readKeys(type: string | undefined, options: Record<string, any>) : stri
     return undefined;
 }
 
-// Upstream: tada5hi/rapiq#1126 (the leaves are cast one by one until the parser checks field types alone and refuses a converting cast)
-function collectFilters(condition: ICondition, output: IFilter[] = []) : IFilter[] {
-    if (isFilter(condition)) {
-        output.push(condition);
-    } else if (isFilters(condition)) {
-        for (const child of condition.value) {
-            collectFilters(child, output);
-        }
-    }
-
-    return output;
-}
-
 function describeType(type: FieldType) : string {
     if (typeof type === 'string') {
         return type;
@@ -57,32 +41,13 @@ function describeType(type: FieldType) : string {
     return 'format' in type && type.format ? type.format : type.type;
 }
 
-function isSameForm(given: unknown, cast: unknown) : boolean {
-    if (Array.isArray(given) && Array.isArray(cast)) {
-        return given.every((element, index) => isSameForm(element, cast[index]));
-    }
-
-    // a date has no form of its own in a stored query
-    return cast instanceof Date || given === cast;
-}
-
-function describeForm(given: unknown, cast: unknown) : string {
-    if (Array.isArray(given) && Array.isArray(cast)) {
-        const index = given.findIndex((element, i) => !isSameForm(element, cast[i]));
-
-        return JSON.stringify(cast[index]);
-    }
-
-    return JSON.stringify(cast);
-}
-
 /**
  * Refuse a value a typed field of the resource does not hold, and one
  * written in another form than the field holds it: the evaluation
  * compares the stored value as written, so `'true'` never equals `true`.
  * Only the field types of the schema are read, none of its request
  * rules. A custom attribute has no type, and a query the parser refuses
- * is left to the evaluation.
+ * for another reason is left to the evaluation.
  */
 function assertPolicyQueryValues(resource: string, schema: Schema, query: unknown) : void {
     const { types } = schema;
@@ -91,53 +56,49 @@ function assertPolicyQueryValues(resource: string, schema: Schema, query: unknow
         return;
     }
 
-    let filters : IFilter[];
+    let issues : Issue[];
 
     try {
-        filters = collectFilters(new MongoFiltersParser().parse(query));
-    } catch {
+        new MongoFiltersParser().parse(query, {
+            types,
+            typesStrict: true,
+            throwOnFailure: true,
+        });
+
         return;
+    } catch (e) {
+        if (!isBaseError(e)) {
+            return;
+        }
+
+        issues = flattenIssueItems(e.issues ?? []);
     }
 
     const values : string[] = [];
     const operators : string[] = [];
-    const forms : string[] = [];
 
-    for (const filter of filters) {
-        if (!Object.hasOwn(types, filter.field)) {
+    for (const issue of issues) {
+        const key = issue.path.join('.');
+
+        if (!Object.hasOwn(types, key)) {
             continue;
         }
 
-        const type = types[filter.field];
-        const cast = castFilterValue(type, filter.operator, filter.value, { native: true });
-
-        if (!cast.success) {
-            if (cast.code === 'filterOperatorTypeInvalid') {
-                operators.push(`${filter.field} (${filter.operator} on ${describeType(type)})`);
-            } else {
-                values.push(`${filter.field} (${describeType(type)})`);
-            }
-
-            continue;
-        }
-
-        if (!isSameForm(filter.value, cast.value)) {
-            forms.push(`${filter.field} (${describeForm(filter.value, cast.value)})`);
+        if (issue.code === ErrorCode.FILTER_VALUE_TYPE_INVALID) {
+            values.push(`${key} (${describeType(types[key])})`);
+        } else if (issue.code === ErrorCode.FILTER_OPERATOR_TYPE_INVALID) {
+            operators.push(`${key} (${describeType(types[key])})`);
         }
     }
 
     const messages : string[] = [];
 
     if (values.length > 0) {
-        messages.push(`The query compares fields of the resource \`${resource}\` with a value their type does not hold: ${values.join(', ')}.`);
+        messages.push(`The query compares fields of the resource \`${resource}\` with a value their type does not hold as written: ${values.join(', ')}.`);
     }
 
     if (operators.length > 0) {
         messages.push(`The query applies an operator the field type of the resource \`${resource}\` does not support: ${operators.join(', ')}.`);
-    }
-
-    if (forms.length > 0) {
-        messages.push(`The query must write the values of the resource \`${resource}\` as their field type holds them: ${forms.join(', ')}.`);
     }
 
     if (messages.length > 0) {

@@ -99,7 +99,7 @@ export function readEntityQuery(args: EntityQueryArgs) : IQuery | undefined {
         return undefined;
     }
 
-    return codec.decode(params.toString()) ?? undefined;
+    return codec.decode(params.toString(), { coerce: false }) ?? undefined;
 }
 
 /**

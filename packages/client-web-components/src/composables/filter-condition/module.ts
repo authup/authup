@@ -96,7 +96,7 @@ export function buildFilterValueCondition(field: string, value: string) : ICondi
         return undefined;
     }
 
-    const result = decodeFilterWireValue(value);
+    const result = decodeFilterWireValue(value, { coerce: false });
 
     if (!result.success) {
         return undefined;
