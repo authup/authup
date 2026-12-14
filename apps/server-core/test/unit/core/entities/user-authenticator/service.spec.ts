@@ -1071,11 +1071,18 @@ describe('UserAuthenticatorService', () => {
             const enrolled = await service.enroll({ kind: UserAuthenticatorKind.WEBAUTHN }, makeActor());
             const { challenge } = enrolled.meta.webauthn as { challenge: string };
 
-            await expect(service.confirm(enrolled.data.id, buildMalformedRegistrationResponse(challenge), makeActor()))
+            // a foreign challenge makes the library quote the response and the
+            // expected challenge in its message
+            const forged = Buffer.from('forged"\ninjected line').toBase64({ alphabet: 'base64url', omitPadding: true });
+
+            await expect(service.confirm(enrolled.data.id, buildMalformedRegistrationResponse(forged), makeActor()))
                 .rejects.toSatisfy(isEntityCredentialsInvalidError);
 
             expect(lines).toHaveLength(1);
-            expect(lines[0]).toContain('A webauthn registration response was refused.');
+            expect(lines[0]).toContain('A webauthn registration response was refused');
+            expect(lines[0]).not.toContain(challenge);
+            expect(lines[0]).not.toContain(forged);
+            expect(lines[0]).not.toContain('\n');
         });
 
         it('keeps a fault of the server configuration a server fault', async () => {

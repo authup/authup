@@ -28,6 +28,53 @@ const HANDLERS = {
     }),
 };
 
+const USER_SCHEMA = {
+    'GET /schemas': () => ({
+        data: [{
+            name: 'user',
+            strict: true,
+            indexes: null,
+            types: {
+                name: { type: 'string' },
+                createdAt: { type: 'date' },
+                active: { type: 'boolean' },
+                age: { type: 'integer' },
+            },
+            fields: {
+                default: ['name', 'createdAt', 'active', 'age'],
+                allowed: null,
+                required: null,
+            },
+        }],
+        meta: {},
+    }),
+};
+
+type FormVM = { v: { fields: { query: { $model: { value: unknown } } } } };
+
+function readQuery(wrapper: { vm: unknown }) : unknown {
+    return (wrapper.vm as FormVM).v.fields.query.$model.value;
+}
+
+async function mountStored(query: Record<string, unknown>, resource: string | null = 'user') {
+    const { wrapper } = mountKitComponent(AAttributesPolicyForm, {
+        entity: {
+            type: BuiltInPolicyType.ATTRIBUTES,
+            resource,
+            query,
+        } as Record<string, unknown>,
+    }, USER_SCHEMA);
+
+    await flushPromises();
+    await flushPromises();
+
+    return wrapper;
+}
+
+function isJSONMode(wrapper: BaseWrapper<Node>) : boolean {
+    return wrapper.find('[data-attributes-policy-query] textarea').exists();
+}
+
 async function pickField(scope: BaseWrapper<Node>, field: string) {
     scope.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', field);
     await flushPromises();
@@ -265,7 +312,7 @@ describe('AAttributesPolicyForm', () => {
         wrapper.unmount();
     });
 
-    it('should refuse to switch an unfinished draft to JSON instead of restoring older text', async () => {
+    it('should switch an unfinished draft to JSON showing the last valid query', async () => {
         const { wrapper } = mountKitComponent(AAttributesPolicyForm, {
             entity: {
                 type: BuiltInPolicyType.ATTRIBUTES,
@@ -277,17 +324,66 @@ describe('AAttributesPolicyForm', () => {
 
         await wrapper.find('input[data-attributes-rule-value]').setValue('bob');
         await wrapper.find('[data-attributes-rule-add]').trigger('click');
-        await wrapper.find('[data-attributes-policy-mode="json"]').trigger('click');
-
-        expect(wrapper.find('[data-attributes-policy-query] textarea').exists()).toBe(false);
         expect(wrapper.find('[data-attributes-policy-rules-incomplete]').exists()).toBe(true);
-        expect(wrapper.find<HTMLInputElement>('input[data-attributes-rule-value]').element.value).toEqual('bob');
 
-        await wrapper.findAll('[data-attributes-rule-remove]')[1]!.trigger('click');
         await wrapper.find('[data-attributes-policy-mode="json"]').trigger('click');
 
         expect(JSON.parse(wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea').element.value))
             .toEqual({ name: 'bob' });
+
+        wrapper.unmount();
+    });
+
+    it('should switch to JSON after the last rule of a new draft is removed', async () => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {});
+
+        await flushPromises();
+
+        await wrapper.find('[data-attributes-rule-remove]').trigger('click');
+        await wrapper.find('[data-attributes-policy-mode="json"]').trigger('click');
+
+        const textarea = wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea');
+
+        expect(textarea.exists()).toBe(true);
+        expect(textarea.element.value).toEqual('');
+
+        wrapper.unmount();
+    });
+
+    it('should open a stored match-all query as JSON and save it unchanged', async () => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {
+            entity: {
+                type: BuiltInPolicyType.ATTRIBUTES,
+                query: {},
+            } as Record<string, unknown>,
+        });
+
+        await flushPromises();
+
+        expect(wrapper.find('[data-attributes-policy-rules-incomplete]').exists()).toBe(false);
+        expect(JSON.parse(wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea').element.value))
+            .toEqual({});
+        expect(readQuery(wrapper)).toEqual({});
+
+        wrapper.unmount();
+    });
+
+    it('should submit a match-all query', async () => {
+        const { wrapper, httpClient } = mountKitComponent(APolicyForm, { type: BuiltInPolicyType.ATTRIBUTES }, HANDLERS);
+
+        await flushPromises();
+
+        const form = wrapper.findComponent(AAttributesPolicyForm);
+
+        await form.find('[data-attributes-policy-mode="json"]').trigger('click');
+        await form.find('[data-attributes-policy-query] textarea').setValue('{}');
+        await flushPromises();
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        const request = httpClient.requests.find((r) => r.method === 'POST' && r.url === 'policies');
+
+        expect(request?.body).toMatchObject({ query: {} });
 
         wrapper.unmount();
     });
@@ -401,6 +497,136 @@ describe('AAttributesPolicyForm', () => {
         await wrapper.find('input[data-attributes-rule-field]').trigger('keydown', { key: 'Enter' });
 
         expect(field().props('modelValue')).toEqual('attributes.team');
+
+        wrapper.unmount();
+    });
+});
+
+describe('AAttributesPolicyForm with a stored query and a late schema', () => {
+    it.each([
+        { name: { $gt: 'm' } },
+        { createdAt: { $in: ['2024-01-01', '2024-02-01'] } },
+        { age: { $contains: '1' } },
+        { age: '5' },
+        { active: { $in: [true] } },
+        { name: '' },
+    ])('should keep %j unchanged and edit it as JSON', async (query) => {
+        const wrapper = await mountStored(query);
+
+        expect(JSON.stringify(readQuery(wrapper))).toEqual(JSON.stringify(query));
+        expect(isJSONMode(wrapper)).toBe(true);
+        expect(JSON.parse(wrapper.find<HTMLTextAreaElement>('[data-attributes-policy-query] textarea').element.value))
+            .toEqual(query);
+
+        wrapper.unmount();
+    });
+
+    it('should keep a query the rules show under the field types in rules mode, unchanged', async () => {
+        const query = { age: { $gt: 1 }, name: 'x' };
+        const wrapper = await mountStored(query);
+
+        expect(isJSONMode(wrapper)).toBe(false);
+        expect(JSON.stringify(readQuery(wrapper))).toEqual(JSON.stringify(query));
+
+        wrapper.unmount();
+    });
+
+    it('should keep a stored $and unchanged while no rule is edited', async () => {
+        const query = { $and: [{ age: { $gt: 1 } }, { name: 'x' }] };
+        const wrapper = await mountStored(query);
+
+        expect(isJSONMode(wrapper)).toBe(false);
+        expect(JSON.stringify(readQuery(wrapper))).toEqual(JSON.stringify(query));
+
+        wrapper.unmount();
+    });
+
+    it('should apply the field type to a rule edited after the schema arrived', async () => {
+        const wrapper = await mountStored({ name: { $startsWith: 'a' } });
+
+        expect(isJSONMode(wrapper)).toBe(false);
+
+        await pickField(wrapper, 'age');
+
+        const operator = wrapper.findAllComponents(VCFormSelect)
+            .find((select) => (select.props('options') as { value: string }[]).some((option) => option.value === 'gte'));
+
+        expect((operator!.props('options') as { value: string }[]).map((option) => option.value))
+            .toEqual(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'exists']);
+        expect(operator!.props('modelValue')).toEqual('eq');
+
+        await wrapper.find('input[data-attributes-rule-value]').setValue('5');
+
+        expect(readQuery(wrapper)).toEqual({ age: 5 });
+
+        wrapper.unmount();
+    });
+});
+
+describe('AAttributesPolicyForm on an untyped field', () => {
+    it.each([
+        ['true', true],
+        ['false', false],
+        ['7', 7],
+        ['-1.5', -1.5],
+        ['null', null],
+        ['"007"', '007'],
+        ['007', '007'],
+        ['admin', 'admin'],
+    ])('should read %s as %j', async (input, expected) => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {});
+
+        await flushPromises();
+
+        await pickField(wrapper, 'attributes.verified');
+        await wrapper.find('input[data-attributes-rule-value]').setValue(input);
+
+        expect(readQuery(wrapper)).toEqual({ 'attributes.verified': expected });
+
+        wrapper.unmount();
+    });
+
+    it('should read the text a string operator takes as written', async () => {
+        const { wrapper } = mountKitComponent(AAttributesPolicyForm, {});
+
+        await flushPromises();
+
+        await pickField(wrapper, 'attributes.code');
+        await wrapper.find('input[data-attributes-rule-value]').setValue('7');
+
+        expect(readQuery(wrapper)).toEqual({ 'attributes.code': 7 });
+
+        const operator = wrapper.findAllComponents(VCFormSelect)
+            .find((select) => (select.props('options') as { value: string }[]).some((option) => option.value === 'contains'));
+
+        operator!.vm.$emit('update:modelValue', 'contains');
+        await flushPromises();
+
+        expect(readQuery(wrapper)).toEqual({ 'attributes.code': { $contains: '7' } });
+
+        wrapper.unmount();
+    });
+
+    it.each([
+        [{ 'attributes.level': 5 }, '5'],
+        [{ 'attributes.level': '5' }, '"5"'],
+        [{ 'attributes.level': 'gold' }, 'gold'],
+        [{ 'attributes.level': true }, 'true'],
+        [{ 'attributes.level': 'true' }, '"true"'],
+        [{ 'attributes.level': null }, 'null'],
+        [{ 'attributes.level': { $in: [1, '1'] } }, '1, "1"'],
+    ])('should show %j as %s and save it back unchanged', async (query, text) => {
+        const wrapper = await mountStored(query, null);
+
+        expect(isJSONMode(wrapper)).toBe(false);
+
+        const input = wrapper.find<HTMLInputElement>('input[data-attributes-rule-value]');
+
+        expect(input.element.value).toEqual(text);
+
+        await input.setValue(text);
+
+        expect(JSON.stringify(readQuery(wrapper))).toEqual(JSON.stringify(query));
 
         wrapper.unmount();
     });

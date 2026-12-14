@@ -24,6 +24,7 @@ import {
     injectAttributesRulesContext,
     isAttributesRuleOptionHighlighted,
     parseAttributesRuleValue,
+    readAttributesRuleFieldKind,
     readAttributesRuleOperators,
 } from './rules/index.ts';
 import type { AttributesRule, AttributesRuleOperator } from './rules/index.ts';
@@ -42,14 +43,6 @@ const OPERATOR_LABEL_KEYS : Record<AttributesRuleOperator, string> = {
     endsWith: 'attributesPolicyOperatorEndsWith',
     contains: 'attributesPolicyOperatorContains',
 };
-
-function readOperatorShape(operator: AttributesRuleOperator) : 'list' | 'flag' | 'scalar' {
-    if (operator === 'in' || operator === 'nin') {
-        return 'list';
-    }
-
-    return operator === 'exists' ? 'flag' : 'scalar';
-}
 
 /**
  * One rule of an attributes policy query: field, operator and value. The
@@ -77,11 +70,7 @@ export default defineComponent({
 
         const term = ref('');
 
-        const kind = computed<PolicyDataFieldKind>(() => {
-            const field = context.fields().find((entry) => entry.key === props.rule.field.trim());
-
-            return field ? field.kind : 'json';
-        });
+        const kind = computed<PolicyDataFieldKind>(() => readAttributesRuleFieldKind(context.fields(), props.rule.field));
 
         const values = computed(() => context.fields()
             .find((entry) => entry.key === props.rule.field.trim())?.values ?? []);
@@ -94,7 +83,7 @@ export default defineComponent({
         })));
 
         // the text as typed: a list or a number in progress is no value yet
-        const text = ref(formatAttributesRuleValue(props.rule.value));
+        const text = ref(formatAttributesRuleValue(props.rule.value, kind.value, props.rule.operator));
 
         const setText = (input: string) => {
             text.value = input;
@@ -140,18 +129,21 @@ export default defineComponent({
                 return;
             }
 
-            const shape = readOperatorShape(props.rule.operator);
-
             context.update(props.rule.id, { operator: input as AttributesRuleOperator });
 
-            // an operator of the same shape keeps the value: re-reading the text could change it
-            if (readOperatorShape(input as AttributesRuleOperator) !== shape) {
-                setText(text.value);
-            }
+            // the shown text reads back as the value, so re-reading it changes only what the operator reads differently
+            setText(text.value);
         };
 
-        // a schema arriving late changes a field's kind: the value and operator follow it
+        // a schema arriving late changes a field's kind: an edited rule follows it,
+        // an untouched one keeps its stored value (the form refuses rules that cannot show it)
         watch(kind, () => {
+            if (!context.edited(props.rule.id)) {
+                text.value = formatAttributesRuleValue(props.rule.value, kind.value, props.rule.operator);
+
+                return;
+            }
+
             if (!operators.value.includes(props.rule.operator)) {
                 context.update(props.rule.id, { operator: operators.value[0] });
             }

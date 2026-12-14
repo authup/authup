@@ -19,7 +19,6 @@ import {
     UserPermissionEntity,
 } from '../../../../../adapters/database/domains/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
-import { resolveRowWriteLockMode } from '../helpers.ts';
 import { POLICY_ATTRIBUTE_STORE, carryAttributeStoreKeys, saveWithAttributeStore } from '../attribute/store.ts';
 import { EntityRepositoryAdapter, removeAuditedEntityDependents } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
@@ -144,9 +143,11 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
 
     /**
      * Walks parent_id, the column the delete cascade follows, so the set is
-     * exactly what a delete of the entity removes. Locked rows under a
-     * transaction() repository, which also blocks a child insert referencing
-     * one of them until commit.
+     * exactly what a delete of the entity removes. Under a transaction()
+     * repository the entity and every descendant are locked FOR UPDATE, never
+     * FOR NO KEY UPDATE: the subtree is about to be deleted, and only the
+     * exclusive lock blocks a child insert referencing one of its rows until
+     * commit, which the cascade would otherwise remove unevaluated.
      */
     async findDescendantsTree(entity: Policy): Promise<Policy> {
         return this.repository.findDescendantsTree(entity);
@@ -155,6 +156,15 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
     async findDescendants(entity: Policy): Promise<Policy[]> {
         const output: Policy[] = [];
         const seen = new Set<string>([entity.id]);
+
+        if (this.options.lockRows) {
+            await this.repository.manager
+                .getRepository(PolicyEntity)
+                .createQueryBuilder('policy')
+                .where('policy.id = :id', { id: entity.id })
+                .setLock('pessimistic_write')
+                .getOne();
+        }
 
         let frontier = [entity.id];
 
@@ -168,7 +178,7 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
                     .where('policy.parentId IN (:...ids)', { ids: frontier.slice(i, i + DESCENDANT_CHUNK_SIZE) });
 
                 if (this.options.lockRows) {
-                    qb.setLock(resolveRowWriteLockMode(this.repository.manager));
+                    qb.setLock('pessimistic_write');
                 }
 
                 const children = (await qb.getMany()).filter((child) => !seen.has(child.id));

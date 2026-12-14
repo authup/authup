@@ -43,6 +43,8 @@ export type AttributesRulesContext = {
     translations: Record<string, string>,
     add: (groupId: string, node: AttributesRuleNode) => void,
     update: (id: string, patch: Partial<Omit<AttributesRule, 'kind' | 'id'>> | Partial<Pick<AttributesRuleGroup, 'combinator'>>) => void,
+    /** Whether a rule was changed since the query was read; an untouched rule keeps its stored value. */
+    edited: (id: string) => boolean,
     remove: (id: string) => void,
     ungroup: (id: string) => void,
 };

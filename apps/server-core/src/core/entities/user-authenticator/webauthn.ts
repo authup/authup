@@ -18,7 +18,6 @@ import type {
     RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import type { Logger } from '@authup/server-kit';
-import { describeError } from '../../../utils/index.ts';
 import type { UserAuthenticatorWebauthnParameters } from './types.ts';
 
 export type WebauthnContext = {
@@ -96,7 +95,9 @@ export async function verifyWebauthnRegistration(
             throw e;
         }
 
-        logger?.warn(describeError(e, 'A webauthn registration response was refused.'));
+        // the code only: the library's messages quote the response and the
+        // expected challenge, which must not reach the log
+        logger?.warn(`A webauthn registration response was refused (${e instanceof SimpleWebAuthnError ? e.code : 'unclassified'}).`);
 
         return null;
     }
