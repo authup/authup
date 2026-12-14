@@ -323,6 +323,35 @@ capped at 256 characters and may not contain `}`, `<`, `>`, `;`, `@`, `\`,
 An unknown key in the manifest fails the boot rather than being silently
 ignored, so a typo is reported instead of quietly doing nothing.
 
+### Editor support
+
+Authup publishes a JSON Schema for the manifest. Name it in a `$schema` key
+and an editor that understands JSON Schema completes the field names and flags
+a misspelled key or a malformed token name while you type:
+
+```json
+{
+  "$schema": "https://authup.org/schema/theme.json",
+  "version": 1,
+  "title": "Sign in to ACME"
+}
+```
+
+Authup ignores the `$schema` key. It is the only key outside the fields above
+that a manifest may carry.
+
+The schema is editor assistance, not the verdict. It cannot express every
+rule (the allowed file extensions of an asset path, a `..` segment, the
+characters a token value may not contain), so a file the editor accepts can
+still be refused. What authup reports at startup decides.
+
+The published schema describes the latest state of authup. To get the one
+that matches the version you run, print it yourself:
+
+```shell
+authup config schema theme > theme.schema.json
+```
+
 ### Tokens worth knowing
 
 **One line that does a lot.** `--authup-periwinkle` is the brand accent the

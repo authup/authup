@@ -22,11 +22,11 @@ import { createCLIEntryPointCommand } from '../../src/module.ts';
 
 type CLICommand = ReturnType<typeof defineCLIConfigCommand>;
 
-async function runSubCommand(command: CLICommand, name: 'validate' | 'schema') {
+async function runSubCommand(command: CLICommand, name: 'validate' | 'schema', args: Record<string, string> = {}) {
     const subCommand = (command.subCommands as Record<string, any>)[name];
 
     await subCommand.run({
-        args: { _: [] },
+        args: { _: [], ...args },
         rawArgs: [],
         cmd: subCommand,
     });
@@ -178,6 +178,44 @@ describe('defineCLIConfigCommand', () => {
             expect(document.properties.theme.properties.directoryPath).toBeDefined();
         } finally {
             log.mockRestore();
+        }
+    });
+
+    it('should print the theme manifest schema when asked for it', async () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+        try {
+            await runSubCommand(defineCLIConfigCommand(), 'schema', { document: 'theme' });
+
+            expect(log).toHaveBeenCalledTimes(1);
+
+            const document = JSON.parse(log.mock.calls[0][0] as string);
+
+            expect(document.properties.tokens).toBeDefined();
+            expect(document.properties.core).toBeUndefined();
+            expect(document.additionalProperties).toBe(false);
+        } finally {
+            log.mockRestore();
+        }
+    });
+
+    it('should refuse a document it does not know instead of printing another one', async () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+            throw new Error(`exit ${code}`);
+        }) as never);
+
+        try {
+            await expect(runSubCommand(defineCLIConfigCommand(), 'schema', { document: 'themes' }))
+                .rejects.toThrow('exit 1');
+
+            expect(error.mock.calls[0][0]).toContain('themes');
+            expect(log).not.toHaveBeenCalled();
+        } finally {
+            log.mockRestore();
+            error.mockRestore();
+            exit.mockRestore();
         }
     });
 });

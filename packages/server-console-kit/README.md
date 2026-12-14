@@ -162,7 +162,9 @@ A theme directory holds `theme.json`, an `assets/` directory served under `<base
 | `stylesheet` | asset path | Linked after the token block |
 | `tokens`, `tokensDark` | `Record<string, string>` | CSS custom properties, emitted inside `@layer authup-theme` for `:root` and `.dark` |
 
-An asset path starts with `assets/` and ends in `.css`, `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.ico`, `.woff` or `.woff2`. A token name matches `^--[a-z][a-z0-9-]*$`; a value is at most 256 characters and contains none of `} < > ; @ \`, `/*`, `url(` or `expression(`. An unknown key is refused.
+An asset path starts with `assets/` and ends in `.css`, `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.ico`, `.woff` or `.woff2`. A token name matches `^--[a-z][a-z0-9-]*$`; a value is at most 256 characters and contains none of `} < > ; @ \`, `/*`, `url(` or `expression(`. An unknown key is refused, except a string `$schema`, which is ignored.
+
+`describeThemeManifest()` answers the JSON Schema (draft 2020-12) of the manifest for an editor. It states the rules that have a JSON Schema form (the known keys, `version`, the `title` length, the asset path prefix, the token name pattern, the token value length); the file extension, `..` and token content rules do not, so `parseThemeManifest` decides.
 
 ## API
 
@@ -180,7 +182,7 @@ An asset path starts with `assets/` and ends in `.css`, `.svg`, `.png`, `.jpg`, 
 | `serializeInlineScriptJSON` | function | JSON safe inside an inline `<script>` |
 | `applyUIPageHeaders` | function | The page headers listed above |
 | `ThemeProvider`, `applyTheme`, `createThemeAssetsHandler` | class, function | Load, apply and serve an operator theme |
-| `parseThemeManifest`, `ThemeManifestValidator`, `buildThemeHead`, `escapeHtml`, `themeAssetExtension` | function, class | The portable theme contract |
+| `parseThemeManifest`, `describeThemeManifest`, `ThemeManifestValidator`, `buildThemeHead`, `escapeHtml`, `themeAssetExtension` | function, class | The portable theme contract |
 | `THEME_*` | constant | Theme layout, grammar and content types |
 | `LOCALE_COOKIE`, `COLOR_MODE_COOKIE` | constant | `vc-locale`, `vc-color-mode` |
 | `StaticConsoleDefinition`, `StaticConsoleServeOptions`, `StaticConsole`, `Config`, `CreateApplicationContext`, `IThemeProvider`, `ThemeManifest`, `ConsoleLogger` | type | Shapes of the above |
