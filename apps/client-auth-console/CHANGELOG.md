@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.0.0-beta.79](https://github.com/authup/authup/compare/v1.0.0-beta.78...v1.0.0-beta.79) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group and allow mysql RSA key retrieval ([#4049](https://github.com/authup/authup/issues/4049)) ([ced9ab0](https://github.com/authup/authup/commit/ced9ab0c76e76ed7202661e932c65b619b4a64db))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/core-http-kit bumped from ^1.0.0-beta.78 to ^1.0.0-beta.79
+  * devDependencies
+    * @authup/client-web-components bumped from ^1.0.0-beta.78 to ^1.0.0-beta.79
+    * @authup/client-web-components-theme bumped from ^1.0.0-beta.78 to ^1.0.0-beta.79
+    * @authup/client-web-kit bumped from ^1.0.0-beta.78 to ^1.0.0-beta.79
+    * @authup/client-web-theme bumped from ^1.0.0-beta.78 to ^1.0.0-beta.79
+    * @authup/core-kit bumped from ^1.0.0-beta.78 to ^1.0.0-beta.79
+    * @authup/i18n bumped from ^1.0.0-beta.78 to ^1.0.0-beta.79
+    * @authup/kit bumped from ^1.0.0-beta.78 to ^1.0.0-beta.79
+
 ## [1.0.0-beta.78](https://github.com/authup/authup/compare/v1.0.0-beta.77...v1.0.0-beta.78) (2026-12-08)
 
 

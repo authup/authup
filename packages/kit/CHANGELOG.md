@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0-beta.79](https://github.com/authup/authup/compare/v1.0.0-beta.78...v1.0.0-beta.79) (2026-12-14)
+
+
+### Bug Fixes
+
+* make Result type more flexible ([cd5ba7d](https://github.com/authup/authup/commit/cd5ba7d19106f9945ee3b97c2978ad1441e1717e))
+
 ## [1.0.0-beta.78](https://github.com/authup/authup/compare/v1.0.0-beta.77...v1.0.0-beta.78) (2026-12-08)
 
 
