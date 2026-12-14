@@ -102,6 +102,7 @@ authup migration status    # list applied and pending migrations
 authup healthcheck         # exit 0 when GET /readyz on core.port answers 200, 1 otherwise
 authup config validate     # report what does not hold in authup.yml and the environment
 authup config schema       # print the JSON Schema of authup.yml
+authup theme schema        # print the JSON Schema of a theme's theme.json
 ```
 
 `config validate` exits `1` when no configuration file is found, when the file holds options nothing reads, or when a value fails its type.

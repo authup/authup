@@ -18,7 +18,6 @@ import {
     readSchemaFromEnv,
     readSchemaFromFileTree,
 } from '@authup/server-config-kit';
-import { describeThemeManifest } from '@authup/server-console-kit';
 import { describeConfigError, readConfig } from '@authup/server-core';
 import { defineCommand } from 'citty';
 import process from 'node:process';
@@ -104,34 +103,17 @@ export function defineCLIConfigCommand(
             schema: defineCommand({
                 meta: {
                     name: 'schema',
-                    description: 'Print the JSON Schema of the configuration file, or of a theme manifest.',
+                    description: 'Print the JSON Schema of the configuration file.',
                 },
-                args: {
-                    document: {
-                        type: 'positional',
-                        description: 'The document to describe: config (the default) or theme.',
-                        required: false,
-                    },
-                },
-                run({ args }) {
-                    // citty does not check a positional against a list, and a
-                    // mistyped name must not print the configuration schema
-                    // into a file a workflow publishes under another name.
-                    const document = args.document ?? 'config';
-
-                    if (document !== 'config' && document !== 'theme') {
-                        // eslint-disable-next-line no-console
-                        console.error(`Unknown document "${document}". Expected config or theme.`);
-                        process.exit(1);
-                    }
-
-                    const schema = document === 'theme' ?
-                        describeThemeManifest() :
-                        buildSchemaJSONSchema(SCHEMA, { title: 'Authup configuration' });
+                run() {
+                    const schema = buildSchemaJSONSchema(
+                        SCHEMA,
+                        { title: 'Authup configuration' },
+                    );
 
                     // The docs workflow redirects this stream into
-                    // docs/src/public/schema/<document>.json, so the document
-                    // has to be the only thing on stdout.
+                    // docs/src/public/schema/config.json, so the document has
+                    // to be the only thing on stdout.
                     // eslint-disable-next-line no-console
                     console.log(JSON.stringify(schema, null, 4));
                 },

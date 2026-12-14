@@ -349,7 +349,7 @@ The published schema describes the latest state of authup. To get the one
 that matches the version you run, print it yourself:
 
 ```shell
-authup config schema theme > theme.schema.json
+authup theme schema > theme.schema.json
 ```
 
 ### Tokens worth knowing

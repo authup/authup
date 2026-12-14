@@ -69,7 +69,7 @@ jobs:
 
             # The same for the `"$schema"` key of an operator's theme.json.
             - name: Generate theme schema
-              run: node apps/authup/dist/index.mjs config schema theme > docs/src/public/schema/theme.json
+              run: node apps/authup/dist/index.mjs theme schema > docs/src/public/schema/theme.json
 
             # The per-entity query vocabulary, one section per registered
             # schema, read out of the OpenAPI document the build above

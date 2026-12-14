@@ -84,6 +84,7 @@ describe('createCLIEntryPointCommand', () => {
             'logout',
             'migration',
             'start',
+            'theme',
             'whoami',
         ]);
     });
