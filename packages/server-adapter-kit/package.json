@@ -1,7 +1,7 @@
 {
     "name": "@authup/server-adapter-kit",
     "type": "module",
-    "version": "1.0.0-beta.78",
+    "version": "1.0.0-beta.79",
     "description": "Verify Authup access tokens in your own API, locally against realm keys or by introspection.",
     "exports": {
         "./package.json": "./package.json",
@@ -53,14 +53,14 @@
     },
     "homepage": "https://github.com/authup/authup#readme",
     "dependencies": {
-        "@authup/core-http-kit": "^1.0.0-beta.78",
-        "@authup/errors": "^1.0.0-beta.78",
-        "@authup/kit": "^1.0.0-beta.78",
-        "@authup/specs": "^1.0.0-beta.78",
+        "@authup/core-http-kit": "^1.0.0-beta.79",
+        "@authup/errors": "^1.0.0-beta.79",
+        "@authup/kit": "^1.0.0-beta.79",
+        "@authup/specs": "^1.0.0-beta.79",
         "vouchly": "^0.1.2"
     },
     "devDependencies": {
-        "@authup/server-kit": "^1.0.0-beta.78",
+        "@authup/server-kit": "^1.0.0-beta.79",
         "hapic": "^3.4.0",
         "jose": "^6.2.19",
         "vitest": "^5.1.1"
