@@ -6,6 +6,7 @@
  */
 
 import {
+    SimpleWebAuthnError,
     generateAuthenticationOptions,
     generateRegistrationOptions,
     verifyAuthenticationResponse,
@@ -16,6 +17,8 @@ import type {
     AuthenticationResponseJSON,
     RegistrationResponseJSON,
 } from '@simplewebauthn/server';
+import type { Logger } from '@authup/server-kit';
+import { describeError } from '../../../utils/index.ts';
 import type { UserAuthenticatorWebauthnParameters } from './types.ts';
 
 export type WebauthnContext = {
@@ -34,6 +37,13 @@ export type WebauthnCredentialRef = {
 // public DTO deliberately keeps them as `Record<string, unknown>` rather than
 // leaking @simplewebauthn/server types into the shared HTTP contract — hence the
 // single boundary conversion below.
+// what the server got wrong, not the response: a bad origin or rp id of the
+// configuration, a runtime without the algorithm
+function isWebauthnServerFault(input: unknown): boolean {
+    return input instanceof SimpleWebAuthnError &&
+        (input.code === 'BAD_ARGUMENT' || input.code === 'RUNTIME_NO_PQC_SUPPORT');
+}
+
 function asOpaqueOptions(options: object): Record<string, unknown> {
     return options as unknown as Record<string, unknown>;
 }
@@ -69,14 +79,27 @@ export async function verifyWebauthnRegistration(
     ctx: WebauthnContext,
     response: RegistrationResponseJSON,
     challenge: string,
+    logger?: Logger,
 ): Promise<UserAuthenticatorWebauthnParameters | null> {
-    const verification = await verifyRegistrationResponse({
-        response,
-        expectedChallenge: challenge,
-        expectedOrigin: ctx.origin,
-        expectedRPID: ctx.rpId,
-        requireUserVerification: false,
-    });
+    let verification : Awaited<ReturnType<typeof verifyRegistrationResponse>>;
+
+    try {
+        verification = await verifyRegistrationResponse({
+            response,
+            expectedChallenge: challenge,
+            expectedOrigin: ctx.origin,
+            expectedRPID: ctx.rpId,
+            requireUserVerification: false,
+        });
+    } catch (e) {
+        if (isWebauthnServerFault(e)) {
+            throw e;
+        }
+
+        logger?.warn(describeError(e, 'A webauthn registration response was refused.'));
+
+        return null;
+    }
 
     if (!verification.verified || !verification.registrationInfo) {
         return null;

@@ -6,6 +6,7 @@
  */
 
 import { BuiltInPolicyType, RealmScope } from '@authup/access';
+import { flattenIssueItems } from '@ebec/core';
 import { ValidatorGroup } from '@authup/kit';
 import { describe, expect, it } from 'vitest';
 import type { ValidupError } from 'validup';
@@ -267,5 +268,199 @@ describe('core/provisioning/entities/root-validator', () => {
         });
 
         expect(output.roles![0].strategy).toEqual({ type: 'merge', attributes: ['builtIn'] });
+    });
+});
+
+describe('core/provisioning/entities/root-validator collections', () => {
+    it.each([
+        ['a string', 'foo'],
+        ['an object', {}],
+        ['null', null],
+    ])('should refuse %s where a collection is expected', async (_label, value) => {
+        const issues = await readIssues(run({ roles: value }));
+
+        expect(issues).toHaveLength(1);
+        expect(issues[0]).toMatchObject({
+            type: 'item',
+            code: 'value_invalid',
+            message: 'Value must be an array.',
+            path: ['roles'],
+        });
+    });
+
+    it('should refuse a nested collection that is not a list at its own path', async () => {
+        const issues = await readIssues(run({
+            realms: [{ attributes: { name: 'foo' }, relations: { clients: 'foo' } }],
+            policies: [{ attributes: { name: 'foo', type: BuiltInPolicyType.COMPOSITE }, children: 'foo' }],
+        }));
+
+        expect(issues.map((issue) => issue.path)).toEqual([
+            ['policies', 0, 'children'],
+            ['realms', 0, 'relations', 'clients'],
+        ]);
+    });
+
+    it('should accept an absent, an undefined and an empty collection', async () => {
+        await expect(run({})).resolves.toEqual({});
+        await expect(run({ roles: undefined })).resolves.toEqual({});
+        await expect(run({ roles: [], realms: [] })).resolves.toEqual({ roles: [], realms: [] });
+    });
+
+    it('should report every invalid element as an item under one group, with its index', async () => {
+        const issues = await readIssues(run({
+            roles: [
+                { attributes: { name: 'ab' } },
+                { attributes: { name: 'valid' } },
+                { attributes: {} },
+            ],
+        }));
+
+        expect(issues).toHaveLength(1);
+        expect(issues[0]).toMatchObject({
+            type: 'group',
+            path: ['roles'],
+            issues: [
+                {
+                    type: 'item',
+                    code: 'min_length',
+                    path: ['roles', 0, 'attributes', 'name'],
+                },
+                {
+                    type: 'item',
+                    code: 'required',
+                    path: ['roles', 2, 'attributes', 'name'],
+                },
+            ],
+        });
+    });
+
+    it('should report an element that is not an object at its index', async () => {
+        const issues = await readIssues(run({ roles: ['foo'] }));
+
+        expect(issues).toHaveLength(1);
+        expect(issues[0]).toMatchObject({
+            type: 'item',
+            code: 'required',
+            path: ['roles', 0, 'attributes', 'name'],
+        });
+    });
+
+    it('should report the elements of nested collections as items with every index', async () => {
+        const issues = await readIssues(run({
+            realms: [
+                { attributes: { name: 'foo' } },
+                {
+                    attributes: { name: 'bar' },
+                    relations: {
+                        clients: [
+                            { attributes: { name: 'valid' } },
+                            {
+                                attributes: { name: 'app' },
+                                relations: {
+                                    roles: [{ attributes: { name: 'valid' } }, { attributes: { name: 'x' } }],
+                                    permissions: [{ attributes: {} }],
+                                },
+                            },
+                        ],
+                        users: [{ attributes: { name: 'x' } }],
+                    },
+                },
+            ],
+        }));
+
+        expect(issues).toHaveLength(1);
+        expect(issues[0]).toMatchObject({ type: 'group', path: ['realms'] });
+        expect(flattenIssueItems(issues).map((issue) => [issue.path, issue.code])).toEqual([
+            [['realms', 1, 'relations', 'clients', 1, 'relations', 'permissions', 0, 'attributes', 'name'], 'required'],
+            [['realms', 1, 'relations', 'clients', 1, 'relations', 'roles', 1, 'attributes', 'name'], 'min_length'],
+            [['realms', 1, 'relations', 'users', 0, 'attributes', 'name'], 'min_length'],
+        ]);
+        expect(issues[0]).toMatchObject({ issues: [{ type: 'item' }, { type: 'item' }, { type: 'item' }] });
+    });
+
+    it('should report policy children at every depth, a childless composite included', async () => {
+        const issues = await readIssues(run({
+            policies: [
+                {
+                    attributes: { name: 'root', type: BuiltInPolicyType.COMPOSITE },
+                    children: [
+                        {
+                            attributes: { name: 'inner', type: BuiltInPolicyType.COMPOSITE },
+                            children: [{ attributes: { name: 'x', type: BuiltInPolicyType.ATTRIBUTE_NAMES } }],
+                        },
+                        { attributes: { name: 'empty', type: BuiltInPolicyType.COMPOSITE } },
+                    ],
+                },
+                { attributes: { name: 'top-empty', type: BuiltInPolicyType.COMPOSITE }, children: [] },
+            ],
+        }));
+
+        expect(issues).toHaveLength(1);
+        expect(flattenIssueItems(issues).map((issue) => [issue.path, issue.message])).toEqual([
+            [['policies', 0, 'children', 0, 'children', 0, 'attributes', 'name'], 'Too small: expected string to have >=3 characters'],
+            [['policies', 0, 'children', 1, 'children'], 'A composite policy must define at least one child policy.'],
+            [['policies', 1, 'children'], 'A composite policy must define at least one child policy.'],
+        ]);
+    });
+
+    it('should hand a wildcard realm inside the collection to its own contract', async () => {
+        const output = await run({ realms: [{ attributes: { name: '*' }, relations: { clients: [{ attributes: { name: 'App' } }] } }] });
+
+        expect(output.realms![0].relations!.clients![0].attributes.name).toEqual('app');
+
+        const issues = await readIssues(run({ realms: [{ attributes: { name: '*', displayName: 'foo' } }] }));
+
+        expect(issues).toHaveLength(1);
+        expect(issues[0]).toMatchObject({ type: 'item', path: ['realms', 0, 'attributes'] });
+    });
+
+    it.each([
+        ['no group', undefined],
+        ['another group', ValidatorGroup.CREATE],
+    ])('should run every element with the provisioning group when the run carries %s', async (_label, group) => {
+        const output = await validator.run({
+            roles: [{ attributes: { name: ' FOO ', builtIn: true } }],
+            realms: [
+                {
+                    attributes: { name: 'Foo', builtIn: true },
+                    relations: {
+                        clients: [
+                            {
+                                attributes: { name: 'App', builtIn: true },
+                                relations: { roles: [{ attributes: { name: 'Bar', builtIn: true } }] },
+                            },
+                        ],
+                        users: [{ attributes: { name: 'Baz' } }],
+                    },
+                },
+            ],
+            policies: [
+                {
+                    attributes: {
+                        name: 'Root',
+                        type: BuiltInPolicyType.COMPOSITE,
+                        builtIn: true,
+                    },
+                    children: [{
+                        attributes: {
+                            name: 'Leaf',
+                            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                            builtIn: true,
+                        },
+                    }],
+                },
+            ],
+        }, { group });
+
+        expect(output.roles![0].attributes).toEqual({ name: 'foo', builtIn: true });
+        expect(output.realms![0].attributes).toEqual({ name: 'foo', builtIn: true });
+
+        const [client] = output.realms![0].relations!.clients!;
+
+        expect(client.attributes).toEqual({ name: 'app', builtIn: true });
+        expect(client.relations!.roles![0].attributes).toEqual({ name: 'bar', builtIn: true });
+        expect(output.realms![0].relations!.users![0].attributes).toEqual({ name: 'baz' });
+        expect(output.policies![0].attributes.builtIn).toBe(true);
+        expect(output.policies![0].children![0].attributes).toMatchObject({ name: 'leaf', builtIn: true });
     });
 });

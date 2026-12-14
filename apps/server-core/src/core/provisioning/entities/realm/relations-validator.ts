@@ -5,9 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
-import { z } from 'zod';
 import { ClientProvisioningValidator } from '../client/index.ts';
 import { PathProvisioningValidator } from '../path/index.ts';
 import { PermissionProvisioningValidator } from '../permission/index.ts';
@@ -30,46 +28,18 @@ export class RealmProvisioningRelationsValidator extends Container<RealmProvisio
         const pathValidator = new PathProvisioningValidator();
         const userValidator = new UserProvisioningValidator();
 
-        this.mount('clients', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(clientValidator)),
-        ));
+        this.mount('clients', { optional: true }, createProvisioningEntitiesValidator(clientValidator));
 
-        this.mount('roles', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(roleValidator)),
-        ));
+        this.mount('roles', { optional: true }, createProvisioningEntitiesValidator(roleValidator));
 
-        this.mount('policies', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(policyValidator)),
-        ));
+        this.mount('policies', { optional: true }, createProvisioningEntitiesValidator(policyValidator));
 
-        this.mount('permissions', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(permissionValidator)),
-        ));
+        this.mount('permissions', { optional: true }, createProvisioningEntitiesValidator(permissionValidator));
 
-        this.mount('scopes', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(scopeValidator)),
-        ));
+        this.mount('scopes', { optional: true }, createProvisioningEntitiesValidator(scopeValidator));
 
-        this.mount('paths', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(pathValidator)),
-        ));
+        this.mount('paths', { optional: true }, createProvisioningEntitiesValidator(pathValidator));
 
-        this.mount('users', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(userValidator)),
-        ));
+        this.mount('users', { optional: true }, createProvisioningEntitiesValidator(userValidator));
     }
 }

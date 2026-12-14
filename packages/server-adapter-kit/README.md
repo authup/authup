@@ -161,7 +161,7 @@ import { extractBearerToken } from '@authup/server-adapter-kit';
 const value = extractBearerToken(authorizationHeader); // undefined when the header is absent
 ```
 
-It throws `BearerTokenMalformedError` (`bearer_token_malformed`, HTTP 401) for a header without a space, a scheme other than `Bearer` (case-insensitive), or an empty value.
+It throws `BearerTokenMalformedError` (`bearer_token_malformed`, HTTP 401) for a header without a space, a scheme other than `Bearer` (case-insensitive), an empty value, or a value that is not one token (the `b64token` of RFC 6750): `Bearer a b` and a repeated header line (`Bearer x, Bearer x`) are refused without a request to Authup.
 
 ## Options
 

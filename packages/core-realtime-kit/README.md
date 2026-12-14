@@ -50,6 +50,7 @@ const socket = await manager.connect('/');
 
 - `connect(namespace)` resolves once the socket is connected, or rejects with the `connect_error`. The default namespace is `/`.
 - `token` is a string or a sync or async function. It is called on every handshake and sent as `auth.token`; a function that throws sends no token.
+- `auth` is a sync or async function answering the whole handshake object, for a server that accepts something else beside the Authup token: `auth: () => ({ seatToken })`. Given, it replaces `{ token }`; a function that throws connects without one.
 - The underlying socket.io `Manager` is created with `autoConnect: false`; nothing connects until you call `connect`.
 - A path in `url` becomes the socket.io `path`: `https://example.com/api` connects with `path: '/api/socket.io'`. An `options.path` is appended to that prefix.
 
@@ -83,6 +84,7 @@ The token is only read on the handshake, so a socket keeps the token it connecte
 |---|---|---|---|
 | `url` | `string` | required | Server URL; its path becomes the socket.io path prefix |
 | `token` | `string \| () => string \| undefined \| Promise<string \| undefined>` | | Sent as `auth.token` on every handshake |
+| `auth` | `() => Record<string, unknown> \| undefined \| Promise<Record<string, unknown> \| undefined>` | | Answers the handshake `auth` object on every handshake; replaces `token` |
 | `options` | `Partial<ManagerOptions>` | | Passed to the socket.io-client `Manager` |
 
 ## API
@@ -90,7 +92,7 @@ The token is only read on the handshake, so a socket keeps the token it connecte
 | Export | Kind | Purpose |
 |---|---|---|
 | `ClientManager` | class | One socket.io `Manager`, one socket per namespace: `connect`, `disconnect`, `reconnect`, `reconnectAll`, `inject`, `eject`, `options` |
-| `ClientManagerContext`, `ClientManagerTokenFn` | type | Constructor input and the token function |
+| `ClientManagerContext`, `ClientManagerTokenFn`, `ClientManagerAuthFn` | type | Constructor input, the token function and the handshake auth function |
 | `buildEventFullName` | function | `entity` + capitalized `verb` |
 | `EventNameSuffix` | enum | `created`, `updated`, `deleted`, `subscribe`, `unsubscribe` |
 | `EventFullName`, `EventPayload` | type | The event name template and the payload shape |

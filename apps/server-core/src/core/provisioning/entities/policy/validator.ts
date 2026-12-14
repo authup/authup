@@ -58,10 +58,6 @@ export class PolicyProvisioningValidator extends Container<PolicyProvisioningEnt
             z.record(z.string(), z.any()),
         ));
 
-        this.mount('children', { optional: true }, createValidator(
-            z
-                .array(z.any())
-                .check(createProvisioningEntitiesValidator(this)),
-        ));
+        this.mount('children', { optional: true }, createProvisioningEntitiesValidator(this));
     }
 }

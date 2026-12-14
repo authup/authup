@@ -124,6 +124,9 @@ its environment variable (`x-authup-env`). It covers the whole document, the sec
 console service reads included, and it is what gets published at the URL the `$schema`
 line above names.
 
+`authup theme schema` prints the schema of a theme's `theme.json`; see
+[Theming](./theming#editor-support).
+
 ## Component-Wise
 
 - [server-core](./configuration-server-core) This page describes the configuration of the main backend service.

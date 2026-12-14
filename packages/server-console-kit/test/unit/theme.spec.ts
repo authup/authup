@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
     applyTheme,
     buildThemeHead,
+    describeThemeManifest,
     parseThemeManifest,
 } from '../../src/theme/index.ts';
 import type { IThemeProvider, ThemeManifest } from '../../src/theme/index.ts';
@@ -28,6 +29,79 @@ function createProvider(manifest: ThemeManifest | undefined) : IThemeProvider {
 }
 
 describe('theme', () => {
+    describe('describeThemeManifest', () => {
+        const KEYS = [
+            'version',
+            'title',
+            'favicon',
+            'logo',
+            'logoDark',
+            'stylesheet',
+            'tokens',
+            'tokensDark',
+        ];
+
+        it('should describe a draft 2020-12 object that requires the version alone', () => {
+            const schema = describeThemeManifest();
+
+            expect(schema.$schema).toEqual('https://json-schema.org/draft/2020-12/schema');
+            expect(schema.type).toEqual('object');
+            expect(schema.required).toEqual(['version']);
+        });
+
+        it('should list the manifest keys and $schema, and refuse any other', () => {
+            const schema = describeThemeManifest();
+
+            expect(Object.keys(schema.properties as object).sort()).toEqual(['$schema', ...KEYS].sort());
+            expect(schema.additionalProperties).toBe(false);
+        });
+
+        it('should name exactly the keys the parser accepts', async () => {
+            const values : Record<string, unknown> = {
+                $schema: 'https://authup.org/schema/theme.json',
+                version: 1,
+                title: 'ACME',
+                favicon: 'assets/favicon.svg',
+                logo: 'assets/logo.svg',
+                logoDark: 'assets/logo-dark.svg',
+                stylesheet: 'assets/theme.css',
+                tokens: { '--authup-auth-accent': 'red' },
+                tokensDark: { '--authup-auth-accent': 'blue' },
+            };
+            const { properties } = describeThemeManifest();
+
+            expect(Object.keys(properties as object).sort()).toEqual(Object.keys(values).sort());
+
+            const manifest = await parseThemeManifest(values, 'theme.json');
+
+            expect(Object.keys(manifest).sort()).toEqual([...KEYS].sort());
+        });
+
+        it('should carry the constraints that have a JSON Schema form', () => {
+            const { properties } = describeThemeManifest();
+
+            expect(properties).toMatchObject({
+                $schema: { type: 'string' },
+                version: { const: 1 },
+                title: {
+                    type: 'string',
+                    minLength: 1,
+                    maxLength: 200,
+                },
+                logo: { type: 'string', pattern: '^assets\\/[a-zA-Z0-9][a-zA-Z0-9._/-]*$' },
+                tokens: {
+                    type: 'object',
+                    propertyNames: { pattern: '^--[a-z][a-z0-9-]*$' },
+                    additionalProperties: {
+                        type: 'string',
+                        minLength: 1,
+                        maxLength: 256,
+                    },
+                },
+            });
+        });
+    });
+
     describe('parseThemeManifest', () => {
         it('should accept a minimal manifest', async () => {
             const manifest = await parseThemeManifest({ version: 1 }, 'theme.json');
@@ -45,6 +119,24 @@ describe('theme', () => {
                 { version: 1, stylesheets: 'assets/theme.css' },
                 'theme.json',
             )).rejects.toThrow();
+        });
+
+        it('should accept and drop the $schema key an editor reads', async () => {
+            const manifest = await parseThemeManifest(
+                {
+                    $schema: 'https://authup.org/schema/theme.json',
+                    version: 1,
+                    title: 'ACME',
+                },
+                'theme.json',
+            );
+
+            expect(manifest).toEqual({ version: 1, title: 'ACME' });
+        });
+
+        it('should reject a $schema that is not a string', async () => {
+            await expect(parseThemeManifest({ $schema: 1, version: 1 }, 'theme.json'))
+                .rejects.toThrow(/\$schema: must be a string/);
         });
 
         it('should name the file and the offending path', async () => {

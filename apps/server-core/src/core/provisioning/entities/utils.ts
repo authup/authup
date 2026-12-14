@@ -6,34 +6,37 @@
  */
 
 import { ValidatorGroup } from '@authup/kit';
-import { buildZodIssuesForError } from '@validup/zod';
-import type { ParsePayload } from 'zod/v4/core';
-import type { Container } from 'validup';
-import { isValidupError } from 'validup';
+import { flattenIssueItems } from '@ebec/core';
+import type { IContainer, Validator } from 'validup';
+import {
+    ValidupError,
+    arrayOf,
+    isValidupError,
+    withGroup,
+} from 'validup';
 
 /**
- * Run a provisioning entity validator over every array element with the
- * PROVISIONING group (zod check closures do not inherit the validup run
- * group) and write the validated output back, so validator transforms
- * (canonicalization, stripping) reach the synchronizers.
+ * A list of provisioning entities. Every element runs with the PROVISIONING
+ * group whatever group the surrounding run carries, and a failure is
+ * reported at its field: the file source prints one line per issue.
  */
-export function createProvisioningEntitiesValidator(
-    validator: Container<any>,
-): (ctx: ParsePayload<any[]>) => Promise<void> {
-    return async (ctx) => {
-        for (let i = 0; i < ctx.value.length; i++) {
+export function createProvisioningEntitiesValidator<T extends Record<string, any>>(
+    validator: IContainer<T>,
+): Validator<unknown, T[]> {
+    const entities = arrayOf(withGroup(validator, ValidatorGroup.PROVISIONING));
+
+    return {
+        ...entities,
+        run: async (ctx) => {
             try {
-                ctx.value[i] = await validator.run(ctx.value[i], { group: ValidatorGroup.PROVISIONING });
+                return await entities.run(ctx);
             } catch (e) {
                 if (!isValidupError(e)) {
                     throw e;
                 }
 
-                ctx.issues.push(...buildZodIssuesForError(e).map((issue) => ({
-                    ...issue,
-                    path: [i, ...(issue.path ?? [])],
-                })));
+                throw new ValidupError(flattenIssueItems(e.issues));
             }
-        }
+        },
     };
 }

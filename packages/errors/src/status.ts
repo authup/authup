@@ -80,6 +80,10 @@ export const ERROR_CODE_TO_STATUS: Readonly<Partial<Record<`${ErrorCode}`, numbe
  * to `fallback` (default 400).
  */
 export function httpStatusFromCode(code: string, fallback = 400): number {
+    if (!Object.hasOwn(ERROR_CODE_TO_STATUS, code)) {
+        return fallback;
+    }
+
     return ERROR_CODE_TO_STATUS[code as `${ErrorCode}`] ?? fallback;
 }
 

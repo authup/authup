@@ -52,6 +52,12 @@ fetches it only when allowed: connect over TLS (`ssl`), pin the key (`serverPubl
 trusted network, set `allowPublicKeyRetrieval` in `db.extra` (env:
 `DB_DRIVER_EXTRA={"allowPublicKeyRetrieval":true}`, read only together with `DB_TYPE`).
 
+When the server may run the `NO_BACKSLASH_ESCAPES` SQL mode, set `noBackslashEscapes` in
+`db.extra` next to any other driver option (env: `DB_DRIVER_EXTRA={"noBackslashEscapes":true}`),
+so every value is escaped in a way that is valid in either mode. Without it the driver escapes for
+the mode the server last reported, and a mode set after the login (`init_connect`) or changed
+during a session is seen only with the next reply.
+
 ## Postgres
 
 The environment variables in the .env file variant can also be provided via runtime environment.

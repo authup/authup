@@ -886,6 +886,105 @@ describe('core/entities/policy/service', () => {
         });
     });
 
+    describe('attributes policy resource field types', () => {
+        const uuid = '0196a000-0000-7000-8000-000000000000';
+
+        const create = (name: string, query: Record<string, any>, resource: string | null = 'user') => service.create({
+            name,
+            type: BuiltInPolicyType.ATTRIBUTES,
+            ...(resource ? { resource } : {}),
+            query,
+        }, createAllowAllActor());
+
+        it('should store a query whose values fit the field types', async () => {
+            const entity = await create('types-fit', {
+                id: uuid,
+                active: true,
+                realmId: { $in: [uuid, null] },
+                createdAt: { $gt: '2026-01-01T00:00:00Z' },
+                name: { $startsWith: 'adm' },
+            });
+
+            const stored = await repository.findOneById(entity.id) as Record<string, any>;
+
+            expect(stored.query.createdAt).toEqual({ $gt: '2026-01-01T00:00:00Z' });
+        });
+
+        it('should refuse a malformed uuid', async () => {
+            const error = await create('types-uuid', { id: 'not-a-uuid' }).catch((e) => e);
+
+            expect(error).toBeInstanceOf(ValidationError);
+            expect(error.message).toContain('id (uuid)');
+        });
+
+        it('should refuse an invalid date', async () => {
+            const error = await create('types-date', { createdAt: { $lt: 'tomorrow' } }).catch((e) => e);
+
+            expect(error).toBeInstanceOf(ValidationError);
+            expect(error.message).toContain('createdAt (date)');
+        });
+
+        it('should refuse a string for a boolean', async () => {
+            const error = await create('types-boolean', { active: 'yes' }).catch((e) => e);
+
+            expect(error).toBeInstanceOf(ValidationError);
+            expect(error.message).toContain('active (boolean)');
+        });
+
+        it('should refuse a value an evaluation would not compare as its type', async () => {
+            await expect(create('types-boolean-text', { active: 'true' })).rejects.toThrow('active (boolean)');
+            await expect(create('types-uuid-case', { id: uuid.toUpperCase() })).rejects.toThrow('id (uuid)');
+            await expect(create('types-string-number', { name: { $in: ['admin', 5] } })).rejects.toThrow('name (string)');
+        });
+
+        it('should refuse an operator the field type does not support', async () => {
+            const error = await create('types-operator', { active: { $startsWith: 't' } }).catch((e) => e);
+
+            expect(error).toBeInstanceOf(ValidationError);
+            expect(error.message).toContain('active');
+        });
+
+        it('should check the values of nested groups and lists', async () => {
+            await expect(create('types-nested', { $or: [{ name: 'admin' }, { $and: [{ realmId: { $in: [uuid, 'master'] } }] }] }))
+                .rejects.toThrow('realmId (uuid)');
+
+            await expect(create('types-negated', { active: { $not: { $eq: 'no' } } }))
+                .rejects.toThrow('active (boolean)');
+        });
+
+        it('should not check the values of custom attributes', async () => {
+            await expect(create('types-custom', {
+                'attributes.active': 'yes',
+                attributes: { id: 'not-a-uuid' },
+            })).resolves.toBeDefined();
+        });
+
+        it('should not check a policy without a resource, or with one the server does not know', async () => {
+            await expect(create('types-no-resource', { id: 'not-a-uuid', active: 'yes' }, null))
+                .resolves.toBeDefined();
+
+            await expect(create('types-unknown-resource', { id: 'not-a-uuid', active: 'yes' }, 'project'))
+                .resolves.toBeDefined();
+        });
+
+        it('should check an updated query against the stored resource', async () => {
+            const entity = await create('types-update', { active: true });
+
+            await expect(service.update(entity.id, { query: { active: 'yes' } }, createAllowAllActor()))
+                .rejects.toThrow(ValidationError);
+
+            await expect(service.update(entity.id, { query: { active: false } }, createAllowAllActor()))
+                .resolves.toBeDefined();
+        });
+
+        it('should check a stored query against an updated resource', async () => {
+            const entity = await create('types-update-resource', { id: 'not-a-uuid' }, 'project');
+
+            await expect(service.update(entity.id, { resource: 'user' }, createAllowAllActor()))
+                .rejects.toThrow('id (uuid)');
+        });
+    });
+
     describe('attribute names policy resource', () => {
         it('should store names of its resource, custom attributes included', async () => {
             const entity = await service.create({

@@ -11,8 +11,15 @@ export type ClientManagerTokenSyncFn = () => string | undefined;
 export type ClientManagerTokenAsyncFn = () => Promise<string | undefined>;
 export type ClientManagerTokenFn = ClientManagerTokenSyncFn | ClientManagerTokenAsyncFn;
 
+export type ClientManagerAuth = Record<string, unknown>;
+export type ClientManagerAuthFn = () => ClientManagerAuth | undefined | Promise<ClientManagerAuth | undefined>;
+
 export type ClientManagerContext = {
     url: string,
     options?: Partial<ManagerOptions>,
-    token?: string | ClientManagerTokenFn
+    token?: string | ClientManagerTokenFn,
+    /**
+     * Answers the handshake auth object. Given, it replaces `{ token }`.
+     */
+    auth?: ClientManagerAuthFn
 };

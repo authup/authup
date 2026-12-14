@@ -303,6 +303,23 @@ describe('readEntityQuery', () => {
     it('refuses a condition without a key', () => {
         expect(() => readEntityQuery({ filter: '=alice' })).toThrow(/Invalid --filter condition/);
     });
+
+    it('keeps a value as the text the flag carried', () => {
+        expect(readEntityQuery({ filter: 'name=007&realmId=null' })?.filters).toMatchObject({
+            value: [
+                {
+                    field: 'name',
+                    operator: 'eq',
+                    value: '007',
+                },
+                {
+                    field: 'realmId',
+                    operator: 'eq',
+                    value: null,
+                },
+            ],
+        });
+    });
 });
 
 describe('readEntityStatsQuery', () => {

@@ -12,4 +12,5 @@ export * from './healthcheck.ts';
 export * from './login.ts';
 export * from './logout.ts';
 export * from './start.ts';
+export * from './theme.ts';
 export * from './whoami.ts';

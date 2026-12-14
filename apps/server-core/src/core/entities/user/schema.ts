@@ -8,6 +8,7 @@
 import { defineSchema } from '@rapiq/core';
 import type { User } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
+import { OAuth2UIColorMode } from '@authup/specs';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
 import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
@@ -37,6 +38,7 @@ export const userSchema = defineSchema<User>({
         updatedAt: 'date',
         active: 'boolean',
         avatar: 'string',
+        colorMode: { type: 'string', enum: Object.values(OAuth2UIColorMode) as [OAuth2UIColorMode, ...OAuth2UIColorMode[]] },
         cover: 'string',
         displayName: 'string',
         email: 'string',
@@ -44,6 +46,7 @@ export const userSchema = defineSchema<User>({
         firstName: 'string',
         id: UUID_FIELD_TYPE,
         lastName: 'string',
+        locale: 'string',
         name: 'string',
         nameLocked: 'boolean',
         pathId: UUID_FIELD_TYPE,

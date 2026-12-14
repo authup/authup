@@ -7,7 +7,13 @@
 
 import { AuthupError } from '@authup/errors';
 import { createValidator } from '@validup/zod';
-import { Container, isValidupError, stringifyPath } from 'validup';
+import type { JSONSchema } from 'validup';
+import {
+    Container,
+    isObject,
+    isValidupError,
+    stringifyPath,
+} from 'validup';
 import { z } from 'zod';
 import {
     THEME_ASSETS_DIRECTORY_NAME,
@@ -88,21 +94,39 @@ export class ThemeManifestValidator extends Container<ThemeManifest> {
 const validator = new ThemeManifestValidator();
 
 /**
- * Every key the validator mounts. Validup STRIPS an unmounted key rather
- * than rejecting it, and a silently-ignored `stylesheets` typo is the exact
- * failure mode this feature must not have, so unknown keys are rejected
- * explicitly before the run.
+ * Every key a manifest may hold: the validator's mounts plus `$schema`, which
+ * an editor needs in the file and nothing reads.
  */
-const KNOWN_KEYS = [
-    'version',
-    'title',
-    'favicon',
-    'logo',
-    'logoDark',
-    'stylesheet',
-    'tokens',
-    'tokensDark',
-];
+function describeProperties() : Record<string, unknown> {
+    const { properties } = validator.describe();
+
+    return {
+        $schema: { type: 'string' },
+        ...(isObject(properties) ? properties : {}),
+    };
+}
+
+/**
+ * The JSON Schema (draft 2020-12) of `theme.json`, for an editor to complete
+ * and check the file against. It carries what the mounts can state: the
+ * refinements (asset extensions, `..` segments, forbidden token content) have
+ * no JSON Schema form, so `parseThemeManifest` stays the authority.
+ */
+export function describeThemeManifest() : JSONSchema {
+    return {
+        ...validator.describe(),
+        title: 'Authup theme manifest',
+        properties: describeProperties(),
+        additionalProperties: false,
+    };
+}
+
+/**
+ * Validup STRIPS an unmounted key rather than rejecting it, and a
+ * silently-ignored `stylesheets` typo is the exact failure mode this feature
+ * must not have, so unknown keys are rejected explicitly before the run.
+ */
+const KNOWN_KEYS = Object.keys(describeProperties());
 
 /**
  * Validate a parsed `theme.json`. On failure the thrown error names the
@@ -123,6 +147,10 @@ export async function parseThemeManifest(input: unknown, filePath: string) : Pro
                 .map((key) => `  ${key}: unknown property`)
                 .join('\n')}`,
         );
+    }
+
+    if ('$schema' in input && typeof input.$schema !== 'string') {
+        throw new AuthupError(`The theme manifest "${filePath}" is invalid.\n  $schema: must be a string`);
     }
 
     try {

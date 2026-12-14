@@ -24,6 +24,7 @@ import {
     defineCLILoginCommand,
     defineCLILogoutCommand,
     defineCLIStartCommand,
+    defineCLIThemeCommand,
     defineCLIWhoamiCommand,
 } from './commands/index.ts';
 
@@ -48,6 +49,7 @@ export async function createCLIEntryPointCommand() {
             config: defineCLIConfigCommand(configFs),
             healthcheck: defineCLIHealthCheckCommand(configFs),
             migration: defineCLIMigrationCommand(configFs),
+            theme: defineCLIThemeCommand(),
 
             // One listener verb with a positional role: bare for the
             // single container, `core`, `worker` or `console [name]` for

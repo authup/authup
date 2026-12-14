@@ -5,8 +5,86 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { EnvironmentName } from '@authup/kit';
+import { GoneError } from '@ebec/http';
+import { createNoopLogger } from '@authup/server-kit';
+import type { Logger } from '@authup/server-kit';
+import type { App as AppType } from 'routup';
+import { App, defineCoreHandler, defineErrorHandler } from 'routup';
 import { describe, expect, it } from 'vitest';
-import { redactSensitiveURLParams } from '../../../../src/adapters/http/middleware/built-in/logger.ts';
+import {
+    createLoggerMiddleware,
+    redactSensitiveURLParams,
+} from '../../../../src/adapters/http/middleware/built-in/logger.ts';
+
+function createProductionApp() : { app: AppType, lines: string[] } {
+    const lines : string[] = [];
+    const logger = createNoopLogger();
+
+    logger.http = ((line: unknown) => {
+        lines.push(String(line));
+
+        return logger;
+    }) as Logger['http'];
+
+    const app = new App();
+
+    app.use(createLoggerMiddleware({ env: EnvironmentName.PRODUCTION, logger }));
+
+    return { app, lines };
+}
+
+describe('createLoggerMiddleware in production', () => {
+    it('should log an error no handler answered with the status of the error', async () => {
+        const { app, lines } = createProductionApp();
+
+        app.get('/gone', defineCoreHandler(() => {
+            throw new GoneError();
+        }));
+
+        await app.fetch(new Request('http://server.test/gone'));
+
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('/gone 410');
+    });
+
+    it('should log an error without a status that no handler answered as 500', async () => {
+        const { app, lines } = createProductionApp();
+
+        app.get('/broken', defineCoreHandler(() => {
+            throw new Error('broken');
+        }));
+
+        await app.fetch(new Request('http://server.test/broken'));
+
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('/broken 500');
+    });
+
+    it('should log an answered error with the status of the response', async () => {
+        const { app, lines } = createProductionApp();
+
+        app.get('/refused', defineCoreHandler(() => {
+            throw new Error('refused');
+        }));
+        app.use(defineErrorHandler(() => new Response(null, { status: 403 })));
+
+        await app.fetch(new Request('http://server.test/refused'));
+
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('/refused 403');
+    });
+
+    it('should skip a request that succeeded', async () => {
+        const { app, lines } = createProductionApp();
+
+        app.get('/fine', defineCoreHandler(() => 'ok'));
+
+        await app.fetch(new Request('http://server.test/fine'));
+
+        expect(lines).toHaveLength(0);
+    });
+});
 
 describe('redactSensitiveURLParams', () => {
     it('should redact an id_token_hint from a /logout URL', () => {

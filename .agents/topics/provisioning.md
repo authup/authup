@@ -45,11 +45,11 @@ Core logic lives in `core/provisioning/`, wiring in `app/modules/provisioning/`.
   code-built, which is why `BaseProvisioningSynchronizer.canonicalizeName`
   stays as defense in depth.
 - `FileProvisioningSource` runs `RootProvisioningValidator` with
-  `ValidatorGroup.PROVISIONING` and USES the validated output. Every nested run
-  (`createProvisioningEntitiesValidator`, `core/provisioning/entities/utils.ts`)
-  passes the group explicitly, because zod check closures do not inherit the
-  validup run group, and assigns the result back so transforms reach the
-  synchronizers.
+  `ValidatorGroup.PROVISIONING` and USES the validated output. Every entity
+  list is validup's `arrayOf` over the entity validator
+  (`createProvisioningEntitiesValidator`, `core/provisioning/entities/utils.ts`),
+  under `withGroup`, so the group holds whatever the parent run carries, and
+  flattens the issue tree so each failure is reported at its field.
 - In the core-kit validators, identifier fields are mounted
   `[CREATE, PROVISIONING]`; `builtIn` is mounted ONLY under PROVISIONING (no
   HTTP service runs that group); `user.email` is optional under PROVISIONING

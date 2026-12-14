@@ -719,7 +719,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             throw new ValidationError('The registration response is malformed.');
         }
 
-        const credential = await verifyWebauthnRegistration(ctx, parsed, state.challenge);
+        const credential = await verifyWebauthnRegistration(ctx, parsed, state.challenge, this.logger);
 
         if (!credential) {
             await this.bumpAttempts(entity.userId);

@@ -415,6 +415,7 @@ describe('src/http/controllers (custom attributes)', () => {
         const { data: user } = await suite.client.user.create({
             ...createFakeUser(),
             locale: 'fr',
+            colorMode: 'dark',
             attributes: { team: 'ops' },
         });
         const { data: other } = await suite.client.user.create(createFakeUser());
@@ -422,6 +423,8 @@ describe('src/http/controllers (custom attributes)', () => {
         const { data: userRole } = await suite.client.userRole.create({ userId: user.id, roleId: role.id });
 
         expect(await findUserIds('filter[locale]=fr', [user.id, other.id])).toEqual([user.id]);
+        expect(await findUserIds('filter[colorMode]=dark', [user.id, other.id])).toEqual([user.id]);
+        expect(await findUserIds('filter[colorMode]=purple', [user.id, other.id])).toEqual([]);
 
         const { status, body } = await get(`/user-roles?filter[id]=${userRole.id}&include=user`);
 
