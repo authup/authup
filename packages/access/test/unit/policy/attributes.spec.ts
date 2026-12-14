@@ -136,6 +136,21 @@ describe('src/policy/attributes', () => {
         expect((await evaluate('https://evil.example//trusted.example')).success).toBeFalsy();
     });
 
+    it.each([
+        ['an earlier instant', '2029-12-31T23:59:59.000Z', true],
+        ['the same instant in another offset', '2030-01-01T02:00:00.000+02:00', false],
+        ['a later instant in an offset that sorts earlier as text', '2029-12-31T23:30:00.000-01:00', false],
+    ])('should compare a Date operand with a serialized timestamp as instants: %s', async (_name, createdAt, expected) => {
+        const dates = new AttributesPolicyEvaluator<{ createdAt: string }>();
+
+        const outcome = await dates.evaluate(
+            { invert: false, query: { createdAt: { $lt: new Date('2030-01-01T00:00:00.000Z') } } },
+            definePolicyEvaluationContext({ data: new PolicyData({ attributes: { createdAt } }) }),
+        );
+
+        expect(outcome.success).toEqual(expected);
+    });
+
     it('should fail with issue for a malformed query', async () => {
         const malformedPolicy = { query: { name: { $unknownOperator: 'foo' } } } as unknown as AttributesPolicy<User>;
 
