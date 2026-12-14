@@ -16,6 +16,7 @@ import {
 import type { Realm, User } from '@authup/core-kit';
 import {
     BuiltInPolicyType,
+    LocalPolicyDecisionPoint,
     PermissionError,
     PermissionEvaluator,
     PermissionMemoryProvider,
@@ -391,7 +392,7 @@ describe('core/entities/user/service', () => {
                             }),
                         ],
                     }]),
-                    policyEngine: new PolicyEngine(PolicyDefaultEvaluators),
+                    policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
                 })),
             });
 

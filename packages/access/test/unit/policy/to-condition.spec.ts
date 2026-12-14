@@ -12,6 +12,7 @@ import { DecisionStrategy } from '@authup/kit';
 import type { PolicyEvaluationContextInput, PolicyEvaluationResult, RealmScope } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
+    LocalPolicyDecisionPoint,
     PolicyEngine,
     definePolicyData,
     definePolicyEvaluationContext,
@@ -19,7 +20,7 @@ import {
 } from '../../../src/index.ts';
 import { PolicyDefaultEvaluators } from '../../../src/policy/constants.ts';
 
-const engine = new PolicyEngine(PolicyDefaultEvaluators);
+const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
 
 const identityData = {
     type: 'user',
@@ -171,13 +172,15 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
 
     it('should stay pending without a condition when toCondition throws', async () => {
         const localEngine = new PolicyEngine({
-            broken: {
-                requires: () => ['x'],
-                toCondition: async () => {
-                    throw new Error('boom');
+            decisionPoints: [new LocalPolicyDecisionPoint({
+                broken: {
+                    requires: () => ['x'],
+                    toCondition: async () => {
+                        throw new Error('boom');
+                    },
+                    evaluate: async () => ({ success: true }),
                 },
-                evaluate: async () => ({ success: true }),
-            },
+            })],
         });
 
         const outcome = await localEngine.evaluate({ type: 'broken' }, context());

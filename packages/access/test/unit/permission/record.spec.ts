@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { IPermissionEvaluator, IdentityPolicyData } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
+    LocalPolicyDecisionPoint,
     PermissionEvaluator,
     PermissionMemoryProvider,
     PolicyData,
@@ -188,14 +189,14 @@ describe('src/permission/record', () => {
             const { calls, evaluator } = recorder();
 
             await evaluateRecord(evaluator, {
-                name: 'event_read', 
-                realm: realmA, 
-                owner: ownerA, 
+                name: 'event_read',
+                realm: realmA,
+                owner: ownerA,
             });
             await evaluateRecord(evaluator, {
-                name: 'event_read', 
-                realm: realmA, 
-                owner: null, 
+                name: 'event_read',
+                realm: realmA,
+                owner: null,
             });
             await evaluateRecord(evaluator, { name: 'event_read', realm: realmA });
 
@@ -282,7 +283,7 @@ describe('src/permission/record', () => {
                 permission: { name: 'event_read' },
                 policies: [definePolicyWithType(BuiltInPolicyType.ATTRIBUTES, { query: { visible: { $ne: true } } })],
             }]),
-            policyEngine: new PolicyEngine(PolicyDefaultEvaluators),
+            policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
         });
 
         expect(await reachesRecord(evaluator, { name: 'event_read', realm: realmB })).toBe(false);

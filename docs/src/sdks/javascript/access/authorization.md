@@ -485,20 +485,23 @@ const { decision } = await client.authzen.evaluate({
 
 A local evaluator denies a permission whose tree holds a node it cannot
 evaluate: a type the catalog withholds or the resource server does not
-register. With `servers`, it asks authup instead, each server in order until one decides:
+register. With `decisionPoints`, it asks authup instead, each decision point in order
+until one decides:
 
 ```typescript
-import { createAuthorizationEvaluator } from '@authup/access';
+import { AuthZENPolicyDecisionPoint, createAuthorizationEvaluator } from '@authup/access';
 import { createAuthZENCredentialsClient } from '@authup/core-http-kit';
 
 const evaluator = await createAuthorizationEvaluator({ catalog, grants, identity }, {
-    servers: [{
-        client: createAuthZENCredentialsClient({
-            client: { baseURL: 'https://authup.example' },
-            credentials: { id: '<client id>', secret: '<client secret>' },
+    decisionPoints: [
+        new AuthZENPolicyDecisionPoint({
+            client: createAuthZENCredentialsClient({
+                client: { baseURL: 'https://authup.example' },
+                credentials: { id: '<client id>', secret: '<client secret>' },
+            }),
+            cacheTtl: 30_000,
         }),
-        cacheTtl: 30_000,
-    }],
+    ],
 });
 ```
 
@@ -506,8 +509,8 @@ Only that permission travels, as one evaluation: the identity as subject, the
 permission and its owner as action, the record as resource properties and
 every other data key as context. Everything settled locally stays local, a
 false included. A timeout (`timeout`, default 2 s), a transport error or an
-answer without a boolean decision is reported to that server's `onError` and
-moves on to the next server; when none decides, the permission denies. A decision is
+answer without a boolean decision is reported to that decision point's `onError`
+and moves on to the next one; when none decides, the permission denies. A decision is
 reused for `cacheTtl` (default off, capped by the answer's `max-age`), and the
 expiry reaches a `transitions` sink. A pre-gate forwards without the record; a
 full evaluation forwards only with one, and `compile` answers `post` for such

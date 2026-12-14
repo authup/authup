@@ -26,3 +26,14 @@ export enum AuthZENEvaluationsSemantic {
     DENY_ON_FIRST_DENY = 'deny_on_first_deny',
     PERMIT_ON_FIRST_PERMIT = 'permit_on_first_permit',
 }
+
+export const AUTHZEN_DECISION_POINT_TIMEOUT_DEFAULT = 2_000;
+
+export const AUTHZEN_DECISION_POINT_CACHE_SIZE_DEFAULT = 1_000;
+
+/**
+ * The shortest time (ms) an answer built from a decision is reported current
+ * for, and the time after which one built from a failed request is retried,
+ * as for a `remote` policy.
+ */
+export const AUTHZEN_DECISION_POINT_LIFETIME_MIN = 60_000;

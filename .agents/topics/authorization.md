@@ -332,13 +332,16 @@ AuthZEN 1.0 over the permission checker (#4074; `core/authzen/`), so the subject
   route embeds it. A batch validates every entry before evaluating any.
 - `max-age` follows the batch check's disclosure rule (`deniesWithoutGrant`).
 
-**The consumer servers (#4075)** are `AuthorizationEvaluatorOptions.servers` over the
-`IAuthZENClient` port (`@authup/access`, no HTTP stack), asked in order, the next only for
-what the one before gave no decision for. `AuthorizationPolicyEngine` wraps the engine of the binding evaluator and forwards a whole permission only when its
-top-level result is unevaluable AND names a node without an evaluator (withheld or
-unregistered); a settled false never travels. A full evaluation without `attributes` is
+**Decision points (#4075).** `PolicyEngine` asks its `IPolicyDecisionPoint`s in order:
+`LocalPolicyDecisionPoint` (the evaluator map) first, the next only while the result names a
+node without an evaluator (withheld or unregistered) and is unevaluable (for a compile: short
+of a pass); a settled false never travels. Nested nodes never reach a decision point: the
+composite and binding evaluators decide children on a `LocalPolicyDecisionPoint`, so a
+remote one only sees whole permissions. `AuthorizationEvaluatorOptions.decisionPoints`
+appends e.g. an `AuthZENPolicyDecisionPoint` per endpoint (`IAuthZENClient` port, no HTTP
+stack), which abstains when it gets no answer. A full evaluation without `attributes` is
 NOT forwarded: the server would pre-gate it, which widens. `compile` answers `post`
-instead. Tombstoned definitions stay as a withheld node only while a server is set.
+instead. Tombstoned definitions stay as a withheld node only while a decision point is set.
 The `remote` policy type shares `buildAuthZENEvaluationRequest` and `AuthZENHTTPClient`;
 the credential client lives in core-http-kit (`createAuthZENCredentialsClient`).
 
@@ -384,12 +387,12 @@ apply through every token.
 - `isSuperset`'s role side includes every permission the role carries, regardless of
   client ownership (#3607).
 
-### Policy engine evaluators are per engine
+### Policy evaluators are per decision point
 
-`PolicyEngine`'s constructor COPIES the evaluator map (`{ ...evaluators }`,
-`packages/access/src/policy/engine/module.ts`). Never hold the caller's object: every
-engine starts from the shared `PolicyDefaultEvaluators`, so `registerEvaluator` would leak
-into every engine in the process, and an evaluator with per-application state would
+`LocalPolicyDecisionPoint`'s constructor COPIES the evaluator map (`{ ...evaluators }`,
+`packages/access/src/policy/engine/local.ts`). Never hold the caller's object: every
+one starts from the shared `PolicyDefaultEvaluators`, so `registerEvaluator` would leak
+into every decision point in the process, and an evaluator with per-application state would
 evaluate against another application's data. Only visible with two applications in one
 process (the federation e2e spec, testing.md -> *A second application in one spec*). A
 caller wanting a shared registry passes the same object to `registerEvaluators` on each.

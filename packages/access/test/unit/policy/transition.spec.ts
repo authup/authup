@@ -18,6 +18,7 @@ import type { DatePolicy, TimePolicy } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     DatePolicyEvaluator,
+    LocalPolicyDecisionPoint,
     PermissionEvaluator,
     PermissionMemoryProvider,
     PolicyDefaultEvaluators,
@@ -212,7 +213,7 @@ describe('src/policy (clock transitions)', () => {
 
         const collector = createPolicyTransitionCollector();
 
-        await new PolicyEngine(PolicyDefaultEvaluators).evaluate(
+        await new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }).evaluate(
             definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
                 decisionStrategy: DecisionStrategy.UNANIMOUS,
                 children: [
@@ -238,7 +239,7 @@ describe('src/policy (clock transitions)', () => {
                     })],
                 },
             ]),
-            policyEngine: new PolicyEngine(PolicyDefaultEvaluators),
+            policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
         });
 
         for (const day of [20, 21, 22]) {
@@ -274,7 +275,7 @@ describe('src/policy (clock transitions)', () => {
                     ],
                 },
             ]),
-            policyEngine: new PolicyEngine(PolicyDefaultEvaluators),
+            policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
         });
 
         const collector = createPolicyTransitionCollector();

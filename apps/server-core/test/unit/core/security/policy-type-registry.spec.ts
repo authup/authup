@@ -16,7 +16,7 @@ import {
     definePolicyEvaluationContext,
     definePolicyType,
 } from '@authup/access';
-import { PolicyEngine, PolicyTypeRegistry } from '../../../../src/core/index.ts';
+import { PolicyEngine, PolicyTypeRegistry, createLocalPolicyDecisionPoint } from '../../../../src/core/index.ts';
 
 const defineAlways = (type: string) => definePolicyType({
     type,
@@ -47,11 +47,11 @@ describe('core/security/policy/registry', () => {
         expect(() => new PolicyTypeRegistry([defineAlways('always'), defineAlways('always')])).toThrow(/more than once/);
     });
 
-    it('should not let an engine registration reach the registry', () => {
+    it('should not let a decision point registration reach the registry', () => {
         const registry = new PolicyTypeRegistry();
-        const engine = new PolicyEngine(registry);
+        const decisionPoint = createLocalPolicyDecisionPoint(registry);
 
-        engine.registerEvaluator('always', { evaluate: async () => ({ success: true }) });
+        decisionPoint.registerEvaluator('always', { evaluate: async () => ({ success: true }) });
 
         expect(registry.evaluators).not.toHaveProperty('always');
         expect(registry.evaluators[BuiltInPolicyType.PERMISSION_BINDING])

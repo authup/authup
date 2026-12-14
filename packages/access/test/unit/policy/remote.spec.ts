@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import type { RemotePolicy, RemotePolicyTypeOptions } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
+    LocalPolicyDecisionPoint,
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
@@ -67,7 +68,8 @@ function setup(transport: MemoryTransport, extra: Partial<RemotePolicyTypeOption
         ...extra,
     });
 
-    const engine = new PolicyEngine({ ...PolicyDefaultEvaluators, [definition.type]: definition.evaluator });
+    const decisionPoint = new LocalPolicyDecisionPoint({ ...PolicyDefaultEvaluators, [definition.type]: definition.evaluator });
+    const engine = new PolicyEngine({ decisionPoints: [decisionPoint] });
 
     return { definition, engine };
 }

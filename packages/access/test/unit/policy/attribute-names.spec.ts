@@ -11,6 +11,7 @@ import {
     AttributeNamesPolicyEvaluator,
     AttributeNamesPolicyValidator,
     BuiltInPolicyType,
+    LocalPolicyDecisionPoint,
     PolicyData,
     PolicyEngine,
     PolicyIssueCode,
@@ -369,7 +370,7 @@ describe('src/policy/attribute-names', () => {
         });
 
         describe('engine data-availability (tri-state)', () => {
-            const engine = new PolicyEngine(PolicyDefaultEvaluators);
+            const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
 
             it('should report pending when neither data key is present', async () => {
                 const policy = definePolicyWithType(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicy);

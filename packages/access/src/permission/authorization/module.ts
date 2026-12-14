@@ -14,6 +14,7 @@ import type { BasePolicy, IdentityPolicyData } from '../../policy/index.ts';
 import {
     BuiltInPolicyType,
     IdentityPermissionBindingPolicyEvaluator,
+    LocalPolicyDecisionPoint,
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
@@ -32,7 +33,6 @@ import { normalizeRealmScope } from '../realm-scope/index.ts';
 import type { RealmScope } from '../realm-scope/index.ts';
 import type { BasePermission, PermissionPolicyBinding } from '../types.ts';
 import { AuthorizationCatalogStaleError } from './error.ts';
-import { AuthorizationPolicyEngine } from './engine.ts';
 import { AUTHORIZATION_POLICY_WITHHELD_TYPE } from './constants.ts';
 import { projectAuthorizationPolicy, projectAuthorizationPolicyPartially } from './policy.ts';
 import { parseAuthorizationCheckEvaluatorInput } from './check-schema.ts';
@@ -613,32 +613,30 @@ function createBindingEvaluator(
 ) : IPermissionEvaluator {
     const { grants } = bindings;
 
-    // With servers, a definition that cannot be evaluated here stays one
+    // With decision points, a definition that cannot be evaluated here stays one
     // withheld node instead of disappearing, so it is forwarded like any
     // other permission the local engine cannot settle.
-    const servers = options.servers ?? [];
-    const definitions = servers.length > 0 ?
+    const decisionPoints = options.decisionPoints ?? [];
+    const definitions = decisionPoints.length > 0 ?
         [
             ...bindings.definitions,
             ...(bindings.tombstones ?? []).map((permission) => toBinding(permission, [withheldPolicy()])),
         ] :
         bindings.definitions;
 
-    const engine = new PolicyEngine(Object.fromEntries(
+    const local = new LocalPolicyDecisionPoint(Object.fromEntries(
         Object.entries(options.evaluators ?? PolicyDefaultEvaluators)
             .filter(([type]) => type !== AUTHORIZATION_POLICY_WITHHELD_TYPE),
     ));
 
-    engine.registerEvaluator(
+    local.registerEvaluator(
         BuiltInPolicyType.PERMISSION_BINDING,
         new IdentityPermissionBindingPolicyEvaluator(),
     );
 
     const evaluator = new PermissionEvaluator({
         provider: new PermissionMemoryProvider(definitions),
-        policyEngine: servers.length > 0 ?
-            new AuthorizationPolicyEngine(engine, { servers }) :
-            engine,
+        policyEngine: new PolicyEngine({ decisionPoints: [local, ...decisionPoints] }),
     });
 
     const withIdentity = (input?: PolicyData) : PolicyData => {
@@ -800,9 +798,9 @@ function createBindingEvaluator(
  * the first it projects and then denies. The binding evaluator is always this
  * function's own, since it is what binds the introspected grants.
  *
- * With `options.servers`, a permission that is not evaluable here because a
- * node has no evaluator is asked of authup's AuthZEN endpoint instead, of
- * each server in order until one decides (`AuthorizationPolicyEngine`).
+ * With `options.decisionPoints`, a permission that is not evaluable here
+ * because a node has no evaluator is asked of each of them in order until one
+ * decides (e.g. `AuthZENPolicyDecisionPoint`, authup's AuthZEN endpoint).
  */
 export async function createAuthorizationEvaluator(
     input: AuthorizationEvaluatorInput,

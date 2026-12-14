@@ -140,3 +140,30 @@ export type AuthZENHTTPClientOptions = {
      */
     transport?: ITransport,
 };
+
+export type AuthZENPolicyDecisionPointOptions = {
+    /**
+     * The client of the evaluation endpoint, e.g. the one
+     * `createAuthZENClient` of `@authup/core-http-kit` builds with client
+     * credentials it mints and renews.
+     */
+    client: IAuthZENClient,
+    /**
+     * Milliseconds to wait for a decision. Default 2000; a timeout abstains.
+     */
+    timeout?: number,
+    /**
+     * Milliseconds a decision is reused for an identical request, capped by
+     * the answer's own `max-age`. Default 0 (off).
+     */
+    cacheTtl?: number,
+    /**
+     * How many decisions the cache holds at most. Default 1000.
+     */
+    cacheSize?: number,
+    /**
+     * Called when the endpoint gave no decision.
+     */
+    onError?: (error: unknown) => void,
+    now?: () => number,
+};

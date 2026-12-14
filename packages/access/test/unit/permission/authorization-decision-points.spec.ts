@@ -23,6 +23,7 @@ import type {
 import {
     AUTHORIZATION_POLICY_WITHHELD_TYPE,
     AUTHZEN_EVALUATIONS_MAX,
+    AuthZENPolicyDecisionPoint,
     BuiltInPolicyType,
     PolicyData,
     buildAuthorizationSnapshot,
@@ -135,12 +136,12 @@ function record(data: Record<string, unknown> = {}) {
     });
 }
 
-describe('authorization evaluator servers', () => {
+describe('authorization evaluator decision points', () => {
     afterEach(() => {
         vi.useRealTimers();
     });
 
-    it('denies a withheld node without a server', async () => {
+    it('denies a withheld node without a decision point', async () => {
         const evaluator = await createAuthorizationEvaluator(input());
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(false);
@@ -148,7 +149,7 @@ describe('authorization evaluator servers', () => {
 
     it('forwards the whole permission and uses the decision', async () => {
         const client = new FakeClient(() => ({ decision: true }));
-        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client }] });
+        const evaluator = await createAuthorizationEvaluator(input(), { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] });
 
         expect(await allowed(evaluator, (e) => e.evaluate({
             name: 'event_read',
@@ -184,7 +185,7 @@ describe('authorization evaluator servers', () => {
         const client = new FakeClient();
         const evaluator = await createAuthorizationEvaluator(
             input(['secret'], { realmId: realmA, clientId: clientA }),
-            { servers: [{ client }] },
+            { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] },
         );
 
         await evaluator.evaluate({
@@ -219,7 +220,7 @@ describe('authorization evaluator servers', () => {
                     },
                 },
             },
-        }, { servers: [{ client }] });
+        }, { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] });
 
         expect(await allowed(evaluator, (e) => e.evaluate({
             name: 'event_read',
@@ -234,12 +235,12 @@ describe('authorization evaluator servers', () => {
             throw new Error('down');
         });
         const evaluator = await createAuthorizationEvaluator(input(), {
-            servers: [{
+            decisionPoints: [new AuthZENPolicyDecisionPoint({
                 client,
                 onError: (e) => {
                     errors.push(e);
                 },
-            }],
+            })],
         });
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(false);
@@ -248,7 +249,7 @@ describe('authorization evaluator servers', () => {
 
     it('forwards a pre-gate without the record and keeps a full evaluation without one local', async () => {
         const client = new FakeClient();
-        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client }] });
+        const evaluator = await createAuthorizationEvaluator(input(), { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] });
 
         expect(await allowed(evaluator, (e) => e.preEvaluate({ name: 'event_read' }))).toBe(true);
         expect(client.calls).toHaveLength(1);
@@ -260,7 +261,7 @@ describe('authorization evaluator servers', () => {
 
     it('compiles a forwardable permission to a per-row check', async () => {
         const client = new FakeClient();
-        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client }] });
+        const evaluator = await createAuthorizationEvaluator(input(), { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] });
 
         expect(await evaluator.compile({ name: 'event_read' })).toEqual({ verdict: 'post' });
         expect(client.calls).toHaveLength(0);
@@ -268,7 +269,7 @@ describe('authorization evaluator servers', () => {
 
     it('compiles a forwardable permission held at own reach to a per-row check', async () => {
         const client = new FakeClient();
-        const evaluator = await createAuthorizationEvaluator(input(['secret'], {}, 'own'), { servers: [{ client }] });
+        const evaluator = await createAuthorizationEvaluator(input(['secret'], {}, 'own'), { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] });
 
         expect(await evaluator.compile({ name: 'event_read' })).toEqual({ verdict: 'post' });
         expect(client.calls).toHaveLength(0);
@@ -284,7 +285,7 @@ describe('authorization evaluator servers', () => {
                 ...base.catalog,
                 permissions: [{ ...base.catalog.permissions[0]!, policies: ['binding', 'secret'] }],
             },
-        }, { servers: [{ client }] });
+        }, { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] });
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(true);
         expect(client.calls).toHaveLength(1);
@@ -304,7 +305,7 @@ describe('authorization evaluator servers', () => {
                 },
             ],
         }, {
-            servers: [{ client }],
+            decisionPoints: [new AuthZENPolicyDecisionPoint({ client })],
             catalogAbsent: new Set(['policy:gone', 'permission:*/*/report_read']),
         });
 
@@ -321,7 +322,10 @@ describe('authorization evaluator servers', () => {
 
         expect(JSON.stringify(snapshot)).toContain(AUTHORIZATION_POLICY_WITHHELD_TYPE);
 
-        const evaluator = await createAuthorizationSnapshotEvaluator({ snapshot, identity }, { servers: [{ client }] });
+        const evaluator = await createAuthorizationSnapshotEvaluator(
+            { snapshot, identity },
+            { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] },
+        );
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(true);
         expect(client.calls).toHaveLength(1);
@@ -329,7 +333,8 @@ describe('authorization evaluator servers', () => {
 
     it('keeps the cached decisions of records differing only in a pattern apart', async () => {
         const client = new FakeClient((request) => ({ decision: String(request.resource?.properties?.pattern) === '/^a/' }));
-        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client, cacheTtl: 120_000 }] });
+        const decisionPoint = new AuthZENPolicyDecisionPoint({ client, cacheTtl: 120_000 });
+        const evaluator = await createAuthorizationEvaluator(input(), { decisionPoints: [decisionPoint] });
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record({ pattern: /^a/ }) }))).toBe(true);
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record({ pattern: /^b/ }) }))).toBe(false);
@@ -348,7 +353,8 @@ describe('authorization evaluator servers', () => {
         tick(0);
 
         const client = new FakeClient(() => ({ decision: true }));
-        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client, cacheTtl: 120_000 }] });
+        const decisionPoint = new AuthZENPolicyDecisionPoint({ client, cacheTtl: 120_000 });
+        const evaluator = await createAuthorizationEvaluator(input(), { decisionPoints: [decisionPoint] });
 
         const transitions = createPolicyTransitionCollector();
 
@@ -382,7 +388,7 @@ describe('authorization evaluator servers', () => {
 
     it('sends concurrent forwards as one batch', async () => {
         const client = new FakeClient((request) => ({ decision: request.resource.id !== 'r2' })).enableBatch();
-        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client }] });
+        const evaluator = await createAuthorizationEvaluator(input(), { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] });
 
         const outcomes = await Promise.all(['r1', 'r2', 'r3'].map((id) => allowed(
             evaluator,
@@ -394,7 +400,7 @@ describe('authorization evaluator servers', () => {
         expect(client.batches[0]!.evaluations).toHaveLength(3);
     });
 
-    it('asks the next server only for what the one before gave no decision for', async () => {
+    it('asks the next decision point only for what the one before gave no decision for', async () => {
         const errors : unknown[] = [];
         const down = new FakeClient(() => {
             throw new Error('down');
@@ -409,15 +415,15 @@ describe('authorization evaluator servers', () => {
 
         const backup = new FakeClient(() => ({ decision: false }));
         const evaluator = await createAuthorizationEvaluator(input(), {
-            servers: [
-                {
+            decisionPoints: [
+                new AuthZENPolicyDecisionPoint({
                     client: down,
                     onError: (e) => {
                         errors.push(e);
                     },
-                },
-                { client: partial },
-                { client: backup },
+                }),
+                new AuthZENPolicyDecisionPoint({ client: partial }),
+                new AuthZENPolicyDecisionPoint({ client: backup }),
             ],
         });
 
@@ -428,18 +434,23 @@ describe('authorization evaluator servers', () => {
 
         expect(outcomes).toEqual([true, false]);
         expect(down.batches).toHaveLength(1);
-        expect(errors).toHaveLength(1);
+        expect(errors).toHaveLength(2);
         expect(partial.batches).toHaveLength(1);
         expect(backup.calls.map((call) => call.resource.id)).toEqual(['r2']);
     });
 
-    it('denies when no server decides', async () => {
+    it('denies when no decision point decides', async () => {
         const failing = () => new FakeClient(() => {
             throw new Error('down');
         });
         const first = failing();
         const second = failing();
-        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client: first }, { client: second }] });
+        const evaluator = await createAuthorizationEvaluator(input(), {
+            decisionPoints: [
+                new AuthZENPolicyDecisionPoint({ client: first }),
+                new AuthZENPolicyDecisionPoint({ client: second }),
+            ],
+        });
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(false);
         expect(first.calls).toHaveLength(1);
@@ -458,7 +469,7 @@ describe('authorization evaluator servers', () => {
             return evaluateMany!(request, options);
         };
 
-        const evaluator = await createAuthorizationEvaluator(input(), { servers: [{ client }] });
+        const evaluator = await createAuthorizationEvaluator(input(), { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] });
         const ids = Array.from({ length: AUTHZEN_EVALUATIONS_MAX + 1 }, (_, index) => `r${index}`);
 
         const outcomes = await Promise.all(ids.map((id) => allowed(

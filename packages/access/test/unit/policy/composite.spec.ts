@@ -10,6 +10,7 @@ import { DecisionStrategy } from '@authup/kit';
 import type { BasePolicy } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
+    LocalPolicyDecisionPoint,
     PolicyEngine,
     definePolicyData,
     definePolicyEvaluationContext,
@@ -17,7 +18,7 @@ import {
 } from '../../../src/index.ts';
 import { PolicyDefaultEvaluators } from '../../../src/policy/constants.ts';
 
-const engine = new PolicyEngine(PolicyDefaultEvaluators);
+const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
 
 // settles true: the identity data below is of type `user`.
 const truthy = definePolicyWithType(BuiltInPolicyType.IDENTITY, { types: ['user'] });
