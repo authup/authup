@@ -315,7 +315,6 @@ export default defineComponent({
                                     :value="option.value"
                                     :label-content="option.label"
                                     group-tag="label"
-                                    :theme-class="{ group: 'grid grid-cols-[auto_1fr] items-center gap-x-2', description: 'col-start-2' }"
                                 >
                                     <template #description>
                                         {{ option.description }}
