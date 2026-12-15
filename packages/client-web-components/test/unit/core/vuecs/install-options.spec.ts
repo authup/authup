@@ -98,11 +98,26 @@ describe('core/vuecs: buildVuecsInstallOptions', () => {
 
         expect(unref(indicators.addLabel)).toEqual('Add column');
         expect(unref(indicators.removeAriaLabel)).toEqual('Remove from sort');
+        expect(unref(indicators.toolbarAriaLabel)).toEqual('Active sort columns');
 
         app.runWithContext(() => injectLocale()).value = 'de';
         await flushPromises();
 
         expect(unref(indicators.addLabel)).toEqual('Spalte hinzufügen');
+        expect(unref(indicators.toolbarAriaLabel)).toEqual('Aktive Sortierspalten');
+    });
+
+    it('should announce a loading button in the active locale', async () => {
+        const app = createKitApp();
+        const options = runInAppScope(app, () => buildVuecsInstallOptions({}));
+        const button = options.defaults?.button as Record<string, unknown>;
+
+        expect(unref(button.loadingLabel)).toEqual('Loading...');
+
+        app.runWithContext(() => injectLocale()).value = 'de';
+        await flushPromises();
+
+        expect(unref(button.loadingLabel)).toEqual('Wird geladen...');
     });
 
     it('should stop what ran in the app scope when the app unmounts', () => {

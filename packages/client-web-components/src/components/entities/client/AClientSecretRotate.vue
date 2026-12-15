@@ -21,8 +21,7 @@ import { IFieldValidation } from '@ilingo/validup-vue';
 import { useValidup } from '@validup/vue';
 import { VCButton } from '@vuecs/button';
 import { VCAlert } from '@vuecs/elements';
-import type { FormOption } from '@vuecs/forms';
-import { VCFormGroup, VCFormRadioGroup } from '@vuecs/forms';
+import { VCFormGroup, VCFormRadio, VCFormRadioGroup } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import {
     VCModal,
@@ -55,6 +54,7 @@ export default defineComponent({
         VCAlert,
         VCButton,
         VCFormGroup,
+        VCFormRadio,
         VCFormRadioGroup,
         VCIcon,
         VCModal,
@@ -77,7 +77,9 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.SECRET_ROTATE_HINT },
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.SECRET_MODE },
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.SECRET_MODE_PLAIN },
+            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.SECRET_MODE_PLAIN_HINT },
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.SECRET_MODE_HASHED },
+            { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.SECRET_MODE_HASHED_HINT },
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.SECRET_MODE_ENCRYPTED },
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.SECRET_MODE_ENCRYPTED_HINT },
             { namespace: TranslatorTranslationNamespace.CLIENT, key: TranslatorTranslationClientKey.SECRET_SHOW_ONCE },
@@ -95,10 +97,22 @@ export default defineComponent({
         const secret = ref<string | null>(null);
         const copied = ref(false);
 
-        const modeOptions = computed<FormOption[]>(() => [
-            { value: ClientSecretMode.PLAIN, label: translations.secretModePlain },
-            { value: ClientSecretMode.HASHED, label: translations.secretModeHashed },
-            { value: ClientSecretMode.ENCRYPTED, label: translations.secretModeEncrypted },
+        const modeOptions = computed(() => [
+            {
+                value: ClientSecretMode.PLAIN,
+                label: translations.secretModePlain,
+                description: translations.secretModePlainHint,
+            },
+            {
+                value: ClientSecretMode.HASHED,
+                label: translations.secretModeHashed,
+                description: translations.secretModeHashedHint,
+            },
+            {
+                value: ClientSecretMode.ENCRYPTED,
+                label: translations.secretModeEncrypted,
+                description: translations.secretModeEncryptedHint,
+            },
         ]);
 
         // The default must be an offered mode, or an untouched submit is
@@ -119,8 +133,6 @@ export default defineComponent({
         });
 
         const v = useValidup(new ClientSecretRotateValidator(), form);
-
-        const isEncryptedMode = computed(() => v.fields.mode.$model.value === ClientSecretMode.ENCRYPTED);
 
         const setMode = (next: unknown) => {
             v.fields.mode.$model.value = next as `${ClientSecretMode}`;
@@ -190,7 +202,6 @@ export default defineComponent({
             secret,
             copied,
             modeOptions,
-            isEncryptedMode,
             setMode,
             setOpen,
             submit,
@@ -296,15 +307,21 @@ export default defineComponent({
                             </template>
                             <VCFormRadioGroup
                                 :model-value="v.fields.mode.$model.value"
-                                :options="modeOptions"
                                 @update:model-value="setMode"
-                            />
-                            <template
-                                v-if="isEncryptedMode"
-                                #hint
                             >
-                                {{ translations.secretModeEncryptedHint }}
-                            </template>
+                                <VCFormRadio
+                                    v-for="option in modeOptions"
+                                    :key="option.value"
+                                    :value="option.value"
+                                    :label-content="option.label"
+                                    group-tag="label"
+                                    :theme-class="{ group: 'grid grid-cols-[auto_1fr] items-center gap-x-2', description: 'col-start-2' }"
+                                >
+                                    <template #description>
+                                        {{ option.description }}
+                                    </template>
+                                </VCFormRadio>
+                            </VCFormRadioGroup>
                         </VCFormGroup>
                     </IFieldValidation>
                     <div class="flex gap-2">

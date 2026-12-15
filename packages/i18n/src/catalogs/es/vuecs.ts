@@ -33,4 +33,5 @@ export const TranslatorTranslationVuecsSpanish : NamespaceTranslations<`${Transl
     [TranslatorTranslationVuecsKey.TABLE_SORT_REMOVE]: 'Quitar del orden',
     [TranslatorTranslationVuecsKey.TABLE_SORT_TOGGLE_ASC]: 'Ordenar de forma descendente',
     [TranslatorTranslationVuecsKey.TABLE_SORT_TOGGLE_DESC]: 'Ordenar de forma ascendente',
+    [TranslatorTranslationVuecsKey.TABLE_SORT_TOOLBAR]: 'Columnas de orden activas',
 };

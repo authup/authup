@@ -33,4 +33,5 @@ export const TranslatorTranslationVuecsFrench : NamespaceTranslations<`${Transla
     [TranslatorTranslationVuecsKey.TABLE_SORT_REMOVE]: 'Retirer du tri',
     [TranslatorTranslationVuecsKey.TABLE_SORT_TOGGLE_ASC]: 'Trier par ordre décroissant',
     [TranslatorTranslationVuecsKey.TABLE_SORT_TOGGLE_DESC]: 'Trier par ordre croissant',
+    [TranslatorTranslationVuecsKey.TABLE_SORT_TOOLBAR]: 'Colonnes de tri actives',
 };

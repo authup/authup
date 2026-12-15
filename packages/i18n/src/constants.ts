@@ -72,6 +72,7 @@ export enum TranslatorTranslationVuecsKey {
     TABLE_SORT_REMOVE = 'tableSortRemove',
     TABLE_SORT_TOGGLE_ASC = 'tableSortToggleAsc',
     TABLE_SORT_TOGGLE_DESC = 'tableSortToggleDesc',
+    TABLE_SORT_TOOLBAR = 'tableSortToolbar',
 }
 
 export enum TranslatorTranslationClientKey {
@@ -111,7 +112,9 @@ export enum TranslatorTranslationClientKey {
     SECRET_HASHED_HINT = 'secretHashedHint',
     SECRET_MODE = 'secretMode',
     SECRET_MODE_PLAIN = 'secretModePlain',
+    SECRET_MODE_PLAIN_HINT = 'secretModePlainHint',
     SECRET_MODE_HASHED = 'secretModeHashed',
+    SECRET_MODE_HASHED_HINT = 'secretModeHashedHint',
     SECRET_MODE_ENCRYPTED = 'secretModeEncrypted',
     SECRET_MODE_ENCRYPTED_HINT = 'secretModeEncryptedHint',
     SECRET_SHOW_ONCE = 'secretShowOnce',

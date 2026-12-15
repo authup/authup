@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-// Upstream: tada5hi/vuecs#1871 (the toolbar aria-label stays English until @vuecs/table takes it as a prop)
 import type { ComponentDefaultValues } from '@vuecs/core';
 import type { TableSortIndicatorsDefaults } from '@vuecs/table';
 import {
@@ -31,6 +30,7 @@ export function buildTableSortIndicatorsDefaults(): ComponentDefaultValues<Table
         addLabel: translate(TranslatorTranslationVuecsKey.TABLE_SORT_ADD),
         clearLabel: translate(TranslatorTranslationVuecsKey.TABLE_SORT_CLEAR),
         removeAriaLabel: translate(TranslatorTranslationVuecsKey.TABLE_SORT_REMOVE),
+        toolbarAriaLabel: translate(TranslatorTranslationVuecsKey.TABLE_SORT_TOOLBAR),
         toggleAscTitle: translate(TranslatorTranslationVuecsKey.TABLE_SORT_TOGGLE_ASC),
         toggleDescTitle: translate(TranslatorTranslationVuecsKey.TABLE_SORT_TOGGLE_DESC),
     };
