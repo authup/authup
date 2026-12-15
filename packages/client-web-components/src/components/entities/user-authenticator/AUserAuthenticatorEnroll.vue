@@ -435,7 +435,7 @@ export default defineComponent({
             <div class="flex gap-2">
                 <VCButton
                     :disabled="busy"
-                    :busy="busy"
+                    :loading="busy"
                     color="primary"
                     :label="translations.mfaRecoveryNudgeGenerate"
                     @click="generateRecoveryCodes"
@@ -518,7 +518,7 @@ export default defineComponent({
                 <div class="flex gap-2">
                     <VCButton
                         :disabled="busy || !confirmCode.trim()"
-                        :busy="busy"
+                        :loading="busy"
                         color="primary"
                         :label="translations.mfaConfirm"
                         @click="confirm"

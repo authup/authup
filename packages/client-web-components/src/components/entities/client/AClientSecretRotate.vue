@@ -329,7 +329,7 @@ export default defineComponent({
                             type="submit"
                             color="primary"
                             :disabled="busy || v.$invalid.value"
-                            :busy="busy"
+                            :loading="busy"
                             :label="translations.secretRotate"
                         />
                         <VCButton

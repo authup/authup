@@ -247,7 +247,7 @@ export default defineComponent({
             </p>
             <VCButton
                 :disabled="busy || !challenge?.webauthn"
-                :busy="busy"
+                :loading="busy"
                 color="primary"
                 :label="translations.mfaUsePasskey"
                 class="w-full"
@@ -262,7 +262,7 @@ export default defineComponent({
             </p>
             <VCButton
                 :disabled="busy"
-                :busy="busy"
+                :loading="busy"
                 color="primary"
                 :label="translations.mfaSendCode"
                 class="w-full"
@@ -291,7 +291,7 @@ export default defineComponent({
 
             <VCButton
                 :disabled="busy || !code.trim()"
-                :busy="busy"
+                :loading="busy"
                 color="primary"
                 :label="translations.mfaVerify"
                 class="w-full"

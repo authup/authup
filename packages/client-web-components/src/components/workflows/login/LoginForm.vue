@@ -449,7 +449,7 @@ export default defineComponent({
                         <VCButton
                             type="submit"
                             color="primary"
-                            :busy="busy"
+                            :loading="busy"
                             :disabled="busy || !otp.trim()"
                             :label="translationsDefault.mfaVerify"
                             class="w-full"
