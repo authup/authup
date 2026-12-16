@@ -121,7 +121,7 @@ export default defineComponent({
         // none yet. That empty value is what hides the picker: there are no
         // global folders, so an unscoped query would ask for `realmId = ''`
         // against a uuid column.
-        const resolvedRealmId = computed<string>(() => realmLock.value ||
+        const resolvedRealmId = computed<string>(() => (isEditing.value ? form.realmId : realmLock.value) ||
             form.realmId ||
             '');
 
@@ -197,12 +197,21 @@ export default defineComponent({
                 return;
             }
 
+            const creating = !isEditing.value;
+
             busy.value = true;
 
             try {
                 // the realm sentinel ('' = unset) widens realmId beyond the
                 // entity's own type, so narrow for the manager call.
-                await manager.createOrUpdate(form as Partial<Path>);
+                await manager.createOrUpdate({ ...form } as Partial<Path>);
+
+                // the record keeps the realm it was created in, whatever the form
+                // followed meanwhile
+                if (creating && manager.data.value) {
+                    form.realmId = manager.data.value.realmId ?? '';
+                    form.parentId = manager.data.value.parentId ?? null;
+                }
             } finally {
                 busy.value = false;
             }
@@ -305,6 +314,7 @@ export default defineComponent({
                         </template>
                         <template #default>
                             <AFormPathPicker
+                                :key="resolvedRealmId"
                                 :value="v.fields.parentId.$model.value ?? ''"
                                 :query="parentQuery"
                                 @change="setParent"

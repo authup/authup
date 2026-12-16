@@ -167,10 +167,18 @@ export default defineComponent({
                 return;
             }
 
+            const creating = !isEditing.value;
+
             await manager.createOrUpdate({
                 ...form,
                 realmId: form.realmId || null,
             });
+
+            // the record keeps the realm it was created in, whatever the form
+            // followed meanwhile
+            if (creating && manager.data.value) {
+                form.realmId = manager.data.value.realmId ?? '';
+            }
         };
 
         const translationsSection = useTranslations([

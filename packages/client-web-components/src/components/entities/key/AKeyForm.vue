@@ -231,12 +231,20 @@ export default defineComponent({
                 }
             }
 
+            const creating = !isEditing.value;
+
             busy.value = true;
 
             try {
                 // string-enum form sentinels ('' = unset) widen the fields beyond
                 // the entity's literal unions — narrow for the manager call.
-                await manager.createOrUpdate(form as Partial<Key>);
+                await manager.createOrUpdate({ ...form } as Partial<Key>);
+
+                // the record keeps the realm it was created in, whatever the form
+                // followed meanwhile
+                if (creating && manager.data.value) {
+                    form.realmId = manager.data.value.realmId ?? '';
+                }
             } finally {
                 busy.value = false;
             }

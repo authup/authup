@@ -172,6 +172,7 @@ export default defineComponent({
                 return;
             }
 
+            const creating = !isEditing.value;
             const hasAttributes = Object.keys(attributes.value.patch).length > 0;
 
             await manager.createOrUpdate({
@@ -179,6 +180,12 @@ export default defineComponent({
                 realmId: form.realmId || null,
                 ...(hasAttributes ? { attributes: attributes.value.patch } : {}),
             });
+
+            // the record keeps the realm it was created in, whatever the form
+            // followed meanwhile
+            if (creating && manager.data.value) {
+                form.realmId = manager.data.value.realmId ?? '';
+            }
         };
 
         const translationsSection = useTranslations([

@@ -76,16 +76,16 @@ function assignProviderName(wrapper: Wrapper) {
 }
 
 const cases : {
-    name: string, 
-    component: Component, 
-    props?: Record<string, unknown>, 
-    fill?: (wrapper: Wrapper) => void 
+    name: string,
+    component: Component,
+    props?: Record<string, unknown>,
+    fill?: (wrapper: Wrapper) => void
 }[] = [
     { name: 'AClientForm', component: AClientForm },
     {
-        name: 'AUserForm', 
-        component: AUserForm, 
-        props: { canManage: true }, 
+        name: 'AUserForm',
+        component: AUserForm,
+        props: { canManage: true },
     },
     { name: 'ARoleForm', component: ARoleForm },
     { name: 'AScopeForm', component: AScopeForm },
@@ -116,9 +116,9 @@ const cases : {
 ];
 
 describe.each(cases)('$name in a managed realm', ({
-    component, 
-    props, 
-    fill, 
+    component,
+    props,
+    fill,
 }) => {
     it('should create the record in the realm given', async () => {
         const { wrapper, httpClient } = mountForm(component, { ...props, realmId: REALM_B });
@@ -149,7 +149,14 @@ describe.each(cases)('$name in a managed realm', ({
         await wrapper.setProps({ realmId: null } as never);
         await submit(wrapper);
 
-        expect(findWrite(httpClient)?.realmId || null).toBeNull();
+        const body = findWrite(httpClient);
+
+        // a form that needs a realm asks for one instead of submitting
+        if (body) {
+            expect(body.realmId || null).toBeNull();
+        } else {
+            expect(fieldsOf(wrapper).realmId!.$model.value).toEqual('');
+        }
     });
 });
 
@@ -172,9 +179,9 @@ describe('picks bound to the realm', () => {
             picks: ['parentId'],
         },
     ])('should drop those of $name when the realm changes, and nothing else typed in', async ({
-        component, 
-        props, 
-        picks, 
+        component,
+        props,
+        picks,
     }) => {
         const { wrapper, httpClient } = mountForm(component, { ...props, realmId: REALM_A });
 
@@ -204,11 +211,110 @@ describe('picks bound to the realm', () => {
         await submit(wrapper);
 
         expect(findWrite(httpClient)).toMatchObject({
-            name: 'provider', 
-            realmId: REALM_B, 
-            enrollmentPolicyId: null, 
+            name: 'provider',
+            realmId: REALM_B,
+            enrollmentPolicyId: null,
         });
     });
+});
+
+describe('a realm changed while the form is open', () => {
+    const readsOf = (httpClient: FakeClient, path: string) => httpClient.requests
+        .filter((request) => request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === path)
+        .map((request) => decodeURIComponent(request.url));
+
+    it.each([
+        {
+            name: 'AClientForm',
+            component: AClientForm,
+            paths: ['/paths', '/policies'],
+        },
+        {
+            name: 'AUserForm',
+            component: AUserForm,
+            props: { canManage: true },
+            paths: ['/paths'],
+        },
+        {
+            name: 'APathForm',
+            component: APathForm,
+            paths: ['/paths'],
+        },
+        {
+            name: 'AIdentityProviderLdapForm',
+            component: AIdentityProviderLdapForm,
+            props: { sections: ['enrollment'] },
+            paths: ['/policies'],
+        },
+    ])('should offer the folders and policies of the new one in $name', async ({
+        component,
+        props,
+        paths,
+    }) => {
+        const { wrapper, httpClient } = mountForm(component, { ...props, realmId: REALM_A });
+
+        await flushPromises();
+        await wrapper.setProps({ realmId: REALM_B } as never);
+        await flushPromises();
+
+        paths.forEach((path) => expect(readsOf(httpClient, path).at(-1)).toContain(REALM_B));
+    });
+
+    it.each([
+        {
+            name: 'AUserForm',
+            component: AUserForm,
+            props: { canManage: true },
+            pick: 'pathId',
+        },
+        { name: 'ARoleForm', component: ARoleForm },
+        { name: 'AScopeForm', component: AScopeForm },
+        { name: 'AKeyForm', component: AKeyForm },
+        {
+            name: 'APathForm',
+            component: APathForm,
+            pick: 'parentId',
+        },
+    ])('should keep the realm $name was created in when the create is under way', async ({
+        component,
+        props,
+        pick,
+    }) => {
+        const { wrapper, httpClient } = mountForm(component, { ...props, realmId: REALM_A });
+
+        await flushPromises();
+        setField(wrapper, 'name', 'created');
+
+        if (pick) {
+            setField(wrapper, pick, PICK_ID);
+        }
+
+        await flushPromises();
+        wrapper.findComponent(AFormSubmit).vm.$emit('submit');
+        await wrapper.setProps({ realmId: REALM_B } as never);
+        await submit(wrapper);
+
+        expect(httpClient.requests.filter((request) => request.method === 'POST')).toHaveLength(2);
+        expect(findWrite(httpClient)).toMatchObject({ realmId: REALM_A, ...(pick ? { [pick]: PICK_ID } : {}) });
+    });
+});
+
+it('should start from the folder and policy of a client template in the same realm only', async () => {
+    const entity = {
+        name: 'template',
+        realmId: REALM_A,
+        pathId: PICK_ID,
+        accessPolicyId: PICK_ID,
+    } as Client;
+
+    for (const [realmId, pick] of [[REALM_A, PICK_ID], [REALM_B, null]]) {
+        const { wrapper } = mountForm(AClientForm, { entity, realmId });
+
+        await flushPromises();
+
+        expect(fieldsOf(wrapper).pathId!.$model.value).toEqual(pick);
+        expect(fieldsOf(wrapper).accessPolicyId!.$model.value).toEqual(pick);
+    }
 });
 
 it('should leave an existing client in its realm, with its folder', async () => {

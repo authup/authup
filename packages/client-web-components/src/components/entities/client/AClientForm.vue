@@ -183,6 +183,13 @@ export default defineComponent({
         const isSecretRotatable = computed(() => isEditing.value &&
             manager.data.value?.authMethod === ClientAuthMethod.SECRET);
 
+        // A folder or policy of another realm is refused, so neither outlives
+        // the realm it was picked in.
+        function resetRealmPicks() {
+            form.pathId = null;
+            form.accessPolicyId = null;
+        }
+
         function initForm() {
             if (props.name) {
                 form.name = props.name;
@@ -195,25 +202,12 @@ export default defineComponent({
             }
 
             form.realmId = realmId.value ?? '';
+
+            // a template may come from another realm
+            if (!isEditing.value && manager.data.value?.realmId && manager.data.value.realmId !== form.realmId) {
+                resetRealmPicks();
+            }
         }
-
-        // An open create form follows the realm it is given.
-        watch(realmId, (value) => {
-            if (!isEditing.value) {
-                form.realmId = value ?? '';
-            }
-        });
-
-        // A folder or policy of another realm is refused, so neither outlives
-        // the realm it was picked in.
-        watch(() => form.realmId, () => {
-            if (isEditing.value) {
-                return;
-            }
-
-            form.pathId = null;
-            form.accessPolicyId = null;
-        });
 
         // Secrets must stay unpredictable, so they can't be seeded from a
         // hydration-stable value the way names are. Generate the initial secret
@@ -253,6 +247,20 @@ export default defineComponent({
         );
 
         initForm();
+
+        // An open create form follows the realm it is given.
+        watch(realmId, (value) => {
+            if (!isEditing.value) {
+                form.realmId = value ?? '';
+            }
+        });
+
+        // after the form is filled: its own values are no realm change
+        watch(() => form.realmId, () => {
+            if (!isEditing.value) {
+                resetRealmPicks();
+            }
+        });
 
         // An update never carries the mode, and carries the secret only when
         // the client is plain and the field changed: the server answers 400
@@ -625,6 +633,7 @@ export default defineComponent({
                             </template>
                             <template #default>
                                 <AFormPathPicker
+                                    :key="resolvedRealmId"
                                     :value="v.fields.pathId.$model.value ?? ''"
                                     :query="pathQuery"
                                     @change="(input: string[]) => {
@@ -884,6 +893,7 @@ export default defineComponent({
                                 </template>
                                 <template #default>
                                     <AFormPolicyPicker
+                                        :key="resolvedRealmId"
                                         :value="v.fields.accessPolicyId.$model.value"
                                         :query="policyQuery"
                                         @change="(input: string[]) => {

@@ -174,6 +174,7 @@ export default defineComponent({
                 </template>
                 <template #default>
                     <AFormPolicyPicker
+                        :key="realmId"
                         :value="policyField.$model.value"
                         :query="policyQuery"
                         @change="onPolicyChange"
