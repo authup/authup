@@ -7,4 +7,5 @@
 
 export * from './bearer-token/index.ts';
 export * from './certificate-binding/index.ts';
+export * from './upstream-error/index.ts';
 export * from './verifier/index.ts';

@@ -13,6 +13,13 @@ The `properties` of a `remote` (AuthZEN) policy may not name a credential field 
 withholds from its own reads, such as `password`, `secret`, `clientSecret` or `email`. Writing such
 a policy answers `400`. A stored or provisioned policy that names one denies until the field is removed.
 
+### `buildActor` rejects with an upstream error when the catalog cannot be read
+
+An actor of `@authup/server-adapter-web` passed a failed read of `GET /authorization` through as the
+HTTP client's own error, with authup's status and the address asked in its message. It now rejects
+with `UpstreamError` (502) or `UpstreamTimeoutError` (504), the original failure as `cause`. An
+error handler matching the client error must match these instead.
+
 ## Next release (after v1.0.0-beta.78)
 
 ### Users can no longer write their own custom attributes

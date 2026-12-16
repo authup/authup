@@ -5,32 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isClientErrorDueTimeout } from '@authup/core-http-kit';
-import { UpstreamError, UpstreamTimeoutError, isUpstreamError } from '@authup/errors';
-import { isObject } from '@authup/kit';
+import { UpstreamError } from '@authup/errors';
 import { JWTError, isJWTError } from '@authup/specs';
 import { VouchlyErrorCode, isVouchlyError } from 'vouchly';
-
-const CAUSE_DEPTH_MAX = 10;
-
-function findCause(input: unknown, match: (value: unknown) => boolean) : unknown {
-    let current = input;
-
-    for (let i = 0; i < CAUSE_DEPTH_MAX && isObject(current); i++) {
-        if (match(current)) {
-            return current;
-        }
-
-        current = current.cause;
-    }
-
-    return undefined;
-}
-
-function isTimeout(input: unknown) : boolean {
-    return (isVouchlyError(input) && input.code === VouchlyErrorCode.TIMEOUT) ||
-        isClientErrorDueTimeout(input);
-}
+import { findUpstreamError } from '../upstream-error/module.ts';
 
 /**
  * An introspection request carries nothing but the token, so a 400 is
@@ -58,11 +36,7 @@ export function toVerificationError(input: unknown, signal?: AbortSignal) : unkn
         return input;
     }
 
-    if (findCause(input, isTimeout)) {
-        return new UpstreamTimeoutError({ cause: input });
-    }
-
-    const upstream = findCause(input, isUpstreamError);
+    const upstream = findUpstreamError(input);
 
     if (upstream) {
         return upstream;

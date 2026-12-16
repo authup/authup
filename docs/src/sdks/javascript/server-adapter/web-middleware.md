@@ -104,6 +104,12 @@ Without a `catalogCache` every evaluation is denied. `grants` are the token's ow
 (wire form), passed to the evaluator as they are. `actor.grants()` resolves them against the catalog
 to `PermissionPolicyBinding`s, lazily and once; `narrowGrants` keeps only the grants those bindings name.
 
+When the catalog cannot be read, an evaluation and `actor.grants()` reject with `UpstreamError`
+(`upstream_error`, HTTP 502), or with `UpstreamTimeoutError` (`upstream_timeout`, HTTP 504) when the
+read ran out of time. The original failure is the `cause`: a `401` authup answered to your own client
+is never the status of your caller's request. The next evaluation reads the catalog again. Set the
+`timeout` of the client the cache reads with, in milliseconds, to bound the read.
+
 ## Key caching
 
 Local verification (no `creator`) caches each signing key per realm and key id for 5 minutes, in
