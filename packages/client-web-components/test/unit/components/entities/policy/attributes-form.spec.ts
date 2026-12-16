@@ -630,4 +630,29 @@ describe('AAttributesPolicyForm on an untyped field', () => {
 
         wrapper.unmount();
     });
+
+    it('should name the rule builder by the label of its group, and share no id between its controls', async () => {
+        const wrapper = await mountStored({ $or: [{ name: 'a' }, { age: 5, active: true }] });
+
+        const query = wrapper.get('[data-attributes-policy-query]');
+        const builder = query.get('[data-attributes-rule-group]');
+
+        expect(builder.attributes('role')).toEqual('group');
+        expect(query.get(`[id="${builder.attributes('aria-labelledby')}"]`).text()).toEqual('Query');
+
+        const ids = query.findAll('[id]').map((el) => el.attributes('id'));
+
+        expect(new Set(ids).size).toEqual(ids.length);
+
+        const nested = builder.get('[data-attributes-rule-group]');
+
+        expect(nested.attributes('aria-label')).toEqual('All of');
+
+        // the JSON editor is one control, so it takes the id the label points at
+        await wrapper.get('[data-attributes-policy-mode="json"]').trigger('click');
+
+        expect(query.get('textarea').attributes('id')).toEqual(query.get('label').attributes('for'));
+
+        wrapper.unmount();
+    });
 });
