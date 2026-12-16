@@ -660,6 +660,42 @@ describe('app/modules/provisioning', () => {
         await expect(source.load()).rejects.toThrow(/reserved/);
     });
 
+    it('should bind the default policy to a wildcard permission of a realm created at runtime', async () => {
+        const realmRepository = di.resolve<Repository<Realm>>(RealmEntity);
+        const permissionRepository = dataSource.getRepository(PermissionEntity);
+        const source = {
+            async load() {
+                return {
+                    realms: [{
+                        attributes: { name: '*' },
+                        relations: { permissions: [{ attributes: { name: 'wildcard_runtime' } }] },
+                    }],
+                };
+            },
+        };
+
+        await new ProvisionerModule([new DefaultProvisioningSource(), source]).setup(di);
+
+        const realm = await realmRepository.save(
+            realmRepository.create({ name: `wc-policy-${randomUUID().slice(0, 8)}` }),
+        );
+
+        try {
+            await di.resolve(ProvisioningInjectionKey.WildcardRealmProvisioner).ensureForRealm(realm);
+
+            const permission = await permissionRepository.findOneByOrFail({ name: 'wildcard_runtime', realmId: realm.id });
+            const bound = await dataSource.getRepository(PermissionPolicyEntity).find({
+                where: { permissionId: permission.id },
+                relations: { policy: true },
+            });
+
+            expect(bound.map((row) => row.policy.name)).toEqual([SystemPolicyName.DEFAULT]);
+        } finally {
+            await permissionRepository.delete({ name: 'wildcard_runtime' });
+            await realmRepository.delete({ id: realm.id });
+        }
+    });
+
     it('should apply a wildcard realm entry to every realm', async () => {
         const realmRepository = di.resolve<Repository<Realm>>(RealmEntity);
         const clientRepository = di.resolve<Repository<Client>>(ClientEntity);

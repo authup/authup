@@ -25,6 +25,8 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
 
     protected permissionPolicyRepository?: IPermissionPolicyRepository;
 
+    protected defaultPolicyName?: string;
+
     constructor(ctx: PermissionProvisioningSynchronizerContext) {
         super();
 
@@ -32,6 +34,7 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
         this.realmRepairer = ctx.realmRepairer;
         this.policyRepository = ctx.policyRepository;
         this.permissionPolicyRepository = ctx.permissionPolicyRepository;
+        this.defaultPolicyName = ctx.defaultPolicyName;
     }
 
     async synchronize(input: PermissionProvisioningEntity): Promise<PermissionProvisioningEntity> {
@@ -40,6 +43,7 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
         const strategy = normalizeEntityProvisioningStrategy(input.strategy);
 
         const lookup = await findOwnedEntity(this.repository, input.attributes);
+        let created = false;
         let attributes = lookup.entity;
 
         if (
@@ -81,11 +85,14 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
                     break;
             }
         } else {
+            created = true;
             attributes = await this.repository.save(this.repository.create(input.attributes));
         }
 
         if (input.relations?.policies && input.relations.policies.length > 0) {
             await this.synchronizePolicies(attributes, input.relations.policies);
+        } else if (created) {
+            await this.bindDefaultPolicy(attributes);
         }
 
         return {
@@ -165,14 +172,39 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
                 continue;
             }
 
-            const entry = this.permissionPolicyRepository.create({
-                permissionId: permission.id,
-                permissionRealmId: permission.realmId,
-                policyId: policy.id,
-                policyRealmId: policy.realmId,
-            });
-
-            await this.permissionPolicyRepository.save(entry);
+            await this.bindPolicy(this.permissionPolicyRepository, permission, policy);
         }
+    }
+
+    /**
+     * Only the global row counts: an owned policy may carry the same name.
+     */
+    private async bindDefaultPolicy(permission: Permission): Promise<void> {
+        if (!this.defaultPolicyName || !this.policyRepository || !this.permissionPolicyRepository) {
+            return;
+        }
+
+        const policy = await this.policyRepository.findOneBy({
+            name: this.defaultPolicyName,
+            realmId: null,
+            clientId: null,
+        });
+
+        if (policy) {
+            await this.bindPolicy(this.permissionPolicyRepository, permission, policy);
+        }
+    }
+
+    private async bindPolicy(
+        repository: IPermissionPolicyRepository,
+        permission: Permission,
+        policy: Policy,
+    ): Promise<void> {
+        await repository.save(repository.create({
+            permissionId: permission.id,
+            permissionRealmId: permission.realmId,
+            policyId: policy.id,
+            policyRealmId: policy.realmId,
+        }));
     }
 }

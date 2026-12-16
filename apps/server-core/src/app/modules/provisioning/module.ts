@@ -246,6 +246,9 @@ export class ProvisionerModule implements IModule {
             realmRepairer,
             policyRepository,
             permissionPolicyRepository,
+            defaultPolicyName: config.permissionsDefaultPolicyAssignment ?
+                SystemPolicyName.DEFAULT :
+                undefined,
         });
 
         const roleSynchronizer = new RoleProvisioningSynchronizer({
