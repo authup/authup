@@ -21,9 +21,11 @@ import {
     it,
 } from 'vitest';
 import {
+    assertCertificateNamesComparable,
     assertCertificateValueOwner,
     canonicalizeCertificateSubject,
     canonicalizeCertificateValue,
+    readCertificateValue,
     readCertificateValues,
 } from '../../../../src/core/client-certificate/index.ts';
 
@@ -206,16 +208,16 @@ describe('core/client-certificate/value', () => {
             expect(readCertificateValues(certificate, DNS)).toEqual(['b.example.com']);
             expect(readCertificateValues(certificate, URI)).toEqual([]);
         });
+    });
 
+    describe('assertCertificateNamesComparable', () => {
         it('refuses a certificate with more names than the limit', async () => {
             const names = Array.from({ length: 101 }, (_, index) => ({ type: 'dns' as const, value: `a${index}.example.com` }));
+            const accepted = await buildWithNames(...names.slice(0, 100));
+            const refused = await buildWithNames(...names);
 
-            expect(readCertificateValues(await buildWithNames(...names.slice(0, 100)), DNS)).toHaveLength(100);
-
-            const certificate = await buildWithNames(...names);
-
-            expect(() => readCertificateValues(certificate, DNS)).toThrow(ValidationError);
-            expect(() => readCertificateValues(certificate, URI)).toThrow(ValidationError);
+            expect(() => assertCertificateNamesComparable(accepted)).not.toThrow();
+            expect(() => assertCertificateNamesComparable(refused)).toThrow(ValidationError);
         });
 
         it('refuses a certificate with two subject alternative name extensions', async () => {
@@ -224,7 +226,23 @@ describe('core/client-certificate/value', () => {
                 new SubjectAlternativeNameExtension([{ type: 'dns', value: 'b.example.com' }]),
             ]);
 
-            expect(() => readCertificateValues(certificate, DNS)).toThrow(ValidationError);
+            expect(() => assertCertificateNamesComparable(certificate)).toThrow(ValidationError);
+            expect(() => readCertificateValue(certificate, SUBJECT)).toThrow(ValidationError);
+        });
+
+        it('accepts a certificate without alternative names', async () => {
+            const certificate = await build([]);
+
+            expect(() => assertCertificateNamesComparable(certificate)).not.toThrow();
+        });
+    });
+
+    describe('readCertificateValue', () => {
+        it('says that the name in the certificate is the problem', async () => {
+            const certificate = await buildWithNames({ type: 'dns', value: 'etl_1.example.com' });
+
+            expect(() => readCertificateValue(certificate, DNS)).toThrow(/^The DNS name in the certificate can not be used\. .*letters, digits, hyphens/);
+            expect(() => canonicalizeCertificateValue(DNS, 'etl_1.example.com')).toThrow(/^A DNS name may contain ASCII letters, digits, hyphens/);
         });
     });
 

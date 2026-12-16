@@ -115,9 +115,12 @@ Rules that follow from this:
   new identity and delete the old one.
 - The same anchor, type and value belong to one client only. The server answers
   `409` for a duplicate, and `400` for a value that does not fit the type, a CA
-  certificate pasted by mistake, or an anchor of another realm.
-- A certificate with more than 100 subject alternative names matches no `dns`
-  or `uri` identity.
+  certificate pasted by mistake, or an anchor of another realm. On MySQL, two
+  values of one type and anchor that differ only in letter case or accents also
+  count as duplicates.
+- For a client with at least one identity, a certificate with more than 100
+  subject alternative names, or with two subject alternative name extensions,
+  is refused, whatever the type of the identities.
 
 #### Subject
 
@@ -134,8 +137,9 @@ than a space around it.
 #### DNS name
 
 Letter case and a trailing dot make no difference. The value must be a host
-name: wildcards (`*.example.com`) and IP addresses are refused, and a wildcard
-in a certificate matches nothing. A host name in the subject (`CN=`) is not a
+name of ASCII letters, digits, hyphens and dots: wildcards (`*.example.com`), IP
+addresses and names with an underscore are refused, and such a name in a
+certificate matches nothing. A host name in the subject (`CN=`) is not a
 DNS name; use the type `subject` for such a certificate.
 
 Servers often get certificates for their host name too. Make sure that whoever

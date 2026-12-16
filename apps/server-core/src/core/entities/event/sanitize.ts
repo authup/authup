@@ -72,7 +72,7 @@ export const ENTITY_RECORDED_KEYS : Partial<Record<`${EntityType}`, string[]>> =
 
 const DATA_VALUE_MAX_LENGTH = 512;
 
-const DATA_VALUE_MAX_LENGTHS : Record<string, number> = { capabilities: OAUTH2_CAPABILITY_MAX_BYTES };
+const DATA_VALUE_MAX_LENGTHS : Partial<Record<(typeof DATA_KEY_ALLOW_LIST)[number], number>> = { capabilities: OAUTH2_CAPABILITY_MAX_BYTES };
 
 function isDiffScalar(value: unknown): value is string | number | boolean | null {
     return value === null ||
@@ -133,13 +133,14 @@ export function sanitizeEventData(
     const recordedKeys = event?.scope === EventScope.ENTITY ?
         ENTITY_RECORDED_KEYS[event.refType as `${EntityType}`] ?? [] :
         [];
+    const maxLengths: Record<string, number | undefined> = DATA_VALUE_MAX_LENGTHS;
     const output: Record<string, any> = {};
 
     for (const key of [...DATA_KEY_ALLOW_LIST, ...recordedKeys]) {
         const value = input[key];
 
         if (typeof value === 'string') {
-            const maxLength = DATA_VALUE_MAX_LENGTHS[key] ?? DATA_VALUE_MAX_LENGTH;
+            const maxLength = maxLengths[key] ?? DATA_VALUE_MAX_LENGTH;
 
             output[key] = value.length > maxLength ?
                 value.substring(0, maxLength) :

@@ -55,7 +55,7 @@ function canonicalizeHostName(input: string): string {
         name.length > HOST_NAME_MAX_LENGTH ||
         NUMBER_PATTERN.test(labels.at(-1)!)
     ) {
-        throw new ValidationError('The DNS name must be a host name without a wildcard, for example etl.example.com.');
+        throw new ValidationError('A DNS name may contain ASCII letters, digits, hyphens and dots only, for example etl.example.com. Wildcards, underscores and IP addresses are not supported.');
     }
 
     return name.toLowerCase();
@@ -102,6 +102,27 @@ export function canonicalizeCertificateValue(type: CertificateValueType, input: 
 }
 
 /**
+ * Refuses a certificate whose names can not be compared as a whole. It
+ * applies to every type of identity: whether a certificate is accepted must
+ * not depend on which identities a client has besides the matching one.
+ */
+export function assertCertificateNamesComparable(certificate: X509Certificate): void {
+    const extensions = certificate.getExtensions(SubjectAlternativeNameExtension);
+
+    // Which of two lists counts differs between readers (RFC 5280 section 4.2
+    // allows one).
+    if (extensions.length > 1) {
+        throw new ValidationError('The certificate has more than one subject alternative name extension.');
+    }
+
+    const count = extensions[0]?.names.items.length ?? 0;
+
+    if (count > MAX_ALTERNATIVE_NAMES) {
+        throw new ValidationError(`The certificate has more than ${MAX_ALTERNATIVE_NAMES} subject alternative names.`);
+    }
+}
+
+/**
  * The values of the type an identity can be compared with. A value no
  * identity can hold, such as a wildcard host name, is left out.
  */
@@ -129,6 +150,8 @@ export function readCertificateValues(certificate: X509Certificate, type: Certif
  * The one value of the type a certificate carries.
  */
 export function readCertificateValue(certificate: X509Certificate, type: CertificateValueType): string {
+    assertCertificateNamesComparable(certificate);
+
     if (type === ClientCertificateIdentityType.SUBJECT) {
         return readStorableSubject(certificate);
     }
@@ -144,7 +167,15 @@ export function readCertificateValue(certificate: X509Certificate, type: Certifi
         throw new ValidationError(`The certificate has more than one ${label}. Enter the value instead.`);
     }
 
-    return canonicalizeCertificateValue(type, name);
+    try {
+        return canonicalizeCertificateValue(type, name);
+    } catch (e) {
+        if (isValidationError(e)) {
+            throw new ValidationError(`The ${label} in the certificate can not be used. ${e.message}`);
+        }
+
+        throw e;
+    }
 }
 
 /**
@@ -173,19 +204,7 @@ function readAlternativeNames(
     certificate: X509Certificate,
     type: `${keyof typeof GENERAL_NAME_TYPES}`,
 ): string[] {
-    const extensions = certificate.getExtensions(SubjectAlternativeNameExtension);
-
-    // Which of two lists counts differs between readers (RFC 5280 section 4.2
-    // allows one).
-    if (extensions.length > 1) {
-        throw new ValidationError('The certificate has more than one subject alternative name extension.');
-    }
-
-    const names = extensions[0]?.names.items ?? [];
-
-    if (names.length > MAX_ALTERNATIVE_NAMES) {
-        throw new ValidationError(`The certificate has more than ${MAX_ALTERNATIVE_NAMES} subject alternative names.`);
-    }
+    const names = certificate.getExtension(SubjectAlternativeNameExtension)?.names.items ?? [];
 
     return names
         .filter((name) => name.type === GENERAL_NAME_TYPES[type])

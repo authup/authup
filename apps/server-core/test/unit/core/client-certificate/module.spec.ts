@@ -760,6 +760,33 @@ describe('ClientCertificateValidator with certificate identities', () => {
             expect(findManyBy).toHaveBeenCalledWith({ clientId: CLIENT_ID });
         });
 
+        it.each([
+            ['too many names', [Array.from({ length: 101 }, (_, index) => `a${index}.example.com`)]],
+            ['two lists of names', [['a0.example.com'], ['b.example.com']]],
+        ])('refuses a certificate with %s whatever identities a client has', async (_label, lists) => {
+            const anchor = trust(ca);
+            const certificate = present(await issue({ extensions: lists.map((names) => new SubjectAlternativeNameExtension(names.map((value) => ({ type: 'dns' as const, value })))) }));
+
+            identify(anchor);
+            await expectRefused(certificate);
+            await expectAccepted(present(leaf));
+
+            identify(anchor, { type: 'dns', value: 'a0.example.com' });
+            await expectRefused(certificate);
+            await expectAccepted(present(leaf));
+        });
+
+        it('keeps the URI rule for a client without identities whatever the number of names', async () => {
+            const certificate = present(await issueWithNames([
+                { type: 'url', value: buildClientCertificateURI(CLIENT_ID) },
+                ...Array.from({ length: 101 }, (_, index) => ({ type: 'dns' as const, value: `a${index}.example.com` })),
+            ]));
+
+            trust(ca);
+
+            await expect(validator.validateForAuthentication(client(), certificate)).resolves.toBeUndefined();
+        });
+
         it('refuses a certificate with two lists of names', async () => {
             identify(trust(ca), { type: 'dns', value: HOST });
 

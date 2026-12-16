@@ -118,7 +118,9 @@ is the separate management-API Basic authenticator and accepts `secret` only.
   rule. Type and value are compared in code, never by the query alone (mysql's
   collation ignores case). A name no identity can hold (a wildcard, non-ASCII)
   is left out of the comparison; more than 100 names or two SAN extensions
-  refuse the certificate. A `uri` in `urn:authup:client:` must name the owner.
+  refuse the certificate for every client with an identity, whatever its type,
+  at the token endpoint and in `resolveClientId` alike (an empty list would
+  hide a second client's name). A `uri` in `urn:authup:client:` must name the owner.
   Offline: no AIA/CRL/OCSP.
 - `tokenBindingMethod: tls` stamps `cnf: { "x5t#S256": <thumbprint> }` on
   access, refresh and MFA tickets. Binding accepts any current non-CA leaf,

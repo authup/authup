@@ -26,7 +26,7 @@ import {
 } from '@authup/core-kit';
 import { ValidationError, isValidationError } from '@authup/errors';
 import { base64URLEncode } from '@authup/kit';
-import { readCertificateValues } from './value.ts';
+import { assertCertificateNamesComparable, readCertificateValues } from './value.ts';
 import type {
     ClientCertificateEvidence,
     ClientCertificateValidatorContext,
@@ -110,9 +110,17 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
 
         // One identity switches the URI SAN rule off: otherwise every other
         // CA of the realm could still vouch for the client.
-        const isTrusted = identities.length > 0 ?
-            (await this.filterPresented(identities, client.realmId, evidence)).length > 0 :
-            await this.isTrustedByURI(client, evidence);
+        let isTrusted: boolean;
+
+        if (identities.length > 0) {
+            assertCertificateNamesComparable(evidence.certificate);
+
+            const presented = await this.filterPresented(identities, client.realmId, evidence);
+
+            isTrusted = presented.length > 0;
+        } else {
+            isTrusted = await this.isTrustedByURI(client, evidence);
+        }
 
         if (!isTrusted) {
             throw new ValidationError('The client certificate is not trusted in this realm.');
@@ -125,6 +133,8 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
     ): Promise<string | null> {
         try {
             const evidence = this.readForAuthentication(input);
+
+            assertCertificateNamesComparable(evidence.certificate);
 
             const values = Object.values(ClientCertificateIdentityType)
                 .flatMap((type) => readCertificateValues(evidence.certificate, type));
