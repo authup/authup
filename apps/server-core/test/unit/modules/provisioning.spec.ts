@@ -7,6 +7,8 @@
 
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
 import type { CompositePolicy } from '@authup/access';
 import { DecisionStrategy } from '@authup/kit';
@@ -38,6 +40,7 @@ import { In, IsNull } from 'typeorm';
 import {
     afterAll,
     beforeAll,
+    beforeEach,
     describe,
     expect,
     it,
@@ -72,8 +75,9 @@ import { Container } from 'eldin';
 import type { IContainer } from 'eldin';
 import { ClientCertificateValidator } from '../../../src/core/client-certificate/index.ts';
 import { PolicyProvisioningSynchronizer, SYSTEM_CLIENT_SCOPE_NAMES } from '../../../src/core/index.ts';
+import type { ClientProvisioningEntity } from '../../../src/core/provisioning/entities/client/index.ts';
 import type { ClientCertificateIdentityProvisioningEntity } from '../../../src/core/provisioning/entities/client-certificate-identity/index.ts';
-import type { RealmProvisioningRelations } from '../../../src/core/provisioning/entities/realm/index.ts';
+import type { RealmProvisioningEntity, RealmProvisioningRelations } from '../../../src/core/provisioning/entities/realm/index.ts';
 import type { PolicyProvisioningEntity } from '../../../src/core/provisioning/entities/policy/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../src/core/provisioning/strategy/index.ts';
 import { PolicyRepository } from '../../../src/app/modules/database/repositories/policy/index.ts';
@@ -600,6 +604,104 @@ describe('app/modules/provisioning', () => {
         ]).setup(di);
 
         expect(await dataSource.getRepository(RealmEntity).countBy({ name: realmName })).toEqual(1);
+    });
+
+    describe('with the URI of a client that can not be applied', () => {
+        const uri = buildClientCertificateURI(randomUUID());
+
+        const build = (
+            realm: string,
+            client: string,
+            value: string,
+            strategy?: ClientProvisioningEntity['strategy'],
+            identityStrategy?: ClientCertificateIdentityProvisioningEntity['strategy'],
+        ): RealmProvisioningEntity => ({
+            attributes: { name: realm },
+            relations: {
+                clients: [{
+                    ...(strategy ? { strategy } : {}),
+                    attributes: { name: client },
+                    relations: {
+                        certificateIdentities: [{
+                            ...(identityStrategy ? { strategy: identityStrategy } : {}),
+                            attributes: {
+                                trustAnchor: 'partner-ca',
+                                type: 'uri',
+                                value,
+                            },
+                        }],
+                    },
+                }],
+            },
+        });
+
+        const provision = (...realms: RealmProvisioningEntity[]) => new ProvisionerModule([
+            { load: async () => ({ realms: structuredClone(realms) }) },
+        ]).setup(di);
+
+        let realmName: string;
+        let clientName: string;
+
+        beforeEach(() => {
+            realmName = `pin-${randomUUID().slice(0, 8)}`;
+            clientName = `etl-${randomUUID().slice(0, 8)}`;
+        });
+
+        async function expectNothingWritten() {
+            expect(await dataSource.getRepository(RealmEntity).countBy({ name: realmName })).toEqual(0);
+            expect(await dataSource.getRepository(ClientEntity).countBy({ name: clientName })).toEqual(0);
+        }
+
+        it.each([
+            ['unset', undefined, uri],
+            ['createOnly', { type: 'createOnly' }, uri],
+            ['createOnly, in another spelling', { type: 'createOnly' }, uri.toUpperCase()],
+        ] as [string, ClientProvisioningEntity['strategy'], string][])('should refuse it for a client whose strategy is %s', async (_label, strategy, value) => {
+            for (let i = 0; i < 2; i++) {
+                await expect(provision(build(realmName, clientName, value, strategy)))
+                    .rejects.toThrow(new RegExp(`'partner-ca'.*'${value}'.*'${clientName}'.*'${realmName}'.*merge`));
+            }
+
+            await expectNothingWritten();
+        });
+
+        it('should refuse it in a wildcard entry whatever the strategy', async () => {
+            for (const strategy of [undefined, { type: 'merge' }, { type: 'replace' }] as ClientProvisioningEntity['strategy'][]) {
+                await expect(provision(
+                    build('*', clientName, uri, strategy),
+                    { attributes: { name: realmName } },
+                )).rejects.toThrow(new RegExp(`'partner-ca'.*'${uri}'.*'${clientName}'.*wildcard.*merge`));
+            }
+
+            await expectNothingWritten();
+        });
+
+        it('should judge the strategy an explicit realm leaves the client with', async () => {
+            const wildcard = build('*', clientName, 'spiffe://example.org/etl', { type: 'merge' });
+
+            await expect(provision(wildcard, build(realmName, clientName, uri)))
+                .rejects.toThrow(new RegExp(`'${uri}'.*'${realmName}'`));
+
+            await expectNothingWritten();
+        });
+
+        it('should refuse it from a file', async () => {
+            const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'authup-pin-'));
+
+            try {
+                await fs.writeFile(path.join(cwd, 'pin.json'), JSON.stringify({ realms: [build(realmName, clientName, uri)] }));
+
+                await expect(new ProvisionerModule([new FileProvisioningSource({ cwd })]).setup(di)).rejects.toThrow(uri);
+            } finally {
+                await fs.rm(cwd, { recursive: true });
+            }
+
+            await expectNothingWritten();
+        });
+
+        it('should leave a removal alone', async () => {
+            await expect(provision(build(realmName, clientName, uri, undefined, { type: 'absent' }))).resolves.toBeUndefined();
+        });
     });
 
     it.each([

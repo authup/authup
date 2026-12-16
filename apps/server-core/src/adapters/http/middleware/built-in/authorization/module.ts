@@ -74,7 +74,7 @@ import {
     setRequestTokenPayload,
     useRequestTokenPayload,
 } from '../../../request/index.ts';
-import { describeCertificateSubject, isForwardAuthPath } from './forward-auth.ts';
+import { describeCertificate, isForwardAuthPath } from './forward-auth.ts';
 import { isOAuth2IssuancePath } from './issuance.ts';
 import type {
     HTTPAuthorizationMiddlewareContext,
@@ -227,9 +227,9 @@ export class AuthorizationMiddleware {
         let evidence : ClientCertificateEvidence | undefined;
 
         const refuse = (reason: string) => {
-            const subject = evidence ? ` Certificate subject: ${describeCertificateSubject(evidence.certificate)}.` : '';
+            const certificate = evidence ? ` ${describeCertificate(evidence)}.` : '';
 
-            setRequestForwardAuthRefusal(event, `${reason}.${subject}`);
+            setRequestForwardAuthRefusal(event, `${reason}.${certificate}`);
         };
 
         try {

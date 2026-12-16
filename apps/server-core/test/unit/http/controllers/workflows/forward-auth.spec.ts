@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { X509Certificate } from 'node:crypto';
+import { X509Certificate, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { request as createHTTPRequest } from 'node:http';
 import { BuiltInPolicyType } from '@authup/access';
@@ -528,6 +528,7 @@ describe('GET /forward-auth', () => {
 
             expect(warnings).toHaveLength(1);
             expect(warnings[0]).toContain(JSON.stringify(new X509Certificate(UNKNOWN_LEAF_PEM).subject.split('\n')[0]).slice(1, -1));
+            expect(warnings[0]).toContain(createHash('sha256').update(new X509Certificate(UNKNOWN_LEAF_PEM).raw).digest('base64url'));
             expect(warnings[0]).not.toContain(headers['client-cert']!.slice(1, 40));
             expect(warnings[0]).not.toContain('\n');
         });

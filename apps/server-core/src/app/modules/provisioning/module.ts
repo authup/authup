@@ -179,8 +179,9 @@ export class ProvisionerModule implements IModule {
         }
 
         assertCertificateIdentitiesConsistent([
-            ...(data.realms ?? []),
+            // first, since its clients are merged into every explicit entry
             ...(wildcardEntry ? [wildcardEntry] : []),
+            ...(data.realms ?? []),
         ]);
 
         const dataSource = container.resolve(DatabaseInjectionKey.DataSource);

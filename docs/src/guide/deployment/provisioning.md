@@ -816,12 +816,28 @@ the part behind `DNS:` or `URI:`:
 openssl x509 -in client.crt -noout -ext subjectAltName
 ```
 
-The URI `urn:authup:client:<client-uuid>` needs no entry: a client without a
-certificate identity is recognised by it at the token endpoint, below any trusted
-CA of its realm. Declare it only to pin it to one CA. The uuid must be the one of
-the client itself, otherwise the startup fails before any identity is removed.
-Since Authup assigns the uuid when it creates the client, this is possible only
-for a client that already exists, with `merge`.
+It needs OpenSSL 1.1.1 or later. The `openssl` that comes with macOS is LibreSSL
+and does not know `-ext`; use `openssl x509 -in client.crt -noout -text` there
+and look for `Subject Alternative Name`.
+
+The URI `urn:authup:client:<client-uuid>` needs no entry at the token endpoint: a
+client without a certificate identity is recognised by it there, below any
+trusted CA of its realm. Declare it to pin it to one CA, or to let
+[forward auth](../development/api-oauth2.md#forward-auth-for-a-reverse-proxy)
+find the client by it, which looks at certificate identities only.
+
+Such an entry names one client that already exists, since Authup assigns the uuid
+when it creates the client. The startup therefore fails, before anything is
+written, when the entry stands
+
+- in the [wildcard entry](#realm-wildcard-name), where every realm has a client
+  with a uuid of its own, or
+- under a client whose strategy is `createOnly` or not set, since a new client
+  gets another uuid and an existing one is left alone.
+
+Declare it in the entry of the realm, with `merge` on the existing client, or add
+it in the admin console. With another uuid than the client's the startup fails
+before any identity is removed.
 
 An identity is its anchor, type and value, so an existing one is left alone by
 every strategy except `absent`, which removes it. An unknown trust anchor, or a

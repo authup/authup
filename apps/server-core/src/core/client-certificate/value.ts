@@ -179,15 +179,20 @@ export function readCertificateValue(certificate: X509Certificate, type: Certifi
 }
 
 /**
- * The URI authup defines for a client names that client only. Scheme and
- * namespace of a URN ignore the case, so any other spelling is refused too.
+ * Whether the value is in the namespace of the URI authup defines for a
+ * client. Scheme and namespace of a URN ignore the case.
+ */
+export function isClientCertificateURI(type: CertificateValueType, value: string): boolean {
+    return type === ClientCertificateIdentityType.URI &&
+        value.toLowerCase().startsWith(CLIENT_CERTIFICATE_URI_PREFIX);
+}
+
+/**
+ * The URI authup defines for a client names that client only, in exactly the
+ * spelling authup gives it.
  */
 export function assertCertificateValueOwner(type: CertificateValueType, value: string, clientId: string): void {
-    if (
-        type === ClientCertificateIdentityType.URI &&
-        value.toLowerCase().startsWith(CLIENT_CERTIFICATE_URI_PREFIX) &&
-        value !== buildClientCertificateURI(clientId)
-    ) {
+    if (isClientCertificateURI(type, value) && value !== buildClientCertificateURI(clientId)) {
         throw new ValidationError(`A URI starting with ${CLIENT_CERTIFICATE_URI_PREFIX} must be the one of this client: ${buildClientCertificateURI(clientId)}.`);
     }
 }

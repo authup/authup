@@ -20,7 +20,7 @@ import {
 } from 'vitest';
 import { ForwardAuthController } from '../../../../../../src/adapters/http/controllers/workflows/index.ts';
 import {
-    describeCertificateSubject,
+    describeCertificate,
     isForwardAuthPath,
 } from '../../../../../../src/adapters/http/middleware/built-in/authorization/forward-auth.ts';
 import { AuthorizationMiddleware } from '../../../../../../src/adapters/http/middleware/built-in/authorization/module.ts';
@@ -192,8 +192,23 @@ describe('isForwardAuthPath', () => {
     });
 });
 
-describe('describeCertificateSubject', () => {
-    const describeSubject = (subject: string) => describeCertificateSubject({ subject } as X509Certificate);
+describe('describeCertificate', () => {
+    const describeSubject = (subject: string) => {
+        const output = describeCertificate({
+            certificate: { subject } as X509Certificate,
+            chain: [],
+            thumbprint: 'digest',
+        });
+
+        expect(output).toMatch(/^Certificate subject: .*, SHA-256 thumbprint: digest$/);
+
+        return output.slice('Certificate subject: '.length, -', SHA-256 thumbprint: digest'.length);
+    };
+
+    it('tells a certificate without a subject from one it can not read', () => {
+        expect(describeSubject('')).toBe('none');
+        expect(describeSubject('CN=a\0b')).toBe('unreadable');
+    });
 
     it('quotes the subject', () => {
         expect(describeSubject('CN=Universitätsklinik')).toBe('"CN=Universitätsklinik"');

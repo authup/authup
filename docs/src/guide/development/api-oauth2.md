@@ -708,8 +708,16 @@ proxy belongs to no realm: a grant with the reach `none` admits as well.
 | `405` | The proxy sent another method than `GET` or `HEAD`. |
 
 A refusal does not tell the caller why. The server log does: one `warn` line
-with the reason and the certificate subject or the client. Requests beyond the
-rate limit are answered `429` and not logged.
+with the reason and the client, or the subject and the SHA-256 thumbprint of the
+certificate. The subject is `none` for a certificate without one. The thumbprint
+has the base64url form of `x5t#S256`, which this command prints:
+
+```shell
+openssl x509 -in client.crt -outform DER | openssl dgst -sha256 -binary \
+    | openssl base64 | tr '+/' '-_' | tr -d '='
+```
+
+Requests beyond the rate limit are answered `429` and not logged.
 
 The result itself is not cached. Trust anchors and certificate identities are
 read from the database every time, so a change applies to the next request. The

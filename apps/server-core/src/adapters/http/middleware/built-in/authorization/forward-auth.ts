@@ -7,6 +7,7 @@
 
 import type { X509Certificate } from '@peculiar/x509';
 import { readCertificateSubject } from '../../../../../core/index.ts';
+import type { ClientCertificateEvidence } from '../../../../../core/index.ts';
 import { normalizeRequestPath } from './issuance.ts';
 
 const FORWARD_AUTH_PATH = '/forward-auth';
@@ -27,14 +28,19 @@ export function quoteLogValue(input: string) : string {
     return JSON.stringify(input.slice(0, LOG_VALUE_MAX_LENGTH).replace(UNPRINTABLE_PATTERN, '?'));
 }
 
-export function describeCertificateSubject(certificate: X509Certificate) : string {
-    let subject : string;
+/**
+ * Names a certificate in the log. Its subject may be empty, which is usual
+ * when only the alternative names identify the holder; the thumbprint always
+ * tells it apart.
+ */
+export function describeCertificate(evidence: ClientCertificateEvidence) : string {
+    return `Certificate subject: ${describeSubject(evidence.certificate)}, SHA-256 thumbprint: ${evidence.thumbprint}`;
+}
 
+function describeSubject(certificate: X509Certificate) : string {
     try {
-        subject = readCertificateSubject(certificate);
+        return certificate.subject ? quoteLogValue(readCertificateSubject(certificate)) : 'none';
     } catch {
         return 'unreadable';
     }
-
-    return quoteLogValue(subject);
 }
