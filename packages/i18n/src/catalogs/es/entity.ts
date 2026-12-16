@@ -11,6 +11,7 @@ import type { NamespaceTranslations } from '../../types.ts';
 
 export const TranslatorTranslationEntitySpanish : NamespaceTranslations<`${TranslatorTranslationEntityKey}`> = {
     [TranslatorTranslationEntityKey.CLIENT]: definePlural({ one: 'Cliente', other: 'Clientes' }),
+    [TranslatorTranslationEntityKey.CLIENT_CERTIFICATE_IDENTITY]: definePlural({ one: 'Identidad de certificado', other: 'Identidades de certificado' }),
     [TranslatorTranslationEntityKey.CLIENT_TOKEN_EXCHANGE_CAPABILITY]: definePlural({ one: 'Capacidad de intercambio de tokens', other: 'Capacidades de intercambio de tokens' }),
     [TranslatorTranslationEntityKey.CONSENT]: definePlural({ one: 'Consentimiento', other: 'Consentimientos' }),
     [TranslatorTranslationEntityKey.EVENT]: definePlural({ one: 'Evento', other: 'Eventos' }),

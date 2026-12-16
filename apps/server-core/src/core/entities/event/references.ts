@@ -22,6 +22,7 @@ export const EVENT_REFERENCE_KEYS : Partial<Record<`${EntityType}`, Record<strin
     [EntityType.USER_ATTRIBUTE]: { userId: EntityType.USER },
     [EntityType.USER_AUTHENTICATOR]: { userId: EntityType.USER },
     [EntityType.IDENTITY_PROVIDER_ACCOUNT]: { userId: EntityType.USER, providerId: EntityType.IDENTITY_PROVIDER },
+    [EntityType.CLIENT_CERTIFICATE_IDENTITY]: { clientId: EntityType.CLIENT, trustAnchorId: EntityType.TRUST_ANCHOR },
     [EntityType.CLIENT_ROLE]: { clientId: EntityType.CLIENT, roleId: EntityType.ROLE },
     [EntityType.CLIENT_PERMISSION]: { clientId: EntityType.CLIENT, permissionId: EntityType.PERMISSION },
     [EntityType.CLIENT_SCOPE]: { clientId: EntityType.CLIENT, scopeId: EntityType.SCOPE },

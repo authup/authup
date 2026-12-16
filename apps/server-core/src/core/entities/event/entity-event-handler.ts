@@ -50,6 +50,7 @@ const ENTITY_OPAQUE_VALUE_TYPES = new Set<string>([
 
 const ENTITY_REALM_KEY_MAP : Record<`${EntityType}`, string> = {
     [EntityType.CLIENT]: 'realmId',
+    [EntityType.CLIENT_CERTIFICATE_IDENTITY]: 'realmId',
     [EntityType.CLIENT_PERMISSION]: 'clientRealmId',
     [EntityType.CLIENT_ROLE]: 'clientRealmId',
     [EntityType.CLIENT_SCOPE]: 'clientRealmId',

@@ -13,6 +13,7 @@ import {
     AuthZENAPI,
     AuthorizationAPI,
     ClientAPI,
+    ClientCertificateIdentityAPI,
     ClientPermissionAPI,
     ClientRoleAPI,
     ClientScopeAPI,
@@ -70,6 +71,8 @@ export class Client extends BaseClient implements IClient {
     public readonly clientRole : ClientRoleAPI;
 
     public readonly clientScope : ClientScopeAPI;
+
+    public readonly clientCertificateIdentity : ClientCertificateIdentityAPI;
 
     public readonly clientTokenExchangeCapability : ClientTokenExchangeCapabilityAPI;
 
@@ -174,6 +177,7 @@ export class Client extends BaseClient implements IClient {
         this.authzen = new AuthZENAPI({ client: this });
 
         this.client = new ClientAPI({ client: this });
+        this.clientCertificateIdentity = new ClientCertificateIdentityAPI({ client: this });
         this.clientPermission = new ClientPermissionAPI({ client: this });
         this.clientRole = new ClientRoleAPI({ client: this });
         this.clientScope = new ClientScopeAPI({ client: this });

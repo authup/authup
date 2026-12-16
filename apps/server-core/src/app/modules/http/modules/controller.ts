@@ -9,6 +9,7 @@ import type { IApp } from 'routup';
 import { decorators } from '@routup/decorators';
 import type {
     Client,
+    ClientCertificateIdentity,
     ClientPermission,
     ClientRole,
     ClientScope,
@@ -29,6 +30,7 @@ import type {
 import type { EntityTarget, ObjectLiteral, Repository } from 'typeorm';
 import { EntityType } from '@authup/core-kit';
 import {
+    ClientCertificateIdentityEntity,
     ClientEntity,
     ClientPermissionEntity,
     ClientRoleEntity,
@@ -59,6 +61,7 @@ import {
 } from '../../../../adapters/database/domains/index.ts';
 import { PolicyRepository } from '../../database/repositories/policy/index.ts';
 import {
+    ClientCertificateIdentityRepositoryAdapter,
     ClientPermissionRepositoryAdapter,
     ClientRepositoryAdapter,
     ClientRoleRepositoryAdapter,
@@ -87,6 +90,7 @@ import {
     UserRoleRepositoryAdapter,
 } from '../../database/index.ts';
 import {
+    ClientCertificateIdentityController,
     ClientController,
     ClientPermissionController,
     ClientRoleController,
@@ -141,6 +145,7 @@ import {
 import type { IContainer } from 'eldin';
 import {
     AuthZENService,
+    ClientCertificateIdentityService,
     ClientCertificateValidator,
     ClientPermissionService,
     ClientRoleService,
@@ -232,6 +237,7 @@ export class HTTPControllerModule {
         const clientPermissionController = this.createClientPermissionController(container);
         const clientRoleController = this.createClientRoleController(container);
         const clientScopeController = this.createClientScopeController(container);
+        const clientCertificateIdentityController = this.createClientCertificateIdentityController(container);
         const clientTokenExchangeCapabilityController = this.createClientTokenExchangeCapabilityController(container);
         const roleAttributeController = this.createRoleAttributeController(container);
         const rolePermissionController = this.createRolePermissionController(container);
@@ -278,6 +284,7 @@ export class HTTPControllerModule {
                 clientPermissionController,
                 clientRoleController,
                 clientScopeController,
+                clientCertificateIdentityController,
                 clientTokenExchangeCapabilityController,
                 consentController,
                 eventController,
@@ -911,6 +918,21 @@ export class HTTPControllerModule {
         return new ClientScopeController({ service });
     }
 
+    createClientCertificateIdentityController(container: IContainer) {
+        const repository = new ClientCertificateIdentityRepositoryAdapter(
+            container.resolve<Repository<ClientCertificateIdentity>>(ClientCertificateIdentityEntity),
+        );
+        const service = new ClientCertificateIdentityService({
+            repository,
+            clientRepository: this.createClientRepository(container),
+            tokenExchangeCapabilityRepository: new ClientTokenExchangeCapabilityRepositoryAdapter(
+                container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
+            ),
+        });
+
+        return new ClientCertificateIdentityController({ service });
+    }
+
     createClientTokenExchangeCapabilityController(container: IContainer) {
         const repository = new ClientTokenExchangeCapabilityRepositoryAdapter(
             container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
@@ -1033,6 +1055,9 @@ export class HTTPControllerModule {
             repository,
             tokenExchangeCapabilityRepository: new ClientTokenExchangeCapabilityRepositoryAdapter(
                 container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
+            ),
+            clientCertificateIdentityRepository: new ClientCertificateIdentityRepositoryAdapter(
+                container.resolve<Repository<ClientCertificateIdentity>>(ClientCertificateIdentityEntity),
             ),
             eventService: container.resolve(DatabaseInjectionKey.EventService),
             requestContext: useRequestEventContext,

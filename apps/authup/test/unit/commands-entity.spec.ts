@@ -34,6 +34,7 @@ const host = 'https://auth.example.com';
 
 const NOUNS = [
     'client',
+    'client-certificate-identity',
     'client-permission',
     'client-role',
     'client-scope',

@@ -679,6 +679,7 @@ export enum TranslatorTranslationMailKey {
  */
 export enum TranslatorTranslationEntityKey {
     CLIENT = 'client',
+    CLIENT_CERTIFICATE_IDENTITY = 'clientCertificateIdentity',
     CLIENT_TOKEN_EXCHANGE_CAPABILITY = 'clientTokenExchangeCapability',
     CONSENT = 'consent',
     EVENT = 'event',

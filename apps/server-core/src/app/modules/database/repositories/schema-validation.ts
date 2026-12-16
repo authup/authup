@@ -12,6 +12,7 @@ import { EntityType } from '@authup/core-kit';
 import { schemaRegistry } from '../../../../core/index.ts';
 import { ATTRIBUTE_KEY_RESOLVERS } from './attribute/store.ts';
 import {
+    ClientCertificateIdentityEntity,
     ClientEntity,
     ClientPermissionEntity,
     ClientRoleEntity,
@@ -50,6 +51,7 @@ import {
  */
 export const SCHEMA_ENTITY_TARGETS : Record<string, EntityTarget<ObjectLiteral>> = {
     [EntityType.CLIENT]: ClientEntity,
+    [EntityType.CLIENT_CERTIFICATE_IDENTITY]: ClientCertificateIdentityEntity,
     [EntityType.CLIENT_PERMISSION]: ClientPermissionEntity,
     [EntityType.CLIENT_ROLE]: ClientRoleEntity,
     [EntityType.CLIENT_SCOPE]: ClientScopeEntity,

@@ -17,6 +17,8 @@ import {
     readDataSourceOptionsFromEnv,
 } from 'typeorm-extension';
 import {
+    ClientCertificateIdentityEntity,
+    ClientCertificateIdentitySubscriber,
     ClientEntity,
     ClientPermissionEntity,
     ClientPermissionSubscriber,
@@ -188,6 +190,7 @@ export class DataSourceOptionsBuilder {
                 TrustAnchorEntity,
 
                 ClientEntity,
+                ClientCertificateIdentityEntity,
                 ClientPermissionEntity,
                 ClientRoleEntity,
                 ClientScopeEntity,
@@ -232,6 +235,7 @@ export class DataSourceOptionsBuilder {
                 ...(options.subscribers || []) as string[],
                 PrimaryKeySubscriber,
                 ClientSubscriber,
+                ClientCertificateIdentitySubscriber,
                 ClientPermissionSubscriber,
                 ClientRoleSubscriber,
                 ClientScopeSubscriber,

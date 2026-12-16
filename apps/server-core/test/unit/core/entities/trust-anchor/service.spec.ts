@@ -31,6 +31,7 @@ import {
 import { TrustAnchorService } from '../../../../../src/core/entities/trust-anchor/service.ts';
 import { FakeEventService, readEvaluatedRecordRealms } from '../../helpers/index.ts';
 import { FakeTrustAnchorRepository } from './fake-repository.ts';
+import { FakeClientCertificateIdentityRepository } from '../client-certificate-identity/fake-repository.ts';
 import { FakeClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/fake-repository.ts';
 
 const CA_CERTIFICATE = readFileSync(
@@ -58,11 +59,17 @@ describe('core/entities/trust-anchor/service', () => {
     let repository: FakeTrustAnchorRepository;
     let service: TrustAnchorService;
     let capabilityRepository: FakeClientTokenExchangeCapabilityRepository;
+    let identityRepository: FakeClientCertificateIdentityRepository;
 
     beforeEach(() => {
         repository = new FakeTrustAnchorRepository();
         capabilityRepository = new FakeClientTokenExchangeCapabilityRepository();
-        service = new TrustAnchorService({ repository, tokenExchangeCapabilityRepository: capabilityRepository });
+        identityRepository = new FakeClientCertificateIdentityRepository();
+        service = new TrustAnchorService({
+            repository,
+            tokenExchangeCapabilityRepository: capabilityRepository,
+            clientCertificateIdentityRepository: identityRepository,
+        });
     });
 
     describe('getMany', () => {
@@ -268,6 +275,25 @@ describe('core/entities/trust-anchor/service', () => {
             expect(deleted.id).toEqual(seeded.id);
             expect(repository.getAll()).toHaveLength(0);
         });
+
+        it.each([
+            [1, '1 reference'],
+            [2, '2 references'],
+        ])('refuses an anchor referenced by %d certificate identities', async (count, text) => {
+            const [seeded, other] = repository.seed([buildTrustAnchor(), buildTrustAnchor()]);
+
+            for (let i = 0; i < count; i++) {
+                identityRepository.seed({ trustAnchorId: seeded.id, subject: `CN=${i}` });
+            }
+
+            await expect(service.delete(seeded.id, createAllowAllActor())).rejects.toMatchObject({
+                code: ErrorCode.ENTITY_CONFLICT,
+                message: `The trust anchor is still in use (${text}).`,
+            });
+
+            expect(repository.getAll()).toHaveLength(2);
+            await expect(service.delete(other.id, createAllowAllActor())).resolves.toBeDefined();
+        });
     });
 
     describe('audit events', () => {
@@ -288,6 +314,7 @@ describe('core/entities/trust-anchor/service', () => {
             eventService = new FakeEventService();
             service = new TrustAnchorService({
                 tokenExchangeCapabilityRepository: capabilityRepository,
+                clientCertificateIdentityRepository: identityRepository,
                 repository,
                 eventService,
                 requestContext: () => ({

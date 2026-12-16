@@ -7,6 +7,7 @@
 
 export * from './key/index.ts';
 export * from './client/index.ts';
+export * from './client-certificate-identity/index.ts';
 export * from './client-role/index.ts';
 export * from './client-permission/index.ts';
 export * from './client-scope/index.ts';

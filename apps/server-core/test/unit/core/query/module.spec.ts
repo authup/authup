@@ -22,6 +22,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { clientSchema } from '../../../../src/core/entities/client/schema.ts';
 import { eventSchema } from '../../../../src/core/entities/event/schema.ts';
+import { clientCertificateIdentitySchema } from '../../../../src/core/entities/client-certificate-identity/schema.ts';
 import { clientPermissionSchema } from '../../../../src/core/entities/client-permission/schema.ts';
 import { roleSchema } from '../../../../src/core/entities/role/schema.ts';
 import { userRoleSchema } from '../../../../src/core/entities/user-role/schema.ts';
@@ -163,6 +164,23 @@ describe('core/query', () => {
             );
 
             expect(parsed.relations.value.map((relation) => relation.name)).toEqual(['role']);
+        });
+
+        it('should gate a trust anchor include on the key permissions', async () => {
+            const evaluator = new FakePermissionEvaluator();
+
+            evaluator.setBehavior(({ ctx }) => {
+                if ([ctx.name].flat().includes(PermissionName.KEY_READ)) {
+                    throw new Error('denied');
+                }
+            });
+
+            const parsed = await decodeQuery(
+                { include: 'client,trustAnchor' },
+                { schema: clientCertificateIdentitySchema, actor: buildActor(evaluator) },
+            );
+
+            expect(parsed.relations.value.map((relation) => relation.name)).toEqual(['client']);
         });
 
         it('should prune dotted keys riding a denied include', async () => {

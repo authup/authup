@@ -101,6 +101,7 @@ describe('EntityEventHandler', () => {
     });
 
     it.each([
+        [EntityType.CLIENT_CERTIFICATE_IDENTITY, 'realmId'],
         [EntityType.CLIENT_PERMISSION, 'clientRealmId'],
         [EntityType.CLIENT_ROLE, 'clientRealmId'],
         [EntityType.CLIENT_SCOPE, 'clientRealmId'],

@@ -18,6 +18,7 @@ import {
     it,
 } from 'vitest';
 import { TrustAnchorService } from '../../../../../src/core/entities/trust-anchor/service.ts';
+import { FakeClientCertificateIdentityRepository } from '../client-certificate-identity/fake-repository.ts';
 import { FakeClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/fake-repository.ts';
 import { FakeTrustAnchorRepository } from './fake-repository.ts';
 
@@ -69,7 +70,11 @@ describe('core/entities/trust-anchor/service token exchange authority', () => {
     beforeEach(() => {
         repository = new FakeTrustAnchorRepository();
         capabilityRepository = new FakeClientTokenExchangeCapabilityRepository();
-        service = new TrustAnchorService({ repository, tokenExchangeCapabilityRepository: capabilityRepository });
+        service = new TrustAnchorService({
+            repository,
+            tokenExchangeCapabilityRepository: capabilityRepository,
+            clientCertificateIdentityRepository: new FakeClientCertificateIdentityRepository(),
+        });
     });
 
     it('should not let an echoed enabled undo a disable that landed in between', async () => {
