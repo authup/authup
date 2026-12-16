@@ -110,8 +110,13 @@ is the separate management-API Basic authenticator and accepts `secret` only.
   `core/client-certificate/reflect.ts` first. Do not remove or reorder it.
   Tests use `setupFiles: ['reflect-metadata']`.
 - `tls` auth: leaf current, non-CA, clientAuth EKU and digitalSignature when
-  present, chains to an enabled realm trust anchor, exactly one URI SAN
-  `urn:authup:client:<client-uuid>`. Offline: no AIA/CRL/OCSP.
+  present, chains to an enabled realm trust anchor. A client without a
+  certificate identity needs exactly one URI SAN
+  `urn:authup:client:<client-uuid>`; one identity (anchor plus canonical
+  subject) switches that rule off for the client, so only the anchors of its
+  identities vouch for it and removing the last one restores the rule. The
+  subject is compared exactly, in the certificate's own attribute order.
+  Offline: no AIA/CRL/OCSP.
 - `tokenBindingMethod: tls` stamps `cnf: { "x5t#S256": <thumbprint> }` on
   access, refresh and MFA tickets. Binding accepts any current non-CA leaf,
   self-signed included (the handshake proves possession). Refresh must present

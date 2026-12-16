@@ -14,7 +14,8 @@ CA and must never be uploaded as a trust anchor.
 
 Authup consumes enabled anchors when an OAuth client uses
 `authMethod: tls`. Adding an anchor alone does not turn clients into TLS
-clients; configure the client and trusted proxy separately. See
+clients, and does not make the anchor vouch for a particular client;
+configure the client and trusted proxy separately. See
 [OAuth Client Certificates](./client-certificates.md).
 
 ## How certificate trust works
@@ -32,8 +33,9 @@ client certificate -> intermediate CA -> trusted CA
 The client proves possession of its private key during the TLS handshake.
 Certificate-chain validation then establishes whether the presented public
 certificate was issued by a CA that the realm trusts. Client identity checks,
-such as matching a URI SAN to an OAuth client, are a separate step; a valid
-chain alone does not identify which Authup client is connecting.
+such as matching a URI SAN or a certificate identity to an OAuth client, are
+a separate step; a valid chain alone does not identify which Authup client is
+connecting.
 
 A trust anchor does not have to be a self-signed root CA. Trusting a dedicated
 intermediate CA can be safer because it limits trust to certificates issued
@@ -50,7 +52,8 @@ particular:
 - **Externally issued client certificates:** use certificates from an existing
   internal PKI without importing CA private keys into Authup.
 - **Partner-specific trust:** trust different partner or workload CAs in
-  different realms.
+  different realms, or tie a client to one CA of a realm with a certificate
+  identity.
 - **CA rotation:** enable old and new CA certificates during a migration, then
   disable the old anchor after all client certificates have been replaced.
 - **Certificate-bound access tokens:** prevent a copied access or refresh token
@@ -98,6 +101,24 @@ Each entry has:
 - **Certificate:** a PEM-encoded CA certificate or CA chain. The first
   certificate must be a CA certificate (`CA:TRUE`).
 - **Enabled:** whether future certificate consumers may use the anchor.
+
+## Which clients a trust anchor vouches for
+
+By default every enabled anchor of a realm can vouch for every TLS client of
+that realm, as long as the certificate carries the client's URI SAN. With
+several CAs in one realm (for example one per partner), that is wider than
+intended: any of the CAs could issue a certificate for any client.
+
+A **certificate identity** narrows this per client. It names one anchor and
+one certificate subject, and a client with at least one identity accepts
+only certificates that match one of them: signed by that anchor and carrying
+that subject. The URI SAN is then not needed for that client. Identities are
+managed on the client; see
+[OAuth Client Certificates](./client-certificates.md#certificate-identities-a-ca-and-a-subject).
+
+A client may have identities with different anchors, which is how a CA change
+runs without downtime. An anchor that identities still use cannot be deleted (`409`): delete
+those identities first.
 
 The certificate is immutable. To replace it, create the replacement anchor and
 then disable or delete the old entry. This makes CA rotation explicit and

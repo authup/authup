@@ -6,6 +6,7 @@
  */
 
 export * from './client/index.ts';
+export * from './client-certificate-identity/index.ts';
 export * from './client-scope/index.ts';
 export * from './client-token-exchange-capability/index.ts';
 export * from './consent/index.ts';

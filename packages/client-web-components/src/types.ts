@@ -8,6 +8,8 @@
 import type {
     AAttributeNamesPolicyForm,
     AClient,
+    AClientCertificateIdentities,
+    AClientCertificateIdentityForm,
     AClientForm,
     AClientMatchPolicyForm,
     AClientScope,
@@ -64,6 +66,9 @@ declare module 'vue' {
 
         AClientScope: typeof AClientScope;
         AClientScopes: typeof AClientScopes;
+
+        AClientCertificateIdentities: typeof AClientCertificateIdentities;
+        AClientCertificateIdentityForm: typeof AClientCertificateIdentityForm;
 
         AClientTokenExchangeCapabilities: typeof AClientTokenExchangeCapabilities;
         AClientTokenExchangeCapabilityForm: typeof AClientTokenExchangeCapabilityForm;
