@@ -669,6 +669,51 @@ also needs a token exchange capability for the audience. The token is verified l
 resource server and is never accepted as an Authup access token. Its parameters,
 claims, setup and errors are described in [Token Exchange](../user/token-exchange.md).
 
+## Forward auth for a reverse proxy
+
+`GET /forward-auth` lets a reverse proxy ask, per request, whether the TLS client
+certificate of the caller belongs to an active client that holds a permission.
+It is not part of OAuth2 and issues no token. It is off by default:
+`FORWARD_AUTH_ENABLED=true` turns it on and requires a `CERTIFICATE_SOURCE`.
+
+| Query parameter | Meaning |
+|---|---|
+| `permission` | Required. The name of a global permission. |
+| `realm` | Id or name of the realm whose clients and trust anchors count. Default: `master`. |
+
+The proxy sets both parameters and the certificate header. A client counts when
+it is active, has `authMethod: tls` and one of its
+[certificate identities](../user/client-certificates.md#certificate-identities-a-ca-and-a-subject)
+matches the certificate. The URI SAN is not looked at here, and neither are the
+`Authorization` header and cookies. The permission is then evaluated like on
+every other route, with the grants and roles of the client. A permission whose
+policy needs data this request does not have (attributes of a record, for
+example) is refused.
+
+Two rules of permissions deserve attention here. A permission with no policy
+bound to it is unrestricted, so it admits every client whose certificate is
+known; a new permission gets `system.default`, which requires a grant, and
+should keep it. The realm reach of a grant is not applied, since an API behind a
+proxy belongs to no realm: a grant with the reach `none` admits as well.
+
+| Status | Meaning |
+|---|---|
+| `204` | Permitted. `X-Authup-Subject` holds the client id, `X-Authup-Subject-Name` the client name. |
+| `400` | `permission` is missing or given more than once. |
+| `401` | No certificate, a malformed header, an unknown realm, or no active client for the certificate. |
+| `403` | The client does not hold the permission, or the permission does not exist. |
+| `404` | The endpoint is off. |
+| `405` | The proxy sent another method than `GET` or `HEAD`. |
+
+A refusal does not tell the caller why. The server log does: one `warn` line
+with the reason and the certificate subject or the client. The result is never
+cached, so a deactivated client, a disabled trust anchor or a removed grant
+applies to the next request. A known client spends the rate limit budget of
+clients, everything else the anonymous budget of its address.
+
+See the [NGINX](../deployment/nginx.md#protect-an-api-with-client-certificates)
+guide for a complete configuration.
+
 ## Token Size
 
 An access token carries the role names of its subject, so its length grows with

@@ -195,3 +195,111 @@ client-authentication chains against its live realm trust anchors. Do not copy
 those realm trust anchors into a second authorization CA store in NGINX. See
 [OAuth Client Certificates](../user/client-certificates.md) for client URI-SAN
 and token-binding requirements.
+
+## Protect an API with client certificates
+
+NGINX can ask Authup on every request whether the TLS client certificate of the
+caller belongs to an active client that holds a permission. The API behind it
+needs no change, and the caller no token. Turn the endpoint on:
+
+```dotenv
+CERTIFICATE_SOURCE=forwarded
+FORWARD_AUTH_ENABLED=true
+TRUST_PROXY=1
+```
+
+In Authup, create a [trust anchor](../user/trust-anchors.md) for the CA, a
+client with the authentication method `TLS certificate` and a
+[certificate identity](../user/client-certificates.md#certificate-identities-a-ca-and-a-subject),
+and a global permission (`data_import` below), then assign the permission to
+the client or to a role of the client.
+
+The block below serves one API under `/api/`, whose `import` routes need the
+permission, and Authup under `/auth/`:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name api.example.com;
+
+    ssl_certificate     /etc/nginx/certs/api.example.com.crt;
+    ssl_certificate_key /etc/nginx/certs/api.example.com.key;
+
+    # Authup decides which certificate is trusted.
+    ssl_verify_client      optional_no_ca;
+    # Tells callers which CAs to pick a certificate from. It grants nothing.
+    ssl_client_certificate /etc/nginx/certs/client-ca-hints.pem;
+    ssl_verify_depth       3;
+
+    # NGINX refuses a request body over 1 MB by default.
+    client_max_body_size 0;
+
+    location = /_authup/data-import {
+        internal;
+
+        proxy_pass http://127.0.0.1:[SERVER_CORE_PORT]/forward-auth?permission=data_import;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Tls-Client-Cert $ssl_client_escaped_cert;
+    }
+
+    location ~ ^/api(/.*)?/import(/|$) {
+        auth_request     /_authup/data-import;
+        auth_request_set $authup_subject $upstream_http_x_authup_subject;
+        auth_request_set $authup_subject_name $upstream_http_x_authup_subject_name;
+
+        # Always set, so a caller cannot send these itself.
+        proxy_set_header X-Authup-Subject $authup_subject;
+        proxy_set_header X-Authup-Subject-Name $authup_subject_name;
+
+        rewrite ^/api(.*)$ $1 break;
+        proxy_pass http://127.0.0.1:[API_PORT];
+    }
+
+    location /api/ {
+        proxy_set_header X-Authup-Subject "";
+        proxy_set_header X-Authup-Subject-Name "";
+        proxy_pass http://127.0.0.1:[API_PORT]/;
+    }
+
+    location /auth/ {
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Tls-Client-Cert "";
+        proxy_pass http://127.0.0.1:[SERVER_CORE_PORT]/;
+    }
+}
+```
+
+A permitted caller reaches the API. A caller without a certificate, or with one
+Authup does not know, gets `401`, and a known client without the permission
+`403`. NGINX itself answers an expired certificate with `400`. Any other answer
+of Authup (a wrong `permission` parameter, the endpoint turned off, a failing
+database) and an unreachable Authup refuse the request with `500`.
+
+Every other rule matters as well:
+
+- **Clear `X-Forwarded-Tls-Client-Cert` on every other route to Authup**, on
+  every listener, plain HTTP included. A route that passes the header on lets a
+  caller present any certificate without its private key. The Authup port itself
+  must not be reachable from outside.
+- **Repeat the headers per location.** A `proxy_set_header` in a location drops
+  all the ones set on the server level, the clearing one included.
+- **Clear `Authorization` and `Cookie` on the subrequest.** They are meant for
+  your API, and Authup decides by the certificate alone.
+- **Set `X-Forwarded-For` and `TRUST_PROXY`.** Refused callers then count
+  against the rate limit of their own address. Otherwise all of them share one.
+- **List the root next to an intermediate in `ssl_client_certificate`.** With the
+  intermediate alone NGINX answers `400` to a certificate it issued.
+- **The CA of the certificate must be the trust anchor itself**, also when it is
+  an intermediate: NGINX forwards the leaf only (see above).
+- **Check that the location covers every spelling your API accepts.** A path that
+  misses it is served by the location below it, unchecked. If the API ignores
+  the case of a path, use `~*`. Protecting a whole prefix is safer than a pattern.
+
+The endpoint is described in
+[OAuth2](../development/api-oauth2.md#forward-auth-for-a-reverse-proxy).

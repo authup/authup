@@ -9,7 +9,7 @@ import type { IApp } from 'routup';
 import path from 'node:path';
 import type { IContainer } from 'eldin';
 import type { Repository } from 'typeorm';
-import type { Realm, UserAuthenticator } from '@authup/core-kit';
+import type { ClientCertificateIdentity, Realm, UserAuthenticator } from '@authup/core-kit';
 import {
     buildBodyOptions,
     createAuthorizationMiddleware,
@@ -20,6 +20,7 @@ import {
     registerBasicMiddleware,
     registerCorsMiddleware,
     registerErrorMiddleware,
+    registerForwardAuthMethodMiddleware,
     registerIdentityRateLimitMiddleware,
     registerInternalHttpClientMiddleware,
     registerPrometheusMiddleware,
@@ -28,6 +29,7 @@ import {
 } from '../../../../adapters/http/index.ts';
 import { HTTPInjectionKey } from '../constants.ts';
 import { DIST_PATH } from '../../../../path.ts';
+import { ClientCertificateValidator } from '../../../../core/index.ts';
 import { computeSchemaRegistryHash } from '../../../../core/query/index.ts';
 import { AuthenticationInjectionKey } from '../../authentication/index.ts';
 import { ConfigInjectionKey } from '../../config/index.ts';
@@ -35,8 +37,13 @@ import { LoggerInjectionKey } from '../../logger/index.ts';
 import { IdentityInjectionKey } from '../../identity/index.ts';
 import { OAuth2InjectionToken } from '../../oauth2/index.ts';
 import { PolicyTypeRegistryInjectionKey } from '../../policy/index.ts';
-import { RealmEntity, UserAuthenticatorEntity } from '../../../../adapters/database/domains/index.ts';
-import { RealmRepositoryAdapter, UserAuthenticatorRepositoryAdapter } from '../../database/repositories/index.ts';
+import { ClientCertificateIdentityEntity, RealmEntity, UserAuthenticatorEntity } from '../../../../adapters/database/domains/index.ts';
+import {
+    ClientCertificateIdentityRepositoryAdapter,
+    RealmRepositoryAdapter,
+    TrustAnchorRepositoryAdapter,
+    UserAuthenticatorRepositoryAdapter,
+} from '../../database/repositories/index.ts';
 import {
     DatabaseInjectionKey,
     PermissionDatabaseProvider,
@@ -49,6 +56,7 @@ export class HTTPMiddlewareModule {
         // lifecycle (the v3 README is explicit on this).
         await this.mountPrometheus(router, container);
         await this.mountLogger(router, container);
+        await this.mountForwardAuthMethod(router, container);
         await this.mountCors(router, container);
         await this.mountInternalHttpClient(router, container);
         await this.mountBasic(router, container);
@@ -82,6 +90,14 @@ export class HTTPMiddlewareModule {
         const options = this.transformBoolToEmptyObject(config.middlewareCors) ?? {};
 
         registerCorsMiddleware(router, options, { baseURL: config.publicUrl });
+    }
+
+    async mountForwardAuthMethod(router: IApp, container: IContainer): Promise<void> {
+        const config = container.resolve(ConfigInjectionKey);
+
+        if (config.forwardAuthEnabled) {
+            registerForwardAuthMethodMiddleware(router);
+        }
     }
 
     async mountLogger(router: IApp, container: IContainer): Promise<void> {
@@ -224,6 +240,20 @@ export class HTTPMiddlewareModule {
                 new UserAuthenticatorRepositoryAdapter(
                     container.resolve<Repository<UserAuthenticator>>(UserAuthenticatorEntity),
                 ) :
+                undefined,
+            forwardAuth: config.forwardAuthEnabled ?
+                {
+                    certificateValidator: new ClientCertificateValidator({
+                        trustAnchorRepository: new TrustAnchorRepositoryAdapter(dataSource),
+                        identityRepository: new ClientCertificateIdentityRepositoryAdapter(
+                            container.resolve<Repository<ClientCertificateIdentity>>(ClientCertificateIdentityEntity),
+                        ),
+                    }),
+                    realmRepository: new RealmRepositoryAdapter(
+                        container.resolve<Repository<Realm>>(RealmEntity),
+                        container.resolve(DatabaseInjectionKey.QueryCache),
+                    ),
+                } :
                 undefined,
             logger: container.resolve(LoggerInjectionKey),
             options: {

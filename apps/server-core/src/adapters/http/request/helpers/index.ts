@@ -8,6 +8,7 @@
 export * from './actor.ts';
 export * from './client-id.ts';
 export * from './error-code.ts';
+export * from './forward-auth.ts';
 export * from './grants.ts';
 export * from './identity.ts';
 export * from './locale.ts';

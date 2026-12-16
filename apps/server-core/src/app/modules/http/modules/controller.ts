@@ -131,6 +131,7 @@ import {
     AuthorizeController,
     DeviceAuthorizationController,
     DeviceController,
+    ForwardAuthController,
     JwkController,
     LogoutController,
     OpenIDController,
@@ -274,6 +275,7 @@ export class HTTPControllerModule {
                 this.createUserInfoController(container),
                 this.createAuthorizationController(container),
                 this.createAuthZENController(container),
+                ...this.createForwardAuthControllers(container),
                 this.createAccountController(container),
                 this.createAdminController(container),
 
@@ -314,6 +316,17 @@ export class HTTPControllerModule {
     }
 
     // ----------------------------------------------------
+
+    /**
+     * None while the endpoint is off, so it answers 404.
+     */
+    createForwardAuthControllers(container: IContainer) {
+        const config = container.resolve(ConfigInjectionKey);
+
+        return config.forwardAuthEnabled ?
+            [new ForwardAuthController({ logger: container.resolve(LoggerInjectionKey) })] :
+            [];
+    }
 
     createAuthorize(container: IContainer) {
         const config = container.resolve(ConfigInjectionKey);
