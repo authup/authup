@@ -214,6 +214,14 @@ client with the authentication method `TLS certificate` and a
 and a global permission (`data_import` below), then assign the permission to
 the client or to a role of the client.
 
+The trust anchor, the client and its certificate identity must be in the realm
+`master`. To use another realm, name it in the `proxy_pass` line of the internal
+location below:
+
+```nginx
+proxy_pass http://127.0.0.1:[SERVER_CORE_PORT]/forward-auth?permission=data_import&realm=partners;
+```
+
 The block below serves one API under `/api/` and Authup under `/auth/`. The whole
 API needs the permission, except the one route listed as open, `/api/status`:
 
@@ -329,6 +337,10 @@ Every other rule matters as well:
   intermediate alone NGINX answers `400` to a certificate it issued.
 - **The CA of the certificate must be the trust anchor itself**, also when it is
   an intermediate: NGINX forwards the leaf only (see above).
+
+In production Authup logs the refused calls only. To see which client made a
+permitted one, add `$authup_subject_name` to the `log_format` of the API's access
+log.
 
 The endpoint is described in
 [OAuth2](../development/api-oauth2.md#forward-auth-for-a-reverse-proxy).

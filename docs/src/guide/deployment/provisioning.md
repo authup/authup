@@ -584,15 +584,22 @@ and must be nested inside that realm.
 | `attributes` | object             | `name` (required), `certificate` (PEM, required to create or replace the anchor), `enabled` (`true` by default) |
 
 The first certificate of `certificate` must be a CA certificate. An anchor is
-identified by its name, and its certificate is immutable: a `merge` or `replace`
-that declares another certificate than the stored one fails the startup. Line
-endings and text around the certificate do not count as a difference. To change
-a CA, declare a second anchor.
+identified by its name, and its certificate is immutable. Declaring another
+certificate than the stored one has this effect:
+
+- `merge` and `replace` fail the startup. A `merge` limited to other attributes
+  (`attributes: [enabled]`) does not look at the certificate.
+- `createOnly` keeps the stored anchor and logs a warning. The certificate
+  identities that name the anchor, those of a new client included, are then tied
+  to the **stored** CA, not to the one in the file.
+
+Line endings and text around the certificate do not count as a difference. To
+change a CA, declare a second anchor.
 
 `absent` removes the anchor, and fails the startup while a certificate identity
-still uses it. The removal runs last, so one file may take the identities away
-and remove the anchor in the same start. See the
-[example](#change-a-ca) below.
+still uses it. The removal runs last, and only when everything else of the realm
+succeeded, so one file may take the identities away and remove the anchor in the
+same start. See the [example](#change-a-ca) below.
 
 ### User
 
@@ -778,12 +785,30 @@ inside a client, under `certificateIdentities`.
 | `attributes` | object             | `trustAnchor` (required): the name of a trust anchor of the same realm. `subject` (required): the subject of the certificate |
 
 The subject is stored in the form the certificate has, so `CN=etl,O=Example` and
-`CN=etl, O=Example` are the same. Order and letter case count. A certificate in
-place of the subject is not supported in files.
+`CN=etl, O=Example` are the same. Order and letter case count, and the order is
+the one of the certificate itself. NGINX's `$ssl_client_s_dn` lists the parts in
+reverse, so do not copy the subject from there. A certificate in place of the
+subject is not supported in files. This command prints a subject that can be used
+as it is:
+
+```shell
+openssl x509 -in client.crt -noout -subject \
+    -nameopt esc_2253,esc_ctrl,utf8,sep_comma_plus_space,oid | sed 's/^subject= *//'
+```
+
+It names the parts by number (`2.5.4.3=etl` is `CN=etl`), which covers the ones
+OpenSSL and Authup name differently. Authup stores the usual names.
+In YAML put the value in single quotes (a `'` inside is written twice), so that a
+` #` or `: ` in it is not read as YAML.
 
 An identity is its anchor and its subject, so an existing one is left alone by
 every strategy except `absent`, which removes it. An unknown trust anchor, or a
 subject that another client already has for the same anchor, fails the startup.
+
+Identities are removed only after all declared identities of the realm could be
+added. A start that fails, for example because of a misspelled anchor name,
+therefore leaves the old ones in place. A subject may move from one client to
+another in one file.
 
 Identities follow the client's strategy like its role and permission assignments:
 under `createOnly` they are applied only by the start that creates the client.
