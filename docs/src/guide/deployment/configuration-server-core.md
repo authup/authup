@@ -383,7 +383,7 @@ export default {
          * Trusted-proxy certificate header contract:
          * - disabled: ignore certificate headers (default)
          * - standard: RFC 9440 Client-Cert / Client-Cert-Chain
-         * - forwarded: X-Forwarded-Tls-Client-Cert escaped PEM leaf
+         * - forwarded: X-Forwarded-Tls-Client-Cert as NGINX or Traefik writes it
          *
          * Enabling this requires a private backend listener and a proxy that
          * removes/overwrites public certificate headers on every request.

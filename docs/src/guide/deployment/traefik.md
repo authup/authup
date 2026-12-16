@@ -50,20 +50,17 @@ hostname must carry a certificate. `RequestClientCert` is useful when the same
 host must also accept ordinary secret/public OAuth clients; Authup still fails
 closed when a particular client or token requires certificate evidence.
 
-The middleware writes the URL-escaped PEM leaf to
+The middleware writes the certificate as base64 without PEM markers to
 `X-Forwarded-Tls-Client-Cert`. Do not expose the Authup backend service outside
 the private container/Kubernetes network, and ensure no second route reaches
 it while preserving a caller-supplied certificate header.
 
-::: danger Native forwarded mode has no intermediate chain
+::: tip Intermediate certificates
 
-Traefik's PEM option forwards the leaf certificate, not the complete chain.
-With `CERTIFICATE_SOURCE=forwarded`, an `authMethod: tls` leaf must be signed
-directly by an enabled trust anchor in the client's realm.
-
-If your PKI issues through intermediates, use a gateway that emits RFC 9440
-`Client-Cert` plus `Client-Cert-Chain` and configure
-`CERTIFICATE_SOURCE=standard`.
+Traefik forwards every certificate the caller sent in the handshake, the leaf
+first. With an intermediate CA, let the caller send its certificate followed by
+the intermediate, and add the root as trust anchor. A caller that sends only
+its leaf needs the issuing intermediate itself as trust anchor.
 
 :::
 

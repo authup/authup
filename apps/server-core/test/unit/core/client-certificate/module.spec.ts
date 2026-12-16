@@ -142,6 +142,10 @@ describe('ClientCertificateValidator', () => {
     });
 });
 
+function bare(pem: string): string {
+    return pem.replace(/-----[^-]+-----|\s/g, '');
+}
+
 describe('extractClientCertificateEvidence', () => {
     it('reads RFC 9440 structured leaf and chain headers', async () => {
         const result = await extractClientCertificateEvidence(event({
@@ -163,6 +167,33 @@ describe('extractClientCertificateEvidence', () => {
         expect(result?.chain).toEqual([]);
 
         await expect(extractClientCertificateEvidence(event({ 'x-forwarded-tls-client-cert': encodeURIComponent(`${DIRECT_LEAF_PEM}${ROOT_PEM}`) }), 'forwarded')).rejects.toThrow();
+    });
+
+    it('reads the bare base64 leaf and chain Traefik forwards', async () => {
+        const value = [LEAF_PEM, INTERMEDIATE_PEM].map(bare).join(',');
+
+        // an unescaped plus is data here, not an escaped space
+        expect(value).toContain('+');
+        expect(value).not.toContain('%');
+
+        for (const header of [value, encodeURIComponent(value)]) {
+            const result = await extractClientCertificateEvidence(event({ 'x-forwarded-tls-client-cert': header }), 'forwarded');
+
+            expect(result?.certificate.equal(new X509Certificate(LEAF_PEM))).toBe(true);
+            expect(result?.chain).toHaveLength(1);
+            expect(result?.chain[0]?.equal(new X509Certificate(INTERMEDIATE_PEM))).toBe(true);
+        }
+    });
+
+    it.each([
+        // a proxy that appends instead of replacing: the runtime joins both values with a comma and a space
+        ['a caller header joined in front', `${bare(WRONG_LEAF_PEM)}, ${bare(LEAF_PEM)}`],
+        ['an empty chain entry', `${bare(LEAF_PEM)},`],
+        ['text that is no certificate', 'AAAA'],
+        ['trailing bytes after the certificate', new Uint8Array([...new Uint8Array(new X509Certificate(LEAF_PEM).rawData), 0, 0, 0]).toBase64()],
+        ['more certificates than a chain may hold', Array.from({ length: 12 }, () => bare(LEAF_PEM)).join(',')],
+    ])('refuses a bare forwarded value with %s', async (_name, header) => {
+        await expect(extractClientCertificateEvidence(event({ 'x-forwarded-tls-client-cert': header }), 'forwarded')).rejects.toThrow();
     });
 
     it('does not fall back between configured sources and rejects malformed evidence', async () => {
