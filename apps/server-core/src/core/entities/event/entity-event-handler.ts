@@ -15,6 +15,7 @@ import { hasOwnProperty, isObject, pickRecord } from '@authup/kit';
 import type { DomainEventPublishContext, IDomainEventHandler } from '@authup/server-kit';
 import { buildEntityDiff } from './diff.ts';
 import { buildEventReferences } from './references.ts';
+import { ENTITY_RECORDED_KEYS } from './sanitize.ts';
 import type {
     EntityEventHandlerOptions,
     EventRequestContext,
@@ -47,14 +48,6 @@ const ENTITY_OPAQUE_VALUE_TYPES = new Set<string>([
     EntityType.ROLE_ATTRIBUTE,
     EntityType.USER_ATTRIBUTE,
 ]);
-
-/**
- * Scalar fields a created or deleted row is recorded with, for an entity
- * type whose row says who may sign in: without them a row added and removed
- * again leaves nothing to tell what it admitted. Every key has to be on the
- * allow-list of `sanitizeEventData`.
- */
-const ENTITY_RECORDED_KEYS : Partial<Record<`${EntityType}`, string[]>> = { [EntityType.CLIENT_CERTIFICATE_IDENTITY]: ['subject'] };
 
 const ENTITY_REALM_KEY_MAP : Record<`${EntityType}`, string> = {
     [EntityType.CLIENT]: 'realmId',

@@ -283,7 +283,7 @@ describe('core/entities/trust-anchor/service', () => {
             const [seeded, other] = repository.seed([buildTrustAnchor(), buildTrustAnchor()]);
 
             for (let i = 0; i < count; i++) {
-                identityRepository.seed({ trustAnchorId: seeded.id, subject: `CN=${i}` });
+                identityRepository.seed({ trustAnchorId: seeded.id, value: `CN=${i}` });
             }
 
             await expect(service.delete(seeded.id, createAllowAllActor())).rejects.toMatchObject({

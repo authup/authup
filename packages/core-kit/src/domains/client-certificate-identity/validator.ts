@@ -9,7 +9,7 @@ import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
 import { ValidatorGroup } from '@authup/kit';
-import { CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH } from './constants.ts';
+import { CLIENT_CERTIFICATE_IDENTITY_VALUE_MAX_LENGTH, ClientCertificateIdentityType } from './constants.ts';
 import type { ClientCertificateIdentity } from './entity.ts';
 
 export class ClientCertificateIdentityValidator extends Container<ClientCertificateIdentity & { certificate?: string }> {
@@ -30,18 +30,22 @@ export class ClientCertificateIdentityValidator extends Container<ClientCertific
             createValidator(z.uuid()),
         );
 
+        const type = createValidator(z.enum(ClientCertificateIdentityType));
+
+        this.mount('type', { group: [ValidatorGroup.CREATE, ValidatorGroup.PROVISIONING] }, type);
+
         // Not trimmed: dropping whitespace other than a space would name
-        // another certificate, so canonicalizing the subject decides on it.
-        const subject = createValidator(
+        // another certificate, so canonicalizing the value decides on it.
+        const value = createValidator(
             z
                 .string()
                 .min(1)
                 .regex(/\S/)
-                .max(CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH),
+                .max(CLIENT_CERTIFICATE_IDENTITY_VALUE_MAX_LENGTH),
         );
 
-        this.mount('subject', { group: ValidatorGroup.CREATE, optional: true }, subject);
-        this.mount('subject', { group: ValidatorGroup.PROVISIONING }, subject);
+        this.mount('value', { group: ValidatorGroup.CREATE, optional: true }, value);
+        this.mount('value', { group: ValidatorGroup.PROVISIONING }, value);
 
         this.mount(
             'certificate',

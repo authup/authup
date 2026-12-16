@@ -13,11 +13,7 @@ import {
     evaluateRecordOneOf,
     reachesRecordOneOf,
 } from '@authup/access';
-import {
-    CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH,
-    ClientCertificateIdentityValidator,
-    PermissionName,
-} from '@authup/core-kit';
+import { ClientCertificateIdentityValidator, PermissionName } from '@authup/core-kit';
 import type { Client, ClientCertificateIdentity } from '@authup/core-kit';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
@@ -27,9 +23,10 @@ import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/serve
 import { AbstractEntityService } from '@authup/server-kit';
 import {
     assertCertificateDecodable,
-    canonicalizeCertificateSubject,
+    assertCertificateValueOwner,
+    canonicalizeCertificateValue,
     parseClientCertificateChain,
-    readCertificateSubject,
+    readCertificateValue,
 } from '../../client-certificate/index.ts';
 import { decodeQuery, redactUnreachedRelations } from '../../query/index.ts';
 import type { IClientRepository } from '../client/types.ts';
@@ -131,7 +128,7 @@ export class ClientCertificateIdentityService extends AbstractEntityService impl
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.CLIENT_UPDATE });
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
-        const subject = this.resolveSubject(validated);
+        const value = this.resolveValue(validated);
 
         await this.repository.validateJoinColumns(validated);
 
@@ -147,10 +144,13 @@ export class ClientCertificateIdentityService extends AbstractEntityService impl
             throw new ValidationError('The trust anchor belongs to another realm.');
         }
 
+        assertCertificateValueOwner(validated.type, value, client.id);
+
         const entity = this.repository.create({
             clientId: client.id,
             trustAnchorId: trustAnchor.id,
-            subject,
+            type: validated.type,
+            value,
             realmId: client.realmId,
         });
 
@@ -232,37 +232,29 @@ export class ClientCertificateIdentityService extends AbstractEntityService impl
         return entities.filter((entity) => reached.has(entity.clientId));
     }
 
-    protected resolveSubject(data: { subject?: string, certificate?: string }): string {
-        if (!!data.subject === !!data.certificate) {
-            throw new ValidationError('Either a subject or a certificate must be specified.');
+    protected resolveValue(
+        data: Pick<ClientCertificateIdentity, 'type'> & { value?: string, certificate?: string },
+    ): string {
+        if (!!data.value === !!data.certificate) {
+            throw new ValidationError('Either a value or a certificate must be specified.');
         }
 
-        let subject: string;
-
-        if (data.certificate) {
-            const [certificate] = parseClientCertificateChain(data.certificate);
-
-            if (!certificate) {
-                throw new ValidationError('The certificate could not be parsed.');
-            }
-
-            assertCertificateDecodable(certificate);
-
-            if (certificate.getExtension(BasicConstraintsExtension)?.ca) {
-                throw new ValidationError('This is a CA certificate. Paste the client certificate instead.');
-            }
-
-            subject = readCertificateSubject(certificate);
-        } else {
-            subject = canonicalizeCertificateSubject(data.subject!);
+        if (data.value) {
+            return canonicalizeCertificateValue(data.type, data.value);
         }
 
-        // Escaping lengthens a subject, so the validator's limit on the input
-        // does not cover the stored form.
-        if (subject.length > CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH) {
-            throw new ValidationError(`The certificate subject must not exceed ${CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH} characters.`);
+        const [certificate] = parseClientCertificateChain(data.certificate!);
+
+        if (!certificate) {
+            throw new ValidationError('The certificate could not be parsed.');
         }
 
-        return subject;
+        assertCertificateDecodable(certificate);
+
+        if (certificate.getExtension(BasicConstraintsExtension)?.ca) {
+            throw new ValidationError('This is a CA certificate. Paste the client certificate instead.');
+        }
+
+        return readCertificateValue(certificate, data.type);
     }
 }

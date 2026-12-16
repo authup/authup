@@ -188,6 +188,7 @@ describe('OAuth2 TLS client authentication and certificate-bound tokens', () => 
         await suite.client.clientCertificateIdentity.create({
             clientId: client.id,
             trustAnchorId: trustAnchor.id,
+            type: 'subject',
             certificate: DIRECT_LEAF_PEM,
         });
 
@@ -201,13 +202,34 @@ describe('OAuth2 TLS client authentication and certificate-bound tokens', () => 
         expect(await requestToken(client.id, DIRECT_LEAF_PEM)).toBe(200);
     });
 
+    it('authenticates a client by a DNS name below its certificate authority', async () => {
+        const { data: client } = await suite.client.client.create(createFakeClient({
+            authMethod: 'tls',
+            secret: null,
+            realmId: realm.id,
+            grantTypes: 'client_credentials',
+        }));
+        const { data: identity } = await suite.client.clientCertificateIdentity.create({
+            clientId: client.id,
+            trustAnchorId: trustAnchor.id,
+            type: 'dns',
+            certificate: LEAF_PEM,
+        });
+
+        expect(identity.value).toBe('client.example.test');
+        expect(await requestToken(client.id, LEAF_PEM, INTERMEDIATE_PEM)).toBe(200);
+        expect(await requestToken(client.id, WRONG_LEAF_PEM)).toBe(401);
+        expect(await requestToken(TLS_CLIENT_ID, LEAF_PEM, INTERMEDIATE_PEM)).toBe(200);
+    });
+
     it('ignores the URI SAN only while the client has an identity', async () => {
         expect(await requestToken(TLS_CLIENT_ID, LEAF_PEM, INTERMEDIATE_PEM)).toBe(200);
 
         const { data: identity } = await suite.client.clientCertificateIdentity.create({
             clientId: TLS_CLIENT_ID,
             trustAnchorId: trustAnchor.id,
-            subject: 'CN=another-certificate',
+            type: 'subject',
+            value: 'CN=another-certificate',
         });
 
         expect(await requestToken(TLS_CLIENT_ID, LEAF_PEM, INTERMEDIATE_PEM)).toBe(401);

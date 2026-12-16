@@ -10,15 +10,22 @@ import {
     injectHTTPClient,
     useTranslations,
 } from '@authup/client-web-kit';
+import { ClientCertificateIdentityType } from '@authup/core-kit';
 import type { ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
 import {
     TranslatorTranslationClientKey,
     TranslatorTranslationEntityKey,
+    TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { defineQuery } from '@rapiq/core';
 import { VCAlert } from '@vuecs/elements';
-import { VCFormGroup, VCFormTextarea } from '@vuecs/forms';
+import {
+    VCFormGroup,
+    VCFormRadio,
+    VCFormRadioGroup,
+    VCFormTextarea,
+} from '@vuecs/forms';
 import {
     computed,
     defineComponent,
@@ -27,6 +34,7 @@ import {
 } from 'vue';
 import { AFormSubmit } from '../../utility/index.ts';
 import { AFormTrustAnchorPicker } from '../trust-anchor/index.ts';
+import { useClientCertificateIdentityTypeLabels } from './composable.ts';
 
 const PEM_PREFIX = '-----BEGIN CERTIFICATE-----';
 
@@ -36,6 +44,8 @@ export default defineComponent({
         AFormTrustAnchorPicker,
         VCAlert,
         VCFormGroup,
+        VCFormRadio,
+        VCFormRadioGroup,
         VCFormTextarea,
     },
     props: {
@@ -57,6 +67,7 @@ export default defineComponent({
 
         const form = reactive({
             trustAnchorId: '',
+            type: ClientCertificateIdentityType.SUBJECT as `${ClientCertificateIdentityType}`,
             text: '',
         });
 
@@ -70,6 +81,10 @@ export default defineComponent({
 
         const handleAnchorChange = (input: string[]) => {
             form.trustAnchorId = input[0] ?? '';
+        };
+
+        const setType = (next: unknown) => {
+            form.type = next as `${ClientCertificateIdentityType}`;
         };
 
         const handleFailed = (e: Error) => {
@@ -91,9 +106,10 @@ export default defineComponent({
                 const response = await httpClient.clientCertificateIdentity.create({
                     clientId: props.clientId,
                     trustAnchorId: form.trustAnchorId,
+                    type: form.type,
                     ...(text.value.startsWith(PEM_PREFIX) ?
                         { certificate: text.value } :
-                        { subject: text.value }),
+                        { value: text.value }),
                 });
 
                 // The write answers no joined anchor, which the list names it by.
@@ -119,7 +135,19 @@ export default defineComponent({
             },
             {
                 namespace: TranslatorTranslationNamespace.CLIENT,
-                key: TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_INPUT_HINT,
+                key: TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_INPUT_HINT_SUBJECT,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.CLIENT,
+                key: TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_INPUT_HINT_DNS,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.CLIENT,
+                key: TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_INPUT_HINT_URI,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.FIELD,
+                key: TranslatorTranslationFieldKey.TYPE,
             },
             {
                 namespace: TranslatorTranslationNamespace.ENTITY,
@@ -127,6 +155,14 @@ export default defineComponent({
                 count: 1,
             },
         ]);
+
+        const typeLabels = useClientCertificateIdentityTypeLabels();
+
+        const typeHints = computed(() => ({
+            [ClientCertificateIdentityType.SUBJECT]: translations.certificateIdentityInputHintSubject,
+            [ClientCertificateIdentityType.DNS]: translations.certificateIdentityInputHintDns,
+            [ClientCertificateIdentityType.URI]: translations.certificateIdentityInputHintUri,
+        }));
 
         return {
             anchorQuery,
@@ -136,8 +172,11 @@ export default defineComponent({
             handleAnchorChange,
             handleFailed,
             isInvalid,
+            setType,
             submit,
             translations,
+            typeHints,
+            typeLabels,
         };
     },
 });
@@ -172,6 +211,24 @@ export default defineComponent({
 
             <VCFormGroup>
                 <template #label>
+                    {{ translations.type }}
+                </template>
+                <VCFormRadioGroup
+                    :model-value="form.type"
+                    @update:model-value="setType"
+                >
+                    <VCFormRadio
+                        v-for="(label, type) in typeLabels"
+                        :key="type"
+                        :value="type"
+                        :label-content="label"
+                        group-tag="label"
+                    />
+                </VCFormRadioGroup>
+            </VCFormGroup>
+
+            <VCFormGroup>
+                <template #label>
                     {{ translations.certificateIdentityInput }}
                 </template>
                 <VCFormTextarea
@@ -180,7 +237,7 @@ export default defineComponent({
                     @update:model-value="(next: string) => { form.text = next; }"
                 />
                 <template #hint>
-                    {{ translations.certificateIdentityInputHint }}
+                    {{ typeHints[form.type] }}
                 </template>
             </VCFormGroup>
 

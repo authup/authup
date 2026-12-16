@@ -22,7 +22,7 @@ export const clientCertificateIdentitySchema = defineSchema<ClientCertificateIde
     name: EntityType.CLIENT_CERTIFICATE_IDENTITY,
     indexes: [
         ['id'],
-        ['subject', 'trustAnchorId'],
+        ['value', 'type', 'trustAnchorId'],
         ['trustAnchorId'],
         ['clientId'],
         ['realmId'],
@@ -36,14 +36,16 @@ export const clientCertificateIdentitySchema = defineSchema<ClientCertificateIde
         clientId: UUID_FIELD_TYPE,
         id: UUID_FIELD_TYPE,
         realmId: UUID_FIELD_TYPE,
-        subject: 'string',
         trustAnchorId: UUID_FIELD_TYPE,
+        type: 'string',
+        value: 'string',
     },
     fields: {
         required: ['realmId', 'clientId'],
         default: [
             'id',
-            'subject',
+            'type',
+            'value',
             'trustAnchorId',
             'clientId',
             'realmId',
@@ -55,7 +57,7 @@ export const clientCertificateIdentitySchema = defineSchema<ClientCertificateIde
         arrays: [],
         allowed: [
             'id',
-            'subject',
+            'value',
             'trustAnchorId',
             'clientId',
             'realmId',
@@ -72,7 +74,7 @@ export const clientCertificateIdentitySchema = defineSchema<ClientCertificateIde
     sorts: {
         allowed: [
             'id',
-            'subject',
+            'value',
             'trustAnchorId',
             'clientId',
             'realmId',

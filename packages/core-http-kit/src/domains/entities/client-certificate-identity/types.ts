@@ -11,10 +11,10 @@ import type { IEntityAPISlim } from '../../types-base.ts';
 import type { ClientCertificateIdentity } from '@authup/core-kit';
 
 // Mirrors `ClientCertificateIdentityValidator` mounts in @authup/core-kit.
-export type ClientCertificateIdentityCreatePayload = Pick<ClientCertificateIdentity, 'clientId' | 'trustAnchorId'> &
-    Partial<Pick<ClientCertificateIdentity, 'subject'>> & {
+export type ClientCertificateIdentityCreatePayload = Pick<ClientCertificateIdentity, 'clientId' | 'trustAnchorId' | 'type'> &
+    Partial<Pick<ClientCertificateIdentity, 'value'>> & {
         /**
-         * PEM-encoded certificate to take the subject from, instead of `subject`.
+         * PEM-encoded certificate to read the value of the type from, instead of `value`.
          */
         certificate?: string,
     };

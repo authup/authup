@@ -7,7 +7,11 @@
 
 import { ValidatorGroup } from '@authup/kit';
 import { describe, expect, it } from 'vitest';
-import { CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH, ClientCertificateIdentityValidator } from '../../../src/index.ts';
+import {
+    CLIENT_CERTIFICATE_IDENTITY_VALUE_MAX_LENGTH,
+    ClientCertificateIdentityType,
+    ClientCertificateIdentityValidator,
+} from '../../../src/index.ts';
 
 const CLIENT_ID = '6f4b5e0a-7f7b-4d43-9b0e-0a2f7a7a0001';
 const TRUST_ANCHOR_ID = '6f4b5e0a-7f7b-4d43-9b0e-0a2f7a7a0002';
@@ -17,37 +21,36 @@ describe('ClientCertificateIdentityValidator', () => {
 
     const create = (data: Record<string, unknown>) => validator.run(data, { group: ValidatorGroup.CREATE });
 
-    it('should accept a subject and hand it on as written', async () => {
-        const output = await create({
+    function buildInput(data: Record<string, unknown> = {}): Record<string, unknown> {
+        return {
             clientId: CLIENT_ID,
             trustAnchorId: TRUST_ANCHOR_ID,
-            subject: ' CN=etl\u00a0',
-        });
+            type: 'subject',
+            value: 'CN=etl',
+            ...data,
+        };
+    }
 
-        expect(output).toEqual({
-            clientId: CLIENT_ID,
-            trustAnchorId: TRUST_ANCHOR_ID,
-            subject: ' CN=etl\u00a0',
-        });
+    it.each(Object.values(ClientCertificateIdentityType))('should accept the type %s and hand the value on as written', async (type) => {
+        const input = buildInput({ type, value: ' CN=etl\u00a0' });
+
+        await expect(create(input)).resolves.toEqual(input);
     });
 
-    it('should accept a certificate instead of a subject', async () => {
+    it('should accept a certificate instead of a value', async () => {
         const certificate = `-----BEGIN CERTIFICATE-----\n${'A'.repeat(64)}\n-----END CERTIFICATE-----`;
         const output = await create({
             clientId: CLIENT_ID,
             trustAnchorId: TRUST_ANCHOR_ID,
+            type: 'dns',
             certificate,
         });
 
         expect(output.certificate).toEqual(certificate);
     });
 
-    it.each(['clientId', 'trustAnchorId'])('should require %s on create', async (key) => {
-        const input: Record<string, unknown> = {
-            clientId: CLIENT_ID,
-            trustAnchorId: TRUST_ANCHOR_ID,
-            subject: 'CN=etl',
-        };
+    it.each(['clientId', 'trustAnchorId', 'type'])('should require %s on create', async (key) => {
+        const input = buildInput();
 
         delete input[key];
 
@@ -55,43 +58,31 @@ describe('ClientCertificateIdentityValidator', () => {
     });
 
     it.each([
-        ['an empty subject', { subject: '' }],
-        ['a subject of whitespace', { subject: ' \u00a0' }],
-        ['a subject that is too long', { subject: 'a'.repeat(CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH + 1) }],
+        ['an unknown type', { type: 'email' }],
+        ['an empty value', { value: '' }],
+        ['a value of whitespace', { value: ' \u00a0' }],
+        ['a value that is too long', { value: 'a'.repeat(CLIENT_CERTIFICATE_IDENTITY_VALUE_MAX_LENGTH + 1) }],
         ['a certificate that is too short', { certificate: 'a'.repeat(63) }],
         ['a certificate that is too long', { certificate: 'a'.repeat(65537) }],
     ])('should refuse %s', async (_label, data) => {
-        await expect(create({
-            clientId: CLIENT_ID,
-            trustAnchorId: TRUST_ANCHOR_ID,
-            ...data,
-        })).rejects.toThrow();
+        await expect(create(buildInput(data))).rejects.toThrow();
     });
 
     it('should drop a realm of the body', async () => {
-        const output = await create({
-            clientId: CLIENT_ID,
-            trustAnchorId: TRUST_ANCHOR_ID,
-            subject: 'CN=etl',
-            realmId: CLIENT_ID,
-        });
+        const output = await create(buildInput({ realmId: CLIENT_ID }));
 
         expect(output).not.toHaveProperty('realmId');
     });
 
-    it('should require the subject on provisioning', async () => {
-        await expect(validator.run({}, { group: ValidatorGroup.PROVISIONING })).rejects.toThrow();
-        await expect(validator.run({ subject: 'CN=etl' }, { group: ValidatorGroup.PROVISIONING }))
-            .resolves.toEqual({ subject: 'CN=etl' });
+    it('should require the type and the value on provisioning', async () => {
+        const input = { type: ClientCertificateIdentityType.DNS, value: 'etl.example.com' };
+
+        await expect(validator.run({ type: input.type }, { group: ValidatorGroup.PROVISIONING })).rejects.toThrow();
+        await expect(validator.run({ value: input.value }, { group: ValidatorGroup.PROVISIONING })).rejects.toThrow();
+        await expect(validator.run(input, { group: ValidatorGroup.PROVISIONING })).resolves.toEqual(input);
     });
 
     it('should offer nothing to update', async () => {
-        const output = await validator.run({
-            clientId: CLIENT_ID,
-            trustAnchorId: TRUST_ANCHOR_ID,
-            subject: 'CN=etl',
-        }, { group: ValidatorGroup.UPDATE });
-
-        expect(output).toEqual({});
+        await expect(validator.run(buildInput(), { group: ValidatorGroup.UPDATE })).resolves.toEqual({});
     });
 });

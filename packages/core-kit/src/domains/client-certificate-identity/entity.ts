@@ -8,14 +8,17 @@
 import type { Client } from '../client/index.ts';
 import type { Realm } from '../realm/index.ts';
 import type { TrustAnchor } from '../trust-anchor/index.ts';
+import type { ClientCertificateIdentityType } from './constants.ts';
 
 export interface ClientCertificateIdentity {
     id: string;
 
+    type: `${ClientCertificateIdentityType}`;
+
     /**
-     * The exact subject of the certificate, in canonical form.
+     * What the certificate has to carry exactly, in the canonical form of the type.
      */
-    subject: string;
+    value: string;
 
     // ------------------------------------------------------------------
 

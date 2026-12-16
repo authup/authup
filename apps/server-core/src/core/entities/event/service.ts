@@ -134,7 +134,7 @@ export class EventService extends AbstractEntityService implements IEventService
     }
 
     async record(input: EventRecordInput): Promise<void> {
-        const data = sanitizeEventData(input.data);
+        const data = sanitizeEventData(input.data, input);
 
         // complementary structured log line — fires even when persistence is
         // disabled, so a SIEM/Loki pipeline can pick the events up for free.

@@ -5,9 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { EntityType, EventScope } from '@authup/core-kit';
 import { isObject } from '@authup/kit';
 import { OAUTH2_CAPABILITY_MAX_BYTES } from '../../oauth2/capability/constants.ts';
 import { EVENT_DIFF_SECRET_KEY_REGEX } from './diff.ts';
+import type { EventRecordInput } from './types.ts';
 
 /**
  * The central PII/credential write boundary for event context data.
@@ -26,7 +28,8 @@ import { EVENT_DIFF_SECRET_KEY_REGEX } from './diff.ts';
  * subjectId / subjectKind / audience / capabilities / lifetime describe a
  * token exchange (RFC 8693). The capability entries are the audit trail of
  * what was delegated, so they keep the whole wire form of the `cap` parameter.
- * subject is the certificate subject of a client certificate identity.
+ *
+ * ENTITY_RECORDED_KEYS adds keys for the events of one entity type only.
  *
  * The single structured exception is `diff` (entity-CRUD bridge): it survives
  * only as a one-level object of `{ next, previous }` scalar pairs, keys
@@ -57,12 +60,19 @@ const DATA_KEY_ALLOW_LIST = [
     'audience',
     'capabilities',
     'lifetime',
-    'subject',
 ] as const;
+
+/**
+ * Scalar fields a created or deleted row is recorded with, for an entity
+ * type whose row says who may sign in: without them a row added and removed
+ * again leaves nothing to tell what it admitted. They are allowed for that
+ * type alone: the `value` of an attribute must never reach the log.
+ */
+export const ENTITY_RECORDED_KEYS : Partial<Record<`${EntityType}`, string[]>> = { [EntityType.CLIENT_CERTIFICATE_IDENTITY]: ['type', 'value'] };
 
 const DATA_VALUE_MAX_LENGTH = 512;
 
-const DATA_VALUE_MAX_LENGTHS : Partial<Record<(typeof DATA_KEY_ALLOW_LIST)[number], number>> = { capabilities: OAUTH2_CAPABILITY_MAX_BYTES };
+const DATA_VALUE_MAX_LENGTHS : Record<string, number> = { capabilities: OAUTH2_CAPABILITY_MAX_BYTES };
 
 function isDiffScalar(value: unknown): value is string | number | boolean | null {
     return value === null ||
@@ -114,14 +124,18 @@ function sanitizeDiff(input: unknown): Record<string, any> | null {
 
 export function sanitizeEventData(
     input?: Record<string, any> | null,
+    event?: Pick<EventRecordInput, 'scope' | 'refType'>,
 ): Record<string, any> | null {
     if (!input) {
         return null;
     }
 
+    const recordedKeys = event?.scope === EventScope.ENTITY ?
+        ENTITY_RECORDED_KEYS[event.refType as `${EntityType}`] ?? [] :
+        [];
     const output: Record<string, any> = {};
 
-    for (const key of DATA_KEY_ALLOW_LIST) {
+    for (const key of [...DATA_KEY_ALLOW_LIST, ...recordedKeys]) {
         const value = input[key];
 
         if (typeof value === 'string') {

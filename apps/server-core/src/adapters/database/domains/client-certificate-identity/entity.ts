@@ -16,10 +16,11 @@ import {
     Unique,
     UpdateDateColumn,
 } from 'typeorm';
-import { CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH } from '@authup/core-kit';
+import { CLIENT_CERTIFICATE_IDENTITY_VALUE_MAX_LENGTH } from '@authup/core-kit';
 import type {
     Client,
     ClientCertificateIdentity,
+    ClientCertificateIdentityType,
     Realm,
     TrustAnchor,
 } from '@authup/core-kit';
@@ -29,13 +30,16 @@ import { RealmEntity } from '../realm/index.ts';
 import { TrustAnchorEntity } from '../trust-anchor/index.ts';
 
 @Entity({ name: 'auth_client_certificate_identities' })
-@Unique(['subject', 'trustAnchorId'])
+@Unique(['value', 'type', 'trustAnchorId'])
 export class ClientCertificateIdentityEntity implements ClientCertificateIdentity {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
-    @Column({ type: 'varchar', length: CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH })
-    subject: string;
+    @Column({ type: 'varchar', length: 16 })
+    type: `${ClientCertificateIdentityType}`;
+
+    @Column({ type: 'varchar', length: CLIENT_CERTIFICATE_IDENTITY_VALUE_MAX_LENGTH })
+    value: string;
 
     // ------------------------------------------------------------------
 

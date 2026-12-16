@@ -12,9 +12,11 @@ import {
     ExtendedKeyUsage,
     ExtendedKeyUsageExtension,
     Extension,
+    SubjectAlternativeNameExtension,
     X509Certificate,
     X509CertificateGenerator,
 } from '@peculiar/x509';
+import type { JsonGeneralName } from '@peculiar/x509';
 import { buildClientCertificateURI } from '@authup/core-kit';
 import type { Client, ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
@@ -284,7 +286,8 @@ describe('ClientCertificateValidator with certificate identities', () => {
         return identityRepository.seed({
             clientId: CLIENT_ID,
             trustAnchorId: trustAnchor.id,
-            subject: SUBJECT,
+            type: 'subject',
+            value: SUBJECT,
             realmId: REALM_ID,
             ...data,
         });
@@ -413,7 +416,7 @@ describe('ClientCertificateValidator with certificate identities', () => {
     });
 
     it('refuses a subject differing only in case', async () => {
-        const identity = identify(trust(ca), { subject: SUBJECT.toLowerCase() });
+        const identity = identify(trust(ca), { value: SUBJECT.toLowerCase() });
 
         await expectRefused(present(leaf));
 
@@ -551,12 +554,254 @@ describe('ClientCertificateValidator with certificate identities', () => {
         });
     });
 
+    describe('with the type of an identity', () => {
+        const HOST = 'etl.example.com';
+        const ADDRESS = 'spiffe://example.org/Etl';
+
+        function issueWithNames(names: JsonGeneralName[], data: Partial<CertificateInput> = {}): Promise<X509Certificate> {
+            return issue({ ...data, extensions: [new SubjectAlternativeNameExtension(names)] });
+        }
+
+        it('accepts each type by its own value', async () => {
+            const certificate = present(await issueWithNames([
+                { type: 'dns', value: HOST },
+                { type: 'url', value: ADDRESS },
+            ]));
+            const anchor = trust(ca);
+
+            for (const [type, value] of [['subject', SUBJECT], ['dns', HOST], ['uri', ADDRESS]] as const) {
+                identityRepository.clear();
+                identify(anchor, { type, value });
+
+                await expectAccepted(certificate);
+                await expectRefused(present(await issue({ subject: 'CN=another' })));
+            }
+        });
+
+        it('refuses the right value with the wrong type', async () => {
+            const name = 'CN=etl';
+            const certificate = present(await issueWithNames([
+                { type: 'dns', value: HOST },
+                { type: 'url', value: ADDRESS },
+                { type: 'email', value: 'etl@example.com' },
+                { type: 'dn', value: 'CN=inner' },
+            ], { subject: name }));
+            const anchor = trust(ca);
+
+            for (const [type, value] of [
+                ['uri', HOST],
+                ['subject', HOST],
+                ['dns', ADDRESS],
+                ['subject', ADDRESS],
+                ['dns', name],
+                ['uri', name],
+                ['subject', 'CN=inner'],
+                ['dns', 'etl@example.com'],
+                ['uri', 'etl@example.com'],
+            ] as const) {
+                identityRepository.clear();
+                identify(anchor, { type, value });
+
+                await expectRefused(certificate);
+            }
+        });
+
+        it('does not read a host name from the subject', async () => {
+            identify(trust(ca), { type: 'dns', value: HOST });
+
+            await expectRefused(present(await issue({ subject: `CN=${HOST}` })));
+        });
+
+        it.each([
+            ['dns', { type: 'dns', value: HOST }],
+            ['uri', { type: 'url', value: ADDRESS }],
+        ] as const)('refuses the right %s below another anchor', async (type, name) => {
+            identify(trust(ca), { type, value: name.value });
+            trust(otherCa);
+
+            await expectAccepted(present(await issueWithNames([name])));
+            await expectRefused(present(await issueWithNames([name], {
+                issuer: 'CN=Other CA',
+                signingKey: otherCaKeys.privateKey,
+            })));
+        });
+
+        it('takes the anchor of the matching identity only', async () => {
+            identify(trust(ca), { type: 'dns', value: 'other.example.com' });
+            identify(trust(otherCa), { type: 'dns', value: HOST });
+
+            await expectRefused(present(await issueWithNames([{ type: 'dns', value: HOST }])));
+        });
+
+        it('accepts any one of several names', async () => {
+            identify(trust(ca), { type: 'dns', value: HOST });
+
+            await expectAccepted(present(await issueWithNames([
+                { type: 'dns', value: 'first.example.com' },
+                { type: 'url', value: ADDRESS },
+                { type: 'dns', value: HOST },
+                { type: 'dns', value: 'last.example.com' },
+            ])));
+        });
+
+        it('accepts a certificate without a subject by its name', async () => {
+            identify(trust(ca), { type: 'uri', value: ADDRESS });
+
+            await expectAccepted(present(await issueWithNames([{ type: 'url', value: ADDRESS }], { subject: '' })));
+        });
+
+        it('compares a host name without case and an address with it', async () => {
+            const anchor = trust(ca);
+
+            identify(anchor, { type: 'dns', value: HOST });
+            await expectAccepted(present(await issueWithNames([{ type: 'dns', value: HOST.toUpperCase() }])));
+
+            const other = present(await issueWithNames([{ type: 'url', value: ADDRESS.toLowerCase() }]));
+
+            identityRepository.clear();
+
+            const identity = identify(anchor, { type: 'uri', value: ADDRESS });
+
+            await expectRefused(other);
+
+            // A case-insensitive collation hands the row out for either spelling.
+            vi.spyOn(identityRepository, 'findManyBy').mockResolvedValue([identity]);
+
+            await expectRefused(other);
+        });
+
+        it('never matches a wildcard name', async () => {
+            const certificate = present(await issueWithNames([{ type: 'dns', value: '*.example.com' }]));
+            const anchor = trust(ca);
+
+            for (const value of ['a.example.com', 'example.com', '*.example.com']) {
+                identityRepository.clear();
+                identify(anchor, { type: 'dns', value });
+
+                await expectRefused(certificate);
+            }
+        });
+
+        it('refuses a certificate with its URI only once the client has a dns identity', async () => {
+            const certificate = present(await issueWithNames([{ type: 'url', value: buildClientCertificateURI(CLIENT_ID) }]));
+            const anchor = trust(ca);
+
+            await expect(validator.validateForAuthentication(client(), certificate)).resolves.toBeUndefined();
+
+            identify(anchor, { type: 'dns', value: HOST });
+
+            await expectRefused(certificate);
+        });
+
+        it('pins the URI of the client to one anchor', async () => {
+            const name = { type: 'url' as const, value: buildClientCertificateURI(CLIENT_ID) };
+            const foreign = present(await issueWithNames([name], {
+                issuer: 'CN=Other CA',
+                signingKey: otherCaKeys.privateKey,
+            }));
+            const anchor = trust(ca);
+
+            trust(otherCa);
+
+            await expect(validator.validateForAuthentication(client(), foreign)).resolves.toBeUndefined();
+
+            identify(anchor, { type: 'uri', value: name.value });
+
+            await expectAccepted(present(await issueWithNames([name])));
+            await expectRefused(foreign);
+        });
+
+        it('resolveClientId answers null when one certificate names two clients', async () => {
+            const anchor = trust(ca);
+            const certificate = present(await issueWithNames([
+                { type: 'dns', value: HOST },
+                { type: 'dns', value: 'other.example.com' },
+                { type: 'url', value: ADDRESS },
+            ]));
+
+            identify(anchor, { type: 'dns', value: HOST });
+
+            const other = identify(anchor, {
+                type: 'dns',
+                value: 'other.example.com',
+                clientId: randomUUID(),
+            });
+
+            await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBeNull();
+
+            other.type = 'uri';
+            other.value = ADDRESS;
+
+            await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBeNull();
+
+            other.type = 'subject';
+            other.value = SUBJECT;
+
+            await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBeNull();
+
+            other.value = 'CN=another';
+
+            await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBe(CLIENT_ID);
+        });
+
+        it('bounds the names it looks up', async () => {
+            const names = Array.from({ length: 101 }, (_, index) => ({ type: 'dns' as const, value: `a${index}.example.com` }));
+            const findManyBy = vi.spyOn(identityRepository, 'findManyBy');
+
+            identify(trust(ca), { type: 'dns', value: 'a1.example.com' });
+
+            await expectAccepted(present(await issueWithNames(names.slice(0, 100))));
+            expect(findManyBy).toHaveBeenLastCalledWith({ realmId: REALM_ID, value: expect.toSatisfy((value: string[]) => value.length === 101) });
+
+            findManyBy.mockClear();
+
+            await expectRefused(present(await issueWithNames(names)));
+            expect(findManyBy).toHaveBeenCalledTimes(1);
+            expect(findManyBy).toHaveBeenCalledWith({ clientId: CLIENT_ID });
+        });
+
+        it('refuses a certificate with two lists of names', async () => {
+            identify(trust(ca), { type: 'dns', value: HOST });
+
+            await expectRefused(present(await issue({
+                extensions: [
+                    new SubjectAlternativeNameExtension([{ type: 'dns', value: HOST }]),
+                    new SubjectAlternativeNameExtension([{ type: 'dns', value: 'other.example.com' }]),
+                ],
+            })));
+        });
+
+        // A constructed or universal string is no dNSName, though other
+        // parsers may read the same text from it.
+        it.each([0xa2, 0x16, 0x42, 0xc2])('refuses a name with the tag 0x%s', async (tag) => {
+            const inner = new TextEncoder().encode(HOST);
+            const content = tag === 0xa2 ? [0x16, inner.length, ...inner] : [...inner];
+            const extension = new Extension(
+                '2.5.29.17',
+                false,
+                new Uint8Array([0x30, content.length + 2, tag, content.length, ...content]),
+            );
+
+            identify(trust(ca), { type: 'dns', value: HOST });
+
+            await expectRefused(present(await issue({ extensions: [extension] })));
+        });
+
+        it('ignores an identity of an unknown type', async () => {
+            const identity = identify(trust(ca));
+
+            Object.assign(identity, { type: 'email' });
+
+            await expectRefused(present(leaf));
+        });
+    });
+
     it('refuses the identity of another client', async () => {
         const otherClientId = randomUUID();
         const anchor = trust(ca);
 
         identify(anchor, { clientId: otherClientId });
-        identify(anchor, { subject: 'CN=other' });
+        identify(anchor, { value: 'CN=other' });
 
         await expect(validator.validateForAuthentication(client(), present(leaf)))
             .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
