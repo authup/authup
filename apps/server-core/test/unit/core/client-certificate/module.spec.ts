@@ -11,6 +11,7 @@ import {
     BasicConstraintsExtension,
     ExtendedKeyUsage,
     ExtendedKeyUsageExtension,
+    Extension,
     X509Certificate,
     X509CertificateGenerator,
 } from '@peculiar/x509';
@@ -170,6 +171,9 @@ type CertificateInput = {
     ca?: boolean,
     expired?: boolean,
     usages?: string[],
+    pathLength?: number,
+    hash?: string,
+    extensions?: Extension[],
 };
 
 function createKeys(): Promise<CryptoKeyPair> {
@@ -184,12 +188,45 @@ function createCertificate(input: CertificateInput): Promise<X509Certificate> {
         notAfter: new Date(Date.now() + (input.expired ? -DAY : DAY)),
         publicKey: input.keys.publicKey,
         signingKey: input.signingKey,
-        signingAlgorithm: SIGNING_ALGORITHM,
+        signingAlgorithm: { ...SIGNING_ALGORITHM, ...(input.hash ? { hash: input.hash } : {}) },
         extensions: [
-            new BasicConstraintsExtension(!!input.ca, undefined, true),
+            new BasicConstraintsExtension(!!input.ca, input.pathLength, true),
             ...(input.usages ? [new ExtendedKeyUsageExtension(input.usages)] : []),
+            ...(input.extensions ?? []),
         ],
     });
+}
+
+/**
+ * A certificate signed with RSA-PSS whose signature parameters are no PSS
+ * parameters. It still parses, and fails once the algorithm is read.
+ */
+async function createCertificateWithInvalidSignatureParameters(): Promise<X509Certificate> {
+    const keys = await crypto.subtle.generateKey({
+        name: 'RSA-PSS',
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: 'SHA-256',
+    }, true, ['sign', 'verify']);
+    const certificate = await X509CertificateGenerator.create({
+        subject: SUBJECT,
+        issuer: CA_NAME,
+        publicKey: keys.publicKey,
+        signingKey: keys.privateKey,
+        signingAlgorithm: {
+            name: 'RSA-PSS',
+            hash: 'SHA-256',
+            saltLength: 32,
+        } as EcdsaParams,
+    });
+    const raw = Buffer.from(certificate.rawData);
+    const oid = Buffer.from(Uint8Array.fromHex('06092a864886f70d01010a'));
+    const parameters = raw.lastIndexOf(oid) + oid.length;
+
+    expect(raw[parameters]).toBe(0x30);
+    raw[parameters] = 0x31;
+
+    return new X509Certificate(raw);
 }
 
 function createRoot(keys: CryptoKeyPair, name = CA_NAME): Promise<X509Certificate> {
@@ -393,6 +430,125 @@ describe('ClientCertificateValidator with certificate identities', () => {
         await expectRefused(present(await issue({ usages: [ExtendedKeyUsage.serverAuth] })));
         await expectRefused(present(await issue({ expired: true })));
         await expectRefused(present(await issue({ ca: true })));
+    });
+
+    it('refuses an unsupported critical extension', async () => {
+        const build = async (critical: boolean) => present(await issue({ extensions: [new Extension('1.2.3.4', critical, new Uint8Array([5, 0]))] }));
+
+        identify(trust(ca));
+
+        await expectAccepted(await build(false));
+        await expectRefused(await build(true));
+    });
+
+    it('refuses a weak signature', async () => {
+        identify(trust(ca));
+
+        await expectRefused(present(await issue({ hash: 'SHA-1' })));
+    });
+
+    it('refuses an intermediate that breaks a path length', async () => {
+        const [upperKeys, lowerKeys] = await Promise.all([createKeys(), createKeys()]);
+        const lower = await issue({
+            subject: 'CN=Lower CA',
+            issuer: 'CN=Upper CA',
+            keys: lowerKeys,
+            signingKey: upperKeys.privateKey,
+            ca: true,
+        });
+        const certificate = await issue({ issuer: 'CN=Lower CA', signingKey: lowerKeys.privateKey });
+        const buildUpper = (pathLength: number) => issue({
+            subject: 'CN=Upper CA',
+            keys: upperKeys,
+            ca: true,
+            pathLength,
+        });
+
+        identify(trust(ca));
+
+        await expectAccepted(present(certificate, [lower, await buildUpper(1)]));
+        await expectRefused(present(certificate, [lower, await buildUpper(0)]));
+    });
+
+    it('refuses an intermediate that may not issue client certificates', async () => {
+        const keys = await createKeys();
+        const certificate = await issue({ issuer: 'CN=Site Sub CA', signingKey: keys.privateKey });
+        const buildIntermediate = (usage: string) => issue({
+            subject: 'CN=Site Sub CA',
+            keys,
+            ca: true,
+            usages: [usage],
+        });
+
+        identify(trust(ca));
+
+        await expectAccepted(present(certificate, [await buildIntermediate(ExtendedKeyUsage.clientAuth)]));
+        await expectRefused(present(certificate, [await buildIntermediate(ExtendedKeyUsage.serverAuth)]));
+    });
+
+    describe('with a certificate that can not be decoded', () => {
+        const EXTENSIONS = [
+            ['basicConstraints', '2.5.29.19'],
+            ['keyUsage', '2.5.29.15'],
+            ['extKeyUsage', '2.5.29.37'],
+            ['subjectAltName', '2.5.29.17'],
+            ['authorityKeyIdentifier', '2.5.29.35'],
+        ] as const;
+
+        // The library keeps the extensions read so far, so a second look at
+        // the same certificate finds none of them and no error.
+        async function expectRefusedRepeatedly(input: ClientCertificateEvidence) {
+            await expectRefused(input);
+            await expectRefused(input);
+            expect(() => validator.validateForBinding(input)).toThrow(expect.objectContaining({ code: ErrorCode.BAD_REQUEST }));
+        }
+
+        it.each(EXTENSIONS)('refuses a leaf with a malformed %s extension', async (_name, type) => {
+            identify(trust(ca));
+
+            await expectRefusedRepeatedly(present(await issue({ extensions: [new Extension(type, false, new Uint8Array())] })));
+        });
+
+        it('refuses a malformed leaf for binding first', async () => {
+            const certificate = await issue({ extensions: [new Extension('2.5.29.19', false, new Uint8Array())] });
+
+            expect(() => validator.validateForBinding(present(certificate)))
+                .toThrow(expect.objectContaining({ code: ErrorCode.BAD_REQUEST }));
+            identify(trust(ca));
+            await expectRefused(present(certificate));
+        });
+
+        it('refuses malformed RSA-PSS parameters', async () => {
+            identify(trust(ca));
+
+            await expectRefusedRepeatedly(present(await createCertificateWithInvalidSignatureParameters()));
+        });
+
+        it('refuses a malformed leaf of a client without identities', async () => {
+            trust(ca);
+
+            await expectRefused(present(await issue({ extensions: [new Extension('2.5.29.17', false, new Uint8Array())] })));
+        });
+
+        it.each(EXTENSIONS)('takes no chain certificate with a malformed %s extension as an issuer', async (_name, type) => {
+            const keys = await createKeys();
+            const intermediate = {
+                subject: 'CN=Site Sub CA',
+                keys,
+                ca: true,
+            };
+            const malformed = await issue({ ...intermediate, extensions: [new Extension(type, false, new Uint8Array())] });
+            const certificate = await issue({ issuer: 'CN=Site Sub CA', signingKey: keys.privateKey });
+
+            identify(trust(otherCa));
+            identify(trust(ca));
+
+            const input = present(certificate, [malformed]);
+
+            await expectRefused(input);
+            await expectRefused(input);
+            await expectAccepted(present(certificate, [malformed, await issue(intermediate)]));
+        });
     });
 
     it('refuses the identity of another client', async () => {

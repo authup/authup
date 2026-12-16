@@ -14,6 +14,7 @@ import { ErrorCode } from '@authup/errors';
 import { createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
 import type { FakeActorContext } from '@authup/server-test-kit';
 import { applyQuery } from '@rapiq/adapter-memory';
+import { Extension, X509CertificateGenerator } from '@peculiar/x509';
 import { inArray } from '@rapiq/core';
 import {
     beforeEach,
@@ -246,6 +247,22 @@ describe('core/entities/client-certificate-identity/service', () => {
                     code: ErrorCode.BAD_REQUEST,
                     message: expect.stringContaining('client certificate'),
                 });
+            expect(repository.getAll()).toHaveLength(0);
+        });
+
+        it('should refuse a certificate that can not be decoded', async () => {
+            const keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+            const certificate = await X509CertificateGenerator.createSelfSigned({
+                name: 'CN=etl',
+                keys,
+                signingAlgorithm: { name: 'ECDSA', hash: 'SHA-256' },
+                extensions: [new Extension('2.5.29.15', false, new Uint8Array())],
+            });
+
+            await expect(service.create(
+                buildPayload({ subject: undefined, certificate: certificate.toString('pem') }),
+                createAllowAllActor(),
+            )).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
             expect(repository.getAll()).toHaveLength(0);
         });
 

@@ -67,6 +67,15 @@ const WEAK_SIGNATURE_HASHES = new Set<string>(['SHA-1', 'MD5', 'MD2', 'MD4']);
 // anyExtendedKeyUsage (RFC 5280 §4.2.1.12) — a CA carrying it is unconstrained.
 const ANY_EXTENDED_KEY_USAGE_OID = '2.5.29.37.0';
 
+const DECODED_CERTIFICATE_PROPERTIES = [
+    'subject',
+    'issuer',
+    'notBefore',
+    'notAfter',
+    'signatureAlgorithm',
+    'extensions',
+] as const satisfies (keyof X509Certificate)[];
+
 type SignatureVerificationBudget = { remaining: number };
 
 /**
@@ -92,9 +101,9 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
 
     async validateForAuthentication(
         client: Pick<Client, 'id' | 'realmId'>,
-        evidence: ClientCertificateEvidence,
+        input: ClientCertificateEvidence,
     ): Promise<void> {
-        this.assertUsableForAuthentication(evidence);
+        const evidence = this.readForAuthentication(input);
 
         const identities = await this.identityRepository.findManyBy({ clientId: client.id });
 
@@ -111,10 +120,10 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
 
     async resolveClientId(
         realmId: string,
-        evidence: ClientCertificateEvidence,
+        input: ClientCertificateEvidence,
     ): Promise<string | null> {
         try {
-            this.assertUsableForAuthentication(evidence);
+            const evidence = this.readForAuthentication(input);
 
             const identities = await this.identityRepository.findManyBy({
                 realmId,
@@ -139,11 +148,20 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
 
     // ------------------------------------------------------------------
 
-    private assertUsableForAuthentication(evidence: ClientCertificateEvidence): void {
+    /**
+     * Checks the leaf and leaves out chain certificates that can not be
+     * decoded: those issue nothing, and another path may still be valid.
+     */
+    private readForAuthentication(evidence: ClientCertificateEvidence): ClientCertificateEvidence {
         this.validateForBinding(evidence);
         assertClientCertificatePurpose(evidence.certificate);
         assertCertificateExtensionsUnderstood(evidence.certificate);
         assertStrongSignature(evidence.certificate);
+
+        return {
+            ...evidence,
+            chain: evidence.chain.filter((certificate) => isCertificateDecodable(certificate)),
+        };
     }
 
     private async isTrustedByURI(
@@ -234,9 +252,34 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
     }
 }
 
+/**
+ * The library decodes a certificate on access and throws a plain error, which
+ * would read as a server fault. It also keeps an empty extension list after a
+ * failed access, so a copy is decoded: the verdict must not depend on whether
+ * the certificate was looked at before.
+ */
+function isCertificateDecodable(certificate: X509Certificate): boolean {
+    try {
+        const copy = new X509Certificate(certificate.rawData);
+
+        DECODED_CERTIFICATE_PROPERTIES.forEach((property) => copy[property]);
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function assertCertificateDecodable(certificate: X509Certificate): void {
+    if (!isCertificateDecodable(certificate)) {
+        throw new ValidationError('The certificate could not be decoded.');
+    }
+}
+
 export function assertClientCertificateEvidenceValidForBinding(
     evidence: ClientCertificateEvidence,
 ): void {
+    assertCertificateDecodable(evidence.certificate);
     assertCertificateCurrent(evidence.certificate);
 
     const constraints = evidence.certificate.getExtension(BasicConstraintsExtension);

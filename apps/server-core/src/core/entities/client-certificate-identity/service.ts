@@ -26,6 +26,7 @@ import { inArray } from '@rapiq/core';
 import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
 import { AbstractEntityService } from '@authup/server-kit';
 import {
+    assertCertificateDecodable,
     canonicalizeCertificateSubject,
     parseClientCertificateChain,
     readCertificateSubject,
@@ -244,6 +245,8 @@ export class ClientCertificateIdentityService extends AbstractEntityService impl
             if (!certificate) {
                 throw new ValidationError('The certificate could not be parsed.');
             }
+
+            assertCertificateDecodable(certificate);
 
             if (certificate.getExtension(BasicConstraintsExtension)?.ca) {
                 throw new ValidationError('This is a CA certificate. Paste the client certificate instead.');
