@@ -18,13 +18,11 @@ import { eq } from '@rapiq/core';
 import type { IQuery } from '@rapiq/core';
 import type { TrustAnchor } from '@authup/core-kit';
 import {
-    EntityType,
     EventName,
-    EventScope,
     PermissionName,
     TrustAnchorValidator,
 } from '@authup/core-kit';
-import { EntityConflictError, EntityNotFoundError, ValidationError } from '@authup/errors';
+import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
 import {
@@ -32,12 +30,13 @@ import {
     assertRowUnchanged,
     retryOnStaleRow,
 } from '@authup/server-kit';
-import { buildEntityDiff } from '../event/index.ts';
 import type { EventRequestContext, IEventService } from '../event/index.ts';
 import { parseCertificateChain } from '../../key/index.ts';
+import { assertTrustAnchorUnused, buildTrustAnchorEvent, pickTrustAnchorAuditFields } from './helpers.ts';
 import type {
     ITrustAnchorRepository,
     ITrustAnchorService,
+    TrustAnchorAuditFields,
     TrustAnchorServiceReadOptions,
 } from './types.ts';
 import {
@@ -232,7 +231,7 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
 
         const { id } = entity;
 
-        let previous = this.pickAuditFields(entity);
+        let previous = pickTrustAnchorAuditFields(entity);
 
         // The write refuses a row that moved since its authorization, or an
         // echoed `enabled` would undo a disable that landed in between.
@@ -263,7 +262,7 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
                 }, before);
             }
 
-            previous = this.pickAuditFields(before);
+            previous = pickTrustAnchorAuditFields(before);
 
             return this.repository.transaction(async (repository) => {
                 const current = await repository.findOneBy({ id });
@@ -278,9 +277,7 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
             });
         });
 
-        const diff = buildEntityDiff(this.pickAuditFields(entity), previous);
-
-        await this.recordEvent(EventName.UPDATED, entity, actor, { ...(Object.keys(diff).length > 0 ? { diff } : {}) });
+        await this.recordEvent(EventName.UPDATED, entity, actor, previous);
 
         return entity;
     }
@@ -305,12 +302,7 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
 
         const { id: entityId } = entity;
 
-        // The foreign key cascades, so that a realm can be deleted.
-        const { length: uses } = await this.clientCertificateIdentityRepository.findManyBy({ trustAnchorId: entityId });
-
-        if (uses > 0) {
-            throw new EntityConflictError(`The trust anchor is still in use (${uses} reference${uses === 1 ? '' : 's'}).`);
-        }
+        await assertTrustAnchorUnused(entity, this.clientCertificateIdentityRepository);
 
         await this.repository.remove(entity);
         entity.id = entityId;
@@ -333,30 +325,18 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
         );
     }
 
-    /**
-     * Metadata-only audit trail for trust-anchor lifecycle operations
-     * (issue #3269) — trust anchors have no entity subscriber, so the
-     * security-relevant mutations (an enabled CA anchor turns on mTLS client
-     * auth for a realm) are recorded explicitly. The payload never carries
-     * certificate bytes.
-     */
     protected async recordEvent(
         name: `${EventName}`,
         entity: TrustAnchor,
         actor: ActorContext,
-        data: Record<string, any> = {},
+        previous?: TrustAnchorAuditFields,
     ): Promise<void> {
         const requestContext = this.requestContext ?
             this.requestContext() :
             undefined;
 
         await this.eventService?.record({
-            scope: EventScope.ENTITY,
-            name,
-            refType: EntityType.TRUST_ANCHOR,
-            refId: entity.id,
-            references: [],
-            realmId: entity.realmId ?? null,
+            ...buildTrustAnchorEvent(name, entity, previous),
             actorType: actor.identity?.type ?? null,
             actorId: actor.identity?.data.id ?? null,
             actorName: actor.identity?.data.name ?? null,
@@ -365,18 +345,6 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
             requestMethod: requestContext?.requestMethod ?? null,
             requestIpAddress: requestContext?.requestIpAddress ?? null,
             requestUserAgent: requestContext?.requestUserAgent ?? null,
-            data: {
-                name: entity.name,
-                enabled: entity.enabled,
-                ...data,
-            },
         });
-    }
-
-    protected pickAuditFields(entity: TrustAnchor): Record<string, any> {
-        return {
-            name: entity.name,
-            enabled: entity.enabled,
-        };
     }
 }

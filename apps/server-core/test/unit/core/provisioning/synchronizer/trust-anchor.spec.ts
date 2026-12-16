@@ -7,17 +7,25 @@
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import {
+    EntityType,
+    EventName,
+    EventScope,
+} from '@authup/core-kit';
 import type { Realm } from '@authup/core-kit';
+import { createNoopLogger } from '@authup/server-kit';
 import {
     beforeEach,
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 import type { TrustAnchorProvisioningEntity } from '../../../../../src/core/provisioning/entities/trust-anchor/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../../../src/core/provisioning/strategy/index.ts';
 import { TrustAnchorProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/trust-anchor/index.ts';
 import { FakeClientCertificateIdentityRepository } from '../../entities/client-certificate-identity/fake-repository.ts';
+import { FakeEventService } from '../../helpers/index.ts';
 import { FakeTrustAnchorRepository } from '../../entities/trust-anchor/fake-repository.ts';
 
 function readCertificate(name: string): string {
@@ -33,12 +41,20 @@ describe('core/provisioning/synchronizer/trust-anchor', () => {
 
     let repository: FakeTrustAnchorRepository;
     let certificateIdentityRepository: FakeClientCertificateIdentityRepository;
+    let eventService: FakeEventService;
+    const logger = createNoopLogger();
     let synchronizer: TrustAnchorProvisioningSynchronizer;
 
     beforeEach(() => {
         repository = new FakeTrustAnchorRepository();
+        eventService = new FakeEventService();
         certificateIdentityRepository = new FakeClientCertificateIdentityRepository();
-        synchronizer = new TrustAnchorProvisioningSynchronizer({ repository, certificateIdentityRepository });
+        synchronizer = new TrustAnchorProvisioningSynchronizer({
+            repository,
+            certificateIdentityRepository,
+            eventService,
+            logger,
+        });
     });
 
     function buildInput(
@@ -177,5 +193,64 @@ describe('core/provisioning/synchronizer/trust-anchor', () => {
 
         expect(message).toMatch(/'partner-ca'.*'acme'.*in use/);
         expect(repository.getAll()).toHaveLength(1);
+    });
+
+    it('should record what changed, without an actor and without the certificate', async () => {
+        const merge = { type: ProvisioningEntityStrategyType.MERGE } as const;
+
+        await synchronizer.synchronize(buildInput());
+        await synchronizer.synchronize(buildInput({ enabled: false }, merge));
+        await synchronizer.synchronize(buildInput({}, { type: ProvisioningEntityStrategyType.ABSENT }));
+
+        expect(eventService.recordCalls.map((call) => call.name)).toEqual([EventName.CREATED, EventName.UPDATED, EventName.DELETED]);
+        expect(eventService.recordCalls.map((call) => call.data)).toEqual([
+            { name: 'partner-ca', enabled: true },
+            {
+                name: 'partner-ca',
+                enabled: false,
+                diff: { enabled: { next: false, previous: true } },
+            },
+            { name: 'partner-ca', enabled: false },
+        ]);
+
+        for (const call of eventService.recordCalls) {
+            expect(call).toMatchObject({
+                scope: EventScope.ENTITY,
+                refType: EntityType.TRUST_ANCHOR,
+                refId: expect.any(String),
+                realmId: realm.id,
+            });
+            expect(call.actorId ?? null).toBeNull();
+        }
+    });
+
+    it.each([
+        ProvisioningEntityStrategyType.CREATE_ONLY,
+        ProvisioningEntityStrategyType.MERGE,
+        ProvisioningEntityStrategyType.REPLACE,
+    ] as const)('should record nothing when a %s changes nothing', async (type) => {
+        await synchronizer.synchronize(buildInput());
+
+        eventService.recordCalls = [];
+
+        await synchronizer.synchronize(buildInput({ certificate: CA_PEM, enabled: true }, { type }));
+        await synchronizer.synchronize(buildInput({ name: 'missing-ca' }, { type: ProvisioningEntityStrategyType.ABSENT }));
+
+        expect(eventService.recordCalls).toEqual([]);
+    });
+
+    it('should warn when createOnly keeps another certificate than the declared one', async () => {
+        const warn = vi.spyOn(logger, 'warn');
+
+        await synchronizer.synchronize(buildInput());
+        await synchronizer.synchronize(buildInput());
+        await synchronizer.synchronize(buildInput({}));
+
+        expect(warn).not.toHaveBeenCalled();
+
+        await synchronizer.synchronize(buildInput({ certificate: OTHER_CA_PEM }));
+
+        expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/'partner-ca'.*'acme'/));
+        warn.mockRestore();
     });
 });

@@ -335,6 +335,8 @@ export class ProvisionerModule implements IModule {
             trustAnchorSynchronizer: new TrustAnchorProvisioningSynchronizer({
                 repository: trustAnchorRepository,
                 certificateIdentityRepository,
+                eventService: container.resolve(DatabaseInjectionKey.EventService),
+                logger,
             }),
         });
 

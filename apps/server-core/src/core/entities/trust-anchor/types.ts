@@ -23,6 +23,8 @@ export interface ITrustAnchorRepository extends IEntityRepository<TrustAnchor> {
     transaction<R>(fn: (repository: ITrustAnchorRepository) => Promise<R>): Promise<R>;
 }
 
+export type TrustAnchorAuditFields = Pick<TrustAnchor, 'name' | 'enabled'>;
+
 export type TrustAnchorServiceReadOptions = {
     /**
      * Route-scoped realm (nested `/realms/:realmId/trust-anchors`
