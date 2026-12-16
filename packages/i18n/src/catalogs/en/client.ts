@@ -38,7 +38,7 @@ export const TranslatorTranslationClientEnglish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.TOKEN_BINDING_METHOD_TLS]: 'TLS certificate',
     [TranslatorTranslationClientKey.CLIENT_CERTIFICATE_URI]: 'Certificate client URI',
     [TranslatorTranslationClientKey.CLIENT_CERTIFICATE_URI_HINT]: 'Without a certificate identity, the certificate must contain this exact URI SAN once.',
-    [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_DESCRIPTION]: 'Certificates this client is recognised by. The certificate must be signed by the chosen CA and carry exactly this subject.',
+    [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_DESCRIPTION]: 'Certificates this client is recognised by. The certificate must be signed by the chosen CA and carry exactly this subject. With at least one entry, only these certificates are accepted; without any, the certificate must contain the URI of the client.',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_TLS_HINT]: 'Only used when the client authenticates with a TLS certificate.',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_SUBJECT]: 'Subject',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_INPUT]: 'Subject or certificate (PEM)',

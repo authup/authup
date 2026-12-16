@@ -173,6 +173,8 @@ central PII write boundary.
     no diff at all (`ENTITY_OPAQUE_VALUE_TYPES`): a key-name denylist cannot
     see that `value` holds a client secret. For the same reason the
     identity-provider attribute subscriber nulls `value` on the realtime bus.
+  - A create or delete carries no columns, except the fields
+    `ENTITY_RECORDED_KEYS` names (a certificate identity's `subject`).
   - Realm attribution is the owner realm (`realmId`, a junction's owner key,
     `userRealmId`, or a realm's own `id`).
   - An event references the written row and each mapped foreign key

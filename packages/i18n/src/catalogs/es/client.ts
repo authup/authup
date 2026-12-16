@@ -38,7 +38,7 @@ export const TranslatorTranslationClientSpanish : NamespaceTranslations<`${Trans
     [TranslatorTranslationClientKey.TOKEN_BINDING_METHOD_TLS]: 'Certificado TLS',
     [TranslatorTranslationClientKey.CLIENT_CERTIFICATE_URI]: 'URI de cliente del certificado',
     [TranslatorTranslationClientKey.CLIENT_CERTIFICATE_URI_HINT]: 'Sin una identidad de certificado, el certificado debe contener exactamente una vez este SAN de URI.',
-    [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_DESCRIPTION]: 'Certificados por los que se reconoce a este cliente. El certificado debe estar firmado por la autoridad elegida y llevar exactamente este sujeto.',
+    [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_DESCRIPTION]: 'Certificados por los que se reconoce a este cliente. El certificado debe estar firmado por la autoridad elegida y llevar exactamente este sujeto. Con al menos una entrada, solo se aceptan estos certificados; sin ninguna, el certificado debe contener la URI del cliente.',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_TLS_HINT]: 'Solo se usa cuando el cliente se autentica con un certificado TLS.',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_SUBJECT]: 'Sujeto',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_INPUT]: 'Sujeto o certificado (PEM)',

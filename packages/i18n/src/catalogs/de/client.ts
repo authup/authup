@@ -38,7 +38,7 @@ export const TranslatorTranslationClientGerman : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.TOKEN_BINDING_METHOD_TLS]: 'TLS-Zertifikat',
     [TranslatorTranslationClientKey.CLIENT_CERTIFICATE_URI]: 'Zertifikat-Client-URI',
     [TranslatorTranslationClientKey.CLIENT_CERTIFICATE_URI_HINT]: 'Ohne Zertifikatsidentität muss das Zertifikat genau einmal diese exakte URI-SAN enthalten.',
-    [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_DESCRIPTION]: 'Zertifikate, an denen dieser Client erkannt wird. Das Zertifikat muss von der gewählten Zertifizierungsstelle signiert sein und genau dieses Subject tragen.',
+    [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_DESCRIPTION]: 'Zertifikate, an denen dieser Client erkannt wird. Das Zertifikat muss von der gewählten Zertifizierungsstelle signiert sein und genau dieses Subject tragen. Ab dem ersten Eintrag werden nur noch diese Zertifikate akzeptiert; ohne Eintrag muss das Zertifikat die URI des Clients enthalten.',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_TLS_HINT]: 'Wird nur verwendet, wenn sich der Client mit einem TLS-Zertifikat authentifiziert.',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_SUBJECT]: 'Subject',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_INPUT]: 'Subject oder Zertifikat (PEM)',

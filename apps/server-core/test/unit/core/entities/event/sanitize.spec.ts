@@ -33,6 +33,7 @@ describe('sanitizeEventData', () => {
         ['audience', 'storage'],
         ['capabilities', 'bucket:b:read'],
         ['lifetime', '3600'],
+        ['subject', 'CN=etl, O=Example'],
     ])('keeps the allowlisted scalar key %s', (key, value) => {
         expect(sanitizeEventData({ [key]: value })).toEqual({ [key]: value });
     });

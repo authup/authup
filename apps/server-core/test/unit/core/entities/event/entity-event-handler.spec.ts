@@ -343,6 +343,38 @@ describe('EntityEventHandler', () => {
         expect(eventService.recordCalls[1].data).toBeNull();
     });
 
+    it('records the subject of a created certificate identity', async () => {
+        await buildHandler().handle(buildPublishContext({
+            content: {
+                type: EntityType.CLIENT_CERTIFICATE_IDENTITY,
+                data: {
+                    id: entityId,
+                    realmId,
+                    subject: 'CN=etl',
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                },
+            },
+        }));
+
+        expect(eventService.recordCalls[0].data).toEqual({ subject: 'CN=etl' });
+    });
+
+    it.each([
+        ['the published row', { id: entityId, subject: 'CN=etl' }, undefined],
+        ['the previous row when the published one is stripped', { id: entityId }, { id: entityId, subject: 'CN=etl' }],
+    ])('records the subject of a deleted certificate identity from %s', async (_label, data, dataPrevious) => {
+        await buildHandler().handle(buildPublishContext({
+            content: {
+                type: EntityType.CLIENT_CERTIFICATE_IDENTITY,
+                event: 'deleted',
+                data,
+            },
+            dataPrevious,
+        }));
+
+        expect(eventService.recordCalls[0].data).toEqual({ subject: 'CN=etl' });
+    });
+
     it('records an updated event whose content carries no data (diff skipped, no throw)', async () => {
         const handler = buildHandler();
 

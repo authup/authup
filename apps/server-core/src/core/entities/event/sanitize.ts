@@ -26,6 +26,7 @@ import { EVENT_DIFF_SECRET_KEY_REGEX } from './diff.ts';
  * subjectId / subjectKind / audience / capabilities / lifetime describe a
  * token exchange (RFC 8693). The capability entries are the audit trail of
  * what was delegated, so they keep the whole wire form of the `cap` parameter.
+ * subject is the certificate subject of a client certificate identity.
  *
  * The single structured exception is `diff` (entity-CRUD bridge): it survives
  * only as a one-level object of `{ next, previous }` scalar pairs, keys
@@ -56,6 +57,7 @@ const DATA_KEY_ALLOW_LIST = [
     'audience',
     'capabilities',
     'lifetime',
+    'subject',
 ] as const;
 
 const DATA_VALUE_MAX_LENGTH = 512;

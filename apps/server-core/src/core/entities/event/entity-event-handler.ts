@@ -11,7 +11,7 @@ import {
     EventName,
     EventScope,
 } from '@authup/core-kit';
-import { hasOwnProperty, isObject } from '@authup/kit';
+import { hasOwnProperty, isObject, pickRecord } from '@authup/kit';
 import type { DomainEventPublishContext, IDomainEventHandler } from '@authup/server-kit';
 import { buildEntityDiff } from './diff.ts';
 import { buildEventReferences } from './references.ts';
@@ -47,6 +47,14 @@ const ENTITY_OPAQUE_VALUE_TYPES = new Set<string>([
     EntityType.ROLE_ATTRIBUTE,
     EntityType.USER_ATTRIBUTE,
 ]);
+
+/**
+ * Scalar fields a created or deleted row is recorded with, for an entity
+ * type whose row says who may sign in: without them a row added and removed
+ * again leaves nothing to tell what it admitted. Every key has to be on the
+ * allow-list of `sanitizeEventData`.
+ */
+const ENTITY_RECORDED_KEYS : Partial<Record<`${EntityType}`, string[]>> = { [EntityType.CLIENT_CERTIFICATE_IDENTITY]: ['subject'] };
 
 const ENTITY_REALM_KEY_MAP : Record<`${EntityType}`, string> = {
     [EntityType.CLIENT]: 'realmId',
@@ -130,7 +138,9 @@ export class EntityEventHandler implements IDomainEventHandler {
                 this.requestContext() :
                 undefined;
 
-            let data : Record<string, any> | null = null;
+            let data = name === EventName.UPDATED ?
+                null :
+                pickRecordedFields(ctx.content.type, ctx.content.data, ctx.dataPrevious);
 
             if (
                 name === EventName.UPDATED &&
@@ -169,6 +179,23 @@ export class EntityEventHandler implements IDomainEventHandler {
             // fail the originating publish.
         }
     }
+}
+
+function pickRecordedFields(
+    type: string,
+    data: unknown,
+    dataPrevious: unknown,
+): Record<string, any> | null {
+    const keys = ENTITY_RECORDED_KEYS[type as `${EntityType}`];
+
+    if (!keys) {
+        return null;
+    }
+
+    return pickRecord({
+        ...(isObject(dataPrevious) ? dataPrevious : {}),
+        ...(isObject(data) ? data : {}),
+    }, keys);
 }
 
 function resolveEntityRealmId(
