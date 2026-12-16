@@ -266,8 +266,13 @@ describe('entity commands', () => {
             expect(requests[0]!.body).toEqual({ name: 'bob' });
         });
 
-        it('refuses a malformed page number before any request', async () => {
-            await expect(run('user', ['list', '--limit', 'ten'], {})).rejects.toThrow(/--limit must be a non-negative integer/);
+        it.each([
+            ['--limit', 'ten', /--limit must be a positive integer/],
+            ['--limit', '0', /--limit must be a positive integer/],
+            ['--limit', '9007199254740993', /--limit must be a positive integer/],
+            ['--offset', '9007199254740993', /--offset must be a non-negative integer/],
+        ])('refuses %s %s before any request', async (flag, value, message) => {
+            await expect(run('user', ['list', flag, value], {})).rejects.toThrow(message);
             expect(requests).toEqual([]);
         });
 
