@@ -194,6 +194,14 @@ export type CoreConfig = {
     certificateSource: CertificateSource,
 
     /**
+     * Serve GET /forward-auth, through which a reverse proxy asks whether the
+     * client certificate of a request belongs to an active client holding a
+     * permission. Requires certificateSource to be enabled.
+     * default: false
+     */
+    forwardAuthEnabled: boolean,
+
+    /**
      * Which upstream proxies to trust when deriving the client IP from
      * `X-Forwarded-For` (routup's `TrustProxyInput` minus the function
      * form): `true` trusts every hop, `false` trusts none (the socket

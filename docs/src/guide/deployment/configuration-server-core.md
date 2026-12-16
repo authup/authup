@@ -393,6 +393,16 @@ export default {
         certificateSource: 'forwarded',
 
         /**
+         * Serve GET /forward-auth, through which a reverse proxy asks whether
+         * the TLS client certificate of a request belongs to an active client
+         * holding a permission. Answers 404 while it is off.
+         * Requires certificateSource to be enabled.
+         * env: FORWARD_AUTH_ENABLED
+         * default: false
+         */
+        forwardAuthEnabled: false,
+
+        /**
          * Which upstream proxies to trust when deriving the client IP from
          * X-Forwarded-For: true trusts every hop, false trusts none (the
          * socket peer address is used), a number trusts that many hops, and
@@ -827,6 +837,7 @@ core:
   host: 0.0.0.0
   mtlsPublicUrl: https://mtls.example.com
   certificateSource: forwarded
+  forwardAuthEnabled: false
   trustProxy: 1
   tokenRefreshMaxAge: 259200
   tokenAccessMaxAge: 900
@@ -878,6 +889,7 @@ PUBLIC_URL=http://localhost:3000
 # INTERNAL_URL=http://authup:3000
 MTLS_PUBLIC_URL=https://mtls.example.com
 CERTIFICATE_SOURCE=forwarded
+FORWARD_AUTH_ENABLED=false
 TRUST_PROXY=1
 TRUSTED_ORIGINS=https://app.example.com
 TOKEN_REFRESH_MAX_AGE=259200
