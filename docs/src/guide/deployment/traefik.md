@@ -90,4 +90,6 @@ With any other proxy:
   of the caller before the check;
 - call the endpoint with `GET`. With Traefik's `preserveRequestMethod` every
   request except `GET` and `HEAD` is refused with `405`;
-- count only a `2xx` answer as permitted.
+- count only a `2xx` answer as permitted;
+- check the whole API and list the open routes, never the reverse
+  ([why](./nginx.md#protect-an-api-with-client-certificates)).

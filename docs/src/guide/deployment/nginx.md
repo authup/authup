@@ -214,8 +214,8 @@ client with the authentication method `TLS certificate` and a
 and a global permission (`data_import` below), then assign the permission to
 the client or to a role of the client.
 
-The block below serves one API under `/api/`, whose `import` routes need the
-permission, and Authup under `/auth/`:
+The block below serves one API under `/api/` and Authup under `/auth/`. The whole
+API needs the permission, except the one route listed as open, `/api/status`:
 
 ```nginx
 server {
@@ -246,7 +246,8 @@ server {
         proxy_set_header X-Forwarded-Tls-Client-Cert $ssl_client_escaped_cert;
     }
 
-    location ~ ^/api(/.*)?/import(/|$) {
+    # The default: everything below /api/ is checked.
+    location /api/ {
         auth_request     /_authup/data-import;
         auth_request_set $authup_subject $upstream_http_x_authup_subject;
         auth_request_set $authup_subject_name $upstream_http_x_authup_subject_name;
@@ -254,15 +255,18 @@ server {
         # Always set, so a caller cannot send these itself.
         proxy_set_header X-Authup-Subject $authup_subject;
         proxy_set_header X-Authup-Subject-Name $authup_subject_name;
+        proxy_set_header X-Forwarded-Tls-Client-Cert "";
 
-        rewrite ^/api(.*)$ $1 break;
-        proxy_pass http://127.0.0.1:[API_PORT];
+        proxy_pass http://127.0.0.1:[API_PORT]/;
     }
 
-    location /api/ {
+    # The exception: one open route, by its exact path.
+    location = /api/status {
         proxy_set_header X-Authup-Subject "";
         proxy_set_header X-Authup-Subject-Name "";
-        proxy_pass http://127.0.0.1:[API_PORT]/;
+        proxy_set_header X-Forwarded-Tls-Client-Cert "";
+
+        proxy_pass http://127.0.0.1:[API_PORT]/status;
     }
 
     location /auth/ {
@@ -281,6 +285,25 @@ Authup does not know, gets `401`, and a known client without the permission
 of Authup (a wrong `permission` parameter, the endpoint turned off, a failing
 database) and an unreachable Authup refuse the request with `500`.
 
+::: danger Protect by default, open by exception
+
+If only a part of an API needs the check, still protect all of it and list the
+open routes. Never do it the other way round, with a location for the protected
+part and an open one for the rest. NGINX and the API do not read a path alike:
+the API may ignore the case, drop `;a=b` or a trailing space, decode a second
+time or accept a line break (`%0A`). A spelling that misses the protected
+location but still reaches the same route of the API is then served unchecked.
+With the block above such a spelling misses the open route instead, and is
+checked.
+
+Name an open route by its exact path (`location =`). A prefix such as
+`location /api/public/` also passes on `/api/public/..;/import`, which some
+servers read as `/import`. A narrower location that asks for another permission
+has the same limit: a spelling that misses it needs only the permission of
+`/api/`.
+
+:::
+
 Every other rule matters as well:
 
 - **Clear `X-Forwarded-Tls-Client-Cert` on every other route to Authup**, on
@@ -290,16 +313,17 @@ Every other rule matters as well:
 - **Repeat the headers per location.** A `proxy_set_header` in a location drops
   all the ones set on the server level, the clearing one included.
 - **Clear `Authorization` and `Cookie` on the subrequest.** They are meant for
-  your API, and Authup decides by the certificate alone.
+  your API, and Authup decides by the certificate alone. A refused request that
+  carries an `Authorization` header also counts as a failed authentication:
+  after 300 a minute Authup answers every request of that address with `429`,
+  those of known clients included.
 - **Set `X-Forwarded-For` and `TRUST_PROXY`.** Refused callers then count
-  against the rate limit of their own address. Otherwise all of them share one.
+  against the anonymous rate limit of their own address, which also bounds the
+  lines they cause in the log. Otherwise all of them share one limit.
 - **List the root next to an intermediate in `ssl_client_certificate`.** With the
   intermediate alone NGINX answers `400` to a certificate it issued.
 - **The CA of the certificate must be the trust anchor itself**, also when it is
   an intermediate: NGINX forwards the leaf only (see above).
-- **Check that the location covers every spelling your API accepts.** A path that
-  misses it is served by the location below it, unchecked. If the API ignores
-  the case of a path, use `~*`. Protecting a whole prefix is safer than a pattern.
 
 The endpoint is described in
 [OAuth2](../development/api-oauth2.md#forward-auth-for-a-reverse-proxy).
