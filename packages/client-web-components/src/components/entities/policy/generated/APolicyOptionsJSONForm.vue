@@ -26,7 +26,7 @@ import { extractPolicyOptions } from './schema.ts';
 
 /**
  * The options of a registered policy type that publishes no options schema,
- * edited as one JSON object. Emits `changed` with the object (a stored
+ * or one without a field per option, edited as one JSON object. Emits `changed` with the object (a stored
  * option the text dropped as `null`), or `null` while the text is not one. The server validates either way.
  */
 export default defineComponent({

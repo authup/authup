@@ -7,7 +7,7 @@
 
 <script lang="ts">
 import { VCButton } from '@vuecs/button';
-import { VCFormSelect } from '@vuecs/forms';
+import { VCFormSelect, useFormGroupLabelledAttrs } from '@vuecs/forms';
 import type { FormOption } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
@@ -49,6 +49,14 @@ export default defineComponent({
             { value: 'or', label: translations.attributesPolicyAnyOf },
         ]);
 
+        // The root stands for the one control of the form group around it: it
+        // takes the group's label, and its inputs get no id they would share.
+        const labelledAttrs = useFormGroupLabelledAttrs();
+
+        const groupAttrs = computed(() => (props.root ?
+            labelledAttrs() :
+            { 'aria-label': combinatorOptions.value.find((option) => option.value === props.group.combinator)?.label }));
+
         const setCombinator = (input: unknown) => {
             if (input === 'and' || input === 'or') {
                 context.update(props.group.id, { combinator: input as AttributesRuleCombinator });
@@ -62,6 +70,7 @@ export default defineComponent({
             )),
             addRule: () => context.add(props.group.id, createAttributesRule()),
             combinatorOptions,
+            groupAttrs,
             remove: () => context.remove(props.group.id),
             setCombinator,
             translations,
@@ -73,6 +82,8 @@ export default defineComponent({
 <template>
     <div
         class="flex gap-2.5"
+        role="group"
+        v-bind="groupAttrs"
         :data-attributes-rule-group="group.combinator"
     >
         <div class="flex w-20 flex-none flex-col items-center">

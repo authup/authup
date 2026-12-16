@@ -32,6 +32,7 @@ import {
 } from 'vue';
 import { defineEntitySocketManager } from '../../utility/entity/socket/index.ts';
 import ARealmSwitcherList from './ARealmSwitcherList.vue';
+import { saveRecentRealmIds } from './recent.ts';
 import type { RealmSwitcherMode, RealmSwitcherSlots } from './types.ts';
 
 // The store's management realm, as a switcher when the session can read
@@ -134,6 +135,11 @@ export default defineComponent({
         };
 
         const select = async (realm: Realm) => {
+            // the realm left is remembered too: it is the one to switch back to
+            saveRecentRealmIds(store.userId, [
+                realm.id,
+                ...(realmManagement.value ? [realmManagement.value.id] : []),
+            ]);
             store.setRealmManagement(realm);
             close();
             emit('select', realm);

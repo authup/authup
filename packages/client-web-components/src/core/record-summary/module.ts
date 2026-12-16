@@ -11,7 +11,7 @@ import type { ObjectLiteral } from '@authup/kit';
 import { EntityType } from '@authup/core-kit';
 import { buildEventSubjectCondition } from '../../components/entities/event/subject.ts';
 import type { JunctionDefinition } from '../../components/junction/types.ts';
-import type { RecordSummaryContext, RecordViewSummary } from './types.ts';
+import type { RecordSummaryLoader, RecordViewSummary } from './types.ts';
 
 /** The rows an Overview panel lists. */
 export const RECORD_SUMMARY_LIMIT = 5;
@@ -29,8 +29,8 @@ function toSummary<T extends { id: string }>(
 }
 
 /** One generic loader for every assigned-only junction view, in the order the view lists. */
-export function buildJunctionSummary(definition: JunctionDefinition) {
-    return async (client: IClient, id: string, context: RecordSummaryContext): Promise<RecordViewSummary> => {
+export function buildJunctionSummary(definition: JunctionDefinition) : RecordSummaryLoader {
+    return async (client, id, context) => {
         const api = pickEntityAPI(client, definition.junction);
 
         if (!api?.getMany) {
@@ -77,8 +77,8 @@ export async function summarizeUserIdentityProviderAccounts(client: IClient, id:
 }
 
 /** The newest events of a record's activity, through the same filter its tab opens with. */
-export function buildActivitySummary(entityType: string) {
-    return async (client: IClient, id: string, context: RecordSummaryContext): Promise<RecordViewSummary> => {
+export function buildActivitySummary(entityType: string) : RecordSummaryLoader {
+    return async (client, id, context) => {
         const response = await client.event.getMany({
             filters: buildEventSubjectCondition({ type: entityType, id }),
             sorts: ['-createdAt'],

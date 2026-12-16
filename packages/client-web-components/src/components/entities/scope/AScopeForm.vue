@@ -155,15 +155,30 @@ export default defineComponent({
 
         initForm();
 
+        // An open create form follows the realm it is given.
+        watch(() => props.realmId, () => {
+            if (!isEditing.value) {
+                form.realmId = realmLock.value ?? '';
+            }
+        });
+
         const submit = async () => {
             if (v.$invalid.value) {
                 return;
             }
 
+            const creating = !isEditing.value;
+
             await manager.createOrUpdate({
                 ...form,
                 realmId: form.realmId || null,
             });
+
+            // the record keeps the realm it was created in, whatever the form
+            // followed meanwhile
+            if (creating && manager.data.value) {
+                form.realmId = manager.data.value.realmId ?? '';
+            }
         };
 
         const translationsSection = useTranslations([

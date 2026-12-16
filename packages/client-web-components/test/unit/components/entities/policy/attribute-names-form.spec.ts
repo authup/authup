@@ -112,6 +112,23 @@ describe('AAttributeNamesPolicyForm', () => {
         wrapper.unmount();
     });
 
+    it('should submit a field name of two characters', async () => {
+        const { wrapper, httpClient } = mountKitComponent(APolicyForm, { type: BuiltInPolicyType.ATTRIBUTE_NAMES }, HANDLERS);
+
+        await flushPromises();
+
+        wrapper.findComponent(AAttributeNamesPolicyForm).findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', ['id']);
+        await flushPromises();
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        const request = httpClient.requests.find((r) => r.method === 'POST' && r.url === 'policies');
+
+        expect(request?.body).toMatchObject({ names: ['id'] });
+
+        wrapper.unmount();
+    });
+
     it('should not submit without a name', async () => {
         const { wrapper, httpClient } = mountKitComponent(APolicyForm, { type: BuiltInPolicyType.ATTRIBUTE_NAMES }, HANDLERS);
 

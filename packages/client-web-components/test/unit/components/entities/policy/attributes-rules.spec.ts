@@ -167,6 +167,9 @@ describe('attributes policy rules', () => {
         expect(parseAttributesRuleValue('alice, bob', 'string', 'in')).toEqual(['alice', 'bob']);
         expect(parseAttributesRuleValue('1, x', 'integer', 'in')).toBeUndefined();
         expect(parseAttributesRuleValue('1.5', 'integer', 'eq')).toBeUndefined();
+        expect(parseAttributesRuleValue('0x10', 'integer', 'eq')).toBeUndefined();
+        expect(parseAttributesRuleValue('9007199254740993', 'integer', 'eq')).toBeUndefined();
+        expect(parseAttributesRuleValue(' -5 ', 'integer', 'eq')).toBe(-5);
         expect(parseAttributesRuleValue('1.5', 'number', 'gt')).toBe(1.5);
         expect(parseAttributesRuleValue('false', 'string', 'exists')).toBe(false);
         expect(parseAttributesRuleValue('42', 'json', 'eq')).toBe(42);

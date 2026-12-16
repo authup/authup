@@ -19,7 +19,7 @@ export class AttributeNamesPolicyValidator extends Container<AttributeNamesPolic
             createValidator(
                 z.array(
                     z.string()
-                        .min(3)
+                        .min(1)
                         .max(128),
                 ),
             ),
