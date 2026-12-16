@@ -5,9 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH } from '@authup/core-kit';
 import { ValidationError } from '@authup/errors';
-import { canonicalizeCertificateSubject } from '../../../client-certificate/index.ts';
+import { assertCertificateSubjectLength, canonicalizeCertificateSubject } from '../../../client-certificate/index.ts';
 
 /**
  * The canonical subject of a declaration. The message leaves the value out,
@@ -25,9 +24,7 @@ export function resolveProvisioningCertificateSubject(input: string): string {
         });
     }
 
-    if (subject.length > CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH) {
-        throw new ValidationError(`The certificate subject must not exceed ${CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH} characters.`);
-    }
+    assertCertificateSubjectLength(subject);
 
     return subject;
 }

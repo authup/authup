@@ -126,6 +126,42 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
         expect(repository.getAll()).toEqual([other]);
     });
 
+    it('should remove nothing while another identity fails, and still add the valid ones', async () => {
+        await synchronizer.synchronize(buildInput());
+
+        await expect(synchronizer.synchronizeMany([
+            buildInput({}, ProvisioningEntityStrategyType.ABSENT),
+            buildInput({ trustAnchor: 'typo-ca' }),
+            buildInput({ subject: 'CN=backup' }),
+        ])).rejects.toThrow(/'typo-ca'/);
+
+        expect(repository.getAll().map((row) => row.subject)).toEqual(['CN=etl, O=Example', 'CN=backup']);
+    });
+
+    it('should make way for a subject that differs in letter case only', async () => {
+        const stored = repository.seed({
+            clientId: client.id,
+            trustAnchorId: anchor.id,
+            subject: 'CN=ETL, O=Example',
+        });
+        const occupied = vi.spyOn(repository, 'findManyBy').mockImplementation(async () => repository.getAll());
+
+        await expect(synchronizer.synchronizeMany([
+            buildInput(),
+            buildInput({ subject: 'CN=ETL, O=Example' }, ProvisioningEntityStrategyType.ABSENT),
+            buildInput({ trustAnchor: 'typo-ca' }),
+        ])).rejects.toThrow(/'typo-ca'/);
+        expect(repository.getAll()).toEqual([stored]);
+
+        await synchronizer.synchronizeMany([
+            buildInput(),
+            buildInput({ subject: 'CN=ETL, O=Example' }, ProvisioningEntityStrategyType.ABSENT),
+        ]);
+        occupied.mockRestore();
+
+        expect(repository.getAll().map((row) => row.subject)).toEqual(['CN=etl, O=Example']);
+    });
+
     it('should not act on a subject a case-insensitive collation matched', async () => {
         const stored = repository.seed({
             clientId: client.id,

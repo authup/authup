@@ -9,6 +9,7 @@ import type { IPermissionProvider, PermissionPolicyBinding } from '@authup/acces
 import { PermissionEvaluator } from '@authup/access';
 import type { Client, Session, User } from '@authup/core-kit';
 import {
+    ClientAuthMethod,
     IdentityType,
     REALM_MASTER_NAME,
     ScopeName,
@@ -270,7 +271,7 @@ export class AuthorizationMiddleware {
         if (
             !isTokenSubjectActive(identity, { sub: clientId, realm_id: realmId }) ||
             identity.type !== IdentityType.CLIENT ||
-            identity.data.authMethod !== 'tls'
+            identity.data.authMethod !== ClientAuthMethod.TLS
         ) {
             refuse(`the client ${clientId} is inactive or does not authenticate by certificate`);
 

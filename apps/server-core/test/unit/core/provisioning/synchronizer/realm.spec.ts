@@ -122,56 +122,96 @@ describe('core/provisioning/synchronizer/realm', () => {
         expect(bound).toEqual(['ops', 'first-client']);
     });
 
-    it('should run trust anchors before the clients and absent ones after every binding', async () => {
+    describe('trust anchors', () => {
         const order: string[] = [];
         const realms = new Set<string | undefined>();
-        const trustAnchorSynchronizer: IProvisioningSynchronizer<TrustAnchorProvisioningEntity> = {
-            synchronize: async (input) => {
+
+        function createAnchors(failing?: string): IProvisioningSynchronizer<TrustAnchorProvisioningEntity> {
+            const synchronize = async (input: TrustAnchorProvisioningEntity) => {
                 realms.add(input.attributes.realmId);
                 order.push(input.attributes.name!);
 
-                if (input.attributes.name === 'old-ca') {
-                    throw new Error('old-ca is in use');
+                if (input.attributes.name === failing) {
+                    throw new Error(`${failing} is in use`);
                 }
 
                 return input;
-            },
-            synchronizeMany: async (inputs) => {
-                for (const input of inputs) {
-                    await trustAnchorSynchronizer.synchronize(input);
-                }
+            };
 
-                return inputs;
-            },
-        };
+            return {
+                synchronize,
+                synchronizeMany: async (inputs) => {
+                    for (const input of inputs) {
+                        await synchronize(input);
+                    }
 
-        const synchronizer = new RealmProvisioningSynchronizer({
-            repository: new FakeRealmRepository(),
-            clientSynchronizer: createDeferring(order),
-            roleSynchronizer: createPassthrough(),
-            userSynchronizer: createPassthrough(),
-            permissionSynchronizer: createPassthrough(),
-            scopeSynchronizer: createPassthrough(),
-            pathSynchronizer: createPassthrough(),
-            trustAnchorSynchronizer,
+                    return inputs;
+                },
+            };
+        }
+
+        function run(options: {
+            failingBinding?: string,
+            failingAnchor?: string,
+            userSynchronizer?: IProvisioningSynchronizer<Named>
+        } = {}) {
+            order.length = 0;
+            realms.clear();
+
+            return new RealmProvisioningSynchronizer({
+                repository: new FakeRealmRepository(),
+                clientSynchronizer: createDeferring(order, options.failingBinding),
+                roleSynchronizer: createPassthrough(),
+                userSynchronizer: options.userSynchronizer ?? createPassthrough(),
+                permissionSynchronizer: createPassthrough(),
+                scopeSynchronizer: createPassthrough(),
+                pathSynchronizer: createPassthrough(),
+                trustAnchorSynchronizer: createAnchors(options.failingAnchor),
+            }).synchronize({
+                attributes: { name: 'acme' },
+                relations: {
+                    trustAnchors: [
+                        { strategy: { type: 'absent' }, attributes: { name: 'old-ca' } },
+                        { strategy: { type: 'absent' }, attributes: { name: 'older-ca' } },
+                        { attributes: { name: 'new-ca' } },
+                    ],
+                    clients: [
+                        { attributes: { name: 'etl-job' } },
+                        { attributes: { name: 'backup-job' } },
+                    ],
+                    users: [{ attributes: { name: 'first-user' } }],
+                },
+            });
+        }
+
+        it('should run before the clients, and the absent ones after every binding', async () => {
+            await run();
+
+            expect(order).toEqual(['new-ca', 'etl-job', 'backup-job', 'old-ca', 'older-ca']);
+            expect([...realms]).toEqual([expect.any(String)]);
         });
 
-        const input = {
-            attributes: { name: 'acme' },
-            relations: {
-                trustAnchors: [
-                    { strategy: { type: 'absent' as const }, attributes: { name: 'old-ca' } },
-                    { strategy: { type: 'absent' as const }, attributes: { name: 'older-ca' } },
-                    { attributes: { name: 'new-ca' } },
-                ],
-                clients: [{ attributes: { name: 'etl-job' } }],
-            },
-        };
+        it('should keep the absent ones when a binding fails', async () => {
+            await expect(run({ failingBinding: 'etl-job' })).rejects.toThrow('binding etl-job failed');
 
-        await expect(synchronizer.synchronize(input)).rejects.toThrow('old-ca is in use');
+            expect(order).toEqual(['new-ca', 'backup-job']);
+        });
 
-        expect(order).toEqual(['new-ca', 'etl-job', 'old-ca', 'older-ca']);
-        expect([...realms]).toEqual([expect.any(String)]);
+        it('should keep the absent ones when an entity fails', async () => {
+            const fail = async () => {
+                throw new Error('user save failed');
+            };
+
+            await expect(run({ userSynchronizer: { synchronize: fail, synchronizeMany: fail } })).rejects.toThrow('user save failed');
+
+            expect(order).toEqual(['new-ca', 'etl-job', 'backup-job']);
+        });
+
+        it('should stop removing at the first anchor that can not be removed', async () => {
+            await expect(run({ failingAnchor: 'old-ca' })).rejects.toThrow('old-ca is in use');
+
+            expect(order).toEqual(['new-ca', 'etl-job', 'backup-job', 'old-ca']);
+        });
     });
 
     it('synchronizes realm policies as clientless realm rows', async () => {

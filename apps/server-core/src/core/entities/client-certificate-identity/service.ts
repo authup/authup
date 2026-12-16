@@ -14,7 +14,6 @@ import {
     reachesRecordOneOf,
 } from '@authup/access';
 import {
-    CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH,
     ClientCertificateIdentityValidator,
     PermissionName,
 } from '@authup/core-kit';
@@ -27,6 +26,7 @@ import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/serve
 import { AbstractEntityService } from '@authup/server-kit';
 import {
     assertCertificateDecodable,
+    assertCertificateSubjectLength,
     canonicalizeCertificateSubject,
     parseClientCertificateChain,
     readCertificateSubject,
@@ -257,11 +257,7 @@ export class ClientCertificateIdentityService extends AbstractEntityService impl
             subject = canonicalizeCertificateSubject(data.subject!);
         }
 
-        // Escaping lengthens a subject, so the validator's limit on the input
-        // does not cover the stored form.
-        if (subject.length > CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH) {
-            throw new ValidationError(`The certificate subject must not exceed ${CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH} characters.`);
-        }
+        assertCertificateSubjectLength(subject);
 
         return subject;
     }

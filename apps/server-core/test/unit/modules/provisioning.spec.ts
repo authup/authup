@@ -69,6 +69,7 @@ import {
 import { Container } from 'eldin';
 import type { IContainer } from 'eldin';
 import { PolicyProvisioningSynchronizer, SYSTEM_CLIENT_SCOPE_NAMES } from '../../../src/core/index.ts';
+import type { ClientCertificateIdentityProvisioningEntity } from '../../../src/core/provisioning/entities/client-certificate-identity/index.ts';
 import type { RealmProvisioningRelations } from '../../../src/core/provisioning/entities/realm/index.ts';
 import type { PolicyProvisioningEntity } from '../../../src/core/provisioning/entities/policy/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../src/core/provisioning/strategy/index.ts';
@@ -345,6 +346,85 @@ describe('app/modules/provisioning', () => {
 
         expect(await readAnchors()).toEqual(['new-ca']);
         expect(await dataSource.getRepository(ClientCertificateIdentityEntity).countBy({ realmId: realm.id })).toEqual(1);
+    });
+
+    it('should keep the old CA usable when a CA change fails, and complete it with the corrected file', async () => {
+        const realmName = `ca-typo-${randomUUID().slice(0, 8)}`;
+        const certificate = await fs.readFile('test/data/certificates/certificate.pem', 'utf8');
+        const boot = (relations: RealmProvisioningRelations) => new ProvisionerModule([
+            { load: async () => ({ realms: [{ attributes: { name: realmName }, relations }] }) },
+        ]).setup(di);
+        const change = (trustAnchor: string) => boot({
+            trustAnchors: [
+                { strategy: { type: 'absent' }, attributes: { name: 'old-ca' } },
+                { attributes: { name: 'new-ca', certificate } },
+            ],
+            clients: [{
+                strategy: { type: 'merge' },
+                attributes: { name: 'etl-job' },
+                relations: {
+                    certificateIdentities: [
+                        { strategy: { type: 'absent' }, attributes: { trustAnchor: 'old-ca', subject: 'CN=etl' } },
+                        { attributes: { trustAnchor, subject: 'CN=etl' } },
+                    ],
+                },
+            }],
+        });
+
+        await boot({
+            trustAnchors: [{ attributes: { name: 'old-ca', certificate } }],
+            clients: [{
+                attributes: { name: 'etl-job' },
+                relations: { certificateIdentities: [{ attributes: { trustAnchor: 'old-ca', subject: 'CN=etl' } }] },
+            }],
+        });
+
+        const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
+        const read = async () => ({
+            anchors: (await dataSource.getRepository(TrustAnchorEntity).findBy({ realmId: realm.id, enabled: true }))
+                .map((row) => row.name).sort(),
+            identities: (await dataSource.getRepository(ClientCertificateIdentityEntity).find({
+                where: { realmId: realm.id },
+                relations: { trustAnchor: true },
+            })).map((row) => row.trustAnchor.name),
+        });
+
+        await expect(change('new-caa')).rejects.toThrow(/'new-caa'/);
+        expect(await read()).toEqual({ anchors: ['new-ca', 'old-ca'], identities: ['old-ca'] });
+
+        await change('new-ca');
+        expect(await read()).toEqual({ anchors: ['new-ca'], identities: ['new-ca'] });
+    });
+
+    it('should replace a subject by one that differs in letter case only', async () => {
+        const realmName = `subject-case-${randomUUID().slice(0, 8)}`;
+        const certificate = await fs.readFile('test/data/certificates/certificate.pem', 'utf8');
+        const boot = (...certificateIdentities: ClientCertificateIdentityProvisioningEntity[]) => new ProvisionerModule([{
+            load: async () => ({
+                realms: [{
+                    attributes: { name: realmName },
+                    relations: {
+                        trustAnchors: [{ attributes: { name: 'partner-ca', certificate } }],
+                        clients: [{
+                            strategy: { type: 'merge' },
+                            attributes: { name: 'etl-job' },
+                            relations: { certificateIdentities },
+                        }],
+                    },
+                }],
+            }),
+        }]).setup(di);
+
+        await boot({ attributes: { trustAnchor: 'partner-ca', subject: 'CN=ETL' } });
+        await boot(
+            { attributes: { trustAnchor: 'partner-ca', subject: 'CN=etl' } },
+            { strategy: { type: 'absent' }, attributes: { trustAnchor: 'partner-ca', subject: 'CN=ETL' } },
+        );
+
+        const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
+        const identities = await dataSource.getRepository(ClientCertificateIdentityEntity).findBy({ realmId: realm.id });
+
+        expect(identities.map((row) => row.subject)).toEqual(['CN=etl']);
     });
 
     // A client declared before the permissions, roles and clients it names

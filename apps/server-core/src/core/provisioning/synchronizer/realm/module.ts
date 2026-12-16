@@ -145,6 +145,13 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
             throw errors[0];
         }
 
+        // Last, and only on a pass that failed nowhere: an anchor is removable
+        // once the clients gave up their identities naming it, and what
+        // replaces it has to be in place.
+        await this.trustAnchorSynchronizer.synchronizeMany(
+            this.collectTrustAnchors(input, attributes).filter((child) => this.isAbsent(child)),
+        );
+
         return {
             ...input,
             attributes,
@@ -219,15 +226,9 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
             await this.roleSynchronizer.synchronizeMany(roles, context);
         }
 
-        const trustAnchors = (input.relations?.trustAnchors ?? []).map((child) => {
-            child.attributes.realmId = attributes.id;
-            child.attributes.realm = attributes;
-
-            return child;
-        });
-        const isAbsent = (child: TrustAnchorProvisioningEntity) => child.strategy?.type === ProvisioningEntityStrategyType.ABSENT;
-
-        await this.trustAnchorSynchronizer.synchronizeMany(trustAnchors.filter((child) => !isAbsent(child)));
+        await this.trustAnchorSynchronizer.synchronizeMany(
+            this.collectTrustAnchors(input, attributes).filter((child) => !this.isAbsent(child)),
+        );
 
         if (input.relations && input.relations.clients) {
             const clients = input.relations.clients.map(
@@ -242,23 +243,30 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
             await this.clientSynchronizer.synchronizeMany(clients, context);
         }
 
-        if (input.relations && input.relations.users) {
-            const users = input.relations.users.map((child) => {
-                child.attributes.realmId = attributes.id;
-                child.attributes.realm = attributes;
-
-                return child;
-            });
-
-            await this.userSynchronizer.synchronizeMany(users, context);
+        if (!input.relations || !input.relations.users) {
+            return;
         }
 
-        // Queued behind every binding, since an anchor is removable only once
-        // the clients gave up their identities naming it.
-        for (const child of trustAnchors.filter(isAbsent)) {
-            context.defer(async () => {
-                await this.trustAnchorSynchronizer.synchronize(child);
-            });
-        }
+        const users = input.relations.users.map((child) => {
+            child.attributes.realmId = attributes.id;
+            child.attributes.realm = attributes;
+
+            return child;
+        });
+
+        await this.userSynchronizer.synchronizeMany(users, context);
+    }
+
+    protected collectTrustAnchors(input: RealmProvisioningEntity, attributes: Realm): TrustAnchorProvisioningEntity[] {
+        return (input.relations?.trustAnchors ?? []).map((child) => {
+            child.attributes.realmId = attributes.id;
+            child.attributes.realm = attributes;
+
+            return child;
+        });
+    }
+
+    protected isAbsent(child: TrustAnchorProvisioningEntity): boolean {
+        return child.strategy?.type === ProvisioningEntityStrategyType.ABSENT;
     }
 }

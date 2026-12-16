@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { TrustAnchor } from '@authup/core-kit';
+import type { Client, ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
 import { AuthupError, EntityConflictError, ValidationError } from '@authup/errors';
 import type { IClientCertificateIdentityRepository } from '../../../entities/client-certificate-identity/types.ts';
 import { resolveProvisioningCertificateSubject } from '../../entities/client-certificate-identity/index.ts';
@@ -13,6 +13,8 @@ import type { ClientCertificateIdentityProvisioningEntity } from '../../entities
 import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { ClientCertificateIdentityProvisioningSynchronizerContext } from './types.ts';
+
+type Attributes = ClientCertificateIdentityProvisioningEntity['attributes'];
 
 export class ClientCertificateIdentityProvisioningSynchronizer
     extends BaseProvisioningSynchronizer<ClientCertificateIdentityProvisioningEntity> {
@@ -27,54 +29,120 @@ export class ClientCertificateIdentityProvisioningSynchronizer
         this.trustAnchorRepository = ctx.trustAnchorRepository;
     }
 
-    /**
-     * An identity is its anchor and its subject, so there is nothing a `merge`
-     * or a `replace` could change on an existing one.
-     */
     async synchronize(
         input: ClientCertificateIdentityProvisioningEntity,
     ): Promise<ClientCertificateIdentityProvisioningEntity> {
-        const { client } = input.attributes;
+        await this.synchronizeMany([input]);
 
-        if (!client) {
-            throw new AuthupError('A certificate identity can only be provisioned for a client.');
-        }
+        return input;
+    }
 
-        const isAbsent = normalizeEntityProvisioningStrategy(input.strategy).type === ProvisioningEntityStrategyType.ABSENT;
-        const subject = this.resolveSubject(input.attributes);
-        const trustAnchor = await this.findTrustAnchor(input.attributes);
+    /**
+     * An identity is its anchor and its subject, so there is nothing a `merge`
+     * or a `replace` could change on an existing one.
+     *
+     * Nothing is removed while an addition fails: the client would lose the
+     * certificate it signs in with and fall back to the URI SAN rule. An
+     * addition that fails costs no other one, since a createOnly client is
+     * never bound again. A subject that is taken until a removal of the same
+     * pass (it moves between clients, or differs in letter case only, which
+     * the unique index of mysql ignores) is added behind the removals.
+     */
+    override async synchronizeMany(
+        inputs: ClientCertificateIdentityProvisioningEntity[],
+    ): Promise<ClientCertificateIdentityProvisioningEntity[]> {
+        const additions: Attributes[] = [];
+        const waiting: Attributes[] = [];
+        const removals: ClientCertificateIdentity[] = [];
+        const errors: unknown[] = [];
 
-        if (!trustAnchor) {
-            // removing an anchor takes its identities along
-            if (isAbsent) {
-                return input;
+        const attempt = async (task: () => Promise<void>) => {
+            try {
+                await task();
+            } catch (e) {
+                errors.push(e);
+            }
+        };
+
+        for (const input of inputs) {
+            if (normalizeEntityProvisioningStrategy(input.strategy).type !== ProvisioningEntityStrategyType.ABSENT) {
+                additions.push(input.attributes);
+
+                continue;
             }
 
-            throw new ValidationError(`The trust anchor of ${this.describe(input.attributes)} does not exist in the realm.`);
+            await attempt(async () => {
+                const entity = await this.findRemovable(input.attributes);
+
+                if (entity) {
+                    removals.push(entity);
+                }
+            });
+        }
+
+        for (const attributes of additions) {
+            await attempt(async () => {
+                if (!await this.add(attributes, removals)) {
+                    waiting.push(attributes);
+                }
+            });
+        }
+
+        if (errors.length > 0) {
+            throw errors[0];
+        }
+
+        for (const entity of removals) {
+            await this.repository.remove(entity);
+        }
+
+        for (const attributes of waiting) {
+            await attempt(async () => {
+                await this.add(attributes);
+            });
+        }
+
+        if (errors.length > 0) {
+            throw errors[0];
+        }
+
+        return inputs;
+    }
+
+    /**
+     * Answers `false` when the subject is free only after the removals.
+     */
+    protected async add(attributes: Attributes, removals: ClientCertificateIdentity[] = []): Promise<boolean> {
+        const client = this.getClient(attributes);
+        const subject = this.resolveSubject(attributes);
+        const trustAnchor = await this.findTrustAnchor(attributes);
+
+        if (!trustAnchor) {
+            throw new ValidationError(`The trust anchor of ${this.describe(attributes)} does not exist in the realm.`);
         }
 
         // A case-insensitive collation answers a subject that differs in case,
         // and that is another certificate.
         const rows = await this.repository.findManyBy({ trustAnchorId: trustAnchor.id, subject });
-        const entity = rows.find((row) => row.subject === subject && row.clientId === client.id);
 
-        if (isAbsent) {
-            if (entity) {
-                await this.repository.remove(entity);
-            }
+        const isStored = rows.some((row) => row.subject === subject && row.clientId === client.id);
 
-            return input;
+        if (isStored) {
+            return true;
         }
 
-        if (entity) {
-            return input;
+        const removalIds = new Set(removals.map((removal) => removal.id));
+        const isTaken = rows.some((row) => !removalIds.has(row.id));
+
+        if (isTaken) {
+            throw new EntityConflictError({
+                message: `The subject '${subject}' of ${this.describe(attributes)} is already taken ` +
+                    'by another client, or by an identity that differs in letter case only.',
+            });
         }
 
         if (rows.length > 0) {
-            throw new EntityConflictError({
-                message: `The subject '${subject}' of ${this.describe(input.attributes)} is already taken ` +
-                    'by another client, or by an identity that differs in letter case only.',
-            });
+            return false;
         }
 
         await this.repository.save(this.repository.create({
@@ -84,11 +152,34 @@ export class ClientCertificateIdentityProvisioningSynchronizer
             realmId: client.realmId,
         }));
 
-        return input;
+        return true;
+    }
+
+    protected async findRemovable(attributes: Attributes): Promise<ClientCertificateIdentity | undefined> {
+        const client = this.getClient(attributes);
+        const subject = this.resolveSubject(attributes);
+        const trustAnchor = await this.findTrustAnchor(attributes);
+
+        // removing an anchor takes its identities along
+        if (!trustAnchor) {
+            return undefined;
+        }
+
+        const rows = await this.repository.findManyBy({ trustAnchorId: trustAnchor.id, subject });
+
+        return rows.find((row) => row.subject === subject && row.clientId === client.id);
+    }
+
+    protected getClient(attributes: Attributes): Client {
+        if (!attributes.client) {
+            throw new AuthupError('A certificate identity can only be provisioned for a client.');
+        }
+
+        return attributes.client;
     }
 
     protected async findTrustAnchor(
-        attributes: ClientCertificateIdentityProvisioningEntity['attributes'],
+        attributes: Attributes,
     ): Promise<TrustAnchor | null> {
         return this.trustAnchorRepository.findOneBy({
             name: attributes.trustAnchor.trim().toLowerCase(),
@@ -96,7 +187,7 @@ export class ClientCertificateIdentityProvisioningSynchronizer
         });
     }
 
-    protected resolveSubject(attributes: ClientCertificateIdentityProvisioningEntity['attributes']): string {
+    protected resolveSubject(attributes: Attributes): string {
         try {
             return resolveProvisioningCertificateSubject(attributes.subject);
         } catch (e) {
@@ -107,7 +198,7 @@ export class ClientCertificateIdentityProvisioningSynchronizer
         }
     }
 
-    protected describe(attributes: ClientCertificateIdentityProvisioningEntity['attributes']): string {
+    protected describe(attributes: Attributes): string {
         const { client, realm } = attributes;
 
         return `the certificate identity (trust anchor '${attributes.trustAnchor}') ` +
