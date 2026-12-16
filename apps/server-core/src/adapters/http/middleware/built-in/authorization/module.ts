@@ -62,6 +62,7 @@ import {
     getRequestRealmId,
     isSameOriginRequest,
     setRequestForwardAuthClient,
+    setRequestForwardAuthRefusal,
     setRequestGrantsResolver,
     setRequestIdentity,
     setRequestMfaLoginTicket,
@@ -227,7 +228,7 @@ export class AuthorizationMiddleware {
         const refuse = (reason: string) => {
             const subject = evidence ? ` Certificate subject: ${describeCertificateSubject(evidence.certificate)}.` : '';
 
-            this.logger?.warn(`Forward auth refused: ${reason}.${subject}`);
+            setRequestForwardAuthRefusal(event, `${reason}.${subject}`);
         };
 
         try {

@@ -706,9 +706,16 @@ proxy belongs to no realm: a grant with the reach `none` admits as well.
 | `405` | The proxy sent another method than `GET` or `HEAD`. |
 
 A refusal does not tell the caller why. The server log does: one `warn` line
-with the reason and the certificate subject or the client. The result is never
-cached, so a deactivated client, a disabled trust anchor or a removed grant
-applies to the next request. A known client spends the rate limit budget of
+with the reason and the certificate subject or the client. Requests beyond the
+rate limit are answered `429` and not logged.
+
+The result itself is not cached. Trust anchors and certificate identities are
+read from the database every time, so a change applies to the next request. The
+client, its grants and the permission come from the read cache: a deactivated
+client or a removed grant applies to the next request with one API process or
+with Redis. Several processes
+[without Redis](../deployment/configuration-server-core-redis.md) can answer
+from older data for up to 60 seconds. A known client spends the rate limit budget of
 clients, everything else the anonymous budget of its address.
 
 See the [NGINX](../deployment/nginx.md#protect-an-api-with-client-certificates)

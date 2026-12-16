@@ -53,6 +53,17 @@ function certificateHeaders(pem: string): Record<string, string> {
 
 const CERTIFICATE = certificateHeaders(LEAF_PEM);
 
+function recordWarnings(suite: TestHTTPApplication, warnings: string[]) {
+    const logger = createNoopLogger();
+
+    logger.warn = ((message: unknown) => {
+        warnings.push(String(message));
+
+        return logger;
+    }) as Logger['warn'];
+    suite.container.register(LoggerInjectionKey, { useValue: logger });
+}
+
 async function createTLSClient(suite: TestHTTPApplication, realmId: string) {
     const { data: trustAnchor } = await suite.client.trustAnchor.create({
         name: 'forward-auth-ca',
@@ -98,14 +109,7 @@ describe('GET /forward-auth', () => {
     let bearer: string;
 
     beforeAll(async () => {
-        const logger = createNoopLogger();
-
-        logger.warn = ((message: unknown) => {
-            warnings.push(String(message));
-
-            return logger;
-        }) as Logger['warn'];
-        suite.container.register(LoggerInjectionKey, { useValue: logger });
+        recordWarnings(suite, warnings);
 
         await suite.setup();
 
@@ -179,15 +183,17 @@ describe('GET /forward-auth', () => {
 
             const other = await createTLSClient(suite, master.id);
 
-            await suite.client.clientPermission.create({ clientId: other.client.id, permissionId: permission.id });
+            try {
+                await suite.client.clientPermission.create({ clientId: other.client.id, permissionId: permission.id });
 
-            const response = await check(`?permission=${permission.name}`, CERTIFICATE);
+                const response = await check(`?permission=${permission.name}`, CERTIFICATE);
 
-            expect(response.status).toBe(204);
-            expect(response.headers.get('x-authup-subject')).toBe(other.client.id);
-
-            await suite.client.client.delete(other.client.id);
-            await suite.client.trustAnchor.delete(other.trustAnchor.id);
+                expect(response.status).toBe(204);
+                expect(response.headers.get('x-authup-subject')).toBe(other.client.id);
+            } finally {
+                await suite.client.client.delete(other.client.id);
+                await suite.client.trustAnchor.delete(other.trustAnchor.id);
+            }
         });
 
         it('refuses without a certificate', async () => {
@@ -220,26 +226,35 @@ describe('GET /forward-auth', () => {
         });
 
         it('refuses a deactivated client on the next request', async () => {
-            await suite.client.client.update(client.id, { active: false });
-            expect((await check(query, CERTIFICATE)).status).toBe(401);
+            try {
+                await suite.client.client.update(client.id, { active: false });
+                expect((await check(query, CERTIFICATE)).status).toBe(401);
+            } finally {
+                await suite.client.client.update(client.id, { active: true });
+            }
 
-            await suite.client.client.update(client.id, { active: true });
             expect((await check(query, CERTIFICATE)).status).toBe(204);
         });
 
         it('refuses a client that does not authenticate by certificate', async () => {
-            await suite.client.client.update(client.id, { authMethod: 'none' });
-            expect((await check(query, CERTIFICATE)).status).toBe(401);
+            try {
+                await suite.client.client.update(client.id, { authMethod: 'none' });
+                expect((await check(query, CERTIFICATE)).status).toBe(401);
+            } finally {
+                await suite.client.client.update(client.id, { authMethod: 'tls' });
+            }
 
-            await suite.client.client.update(client.id, { authMethod: 'tls' });
             expect((await check(query, CERTIFICATE)).status).toBe(204);
         });
 
         it('refuses a disabled trust anchor on the next request', async () => {
-            await suite.client.trustAnchor.update(trustAnchor.id, { enabled: false });
-            expect((await check(query, CERTIFICATE)).status).toBe(401);
+            try {
+                await suite.client.trustAnchor.update(trustAnchor.id, { enabled: false });
+                expect((await check(query, CERTIFICATE)).status).toBe(401);
+            } finally {
+                await suite.client.trustAnchor.update(trustAnchor.id, { enabled: true });
+            }
 
-            await suite.client.trustAnchor.update(trustAnchor.id, { enabled: true });
             expect((await check(query, CERTIFICATE)).status).toBe(204);
         });
 
@@ -300,6 +315,21 @@ describe('GET /forward-auth', () => {
             await suite.client.clientPermission.create({ clientId: client.id, permissionId: owned.id });
 
             expect((await check(`?permission=${owned.name}&realm=${realm.name}`, CERTIFICATE)).status).toBe(403);
+        });
+
+        it.each([
+            ['the realm', () => ({ realmId: realm.id })],
+            ['the client', () => ({ realmId: realm.id, clientId: client.id })],
+        ] as [string, () => Partial<Permission>][])('takes no permission of %s for the global one of its name', async (_name, owner) => {
+            const global = await createPermission(suite);
+            const owned = await createPermission(suite, { name: global.name, ...owner() });
+            const globalQuery = `?permission=${global.name}&realm=${realm.name}`;
+
+            await suite.client.clientPermission.create({ clientId: client.id, permissionId: owned.id });
+            expect((await check(globalQuery, CERTIFICATE)).status).toBe(403);
+
+            await suite.client.clientPermission.create({ clientId: client.id, permissionId: global.id });
+            expect((await check(globalQuery, CERTIFICATE)).status).toBe(204);
         });
 
         it('refuses one whose policy needs data the request does not have', async () => {
@@ -408,6 +438,32 @@ describe('GET /forward-auth', () => {
             expect(warnings).toHaveLength(1);
             expect(warnings[0]).toContain(client.id);
             expect(warnings[0]).toContain('user_read');
+            expect(warnings[0]).not.toContain('could not be resolved');
+        });
+
+        it('tells a permission that does not exist from one that is not held', async () => {
+            await check(`?permission=nope%0Aforged&realm=${realm.name}`, CERTIFICATE);
+
+            expect(warnings).toHaveLength(1);
+            expect(warnings[0]).toContain('could not be resolved');
+            expect(warnings[0]).not.toContain('\n');
+        });
+
+        it('names what a policy of the permission missed', async () => {
+            const bound = await createPermission(suite);
+            const { data: policy } = await suite.client.policy.create({
+                name: `names-${bound.name}`,
+                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                names: ['name'],
+                realmId: null,
+            });
+
+            await suite.client.permissionPolicy.create({ permissionId: bound.id, policyId: policy.id });
+            await suite.client.clientPermission.create({ clientId: client.id, permissionId: bound.id });
+
+            expect((await check(`?permission=${bound.name}&realm=${realm.name}`, CERTIFICATE)).status).toBe(403);
+            expect(warnings).toHaveLength(1);
+            expect(warnings[0]).toMatch(/attributes/i);
         });
     });
 });
@@ -423,9 +479,13 @@ describe('GET /forward-auth with rate limits', () => {
         },
     });
 
+    const warnings: string[] = [];
+
     let query: string;
 
     beforeAll(async () => {
+        recordWarnings(suite, warnings);
+
         await suite.setup();
 
         const { data: realm } = await suite.client.realm.create(createFakeRealm());
@@ -461,6 +521,16 @@ describe('GET /forward-auth with rate limits', () => {
     it('counts a known client against its own budget', async () => {
         expect(await burst('203.0.113.7')).toContain(429);
         expect(await burst('203.0.113.7', CERTIFICATE)).toEqual(Array.from({ length: 10 }, () => 204));
+    });
+
+    it('logs a refusal only within the budget of the address', async () => {
+        warnings.length = 0;
+
+        expect(await burst('203.0.113.8')).toEqual([
+            ...Array.from({ length: 5 }, () => 401),
+            ...Array.from({ length: 5 }, () => 429),
+        ]);
+        expect(warnings).toHaveLength(5);
     });
 });
 

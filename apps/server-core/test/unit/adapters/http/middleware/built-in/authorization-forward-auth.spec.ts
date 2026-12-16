@@ -11,8 +11,6 @@ import type { X509Certificate } from '@peculiar/x509';
 import { PermissionMemoryProvider } from '@authup/access';
 import type { Client } from '@authup/core-kit';
 import { IdentityType, ScopeName } from '@authup/core-kit';
-import { createNoopLogger } from '@authup/server-kit';
-import type { Logger } from '@authup/server-kit';
 import {
     beforeEach,
     describe,
@@ -30,6 +28,7 @@ import {
     setRequestIdentity,
     setRequestScopes,
     useRequestForwardAuthClient,
+    useRequestForwardAuthRefusal,
     useRequestIdentity,
 } from '../../../../../../src/adapters/http/request/index.ts';
 import { PolicyTypeRegistry } from '../../../../../../src/core/security/policy/registry.ts';
@@ -65,27 +64,17 @@ describe('the forward-auth branch of the authorization middleware', () => {
     const resolveId = vi.fn<(key: string) => Promise<string | null>>();
 
     let client: Client;
-    let warnings: string[];
     let tokenVerifier: FakeOAuth2TokenVerifier;
     let identityResolver: FakeIdentityResolver;
     let middleware: AuthorizationMiddleware;
 
     beforeEach(() => {
         client = createClient();
-        warnings = [];
         tokenVerifier = new FakeOAuth2TokenVerifier();
         identityResolver = new FakeIdentityResolver();
         identityResolver.setIdentity({ type: IdentityType.CLIENT, data: client });
         resolveClientId.mockReset().mockResolvedValue(client.id);
         resolveId.mockReset().mockResolvedValue(REALM_ID);
-
-        const logger = createNoopLogger();
-
-        logger.warn = ((message: unknown) => {
-            warnings.push(String(message));
-
-            return logger;
-        }) as Logger['warn'];
 
         middleware = new AuthorizationMiddleware({
             identityResolver,
@@ -103,7 +92,6 @@ describe('the forward-auth branch of the authorization middleware', () => {
                 },
                 realmRepository: { resolveId },
             },
-            logger,
             options: { baseURL: 'https://authup.test', certificateSource: 'forwarded' },
         });
     });
@@ -129,7 +117,7 @@ describe('the forward-auth branch of the authorization middleware', () => {
         expect(tokenVerifier.verifyCalls).toHaveLength(0);
         expect(resolveId).toHaveBeenCalledWith('master');
         expect(resolveClientId).toHaveBeenCalledWith(REALM_ID, expect.anything());
-        expect(warnings).toEqual([]);
+        expect(useRequestForwardAuthRefusal(event)).toBeUndefined();
     });
 
     it.each([
@@ -146,7 +134,7 @@ describe('the forward-auth branch of the authorization middleware', () => {
 
         expect(useRequestForwardAuthClient(event)).toBeUndefined();
         expect(useRequestIdentity(event)).toBeUndefined();
-        expect(warnings).toEqual([expect.stringContaining(`the client ${client.id} is inactive`)]);
+        expect(useRequestForwardAuthRefusal(event)).toContain(`the client ${client.id} is inactive`);
     });
 
     it('never looks up a realm that is not one string', async () => {
@@ -155,15 +143,17 @@ describe('the forward-auth branch of the authorization middleware', () => {
         await middleware.run(event);
 
         expect(resolveId).not.toHaveBeenCalled();
-        expect(warnings).toEqual([expect.stringContaining('the realm is unknown')]);
+        expect(useRequestForwardAuthRefusal(event)).toContain('the realm is unknown');
         expect(useRequestForwardAuthClient(event)).toBeUndefined();
     });
 
     it('raises a failing lookup', async () => {
         resolveClientId.mockRejectedValue(new Error('connection lost'));
 
-        await expect(middleware.run(createEvent())).rejects.toThrow('connection lost');
-        expect(warnings).toEqual([]);
+        const event = createEvent();
+
+        await expect(middleware.run(event)).rejects.toThrow('connection lost');
+        expect(useRequestForwardAuthRefusal(event)).toBeUndefined();
     });
 
     it('leaves every other path alone', async () => {

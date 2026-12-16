@@ -5,7 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { PermissionError } from '@authup/access';
 import { evaluateRecord, isPermissionError } from '@authup/access';
+import { flattenIssueItems } from '@ebec/core';
 import { BadRequestError } from '@authup/errors';
 import type { Logger } from '@authup/server-kit';
 import {
@@ -18,11 +20,22 @@ import {
     DTags,
 } from '@routup/decorators';
 import type { IAppEvent } from 'routup';
-import { useRequestForwardAuthClient, useRequestPermissionEvaluator } from '../../../request/index.ts';
+import { quoteLogValue } from '../../../middleware/index.ts';
+import {
+    useRequestForwardAuthClient,
+    useRequestForwardAuthRefusal,
+    useRequestPermissionEvaluator,
+} from '../../../request/index.ts';
 
 export type ForwardAuthControllerContext = {
     logger?: Logger,
 };
+
+function describePermissionError(error: PermissionError) : string {
+    const messages = [error.message, ...flattenIssueItems(error.issues).map((issue) => issue.message)];
+
+    return quoteLogValue([...new Set(messages)].join('; '));
+}
 
 /**
  * A reverse proxy asks here, per request, whether the TLS client certificate
@@ -54,6 +67,10 @@ export class ForwardAuthController {
         const client = useRequestForwardAuthClient(event);
 
         if (!client) {
+            const reason = useRequestForwardAuthRefusal(event) ?? 'the certificate was not checked.';
+
+            this.logger?.warn(`Forward auth refused: ${reason}`);
+
             return new Response(null, { status: 401 });
         }
 
@@ -68,7 +85,7 @@ export class ForwardAuthController {
             }
 
             this.logger?.warn(
-                `Forward auth refused: the client ${client.name} (${client.id}) does not hold the permission ${JSON.stringify(permission)}.`,
+                `Forward auth refused: the client ${client.name} (${client.id}) was denied: ${describePermissionError(e)}.`,
             );
 
             return new Response(null, { status: 403 });

@@ -6,13 +6,14 @@
  */
 
 import type { X509Certificate } from '@peculiar/x509';
-import { CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH } from '@authup/core-kit';
 import { readCertificateSubject } from '../../../../../core/index.ts';
 import { normalizeRequestPath } from './issuance.ts';
 
 const FORWARD_AUTH_PATH = '/forward-auth';
 
-// What JSON.stringify leaves as it is, but a log viewer may act on.
+const LOG_VALUE_MAX_LENGTH = 500;
+
+// Line breaks, and what JSON.stringify leaves as it is but a log viewer may act on.
 const UNPRINTABLE_PATTERN = /[\p{C}\p{Zl}\p{Zp}]/gu;
 
 export function isForwardAuthPath(path: string) : boolean {
@@ -20,8 +21,12 @@ export function isForwardAuthPath(path: string) : boolean {
 }
 
 /**
- * The subject as one quoted, bounded log value: the caller chooses it.
+ * One quoted, bounded log value out of text a caller may have chosen.
  */
+export function quoteLogValue(input: string) : string {
+    return JSON.stringify(input.slice(0, LOG_VALUE_MAX_LENGTH).replace(UNPRINTABLE_PATTERN, '?'));
+}
+
 export function describeCertificateSubject(certificate: X509Certificate) : string {
     let subject : string;
 
@@ -31,5 +36,5 @@ export function describeCertificateSubject(certificate: X509Certificate) : strin
         return 'unreadable';
     }
 
-    return JSON.stringify(subject.slice(0, CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH).replace(UNPRINTABLE_PATTERN, '?'));
+    return quoteLogValue(subject);
 }
