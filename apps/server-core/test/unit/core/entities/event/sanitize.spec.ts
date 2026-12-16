@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { EntityType, EventScope } from '@authup/core-kit';
 import { describe, expect, it } from 'vitest';
 import { sanitizeEventData } from '../../../../../src/core/entities/event/sanitize.ts';
 
@@ -33,9 +34,29 @@ describe('sanitizeEventData', () => {
         ['audience', 'storage'],
         ['capabilities', 'bucket:b:read'],
         ['lifetime', '3600'],
-        ['subject', 'CN=etl, O=Example'],
     ])('keeps the allowlisted scalar key %s', (key, value) => {
         expect(sanitizeEventData({ [key]: value })).toEqual({ [key]: value });
+    });
+
+    it('keeps the type and the value of a certificate identity and of nothing else', () => {
+        const input = { type: 'dns', value: 'etl.example.com' };
+
+        expect(sanitizeEventData(input, {
+            scope: EventScope.ENTITY,
+            refType: EntityType.CLIENT_CERTIFICATE_IDENTITY,
+        })).toEqual(input);
+
+        for (const refType of [...Object.values(EntityType), undefined]) {
+            if (refType !== EntityType.CLIENT_CERTIFICATE_IDENTITY) {
+                expect(sanitizeEventData(input, { scope: EventScope.ENTITY, refType })).toBeNull();
+            }
+        }
+
+        expect(sanitizeEventData(input)).toBeNull();
+        expect(sanitizeEventData(input, {
+            scope: EventScope.OAUTH2,
+            refType: EntityType.CLIENT_CERTIFICATE_IDENTITY,
+        })).toBeNull();
     });
 
     it('keeps the capability entries up to the size of the cap parameter', () => {

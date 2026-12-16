@@ -8,7 +8,6 @@
 import './reflect.ts';
 import { Name } from '@peculiar/x509';
 import type { X509Certificate } from '@peculiar/x509';
-import { CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH } from '@authup/core-kit';
 import { ValidationError } from '@authup/errors';
 
 type SubjectPart = {
@@ -120,16 +119,6 @@ export function canonicalizeCertificateSubject(input: string): string {
     }
 
     return output;
-}
-
-/**
- * Checks the stored form: escaping lengthens a subject, so a limit on the
- * input does not cover it.
- */
-export function assertCertificateSubjectLength(subject: string): void {
-    if (subject.length > CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH) {
-        throw new ValidationError(`The certificate subject must not exceed ${CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH} characters.`);
-    }
 }
 
 export function readCertificateSubject(certificate: X509Certificate): string {

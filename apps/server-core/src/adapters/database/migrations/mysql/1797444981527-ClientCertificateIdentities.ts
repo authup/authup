@@ -6,20 +6,21 @@
  */
 
 /**
- * `auth_client_certificate_identities`: the trust anchor and the exact
- * subject of a certificate a client is recognised by, unique per anchor.
+ * `auth_client_certificate_identities`: the trust anchor and the subject, DNS
+ * name or URI of a certificate a client is recognised by, unique per anchor.
  */
 
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class ClientCertificateIdentities1797426838575 implements MigrationInterface {
-    name = 'ClientCertificateIdentities1797426838575';
+export class ClientCertificateIdentities1797444981527 implements MigrationInterface {
+    name = 'ClientCertificateIdentities1797444981527';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
             CREATE TABLE \`auth_client_certificate_identities\` (
                 \`id\` varchar(36) NOT NULL,
-                \`subject\` varchar(500) NOT NULL,
+                \`type\` varchar(16) NOT NULL,
+                \`value\` varchar(480) NOT NULL,
                 \`created_at\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
                 \`updated_at\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
                 \`trust_anchor_id\` varchar(255) NOT NULL,
@@ -30,7 +31,7 @@ export class ClientCertificateIdentities1797426838575 implements MigrationInterf
                 INDEX \`IDX_9ee1776b293c6c6a29e0deb773\` (\`trust_anchor_id\`),
                 INDEX \`IDX_abe4fdc10883b333602b9c5bcd\` (\`client_id\`),
                 INDEX \`IDX_ddb0fd347e15d7169ee00611d0\` (\`realm_id\`),
-                UNIQUE INDEX \`IDX_62bce02c3160a8faf1861ffabc\` (\`subject\`, \`trust_anchor_id\`),
+                UNIQUE INDEX \`IDX_811177380362b085d369b438f3\` (\`value\`, \`type\`, \`trust_anchor_id\`),
                 PRIMARY KEY (\`id\`)
             ) ENGINE = InnoDB
         `);
@@ -59,7 +60,7 @@ export class ClientCertificateIdentities1797426838575 implements MigrationInterf
             ALTER TABLE \`auth_client_certificate_identities\` DROP FOREIGN KEY \`FK_9ee1776b293c6c6a29e0deb773c\`
         `);
         await queryRunner.query(`
-            DROP INDEX \`IDX_62bce02c3160a8faf1861ffabc\` ON \`auth_client_certificate_identities\`
+            DROP INDEX \`IDX_811177380362b085d369b438f3\` ON \`auth_client_certificate_identities\`
         `);
         await queryRunner.query(`
             DROP INDEX \`IDX_ddb0fd347e15d7169ee00611d0\` ON \`auth_client_certificate_identities\`

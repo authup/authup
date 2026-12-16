@@ -13,7 +13,11 @@ import type { IClientCertificateIdentityRepository } from '../../../../../src/co
 export class FakeClientCertificateIdentityRepository extends FakeEntityRepository<ClientCertificateIdentity>
     implements IClientCertificateIdentityRepository {
     override async checkUniqueness(data: Partial<ClientCertificateIdentity>): Promise<void> {
-        const match = await this.findOneBy({ subject: data.subject, trustAnchorId: data.trustAnchorId });
+        const match = await this.findOneBy({
+            value: data.value,
+            type: data.type,
+            trustAnchorId: data.trustAnchorId,
+        });
 
         if (match) {
             throw new EntityConflictError({ entity: 'client certificate identity' });

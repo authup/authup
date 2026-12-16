@@ -6,12 +6,13 @@
   -->
 <script lang="ts">
 import { usePermissionCheck, useTranslations } from '@authup/client-web-kit';
-import { ClientAuthMethod, PermissionName } from '@authup/core-kit';
+import { ClientAuthMethod, PermissionName, buildClientCertificateURI } from '@authup/core-kit';
 import type { Client, ClientCertificateIdentity } from '@authup/core-kit';
 import {
     TranslatorTranslationActionKey,
     TranslatorTranslationClientKey,
     TranslatorTranslationEntityKey,
+    TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { defineQuery } from '@rapiq/core';
@@ -27,9 +28,11 @@ import type { TableColumn } from '@vuecs/table';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
+import type { ListMeta } from '../../utility/entity/collection/types.ts';
 import { APagination } from '../../utility/pagination/index.ts';
 import { AClientCertificateIdentities } from './AClientCertificateIdentities.ts';
 import AClientCertificateIdentityForm from './AClientCertificateIdentityForm.vue';
+import { useClientCertificateIdentityTypeLabels } from './composable.ts';
 import { CLIENT_CERTIFICATE_IDENTITY_ACCESS_PERMISSIONS } from './constants.ts';
 
 export default defineComponent({
@@ -63,6 +66,15 @@ export default defineComponent({
 
         const showTlsHint = computed(() => props.entity.authMethod !== ClientAuthMethod.TLS);
 
+        const clientURI = computed(() => buildClientCertificateURI(props.entity.id));
+
+        const typeLabels = useClientCertificateIdentityTypeLabels();
+
+        // The offset comes with the first answer, so a list that could not be
+        // loaded is not taken for an empty one.
+        const isEmpty = (list: { total: number, meta: ListMeta }) => list.total === 0 &&
+            typeof list.meta.pagination?.offset === 'number';
+
         const adding = ref(false);
 
         const close = () => {
@@ -90,7 +102,15 @@ export default defineComponent({
             },
             {
                 namespace: TranslatorTranslationNamespace.CLIENT,
-                key: TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_SUBJECT,
+                key: TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_EMPTY_HINT,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.FIELD,
+                key: TranslatorTranslationFieldKey.TYPE,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.FIELD,
+                key: TranslatorTranslationFieldKey.VALUE,
             },
             {
                 namespace: TranslatorTranslationNamespace.ACTION,
@@ -124,10 +144,16 @@ export default defineComponent({
                 cellClass: 'text-left',
             },
             {
-                key: 'subject',
-                label: translations.certificateIdentitySubject,
+                key: 'type',
+                label: translations.type,
                 headerClass: 'text-left',
-                cellClass: 'text-left',
+                cellClass: 'text-left whitespace-nowrap',
+            },
+            {
+                key: 'value',
+                label: translations.value,
+                headerClass: 'text-left',
+                cellClass: 'text-left break-all',
             },
             {
                 key: 'options',
@@ -142,16 +168,19 @@ export default defineComponent({
 
         return {
             adding,
+            clientURI,
             close,
             columns,
             handleFailed,
             handleOpenChange,
             hasReadPermission,
             hasUpdatePermission,
+            isEmpty,
             query,
             renderAnchor,
             showTlsHint,
             translations,
+            typeLabels,
         };
     },
 });
@@ -163,7 +192,7 @@ export default defineComponent({
         :client-id="entity.id"
         @failed="handleFailed"
     >
-        <template #header>
+        <template #header="props">
             <div class="mb-3 flex items-start justify-between gap-3">
                 <div>
                     <p class="mb-0">
@@ -187,6 +216,15 @@ export default defineComponent({
                     </template>
                     {{ translations.add }}
                 </VCButton>
+            </div>
+            <div
+                v-if="isEmpty(props)"
+                class="mb-3"
+            >
+                <p class="mb-1">
+                    {{ translations.certificateIdentityEmptyHint }}
+                </p>
+                <code class="block font-mono break-all rounded-md bg-bg-muted p-3">{{ clientURI }}</code>
             </div>
         </template>
         <template #body="props">
@@ -230,6 +268,9 @@ export default defineComponent({
             >
                 <template #cell-trustAnchor="{ row }">
                     {{ renderAnchor(row) }}
+                </template>
+                <template #cell-type="{ row }">
+                    {{ typeLabels[row.type] }}
                 </template>
                 <template #cell-options="{ row }">
                     <AEntityDelete

@@ -11,6 +11,7 @@ import type { Client } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import type { FakeHandlerMap, FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
+import { VCFormRadioGroup } from '@vuecs/forms';
 import {
     afterEach,
     describe,
@@ -38,7 +39,8 @@ const PEM = `-----BEGIN CERTIFICATE-----\n${LONG_BODY}\n-----END CERTIFICATE----
 
 const identity = {
     id: IDENTITY_ID,
-    subject: SUBJECT,
+    type: 'subject',
+    value: SUBJECT,
     trustAnchorId: ANCHOR_ID,
     clientId: CLIENT_ID,
     realmId: REALM_ID,
@@ -121,6 +123,19 @@ function mountView(entity: Partial<Client> = {}, handlers: FakeHandlerMap = list
     return result;
 }
 
+const EMPTY_LIST : FakeHandlerMap = {
+    'GET /client-certificate-identities': () => ({
+        data: [],
+        meta: {
+            total: 0,
+            limit: 10,
+            offset: 0,
+        },
+    }),
+};
+
+const CLIENT_URI = `urn:authup:client:${CLIENT_ID}`;
+
 const ANCHOR_RECORD : FakeHandlerMap = {
     [`GET /trust-anchors/${ANCHOR_ID}`]: () => ({
         data: anchor(ANCHOR_ID, 'partner-ca'),
@@ -150,6 +165,12 @@ function pickAnchor(wrapper: ReturnType<typeof mountForm>['wrapper'], id: string
     wrapper.findComponent(AFormTrustAnchorPicker).vm.$emit('change', [id]);
 }
 
+async function chooseType(wrapper: ReturnType<typeof mountForm>['wrapper'], type: string) {
+    wrapper.findComponent(VCFormRadioGroup).vm.$emit('update:modelValue', type);
+
+    await flushPromises();
+}
+
 function findCreate(requests: FakeRequest[]) {
     return requests.find((request) => request.method === 'POST' && request.url.startsWith('client-certificate-identities'));
 }
@@ -163,7 +184,7 @@ describe('AClientCertificateIdentitiesView', () => {
         ]);
     });
 
-    it('should list the anchor name and the subject', async () => {
+    it('should list the anchor name, the type and the value', async () => {
         allow(PermissionName.CLIENT_READ);
 
         const { wrapper, httpClient } = mountView();
@@ -171,6 +192,7 @@ describe('AClientCertificateIdentitiesView', () => {
         await vi.waitFor(() => expect(wrapper.find('table').text()).toContain(SUBJECT));
 
         expect(wrapper.find('table').text()).toContain('partner-ca');
+        expect(wrapper.find('tbody').text()).toContain('Subject');
 
         const read = httpClient.requests.find((request) => request.url.startsWith('client-certificate-identities'));
 
@@ -233,6 +255,65 @@ describe('AClientCertificateIdentitiesView', () => {
         expect(tls.wrapper.text()).not.toContain('Only used when the client authenticates with a TLS certificate.');
     });
 
+    it.each([
+        ['dns', 'etl.example.com', 'DNS name'],
+        ['uri', 'spiffe://example.org/etl', 'URI'],
+    ])('should name the type %s', async (type, value, label) => {
+        allow(PermissionName.CLIENT_READ);
+
+        const { wrapper } = mountView({}, {
+            'GET /client-certificate-identities': () => ({
+                data: [{
+                    ...identity,
+                    type,
+                    value,
+                }],
+                meta: {
+                    total: 1,
+                    limit: 10,
+                    offset: 0,
+                },
+            }),
+        });
+
+        await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain(value));
+
+        expect(wrapper.find('tbody').text()).toContain(label);
+    });
+
+    it('should say which certificate counts for a client without an identity', async () => {
+        allow(PermissionName.CLIENT_READ);
+
+        const { wrapper } = mountView({}, EMPTY_LIST);
+
+        await vi.waitFor(() => expect(wrapper.text()).toContain(CLIENT_URI));
+    });
+
+    it('should not name the URI of the client next to an identity', async () => {
+        allow(PermissionName.CLIENT_READ);
+
+        const { wrapper } = mountView();
+
+        await vi.waitFor(() => expect(wrapper.find('table').text()).toContain(SUBJECT));
+
+        expect(wrapper.text()).not.toContain(CLIENT_URI);
+    });
+
+    it('should not claim that a client has no identity when the list can not be loaded', async () => {
+        allow(PermissionName.CLIENT_READ);
+
+        const { wrapper } = mountView({}, {
+            'GET /client-certificate-identities': () => {
+                throw new Error('unreachable');
+            },
+        });
+
+        await vi.waitFor(() => expect(wrapper.emitted('failed')).toHaveLength(1));
+        await flushPromises();
+
+        expect(wrapper.text()).not.toContain(CLIENT_URI);
+    });
+
     it('should emit failed when the list can not be loaded', async () => {
         allow(...Object.values(PermissionName));
 
@@ -268,7 +349,7 @@ describe('AClientCertificateIdentityForm', () => {
         }),
     };
 
-    it('should post the trimmed subject of the chosen anchor', async () => {
+    it('should post the trimmed value for the chosen anchor', async () => {
         const { wrapper, httpClient } = mountForm(CREATE);
 
         await flushPromises();
@@ -281,7 +362,8 @@ describe('AClientCertificateIdentityForm', () => {
         expect(findCreate(httpClient.requests)?.body).toEqual({
             clientId: CLIENT_ID,
             trustAnchorId: ANCHOR_ID,
-            subject: SUBJECT,
+            type: 'subject',
+            value: SUBJECT,
         });
         expect(wrapper.emitted('created')).toHaveLength(1);
         expect(wrapper.emitted('created')![0]![0]).toMatchObject({ trustAnchor: { name: 'partner-ca' } });
@@ -300,8 +382,53 @@ describe('AClientCertificateIdentityForm', () => {
         expect(findCreate(httpClient.requests)?.body).toEqual({
             clientId: CLIENT_ID,
             trustAnchorId: ANCHOR_ID,
+            type: 'subject',
             certificate: PEM,
         });
+    });
+
+    it.each([
+        ['dns', 'etl.example.com'],
+        ['uri', 'spiffe://example.org/etl'],
+    ])('should post the value and a certificate with the chosen type %s', async (type, value) => {
+        const { wrapper, httpClient } = mountForm(CREATE);
+
+        await flushPromises();
+
+        pickAnchor(wrapper);
+        await chooseType(wrapper, type);
+
+        for (const [text, key] of [[value, 'value'], [PEM, 'certificate']] as const) {
+            httpClient.requests.length = 0;
+
+            await wrapper.find('textarea').setValue(text);
+            await wrapper.find('form').trigger('submit');
+            await flushPromises();
+
+            expect(findCreate(httpClient.requests)?.body).toEqual({
+                clientId: CLIENT_ID,
+                trustAnchorId: ANCHOR_ID,
+                type,
+                [key]: text,
+            });
+        }
+    });
+
+    it('should explain the value of the chosen type', async () => {
+        const { wrapper } = mountForm();
+
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('CN=etl, O=Example');
+
+        await chooseType(wrapper, 'dns');
+
+        expect(wrapper.text()).toContain('etl.example.com');
+        expect(wrapper.text()).not.toContain('CN=etl, O=Example');
+
+        await chooseType(wrapper, 'uri');
+
+        expect(wrapper.text()).toContain('spiffe://example.org/etl');
     });
 
     it('should not submit before an anchor is chosen', async () => {

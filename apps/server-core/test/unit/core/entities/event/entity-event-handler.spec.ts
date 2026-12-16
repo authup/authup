@@ -343,26 +343,35 @@ describe('EntityEventHandler', () => {
         expect(eventService.recordCalls[1].data).toBeNull();
     });
 
-    it('records the subject of a created certificate identity', async () => {
+    it('records the type and the value of a created certificate identity', async () => {
         await buildHandler().handle(buildPublishContext({
             content: {
                 type: EntityType.CLIENT_CERTIFICATE_IDENTITY,
                 data: {
                     id: entityId,
                     realmId,
-                    subject: 'CN=etl',
+                    type: 'dns',
+                    value: 'etl.example.com',
                     createdAt: '2026-01-01T00:00:00.000Z',
                 },
             },
         }));
 
-        expect(eventService.recordCalls[0].data).toEqual({ subject: 'CN=etl' });
+        expect(eventService.recordCalls[0].data).toEqual({ type: 'dns', value: 'etl.example.com' });
     });
 
     it.each([
-        ['the published row', { id: entityId, subject: 'CN=etl' }, undefined],
-        ['the previous row when the published one is stripped', { id: entityId }, { id: entityId, subject: 'CN=etl' }],
-    ])('records the subject of a deleted certificate identity from %s', async (_label, data, dataPrevious) => {
+        ['the published row', {
+            id: entityId,
+            type: 'dns',
+            value: 'etl.example.com',
+        }, undefined],
+        ['the previous row when the published one is stripped', { id: entityId }, {
+            id: entityId,
+            type: 'dns',
+            value: 'etl.example.com',
+        }],
+    ])('records the type and the value of a deleted certificate identity from %s', async (_label, data, dataPrevious) => {
         await buildHandler().handle(buildPublishContext({
             content: {
                 type: EntityType.CLIENT_CERTIFICATE_IDENTITY,
@@ -372,7 +381,7 @@ describe('EntityEventHandler', () => {
             dataPrevious,
         }));
 
-        expect(eventService.recordCalls[0].data).toEqual({ subject: 'CN=etl' });
+        expect(eventService.recordCalls[0].data).toEqual({ type: 'dns', value: 'etl.example.com' });
     });
 
     it('records an updated event whose content carries no data (diff skipped, no throw)', async () => {

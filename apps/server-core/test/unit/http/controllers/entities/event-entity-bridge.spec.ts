@@ -14,6 +14,7 @@ import {
 } from '@authup/core-kit';
 import { Client as HTTPClient, buildQueryString } from '@authup/core-http-kit';
 import { RealmScope } from '@authup/access';
+import { readFileSync } from 'node:fs';
 import {
     afterAll,
     beforeAll,
@@ -121,6 +122,75 @@ describe('event (entity-CRUD bridge)', () => {
             next: 'after',
             previous: 'before',
         });
+    });
+
+    it('records the type and the value of a certificate identity, and of no other entity', async () => {
+        const marker = 'audit-value';
+
+        async function read(refId: string): Promise<Event[]> {
+            const { data } = await suite.client.event.getMany({ filters: { scope: EventScope.ENTITY, refId } });
+
+            return data;
+        }
+
+        const { data: client } = await suite.client.client.create(createFakeClient({ realmId: masterRealmId }));
+        const { data: trustAnchor } = await suite.client.trustAnchor.create({
+            name: 'audit-ca',
+            certificate: readFileSync(new URL('../../../../data/certificates/certificate.pem', import.meta.url), 'utf8'),
+            realmId: masterRealmId,
+        });
+        const { data: identity } = await suite.client.clientCertificateIdentity.create({
+            clientId: client.id,
+            trustAnchorId: trustAnchor.id,
+            type: 'dns',
+            value: marker,
+        });
+
+        await suite.client.clientCertificateIdentity.delete(identity.id);
+
+        const identityEvents = await read(identity.id);
+
+        expect(identityEvents.map((row) => row.name).sort()).toEqual([EventName.CREATED, EventName.DELETED]);
+        expect(identityEvents.map((row) => row.data)).toEqual([
+            { type: 'dns', value: marker },
+            { type: 'dns', value: marker },
+        ]);
+
+        const { data: user } = await suite.client.user.create(createFakeUser());
+        const { data: userAttribute } = await suite.client.userAttribute.create({
+            name: 'audit',
+            value: marker,
+            userId: user.id,
+        });
+
+        await suite.client.userAttribute.update(userAttribute.id, { value: `new-${marker}` });
+        await suite.client.userAttribute.delete(userAttribute.id);
+
+        const { data: role } = await suite.client.role.create(createFakeRole());
+        const { data: roleAttribute } = await suite.client.roleAttribute.create({
+            name: 'audit',
+            value: marker,
+            roleId: role.id,
+        });
+
+        await suite.client.roleAttribute.update(roleAttribute.id, { value: `new-${marker}` });
+        await suite.client.roleAttribute.delete(roleAttribute.id);
+
+        const { data: capability } = await suite.client.clientTokenExchangeCapability.create({
+            clientId: client.id,
+            audience: 'storage',
+            value: marker,
+            maxAge: 600,
+        });
+
+        await suite.client.clientTokenExchangeCapability.delete(capability.id);
+
+        for (const [id, count] of [[userAttribute.id, 3], [roleAttribute.id, 3], [capability.id, 2]] as const) {
+            const events = await read(id);
+
+            expect(events).toHaveLength(count);
+            expect(JSON.stringify(events)).not.toContain(marker);
+        }
     });
 
     it('never carries secret material in a client-secret update diff', async () => {

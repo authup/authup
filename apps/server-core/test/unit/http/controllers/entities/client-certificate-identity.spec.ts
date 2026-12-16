@@ -42,15 +42,16 @@ describe('client certificate identities', () => {
     let realmAdmin: HTTPClient;
     let otherRealmAdmin: HTTPClient;
 
-    let subjectCounter = 0;
+    let valueCounter = 0;
 
     function buildPayload() {
-        subjectCounter += 1;
+        valueCounter += 1;
 
         return {
             clientId: client.id,
             trustAnchorId: trustAnchor.id,
-            subject: `CN=etl-${subjectCounter}`,
+            type: 'subject' as const,
+            value: `CN=etl-${valueCounter}`,
         };
     }
 
@@ -135,10 +136,10 @@ describe('client certificate identities', () => {
         const { data: created } = await suite.client.clientCertificateIdentity.create(buildPayload());
         const { data } = await realmAdmin.clientCertificateIdentity.getMany({
             filters: { id: created.id },
-            fields: ['subject'],
+            fields: ['type', 'value'],
         });
 
-        expect(data.map((row) => row.subject)).toEqual([created.subject]);
+        expect(data.map((row) => [row.type, row.value])).toEqual([[created.type, created.value]]);
     });
 
     it('should describe its query vocabulary', async () => {
@@ -151,14 +152,47 @@ describe('client certificate identities', () => {
         const { data } = await suite.client.clientCertificateIdentity.create({
             clientId: client.id,
             trustAnchorId: trustAnchor.id,
+            type: 'subject',
             certificate: LEAF_PEM,
         });
 
-        expect(data.subject).toEqual('CN=Authup-mTLS-Direct-Client');
+        expect(data).toMatchObject({ type: 'subject', value: 'CN=Authup-mTLS-Direct-Client' });
         expect(data).not.toHaveProperty('certificate');
     });
 
-    it('should refuse a second identity for the same anchor and subject', async () => {
+    it('should filter and sort by the value', async () => {
+        const type = 'dns' as const;
+        const values = ['b.filter.example.com', 'a.filter.example.com'];
+
+        for (const value of values) {
+            await suite.client.clientCertificateIdentity.create({
+                ...buildPayload(),
+                type,
+                value,
+            });
+        }
+
+        const { data: sorted } = await suite.client.clientCertificateIdentity.getMany({
+            filters: { value: values },
+            sorts: { value: 'ASC' },
+        });
+
+        expect(sorted.map((row) => row.value)).toEqual(['a.filter.example.com', 'b.filter.example.com']);
+    });
+
+    it('should refuse the URI of another client and a wildcard', async () => {
+        for (const data of [
+            { type: 'uri' as const, value: 'urn:authup:client:6f4b5e0a-7f7b-4d43-9b0e-0a2f7a7a0001' },
+            { type: 'dns' as const, value: '*.example.com' },
+        ]) {
+            await expectClientError(
+                () => suite.client.clientCertificateIdentity.create({ ...buildPayload(), ...data }),
+                { status: 400 },
+            );
+        }
+    });
+
+    it('should refuse a second identity for the same anchor, type and value', async () => {
         const payload = buildPayload();
 
         await suite.client.clientCertificateIdentity.create(payload);

@@ -6,26 +6,27 @@
  */
 
 /**
- * `auth_client_certificate_identities`: the trust anchor and the exact
- * subject of a certificate a client is recognised by, unique per anchor.
+ * `auth_client_certificate_identities`: the trust anchor and the subject, DNS
+ * name or URI of a certificate a client is recognised by, unique per anchor.
  */
 
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class ClientCertificateIdentities1797426838575 implements MigrationInterface {
-    name = 'ClientCertificateIdentities1797426838575';
+export class ClientCertificateIdentities1797444981527 implements MigrationInterface {
+    name = 'ClientCertificateIdentities1797444981527';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
             CREATE TABLE "auth_client_certificate_identities" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
-                "subject" character varying(500) NOT NULL,
+                "type" character varying(16) NOT NULL,
+                "value" character varying(480) NOT NULL,
                 "created_at" TIMESTAMP NOT NULL DEFAULT now(),
                 "updated_at" TIMESTAMP NOT NULL DEFAULT now(),
                 "trust_anchor_id" uuid NOT NULL,
                 "client_id" uuid NOT NULL,
                 "realm_id" uuid NOT NULL,
-                CONSTRAINT "UQ_62bce02c3160a8faf1861ffabcc" UNIQUE ("subject", "trust_anchor_id"),
+                CONSTRAINT "UQ_811177380362b085d369b438f39" UNIQUE ("value", "type", "trust_anchor_id"),
                 CONSTRAINT "PK_9274268076fa399d7ab207c4a57" PRIMARY KEY ("id")
             )
         `);

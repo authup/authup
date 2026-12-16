@@ -109,12 +109,20 @@ that realm, as long as the certificate carries the client's URI SAN. With
 several CAs in one realm (for example one per partner), that is wider than
 intended: any of the CAs could issue a certificate for any client.
 
-A **certificate identity** narrows this per client. It names one anchor and
-one certificate subject, and a client with at least one identity accepts
-only certificates that match one of them: signed by that anchor and carrying
-that subject. The URI SAN is then not needed for that client. Identities are
-managed on the client; see
-[OAuth Client Certificates](./client-certificates.md#certificate-identities-a-ca-and-a-subject).
+A **certificate identity** narrows this per client. It names one anchor, a type
+and a value, and a client with at least one identity accepts only certificates
+that match one of them: signed by that anchor and carrying that value.
+
+| Type | The certificate must carry | Example |
+|---|---|---|
+| `subject` | this subject | `C=DE, O=Example, CN=etl` |
+| `dns` | this DNS name | `etl.example.com` |
+| `uri` | this URI | `spiffe://example.org/ns/prod/sa/etl` |
+
+Other certificates with the client's URI SAN are then refused. To keep using
+the URI SAN but accept it from one CA only, add it as an identity of the type
+`uri` with that anchor. Identities are managed on the client; see
+[OAuth Client Certificates](./client-certificates.md#certificate-identities-a-ca-and-a-name).
 
 A client may have identities with different anchors, which is how a CA change
 runs without downtime. An anchor that identities still use cannot be

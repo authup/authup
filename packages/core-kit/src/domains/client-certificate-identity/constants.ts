@@ -5,4 +5,24 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-export const CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH = 500;
+/**
+ * The part of a certificate an identity is compared with.
+ */
+export enum ClientCertificateIdentityType {
+    /**
+     * The whole subject.
+     */
+    SUBJECT = 'subject',
+
+    /**
+     * A host name of the subject alternative name.
+     */
+    DNS = 'dns',
+
+    /**
+     * A URI of the subject alternative name.
+     */
+    URI = 'uri',
+}
+
+export const CLIENT_CERTIFICATE_IDENTITY_VALUE_MAX_LENGTH = 480;

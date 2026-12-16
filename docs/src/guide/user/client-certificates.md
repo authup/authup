@@ -68,18 +68,38 @@ client's realm. If a realm trusts several CAs, each of them can vouch for any
 client of that realm, since the URI SAN is the only thing tying a certificate
 to a client.
 
-### Certificate identities: a CA and a subject
+### Certificate identities: a CA and a name
 
-A certificate does not need a URI SAN when the client has a **certificate
-identity**: a pair of one trust anchor and one certificate subject. Add them
-in the admin UI on the **Security** tab of the client, under **Certificate
-identities**, or through the API (`client-certificate-identities`). Adding and
-deleting an identity needs the `client_update` permission.
+A certificate does not need the client URI when the client has a **certificate
+identity**: a trust anchor, a type and a value. The type says which part of the
+certificate the value is compared with.
 
-A certificate then authenticates the client when it
+| Type | Compared with | Example value |
+|---|---|---|
+| `subject` | The whole subject | `C=DE, O=Example, CN=etl` |
+| `dns` | Each DNS name of the subject alternative names | `etl.example.com` |
+| `uri` | Each URI of the subject alternative names | `spiffe://example.org/ns/prod/sa/etl` |
+
+A certificate authenticates the client when it
 
 - is signed by the identity's trust anchor, and
-- carries exactly the identity's subject.
+- carries exactly the identity's value in the part the type names. With several
+  DNS names or URIs, one match is enough.
+
+Add identities in the admin UI on the **Security** tab of the client, under
+**Certificate identities**, or through the API
+(`client-certificate-identities`). Both accept the value or a certificate (PEM)
+to read it from. Adding and deleting an identity needs the `client_update`
+permission.
+
+```json
+{
+    "clientId": "4e88f4b8-9d93-4da4-97d3-34c91fddc4e2",
+    "trustAnchorId": "0b1f6a3e-2f5d-4a58-8d0e-6f3c1b7a9d42",
+    "type": "dns",
+    "value": "etl.example.com"
+}
+```
 
 Rules that follow from this:
 
@@ -88,15 +108,21 @@ Rules that follow from this:
   that is not named by one of them no longer works for this client.
   Removing the last identity switches the URI SAN rule back on.
 - A client can have several identities, for example two CAs during a CA
-  change, or several certificates with different subjects. One match is
-  enough.
+  change, or several certificates with different names. One match is enough.
 - The anchor must be enabled and belong to the client's realm. A disabled
   anchor trusts nothing, whatever identities point at it.
-- Identities are created and deleted, never edited. To change a subject,
-  add the new identity and delete the old one.
-- An anchor and subject pair belongs to one client only. The server answers
-  `409` for a duplicate, and `400` for a subject it cannot read, a CA
-  certificate pasted by mistake, or an anchor of another realm.
+- Identities are created and deleted, never edited. To change a value, add the
+  new identity and delete the old one.
+- The same anchor, type and value belong to one client only. The server answers
+  `409` for a duplicate, and `400` for a value that does not fit the type, a CA
+  certificate pasted by mistake, or an anchor of another realm. On MySQL, two
+  values of one type and anchor that differ only in letter case or accents also
+  count as duplicates.
+- For a client with at least one identity, a certificate with more than 100
+  subject alternative names, or with two subject alternative name extensions,
+  is refused, whatever the type of the identities.
+
+#### Subject
 
 The subject is compared exactly, as the certificate states it: the same
 attributes, in the same order and with the same letter case as the
@@ -108,6 +134,41 @@ order the certificate uses. The admin UI trims the text before it sends it;
 the API refuses a subject with a line break, tab or other whitespace other
 than a space around it.
 
+#### DNS name
+
+Letter case and a trailing dot make no difference. The value must be a host
+name of ASCII letters, digits, hyphens and dots: wildcards (`*.example.com`), IP
+addresses and names with an underscore are refused, and such a name in a
+certificate matches nothing. A host name in the subject (`CN=`) is not a
+DNS name; use the type `subject` for such a certificate.
+
+Servers often get certificates for their host name too. Make sure that whoever
+can obtain a certificate for this name from the CA may act as the client.
+
+#### URI
+
+The URI is compared as it is, including the letter case. It must be absolute
+and free of whitespace. This fits workload identities such as SPIFFE: add the
+CA of the trust domain as a trust anchor and the SPIFFE ID of the workload,
+for example `spiffe://example.org/ns/prod/sa/etl`, as the value.
+
+A URI starting with `urn:authup:client:` is accepted for the client it names
+only.
+
+#### Read the value from a certificate
+
+A pasted certificate supplies the value of the chosen type. It must carry
+exactly one DNS name or URI for the types `dns` and `uri`; with none or several
+the server answers `400`, and the value has to be entered.
+
+### Pin the client URI to one CA
+
+By default, every trusted CA of the realm can issue a certificate with the
+client URI. To keep the URI but accept it from one CA only, add an identity
+with that CA, the type `uri` and the client's own URI as the value, for example
+`urn:authup:client:4e88f4b8-9d93-4da4-97d3-34c91fddc4e2`. The certificates
+stay the same.
+
 ### Change the CA of a client
 
 Replace the CA without downtime by letting both CAs vouch for a while.
@@ -115,11 +176,11 @@ Every step below keeps the certificates in use working:
 
 1. If the client has no certificate identity yet, it is still on the URI SAN
    rule, and its first identity switches that rule off. Add an identity for
-   the **current** CA first, with the subject of the certificate in use
-   (paste that certificate). Skip this step when the client already has one.
+   the **current** CA first, with a value of the certificate in use, such as
+   its subject or the client URI. Skip this step when the client already has one.
 2. Add the new CA as a [trust anchor](./trust-anchors.md).
-3. Add a certificate identity for the client with the new anchor and the
-   subject of its new certificate. The identity of the current CA stays.
+3. Add a certificate identity for the client with the new anchor and a value
+   of its new certificate. The identity of the current CA stays.
 4. Roll out the new client certificates. Both old and new certificates
    authenticate during this time.
 5. Delete the identity of the old CA, then disable or delete the old anchor
