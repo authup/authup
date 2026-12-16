@@ -12,6 +12,8 @@ This is an overview of the key features of the Authup ecosystem:
 - 🤝 **Identity Brokering** - OpenID Connect
 - 🔓 **Simple claim based** and fully featured **subject and attribute based** authorization
 - 🧩 **Isomorphic** & **declarative** permission management. Serialize and share permissions between UI, API & microservices
+- 🔎 **Queryable REST API** - Filter, sort, join and page every collection with one [query language](../guide/development/api-query-language), and count rows per hour, day or month
+- 📡 **Change events** - Follow entity changes through a resumable [feed](../guide/development/event-feed) or [live](../guide/development/live-events) over Redis and socket.io
 - 💻 **TypeScript** and **JavaScript** support
 - 📚 **Client** libraries
 - & much **more**

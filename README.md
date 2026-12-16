@@ -24,12 +24,17 @@
     ·
     <a href="#use-it-from-any-language">Integrate</a>
     ·
+    <a href="#query-the-api">Query</a>
+    ·
     <a href="#sdks">SDKs</a>
     ·
     <a href="https://authup.org">Documentation</a>
 </p>
 
 ---
+
+> [!NOTE]
+> If you find Authup useful, please consider giving it [a star on GitHub](https://github.com/authup/authup). Thanks! ⭐
 
 ## Why Authup?
 
@@ -42,6 +47,7 @@ Every application with users ends up building the same layer: login and password
 | **External logins** | Any OAuth2 or OpenID Connect provider (presets for GitHub, Google and others) and LDAP, linkable to existing accounts |
 | **Authorization** | Permissions granted to roles, users and clients, each scoped to a realm and optionally guarded by policies (attributes, identity, time, ...) |
 | **Tenants** | Realms, each with its own users, clients, roles and signing keys |
+| **Data access** | A REST API with one query language for every collection: filters over relations and custom attributes, includes, time-bucketed counts, and a feed of entity changes |
 | **Operations** | Admin and account consoles, a security event log, Prometheus metrics, and one image that scales out into separate replicas |
 
 <p align="center">
@@ -52,6 +58,7 @@ Every application with users ends up building the same layer: login and password
 
 - **Authorization is built in.** Permissions are granted to roles, users and clients with a realm reach and optional policies, not just roles in a token.
 - **The same model runs in your services.** [`@authup/access`](https://github.com/authup/authup/tree/master/packages/access) evaluates the permissions Authup reports for a token with the server's own rules.
+- **One query language for the whole API.** Filters with `and` / `or`, relations, sorting and paging work the same on every collection, not only on users, and 13 entities can be counted per hour, day or month. See the [comparison with Keycloak, authentik and Zitadel](https://authup.org/getting-started/comparison).
 - **One process.** API, login pages and consoles start with `npx authup start` and split into replicas when you need them.
 
 ## Features
@@ -79,6 +86,8 @@ Every application with users ends up building the same layer: login and password
 
 ### Building on it
 
+- 🔎 **Queryable REST API**: filter, sort, join and page every collection with one query language, and count rows over time
+- 📡 **Change events**: a resumable feed of entity changes, and live messages over Redis and socket.io
 - 📚 **Client libraries**: a typed HTTP client, server adapters, and Vue and Nuxt components
 
 ## Usage
@@ -181,6 +190,46 @@ curl -g -H "Authorization: Bearer $ACCESS_TOKEN" \
 ```
 
 The OpenAPI document is served at `/docs/openapi.json`. From a terminal, `npx authup login` and `npx authup api user list` do the same without curl.
+
+## Query the API
+
+Every collection of the management API takes the same query parameters, based on [rapiq](https://github.com/tada5hi/rapiq), and every answer is limited to what the caller may read.
+
+**Filter, join, sort and page.** Active users of the research department, newest first, with their realm:
+
+```shell
+curl -G http://localhost:3000/users \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  --data-urlencode "filter[active]=true" \
+  --data-urlencode "filter[attributes.department]=research" \
+  --data-urlencode "include=realm" \
+  --data-urlencode "sort=-createdAt" \
+  --data-urlencode "page[limit]=20"
+```
+
+Nested conditions use the expression form: `filter=and(eq(active,'true'),or(contains(name,'ad'),contains(displayName,'Ad')))`.
+
+**Aggregate.** Logins per day:
+
+```shell
+curl -G http://localhost:3000/events/@stats \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  --data-urlencode "filter[name]=login" \
+  --data-urlencode "filter[createdAt]=>=2026-12-01T00:00:00.000Z" \
+  --data-urlencode "group=bucket(createdAt,day)" \
+  --data-urlencode "aggregate=count"
+```
+
+Users, clients, roles, sessions and the other main collections answer `/@stats` too. Daily and monthly event counts are refreshed once a minute.
+
+**Follow changes.** Two ways to learn that an entity was created, updated or deleted:
+
+| | Delivery | Use it to |
+|---|---|---|
+| [`GET /events/@feed`](https://authup.org/guide/development/event-feed) | At least once, resumable by cursor within the retention (7 days by default) | Keep another system in sync, also after downtime |
+| [Redis pub/sub and socket.io](https://authup.org/guide/development/live-events) | At most once, while connected; needs Redis, and a socket.io server you run | Refresh a screen or a cache immediately |
+
+`GET /users/@schema` lists what a collection accepts. The [query language guide](https://authup.org/guide/development/api-query-language) covers the operators and their limits.
 
 ## SDKs
 

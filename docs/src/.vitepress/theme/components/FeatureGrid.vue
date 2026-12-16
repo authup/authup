@@ -76,6 +76,21 @@ export default defineComponent({
                 title: 'Declarative Provisioning',
                 detail: 'Seed realms, roles, users and permissions from JSON, YAML or TypeScript files. Idempotent on every startup.',
             },
+            {
+                icon: '🔎',
+                title: 'Queryable REST API',
+                detail: 'Filter by columns, relations and custom attributes, include related records, sort and page every collection with one query language.',
+            },
+            {
+                icon: '📊',
+                title: 'Built-in Statistics',
+                detail: 'Count logins, users, sessions and more per hour, day or month through the API, limited to what the caller may read.',
+            },
+            {
+                icon: '📡',
+                title: 'Change Events',
+                detail: 'Resume a feed of entity changes after any downtime, or receive them live over Redis and socket.io.',
+            },
         ];
 
         return { features };

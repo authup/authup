@@ -151,6 +151,10 @@ export default defineConfig({
                             link: '/getting-started/architecture', 
                         },
                         {
+                            text: 'API Comparison',
+                            link: '/getting-started/comparison',
+                        },
+                        {
                             text: 'Guides',
                             link: '/getting-started/guides', 
                         },
@@ -425,6 +429,10 @@ export default defineConfig({
                         {
                             text: 'Entity Change Feed',
                             link: '/guide/development/event-feed',
+                        },
+                        {
+                            text: 'Live Events',
+                            link: '/guide/development/live-events',
                         },
                         {
                             text: 'Embedding Data Views',

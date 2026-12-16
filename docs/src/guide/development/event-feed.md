@@ -2,7 +2,7 @@
 
 Services built on Authup keep rows that reference Authup entities (realms, users, clients, ...).
 When such an entity is deleted, those rows must be cleaned up.
-The realtime channels (Redis pub/sub, socket.io) are fire-and-forget: a service that is down or restarting misses the change for good.
+The [realtime channels](./live-events) (Redis pub/sub, socket.io) are fire-and-forget: a service that is down or restarting misses the change for good.
 
 The **entity change feed** closes that gap.
 It lists every committed entity change (`created`, `updated`, `deleted`) in a stable order, so a service can resume from the last change it processed after any downtime.
