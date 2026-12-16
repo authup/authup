@@ -233,6 +233,18 @@ describe('AClientCertificateIdentitiesView', () => {
         expect(tls.wrapper.text()).not.toContain('Only used when the client authenticates with a TLS certificate.');
     });
 
+    it('should emit failed when the list can not be loaded', async () => {
+        allow(...Object.values(PermissionName));
+
+        const { wrapper } = mountView({}, {
+            'GET /client-certificate-identities': () => {
+                throw new Error('unreachable');
+            },
+        });
+
+        await vi.waitFor(() => expect(wrapper.emitted('failed')).toHaveLength(1));
+    });
+
     it('should emit failed when a delete is refused', async () => {
         allow(...Object.values(PermissionName));
 
