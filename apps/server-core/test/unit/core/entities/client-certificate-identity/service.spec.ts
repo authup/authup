@@ -13,12 +13,14 @@ import type { Client, ClientCertificateIdentity, TrustAnchor } from '@authup/cor
 import { ErrorCode } from '@authup/errors';
 import { createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
 import type { FakeActorContext } from '@authup/server-test-kit';
+import { applyQuery } from '@rapiq/adapter-memory';
 import { inArray } from '@rapiq/core';
 import {
     beforeEach,
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 import { ClientCertificateIdentityService } from '../../../../../src/core/entities/client-certificate-identity/service.ts';
 import { readEvaluatedRecordRealms } from '../../helpers/index.ts';
@@ -37,6 +39,7 @@ function readCertificate(name: string): string {
 }
 
 const LEAF_PEM = readCertificate('client-direct-leaf.pem');
+const ROOT_PEM = readCertificate('certificate.pem');
 const INTERMEDIATE_PEM = readCertificate('client-intermediate.pem');
 
 describe('core/entities/client-certificate-identity/service', () => {
@@ -156,11 +159,26 @@ describe('core/entities/client-certificate-identity/service', () => {
             const actor = createAllowAllActor();
 
             actor.permissionEvaluator.setCompileResult({ verdict: 'conditional', condition: inArray('realmId', [realmId]) });
-            seed();
+
+            const reached = seed();
+
+            seed({ realmId: randomUUID() });
+            vi.spyOn(repository, 'findMany').mockImplementation(async (query) => {
+                const { data } = applyQuery(query, repository.getAll());
+
+                return {
+                    data,
+                    meta: {
+                        total: data.length,
+                        offset: 0,
+                        limit: 50,
+                    },
+                };
+            });
 
             const { data } = await service.getMany({}, actor);
 
-            expect(data).toHaveLength(1);
+            expect(data.map((row) => row.id)).toEqual([reached.id]);
             expect(actor.permissionEvaluator.evaluateOneOfCalls).toHaveLength(0);
             expect(actor.permissionEvaluator.compileCalls.at(0)).toMatchObject({
                 name: READ_PERMISSIONS,
@@ -217,6 +235,24 @@ describe('core/entities/client-certificate-identity/service', () => {
 
             expect(entity.subject).toEqual('CN=Authup-mTLS-Direct-Client');
             expect(repository.getAll()[0]).not.toHaveProperty('certificate');
+        });
+
+        it.each([
+            ['a CA certificate', ROOT_PEM],
+            ['a chain that starts with its CA', `${INTERMEDIATE_PEM}\n${LEAF_PEM}`],
+        ])('should refuse %s and ask for the client certificate', async (_label, certificate) => {
+            await expect(service.create(buildPayload({ subject: undefined, certificate }), createAllowAllActor()))
+                .rejects.toMatchObject({
+                    code: ErrorCode.BAD_REQUEST,
+                    message: expect.stringContaining('client certificate'),
+                });
+            expect(repository.getAll()).toHaveLength(0);
+        });
+
+        it('should refuse a subject rather than strip more than spaces from it', async () => {
+            await expect(service.create(buildPayload({ subject: 'CN=etl\u00a0' }), createAllowAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+            expect(repository.getAll()).toHaveLength(0);
         });
 
         it('should refuse both or neither of subject and certificate', async () => {

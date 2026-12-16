@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import '../../client-certificate/reflect.ts';
 import {
     BuiltInPolicyType,
     appendQueryConditions,
@@ -20,6 +21,7 @@ import {
 import type { Client, ClientCertificateIdentity } from '@authup/core-kit';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
+import { BasicConstraintsExtension } from '@peculiar/x509';
 import { inArray } from '@rapiq/core';
 import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
 import { AbstractEntityService } from '@authup/server-kit';
@@ -73,8 +75,8 @@ export class ClientCertificateIdentityService extends AbstractEntityService impl
         let parsed = await decodeQuery(query, { schema: clientCertificateIdentitySchema, actor });
 
         // A grant policy is written against the client, not this row, so
-        // naming the realm column keeps it off the identity table: such a
-        // grant is decided per row, its reach still pushes down.
+        // naming the realm column keeps it off the identity table: with one,
+        // every row is decided below and nothing is pushed down.
         const compiled = await actor.permissionEvaluator.compile({
             name: READ_PERMISSION_NAMES,
             realmAttributeName: 'realmId',
@@ -241,6 +243,10 @@ export class ClientCertificateIdentityService extends AbstractEntityService impl
 
             if (!certificate) {
                 throw new ValidationError('The certificate could not be parsed.');
+            }
+
+            if (certificate.getExtension(BasicConstraintsExtension)?.ca) {
+                throw new ValidationError('This is a CA certificate. Paste the client certificate instead.');
             }
 
             subject = readCertificateSubject(certificate);

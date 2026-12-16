@@ -17,17 +17,17 @@ describe('ClientCertificateIdentityValidator', () => {
 
     const create = (data: Record<string, unknown>) => validator.run(data, { group: ValidatorGroup.CREATE });
 
-    it('should accept a subject and trim it', async () => {
+    it('should accept a subject and hand it on as written', async () => {
         const output = await create({
             clientId: CLIENT_ID,
             trustAnchorId: TRUST_ANCHOR_ID,
-            subject: ' CN=etl ',
+            subject: ' CN=etl\u00a0',
         });
 
         expect(output).toEqual({
             clientId: CLIENT_ID,
             trustAnchorId: TRUST_ANCHOR_ID,
-            subject: 'CN=etl',
+            subject: ' CN=etl\u00a0',
         });
     });
 
@@ -55,7 +55,8 @@ describe('ClientCertificateIdentityValidator', () => {
     });
 
     it.each([
-        ['an empty subject', { subject: ' ' }],
+        ['an empty subject', { subject: '' }],
+        ['a subject of whitespace', { subject: ' \u00a0' }],
         ['a subject that is too long', { subject: 'a'.repeat(CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH + 1) }],
         ['a certificate that is too short', { certificate: 'a'.repeat(63) }],
         ['a certificate that is too long', { certificate: 'a'.repeat(65537) }],

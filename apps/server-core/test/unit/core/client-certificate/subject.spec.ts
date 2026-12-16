@@ -63,6 +63,59 @@ describe('core/client-certificate/subject', () => {
         expect(() => canonicalizeCertificateSubject(input)).toThrow(ValidationError);
     });
 
+    // Stripping any of these would store the subject of another certificate.
+    it.each([
+        'CN=\u00a0a',
+        'CN=a\u00a0',
+        'CN= \u00a0 a',
+        'CN=\\\u00a0a',
+        'CN=a\\\u00a0',
+        'CN=\u3000a, O=x',
+        'O=x, CN=a\ufeff',
+        '\u00a0CN=a',
+        'CN\u00a0=a',
+        'O=x,\u00a0CN=a',
+    ])('refuses %j, which has whitespace other than a space at an end', (input) => {
+        expect(() => canonicalizeCertificateSubject(input)).toThrow(ValidationError);
+    });
+
+    it('keeps whitespace inside a value', () => {
+        expect(canonicalizeCertificateSubject('CN=a\u00a0b  c')).toBe('CN=a\u00a0b  c');
+    });
+
+    it.each([
+        'CN=a\0',
+        'CN=a\0b',
+        'CN=a\\\0b',
+        'CN=a\tb',
+        'CN=a\n',
+        '\nCN=a',
+        'CN=a\r\n, O=b',
+        'CN=a\u007fb',
+        'CN=a\u0085b',
+    ])('refuses %j, which has a control character', (input) => {
+        expect(() => canonicalizeCertificateSubject(input)).toThrow(ValidationError);
+    });
+
+    // The library writes the first line break or tab as a hex escape.
+    it.each([
+        'a\0b',
+        'a\nb',
+        'a\tb',
+        '\r',
+        'a\u0085b',
+    ])('refuses a certificate whose subject value is %j', (value) => {
+        const subject = new Name([{ CN: [{ utf8String: value }] }]).toString();
+
+        expect(() => readCertificateSubject({ subject } as X509Certificate)).toThrow(ValidationError);
+    });
+
+    it('reads a subject whose backslash precedes letters', () => {
+        const subject = new Name([{ CN: [{ utf8String: 'a\\0Ab' }] }]).toString();
+
+        expect(readCertificateSubject({ subject } as X509Certificate)).toBe('CN=a\\\\0Ab');
+    });
+
     it('is case sensitive in values and keeps the order', () => {
         expect(canonicalizeCertificateSubject('CN=Etl, O=x')).not.toBe(canonicalizeCertificateSubject('O=x, CN=etl'));
         expect(canonicalizeCertificateSubject('CN=Etl')).not.toBe(canonicalizeCertificateSubject('CN=etl'));

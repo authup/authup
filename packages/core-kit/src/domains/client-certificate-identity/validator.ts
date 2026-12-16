@@ -30,11 +30,13 @@ export class ClientCertificateIdentityValidator extends Container<ClientCertific
             createValidator(z.uuid()),
         );
 
+        // Not trimmed: dropping whitespace other than a space would name
+        // another certificate, so canonicalizing the subject decides on it.
         const subject = createValidator(
             z
                 .string()
-                .trim()
                 .min(1)
+                .regex(/\S/)
                 .max(CLIENT_CERTIFICATE_SUBJECT_MAX_LENGTH),
         );
 
