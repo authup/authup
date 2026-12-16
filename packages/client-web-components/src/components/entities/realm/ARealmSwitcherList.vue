@@ -8,11 +8,13 @@
 import type { Realm } from '@authup/core-kit';
 import { VCIcon } from '@vuecs/icon';
 import { defineComponent, ref } from 'vue';
+import { injectStore } from '@authup/client-web-kit';
 import ARealmPicker from './ARealmPicker.vue';
+import { readRecentRealmIds } from './recent.ts';
 
 // The body of <ARealmSwitcher>, in the popover and inline alike: the
 // search, always shown and focused, over the readable realms (the current
-// one first and checked).
+// one first and checked, then the ones used last).
 
 // structural, the SFC lint config declares no DOM globals
 type Focusable = { focus: () => void };
@@ -37,6 +39,9 @@ export default defineComponent({
         close: () => true,
     },
     setup(_props, { emit }) {
+        // read on each opening: the list is mounted with it
+        const recentIds = readRecentRealmIds(injectStore().userId);
+
         const root = ref<KeyboardScope | null>(null);
 
         // Arrow keys move through the options (from the search input into
@@ -80,6 +85,7 @@ export default defineComponent({
         };
 
         return {
+            recentIds,
             root,
             onKeydown,
             labelFor: (realm: Realm) => realm.displayName || realm.name,
@@ -101,6 +107,7 @@ export default defineComponent({
             :focus-search="true"
             :search-threshold="-1"
             :pinned-id="currentId"
+            :recent-ids="recentIds"
             @select="onSelect"
         >
             <template #item="{ realm, select }">
