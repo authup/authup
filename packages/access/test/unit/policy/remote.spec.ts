@@ -208,6 +208,67 @@ describe('src/policy/remote', () => {
         expect(isClientErrorDueTimeout(errors[0])).toBe(true);
     });
 
+    it('should wait out an unanswering decision point once per subject, then ask again', async () => {
+        let now = 1_000;
+        let down = true;
+        const pdp = createPDP(() => (down ? new Promise<Response>(() => {}) : decision(true)));
+        const { engine } = setup(pdp.transport, {
+            endpoints: { pdp: { url: 'https://pdp.example/access/v1/evaluation', timeout: 20 } },
+            now: () => now,
+        });
+
+        const row = (id: string, identity: Record<string, unknown> = IDENTITY) => bag({
+            [BuiltInPolicyType.IDENTITY]: identity,
+            [BuiltInPolicyType.ATTRIBUTES]: { id },
+        });
+
+        expect((await engine.evaluate(remote(), row('p1'))).unevaluable).toBe(true);
+        expect((await engine.evaluate(remote(), row('p2'))).unevaluable).toBe(true);
+        expect(pdp.calls).toHaveLength(1);
+
+        down = false;
+
+        // another subject is not held up by the first one's failure
+        expect((await engine.evaluate(remote(), row('p1', { ...IDENTITY, id: 'u2' }))).success).toBe(true);
+
+        now += 5_001;
+        expect((await engine.evaluate(remote(), row('p2'))).success).toBe(true);
+    });
+
+    it('should keep asking after the decision point refused one request', async () => {
+        const pdp = createPDP((body) => (body.resource.id === 'p1' ? new Response(null, { status: 400 }) : decision(true)));
+        const { engine } = setup(pdp.transport);
+
+        const refused = await engine.evaluate(remote(), bag({ [BuiltInPolicyType.ATTRIBUTES]: { id: 'p1' } }));
+        const granted = await engine.evaluate(remote(), bag({ [BuiltInPolicyType.ATTRIBUTES]: { id: 'p2' } }));
+
+        expect(refused.unevaluable).toBe(true);
+        expect(granted.success).toBe(true);
+    });
+
+    it.each(['password', 'email'])('should never send the withheld field %s', async (name) => {
+        const pdp = createPDP(() => decision(true));
+        const { definition, engine } = setup(pdp.transport, { withheldProperties: ['email'] });
+
+        await expect(definition.validator.run({ endpoint: 'pdp', properties: ['name', name] })).rejects.toThrow();
+
+        // a policy stored before the field was withheld
+        const result = await engine.evaluate(
+            remote({ properties: ['name', name], invert: true }),
+            bag({
+                [BuiltInPolicyType.ATTRIBUTES]: {
+                    id: 'p1', 
+                    name: 'a', 
+                    [name]: 'x', 
+                }, 
+            }),
+        );
+
+        expect(result.success).toBe(false);
+        expect(result.unevaluable).toBe(true);
+        expect(pdp.calls).toHaveLength(0);
+    });
+
     it('should reuse a decision for an identical request within the cache ttl', async () => {
         let now = 1_000;
         const pdp = createPDP(() => decision(true));

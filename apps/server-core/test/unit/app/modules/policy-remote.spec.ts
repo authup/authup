@@ -20,6 +20,7 @@ import {
 } from 'vitest';
 import { LoggerInjectionKey } from '../../../../src/app/modules/logger/index.ts';
 import { createTestApplication } from '../../../app/index.ts';
+import { expectClientError } from '../../../utils/index.ts';
 
 type Answer = { status: number, body: unknown };
 
@@ -113,6 +114,18 @@ describe('app/modules/policy (remote)', () => {
             builtIn: false,
             options: { properties: { endpoint: { enum: ['pdp'] } } },
         });
+    });
+
+    it.each(['password', 'email', 'resetHash', 'clientSecret'])('should refuse a policy sending the field %s', async (name) => {
+        await expectClientError(
+            () => suite.client.policy.create({
+                name: createNanoID(),
+                type: 'remote',
+                endpoint: 'pdp',
+                properties: ['name', name],
+            }),
+            { status: 400 },
+        );
     });
 
     it('should refuse a policy naming an endpoint that is not configured', async () => {

@@ -5,6 +5,14 @@ Entries are grouped by release, newest first. Routine changes (features, fixes) 
 [changelog](https://github.com/authup/authup/blob/master/CHANGELOG.md); anything listed here
 either requires operator action or deliberately changes behavior.
 
+## Next release (after v1.0.0-beta.79)
+
+### A `remote` policy no longer sends withheld fields
+
+The `properties` of a `remote` (AuthZEN) policy may not name a credential field or a field authup
+withholds from its own reads, such as `password`, `secret`, `clientSecret` or `email`. Writing such
+a policy answers `400`. A stored or provisioned policy that names one denies until the field is removed.
+
 ## Next release (after v1.0.0-beta.78)
 
 ### Users can no longer write their own custom attributes

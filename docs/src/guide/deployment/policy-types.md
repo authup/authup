@@ -117,7 +117,7 @@ The `remote` type exists only when at least one endpoint is configured. Its opti
 |---|---|
 | `endpoint` | The name of a configured PDP. Any other name is refused on write. |
 | `resource` | The resource type the PDP is told about. When set, or when `properties` lists a field, the record must be present before the PDP is asked. |
-| `properties` | Fields of the record sent as resource properties. None by default: the record may be a write payload carrying a secret. |
+| `properties` | Fields of the record sent as resource properties. None by default: the record may be a write payload carrying a secret. A credential field or one authup withholds from its own reads (`password`, `secret`, `clientSecret`, `email`, ...) is refused on write, whatever the resource. |
 | `requires` | Further data keys that must be present before the PDP is asked. |
 
 Each evaluation sends one access evaluation request:
@@ -134,6 +134,9 @@ read asks the PDP once per row; `cacheTtl` reuses a decision for an identical re
 authorization check reports an answer built from a remote decision as current for `cacheTtl`, at least
 one minute, so a console asks again after that; an answer built from a failed request is retried after
 one minute.
+A PDP that does not answer (a timeout, a network failure, a 502, 503 or 504) is not asked about the
+same subject again for 5 seconds: those evaluations deny at once, so a list read waits out one timeout
+and not one per row.
 Decisions are cached in the process, not shared between replicas.
 
 A resource server that evaluates the catalog itself registers the same type against the
@@ -148,6 +151,8 @@ const registries = buildPolicyTypeRegistries([
         endpoints: { pdp: { url } },
         // the Authorization header per endpoint; invalidate is called after a 401
         authorization: { get: async () => `Bearer ${await mintToken()}`, invalidate: () => forgetToken() },
+        // record fields of your own no policy may send; credential fields never are
+        withheldProperties: ['iban'],
     }),
 ]);
 ```

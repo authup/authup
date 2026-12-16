@@ -28,3 +28,17 @@ export const REMOTE_POLICY_CLIENT_CACHE_SIZE = 100;
  * again at once by every client refreshing the expired answer.
  */
 export const REMOTE_POLICY_DECISION_LIFETIME_MIN = 60_000;
+
+/**
+ * How long (ms) an endpoint that did not answer about a subject is not asked
+ * about that subject again, so a list of rows or a batch waits out one
+ * timeout instead of one per evaluation.
+ */
+export const REMOTE_POLICY_OUTAGE_LIFETIME = 5_000;
+
+/**
+ * The credential fields of authup's records: never sent to a decision point,
+ * on any host. A host adds the fields it withholds from reads
+ * (`withheldProperties`).
+ */
+export const REMOTE_POLICY_PROPERTIES_WITHHELD : readonly string[] = ['password', 'secret', 'clientSecret'];
