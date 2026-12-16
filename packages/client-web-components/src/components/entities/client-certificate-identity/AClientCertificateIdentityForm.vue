@@ -18,12 +18,7 @@ import {
 } from '@authup/i18n';
 import { defineQuery } from '@rapiq/core';
 import { VCAlert } from '@vuecs/elements';
-import {
-    VCFormGroup,
-    VCFormSelect,
-    VCFormTextarea,
-} from '@vuecs/forms';
-import type { FormOption } from '@vuecs/forms';
+import { VCFormGroup, VCFormTextarea } from '@vuecs/forms';
 import {
     computed,
     defineComponent,
@@ -31,16 +26,16 @@ import {
     ref,
 } from 'vue';
 import { AFormSubmit } from '../../utility/index.ts';
+import { AFormTrustAnchorPicker } from '../trust-anchor/index.ts';
 
 const PEM_PREFIX = '-----BEGIN CERTIFICATE-----';
-const TRUST_ANCHOR_LIMIT = 50;
 
 export default defineComponent({
     components: {
         AFormSubmit,
+        AFormTrustAnchorPicker,
         VCAlert,
         VCFormGroup,
-        VCFormSelect,
         VCFormTextarea,
     },
     props: {
@@ -65,36 +60,21 @@ export default defineComponent({
             text: '',
         });
 
-        const anchors = ref<TrustAnchor[]>([]);
         const busy = ref(false);
         const error = ref<string | null>(null);
 
-        const loadAnchors = async () => {
-            try {
-                const response = await httpClient.trustAnchor.getMany(defineQuery<TrustAnchor>({
-                    filters: { realmId: props.realmId },
-                    sorts: { name: 'ASC' },
-                    pagination: { limit: TRUST_ANCHOR_LIMIT },
-                }));
+        const anchorQuery = computed(() => defineQuery<TrustAnchor>({
+            filters: { realmId: props.realmId },
+            sorts: { name: 'ASC' },
+        }));
 
-                anchors.value = response.data;
-
-                if (response.data.length === 1) {
-                    form.trustAnchorId = response.data[0]!.id;
-                }
-            } catch (e) {
-                if (e instanceof Error) {
-                    emit('failed', e);
-                }
-            }
+        const handleAnchorChange = (input: string[]) => {
+            form.trustAnchorId = input[0] ?? '';
         };
 
-        loadAnchors();
-
-        const anchorOptions = computed<FormOption[]>(() => anchors.value.map((anchor) => ({
-            value: anchor.id,
-            label: anchor.name,
-        })));
+        const handleFailed = (e: Error) => {
+            emit('failed', e);
+        };
 
         const text = computed(() => form.text.trim());
         const isInvalid = computed(() => !form.trustAnchorId || !text.value);
@@ -117,13 +97,15 @@ export default defineComponent({
                 });
 
                 // The write answers no joined anchor, which the list names it by.
-                const trustAnchor = anchors.value.find((anchor) => anchor.id === form.trustAnchorId);
+                const trustAnchor = await httpClient.trustAnchor
+                    .getOne(form.trustAnchorId)
+                    .then((anchorResponse) => anchorResponse.data)
+                    .catch(() => undefined);
 
                 emit('created', trustAnchor ? { ...response.data, trustAnchor } : response.data);
             } catch (e) {
                 if (e instanceof Error) {
                     error.value = extractErrorContext(e).message ?? e.message;
-                    emit('failed', e);
                 }
             } finally {
                 busy.value = false;
@@ -147,10 +129,12 @@ export default defineComponent({
         ]);
 
         return {
-            anchorOptions,
+            anchorQuery,
             busy,
             error,
             form,
+            handleAnchorChange,
+            handleFailed,
             isInvalid,
             submit,
             translations,
@@ -178,10 +162,11 @@ export default defineComponent({
                 <template #label>
                     {{ translations.trustAnchor }}
                 </template>
-                <VCFormSelect
-                    v-model="form.trustAnchorId"
-                    :disabled="busy"
-                    :options="anchorOptions"
+                <AFormTrustAnchorPicker
+                    :value="form.trustAnchorId"
+                    :query="anchorQuery"
+                    @change="handleAnchorChange"
+                    @failed="handleFailed"
                 />
             </VCFormGroup>
 

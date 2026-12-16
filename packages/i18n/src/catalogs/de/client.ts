@@ -42,7 +42,7 @@ export const TranslatorTranslationClientGerman : NamespaceTranslations<`${Transl
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_TLS_HINT]: 'Wird nur verwendet, wenn sich der Client mit einem TLS-Zertifikat authentifiziert.',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_SUBJECT]: 'Subject',
     [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_INPUT]: 'Subject oder Zertifikat (PEM)',
-    [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_INPUT_HINT]: 'Ein eingefügtes Zertifikat liefert sein Subject. Oder das Subject so eingeben, wie das Zertifikat es nennt.',
+    [TranslatorTranslationClientKey.CERTIFICATE_IDENTITY_INPUT_HINT]: 'Ein eingefügtes Zertifikat liefert sein Subject. Alternativ das Subject so eingeben, wie es im Zertifikat steht.',
     [TranslatorTranslationClientKey.IS_ACTIVE]: 'Ist aktiv?',
     [TranslatorTranslationClientKey.HASH_SECRET]: 'Geheimnis hashen?',
     [TranslatorTranslationClientKey.SECRET_ROTATE]: 'Geheimnis rotieren',

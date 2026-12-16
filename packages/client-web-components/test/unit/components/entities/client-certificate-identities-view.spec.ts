@@ -22,6 +22,7 @@ import {
     AClientCertificateIdentitiesView,
     AClientCertificateIdentityForm,
     AEntityDelete,
+    AFormTrustAnchorPicker,
     CLIENT_CERTIFICATE_IDENTITY_ACCESS_PERMISSIONS,
 } from '../../../../src/index.ts';
 import { mountKitComponent } from '../../../utils/index.ts';
@@ -120,14 +121,10 @@ function mountView(entity: Partial<Client> = {}, handlers: FakeHandlerMap = list
     return result;
 }
 
-const SINGLE_ANCHOR : FakeHandlerMap = {
-    'GET /trust-anchors': () => ({
-        data: [anchor(ANCHOR_ID, 'partner-ca')],
-        meta: {
-            total: 1,
-            limit: 50,
-            offset: 0,
-        },
+const ANCHOR_RECORD : FakeHandlerMap = {
+    [`GET /trust-anchors/${ANCHOR_ID}`]: () => ({
+        data: anchor(ANCHOR_ID, 'partner-ca'),
+        meta: {},
     }),
 };
 
@@ -137,7 +134,7 @@ function mountForm(handlers: FakeHandlerMap = {}) {
         { clientId: CLIENT_ID, realmId: REALM_ID },
         {
             ...listHandlers(true),
-            ...SINGLE_ANCHOR,
+            ...ANCHOR_RECORD,
             ...handlers,
         },
         {},
@@ -147,6 +144,10 @@ function mountForm(handlers: FakeHandlerMap = {}) {
     mounted.push(result.wrapper);
 
     return result;
+}
+
+function pickAnchor(wrapper: ReturnType<typeof mountForm>['wrapper'], id: string = ANCHOR_ID) {
+    wrapper.findComponent(AFormTrustAnchorPicker).vm.$emit('change', [id]);
 }
 
 function findCreate(requests: FakeRequest[]) {
@@ -248,16 +249,19 @@ describe('AClientCertificateIdentitiesView', () => {
 });
 
 describe('AClientCertificateIdentityForm', () => {
-    it('should post the trimmed subject with the only anchor of the realm', async () => {
-        const { wrapper, httpClient } = mountForm({
-            'POST /client-certificate-identities': (request: FakeRequest) => ({
-                data: { ...identity, ...(request.body as Record<string, unknown>) },
-                meta: {},
-            }),
-        });
+    const CREATE : FakeHandlerMap = {
+        'POST /client-certificate-identities': (request: FakeRequest) => ({
+            data: { ...identity, ...(request.body as Record<string, unknown>) },
+            meta: {},
+        }),
+    };
+
+    it('should post the trimmed subject of the chosen anchor', async () => {
+        const { wrapper, httpClient } = mountForm(CREATE);
 
         await flushPromises();
 
+        pickAnchor(wrapper);
         await wrapper.find('textarea').setValue(`  ${SUBJECT}\n`);
         await wrapper.find('form').trigger('submit');
         await flushPromises();
@@ -272,15 +276,11 @@ describe('AClientCertificateIdentityForm', () => {
     });
 
     it('should post a pasted certificate as the certificate', async () => {
-        const { wrapper, httpClient } = mountForm({
-            'POST /client-certificate-identities': (request: FakeRequest) => ({
-                data: { ...identity, ...(request.body as Record<string, unknown>) },
-                meta: {},
-            }),
-        });
+        const { wrapper, httpClient } = mountForm(CREATE);
 
         await flushPromises();
 
+        pickAnchor(wrapper);
         await wrapper.find('textarea').setValue(`${PEM}\n`);
         await wrapper.find('form').trigger('submit');
         await flushPromises();
@@ -292,8 +292,8 @@ describe('AClientCertificateIdentityForm', () => {
         });
     });
 
-    it('should not submit before one of several anchors is chosen', async () => {
-        const { wrapper, httpClient } = mountForm({ 'GET /trust-anchors': listHandlers(true)['GET /trust-anchors']! });
+    it('should not submit before an anchor is chosen', async () => {
+        const { wrapper, httpClient } = mountForm(CREATE);
 
         await flushPromises();
 
@@ -304,7 +304,7 @@ describe('AClientCertificateIdentityForm', () => {
         expect(findCreate(httpClient.requests)).toBeUndefined();
     });
 
-    it('should read only the anchors of the realm of the client', async () => {
+    it('should read the anchors of the realm of the client', async () => {
         const { httpClient } = mountForm();
 
         await flushPromises();
@@ -314,11 +314,30 @@ describe('AClientCertificateIdentityForm', () => {
         expect(decodeURIComponent(read!.url)).toContain(REALM_ID);
     });
 
-    it('should not submit an empty text', async () => {
+    it('should send a search term together with the realm filter', async () => {
         const { wrapper, httpClient } = mountForm();
 
         await flushPromises();
 
+        await wrapper.findComponent(AFormTrustAnchorPicker).find('input').setValue('partner');
+
+        await vi.waitFor(() => {
+            const searched = httpClient.requests
+                .filter((request) => request.url.startsWith('trust-anchors'))
+                .map((request) => decodeURIComponent(request.url))
+                .filter((url) => url.includes('partner'));
+
+            expect(searched.length).toBeGreaterThan(0);
+            expect(searched[0]).toContain(REALM_ID);
+        });
+    });
+
+    it('should not submit an empty text', async () => {
+        const { wrapper, httpClient } = mountForm(CREATE);
+
+        await flushPromises();
+
+        pickAnchor(wrapper);
         await wrapper.find('textarea').setValue(' '.repeat(3));
         await wrapper.find('form').trigger('submit');
         await flushPromises();
@@ -326,7 +345,7 @@ describe('AClientCertificateIdentityForm', () => {
         expect(findCreate(httpClient.requests)).toBeUndefined();
     });
 
-    it('should show the message of a refused write and emit failed', async () => {
+    it('should show the message of a refused write and leave the report to the form', async () => {
         const { wrapper } = mountForm({
             'POST /client-certificate-identities': () => {
                 throw Object.assign(new Error('Request failed'), {
@@ -340,12 +359,23 @@ describe('AClientCertificateIdentityForm', () => {
 
         await flushPromises();
 
+        pickAnchor(wrapper);
         await wrapper.find('textarea').setValue(SUBJECT);
         await wrapper.find('form').trigger('submit');
         await flushPromises();
 
         expect(wrapper.text()).toContain('The certificate identity already exists.');
-        expect(wrapper.emitted('failed')).toHaveLength(1);
+        expect(wrapper.emitted('failed')).toBeUndefined();
         expect(wrapper.emitted('created')).toBeUndefined();
+    });
+
+    it('should emit failed for a failure that has no place in the form', async () => {
+        const { wrapper } = mountForm({
+            'GET /trust-anchors': () => {
+                throw new Error('unreachable');
+            },
+        });
+
+        await vi.waitFor(() => expect(wrapper.emitted('failed')).toHaveLength(1));
     });
 });

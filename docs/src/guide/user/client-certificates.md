@@ -104,20 +104,26 @@ certificate's own encoding. The order differs between tools. For example,
 NGINX's `$ssl_client_s_dn` lists the attributes in the reverse order, so
 copying the subject from a proxy log or header usually does not match.
 Paste the certificate (PEM) instead: Authup reads the subject from it, in the
-order the certificate uses. A typed subject is only trimmed of surrounding
-spaces; a line break or tab around it is refused.
+order the certificate uses. The admin UI trims the text before it sends it;
+the API refuses a subject with a line break, tab or other whitespace other
+than a space around it.
 
 ### Change the CA of a client
 
-Replace the CA without downtime by letting both CAs vouch for a while:
+Replace the CA without downtime by letting both CAs vouch for a while.
+Every step below keeps the certificates in use working:
 
-1. Add the new CA as a [trust anchor](./trust-anchors.md).
-2. Add a certificate identity for the client with the new anchor and the
-   subject of its new certificate. The old identity stays.
-3. Roll out the new client certificates. Both old and new certificates
+1. If the client has no certificate identity yet, it is still on the URI SAN
+   rule, and its first identity switches that rule off. Add an identity for
+   the **current** CA first, with the subject of the certificate in use
+   (paste that certificate). Skip this step when the client already has one.
+2. Add the new CA as a [trust anchor](./trust-anchors.md).
+3. Add a certificate identity for the client with the new anchor and the
+   subject of its new certificate. The identity of the current CA stays.
+4. Roll out the new client certificates. Both old and new certificates
    authenticate during this time.
-4. Delete the old identity, then disable or delete the old anchor once no
-   other client uses it.
+5. Delete the identity of the old CA, then disable or delete the old anchor
+   once no other client uses it.
 
 If the client holds token exchange capabilities, the server also requires
 authority over those capabilities for every change of its identities.
@@ -224,7 +230,8 @@ header and impersonate a certificate holder.
 
 The native NGINX and Traefik forwarded formats carry only the leaf. In
 `forwarded` mode, a TLS-authentication leaf must therefore be signed directly
-by an enabled realm trust anchor. Use `standard` mode and
+by an enabled realm trust anchor, or, for a client with certificate
+identities, by the anchor of a matching identity. Use `standard` mode and
 `Client-Cert-Chain` when the PKI requires intermediate certificates.
 
 See the [NGINX](../deployment/nginx.md) and

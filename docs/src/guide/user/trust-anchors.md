@@ -117,8 +117,8 @@ managed on the client; see
 [OAuth Client Certificates](./client-certificates.md#certificate-identities-a-ca-and-a-subject).
 
 A client may have identities with different anchors, which is how a CA change
-runs without downtime. An anchor that identities still use cannot be deleted (`409`): delete
-those identities first.
+runs without downtime. An anchor that identities still use cannot be
+deleted (`409`): delete those identities first.
 
 The certificate is immutable. To replace it, create the replacement anchor and
 then disable or delete the old entry. This makes CA rotation explicit and

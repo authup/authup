@@ -214,6 +214,7 @@ export default defineComponent({
                                 type="button"
                                 size="sm"
                                 color="neutral"
+                                class="mt-3"
                                 :label="translations.abort"
                                 @click="close"
                             />

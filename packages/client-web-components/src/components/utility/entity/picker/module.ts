@@ -103,7 +103,10 @@ export function defineEntityPicker<T extends RecordWithID>({
     const render = () => h(
         component,
         mergeProps(
-            { ref: componentRef },
+            {
+                ref: componentRef,
+                onFailed: (error: Error) => setup.emit('failed', error),
+            },
             props,
             setup.attrs,
         ),
