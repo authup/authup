@@ -70,9 +70,10 @@ config-gated `assignDefaultPolicy` backfill.
 
 - Graph: policies, permissions, roles, scopes, realms.
 - Per realm (`RealmProvisioningSynchronizer`): scopes, paths, policies,
-  permissions, roles, clients (with their own policies, then permissions and
-  roles), users, and only then
-  every relation binding (#3854). The synchronizers queue their junction
+  permissions, roles, trust anchors, clients (with their own policies, then
+  permissions and roles), users, then every relation binding (#3854), then
+  trust anchors declared `absent` (one still in use is refused, and a client
+  gives up its identities in its bindings). The synchronizers queue their junction
   writes on the `ProvisioningSynchronizeContext` the realm hands down, so a
   relation resolves whatever order the file declares its ends in; binding
   inline made a client's realm permissions miss on the first boot, which
@@ -127,8 +128,8 @@ a bare `*` is an alias token.
 - **Relations only.** Realm-level attributes and `strategy` are rejected
   (`RealmWildcardProvisioningValidator`); a partial pattern like `tenant-*`
   fails the ordinary name check. Child strategies keep the full vocabulary.
-  `createOnly` binds a user's or client's declared roles, permissions and
-  scopes only on the pass that creates it, except a `builtIn` client (only
+  `createOnly` binds a user's or client's declared roles, permissions,
+  scopes and certificate identities (one binding each) only on the pass that creates it, except a `builtIn` client (only
   provisioning writes it, so system clients stay extendable).
 - **Expansion.** `ProvisionerModule.setup` folds the wildcard entries (shared
   helpers in `core/provisioning/merge/`) and deep-merges the result UNDER every

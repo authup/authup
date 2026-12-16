@@ -265,6 +265,8 @@ server {
         proxy_set_header X-Authup-Subject "";
         proxy_set_header X-Authup-Subject-Name "";
         proxy_set_header X-Forwarded-Tls-Client-Cert "";
+        proxy_set_header X-Original-URL "";
+        proxy_set_header X-Rewrite-URL "";
 
         proxy_pass http://127.0.0.1:[API_PORT]/status;
     }
@@ -301,6 +303,9 @@ Name an open route by its exact path (`location =`). A prefix such as
 servers read as `/import`. A narrower location that asks for another permission
 has the same limit: a spelling that misses it needs only the permission of
 `/api/`.
+
+Some API frameworks take the path from `X-Original-URL` or `X-Rewrite-URL`
+instead of the request line, so clear both on every open route.
 
 :::
 

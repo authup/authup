@@ -17,7 +17,12 @@ export function buildProvisioningEntityKey(
     // create would then delete and recreate that subtree on every boot
     // a token exchange capability has no name either; it is unique per client
     // and audience
-    const identifier = attributes.name || attributes.path || attributes.audience;
+    // a certificate identity is unique per trust anchor and subject; an anchor
+    // name carries no slash, so the two can not run into each other
+    const identifier = attributes.name ||
+        attributes.path ||
+        attributes.audience ||
+        (attributes.trustAnchor && attributes.subject && `${attributes.trustAnchor}/${attributes.subject}`);
 
     if (!identifier) {
         return undefined;

@@ -40,6 +40,11 @@ export type MergeableProvisioningEntity = {
          * A token exchange capability is identified by its audience.
          */
         audience?: string,
+        /**
+         * A certificate identity is identified by its trust anchor and subject.
+         */
+        trustAnchor?: string,
+        subject?: string,
         realmId?: string | null,
         clientId?: string | null,
     },

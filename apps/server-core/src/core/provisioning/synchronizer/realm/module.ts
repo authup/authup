@@ -14,6 +14,7 @@ import type { PathProvisioningEntity } from '../../entities/path/index.ts';
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
 import type { RealmProvisioningEntity } from '../../entities/realm/index.ts';
 import type { RoleProvisioningEntity } from '../../entities/role/index.ts';
+import type { TrustAnchorProvisioningEntity } from '../../entities/trust-anchor/index.ts';
 import type { UserProvisioningEntity } from '../../entities/user/index.ts';
 import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
 import type { IProvisioningSynchronizer, ProvisioningSynchronizeContext } from '../../types.ts';
@@ -37,6 +38,8 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
 
     protected pathSynchronizer : IProvisioningSynchronizer<PathProvisioningEntity>;
 
+    protected trustAnchorSynchronizer: IProvisioningSynchronizer<TrustAnchorProvisioningEntity>;
+
     constructor(ctx: RealmProvisioningSynchronizerContext) {
         super();
 
@@ -48,6 +51,7 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
         this.userSynchronizer = ctx.userSynchronizer;
         this.scopeSynchronizer = ctx.scopeSynchronizer;
         this.pathSynchronizer = ctx.pathSynchronizer;
+        this.trustAnchorSynchronizer = ctx.trustAnchorSynchronizer;
     }
 
     async synchronize(input: RealmProvisioningEntity): Promise<RealmProvisioningEntity> {
@@ -215,6 +219,16 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
             await this.roleSynchronizer.synchronizeMany(roles, context);
         }
 
+        const trustAnchors = (input.relations?.trustAnchors ?? []).map((child) => {
+            child.attributes.realmId = attributes.id;
+            child.attributes.realm = attributes;
+
+            return child;
+        });
+        const isAbsent = (child: TrustAnchorProvisioningEntity) => child.strategy?.type === ProvisioningEntityStrategyType.ABSENT;
+
+        await this.trustAnchorSynchronizer.synchronizeMany(trustAnchors.filter((child) => !isAbsent(child)));
+
         if (input.relations && input.relations.clients) {
             const clients = input.relations.clients.map(
                 (child) => {
@@ -228,17 +242,23 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
             await this.clientSynchronizer.synchronizeMany(clients, context);
         }
 
-        if (!input.relations || !input.relations.users) {
-            return;
+        if (input.relations && input.relations.users) {
+            const users = input.relations.users.map((child) => {
+                child.attributes.realmId = attributes.id;
+                child.attributes.realm = attributes;
+
+                return child;
+            });
+
+            await this.userSynchronizer.synchronizeMany(users, context);
         }
 
-        const users = input.relations.users.map((child) => {
-            child.attributes.realmId = attributes.id;
-            child.attributes.realm = attributes;
-
-            return child;
-        });
-
-        await this.userSynchronizer.synchronizeMany(users, context);
+        // Queued behind every binding, since an anchor is removable only once
+        // the clients gave up their identities naming it.
+        for (const child of trustAnchors.filter(isAbsent)) {
+            context.defer(async () => {
+                await this.trustAnchorSynchronizer.synchronize(child);
+            });
+        }
     }
 }

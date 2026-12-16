@@ -441,6 +441,35 @@ and accept `a-z`, `0-9`, `-`, `_`, `.`, and `:` (for example, `run:read` or
 |--------------|--------------------|--------------------------------------|
 | `strategy`   | `Strategy`         | Sync strategy (optional)             |
 | `attributes` | object             | `name` (required), `description`, `displayName` |
+| `relations`  | object             | `policies`: names of the policies to bind |
+
+::: danger Bind a policy to every permission
+
+A permission with no policy bound to it is **unrestricted**: every check of it
+passes, whether or not the caller was granted it. On the forward-auth endpoint
+it admits every client whose certificate is known.
+
+A permission declared without `policies` gets `system.default`, which requires a
+grant, only while [`core.permissionsDefaultPolicyAssignment`](./configuration-server-core.md)
+is on. It is on by default, but deprecated and due for removal. With the option
+off, the permission stays open. The option also works at startup only: a permission that a
+[wildcard entry](#realm-wildcard-name) creates in a realm made at runtime is
+open until the next start.
+
+So bind the policy yourself:
+
+```yaml
+permissions:
+  - attributes:
+      name: data_import
+    relations:
+      policies: [system.default]
+```
+
+A permission that names only policies of your own does not get `system.default`
+in addition. List it as well if the permission should still require a grant.
+
+:::
 
 ### Scope
 
@@ -489,6 +518,7 @@ and `relations`.
 | `scopes`      | `ScopeProvisioning[]`         | Realm-scoped scopes              |
 | `roles`       | `RoleProvisioning[]`          | Realm-scoped roles               |
 | `paths`       | `PathProvisioning[]`          | Folders for users and clients    |
+| `trustAnchors` | `TrustAnchorProvisioning[]`  | Trusted CAs of this realm        |
 | `users`       | `UserProvisioning[]`          | Users in this realm              |
 | `clients`     | `ClientProvisioning[]`        | OAuth2 clients in this realm     |
 
@@ -542,6 +572,27 @@ or a description. A user or client entry that names no folder leaves the row
 unfiled. The folder follows the entry's strategy: `createOnly` leaves an
 existing row where it is filed, and `merge` refiles it even when the
 strategy's `attributes` list does not name `pathId`.
+
+### Trust anchor
+
+A [trust anchor](../user/trust-anchors.md) is a CA certificate one realm trusts,
+and must be nested inside that realm.
+
+| Field        | Type               | Description                          |
+|--------------|--------------------|--------------------------------------|
+| `strategy`   | `Strategy`         | Sync strategy (optional)             |
+| `attributes` | object             | `name` (required), `certificate` (PEM, required to create or replace the anchor), `enabled` (`true` by default) |
+
+The first certificate of `certificate` must be a CA certificate. An anchor is
+identified by its name, and its certificate is immutable: a `merge` or `replace`
+that declares another certificate than the stored one fails the startup. Line
+endings and text around the certificate do not count as a difference. To change
+a CA, declare a second anchor.
+
+`absent` removes the anchor, and fails the startup while a certificate identity
+still uses it. The removal runs last, so one file may take the identities away
+and remove the anchor in the same start. See the
+[example](#change-a-ca) below.
 
 ### User
 
@@ -672,6 +723,7 @@ realms:
 | `globalScopes`      | `string[]`                    | Assign global scopes. `'*'` = all.                      |
 | `realmScopes`       | `string[]`                    | Assign realm scopes. `'*'` = all.                       |
 | `tokenExchangeCapabilities` | `TokenExchangeCapabilityProvisioning[]` | Define what the client may delegate through [token exchange](../user/token-exchange.md). See below. |
+| `certificateIdentities` | `CertificateIdentityProvisioning[]` | Define the certificates the client is recognised by. See [Certificate identity](#certificate-identity). |
 
 A token exchange capability belongs to its client and is identified by its
 `audience`, so there is one per client and audience. Each entry takes its own
@@ -713,6 +765,109 @@ including the global permissions a client-scoped role carries. Requests without
 a token issued to a client (Basic authentication, a password grant without a
 client, the served console's session cookie) are not narrowed.
 
+### Certificate identity
+
+A [certificate identity](../user/client-certificates.md#certificate-identities-a-ca-and-a-subject)
+says by which certificate a client with `authMethod: tls` is recognised: a trust
+anchor of its realm plus the exact subject of the certificate. It must be nested
+inside a client, under `certificateIdentities`.
+
+| Field        | Type               | Description                          |
+|--------------|--------------------|--------------------------------------|
+| `strategy`   | `Strategy`         | Sync strategy (optional)             |
+| `attributes` | object             | `trustAnchor` (required): the name of a trust anchor of the same realm. `subject` (required): the subject of the certificate |
+
+The subject is stored in the form the certificate has, so `CN=etl,O=Example` and
+`CN=etl, O=Example` are the same. Order and letter case count. A certificate in
+place of the subject is not supported in files.
+
+An identity is its anchor and its subject, so an existing one is left alone by
+every strategy except `absent`, which removes it. An unknown trust anchor, or a
+subject that another client already has for the same anchor, fails the startup.
+
+Identities follow the client's strategy like its role and permission assignments:
+under `createOnly` they are applied only by the start that creates the client.
+That also holds when that start fails because of an identity: the client exists
+by then, so correct the file and declare `merge` on the client to apply them.
+Until then the client has no identity and is recognised by its URI SAN.
+
+A complete example: a trusted CA, a permission, and a client that is recognised
+by its certificate and holds the permission. It is what an API needs to be
+[protected with client certificates](./nginx.md#protect-an-api-with-client-certificates).
+
+```yaml
+permissions:
+  - attributes:
+      name: data_import
+    relations:
+      # without a policy the permission is open to everyone
+      policies: [system.default]
+
+realms:
+  - attributes:
+      name: master
+    relations:
+      trustAnchors:
+        - attributes:
+            name: partner-ca
+            certificate: |
+              -----BEGIN CERTIFICATE-----
+              MIIB...
+              -----END CERTIFICATE-----
+      clients:
+        - attributes:
+            name: etl-job
+            authMethod: tls
+          relations:
+            globalPermissions:
+              - data_import
+            certificateIdentities:
+              - attributes:
+                  trustAnchor: partner-ca
+                  subject: CN=etl, O=Example
+```
+
+#### Change a CA
+
+First add the new anchor and an identity for it, and roll out the new
+certificates. Then remove the old identity and the old anchor, which one start
+does together. The client needs `merge`, since `createOnly` leaves the
+identities of an existing client alone:
+
+```yaml
+realms:
+  - attributes:
+      name: master
+    relations:
+      trustAnchors:
+        - attributes:
+            name: partner-ca
+          strategy:
+            type: absent
+        - attributes:
+            name: partner-ca-2
+            certificate: |
+              -----BEGIN CERTIFICATE-----
+              MIIB...
+              -----END CERTIFICATE-----
+      clients:
+        - attributes:
+            name: etl-job
+            authMethod: tls
+          strategy:
+            type: merge
+          relations:
+            certificateIdentities:
+              - attributes:
+                  trustAnchor: partner-ca
+                  subject: CN=etl, O=Example
+                strategy:
+                  type: absent
+              - attributes:
+                  trustAnchor: partner-ca-2
+                  subject: CN=etl, O=Example
+```
+
 ## Strategies
 
 Each entity can declare a `strategy` that controls how it is synchronized on startup.
@@ -723,7 +878,7 @@ If omitted, `createOnly` is used by default.
 Creates the entity if it does not exist. Does nothing if it already exists.
 
 For a user, a client or a role that includes its bindings: the roles,
-permissions and scopes it declares are bound only when the entry creates the
+permissions, scopes and certificate identities it declares are bound only when the entry creates the
 row, and a row that already exists (created through the API, registration or an
 earlier boot) receives none of them. Declare `merge` to bind them onto an
 existing row, which also re-asserts them on every boot. A built-in client
@@ -817,7 +972,8 @@ This creates a `realm_admin` role that:
 
 When multiple provisioning files (or sources) define the same entity, the **last one wins**.
 Entity identity is determined by the composite key: `name` + `realmId` + `clientId`
-(a token exchange capability uses its `audience` in place of `name`).
+(a token exchange capability uses its `audience` in place of `name`, a certificate identity
+its `trustAnchor` and `subject`).
 
 The built-in defaults are always loaded first, so your files can override default entities
 using the `merge` or `replace` strategy.
@@ -836,9 +992,12 @@ Entities are synchronized in dependency order:
    3. Policies (realm-scoped)
    4. Permissions (realm-scoped)
    5. Roles (realm-scoped)
-   6. Clients (with nested policies, then permissions/roles)
-   7. Users
-   8. The permission, role and scope assignments of every role, client and user above
+   6. Trust anchors
+   7. Clients (with nested policies, then permissions/roles)
+   8. Users
+   9. The permission, role and scope assignments of every role, client and user above,
+      and the certificate identities of the clients
+   10. The removal of trust anchors declared `absent`
 
 Within a realm, an assignment may name any entity of the same realm, wherever the file
 declares it: assignments are made once every entity of the realm exists. Global entities

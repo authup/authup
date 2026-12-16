@@ -10,6 +10,7 @@ import { ValidatorGroup } from '@authup/kit';
 import { describe, expect, it } from 'vitest';
 import { ClientProvisioningRelationsValidator } from '../../../../../src/core/provisioning/entities/client/relations-validator.ts';
 import type { ClientProvisioningRelations } from '../../../../../src/core/provisioning/entities/client/index.ts';
+import type { ClientCertificateIdentityProvisioningEntity } from '../../../../../src/core/provisioning/entities/client-certificate-identity/index.ts';
 import { mergeProvisioningEntities } from '../../../../../src/core/provisioning/merge/index.ts';
 import { RoleProvisioningRelationsValidator } from '../../../../../src/core/provisioning/entities/role/relations-validator.ts';
 import { RootProvisioningValidator } from '../../../../../src/core/provisioning/entities/root/validator.ts';
@@ -116,6 +117,54 @@ describe('core/provisioning/entities/client tokenExchangeCapabilities', () => {
         expect(merged.map((entry) => entry.attributes)).toEqual([
             { audience: 'storage', value: 'bucket-file' },
             { audience: 'registry', value: 'image' },
+        ]);
+    });
+});
+
+describe('core/provisioning/entities/client certificateIdentities', () => {
+    const run = (attributes: Record<string, unknown>) => new ClientProvisioningRelationsValidator().run(
+        { certificateIdentities: [{ attributes }] } as unknown as ClientProvisioningRelations,
+        { group: ValidatorGroup.PROVISIONING },
+    );
+
+    it('should canonicalize the anchor name and the subject and drop everything else', async () => {
+        const output = await run({
+            trustAnchor: ' Partner-CA ',
+            subject: 'cn=etl,O=Example',
+            trustAnchorId: randomUUID(),
+            clientId: randomUUID(),
+            client: { id: randomUUID() },
+            realm: { id: randomUUID() },
+        });
+
+        expect(output.certificateIdentities).toEqual([{ attributes: { trustAnchor: 'partner-ca', subject: 'CN=etl, O=Example' } }]);
+    });
+
+    it.each([
+        ['a missing anchor', { subject: 'CN=etl' }, 'trustAnchor'],
+        ['a malformed anchor name', { trustAnchor: 'partner ca', subject: 'CN=etl' }, 'trustAnchor'],
+        ['a certificate instead of a subject', { trustAnchor: 'partner-ca', certificate: 'a'.repeat(64) }, 'subject'],
+        ['a subject it can not read', { trustAnchor: 'partner-ca', subject: 'etl' }, 'subject'],
+        ['a subject that is too long', { trustAnchor: 'partner-ca', subject: `CN=${'a'.repeat(600)}` }, 'subject'],
+    ])('should refuse %s at its field', async (_label, attributes, field) => {
+        await expect(run(attributes)).rejects.toMatchObject({ issues: [expect.objectContaining({ path: ['certificateIdentities', 0, 'attributes', field] })] });
+    });
+
+    it('should fold an identity two sources declare and keep others apart', () => {
+        const declare = (trustAnchor: string, subject: string, type = 'createOnly') => ({
+            strategy: { type },
+            attributes: { trustAnchor, subject },
+        }) as ClientCertificateIdentityProvisioningEntity;
+
+        const merged = mergeProvisioningEntities(
+            [declare('partner-ca', 'CN=etl'), declare('partner-ca', 'CN=backup')],
+            [declare('partner-ca', 'CN=etl', 'absent'), declare('other-ca', 'CN=etl')],
+        );
+
+        expect(merged).toEqual([
+            declare('partner-ca', 'CN=etl', 'absent'),
+            declare('partner-ca', 'CN=backup'),
+            declare('other-ca', 'CN=etl'),
         ]);
     });
 });

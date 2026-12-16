@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { IProvisioningSynchronizer, ProvisioningSynchronizeContext } from '../../../../../src/core/provisioning/index.ts';
+import type { TrustAnchorProvisioningEntity } from '../../../../../src/core/provisioning/entities/trust-anchor/index.ts';
 import { RealmProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/realm/module.ts';
 import { FakeRealmRepository } from '../../entities/realm/fake-repository.ts';
 
@@ -60,6 +61,7 @@ describe('core/provisioning/synchronizer/realm', () => {
             permissionSynchronizer: createPassthrough(),
             scopeSynchronizer: createPassthrough(),
             pathSynchronizer: createPassthrough(),
+            trustAnchorSynchronizer: createPassthrough(),
         });
 
         await expect(synchronizer.synchronize({
@@ -105,6 +107,7 @@ describe('core/provisioning/synchronizer/realm', () => {
             permissionSynchronizer: createPassthrough(),
             scopeSynchronizer: createPassthrough(),
             pathSynchronizer: createPassthrough(),
+            trustAnchorSynchronizer: createPassthrough(),
         });
 
         await expect(synchronizer.synchronize({
@@ -119,6 +122,58 @@ describe('core/provisioning/synchronizer/realm', () => {
         expect(bound).toEqual(['ops', 'first-client']);
     });
 
+    it('should run trust anchors before the clients and absent ones after every binding', async () => {
+        const order: string[] = [];
+        const realms = new Set<string | undefined>();
+        const trustAnchorSynchronizer: IProvisioningSynchronizer<TrustAnchorProvisioningEntity> = {
+            synchronize: async (input) => {
+                realms.add(input.attributes.realmId);
+                order.push(input.attributes.name!);
+
+                if (input.attributes.name === 'old-ca') {
+                    throw new Error('old-ca is in use');
+                }
+
+                return input;
+            },
+            synchronizeMany: async (inputs) => {
+                for (const input of inputs) {
+                    await trustAnchorSynchronizer.synchronize(input);
+                }
+
+                return inputs;
+            },
+        };
+
+        const synchronizer = new RealmProvisioningSynchronizer({
+            repository: new FakeRealmRepository(),
+            clientSynchronizer: createDeferring(order),
+            roleSynchronizer: createPassthrough(),
+            userSynchronizer: createPassthrough(),
+            permissionSynchronizer: createPassthrough(),
+            scopeSynchronizer: createPassthrough(),
+            pathSynchronizer: createPassthrough(),
+            trustAnchorSynchronizer,
+        });
+
+        const input = {
+            attributes: { name: 'acme' },
+            relations: {
+                trustAnchors: [
+                    { strategy: { type: 'absent' as const }, attributes: { name: 'old-ca' } },
+                    { strategy: { type: 'absent' as const }, attributes: { name: 'older-ca' } },
+                    { attributes: { name: 'new-ca' } },
+                ],
+                clients: [{ attributes: { name: 'etl-job' } }],
+            },
+        };
+
+        await expect(synchronizer.synchronize(input)).rejects.toThrow('old-ca is in use');
+
+        expect(order).toEqual(['new-ca', 'etl-job', 'old-ca', 'older-ca']);
+        expect([...realms]).toEqual([expect.any(String)]);
+    });
+
     it('synchronizes realm policies as clientless realm rows', async () => {
         const seen: any[] = [];
 
@@ -130,6 +185,7 @@ describe('core/provisioning/synchronizer/realm', () => {
             permissionSynchronizer: createPassthrough(),
             scopeSynchronizer: createPassthrough(),
             pathSynchronizer: createPassthrough(),
+            trustAnchorSynchronizer: createPassthrough(),
             policySynchronizer: {
                 synchronizeOwned: async (inputs) => {
                     seen.push(...inputs);

@@ -6,6 +6,7 @@
  */
 
 export * from './client/index.ts';
+export * from './client-certificate-identity/index.ts';
 export * from './client-token-exchange-capability/index.ts';
 export * from './entity-resolver.ts';
 export * from './junction-synchronizer.ts';
@@ -16,5 +17,6 @@ export * from './realm/index.ts';
 export * from './role/index.ts';
 export * from './root/index.ts';
 export * from './scope/index.ts';
+export * from './trust-anchor/index.ts';
 export * from './types.ts';
 export * from './user/index.ts';

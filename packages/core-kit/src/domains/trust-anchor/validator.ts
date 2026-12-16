@@ -37,17 +37,20 @@ export class TrustAnchorValidator extends Container<TrustAnchor> {
                 }),
         );
 
-        this.mount('name', { group: ValidatorGroup.CREATE }, nameValidator);
+        this.mount('name', { group: [ValidatorGroup.CREATE, ValidatorGroup.PROVISIONING] }, nameValidator);
         this.mount('name', {
             group: ValidatorGroup.UPDATE,
             optional: true,
         }, nameValidator);
 
-        this.mount(
-            'certificate',
-            { group: ValidatorGroup.CREATE },
-            createValidator(z.string().min(64).max(65536)),
-        );
+        const certificateValidator = createValidator(z.string().min(64).max(65536));
+
+        this.mount('certificate', { group: ValidatorGroup.CREATE }, certificateValidator);
+        // A file may name an anchor alone, to remove it or to disable it.
+        this.mount('certificate', {
+            group: ValidatorGroup.PROVISIONING,
+            optional: true,
+        }, certificateValidator);
 
         this.mount(
             'enabled',

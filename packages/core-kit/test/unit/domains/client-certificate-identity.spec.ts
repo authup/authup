@@ -79,12 +79,6 @@ describe('ClientCertificateIdentityValidator', () => {
         expect(output).not.toHaveProperty('realmId');
     });
 
-    it('should require the subject on provisioning', async () => {
-        await expect(validator.run({}, { group: ValidatorGroup.PROVISIONING })).rejects.toThrow();
-        await expect(validator.run({ subject: 'CN=etl' }, { group: ValidatorGroup.PROVISIONING }))
-            .resolves.toEqual({ subject: 'CN=etl' });
-    });
-
     it('should offer nothing to update', async () => {
         const output = await validator.run({
             clientId: CLIENT_ID,

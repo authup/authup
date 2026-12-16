@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs/promises';
 import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
 import type { CompositePolicy } from '@authup/access';
 import { DecisionStrategy } from '@authup/kit';
@@ -42,6 +43,7 @@ import {
 } from 'vitest';
 import {
     CacheModule,
+    ClientCertificateIdentityEntity,
     ClientEntity,
     ClientPermissionEntity,
     ClientRoleEntity,
@@ -60,12 +62,14 @@ import {
     RealmEntity,
     RoleEntity,
     RolePermissionEntity,
+    TrustAnchorEntity,
     UserEntity,
     UserRoleEntity,
 } from '../../../src/index.ts';
 import { Container } from 'eldin';
 import type { IContainer } from 'eldin';
 import { PolicyProvisioningSynchronizer, SYSTEM_CLIENT_SCOPE_NAMES } from '../../../src/core/index.ts';
+import type { RealmProvisioningRelations } from '../../../src/core/provisioning/entities/realm/index.ts';
 import type { PolicyProvisioningEntity } from '../../../src/core/provisioning/entities/policy/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../src/core/provisioning/strategy/index.ts';
 import { PolicyRepository } from '../../../src/app/modules/database/repositories/policy/index.ts';
@@ -276,6 +280,71 @@ describe('app/modules/provisioning', () => {
             realmScope: 'any',
             realmId: realm!.id,
         });
+    });
+
+    it('should provision the trust anchor and the certificate identity of a file once', async () => {
+        const boot = () => new ProvisionerModule([
+            new FileProvisioningSource({ cwd: 'test/data/sources-certificate-identity' }),
+        ]).setup(di);
+
+        await boot();
+        await boot();
+
+        const realm = await di.resolve<Repository<Realm>>(RealmEntity).findOneByOrFail({ name: 'certificate-identity' });
+        const client = await di.resolve<Repository<Client>>(ClientEntity).findOneByOrFail({ name: 'etl-job', realmId: realm.id });
+        const trustAnchors = await dataSource.getRepository(TrustAnchorEntity).findBy({ realmId: realm.id });
+        const identities = await dataSource.getRepository(ClientCertificateIdentityEntity).findBy({ realmId: realm.id });
+
+        expect(client.authMethod).toEqual(ClientAuthMethod.TLS);
+        expect(trustAnchors).toEqual([expect.objectContaining({ name: 'partner-ca', enabled: true })]);
+        expect(identities).toEqual([expect.objectContaining({
+            clientId: client.id,
+            trustAnchorId: trustAnchors[0]!.id,
+            subject: 'CN=etl, O=Example',
+        })]);
+    });
+
+    it('should replace the trust anchor of an identity in one pass, and keep one that is still used', async () => {
+        const realmName = `ca-change-${randomUUID().slice(0, 8)}`;
+        const certificate = await fs.readFile('test/data/certificates/certificate.pem', 'utf8');
+        const boot = (relations: RealmProvisioningRelations) => new ProvisionerModule([
+            { load: async () => ({ realms: [{ attributes: { name: realmName }, relations }] }) },
+        ]).setup(di);
+        const identify = (trustAnchor: string, type: 'createOnly' | 'absent' = 'createOnly') => ({
+            strategy: { type },
+            attributes: { trustAnchor, subject: 'CN=etl' },
+        });
+
+        await boot({
+            trustAnchors: [{ attributes: { name: 'old-ca', certificate } }],
+            clients: [{ attributes: { name: 'etl-job' }, relations: { certificateIdentities: [identify('old-ca')] } }],
+        });
+
+        const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
+        const readAnchors = async () => (await dataSource.getRepository(TrustAnchorEntity).findBy({ realmId: realm.id }))
+            .map((row) => row.name);
+
+        await expect(boot({ trustAnchors: [{ strategy: { type: 'absent' }, attributes: { name: 'old-ca' } }] }))
+            .rejects.toThrow(/'old-ca'.*in use/);
+        expect(await readAnchors()).toEqual(['old-ca']);
+
+        const change = () => boot({
+            trustAnchors: [
+                { strategy: { type: 'absent' }, attributes: { name: 'old-ca' } },
+                { attributes: { name: 'new-ca', certificate } },
+            ],
+            clients: [{
+                strategy: { type: 'merge' },
+                attributes: { name: 'etl-job' },
+                relations: { certificateIdentities: [identify('old-ca', 'absent'), identify('new-ca')] },
+            }],
+        });
+
+        await change();
+        await change();
+
+        expect(await readAnchors()).toEqual(['new-ca']);
+        expect(await dataSource.getRepository(ClientCertificateIdentityEntity).countBy({ realmId: realm.id })).toEqual(1);
     });
 
     // A client declared before the permissions, roles and clients it names

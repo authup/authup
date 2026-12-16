@@ -25,6 +25,7 @@ import type { IPathRepository } from '../../../entities/path/types.ts';
 import { isRealmCipherBlob } from '../../../key/realm-cipher.ts';
 import type { IRealmCipher } from '../../../key/types.ts';
 import type { ClientProvisioningEntity } from '../../entities/client/index.ts';
+import type { ClientCertificateIdentityProvisioningEntity } from '../../entities/client-certificate-identity/index.ts';
 import type { ClientTokenExchangeCapabilityProvisioningEntity } from '../../entities/client-token-exchange-capability/index.ts';
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
 import type { RoleProvisioningEntity } from '../../entities/role/index.ts';
@@ -64,6 +65,8 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
     protected roleSynchronizer: IProvisioningSynchronizer<RoleProvisioningEntity>;
 
+    protected certificateIdentitySynchronizer: IProvisioningSynchronizer<ClientCertificateIdentityProvisioningEntity>;
+
     protected tokenExchangeCapabilitySynchronizer: IProvisioningSynchronizer<ClientTokenExchangeCapabilityProvisioningEntity>;
 
     constructor(ctx: ClientProvisioningSynchronizerContext) {
@@ -98,6 +101,7 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
         this.policySynchronizer = ctx.policySynchronizer;
         this.permissionSynchronizer = ctx.permissionSynchronizer;
         this.roleSynchronizer = ctx.roleSynchronizer;
+        this.certificateIdentitySynchronizer = ctx.certificateIdentitySynchronizer;
         this.tokenExchangeCapabilitySynchronizer = ctx.tokenExchangeCapabilitySynchronizer;
     }
 
@@ -172,9 +176,9 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
         }
 
         // createOnly leaves a row it did not create alone, and that includes
-        // its role, permission and scope bindings, unless the row is built in:
-        // only provisioning writes one, so its bindings are the file's to
-        // extend. The containers below are the client's own roles and
+        // its role, permission and scope bindings and its certificate
+        // identities, unless the row is built in: only provisioning writes
+        // one, so its bindings are the file's to extend. The containers below are the client's own roles and
         // permissions and stay in sync.
         const bindRelations = created ||
             !!attributes.builtIn ||
@@ -237,6 +241,17 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
             const client = attributes;
 
             await this.bind(() => this.synchronizeRelations(client, input), context);
+
+            // One binding each: a createOnly client is never bound again, so
+            // an identity that fails must not cost it the others.
+            for (const child of input.relations?.certificateIdentities ?? []) {
+                child.attributes.client = client;
+                child.attributes.realm = input.attributes.realm;
+
+                await this.bind(async () => {
+                    await this.certificateIdentitySynchronizer.synchronize(child);
+                }, context);
+            }
         }
 
         return {
