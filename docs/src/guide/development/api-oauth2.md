@@ -683,9 +683,11 @@ It is not part of OAuth2 and issues no token. It is off by default:
 
 The proxy sets both parameters and the certificate header. A client counts when
 it is active, has `authMethod: tls` and one of its
-[certificate identities](../user/client-certificates.md#certificate-identities-a-ca-and-a-subject)
-matches the certificate. The URI SAN is not looked at here, and neither are the
-`Authorization` header and cookies. The permission is then evaluated like on
+[certificate identities](../user/client-certificates.md#certificate-identities-a-ca-and-a-name)
+matches the certificate, by its subject, a DNS name or a URI. A certificate that
+matches the identities of two clients proves neither. A client without an
+identity is not found here, since the default URI SAN rule does not apply, and
+the `Authorization` header and cookies are not looked at either. The permission is then evaluated like on
 every other route, with the grants and roles of the client. A permission whose
 policy needs data this request does not have (attributes of a record, for
 example) is refused.

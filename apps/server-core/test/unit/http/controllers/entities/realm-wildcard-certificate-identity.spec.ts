@@ -44,7 +44,15 @@ describe('http/controllers/entities/realm (wildcard certificate identities)', ()
                         }],
                         clients: [{
                             attributes: { name: clientName, authMethod: 'tls' },
-                            relations: { certificateIdentities: [{ attributes: { trustAnchor: anchorName, subject: 'CN=etl' } }] },
+                            relations: {
+                                certificateIdentities: [{
+                                    attributes: {
+                                        trustAnchor: anchorName,
+                                        type: 'subject',
+                                        value: 'CN=etl',
+                                    },
+                                }],
+                            },
                         }],
                     },
                 }],
@@ -67,7 +75,8 @@ describe('http/controllers/entities/realm (wildcard certificate identities)', ()
             expect.objectContaining({
                 clientId: client.id,
                 trustAnchorId: anchor.id,
-                subject: 'CN=etl',
+                type: 'subject',
+                value: 'CN=etl',
             }),
         ]);
     });

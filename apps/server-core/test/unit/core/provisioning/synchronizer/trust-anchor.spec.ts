@@ -187,7 +187,11 @@ describe('core/provisioning/synchronizer/trust-anchor', () => {
     it('should refuse removing an anchor that identities still use', async () => {
         await synchronizer.synchronize(buildInput());
 
-        certificateIdentityRepository.seed({ trustAnchorId: repository.getAll()[0]!.id, subject: 'CN=etl' });
+        certificateIdentityRepository.seed({
+            trustAnchorId: repository.getAll()[0]!.id,
+            type: 'subject',
+            value: 'CN=etl',
+        });
 
         const message = await readFailure(buildInput({}, { type: ProvisioningEntityStrategyType.ABSENT }));
 

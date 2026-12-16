@@ -32,7 +32,7 @@ Core logic lives in `core/provisioning/`, wiring in `app/modules/provisioning/`.
   (`.json`, `.yaml`, `.ts`, `.js`), `composite`.
 - **The composite source DEEP-MERGES colliding entries** (key
   `name:realmId:clientId`, a nameless entry keying on its `path`, its
-  `audience`, or its trust anchor plus subject), never replaces wholesale: a
+  `audience`, or its trust anchor, type and value), never replaces wholesale: a
   mounted file declaring the master realm to add one client must not displace
   the default source's admin user and `system` client relations. Later source
   wins per scalar;
@@ -78,7 +78,8 @@ config-gated `assignDefaultPolicy` backfill.
   before removals**: a removal of `absent` identities or anchors goes through
   the context's `finalize`, which runs only when nothing of the realm failed.
   Otherwise a typo takes the old CA away and leaves the client on the URI SAN
-  rule. The synchronizers queue their junction
+  rule. So a check of an identity that needs the client's id
+  (`assertCertificateValueOwner`) belongs with the additions. The synchronizers queue their junction
   writes on the `ProvisioningSynchronizeContext` the realm hands down, so a
   relation resolves whatever order the file declares its ends in; binding
   inline made a client's realm permissions miss on the first boot, which

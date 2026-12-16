@@ -774,22 +774,29 @@ client, the served console's session cookie) are not narrowed.
 
 ### Certificate identity
 
-A [certificate identity](../user/client-certificates.md#certificate-identities-a-ca-and-a-subject)
+A [certificate identity](../user/client-certificates.md#certificate-identities-a-ca-and-a-name)
 says by which certificate a client with `authMethod: tls` is recognised: a trust
-anchor of its realm plus the exact subject of the certificate. It must be nested
+anchor of its realm, a type and a value. It must be nested
 inside a client, under `certificateIdentities`.
 
 | Field        | Type               | Description                          |
 |--------------|--------------------|--------------------------------------|
 | `strategy`   | `Strategy`         | Sync strategy (optional)             |
-| `attributes` | object             | `trustAnchor` (required): the name of a trust anchor of the same realm. `subject` (required): the subject of the certificate |
+| `attributes` | object             | `trustAnchor` (required): the name of a trust anchor of the same realm. `type` (required): `subject`, `dns` or `uri`. `value` (required): what the certificate carries, see below |
 
-The subject is stored in the form the certificate has, so `CN=etl,O=Example` and
+| `type`    | `value`                                                       | Example |
+|-----------|---------------------------------------------------------------|---------|
+| `subject` | The whole subject of the certificate                          | `CN=etl, O=Example` |
+| `dns`     | One DNS name of the subject alternative names, no wildcard    | `etl.example.com` |
+| `uri`     | One URI of the subject alternative names, case sensitive      | `spiffe://example.org/ns/prod/sa/etl` |
+
+A certificate in place of the value is not supported in files.
+
+A **subject** is stored in the form the certificate has, so `CN=etl,O=Example` and
 `CN=etl, O=Example` are the same. Order and letter case count, and the order is
 the one of the certificate itself. NGINX's `$ssl_client_s_dn` lists the parts in
-reverse, so do not copy the subject from there. A certificate in place of the
-subject is not supported in files. This command prints a subject that can be used
-as it is:
+reverse, so do not copy the subject from there. This command prints a subject
+that can be used as it is:
 
 ```shell
 openssl x509 -in client.crt -noout -subject \
@@ -801,9 +808,25 @@ OpenSSL and Authup name differently. Authup stores the usual names.
 In YAML put the value in single quotes (a `'` inside is written twice), so that a
 ` #` or `: ` in it is not read as YAML.
 
-An identity is its anchor and its subject, so an existing one is left alone by
+This command lists the **DNS names** and **URIs** of a certificate, as
+`DNS:etl.example.com` and `URI:spiffe://example.org/ns/prod/sa/etl`. The value is
+the part behind `DNS:` or `URI:`:
+
+```shell
+openssl x509 -in client.crt -noout -ext subjectAltName
+```
+
+The URI `urn:authup:client:<client-uuid>` needs no entry: a client without a
+certificate identity is recognised by it at the token endpoint, below any trusted
+CA of its realm. Declare it only to pin it to one CA. The uuid must be the one of
+the client itself, otherwise the startup fails before any identity is removed.
+Since Authup assigns the uuid when it creates the client, this is possible only
+for a client that already exists, with `merge`.
+
+An identity is its anchor, type and value, so an existing one is left alone by
 every strategy except `absent`, which removes it. An unknown trust anchor, or a
-subject that another client already has for the same anchor, fails the startup.
+value that another client already has for the same anchor and type, fails the
+startup.
 
 Identities are removed only once everything else of the realm succeeded, right
 before the trust anchors declared `absent`. A start that fails before, for
@@ -811,9 +834,9 @@ example because of a misspelled anchor name or a user that cannot be saved,
 leaves the old ones in place. Declaring one identity of a client both `absent`
 and present in the same file fails the startup.
 
-A subject may move from one client to another in one file. It is then added right
-after it is removed, and so is one that differs from the old subject in letter
-case only. When a start fails before these steps, the subject stays with the old
+A value may move from one client to another in one file. It is then added right
+after it is removed, and so is one that differs from the old value in letter
+case only. When a start fails before these steps, the value stays with the old
 client; when the database fails between them, it belongs to no client. The next
 start completes the move, but a new client that the failed start created with
 `createOnly` needs `merge` for that. A client left without any identity is
@@ -858,7 +881,8 @@ realms:
             certificateIdentities:
               - attributes:
                   trustAnchor: partner-ca
-                  subject: CN=etl, O=Example
+                  type: subject
+                  value: CN=etl, O=Example
 ```
 
 #### Change a CA
@@ -894,12 +918,14 @@ realms:
             certificateIdentities:
               - attributes:
                   trustAnchor: partner-ca
-                  subject: CN=etl, O=Example
+                  type: subject
+                  value: CN=etl, O=Example
                 strategy:
                   type: absent
               - attributes:
                   trustAnchor: partner-ca-2
-                  subject: CN=etl, O=Example
+                  type: subject
+                  value: CN=etl, O=Example
 ```
 
 ## Strategies
@@ -1007,7 +1033,7 @@ This creates a `realm_admin` role that:
 When multiple provisioning files (or sources) define the same entity, the **last one wins**.
 Entity identity is determined by the composite key: `name` + `realmId` + `clientId`
 (a token exchange capability uses its `audience` in place of `name`, a certificate identity
-its `trustAnchor` and `subject`).
+its `trustAnchor`, `type` and `value`).
 
 The built-in defaults are always loaded first, so your files can override default entities
 using the `merge` or `replace` strategy.

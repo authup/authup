@@ -34,4 +34,5 @@ realms:
             certificateIdentities:
               - attributes:
                   trustAnchor: partner-ca
-                  subject: CN=etl, O=Example
+                  type: subject
+                  value: CN=etl, O=Example

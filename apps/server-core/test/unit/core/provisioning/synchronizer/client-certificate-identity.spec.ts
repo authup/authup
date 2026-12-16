@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { buildClientCertificateURI } from '@authup/core-kit';
 import type { Client, Realm, TrustAnchor } from '@authup/core-kit';
 import {
     beforeEach,
@@ -48,7 +49,8 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
             ...(type ? { strategy: { type } } : {}),
             attributes: {
                 trustAnchor: 'partner-ca',
-                subject: 'CN=etl, O=Example',
+                type: 'subject',
+                value: 'CN=etl, O=Example',
                 client,
                 realm,
                 ...attributes,
@@ -57,13 +59,14 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
     }
 
     it('should store the canonical subject with the client, its realm and the anchor', async () => {
-        await synchronizer.synchronize(buildInput({ trustAnchor: ' Partner-CA ', subject: 'cn=etl,O=Example' }));
+        await synchronizer.synchronize(buildInput({ trustAnchor: ' Partner-CA ', value: 'cn=etl,O=Example' }));
 
         expect(repository.getAll()).toEqual([expect.objectContaining({
             clientId: client.id,
             realmId: realm.id,
             trustAnchorId: anchor.id,
-            subject: 'CN=etl, O=Example',
+            type: 'subject',
+            value: 'CN=etl, O=Example',
         })]);
     });
 
@@ -76,17 +79,17 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
 
         const before = repository.getAll();
 
-        await synchronizer.synchronize(buildInput({ subject: 'CN=etl,O=Example' }, type));
+        await synchronizer.synchronize(buildInput({ value: 'CN=etl,O=Example' }, type));
 
         expect(repository.getAll()).toEqual(before);
     });
 
     it('should remove an identity declared absent and only that one', async () => {
         await synchronizer.synchronize(buildInput());
-        await synchronizer.synchronize(buildInput({ subject: 'CN=backup' }));
-        await synchronizer.synchronize(buildInput({ subject: 'CN=etl,O=Example' }, ProvisioningEntityStrategyType.ABSENT));
+        await synchronizer.synchronize(buildInput({ value: 'CN=backup' }));
+        await synchronizer.synchronize(buildInput({ value: 'CN=etl,O=Example' }, ProvisioningEntityStrategyType.ABSENT));
 
-        expect(repository.getAll().map((row) => row.subject)).toEqual(['CN=backup']);
+        expect(repository.getAll().map((row) => row.value)).toEqual(['CN=backup']);
         await expect(synchronizer.synchronize(buildInput({}, ProvisioningEntityStrategyType.ABSENT))).resolves.toBeDefined();
     });
 
@@ -109,7 +112,7 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
     });
 
     it('should name the client of a subject it can not read and leave the value out', async () => {
-        await expect(synchronizer.synchronize(buildInput({ subject: '-----BEGIN CERTIFICATE-----' })))
+        await expect(synchronizer.synchronize(buildInput({ value: '-----BEGIN CERTIFICATE-----' })))
             .rejects.toThrow(/^(?!.*BEGIN).*'partner-ca'.*'etl-job'.*'acme'/);
     });
 
@@ -117,7 +120,8 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
         const other = repository.seed({
             clientId: randomUUID(),
             trustAnchorId: anchor.id,
-            subject: 'CN=etl, O=Example',
+            type: 'subject',
+            value: 'CN=etl, O=Example',
         });
 
         await expect(synchronizer.synchronize(buildInput())).rejects.toThrow(/'CN=etl, O=Example'.*'etl-job'.*'acme'/);
@@ -132,41 +136,43 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
         await expect(synchronizer.synchronizeMany([
             buildInput({}, ProvisioningEntityStrategyType.ABSENT),
             buildInput({ trustAnchor: 'typo-ca' }),
-            buildInput({ subject: 'CN=backup' }),
+            buildInput({ value: 'CN=backup' }),
         ])).rejects.toThrow(/'typo-ca'/);
 
-        expect(repository.getAll().map((row) => row.subject)).toEqual(['CN=etl, O=Example', 'CN=backup']);
+        expect(repository.getAll().map((row) => row.value)).toEqual(['CN=etl, O=Example', 'CN=backup']);
     });
 
-    it('should make way for a subject that differs in letter case only', async () => {
+    it('should make way for a value that differs in letter case only', async () => {
         const stored = repository.seed({
             clientId: client.id,
             trustAnchorId: anchor.id,
-            subject: 'CN=ETL, O=Example',
+            type: 'subject',
+            value: 'CN=ETL, O=Example',
         });
         const occupied = vi.spyOn(repository, 'findManyBy').mockImplementation(async () => repository.getAll());
 
         await expect(synchronizer.synchronizeMany([
             buildInput(),
-            buildInput({ subject: 'CN=ETL, O=Example' }, ProvisioningEntityStrategyType.ABSENT),
+            buildInput({ value: 'CN=ETL, O=Example' }, ProvisioningEntityStrategyType.ABSENT),
             buildInput({ trustAnchor: 'typo-ca' }),
         ])).rejects.toThrow(/'typo-ca'/);
         expect(repository.getAll()).toEqual([stored]);
 
         await synchronizer.synchronizeMany([
             buildInput(),
-            buildInput({ subject: 'CN=ETL, O=Example' }, ProvisioningEntityStrategyType.ABSENT),
+            buildInput({ value: 'CN=ETL, O=Example' }, ProvisioningEntityStrategyType.ABSENT),
         ]);
         occupied.mockRestore();
 
-        expect(repository.getAll().map((row) => row.subject)).toEqual(['CN=etl, O=Example']);
+        expect(repository.getAll().map((row) => row.value)).toEqual(['CN=etl, O=Example']);
     });
 
-    it('should not act on a subject a case-insensitive collation matched', async () => {
+    it('should not act on a value a case-insensitive collation matched', async () => {
         const stored = repository.seed({
             clientId: client.id,
             trustAnchorId: anchor.id,
-            subject: 'CN=ETL, O=Example',
+            type: 'subject',
+            value: 'CN=ETL, O=Example',
         });
 
         vi.spyOn(repository, 'findManyBy').mockResolvedValue([stored]);
@@ -175,5 +181,56 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
 
         expect(repository.getAll()).toEqual([stored]);
         await expect(synchronizer.synchronize(buildInput())).rejects.toThrow(/'CN=etl, O=Example'/);
+    });
+
+    it.each([
+        ['dns', 'ETL.example.com.', 'etl.example.com'],
+        ['uri', 'spiffe://example.org/Etl', 'spiffe://example.org/Etl'],
+    ] as const)('should add, keep and remove a %s', async (type, value, expected) => {
+        await synchronizer.synchronize(buildInput({ type, value }));
+        await synchronizer.synchronize(buildInput({ type, value }));
+
+        expect(repository.getAll()).toEqual([expect.objectContaining({ type, value: expected })]);
+
+        await synchronizer.synchronize(buildInput({ type, value }, ProvisioningEntityStrategyType.ABSENT));
+
+        expect(repository.getAll()).toHaveLength(0);
+    });
+
+    it('should tell one value under two types apart', async () => {
+        const other = repository.seed({
+            clientId: randomUUID(),
+            trustAnchorId: anchor.id,
+            type: 'dns',
+            value: 'CN=etl, O=Example',
+        });
+
+        await synchronizer.synchronize(buildInput());
+
+        expect(repository.getAll()).toHaveLength(2);
+
+        await synchronizer.synchronize(buildInput({}, ProvisioningEntityStrategyType.ABSENT));
+
+        expect(repository.getAll()).toEqual([other]);
+    });
+
+    it('should refuse the URI of another client before anything is removed', async () => {
+        const uri = buildClientCertificateURI(client.id);
+
+        await synchronizer.synchronize(buildInput());
+
+        const before = repository.getAll();
+
+        for (const value of [buildClientCertificateURI(randomUUID()), uri.toUpperCase()]) {
+            await expect(synchronizer.synchronizeMany([
+                buildInput({}, ProvisioningEntityStrategyType.ABSENT),
+                buildInput({ type: 'uri', value }),
+            ])).rejects.toThrow(new RegExp(`${uri}.*'partner-ca'.*'etl-job'.*'acme'`));
+            expect(repository.getAll()).toEqual(before);
+        }
+
+        await synchronizer.synchronize(buildInput({ type: 'uri', value: uri }));
+
+        expect(repository.getAll().map((row) => row.value)).toEqual(['CN=etl, O=Example', uri]);
     });
 });

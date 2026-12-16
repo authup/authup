@@ -15,7 +15,9 @@ export type ClientCertificateIdentityProvisioningEntity = BaseProvisioningEntity
          */
         trustAnchor: string,
 
-        subject: string,
+        type: ClientCertificateIdentity['type'],
+
+        value: string,
 
         /**
          * Stamped by the client synchronizer; a file never carries it.

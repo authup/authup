@@ -5,30 +5,35 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { ClientCertificateIdentityType } from '@authup/core-kit';
+import type { ClientCertificateIdentity } from '@authup/core-kit';
 import { ValidationError } from '@authup/errors';
 import { ProvisioningEntityStrategyType } from '../../strategy/index.ts';
 import type { RealmProvisioningEntity } from '../realm/types.ts';
-import { assertCertificateSubjectLength, canonicalizeCertificateSubject } from '../../../client-certificate/index.ts';
+import type { ClientCertificateIdentityProvisioningEntity } from './types.ts';
+import { canonicalizeCertificateSubject, canonicalizeCertificateValue } from '../../../client-certificate/index.ts';
 
 /**
- * The canonical subject of a declaration. The message leaves the value out,
+ * The canonical value of a declaration. The message leaves the value out,
  * since a pasted certificate ends up here as well.
  */
-export function resolveProvisioningCertificateSubject(input: string): string {
-    let subject: string;
-
-    try {
-        subject = canonicalizeCertificateSubject(input);
-    } catch (e) {
-        throw new ValidationError({
-            message: 'The certificate subject could not be read. Write it as KEY=value parts, like "CN=etl, O=Example".',
-            cause: e,
-        });
+export function resolveProvisioningCertificateValue(
+    type: ClientCertificateIdentity['type'],
+    input: string,
+): string {
+    if (type === ClientCertificateIdentityType.SUBJECT) {
+        try {
+            canonicalizeCertificateSubject(input);
+        } catch (e) {
+            // The message of the API asks for a certificate, which a file can not hold.
+            throw new ValidationError({
+                message: 'The certificate subject could not be read. Write it as KEY=value parts, like "CN=etl, O=Example".',
+                cause: e,
+            });
+        }
     }
 
-    assertCertificateSubjectLength(subject);
-
-    return subject;
+    return canonicalizeCertificateValue(type, input);
 }
 
 /**
@@ -42,19 +47,19 @@ export function assertCertificateIdentitiesConsistent(realms: RealmProvisioningE
     for (const realm of realms) {
         for (const client of realm.relations?.clients ?? []) {
             for (const { attributes, strategy } of client.relations?.certificateIdentities ?? []) {
-                const subject = readSubject(attributes.subject);
+                const value = readValue(attributes);
 
-                if (!subject) {
+                if (!value) {
                     continue;
                 }
 
                 const names = [realm.attributes.name, client.attributes.name, attributes.trustAnchor];
-                const key = JSON.stringify([...names.map((name) => name?.trim().toLowerCase()), subject]);
+                const key = JSON.stringify([...names.map((name) => name?.trim().toLowerCase()), attributes.type, value]);
                 const isAbsent = strategy?.type === ProvisioningEntityStrategyType.ABSENT;
 
                 if ((declared.get(key) ?? isAbsent) !== isAbsent) {
                     throw new ValidationError(
-                        `The certificate identity (trust anchor '${attributes.trustAnchor}', subject '${subject}') ` +
+                        `The certificate identity (trust anchor '${attributes.trustAnchor}', ${attributes.type} '${value}') ` +
                         `of the client '${client.attributes.name}' in the realm '${realm.attributes.name}' ` +
                         'is declared both absent and present.',
                     );
@@ -67,11 +72,11 @@ export function assertCertificateIdentitiesConsistent(realms: RealmProvisioningE
 }
 
 /**
- * A subject that can not be read is refused where it is synchronized.
+ * A value that can not be read is refused where it is synchronized.
  */
-function readSubject(input: string): string | undefined {
+function readValue(attributes: ClientCertificateIdentityProvisioningEntity['attributes']): string | undefined {
     try {
-        return resolveProvisioningCertificateSubject(input);
+        return resolveProvisioningCertificateValue(attributes.type, attributes.value);
     } catch {
         return undefined;
     }

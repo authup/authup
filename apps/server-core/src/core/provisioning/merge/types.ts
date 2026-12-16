@@ -41,10 +41,11 @@ export type MergeableProvisioningEntity = {
          */
         audience?: string,
         /**
-         * A certificate identity is identified by its trust anchor and subject.
+         * A certificate identity is identified by its trust anchor, type and value.
          */
         trustAnchor?: string,
-        subject?: string,
+        type?: string | null,
+        value?: unknown,
         realmId?: string | null,
         clientId?: string | null,
     },

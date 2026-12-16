@@ -8,7 +8,8 @@
 import type { Client, ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
 import { AuthupError, EntityConflictError, ValidationError } from '@authup/errors';
 import type { IClientCertificateIdentityRepository } from '../../../entities/client-certificate-identity/types.ts';
-import { resolveProvisioningCertificateSubject } from '../../entities/client-certificate-identity/index.ts';
+import { assertCertificateValueOwner } from '../../../client-certificate/index.ts';
+import { resolveProvisioningCertificateValue } from '../../entities/client-certificate-identity/index.ts';
 import type { ClientCertificateIdentityProvisioningEntity } from '../../entities/client-certificate-identity/index.ts';
 import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
 import type { ProvisioningSynchronizeContext } from '../../types.ts';
@@ -40,13 +41,13 @@ export class ClientCertificateIdentityProvisioningSynchronizer
     }
 
     /**
-     * An identity is its anchor and its subject, so there is nothing a `merge`
+     * An identity is its anchor, type and value, so there is nothing a `merge`
      * or a `replace` could change on an existing one.
      *
      * The removals are left to the final step: a pass that fails must not
      * take away the certificate a client signs in with, which would also put
      * it back on the URI SAN rule. An addition that fails costs no other one,
-     * since a createOnly client is never bound again. A subject that is taken until a removal of the same
+     * since a createOnly client is never bound again. A value that is taken until a removal of the same
      * pass (it moves between clients, or differs in letter case only, which
      * the unique index of mysql ignores) is added behind the removals.
      */
@@ -122,22 +123,31 @@ export class ClientCertificateIdentityProvisioningSynchronizer
     }
 
     /**
-     * Answers `false` when the subject is free only after the removals.
+     * Answers `false` when the value is free only after the removals.
      */
     protected async add(attributes: Attributes, removals: ClientCertificateIdentity[] = []): Promise<boolean> {
         const client = this.getClient(attributes);
-        const subject = this.resolveSubject(attributes);
+        const { type } = attributes;
+        const value = this.resolveValue(attributes);
+
+        // Every addition passes here ahead of the removals.
+        this.assertOwner(attributes, value, client);
+
         const trustAnchor = await this.findTrustAnchor(attributes);
 
         if (!trustAnchor) {
             throw new ValidationError(`The trust anchor of ${this.describe(attributes)} does not exist in the realm.`);
         }
 
-        // A case-insensitive collation answers a subject that differs in case,
+        // A case-insensitive collation answers a value that differs in case,
         // and that is another certificate.
-        const rows = await this.repository.findManyBy({ trustAnchorId: trustAnchor.id, subject });
+        const rows = await this.repository.findManyBy({
+            trustAnchorId: trustAnchor.id,
+            type,
+            value,
+        });
 
-        const isStored = rows.some((row) => row.subject === subject && row.clientId === client.id);
+        const isStored = rows.some((row) => row.value === value && row.clientId === client.id);
 
         if (isStored) {
             return true;
@@ -148,7 +158,7 @@ export class ClientCertificateIdentityProvisioningSynchronizer
 
         if (isTaken) {
             throw new EntityConflictError({
-                message: `The subject '${subject}' of ${this.describe(attributes)} is already taken ` +
+                message: `The ${type} '${value}' of ${this.describe(attributes)} is already taken ` +
                     'by another client, or by an identity that differs in letter case only.',
             });
         }
@@ -160,7 +170,8 @@ export class ClientCertificateIdentityProvisioningSynchronizer
         await this.repository.save(this.repository.create({
             clientId: client.id,
             trustAnchorId: trustAnchor.id,
-            subject,
+            type,
+            value,
             realmId: client.realmId,
         }));
 
@@ -169,7 +180,8 @@ export class ClientCertificateIdentityProvisioningSynchronizer
 
     protected async findRemovable(attributes: Attributes): Promise<ClientCertificateIdentity | undefined> {
         const client = this.getClient(attributes);
-        const subject = this.resolveSubject(attributes);
+        const { type } = attributes;
+        const value = this.resolveValue(attributes);
         const trustAnchor = await this.findTrustAnchor(attributes);
 
         // removing an anchor takes its identities along
@@ -177,9 +189,13 @@ export class ClientCertificateIdentityProvisioningSynchronizer
             return undefined;
         }
 
-        const rows = await this.repository.findManyBy({ trustAnchorId: trustAnchor.id, subject });
+        const rows = await this.repository.findManyBy({
+            trustAnchorId: trustAnchor.id,
+            type,
+            value,
+        });
 
-        return rows.find((row) => row.subject === subject && row.clientId === client.id);
+        return rows.find((row) => row.value === value && row.clientId === client.id);
     }
 
     protected getClient(attributes: Attributes): Client {
@@ -199,12 +215,23 @@ export class ClientCertificateIdentityProvisioningSynchronizer
         });
     }
 
-    protected resolveSubject(attributes: Attributes): string {
+    protected resolveValue(attributes: Attributes): string {
+        return this.run(attributes, () => resolveProvisioningCertificateValue(attributes.type, attributes.value));
+    }
+
+    protected assertOwner(attributes: Attributes, value: string, client: Client): void {
+        this.run(attributes, () => assertCertificateValueOwner(attributes.type, value, client.id));
+    }
+
+    /**
+     * Names the declaration in the message of a check it fails.
+     */
+    protected run<T>(attributes: Attributes, check: () => T): T {
         try {
-            return resolveProvisioningCertificateSubject(attributes.subject);
+            return check();
         } catch (e) {
             throw new ValidationError({
-                message: `${Error.isError(e) ? e.message : 'The certificate subject is not valid.'} Declared by ${this.describe(attributes)}.`,
+                message: `${Error.isError(e) ? e.message : 'The value is not valid.'} Declared by ${this.describe(attributes)}.`,
                 cause: e,
             });
         }

@@ -31,6 +31,7 @@ import {
     EventScope,
     REALM_MASTER_NAME,
     ROLE_CLIENT_ADMIN_NAME,
+    buildClientCertificateURI,
 } from '@authup/core-kit';
 import type { DataSource, Repository } from 'typeorm';
 import { In, IsNull } from 'typeorm';
@@ -305,8 +306,68 @@ describe('app/modules/provisioning', () => {
         expect(identities).toEqual([expect.objectContaining({
             clientId: client.id,
             trustAnchorId: trustAnchors[0]!.id,
-            subject: 'CN=etl, O=Example',
+            type: 'subject',
+            value: 'CN=etl, O=Example',
         })]);
+    });
+
+    it('should provision one identity of each type and keep the old one while the URI of another client fails', async () => {
+        const realmName = `types-${randomUUID().slice(0, 8)}`;
+        const certificate = await fs.readFile('test/data/certificates/certificate.pem', 'utf8');
+        const identify = (
+            type: ClientCertificateIdentityProvisioningEntity['attributes']['type'],
+            value: string,
+            strategy: 'createOnly' | 'absent' = 'createOnly',
+        ): ClientCertificateIdentityProvisioningEntity => ({
+            strategy: { type: strategy },
+            attributes: {
+                trustAnchor: 'partner-ca',
+                type,
+                value,
+            },
+        });
+        const boot = (...certificateIdentities: ClientCertificateIdentityProvisioningEntity[]) => new ProvisionerModule([{
+            load: async () => ({
+                realms: [{
+                    attributes: { name: realmName },
+                    relations: {
+                        trustAnchors: [{ attributes: { name: 'partner-ca', certificate } }],
+                        clients: [{
+                            strategy: { type: 'merge' },
+                            attributes: { name: 'etl-job' },
+                            relations: { certificateIdentities },
+                        }],
+                    },
+                }],
+            }),
+        }]).setup(di);
+
+        await boot(
+            identify('subject', 'CN=etl,O=Example'),
+            identify('dns', 'ETL.example.com'),
+            identify('uri', 'spiffe://example.org/Etl'),
+        );
+
+        const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
+        const client = await dataSource.getRepository(ClientEntity).findOneByOrFail({ name: 'etl-job', realmId: realm.id });
+        const read = async () => (await dataSource.getRepository(ClientCertificateIdentityEntity).findBy({ realmId: realm.id }))
+            .map((row) => `${row.type} ${row.value}`)
+            .sort();
+        const stored = ['dns etl.example.com', 'subject CN=etl, O=Example', 'uri spiffe://example.org/Etl'];
+
+        expect(await read()).toEqual(stored);
+
+        await expect(boot(
+            identify('dns', 'etl.example.com', 'absent'),
+            identify('uri', buildClientCertificateURI(randomUUID())),
+        )).rejects.toThrow(buildClientCertificateURI(client.id));
+        expect(await read()).toEqual(stored);
+
+        await boot(
+            identify('dns', 'etl.example.com', 'absent'),
+            identify('uri', buildClientCertificateURI(client.id)),
+        );
+        expect(await read()).toEqual([...stored.slice(1), `uri ${buildClientCertificateURI(client.id)}`]);
     });
 
     it('should replace the trust anchor of an identity in one pass, and keep one that is still used', async () => {
@@ -317,7 +378,11 @@ describe('app/modules/provisioning', () => {
         ]).setup(di);
         const identify = (trustAnchor: string, type: 'createOnly' | 'absent' = 'createOnly') => ({
             strategy: { type },
-            attributes: { trustAnchor, subject: 'CN=etl' },
+            attributes: {
+                trustAnchor,
+                type: 'subject' as const,
+                value: 'CN=etl',
+            },
         });
 
         await boot({
@@ -368,8 +433,21 @@ describe('app/modules/provisioning', () => {
                 attributes: { name: 'etl-job' },
                 relations: {
                     certificateIdentities: [
-                        { strategy: { type: 'absent' }, attributes: { trustAnchor: 'old-ca', subject: 'CN=etl' } },
-                        { attributes: { trustAnchor, subject: 'CN=etl' } },
+                        {
+                            strategy: { type: 'absent' },
+                            attributes: {
+                                trustAnchor: 'old-ca',
+                                type: 'subject',
+                                value: 'CN=etl',
+                            },
+                        },
+                        {
+                            attributes: {
+                                trustAnchor,
+                                type: 'subject',
+                                value: 'CN=etl',
+                            },
+                        },
                     ],
                 },
             }],
@@ -379,7 +457,15 @@ describe('app/modules/provisioning', () => {
             trustAnchors: [{ attributes: { name: 'old-ca', certificate } }],
             clients: [{
                 attributes: { name: 'etl-job' },
-                relations: { certificateIdentities: [{ attributes: { trustAnchor: 'old-ca', subject: 'CN=etl' } }] },
+                relations: {
+                    certificateIdentities: [{
+                        attributes: {
+                            trustAnchor: 'old-ca',
+                            type: 'subject',
+                            value: 'CN=etl',
+                        },
+                    }],
+                },
             }],
         });
 
@@ -426,8 +512,21 @@ describe('app/modules/provisioning', () => {
                 attributes: { name: 'etl-job' },
                 relations: {
                     certificateIdentities: [
-                        { strategy: { type: 'absent' }, attributes: { trustAnchor: 'old-ca', subject } },
-                        { attributes: { trustAnchor: 'new-ca', subject } },
+                        {
+                            strategy: { type: 'absent' },
+                            attributes: {
+                                trustAnchor: 'old-ca',
+                                type: 'subject',
+                                value: subject,
+                            },
+                        },
+                        {
+                            attributes: {
+                                trustAnchor: 'new-ca',
+                                type: 'subject',
+                                value: subject,
+                            },
+                        },
                     ],
                 },
             }],
@@ -437,7 +536,15 @@ describe('app/modules/provisioning', () => {
             trustAnchors: [{ attributes: { name: 'old-ca', certificate: oldCertificate } }],
             clients: [{
                 attributes: { name: 'etl-job', authMethod: ClientAuthMethod.TLS },
-                relations: { certificateIdentities: [{ attributes: { trustAnchor: 'old-ca', subject } }] },
+                relations: {
+                    certificateIdentities: [{
+                        attributes: {
+                            trustAnchor: 'old-ca',
+                            type: 'subject',
+                            value: subject,
+                        },
+                    }],
+                },
             }],
         });
 
@@ -466,9 +573,13 @@ describe('app/modules/provisioning', () => {
 
     it('should refuse an identity declared both absent and present before anything is synchronized', async () => {
         const realmName = `contradiction-${randomUUID().slice(0, 8)}`;
-        const declare = (subject: string, type: 'absent' | 'merge') => ({
+        const declare = (value: string, type: 'absent' | 'merge', identityType: 'subject' | 'dns' = 'subject') => ({
             strategy: { type },
-            attributes: { trustAnchor: 'partner-ca', subject },
+            attributes: {
+                trustAnchor: 'partner-ca',
+                type: identityType,
+                value,
+            },
         });
         const build = (name: string, ...certificateIdentities: ClientCertificateIdentityProvisioningEntity[]) => ({ load: async () => ({ realms: [{ attributes: { name }, relations: { clients: [{ attributes: { name: 'etl-job' }, relations: { certificateIdentities } }] } }] }) });
 
@@ -477,6 +588,10 @@ describe('app/modules/provisioning', () => {
                 build(name, declare('CN=etl, O=Example', 'absent'), declare('CN=etl,O=Example', 'merge')),
             ]).setup(di)).rejects.toThrow(/'partner-ca'.*'CN=etl, O=Example'.*'etl-job'/);
         }
+
+        await expect(new ProvisionerModule([
+            build(realmName, declare('ETL.example.com.', 'absent', 'dns'), declare('etl.example.com', 'merge', 'dns')),
+        ]).setup(di)).rejects.toThrow(/dns 'etl.example.com'/);
 
         // in two files the later one wins, as everywhere
         await new ProvisionerModule([
@@ -487,8 +602,11 @@ describe('app/modules/provisioning', () => {
         expect(await dataSource.getRepository(RealmEntity).countBy({ name: realmName })).toEqual(1);
     });
 
-    it('should replace a subject by one that differs in letter case only', async () => {
-        const realmName = `subject-case-${randomUUID().slice(0, 8)}`;
+    it.each([
+        ['subject', 'CN=ETL', 'CN=etl'],
+        ['uri', 'spiffe://example.org/ETL', 'spiffe://example.org/etl'],
+    ] as const)('should replace a %s by one that differs in letter case only', async (type, before, after) => {
+        const realmName = `${type}-case-${randomUUID().slice(0, 8)}`;
         const certificate = await fs.readFile('test/data/certificates/certificate.pem', 'utf8');
         const boot = (...certificateIdentities: ClientCertificateIdentityProvisioningEntity[]) => new ProvisionerModule([{
             load: async () => ({
@@ -506,16 +624,35 @@ describe('app/modules/provisioning', () => {
             }),
         }]).setup(di);
 
-        await boot({ attributes: { trustAnchor: 'partner-ca', subject: 'CN=ETL' } });
+        await boot({
+            attributes: {
+                trustAnchor: 'partner-ca',
+                type,
+                value: before,
+            },
+        });
         await boot(
-            { attributes: { trustAnchor: 'partner-ca', subject: 'CN=etl' } },
-            { strategy: { type: 'absent' }, attributes: { trustAnchor: 'partner-ca', subject: 'CN=ETL' } },
+            {
+                attributes: {
+                    trustAnchor: 'partner-ca',
+                    type,
+                    value: after,
+                },
+            },
+            {
+                strategy: { type: 'absent' },
+                attributes: {
+                    trustAnchor: 'partner-ca',
+                    type,
+                    value: before,
+                },
+            },
         );
 
         const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
         const identities = await dataSource.getRepository(ClientCertificateIdentityEntity).findBy({ realmId: realm.id });
 
-        expect(identities.map((row) => row.subject)).toEqual(['CN=etl']);
+        expect(identities.map((row) => row.value)).toEqual([after]);
     });
 
     // A client declared before the permissions, roles and clients it names

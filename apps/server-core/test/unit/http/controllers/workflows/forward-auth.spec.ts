@@ -15,6 +15,12 @@ import type {
     Realm,
     TrustAnchor,
 } from '@authup/core-kit';
+import {
+    BasicConstraintsExtension,
+    SubjectAlternativeNameExtension,
+    X509CertificateGenerator,
+} from '@peculiar/x509';
+import type { JsonGeneralName } from '@peculiar/x509';
 import { createNoopLogger } from '@authup/server-kit';
 import type { Logger } from '@authup/server-kit';
 import {
@@ -82,6 +88,7 @@ async function createTLSClient(suite: TestHTTPApplication, realmId: string) {
     await suite.client.clientCertificateIdentity.create({
         clientId: client.id,
         trustAnchorId: trustAnchor.id,
+        type: 'subject',
         certificate: LEAF_PEM,
     });
 
@@ -270,6 +277,96 @@ describe('GET /forward-auth', () => {
             } finally {
                 spy.mockRestore();
             }
+        });
+    });
+
+    describe('a name of the certificate', () => {
+        const NAMES = {
+            dns: { type: 'dns', value: 'etl.example.com' },
+            uri: { type: 'url', value: 'spiffe://example.org/etl' },
+        } as const;
+
+        let names: Realm;
+        let anchor: TrustAnchor;
+        let issue: (...names: JsonGeneralName[]) => Promise<Record<string, string>>;
+        let clients: Record<keyof typeof NAMES, Client>;
+
+        beforeAll(async () => {
+            const algorithm = {
+                name: 'ECDSA',
+                namedCurve: 'P-256',
+                hash: 'SHA-256',
+            };
+            const keys = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
+            const ca = await X509CertificateGenerator.createSelfSigned({
+                name: 'CN=Names CA',
+                keys,
+                signingAlgorithm: algorithm,
+                extensions: [new BasicConstraintsExtension(true, undefined, true)],
+            });
+
+            issue = async (...items) => {
+                const certificate = await X509CertificateGenerator.create({
+                    subject: 'CN=any',
+                    issuer: ca.subject,
+                    publicKey: keys.publicKey,
+                    signingKey: keys.privateKey,
+                    signingAlgorithm: algorithm,
+                    extensions: [new SubjectAlternativeNameExtension(items)],
+                });
+
+                return certificateHeaders(certificate.toString('pem'));
+            };
+
+            names = (await suite.client.realm.create(createFakeRealm())).data;
+            anchor = (await suite.client.trustAnchor.create({
+                name: 'names-ca',
+                certificate: ca.toString('pem'),
+                realmId: names.id,
+            })).data;
+
+            const build = async (type: keyof typeof NAMES) => {
+                const { data } = await suite.client.client.create(createFakeClient({
+                    authMethod: 'tls',
+                    secret: null,
+                    realmId: names.id,
+                }));
+
+                await suite.client.clientPermission.create({ clientId: data.id, permissionId: permission.id });
+                await suite.client.clientCertificateIdentity.create({
+                    clientId: data.id,
+                    trustAnchorId: anchor.id,
+                    type,
+                    value: NAMES[type].value,
+                });
+
+                return data;
+            };
+
+            clients = { dns: await build('dns'), uri: await build('uri') };
+        });
+
+        const checkNames = (headers: Record<string, string>) => check(`?permission=${permission.name}&realm=${names.name}`, headers);
+
+        it.each(['dns', 'uri'] as const)('admits a client by its %s', async (type) => {
+            const response = await checkNames(await issue({ type: 'dns', value: 'other.example.com' }, NAMES[type]));
+
+            expect(response.status).toBe(204);
+            expect(response.headers.get('x-authup-subject')).toBe(clients[type].id);
+        });
+
+        it('refuses a name no client has', async () => {
+            const headers = await issue({ type: 'dns', value: '*.example.com' }, { type: 'url', value: NAMES.dns.value });
+
+            expect((await checkNames(headers)).status).toBe(401);
+        });
+
+        it('refuses a certificate that names two clients', async () => {
+            const response = await checkNames(await issue(NAMES.dns, NAMES.uri));
+
+            expect(response.status).toBe(401);
+            expect(response.headers.get('x-authup-subject')).toBeNull();
+            expect(warnings).toHaveLength(1);
         });
     });
 

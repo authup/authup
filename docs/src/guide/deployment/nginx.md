@@ -210,7 +210,7 @@ TRUST_PROXY=1
 
 In Authup, create a [trust anchor](../user/trust-anchors.md) for the CA, a
 client with the authentication method `TLS certificate` and a
-[certificate identity](../user/client-certificates.md#certificate-identities-a-ca-and-a-subject),
+[certificate identity](../user/client-certificates.md#certificate-identities-a-ca-and-a-name),
 and a global permission (`data_import` below), then assign the permission to
 the client or to a role of the client.
 

@@ -127,33 +127,102 @@ describe('core/provisioning/entities/client certificateIdentities', () => {
         { group: ValidatorGroup.PROVISIONING },
     );
 
-    it('should canonicalize the anchor name and the subject and drop everything else', async () => {
+    it('should canonicalize the anchor name and the value and drop everything else', async () => {
         const output = await run({
             trustAnchor: ' Partner-CA ',
-            subject: 'cn=etl,O=Example',
+            type: 'subject',
+            value: 'cn=etl,O=Example',
             trustAnchorId: randomUUID(),
             clientId: randomUUID(),
             client: { id: randomUUID() },
             realm: { id: randomUUID() },
         });
 
-        expect(output.certificateIdentities).toEqual([{ attributes: { trustAnchor: 'partner-ca', subject: 'CN=etl, O=Example' } }]);
+        expect(output.certificateIdentities).toEqual([{
+            attributes: {
+                trustAnchor: 'partner-ca',
+                type: 'subject',
+                value: 'CN=etl, O=Example',
+            },
+        }]);
     });
 
     it.each([
-        ['a missing anchor', { subject: 'CN=etl' }, 'trustAnchor'],
-        ['a malformed anchor name', { trustAnchor: 'partner ca', subject: 'CN=etl' }, 'trustAnchor'],
-        ['a certificate instead of a subject', { trustAnchor: 'partner-ca', certificate: 'a'.repeat(64) }, 'subject'],
-        ['a subject it can not read', { trustAnchor: 'partner-ca', subject: 'etl' }, 'subject'],
-        ['a subject that is too long', { trustAnchor: 'partner-ca', subject: `CN=${'a'.repeat(600)}` }, 'subject'],
+        ['a missing anchor', { type: 'subject', value: 'CN=etl' }, 'trustAnchor'],
+        ['a malformed anchor name', {
+            trustAnchor: 'partner ca',
+            type: 'subject',
+            value: 'CN=etl',
+        }, 'trustAnchor'],
+        ['a certificate instead of a value', {
+            trustAnchor: 'partner-ca',
+            type: 'subject',
+            certificate: 'a'.repeat(64),
+        }, 'value'],
+        ['a subject it can not read', {
+            trustAnchor: 'partner-ca',
+            type: 'subject',
+            value: 'etl',
+        }, 'value'],
+        ['a subject that is too long', {
+            trustAnchor: 'partner-ca',
+            type: 'subject',
+            value: `CN=${'a'.repeat(600)}`,
+        }, 'value'],
+        ['a missing type', { trustAnchor: 'partner-ca', value: 'CN=etl' }, 'type'],
+        ['an unknown type', {
+            trustAnchor: 'partner-ca',
+            type: 'email',
+            value: 'a@b.de',
+        }, 'type'],
+        ['a missing value', { trustAnchor: 'partner-ca', type: 'dns' }, 'value'],
+        ['a wildcard', {
+            trustAnchor: 'partner-ca',
+            type: 'dns',
+            value: '*.example.com',
+        }, 'value'],
+        ['a relative uri', {
+            trustAnchor: 'partner-ca',
+            type: 'uri',
+            value: '/etl',
+        }, 'value'],
     ])('should refuse %s at its field', async (_label, attributes, field) => {
         await expect(run(attributes)).rejects.toMatchObject({ issues: [expect.objectContaining({ path: ['certificateIdentities', 0, 'attributes', field] })] });
     });
 
+    it.each([
+        ['dns', 'ETL.example.com.', 'etl.example.com'],
+        ['uri', 'spiffe://Example.org/Etl', 'spiffe://Example.org/Etl'],
+    ])('should canonicalize a %s', async (type, value, expected) => {
+        const output = await run({
+            trustAnchor: 'partner-ca',
+            type,
+            value,
+        });
+
+        expect(output.certificateIdentities![0]!.attributes.value).toEqual(expected);
+    });
+
+    it('should keep one value under two types apart', () => {
+        const declare = (type: 'dns' | 'uri') => ({
+            attributes: {
+                trustAnchor: 'partner-ca',
+                type,
+                value: 'a:b',
+            },
+        });
+
+        expect(mergeProvisioningEntities([declare('dns')], [declare('uri')])).toEqual([declare('dns'), declare('uri')]);
+    });
+
     it('should fold an identity two sources declare and keep others apart', () => {
-        const declare = (trustAnchor: string, subject: string, type = 'createOnly') => ({
+        const declare = (trustAnchor: string, value: string, type = 'createOnly') => ({
             strategy: { type },
-            attributes: { trustAnchor, subject },
+            attributes: {
+                trustAnchor,
+                type: 'subject',
+                value,
+            },
         }) as ClientCertificateIdentityProvisioningEntity;
 
         const merged = mergeProvisioningEntities(
