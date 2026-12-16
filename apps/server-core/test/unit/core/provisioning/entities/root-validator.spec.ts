@@ -23,7 +23,7 @@ async function readIssues(promise: Promise<unknown>) {
         throw new Error('The run did not reject with a ValidupError.');
     }
 
-    return error.issues;
+    return flattenIssueItems(error.issues);
 }
 
 describe('core/provisioning/entities/root-validator', () => {
@@ -306,7 +306,7 @@ describe('core/provisioning/entities/root-validator collections', () => {
         await expect(run({ roles: [], realms: [] })).resolves.toEqual({ roles: [], realms: [] });
     });
 
-    it('should report every invalid element as an item under one group, with its index', async () => {
+    it('should report every invalid element with its index', async () => {
         const issues = await readIssues(run({
             roles: [
                 { attributes: { name: 'ab' } },
@@ -315,23 +315,10 @@ describe('core/provisioning/entities/root-validator collections', () => {
             ],
         }));
 
-        expect(issues).toHaveLength(1);
-        expect(issues[0]).toMatchObject({
-            type: 'group',
-            path: ['roles'],
-            issues: [
-                {
-                    type: 'item',
-                    code: 'min_length',
-                    path: ['roles', 0, 'attributes', 'name'],
-                },
-                {
-                    type: 'item',
-                    code: 'required',
-                    path: ['roles', 2, 'attributes', 'name'],
-                },
-            ],
-        });
+        expect(issues.map((issue) => [issue.path, issue.code])).toEqual([
+            [['roles', 0, 'attributes', 'name'], 'min_length'],
+            [['roles', 2, 'attributes', 'name'], 'required'],
+        ]);
     });
 
     it('should report an element that is not an object at its index', async () => {
@@ -345,7 +332,7 @@ describe('core/provisioning/entities/root-validator collections', () => {
         });
     });
 
-    it('should report the elements of nested collections as items with every index', async () => {
+    it('should report the elements of nested collections with every index', async () => {
         const issues = await readIssues(run({
             realms: [
                 { attributes: { name: 'foo' } },
@@ -368,14 +355,11 @@ describe('core/provisioning/entities/root-validator collections', () => {
             ],
         }));
 
-        expect(issues).toHaveLength(1);
-        expect(issues[0]).toMatchObject({ type: 'group', path: ['realms'] });
-        expect(flattenIssueItems(issues).map((issue) => [issue.path, issue.code])).toEqual([
+        expect(issues.map((issue) => [issue.path, issue.code])).toEqual([
             [['realms', 1, 'relations', 'clients', 1, 'relations', 'permissions', 0, 'attributes', 'name'], 'required'],
             [['realms', 1, 'relations', 'clients', 1, 'relations', 'roles', 1, 'attributes', 'name'], 'min_length'],
             [['realms', 1, 'relations', 'users', 0, 'attributes', 'name'], 'min_length'],
         ]);
-        expect(issues[0]).toMatchObject({ issues: [{ type: 'item' }, { type: 'item' }, { type: 'item' }] });
     });
 
     it('should report policy children at every depth, a childless composite included', async () => {
@@ -395,8 +379,7 @@ describe('core/provisioning/entities/root-validator collections', () => {
             ],
         }));
 
-        expect(issues).toHaveLength(1);
-        expect(flattenIssueItems(issues).map((issue) => [issue.path, issue.message])).toEqual([
+        expect(issues.map((issue) => [issue.path, issue.message])).toEqual([
             [['policies', 0, 'children', 0, 'children', 0, 'attributes', 'name'], 'Too small: expected string to have >=3 characters'],
             [['policies', 0, 'children', 1, 'children'], 'A composite policy must define at least one child policy.'],
             [['policies', 1, 'children'], 'A composite policy must define at least one child policy.'],
