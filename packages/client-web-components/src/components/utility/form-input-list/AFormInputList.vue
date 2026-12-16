@@ -97,12 +97,10 @@ export default defineComponent({
         function assign() {
             items.value = [];
 
-            props.names.map((el) => add(el));
+            props.names.forEach((el) => add(el));
 
-            if (items.value.length < props.minItems) {
-                for (let i = 0; i < props.minItems - items.value.length; i++) {
-                    add();
-                }
+            while (items.value.length < props.minItems) {
+                add();
             }
         }
 

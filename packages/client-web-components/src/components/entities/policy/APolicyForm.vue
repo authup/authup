@@ -35,7 +35,7 @@ import { POLICY_FORM_SECTIONS } from './constants.ts';
 import { usePolicyTypes } from './composables.ts';
 import APolicyGeneratedForm from './generated/APolicyGeneratedForm.vue';
 import APolicyOptionsJSONForm from './generated/APolicyOptionsJSONForm.vue';
-import { extractPolicyOptions } from './generated/schema.ts';
+import { extractPolicyOptions, hasGeneratedFields } from './generated/schema.ts';
 import APolicyBasicForm from './APolicyBasicForm.vue';
 import APolicyTypePicker from './APolicyTypePicker.vue';
 import AAttributeNamesPolicyForm from './attribute-names/AAttributeNamesPolicyForm.vue';
@@ -161,7 +161,7 @@ export default defineComponent({
                 return 'unregistered';
             }
 
-            return description.options ? 'generated' : 'json';
+            return description.options && hasGeneratedFields(description.options) ? 'generated' : 'json';
         });
 
         const optionsSchema = computed(() => policyTypes.data.value?.find((item) => item.type === typeComputed.value)?.options ?? null);
