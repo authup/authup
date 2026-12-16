@@ -1145,7 +1145,12 @@ export class HTTPControllerModule {
 
         return new OAuth2ClientAuthenticator({
             identityResolver: container.resolve(IdentityInjectionKey.Resolver),
-            certificateValidator: new ClientCertificateValidator({ trustAnchorRepository: new TrustAnchorRepositoryAdapter(dataSource) }),
+            certificateValidator: new ClientCertificateValidator({
+                trustAnchorRepository: new TrustAnchorRepositoryAdapter(dataSource),
+                identityRepository: new ClientCertificateIdentityRepositoryAdapter(
+                    container.resolve<Repository<ClientCertificateIdentity>>(ClientCertificateIdentityEntity),
+                ),
+            }),
             cipher: container.resolve(OAuth2InjectionToken.RealmCipher),
         });
     }

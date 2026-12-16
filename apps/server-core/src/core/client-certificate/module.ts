@@ -18,13 +18,14 @@ import {
     SubjectKeyIdentifierExtension,
     X509Certificate,
 } from '@peculiar/x509';
-import type { Client, TrustAnchor } from '@authup/core-kit';
+import type { Client, ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
 import {
     CLIENT_CERTIFICATE_URI_PREFIX,
     buildClientCertificateURI,
 } from '@authup/core-kit';
-import { ValidationError } from '@authup/errors';
+import { ValidationError, isValidationError } from '@authup/errors';
 import { base64URLEncode } from '@authup/kit';
+import { readCertificateSubject } from './subject.ts';
 import type {
     ClientCertificateEvidence,
     ClientCertificateValidatorContext,
@@ -75,10 +76,13 @@ type SignatureVerificationBudget = { remaining: number };
 export class ClientCertificateValidator implements IClientCertificateValidator {
     protected trustAnchorRepository: ClientCertificateValidatorContext['trustAnchorRepository'];
 
+    protected identityRepository: ClientCertificateValidatorContext['identityRepository'];
+
     protected crypto?: Crypto;
 
     constructor(ctx: ClientCertificateValidatorContext) {
         this.trustAnchorRepository = ctx.trustAnchorRepository;
+        this.identityRepository = ctx.identityRepository;
         this.crypto = ctx.crypto;
     }
 
@@ -90,11 +94,63 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
         client: Pick<Client, 'id' | 'realmId'>,
         evidence: ClientCertificateEvidence,
     ): Promise<void> {
+        this.assertUsableForAuthentication(evidence);
+
+        const identities = await this.identityRepository.findManyBy({ clientId: client.id });
+
+        // One identity switches the URI SAN rule off: otherwise every other
+        // CA of the realm could still vouch for the client.
+        const isTrusted = identities.length > 0 ?
+            (await this.filterPresented(identities, client.realmId, evidence)).length > 0 :
+            await this.isTrustedByURI(client, evidence);
+
+        if (!isTrusted) {
+            throw new ValidationError('The client certificate is not trusted in this realm.');
+        }
+    }
+
+    async resolveClientId(
+        realmId: string,
+        evidence: ClientCertificateEvidence,
+    ): Promise<string | null> {
+        try {
+            this.assertUsableForAuthentication(evidence);
+
+            const identities = await this.identityRepository.findManyBy({
+                realmId,
+                subject: readCertificateSubject(evidence.certificate),
+            });
+            const presented = await this.filterPresented(identities, realmId, evidence);
+
+            // Two anchors can hold the same CA key, so one certificate can
+            // match the identities of two clients. Neither is preferred.
+            const clientIds = new Set(presented.map((identity) => identity.clientId));
+            const [clientId] = clientIds;
+
+            return clientId && clientIds.size === 1 ? clientId : null;
+        } catch (e) {
+            if (isValidationError(e)) {
+                return null;
+            }
+
+            throw e;
+        }
+    }
+
+    // ------------------------------------------------------------------
+
+    private assertUsableForAuthentication(evidence: ClientCertificateEvidence): void {
         this.validateForBinding(evidence);
         assertClientCertificatePurpose(evidence.certificate);
-        assertClientCertificateIdentity(evidence.certificate, client.id);
         assertCertificateExtensionsUnderstood(evidence.certificate);
         assertStrongSignature(evidence.certificate);
+    }
+
+    private async isTrustedByURI(
+        client: Pick<Client, 'id' | 'realmId'>,
+        evidence: ClientCertificateEvidence,
+    ): Promise<boolean> {
+        assertClientCertificateIdentity(evidence.certificate, client.id);
 
         const anchors = await this.trustAnchorRepository.findManyBy({
             realmId: client.realmId,
@@ -102,37 +158,79 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
         });
 
         for (const anchor of anchors) {
-            const anchorCertificate = parseAnchorCertificate(anchor);
-
-            if (!anchorCertificate) {
-                continue;
-            }
-
-            const budget: SignatureVerificationBudget = { remaining: MAX_PATH_SIGNATURE_VERIFICATIONS };
-            const path = await buildPath(
-                evidence.certificate,
-                evidence.chain,
-                anchorCertificate,
-                budget,
-                this.crypto,
-            );
-
-            if (!path) {
-                continue;
-            }
-
-            try {
-                assertCertificationPath(path);
-
-                return;
-            } catch {
-                // A chain reaching this anchor failed its CA constraints;
-                // another enabled anchor may still yield a valid path.
-                continue;
+            if (await this.isIssuedByAnchor(evidence, anchor)) {
+                return true;
             }
         }
 
-        throw new ValidationError('The client certificate is not trusted in this realm.');
+        return false;
+    }
+
+    /**
+     * The identities the certificate proves. A row trusts nothing by itself:
+     * its anchor counts only while it is enabled and in the given realm.
+     */
+    private async filterPresented(
+        identities: ClientCertificateIdentity[],
+        realmId: string,
+        evidence: ClientCertificateEvidence,
+    ): Promise<ClientCertificateIdentity[]> {
+        // Compared here as well as in a query: mysql's collation ignores case.
+        const subject = readCertificateSubject(evidence.certificate);
+        const candidates = identities.filter((identity) => identity.subject === subject);
+
+        if (candidates.length === 0) {
+            return [];
+        }
+
+        const anchors = await this.trustAnchorRepository.findManyBy({
+            id: candidates.map((identity) => identity.trustAnchorId),
+            realmId,
+            enabled: true,
+        });
+        const issuerIds = new Set<string>();
+
+        for (const anchor of anchors) {
+            if (await this.isIssuedByAnchor(evidence, anchor)) {
+                issuerIds.add(anchor.id);
+            }
+        }
+
+        return candidates.filter((identity) => issuerIds.has(identity.trustAnchorId));
+    }
+
+    private async isIssuedByAnchor(
+        evidence: ClientCertificateEvidence,
+        anchor: TrustAnchor,
+    ): Promise<boolean> {
+        const anchorCertificate = parseAnchorCertificate(anchor);
+
+        if (!anchorCertificate) {
+            return false;
+        }
+
+        const budget: SignatureVerificationBudget = { remaining: MAX_PATH_SIGNATURE_VERIFICATIONS };
+        const path = await buildPath(
+            evidence.certificate,
+            evidence.chain,
+            anchorCertificate,
+            budget,
+            this.crypto,
+        );
+
+        if (!path) {
+            return false;
+        }
+
+        try {
+            assertCertificationPath(path);
+
+            return true;
+        } catch {
+            // A chain reaching this anchor failed its CA constraints; another
+            // anchor may still yield a valid path.
+            return false;
+        }
     }
 }
 
