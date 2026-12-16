@@ -19,8 +19,8 @@ import { createNoopLogger } from '@authup/server-kit';
 import type { Logger } from '@authup/server-kit';
 import {
     afterAll,
-    afterEach,
     beforeAll,
+    beforeEach,
     describe,
     expect,
     it,
@@ -125,7 +125,7 @@ describe('GET /forward-auth', () => {
         bearer = `Bearer ${grant.access_token}`;
     });
 
-    afterEach(() => {
+    beforeEach(() => {
         warnings.length = 0;
     });
 
