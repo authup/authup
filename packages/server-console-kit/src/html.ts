@@ -112,9 +112,10 @@ export const UI_PAGE_CSP_DEFAULT = 'frame-ancestors \'none\'';
 /**
  * Characters that would end a source expression or the directive itself:
  * whitespace separates sources, `;` directives, `,` whole policies, and a
- * quote opens a keyword or hash source such as `'unsafe-inline'`.
+ * quote opens a keyword or hash source such as `'unsafe-inline'`. Anything
+ * but printable ASCII is no source either, and a header may refuse it.
  */
-const CSP_SOURCE_FORBIDDEN = /[\s;,'"]/;
+const CSP_SOURCE_FORBIDDEN = /[^\x21-\x7E]|[;,'"]/;
 
 /**
  * The quoted keywords a source list may carry. No hash or nonce: the kit

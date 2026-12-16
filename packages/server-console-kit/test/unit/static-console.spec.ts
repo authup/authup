@@ -272,6 +272,8 @@ describe('defineStaticConsole: csp', () => {
         { styles: ['\'self\' *'] },
         { images: ['data:; script-src *'] },
         { fonts: [''] },
+        { fonts: ['https://a.example.com/\0'] },
+        { images: ['https://\u4f8b.example.com'] },
     ])('refuses the sources %j when the policy is defined', (options) => {
         expect(() => defineStaticConsoleCSP(options)).toThrow(/not a valid content security policy source/);
     });

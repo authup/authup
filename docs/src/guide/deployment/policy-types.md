@@ -125,7 +125,8 @@ Each evaluation sends one access evaluation request:
 - `subject`: the identity (`type`, `id`, and `realmId` / `clientId` as properties);
 - `action.name`: the name of the permission being evaluated;
 - `resource`: `resource` as type, the record's `id`, and the listed `properties`;
-- `context`: every other data key of the evaluation. The identity's grants are never sent.
+- `context`: every other data key of the evaluation, as given, so a check request must carry no secret
+  there. The identity's grants are never sent.
 
 The PDP's boolean `decision` is the outcome, with `invert` applied. A timeout, a
 transport error, a status other than 200 or an answer without a boolean `decision`
