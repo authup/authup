@@ -9,7 +9,7 @@ import { defineSchema } from '@rapiq/core';
 import type { Role } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
-import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { createAttributeFiltersGate } from '../../query/filters.ts';
 import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { realm: EntityType.REALM };
@@ -62,7 +62,7 @@ export const roleSchema = defineSchema<Role>({
         arrays: [],
         allowed: ['id', 'builtIn', 'name', 'displayName', 'target', 'clientId', 'realmId', 'createdAt', 'updatedAt', 'attributes.*'],
         indexed: true,
-        validate: createTimestampFiltersGate(),
+        validate: createAttributeFiltersGate(['attributes.*']),
     },
     relations: {
         allowed: ['realm'],
