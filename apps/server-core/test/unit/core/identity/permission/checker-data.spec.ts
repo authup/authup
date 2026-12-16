@@ -42,7 +42,7 @@ const ctx = {
 // ones, or a caller could claim any grant it likes.
 describe('core/identity/permission/checker/data', () => {
     it('replaces grants a caller placed on its own identity', async () => {
-        const output = await buildPermissionCheckerData({
+        const { data: output } = await buildPermissionCheckerData({
             [BuiltInPolicyType.IDENTITY]: {
                 type: IdentityType.USER,
                 id: USER_ID,
@@ -54,7 +54,7 @@ describe('core/identity/permission/checker/data', () => {
     });
 
     it('places the actor with its loaded grants when the body names no identity', async () => {
-        const output = await buildPermissionCheckerData({}, actor(), ctx);
+        const { data: output } = await buildPermissionCheckerData({}, actor(), ctx);
 
         expect(output[BuiltInPolicyType.IDENTITY]).toMatchObject({
             type: IdentityType.USER,
@@ -64,7 +64,7 @@ describe('core/identity/permission/checker/data', () => {
     });
 
     it('places no identity and no grants for an explicit null', async () => {
-        const output = await buildPermissionCheckerData({ [BuiltInPolicyType.IDENTITY]: null }, actor(), ctx);
+        const { data: output } = await buildPermissionCheckerData({ [BuiltInPolicyType.IDENTITY]: null }, actor(), ctx);
 
         expect(output[BuiltInPolicyType.IDENTITY]).toBeNull();
     });

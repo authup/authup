@@ -31,7 +31,7 @@ export class PolicyCheckerService implements IPolicyCheckerService {
         actor: ActorContext,
         options: ClientOwnedReadOptions = {},
     ): Promise<void> {
-        const input = await buildPermissionCheckerData(data, actor, this.ctx);
+        const { data: input } = await buildPermissionCheckerData(data, actor, this.ctx);
 
         await this.evaluate(idOrName, input, options);
     }
@@ -43,7 +43,7 @@ export class PolicyCheckerService implements IPolicyCheckerService {
         options: ClientOwnedReadOptions = {},
     ): Promise<Result<null>> {
         // outside the try: being refused the subject answers the request, not the check
-        const input = await buildPermissionCheckerData(data, actor, this.ctx);
+        const { data: input } = await buildPermissionCheckerData(data, actor, this.ctx);
 
         try {
             await this.evaluate(idOrName, input, options);

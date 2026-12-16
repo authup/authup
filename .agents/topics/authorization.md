@@ -320,6 +320,9 @@ AuthZEN 1.0 over the permission checker (#4074; `core/authzen/`), so the subject
 - The subject is evaluated AS STORED (`storedIdentity`): only `type` and `id` are read
   from the request, realm and client come from the stored subject, so a PEP cannot
   move a subject into another realm by `subject.properties`.
+- An INACTIVE subject is denied whatever the permission asks for (#4100), on the
+  permission check route too: without grants alone, a permission without a policy would
+  pass. The policy check route evaluates it holding no grants.
 - `action.properties.realmId` / `clientId` select the definition by its exact key
   (`safeCheckDefinition`, absent = `null`), never a same-named one.
 - `resource.properties` becomes `attributes`, which switches the checker from pre-gate
