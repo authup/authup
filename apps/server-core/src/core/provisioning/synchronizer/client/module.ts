@@ -117,8 +117,8 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
     /**
      * The certificate identities of all clients are bound together, since a
      * subject may move from one client to another. They are bound for the
-     * clients saved before one that fails as well, without the removals:
-     * those wait for a pass that applies everything the file adds.
+     * clients saved before one that fails as well, without the removals,
+     * which no final step of a realm holds back when there is no context.
      */
     override async synchronizeMany(
         inputs: ClientProvisioningEntity[],
@@ -133,7 +133,7 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
             }
 
             await this.bind(async () => {
-                await this.certificateIdentitySynchronizer.synchronizeMany(children);
+                await this.certificateIdentitySynchronizer.synchronizeMany(children, context);
             }, context);
         };
 

@@ -107,9 +107,13 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
         // a permission another client owns) binds only once both exist,
         // whatever order the file declares them in (#3854).
         const deferred: Array<() => Promise<void>> = [];
+        const final: Array<() => Promise<void>> = [];
         const context: ProvisioningSynchronizeContext = {
             defer: (task) => {
                 deferred.push(task);
+            },
+            finalize: (task) => {
+                final.push(task);
             },
         };
 
@@ -145,12 +149,17 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
             throw errors[0];
         }
 
-        // Last, and only on a pass that failed nowhere: an anchor is removable
-        // once the clients gave up their identities naming it, and what
-        // replaces it has to be in place.
-        await this.trustAnchorSynchronizer.synchronizeMany(
-            this.collectTrustAnchors(input, attributes).filter((child) => this.isAbsent(child)),
-        );
+        // Only on a pass that failed nowhere. The anchors come last: one is
+        // removable once the clients gave up their identities naming it.
+        context.finalize(async () => {
+            await this.trustAnchorSynchronizer.synchronizeMany(
+                this.collectTrustAnchors(input, attributes).filter((child) => this.isAbsent(child)),
+            );
+        });
+
+        for (const task of final) {
+            await task();
+        }
 
         return {
             ...input,

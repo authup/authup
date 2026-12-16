@@ -805,10 +805,19 @@ An identity is its anchor and its subject, so an existing one is left alone by
 every strategy except `absent`, which removes it. An unknown trust anchor, or a
 subject that another client already has for the same anchor, fails the startup.
 
-Identities are removed only after all declared identities of the realm could be
-added. A start that fails, for example because of a misspelled anchor name,
-therefore leaves the old ones in place. A subject may move from one client to
-another in one file.
+Identities are removed only once everything else of the realm succeeded, right
+before the trust anchors declared `absent`. A start that fails before, for
+example because of a misspelled anchor name or a user that cannot be saved,
+leaves the old ones in place. Declaring one identity of a client both `absent`
+and present in the same file fails the startup.
+
+A subject may move from one client to another in one file. It is then added right
+after it is removed, and so is one that differs from the old subject in letter
+case only. When a start fails before these steps, the subject stays with the old
+client; when the database fails between them, it belongs to no client. The next
+start completes the move, but a new client that the failed start created with
+`createOnly` needs `merge` for that. A client left without any identity is
+recognised by its URI SAN until then.
 
 Identities follow the client's strategy like its role and permission assignments:
 under `createOnly` they are applied only by the start that creates the client.

@@ -281,6 +281,7 @@ describe('core/provisioning/synchronizer client-owned relations', () => {
             defer: (task) => {
                 tasks.push(task);
             },
+            finalize: () => {},
         };
 
         await clientSynchronizer.synchronize({

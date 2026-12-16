@@ -191,6 +191,29 @@ describe('core/provisioning/synchronizer/realm', () => {
             expect([...realms]).toEqual([expect.any(String)]);
         });
 
+        it('should run what a binding leaves to the final step before removing an anchor, and nothing of it after a failure', async () => {
+            const userSynchronizer: IProvisioningSynchronizer<Named> = {
+                synchronize: async (input) => input,
+                synchronizeMany: async (inputs, context) => {
+                    context!.defer(async () => {
+                        context!.finalize(async () => {
+                            order.push('final');
+                        });
+                    });
+
+                    return inputs;
+                },
+            };
+
+            await run({ userSynchronizer });
+
+            expect(order).toEqual(['new-ca', 'etl-job', 'backup-job', 'final', 'old-ca', 'older-ca']);
+
+            await expect(run({ userSynchronizer, failingBinding: 'etl-job' })).rejects.toThrow();
+
+            expect(order).toEqual(['new-ca', 'backup-job']);
+        });
+
         it('should keep the absent ones when a binding fails', async () => {
             await expect(run({ failingBinding: 'etl-job' })).rejects.toThrow('binding etl-job failed');
 

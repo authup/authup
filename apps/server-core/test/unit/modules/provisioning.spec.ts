@@ -66,8 +66,10 @@ import {
     UserEntity,
     UserRoleEntity,
 } from '../../../src/index.ts';
+import { X509Certificate } from '@peculiar/x509';
 import { Container } from 'eldin';
 import type { IContainer } from 'eldin';
+import { ClientCertificateValidator } from '../../../src/core/client-certificate/index.ts';
 import { PolicyProvisioningSynchronizer, SYSTEM_CLIENT_SCOPE_NAMES } from '../../../src/core/index.ts';
 import type { ClientCertificateIdentityProvisioningEntity } from '../../../src/core/provisioning/entities/client-certificate-identity/index.ts';
 import type { RealmProvisioningRelations } from '../../../src/core/provisioning/entities/realm/index.ts';
@@ -75,8 +77,10 @@ import type { PolicyProvisioningEntity } from '../../../src/core/provisioning/en
 import { ProvisioningEntityStrategyType } from '../../../src/core/provisioning/strategy/index.ts';
 import { PolicyRepository } from '../../../src/app/modules/database/repositories/policy/index.ts';
 import {
+    ClientCertificateIdentityRepositoryAdapter,
     PermissionPolicyRepositoryAdapter,
     PolicyRepositoryAdapter,
+    TrustAnchorRepositoryAdapter,
 } from '../../../src/app/modules/database/repositories/index.ts';
 import { DatabaseInjectionKey } from '../../../src/app/modules/database/index.ts';
 import { ProvisioningInjectionKey } from '../../../src/app/modules/provisioning/index.ts';
@@ -394,6 +398,93 @@ describe('app/modules/provisioning', () => {
 
         await change('new-ca');
         expect(await read()).toEqual({ anchors: ['new-ca'], identities: ['new-ca'] });
+    });
+
+    it.each([
+        ['a user', { users: [{ attributes: {} }] }],
+        ['a role binding', {
+            roles: [{
+                attributes: { name: 'ops' },
+                relations: { globalPermissions: [undefined as unknown as string] },
+            }],
+        }],
+    ] satisfies [string, RealmProvisioningRelations][])('should keep the old identity and CA when %s fails', async (_label, failing) => {
+        const realmName = `ca-failing-${randomUUID().slice(0, 8)}`;
+        const subject = 'CN=Authup-mTLS-Direct-Client';
+        const read = (name: string) => fs.readFile(`test/data/certificates/${name}.pem`, 'utf8');
+        const [oldCertificate, newCertificate, leaf] = await Promise.all(['certificate', 'secondary-certificate', 'client-direct-leaf'].map(read));
+        const boot = (relations: RealmProvisioningRelations) => new ProvisionerModule([
+            { load: async () => ({ realms: [{ attributes: { name: realmName }, relations: structuredClone(relations) }] }) },
+        ]).setup(di);
+        const change: RealmProvisioningRelations = {
+            trustAnchors: [
+                { strategy: { type: 'absent' }, attributes: { name: 'old-ca' } },
+                { attributes: { name: 'new-ca', certificate: newCertificate } },
+            ],
+            clients: [{
+                strategy: { type: 'merge' },
+                attributes: { name: 'etl-job' },
+                relations: {
+                    certificateIdentities: [
+                        { strategy: { type: 'absent' }, attributes: { trustAnchor: 'old-ca', subject } },
+                        { attributes: { trustAnchor: 'new-ca', subject } },
+                    ],
+                },
+            }],
+        };
+
+        await boot({
+            trustAnchors: [{ attributes: { name: 'old-ca', certificate: oldCertificate } }],
+            clients: [{
+                attributes: { name: 'etl-job', authMethod: ClientAuthMethod.TLS },
+                relations: { certificateIdentities: [{ attributes: { trustAnchor: 'old-ca', subject } }] },
+            }],
+        });
+
+        const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
+        const client = await dataSource.getRepository(ClientEntity).findOneByOrFail({ name: 'etl-job', realmId: realm.id });
+        const certificate = new X509Certificate(leaf!);
+        const signIn = () => new ClientCertificateValidator({
+            trustAnchorRepository: new TrustAnchorRepositoryAdapter(dataSource),
+            identityRepository: new ClientCertificateIdentityRepositoryAdapter(di.resolve(ClientCertificateIdentityEntity)),
+        }).validateForAuthentication(client, {
+            certificate,
+            chain: [],
+            thumbprint: '',
+        });
+        const countAnchors = () => dataSource.getRepository(TrustAnchorEntity).countBy({ realmId: realm.id });
+
+        await expect(boot({ ...change, ...failing })).rejects.toThrow();
+        expect(await dataSource.getRepository(ClientCertificateIdentityEntity).countBy({ clientId: client.id })).toEqual(2);
+        await expect(signIn()).resolves.toBeUndefined();
+        expect(await countAnchors()).toEqual(2);
+
+        await boot(change);
+        await expect(signIn()).rejects.toThrow();
+        expect(await countAnchors()).toEqual(1);
+    });
+
+    it('should refuse an identity declared both absent and present before anything is synchronized', async () => {
+        const realmName = `contradiction-${randomUUID().slice(0, 8)}`;
+        const declare = (subject: string, type: 'absent' | 'merge') => ({
+            strategy: { type },
+            attributes: { trustAnchor: 'partner-ca', subject },
+        });
+        const build = (name: string, ...certificateIdentities: ClientCertificateIdentityProvisioningEntity[]) => ({ load: async () => ({ realms: [{ attributes: { name }, relations: { clients: [{ attributes: { name: 'etl-job' }, relations: { certificateIdentities } }] } }] }) });
+
+        for (const name of [realmName, '*']) {
+            await expect(new ProvisionerModule([
+                build(name, declare('CN=etl, O=Example', 'absent'), declare('CN=etl,O=Example', 'merge')),
+            ]).setup(di)).rejects.toThrow(/'partner-ca'.*'CN=etl, O=Example'.*'etl-job'/);
+        }
+
+        // in two files the later one wins, as everywhere
+        await new ProvisionerModule([
+            build(realmName, declare('CN=etl, O=Example', 'merge')),
+            build(realmName, declare('CN=etl, O=Example', 'absent')),
+        ]).setup(di);
+
+        expect(await dataSource.getRepository(RealmEntity).countBy({ name: realmName })).toEqual(1);
     });
 
     it('should replace a subject by one that differs in letter case only', async () => {

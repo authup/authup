@@ -175,6 +175,7 @@ describe('core/provisioning/synchronizer/client', () => {
                 defer: (task) => {
                     deferred.push(task);
                 },
+                finalize: () => {},
             },
         );
 
@@ -184,6 +185,54 @@ describe('core/provisioning/synchronizer/client', () => {
 
         expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
         expect(certificateIdentityRepository.getAll()).toHaveLength(1);
+    });
+
+    it('should leave the removals, and what waits for them, to the final step', async () => {
+        const declare = (subject: string, type: 'createOnly' | 'absent') => ({
+            strategy: { type },
+            attributes: { trustAnchor: 'partner-ca', subject },
+        });
+        const build = (name: string, ...certificateIdentities: ReturnType<typeof declare>[]): ClientProvisioningEntity => ({
+            strategy: { type: ProvisioningEntityStrategyType.MERGE },
+            attributes: { name, realmId },
+            relations: { certificateIdentities },
+        });
+
+        await synchronizer.synchronize(build('first', declare('CN=etl', 'createOnly')));
+
+        const deferred: (() => Promise<void>)[] = [];
+        const final: (() => Promise<void>)[] = [];
+
+        await synchronizer.synchronizeMany(
+            [
+                build('first', declare('CN=etl', 'absent')),
+                build('second', declare('CN=etl', 'createOnly'), declare('CN=backup', 'createOnly')),
+            ],
+            {
+                defer: (task) => {
+                    deferred.push(task);
+                },
+                finalize: (task) => {
+                    final.push(task);
+                },
+            },
+        );
+
+        const { id: first } = (await clientRepository.findOneBy({ name: 'first' }))!;
+        const { id: second } = (await clientRepository.findOneBy({ name: 'second' }))!;
+        const read = () => certificateIdentityRepository.getAll().map((row) => [row.clientId, row.subject]);
+
+        for (const task of deferred) {
+            await task();
+        }
+
+        expect(read()).toEqual([[first, 'CN=etl'], [second, 'CN=backup']]);
+
+        for (const task of final) {
+            await task();
+        }
+
+        expect(read()).toEqual([[second, 'CN=backup'], [second, 'CN=etl']]);
     });
 
     it('should move a subject to another client whatever order the file declares them in', async () => {

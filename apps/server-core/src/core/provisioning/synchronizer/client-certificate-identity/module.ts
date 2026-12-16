@@ -11,6 +11,7 @@ import type { IClientCertificateIdentityRepository } from '../../../entities/cli
 import { resolveProvisioningCertificateSubject } from '../../entities/client-certificate-identity/index.ts';
 import type { ClientCertificateIdentityProvisioningEntity } from '../../entities/client-certificate-identity/index.ts';
 import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
+import type { ProvisioningSynchronizeContext } from '../../types.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { ClientCertificateIdentityProvisioningSynchronizerContext } from './types.ts';
 
@@ -31,8 +32,9 @@ export class ClientCertificateIdentityProvisioningSynchronizer
 
     async synchronize(
         input: ClientCertificateIdentityProvisioningEntity,
+        context?: ProvisioningSynchronizeContext,
     ): Promise<ClientCertificateIdentityProvisioningEntity> {
-        await this.synchronizeMany([input]);
+        await this.synchronizeMany([input], context);
 
         return input;
     }
@@ -41,28 +43,21 @@ export class ClientCertificateIdentityProvisioningSynchronizer
      * An identity is its anchor and its subject, so there is nothing a `merge`
      * or a `replace` could change on an existing one.
      *
-     * Nothing is removed while an addition fails: the client would lose the
-     * certificate it signs in with and fall back to the URI SAN rule. An
-     * addition that fails costs no other one, since a createOnly client is
-     * never bound again. A subject that is taken until a removal of the same
+     * The removals are left to the final step: a pass that fails must not
+     * take away the certificate a client signs in with, which would also put
+     * it back on the URI SAN rule. An addition that fails costs no other one,
+     * since a createOnly client is never bound again. A subject that is taken until a removal of the same
      * pass (it moves between clients, or differs in letter case only, which
      * the unique index of mysql ignores) is added behind the removals.
      */
     override async synchronizeMany(
         inputs: ClientCertificateIdentityProvisioningEntity[],
+        context?: ProvisioningSynchronizeContext,
     ): Promise<ClientCertificateIdentityProvisioningEntity[]> {
         const additions: Attributes[] = [];
         const waiting: Attributes[] = [];
         const removals: ClientCertificateIdentity[] = [];
         const errors: unknown[] = [];
-
-        const attempt = async (task: () => Promise<void>) => {
-            try {
-                await task();
-            } catch (e) {
-                errors.push(e);
-            }
-        };
 
         for (const input of inputs) {
             if (normalizeEntityProvisioningStrategy(input.strategy).type !== ProvisioningEntityStrategyType.ABSENT) {
@@ -71,42 +66,59 @@ export class ClientCertificateIdentityProvisioningSynchronizer
                 continue;
             }
 
-            await attempt(async () => {
+            try {
                 const entity = await this.findRemovable(input.attributes);
 
                 if (entity) {
                     removals.push(entity);
                 }
-            });
+            } catch (e) {
+                errors.push(e);
+            }
         }
 
-        for (const attributes of additions) {
-            await attempt(async () => {
-                if (!await this.add(attributes, removals)) {
-                    waiting.push(attributes);
-                }
-            });
-        }
+        await this.addMany(additions, errors, removals, waiting);
 
         if (errors.length > 0) {
             throw errors[0];
         }
 
+        if (removals.length > 0) {
+            await this.finalize(() => this.replace(removals, waiting), context);
+        }
+
+        return inputs;
+    }
+
+    protected async replace(removals: ClientCertificateIdentity[], additions: Attributes[]): Promise<void> {
         for (const entity of removals) {
             await this.repository.remove(entity);
         }
 
-        for (const attributes of waiting) {
-            await attempt(async () => {
-                await this.add(attributes);
-            });
-        }
+        const errors: unknown[] = [];
+
+        await this.addMany(additions, errors);
 
         if (errors.length > 0) {
             throw errors[0];
         }
+    }
 
-        return inputs;
+    protected async addMany(
+        additions: Attributes[],
+        errors: unknown[],
+        removals: ClientCertificateIdentity[] = [],
+        waiting: Attributes[] = [],
+    ): Promise<void> {
+        for (const attributes of additions) {
+            try {
+                if (!await this.add(attributes, removals)) {
+                    waiting.push(attributes);
+                }
+            } catch (e) {
+                errors.push(e);
+            }
+        }
     }
 
     /**

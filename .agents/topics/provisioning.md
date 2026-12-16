@@ -75,8 +75,8 @@ config-gated `assignDefaultPolicy` backfill.
   permissions, roles, trust anchors, clients (with their own policies, then
   permissions and roles), users, then every relation binding (#3854), then
   trust anchors declared `absent` (one still in use is refused). **Additions
-  before removals**: `absent` identities go only once every identity of the
-  realm could be added, `absent` anchors only when nothing of the realm failed.
+  before removals**: a removal of `absent` identities or anchors goes through
+  the context's `finalize`, which runs only when nothing of the realm failed.
   Otherwise a typo takes the old CA away and leaves the client on the URI SAN
   rule. The synchronizers queue their junction
   writes on the `ProvisioningSynchronizeContext` the realm hands down, so a

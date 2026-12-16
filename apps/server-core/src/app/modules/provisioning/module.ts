@@ -60,6 +60,7 @@ import {
     TrustAnchorProvisioningSynchronizer,
     UserProvisioningSynchronizer,
 } from '../../../core/provisioning/synchronizer/index.ts';
+import { assertCertificateIdentitiesConsistent } from '../../../core/provisioning/entities/index.ts';
 import type { RealmProvisioningRelations } from '../../../core/provisioning/entities/index.ts';
 import {
     WildcardRealmProvisioner,
@@ -176,6 +177,11 @@ export class ProvisionerModule implements IModule {
         if (wildcardEntry) {
             wildcardVariants = expandWildcardRealmEntry(wildcardEntry, data);
         }
+
+        assertCertificateIdentitiesConsistent([
+            ...(data.realms ?? []),
+            ...(wildcardEntry ? [wildcardEntry] : []),
+        ]);
 
         const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
         const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
