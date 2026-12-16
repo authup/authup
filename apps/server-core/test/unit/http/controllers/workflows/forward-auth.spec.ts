@@ -57,7 +57,10 @@ function recordWarnings(suite: TestHTTPApplication, warnings: string[]) {
     const logger = createNoopLogger();
 
     logger.warn = ((message: unknown) => {
-        warnings.push(String(message));
+        // a suite on a shared database logs warnings about the rows of other specs
+        if (String(message).startsWith('Forward auth refused')) {
+            warnings.push(String(message));
+        }
 
         return logger;
     }) as Logger['warn'];
