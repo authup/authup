@@ -38,7 +38,8 @@ export function buildQueryString<T extends ObjectLiteral>(
         input :
         defineQuery<T>(input);
 
-    // the server casts every operand by the field types of its schema
+    // the server reads every operand: a typed key by its type, an attribute
+    // key by the text (#4104)
     const encoded = codec.encode(query, { coerce: false });
 
     return encoded ? `?${encoded}` : '';

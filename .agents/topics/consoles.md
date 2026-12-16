@@ -330,8 +330,9 @@ default `admin-console`, `cookieSession`, `features`), same cookie-mode rule.
   the sha256 of the injected config script, `connect-src` / `form-action`
   `'self'` plus the named origins; without it the framing-only default. The
   hash only admits the shell if the config script is its ONE inline script.
-  The origins are validated once by `defineStaticConsoleCSP` at handler
-  build (a bad one fails the boot). Both services pass the API origin unless
+  The sources are validated once by `defineStaticConsoleCSP` at handler
+  build (a bad one fails the boot); `form-action`, default, style, image and
+  font sources are options of it, which both services leave unset. Both services pass the API origin unless
   `<name>Console.cspEnabled` is off, the shell comes from `readShell` (vite's
   client and its HMR socket on another port) or `theme.fragmentsEnabled` is
   on (a head fragment is documented to run scripts). The two SPA bundles

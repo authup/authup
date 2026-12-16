@@ -48,16 +48,15 @@ Core logic lives in `core/provisioning/`, wiring in `app/modules/provisioning/`.
   `ValidatorGroup.PROVISIONING` and USES the validated output. Every entity
   list is validup's `arrayOf` over the entity validator
   (`createProvisioningEntitiesValidator`, `core/provisioning/entities/utils.ts`),
-  under `withGroup`, so the group holds whatever the parent run carries, and
-  flattens the issue tree so each failure is reported at its field.
+  under `withGroup`, so the group holds whatever the parent run carries.
 - In the core-kit validators, identifier fields are mounted
   `[CREATE, PROVISIONING]`; `builtIn` is mounted ONLY under PROVISIONING (no
   HTTP service runs that group); `user.email` is optional under PROVISIONING
   (the synchronizer backfills a placeholder).
 - Invalid entities fail the boot before anything synchronizes; unmounted keys
   are stripped; top-level `policies` go through `PolicyProvisioningValidator`.
-- A failure is rethrown with the file path and every issue as
-  `<path>: <message>`; the raw validup message names neither.
+- A failure is rethrown with the file path and every leaf issue
+  (`flattenIssueItems`) as `<path>: <message>`; the raw validup message names neither.
 - `CLIENT_RESERVED_NAMES` (`system`, `admin-console`, `account-console`) is an
   API-path guard (`ClientService.save`) and NOT enforced for explicit realm
   blocks. A WILDCARD realm entry rejects reserved names at load: a template in

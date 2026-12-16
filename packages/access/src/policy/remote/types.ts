@@ -74,6 +74,13 @@ export type RemotePolicyTypeOptions = {
     endpoints: Record<string, RemotePolicyEndpoint>,
     authorization?: RemotePolicyAuthorization,
     /**
+     * Record fields a policy may not list in `properties`, besides the
+     * credential fields no host sends (`REMOTE_POLICY_PROPERTIES_WITHHELD`):
+     * those the host withholds from its own reads. A write naming one is
+     * refused, a stored policy naming one is not evaluable (a deny).
+     */
+    withheldProperties?: string[],
+    /**
      * Called when a decision could not be obtained; the policy then evaluates
      * as not evaluable (a deny).
      */

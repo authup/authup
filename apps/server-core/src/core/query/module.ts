@@ -139,6 +139,9 @@ export async function decodeQuery<RECORD extends ObjectLiteral = ObjectLiteral>(
         schema: options.schema as Schema<any> | string,
         parameters: options.parameters,
         throwOnFailure: options.throwOnFailure,
+        // a typed key is cast by its type; only the attribute store's keys
+        // are untyped, and `createAttributeFiltersGate` reads theirs (#4104)
+        coerce: false,
         context: { actor: options.actor } satisfies QueryDecodeContext,
     });
 

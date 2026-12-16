@@ -12,13 +12,17 @@ import type { EntityQueryArgs, EntityStatsArgs } from './types.ts';
 
 const codec = createURLCodec();
 
-function readInteger(name: string, value: string | undefined) : string | undefined {
+/**
+ * The page bounds the codec transports: it drops any other number, and the
+ * request would then answer the default page.
+ */
+function readInteger(name: string, value: string | undefined, min: 0 | 1) : string | undefined {
     if (value === undefined) {
         return undefined;
     }
 
-    if (!/^\d+$/.test(value)) {
-        throw new Error(`--${name} must be a non-negative integer.`);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < min) {
+        throw new Error(`--${name} must be a ${min > 0 ? 'positive' : 'non-negative'} integer of at most ${Number.MAX_SAFE_INTEGER}.`);
     }
 
     return value;
@@ -83,13 +87,13 @@ export function readEntityQuery(args: EntityQueryArgs) : IQuery | undefined {
         params.set('include', args.include);
     }
 
-    const limit = readInteger('limit', args.limit);
+    const limit = readInteger('limit', args.limit, 1);
 
     if (limit !== undefined) {
         params.set('page[limit]', limit);
     }
 
-    const offset = readInteger('offset', args.offset);
+    const offset = readInteger('offset', args.offset, 0);
 
     if (offset !== undefined) {
         params.set('page[offset]', offset);
@@ -99,7 +103,7 @@ export function readEntityQuery(args: EntityQueryArgs) : IQuery | undefined {
         return undefined;
     }
 
-    return codec.decode(params.toString(), { coerce: false }) ?? undefined;
+    return codec.decode(params.toString(), { coerce: false, throwOnFailure: true }) ?? undefined;
 }
 
 /**

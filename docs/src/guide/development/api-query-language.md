@@ -43,8 +43,12 @@ never a separate parameter:
 | `<v` `<=v` | less than, at most | `filter[expiresAt]=<2026-01-01` |
 | `>v` `>=v` | greater than, at least | `filter[expiresAt]=>2026-01-01` |
 
-Values are coerced: `true` and `false` become booleans, `null` becomes null,
-a numeric string becomes a number, anything else is a trimmed string. So
+A value is read by the type of its key: `true` and `false` on a boolean, a date
+on a timestamp, text on a name. `null` is null on every key. An attribute key
+(`attributes.<key>`, a realm, identity provider or policy setting) has no fixed
+type: `7` matches the number `7` and the text `7`, `true` the boolean and the
+text, and any other spelling (`007`, `1e3`, an id too long for a number) matches
+that text only. So
 `filter[realmId]=null` selects the global rows and `filter[builtIn]=!true`
 selects the rest. The three wildcard forms keep their value raw, since a
 substring is a substring.

@@ -13,6 +13,7 @@ import type {
 } from '@authup/access';
 import {
     BuiltInPolicyType,
+    PermissionError,
     PermissionEvaluator,
     buildPermissionKey,
     createPolicyTransitionCollector,
@@ -26,6 +27,7 @@ import type { ActorContext } from '@authup/server-kit';
 import { deniesWithoutGrant } from '../../../authorization/check.ts';
 import { PolicyEngine } from '../../../security/policy/engine.ts';
 import { buildPermissionCheckerData } from './data.ts';
+import type { PermissionCheckerData } from './data.ts';
 import type {
     IPermissionCheckerService,
     PermissionCheckDefinition,
@@ -97,14 +99,16 @@ export class PermissionCheckerService implements IPermissionCheckerService {
         let result : PermissionCheckDefinitionResult;
 
         try {
-            await this.evaluateEntity(entity, input, transitions);
+            this.assertSubjectActive(entity, input);
+
+            await this.evaluateEntity(entity, input.data, transitions);
 
             result = { success: true, data: null };
         } catch (e) {
             result = { success: false, error: normalizeError(e) };
         }
 
-        if (transitions.next && (result.success || await this.affectsSubject(entity, input))) {
+        if (transitions.next && (result.success || await this.affectsSubject(entity, input.data))) {
             result.expiresAt = transitions.next;
         }
 
@@ -147,7 +151,7 @@ export class PermissionCheckerService implements IPermissionCheckerService {
 
     protected async evaluate(
         idOrName: string,
-        input: Record<string, any>,
+        input: PermissionCheckerData,
         options: ClientOwnedReadOptions,
     ): Promise<void> {
         // a name without a realm names the global row, without a client the clientless one
@@ -160,7 +164,15 @@ export class PermissionCheckerService implements IPermissionCheckerService {
             throw new EntityNotFoundError();
         }
 
-        await this.evaluateEntity(entity, input);
+        this.assertSubjectActive(entity, input);
+
+        await this.evaluateEntity(entity, input.data);
+    }
+
+    protected assertSubjectActive(entity: Permission, input: PermissionCheckerData) : void {
+        if (input.inactive) {
+            throw PermissionError.denied(entity.name);
+        }
     }
 
     protected async evaluateEntity(

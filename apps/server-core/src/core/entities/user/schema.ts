@@ -10,7 +10,7 @@ import type { User } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { OAuth2UIColorMode } from '@authup/specs';
 import { createRelationsReadGate } from '../../query/relations.ts';
-import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { createAttributeFiltersGate } from '../../query/filters.ts';
 import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = {
@@ -94,7 +94,7 @@ export const userSchema = defineSchema<User>({
             'attributes.*',
         ],
         indexed: true,
-        validate: createTimestampFiltersGate(),
+        validate: createAttributeFiltersGate(['attributes.*']),
     },
     relations: {
         allowed: ['realm', 'path'],

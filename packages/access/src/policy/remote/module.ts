@@ -6,6 +6,7 @@
  */
 
 import { serialize } from '@rapiq/core';
+import { isClientError } from 'hapic';
 import { LRUCache } from 'lru-cache';
 import { AuthZENHTTPClient } from '../../authzen/client.ts';
 import { buildAuthZENEvaluationRequest } from '../../authzen/request.ts';
@@ -20,6 +21,8 @@ import {
     REMOTE_POLICY_CACHE_SIZE,
     REMOTE_POLICY_CLIENT_CACHE_SIZE,
     REMOTE_POLICY_DECISION_LIFETIME_MIN,
+    REMOTE_POLICY_OUTAGE_LIFETIME,
+    REMOTE_POLICY_PROPERTIES_WITHHELD,
     REMOTE_POLICY_TIMEOUT_DEFAULT,
     REMOTE_POLICY_TYPE,
 } from './constants.ts';
@@ -29,6 +32,22 @@ import type {
     RemotePolicyTypeOptions,
 } from './types.ts';
 import { RemotePolicyValidator } from './validator.ts';
+
+const GATEWAY_FAILURES = [502, 503, 504];
+
+/**
+ * Whether the decision point gave no answer of its own (a timeout, a network
+ * failure, a gateway answering in its place), as opposed to refusing or
+ * failing this one request.
+ */
+function isOutage(error: unknown) : boolean {
+    return isClientError(error) &&
+        (!error.response || GATEWAY_FAILURES.includes(error.response.status));
+}
+
+function buildWithheldProperties(options: RemotePolicyTypeOptions) : string[] {
+    return [...REMOTE_POLICY_PROPERTIES_WITHHELD, ...options.withheldProperties ?? []];
+}
 
 /**
  * Asks an AuthZEN 1.0 policy decision point for the decision. A transport
@@ -40,16 +59,29 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
 
     protected cache : LRUCache<string, boolean>;
 
+    /**
+     * The endpoints that did not answer, per subject: an identity whose
+     * requests run into the timeout suspends the endpoint for itself only.
+     */
+    protected outages: LRUCache<string, true>;
+
     protected clients: LRUCache<string, IAuthZENClient>;
+
+    protected withheld: Set<string>;
 
     constructor(options: RemotePolicyTypeOptions) {
         this.options = options;
-        this.cache = new LRUCache<string, boolean>({
+
+        const cacheOptions = {
             max: REMOTE_POLICY_CACHE_SIZE,
             // read the clock on every access, so an injected clock decides expiry
             ttlResolution: 0,
             perf: { now: () => this.now() },
-        });
+        };
+
+        this.cache = new LRUCache<string, boolean>(cacheOptions);
+        this.outages = new LRUCache<string, true>(cacheOptions);
+        this.withheld = new Set(buildWithheldProperties(options));
         this.clients = new LRUCache<string, IAuthZENClient>({ max: REMOTE_POLICY_CLIENT_CACHE_SIZE });
     }
 
@@ -84,6 +116,12 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
             return this.unevaluable(ctx, `The policy endpoint ${String(policy.endpoint)} is not configured.`);
         }
 
+        const withheld = policy.properties?.find((name) => this.withheld.has(name));
+
+        if (withheld) {
+            return this.unevaluable(ctx, `The field ${withheld} is never sent to a decision point.`);
+        }
+
         const request = buildAuthZENEvaluationRequest(ctx.data, {
             resource: policy.resource,
             properties: policy.properties,
@@ -97,6 +135,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         const ttl = endpoint.cacheTtl ?? 0;
 
         let key : string;
+        let outageKey : string | undefined;
         let decision : boolean;
 
         try {
@@ -112,15 +151,24 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
                 return { success: maybeInvertPolicyOutcome(cached, policy.invert) };
             }
 
+            outageKey = `${policy.endpoint}\0${serialize(request.subject)}`;
+
+            if (this.outages.has(outageKey)) {
+                return this.undecided(ctx, policy, now);
+            }
+
             const client = this.getClient(endpoint, policy.endpoint);
             const answer = await client.evaluate(request, { signal: AbortSignal.timeout(endpoint.timeout ?? REMOTE_POLICY_TIMEOUT_DEFAULT) });
 
             decision = answer.decision;
         } catch (e) {
-            this.options.onError?.({ endpoint: policy.endpoint, error: e });
-            this.reportLifetime(ctx, now + REMOTE_POLICY_DECISION_LIFETIME_MIN);
+            if (outageKey && isOutage(e)) {
+                this.outages.set(outageKey, true, { ttl: REMOTE_POLICY_OUTAGE_LIFETIME });
+            }
 
-            return this.unevaluable(ctx, `The policy endpoint ${policy.endpoint} gave no decision.`);
+            this.options.onError?.({ endpoint: policy.endpoint, error: e });
+
+            return this.undecided(ctx, policy, now);
         }
 
         this.reportLifetime(ctx, now + Math.max(ttl, REMOTE_POLICY_DECISION_LIFETIME_MIN));
@@ -170,6 +218,12 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         ctx.transitions?.report(new Date(until));
     }
 
+    protected undecided(ctx: PolicyEvaluationContext, policy: RemotePolicy, now: number) : PolicyEvaluationResult {
+        this.reportLifetime(ctx, now + REMOTE_POLICY_DECISION_LIFETIME_MIN);
+
+        return this.unevaluable(ctx, `The policy endpoint ${policy.endpoint} gave no decision.`);
+    }
+
     protected unevaluable(ctx: PolicyEvaluationContext, message: string) : PolicyEvaluationResult {
         return {
             success: false,
@@ -192,7 +246,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
 export function createRemotePolicyType(options: RemotePolicyTypeOptions) : PolicyTypeDefinition {
     return definePolicyType({
         type: REMOTE_POLICY_TYPE,
-        validator: new RemotePolicyValidator(Object.keys(options.endpoints)),
+        validator: new RemotePolicyValidator(Object.keys(options.endpoints), buildWithheldProperties(options)),
         evaluator: new RemotePolicyEvaluator(options),
         data: {
             [BuiltInPolicyType.IDENTITY]: { kind: 'identity' },

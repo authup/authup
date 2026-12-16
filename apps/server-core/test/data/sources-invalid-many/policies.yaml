@@ -1,0 +1,14 @@
+policies:
+    - attributes:
+          name: root
+          type: composite
+      children:
+          - attributes:
+                name: x
+                type: attributeNames
+    - attributes:
+          name: empty
+          type: composite
+roles:
+    - attributes:
+          name: y

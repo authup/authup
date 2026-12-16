@@ -63,11 +63,11 @@ import { assertIdentity, buildActor } from '@authup/server-adapter-web';
 
 // The client must be allowed to read `GET /authorization`. The hook
 // fetches and renews its token with the client credentials flow.
-const client = new Client({ baseURL: 'https://auth.example.com' });
+const client = new Client({ baseURL: 'https://auth.example.com', timeout: 5_000 });
 new ClientAuthenticationHook({
     tokenCreator: createClientTokenCreator(
         { id: process.env.AUTHUP_CLIENT_ID!, secret: process.env.AUTHUP_CLIENT_SECRET! },
-        { client: { baseURL: 'https://auth.example.com' } },
+        { client: { baseURL: 'https://auth.example.com', timeout: 5_000 } },
     ),
 }).attach(client);
 
@@ -103,6 +103,13 @@ export async function handle(request: Request): Promise<Response> {
 Without a `catalogCache` every evaluation is denied. `grants` are the token's own `permissions`
 (wire form), passed to the evaluator as they are. `actor.grants()` resolves them against the catalog
 to `PermissionPolicyBinding`s, lazily and once; `narrowGrants` keeps only the grants those bindings name.
+
+When the catalog cannot be read, an evaluation and `actor.grants()` reject with `UpstreamError`
+(`upstream_error`, HTTP 502), or with `UpstreamTimeoutError` (`upstream_timeout`, HTTP 504) when the
+read ran out of time. The original failure is the `cause`: a `401` authup answered to your own client
+is never the status of your caller's request. The next evaluation reads the catalog again. A
+`timeout` (milliseconds) bounds one request, not the whole read: the hook fetches the token over the
+token creator's own client, so set it on both.
 
 ## Key caching
 

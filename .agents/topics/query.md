@@ -185,6 +185,11 @@ and decoding, adapters only execute.
   may become filterable when it is readable (never a `select: false` secret,
   hence `user.email` stays out), leads a real index, and compares correctly
   once bound.
+- **A key an attribute store serves declares no type**, so its operand
+  decodes as text (`coerce: false`) and the schema's
+  `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled
+  policy condition passes there, and its text operand must not match number
+  rows the in-memory evaluation denies.
 - **`createdAt`/`updatedAt` take range operators only** (#3639). The declared
   `date` field type refuses a malformed date before the adapter: the
   condition matches no row, a negated one every row (tada5hi/rapiq#1118).

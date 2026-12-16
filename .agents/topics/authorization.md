@@ -320,6 +320,9 @@ AuthZEN 1.0 over the permission checker (#4074; `core/authzen/`), so the subject
 - The subject is evaluated AS STORED (`storedIdentity`): only `type` and `id` are read
   from the request, realm and client come from the stored subject, so a PEP cannot
   move a subject into another realm by `subject.properties`.
+- An INACTIVE subject is denied whatever the permission asks for (#4100), on the
+  permission check route too: without grants alone, a permission without a policy would
+  pass. The policy check route evaluates it holding no grants.
 - `action.properties.realmId` / `clientId` select the definition by its exact key
   (`safeCheckDefinition`, absent = `null`), never a same-named one.
 - `resource.properties` becomes `attributes`, which switches the checker from pre-gate
@@ -404,7 +407,11 @@ the defaults would deny, refuse or withhold a registered custom type the others 
 is reserved either way. A policy names an endpoint by key, never a url: a url in a row
 would let any `PERMISSION_CREATE` holder make the server request an address (SSRF). It
 never sends the identity's grants, and of the record only its `id` plus the fields a
-policy lists, since the record can be a write payload carrying a secret.
+policy lists, since the record can be a write payload carrying a secret. A credential or
+`select: false` field is refused there, at write and at evaluation (#4101): `PolicyModule`
+hands the names over, since `@authup/access` cannot read the entity metadata. An
+unanswering PDP is suspended per SUBJECT, never as a whole: any identity can make authup
+ask, so one slow request of its own must not deny everyone else.
 
 ### Grants are policy data
 
