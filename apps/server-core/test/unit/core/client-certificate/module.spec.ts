@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
+    AuthorityKeyIdentifierExtension,
     BasicConstraintsExtension,
     ExtendedKeyUsage,
     ExtendedKeyUsageExtension,
@@ -548,6 +549,26 @@ describe('ClientCertificateValidator with certificate identities', () => {
             await expectRefused(input);
             await expectRefused(input);
             await expectAccepted(present(certificate, [malformed, await issue(intermediate)]));
+        });
+
+        it.each(EXTENSIONS)('takes no stored anchor with a malformed %s extension as an issuer', async (_name, type) => {
+            const malformed = trust(await issue({
+                subject: CA_NAME,
+                keys: caKeys,
+                ca: true,
+                extensions: [new Extension(type, false, new Uint8Array())],
+            }));
+
+            // Naming the issuer key makes the issuer's extensions be read.
+            const input = present(await issue({ extensions: [await AuthorityKeyIdentifierExtension.create(caKeys.publicKey)] }));
+
+            identify(malformed);
+
+            await expectRefused(input);
+
+            identify(trust(ca));
+
+            await expectAccepted(input);
         });
     });
 

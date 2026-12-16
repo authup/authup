@@ -315,12 +315,14 @@ export async function buildClientCertificateThumbprint(
 }
 
 function parseAnchorCertificate(anchor: TrustAnchor): X509Certificate | undefined {
+    // Rows are validated on create. Treat a corrupt legacy/database row as
+    // unusable trust material instead of turning client authentication into
+    // a 500 or accidentally trusting another certificate in its PEM chain.
     try {
-        return parseClientCertificateChain(anchor.certificate)[0];
+        const [certificate] = parseClientCertificateChain(anchor.certificate);
+
+        return certificate && isCertificateDecodable(certificate) ? certificate : undefined;
     } catch {
-        // Rows are validated on create. Treat a corrupt legacy/database row as
-        // unusable trust material instead of turning client authentication into
-        // a 500 or accidentally trusting another certificate in its PEM chain.
         return undefined;
     }
 }
