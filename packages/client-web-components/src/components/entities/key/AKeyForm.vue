@@ -205,6 +205,13 @@ export default defineComponent({
 
         initForm();
 
+        // An open create form follows the realm it is given.
+        watch(() => props.realmId, () => {
+            if (!isEditing.value) {
+                form.realmId = realmLock.value ?? '';
+            }
+        });
+
         const submit = async () => {
             if (busy.value || v.$invalid.value) {
                 return;

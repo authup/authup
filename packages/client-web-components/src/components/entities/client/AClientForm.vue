@@ -162,9 +162,10 @@ export default defineComponent({
         const updatedAt = useUpdatedAt(() => props.entity);
 
         const isNameFixed = computed(() => !!props.name && props.name.length > 0);
-        const realmId = computed(() => (manager.data.value ?
-            manager.data.value.realmId :
-            storeRefs.realmId.value));
+        // an existing client keeps its realm; an entity without an id is a template
+        const realmId = computed(() => (isEditing.value ?
+            manager.data.value?.realmId :
+            props.realmId || manager.data.value?.realmId || storeRefs.realmId.value));
 
         // The storage mode is fixed at creation and changes only through the
         // rotation endpoint, so an update may write the secret of a PLAIN
@@ -195,6 +196,24 @@ export default defineComponent({
 
             form.realmId = realmId.value ?? '';
         }
+
+        // An open create form follows the realm it is given.
+        watch(realmId, (value) => {
+            if (!isEditing.value) {
+                form.realmId = value ?? '';
+            }
+        });
+
+        // A folder or policy of another realm is refused, so neither outlives
+        // the realm it was picked in.
+        watch(() => form.realmId, () => {
+            if (isEditing.value) {
+                return;
+            }
+
+            form.pathId = null;
+            form.accessPolicyId = null;
+        });
 
         // Secrets must stay unpredictable, so they can't be seeded from a
         // hydration-stable value the way names are. Generate the initial secret
@@ -419,10 +438,7 @@ export default defineComponent({
         // none yet. That empty value is what hides the picker: there are no
         // global folders, so an unscoped query would ask for `realmId = ''`
         // against a uuid column.
-        const resolvedRealmId = computed<string>(() => props.realmId ||
-            (manager.data.value ? manager.data.value.realmId : '') ||
-            form.realmId ||
-            '');
+        const resolvedRealmId = computed<string>(() => form.realmId || '');
 
         // A folder is realm bound, so the picker lists the tree of that realm.
         // Unlike the realm picker it renders on edit too: a client is movable

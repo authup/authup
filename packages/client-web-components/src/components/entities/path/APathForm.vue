@@ -161,6 +161,20 @@ export default defineComponent({
 
         initForm();
 
+        // An open create form follows the realm it is given.
+        watch(() => props.realmId, () => {
+            if (!isEditing.value) {
+                form.realmId = realmLock.value ?? '';
+            }
+        });
+
+        // A folder hangs under a parent of its own realm only.
+        watch(() => form.realmId, () => {
+            if (!isEditing.value) {
+                form.parentId = null;
+            }
+        });
+
         // A folder can not be its own parent, and the picker lists the whole
         // realm tree, so the record itself is dropped here rather than
         // filtered out of the query.

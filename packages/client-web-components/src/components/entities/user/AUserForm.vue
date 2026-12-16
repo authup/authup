@@ -230,6 +230,20 @@ export default defineComponent({
 
         initForm();
 
+        // An open create form follows the realm it is given, and a folder
+        // does not outlive the realm it was picked in.
+        watch(() => props.realmId, (value) => {
+            if (!isEditing.value) {
+                form.realmId = value ?? '';
+            }
+        });
+
+        watch(() => form.realmId, () => {
+            if (!isEditing.value) {
+                form.pathId = null;
+            }
+        });
+
         const submit = async () => {
             if (busy.value || isInvalid.value) {
                 return;
