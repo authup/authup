@@ -35,3 +35,32 @@ export function useRequestForwardAuthRefusal(event: IAppEvent) : string | undefi
 export function setRequestForwardAuthRefusal(event: IAppEvent, reason: string) : void {
     event.store[refusalSymbol] = reason;
 }
+
+type ForwardAuthParameters = {
+    permission?: string,
+    realm?: string,
+};
+
+/**
+ * Read off the url, not through the query middleware: that one can be turned
+ * off or limited, and drops some names. A permission lost on the way would
+ * admit every active client. Answers `undefined` unless each parameter is
+ * known, given once and not empty.
+ */
+export function readForwardAuthParameters(event: IAppEvent) : ForwardAuthParameters | undefined {
+    const output: ForwardAuthParameters = {};
+
+    for (const [name, value] of event.searchParams) {
+        if (name !== 'permission' && name !== 'realm') {
+            return undefined;
+        }
+
+        if (!value || typeof output[name] !== 'undefined') {
+            return undefined;
+        }
+
+        output[name] = value;
+    }
+
+    return output;
+}

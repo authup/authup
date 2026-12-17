@@ -96,14 +96,14 @@ describe('the forward-auth branch of the authorization middleware', () => {
         });
     });
 
-    function createEvent(query: Record<string, unknown> = {}) {
+    function createEvent(search?: string) {
         return createFakeEvent({
             path: '/forward-auth',
             headers: {
                 authorization: 'Bearer foreign',
                 'x-forwarded-tls-client-cert': CERTIFICATE_HEADER,
             },
-            query,
+            search,
         });
     }
 
@@ -137,13 +137,17 @@ describe('the forward-auth branch of the authorization middleware', () => {
         expect(useRequestForwardAuthRefusal(event)).toContain(`the client ${client.id} is inactive`);
     });
 
-    it('never looks up a realm that is not one string', async () => {
-        const event = createEvent({ realm: ['master', 'other'] });
+    it.each([
+        'realm=master&realm=other',
+        'realm=',
+        'realms=other',
+    ])('never looks up a realm for the query %s', async (search) => {
+        const event = createEvent(search);
 
         await middleware.run(event);
 
         expect(resolveId).not.toHaveBeenCalled();
-        expect(useRequestForwardAuthRefusal(event)).toContain('the realm is unknown');
+        expect(useRequestForwardAuthRefusal(event)).toContain('the query parameters are invalid');
         expect(useRequestForwardAuthClient(event)).toBeUndefined();
     });
 
@@ -176,7 +180,7 @@ describe('ForwardAuthController', () => {
         setRequestScopes(event, [ScopeName.GLOBAL]);
         setRequestIdentity(event, { type: IdentityType.CLIENT, data: createClient() });
 
-        const response = await new ForwardAuthController({}).check(event, 'etl');
+        const response = await new ForwardAuthController({}).check(event);
 
         expect(response.status).toBe(401);
     });

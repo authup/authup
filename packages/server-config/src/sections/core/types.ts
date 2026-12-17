@@ -195,8 +195,9 @@ export type CoreConfig = {
 
     /**
      * Serve GET /forward-auth, through which a reverse proxy asks whether the
-     * client certificate of a request belongs to an active client holding a
-     * permission. Requires certificateSource to be enabled.
+     * client certificate of a request belongs to an active client, and whether
+     * that client holds a permission the proxy names. Requires
+     * certificateSource to be enabled.
      * default: false
      */
     forwardAuthEnabled: boolean,

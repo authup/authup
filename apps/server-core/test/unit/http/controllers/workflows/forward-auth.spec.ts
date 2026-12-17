@@ -225,14 +225,14 @@ describe('GET /forward-auth', () => {
         it.each([
             'unknown-realm',
             '00000000-0000-4000-8000-000000000099',
-            '',
             'master',
         ])('refuses in the realm %j', async (name) => {
             expect((await check(`?permission=${permission.name}&realm=${name}`, CERTIFICATE)).status).toBe(401);
         });
 
-        it('refuses a repeated realm', async () => {
-            expect((await check(`${query}&realm=${realm.name}`, CERTIFICATE)).status).toBe(401);
+        it('refuses a repeated and an empty realm', async () => {
+            expect((await check(`?permission=${permission.name}&realm=`, CERTIFICATE)).status).toBe(400);
+            expect((await check(`${query}&realm=${realm.name}`, CERTIFICATE)).status).toBe(400);
         });
 
         it('refuses a deactivated client on the next request', async () => {
@@ -385,6 +385,12 @@ describe('GET /forward-auth', () => {
             'Permission=import',
             'permissions=import',
             'scope=import',
+            'permission[]=import',
+            'permission[constructor]=import',
+            'constructor=import',
+            '__proto__=import',
+            '=import',
+            'permission%00=import',
         ])('refuses the unknown parameter %s instead of admitting without a permission', async (parameter) => {
             expect((await check(`?${parameter}&realm=${realm.name}`, CERTIFICATE)).status).toBe(400);
         });
@@ -602,6 +608,38 @@ describe('GET /forward-auth', () => {
             expect(warnings).toHaveLength(1);
             expect(warnings[0]).toMatch(/attributes/i);
         });
+    });
+});
+
+describe('GET /forward-auth without the query middleware', () => {
+    const suite = createTestApplication({
+        config: (config) => {
+            config.certificateSource = 'standard';
+            config.forwardAuthEnabled = true;
+            config.middlewareQuery = false;
+        },
+    });
+
+    beforeAll(async () => {
+        await suite.setup();
+    });
+
+    afterAll(async () => {
+        await suite.teardown();
+    });
+
+    it('still reads the permission and the realm', async () => {
+        const { data: realm } = await suite.client.realm.create(createFakeRealm());
+        const permission = await createPermission(suite);
+        const { client } = await createTLSClient(suite, realm.id);
+        const request = (input: string) => httpRequest(suite, 'GET', `/forward-auth${input}`, { headers: CERTIFICATE });
+
+        expect((await request(`?permission=${permission.name}&realm=${realm.name}`)).status).toBe(403);
+
+        await suite.client.clientPermission.create({ clientId: client.id, permissionId: permission.id });
+
+        expect((await request(`?permission=${permission.name}&realm=${realm.name}`)).status).toBe(204);
+        expect((await request(`?permission=${permission.name}`)).status).toBe(401);
     });
 });
 

@@ -698,13 +698,14 @@ check access itself. Leave it out when the API decides on its own, from
 `X-Authup-Subject`.
 
 Two rules deserve attention. A permission without any policy is open to everyone
-elsewhere in Authup; here it needs a grant like any other. The realm reach of a grant is not applied, since an API behind a
+elsewhere in Authup; here it needs a grant. A condition (policy) on that grant is
+not checked then, so bind `system.default` to the permission. The realm reach of a grant is not applied, since an API behind a
 proxy belongs to no realm: a grant with the reach `none` admits as well.
 
 | Status | Meaning |
 |---|---|
 | `204` | Admitted. `X-Authup-Subject` holds the client id, `X-Authup-Subject-Name` the client name. |
-| `400` | `permission` is empty or given more than once, or the proxy sent a parameter other than `permission` and `realm`. |
+| `400` | A parameter is empty or given more than once, or is neither `permission` nor `realm`. |
 | `401` | No certificate, a malformed header, an unknown realm, or no active client for the certificate. |
 | `403` | The named permission does not exist or is not granted to the client. |
 | `404` | The endpoint is off. |

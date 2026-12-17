@@ -20,10 +20,10 @@ import {
     DStatus,
     DTags,
 } from '@routup/decorators';
-import { useRequestQuery } from '@routup/basic/query';
 import type { IAppEvent } from 'routup';
 import { quoteLogValue } from '../../../middleware/index.ts';
 import {
+    readForwardAuthParameters,
     useRequestForwardAuthClient,
     useRequestForwardAuthRefusal,
     useRequestGrants,
@@ -33,32 +33,6 @@ import {
 export type ForwardAuthControllerContext = {
     logger?: Logger,
 };
-
-const PARAMETER_NAMES = ['permission', 'realm'];
-
-/**
- * Without a permission every active client is admitted, so a parameter that
- * names one by mistake (misspelled, empty, repeated) must not count as none.
- */
-function readPermission(event: IAppEvent) : string | undefined {
-    const query = useRequestQuery(event);
-
-    const isUnknown = Object.keys(query).some((name) => !PARAMETER_NAMES.includes(name));
-
-    if (isUnknown) {
-        throw new BadRequestError('Only the parameters permission and realm are supported.');
-    }
-
-    if (!('permission' in query)) {
-        return undefined;
-    }
-
-    if (typeof query.permission !== 'string' || !query.permission) {
-        throw new BadRequestError('The permission parameter must name exactly one permission.');
-    }
-
-    return query.permission;
-}
 
 function isGlobalPermission(binding: PermissionPolicyBinding, name: string) : boolean {
     return binding.permission.name === name &&
@@ -96,7 +70,13 @@ export class ForwardAuthController {
         @DQuery('permission') _permission?: string,
         @DQuery('realm') _realm?: string,
     ): Promise<Response> {
-        const permission = readPermission(event);
+        const parameters = readForwardAuthParameters(event);
+
+        if (!parameters) {
+            throw new BadRequestError('Only the parameters permission and realm are supported, each given once and not empty.');
+        }
+
+        const { permission } = parameters;
         const client = useRequestForwardAuthClient(event);
 
         if (!client) {

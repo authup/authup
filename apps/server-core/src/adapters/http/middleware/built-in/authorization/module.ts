@@ -18,7 +18,6 @@ import { AuthHeaderError } from '@authup/errors';
 import type { Result } from '@authup/kit';
 import type { Logger } from '@authup/server-kit';
 import { useRequestCookie } from '@routup/basic/cookie';
-import { useRequestQuery } from '@routup/basic/query';
 import type { OAuth2TokenPayload } from '@authup/specs';
 import {
     JWTError,
@@ -62,6 +61,7 @@ import {
     extractClientCertificateEvidence,
     getRequestRealmId,
     isSameOriginRequest,
+    readForwardAuthParameters,
     setRequestForwardAuthClient,
     setRequestForwardAuthRefusal,
     setRequestGrantsResolver,
@@ -249,8 +249,15 @@ export class AuthorizationMiddleware {
             return;
         }
 
-        const { realm = REALM_MASTER_NAME } = useRequestQuery(event);
-        const realmId = typeof realm === 'string' ? await ctx.realmRepository.resolveId(realm) : null;
+        const parameters = readForwardAuthParameters(event);
+
+        if (!parameters) {
+            refuse('the query parameters are invalid');
+
+            return;
+        }
+
+        const realmId = await ctx.realmRepository.resolveId(parameters.realm ?? REALM_MASTER_NAME);
 
         if (!realmId) {
             refuse('the realm is unknown');
