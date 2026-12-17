@@ -7,7 +7,7 @@
 
 import type { ObjectLiteral } from '@authup/kit';
 import type { SchemaDescription } from '@rapiq/core';
-import type { RequestBaseOptions, Response } from 'hapic';
+import type { AuthorizationHeader, RequestBaseOptions, Response } from 'hapic';
 import type { EntityQueryInput } from '../helpers/index.ts';
 
 /**
@@ -59,11 +59,13 @@ export type DomainEntityID<T> = T extends DomainEntityWithID ?
 /**
  * Per-call request options, the trailing argument of every api method:
  * `signal` aborts the call, `timeout` (milliseconds) overrides the
- * client's own for this call. Absent, the client defaults apply.
+ * client's own for this call, `authorizationHeader` sends another credential
+ * than the client's own. Absent, the client defaults apply.
  */
 export type APIRequestOptions = {
     signal?: AbortSignal,
     timeout?: number,
+    authorizationHeader?: string | AuthorizationHeader,
 };
 
 /**

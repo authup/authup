@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AuthorizationHeader, RequestBaseOptions } from 'hapic';
+import type { RequestBaseOptions } from 'hapic';
 import { stringifyAuthorizationHeader } from 'hapic';
 import type { APIRequestOptions, ClientOwnedRequestOptions } from './types-base.ts';
 
@@ -14,7 +14,7 @@ import type { APIRequestOptions, ClientOwnedRequestOptions } from './types-base.
  * explicit `authorizationHeader` are taken from the caller's options.
  */
 export function buildRequestConfig(
-    options?: APIRequestOptions & { authorizationHeader?: string | AuthorizationHeader },
+    options?: APIRequestOptions,
 ) : RequestBaseOptions | undefined {
     if (!options) {
         return undefined;
