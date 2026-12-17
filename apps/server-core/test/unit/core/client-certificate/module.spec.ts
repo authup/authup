@@ -489,6 +489,128 @@ describe('ClientCertificateValidator with certificate identities', () => {
         await expectRefused(present(certificate, [await buildIntermediate(ExtendedKeyUsage.serverAuth)]));
     });
 
+    describe('with intermediates of one subject and key', () => {
+        const uri = buildClientCertificateURI(CLIENT_ID);
+
+        let certificate: X509Certificate;
+        let usable: X509Certificate;
+        let unusable: [string, X509Certificate][];
+
+        beforeAll(async () => {
+            const keys = await createKeys();
+            const buildIntermediate = (data: Partial<CertificateInput> = {}) => issue({
+                subject: 'CN=Site Sub CA',
+                keys,
+                ca: true,
+                ...data,
+            });
+
+            certificate = await issue({
+                issuer: 'CN=Site Sub CA',
+                signingKey: keys.privateKey,
+                extensions: [new SubjectAlternativeNameExtension([{ type: 'url', value: uri }])],
+            });
+            usable = await buildIntermediate();
+            unusable = [
+                ['for servers only', await buildIntermediate({ usages: [ExtendedKeyUsage.serverAuth] })],
+                ['expired', await buildIntermediate({ expired: true })],
+                ['no CA', await buildIntermediate({ ca: false })],
+            ];
+        });
+
+        it.each([
+            ['with an identity', true],
+            ['by the URI rule', false],
+        ])('finds the usable one in any order %s', async (_label, withIdentity) => {
+            const anchor = trust(ca);
+
+            if (withIdentity) {
+                identify(anchor);
+            }
+
+            for (const [label, other] of unusable) {
+                for (const chain of [[other, usable], [usable, other]]) {
+                    await expect(
+                        validator.validateForAuthentication(client(), present(certificate, chain)),
+                        label,
+                    ).resolves.toBeUndefined();
+                }
+
+                await expect(validator.validateForAuthentication(client(), present(certificate, [other])), label)
+                    .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+            }
+        });
+
+        it('finds the anchor below an issuer that may not issue client certificates', async () => {
+            const [upperKeys, lowerKeys] = await Promise.all([createKeys(), createKeys()]);
+            const buildUpper = (usages?: string[]) => issue({
+                subject: 'CN=Upper CA',
+                keys: upperKeys,
+                ca: true,
+                usages,
+            });
+            const lower = await issue({
+                subject: 'CN=Lower CA',
+                issuer: 'CN=Upper CA',
+                keys: lowerKeys,
+                signingKey: upperKeys.privateKey,
+                ca: true,
+            });
+            const below = await issue({ issuer: 'CN=Lower CA', signingKey: lowerKeys.privateKey });
+
+            identify(trust(ca));
+
+            await expectAccepted(present(below, [
+                lower,
+                await buildUpper([ExtendedKeyUsage.serverAuth]),
+                await buildUpper(),
+            ]));
+        });
+
+        it('bounds the signature verifications when no path is usable', async () => {
+            const chain = await Promise.all(Array.from({ length: 12 }, () => issue({
+                subject: CA_NAME,
+                keys: caKeys,
+                ca: true,
+                usages: [ExtendedKeyUsage.serverAuth],
+            })));
+            const verify = vi.spyOn(crypto.subtle, 'verify');
+
+            try {
+                identify(trust(await createCertificate({
+                    subject: CA_NAME,
+                    issuer: CA_NAME,
+                    keys: caKeys,
+                    signingKey: caKeys.privateKey,
+                    ca: true,
+                    expired: true,
+                })));
+
+                await expectRefused(present(leaf, chain));
+                expect(verify.mock.calls.length).toBeGreaterThan(64);
+                expect(verify.mock.calls.length).toBeLessThanOrEqual(128);
+            } finally {
+                verify.mockRestore();
+            }
+        });
+    });
+
+    it('refuses through an anchor that can not be decoded and tries the next', async () => {
+        const broken = await issue({
+            subject: CA_NAME,
+            keys: caKeys,
+            ca: true,
+            extensions: [new Extension('2.5.29.15', false, new Uint8Array())],
+        });
+        const anchor = trust(broken);
+
+        identify(anchor);
+        await expectRefused(present(leaf));
+
+        identify(trust(ca));
+        await expectAccepted(present(leaf));
+    });
+
     describe('with a certificate that can not be decoded', () => {
         const EXTENSIONS = [
             ['basicConstraints', '2.5.29.19'],
