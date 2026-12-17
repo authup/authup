@@ -32,7 +32,7 @@ import {
 } from '@authup/server-kit';
 import type { EventRequestContext, IEventService } from '../event/index.ts';
 import { parseCertificateChain } from '../../key/index.ts';
-import { assertTrustAnchorUnused, buildTrustAnchorEvent, pickTrustAnchorAuditFields } from './helpers.ts';
+import { buildTrustAnchorEvent, pickTrustAnchorAuditFields, removeUnusedTrustAnchor } from './helpers.ts';
 import type {
     ITrustAnchorRepository,
     ITrustAnchorService,
@@ -303,23 +303,13 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
                 data: { [BuiltInPolicyType.ATTRIBUTES]: before },
             });
 
-            await this.repository.transaction(async (repository) => {
-                const current = await repository.findOneBy({ id: entityId });
+            const removed = await removeUnusedTrustAnchor(this.repository, entityId, { assert: (current) => assertRowUnchanged(before, current) });
 
-                if (!current) {
-                    throw new EntityNotFoundError();
-                }
+            if (!removed) {
+                throw new EntityNotFoundError();
+            }
 
-                assertRowUnchanged(before, current);
-
-                // Creating an identity takes the lock held here, so none can
-                // be added between the count and the cascade.
-                await assertTrustAnchorUnused(current, repository);
-
-                await repository.remove(current);
-            });
-
-            return stored;
+            return removed;
         });
 
         await this.recordEvent(EventName.DELETED, deleted, actor);

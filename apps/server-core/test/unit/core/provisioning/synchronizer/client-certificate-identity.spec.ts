@@ -100,6 +100,19 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
         expect(repository.getAll()).toHaveLength(0);
     });
 
+    it('should name the entry whose anchor was deleted meanwhile and still add the others', async () => {
+        const other = trustAnchorRepository.seed({ name: 'other-ca', realmId: realm.id });
+
+        repository.beforeTransaction = () => {
+            repository.deletedTrustAnchorIds.add(anchor.id);
+        };
+
+        await expect(synchronizer.synchronizeMany([buildInput(), buildInput({ trustAnchor: 'other-ca' })]))
+            .rejects.toThrow(/'partner-ca'.*'etl-job'.*'acme'/);
+
+        expect(repository.getAll()).toEqual([expect.objectContaining({ trustAnchorId: other.id })]);
+    });
+
     it('should not find an anchor of another realm', async () => {
         trustAnchorRepository.seed({ name: 'foreign-ca', realmId: randomUUID() });
 

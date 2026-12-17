@@ -191,6 +191,62 @@ describe('core/provisioning/synchronizer/trust-anchor', () => {
         expect(repository.getAll()).toHaveLength(1);
     });
 
+    it('should refuse removing an anchor an identity names since the transaction opened', async () => {
+        await synchronizer.synchronize(buildInput());
+
+        eventService.recordCalls = [];
+        repository.beforeTransaction = () => {
+            repository.uses.set(repository.getAll()[0]!.id, 1);
+        };
+
+        const message = await readFailure(buildInput({}, { type: ProvisioningEntityStrategyType.ABSENT }));
+
+        expect(message).toMatch(/'partner-ca'.*'acme'.*in use/);
+        expect(repository.getAll()).toHaveLength(1);
+        expect(eventService.recordCalls).toEqual([]);
+    });
+
+    it('should neither fail nor record a removal a request made first', async () => {
+        await synchronizer.synchronize(buildInput());
+
+        eventService.recordCalls = [];
+        repository.beforeTransaction = () => repository.remove(repository.getAll()[0]!);
+
+        await synchronizer.synchronize(buildInput({}, { type: ProvisioningEntityStrategyType.ABSENT }));
+
+        expect(eventService.recordCalls).toEqual([]);
+    });
+
+    it.each([
+        ProvisioningEntityStrategyType.MERGE,
+        ProvisioningEntityStrategyType.REPLACE,
+    ] as const)('should not bring an anchor back on a %s that a request deleted meanwhile', async (type) => {
+        await synchronizer.synchronize(buildInput());
+
+        eventService.recordCalls = [];
+        repository.beforeTransaction = () => repository.remove(repository.getAll()[0]!);
+
+        const message = await readFailure(buildInput({ certificate: CA_PEM, enabled: false }, { type }));
+
+        expect(message).toMatch(/'partner-ca'.*'acme'/);
+        expect(repository.getAll()).toHaveLength(0);
+        expect(eventService.recordCalls).toEqual([]);
+    });
+
+    it('should record nothing for a change a request made first', async () => {
+        await synchronizer.synchronize(buildInput());
+
+        eventService.recordCalls = [];
+        repository.beforeTransaction = async () => {
+            await repository.save({ ...repository.getAll()[0]!, enabled: false });
+        };
+
+        await synchronizer.synchronize(buildInput({ enabled: false }, { type: ProvisioningEntityStrategyType.MERGE }));
+
+        expect(repository.getAll()[0]!.enabled).toBe(false);
+        expect(eventService.recordCalls).toEqual([]);
+    });
+
     it('should record what changed, without an actor and without the certificate', async () => {
         const merge = { type: ProvisioningEntityStrategyType.MERGE } as const;
 

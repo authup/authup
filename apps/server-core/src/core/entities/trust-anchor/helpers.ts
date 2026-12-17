@@ -10,7 +10,7 @@ import type { EventName, TrustAnchor } from '@authup/core-kit';
 import { EntityConflictError } from '@authup/errors';
 import { buildEntityDiff } from '../event/index.ts';
 import type { EventRecordInput } from '../event/index.ts';
-import type { ITrustAnchorRepository, TrustAnchorAuditFields } from './types.ts';
+import type { ITrustAnchorRepository, TrustAnchorAuditFields, TrustAnchorRemoveOptions } from './types.ts';
 
 export function pickTrustAnchorAuditFields(entity: TrustAnchor): TrustAnchorAuditFields {
     return {
@@ -48,17 +48,38 @@ export function buildTrustAnchorEvent(
 }
 
 /**
- * The foreign key cascades, so that a realm can be deleted; removing an
- * anchor on its own must not take identities along.
+ * Removes the anchor unless an identity names it, and answers the removed
+ * row, or null when there is none. The foreign key cascades, so that a realm
+ * can be deleted; removing an anchor on its own must not take identities
+ * along. Creating an identity takes the lock held here, so none can be added
+ * between the count and the cascade.
  */
-export async function assertTrustAnchorUnused(
-    entity: TrustAnchor,
-    repository: Pick<ITrustAnchorRepository, 'countUses'>,
-    label = 'The trust anchor',
-): Promise<void> {
-    const uses = await repository.countUses(entity.id);
+export async function removeUnusedTrustAnchor(
+    repository: ITrustAnchorRepository,
+    id: string,
+    options: TrustAnchorRemoveOptions = {},
+): Promise<TrustAnchor | null> {
+    return repository.transaction(async (locked) => {
+        const current = await locked.findOneBy({ id });
 
-    if (uses > 0) {
-        throw new EntityConflictError(`${label} is still in use (${uses} reference${uses === 1 ? '' : 's'}).`);
-    }
+        if (!current) {
+            return null;
+        }
+
+        options.assert?.(current);
+
+        const uses = await locked.countUses(id);
+
+        if (uses > 0) {
+            const { label = 'The trust anchor' } = options;
+
+            throw new EntityConflictError(`${label} is still in use (${uses} reference${uses === 1 ? '' : 's'}).`);
+        }
+
+        const output = { ...current };
+
+        await locked.remove(current);
+
+        return output;
+    });
 }

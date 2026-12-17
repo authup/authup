@@ -31,6 +31,18 @@ export interface ITrustAnchorRepository extends IEntityRepository<TrustAnchor> {
 
 export type TrustAnchorAuditFields = Pick<TrustAnchor, 'name' | 'enabled'>;
 
+export type TrustAnchorRemoveOptions = {
+    /**
+     * Throws when the locked row must not be removed.
+     */
+    assert?: (current: TrustAnchor) => void,
+
+    /**
+     * How the refusal of an anchor in use names it.
+     */
+    label?: string,
+};
+
 export type TrustAnchorServiceReadOptions = {
     /**
      * Route-scoped realm (nested `/realms/:realmId/trust-anchors`

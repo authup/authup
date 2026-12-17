@@ -12,7 +12,7 @@ import { pickRecord } from '@authup/kit';
 import type { Logger } from '@authup/server-kit';
 import type { X509Certificate } from 'node:crypto';
 import type { IEventService } from '../../../entities/event/types.ts';
-import { assertTrustAnchorUnused, buildTrustAnchorEvent, pickTrustAnchorAuditFields } from '../../../entities/trust-anchor/helpers.ts';
+import { buildTrustAnchorEvent, pickTrustAnchorAuditFields, removeUnusedTrustAnchor } from '../../../entities/trust-anchor/helpers.ts';
 import type { ITrustAnchorRepository } from '../../../entities/trust-anchor/types.ts';
 import { parseCertificateChain } from '../../../key/index.ts';
 import type { TrustAnchorProvisioningEntity } from '../../entities/trust-anchor/index.ts';
@@ -47,13 +47,14 @@ export class TrustAnchorProvisioningSynchronizer extends BaseProvisioningSynchro
         });
 
         if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
-            if (entity) {
-                await assertTrustAnchorUnused(entity, this.repository, this.describe(input.attributes));
+            const removed = entity && await removeUnusedTrustAnchor(
+                this.repository,
+                entity.id,
+                { label: this.describe(input.attributes) },
+            );
 
-                const event = buildTrustAnchorEvent(EventName.DELETED, entity);
-
-                await this.repository.remove(entity);
-                await this.eventService.record(event);
+            if (removed) {
+                await this.eventService.record(buildTrustAnchorEvent(EventName.DELETED, removed));
             }
 
             return {
@@ -76,12 +77,12 @@ export class TrustAnchorProvisioningSynchronizer extends BaseProvisioningSynchro
                     this.assertCertificateUnchanged(entity, declared);
                 }
 
-                return { ...input, attributes: await this.setEnabled(entity, declared.enabled ?? entity.enabled) };
+                return { ...input, attributes: await this.setEnabled(entity, declared.enabled ?? entity.enabled, input.attributes) };
             }
             case ProvisioningEntityStrategyType.REPLACE:
                 this.assertCertificateUnchanged(entity, input.attributes);
 
-                return { ...input, attributes: await this.setEnabled(entity, input.attributes.enabled ?? true) };
+                return { ...input, attributes: await this.setEnabled(entity, input.attributes.enabled ?? true, input.attributes) };
         }
 
         if (input.attributes.certificate) {
@@ -110,15 +111,34 @@ export class TrustAnchorProvisioningSynchronizer extends BaseProvisioningSynchro
         return entity;
     }
 
-    protected async setEnabled(entity: TrustAnchor, enabled: boolean): Promise<TrustAnchor> {
+    /**
+     * Writes the locked row only: saving one that a request deleted meanwhile
+     * would insert it again.
+     */
+    protected async setEnabled(entity: TrustAnchor, enabled: boolean, attributes: Attributes): Promise<TrustAnchor> {
         if (entity.enabled === enabled) {
             return entity;
         }
 
-        const previous = pickTrustAnchorAuditFields(entity);
-        const saved = await this.repository.save(this.repository.merge(entity, { enabled }));
+        const { previous, saved } = await this.repository.transaction(async (repository) => {
+            const current = await repository.findOneBy({ id: entity.id });
 
-        await this.eventService.record(buildTrustAnchorEvent(EventName.UPDATED, saved, previous));
+            if (!current) {
+                throw new ValidationError(`${this.describe(attributes)} was deleted while it was provisioned.`);
+            }
+
+            const fields = pickTrustAnchorAuditFields(current);
+
+            if (current.enabled === enabled) {
+                return { previous: fields, saved: current };
+            }
+
+            return { previous: fields, saved: await repository.save(repository.merge(current, { enabled })) };
+        });
+
+        if (previous.enabled !== saved.enabled) {
+            await this.eventService.record(buildTrustAnchorEvent(EventName.UPDATED, saved, previous));
+        }
 
         return saved;
     }

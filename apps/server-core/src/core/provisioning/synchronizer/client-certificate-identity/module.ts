@@ -136,7 +136,7 @@ export class ClientCertificateIdentityProvisioningSynchronizer
         const trustAnchor = await this.findTrustAnchor(attributes);
 
         if (!trustAnchor) {
-            throw new ValidationError(`The trust anchor of ${this.describe(attributes)} does not exist in the realm.`);
+            throw this.createTrustAnchorMissingError(attributes);
         }
 
         // A case-insensitive collation answers a value that differs in case,
@@ -167,13 +167,21 @@ export class ClientCertificateIdentityProvisioningSynchronizer
             return false;
         }
 
-        await this.repository.save(this.repository.create({
+        const entity = this.repository.create({
             clientId: client.id,
             trustAnchorId: trustAnchor.id,
             type,
             value,
             realmId: client.realmId,
-        }));
+        });
+
+        await this.repository.transaction(async (repository) => {
+            if (!await repository.lockTrustAnchor(trustAnchor.id)) {
+                throw this.createTrustAnchorMissingError(attributes);
+            }
+
+            await repository.save(entity);
+        });
 
         return true;
     }
@@ -235,6 +243,10 @@ export class ClientCertificateIdentityProvisioningSynchronizer
                 cause: e,
             });
         }
+    }
+
+    protected createTrustAnchorMissingError(attributes: Attributes): ValidationError {
+        return new ValidationError(`The trust anchor of ${this.describe(attributes)} does not exist in the realm.`);
     }
 
     protected describe(attributes: Attributes): string {
