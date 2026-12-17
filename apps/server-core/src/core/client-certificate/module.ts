@@ -34,9 +34,6 @@ import type {
     IClientCertificateValidator,
 } from './types.ts';
 
-// As ids are stored; anything else is a driver error on postgres.
-const CLIENT_ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-
 const MAX_CHAIN_DEPTH = 10;
 const CERTIFICATE_BLOCK_PATTERN = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g;
 
@@ -208,13 +205,17 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
         const [uri, ...others] = readClientCertificateURIs(evidence.certificate);
         const clientId = uri?.slice(CLIENT_CERTIFICATE_URI_PREFIX.length);
 
-        if (!clientId || others.length > 0 || !CLIENT_ID_PATTERN.test(clientId)) {
+        if (!clientId || others.length > 0) {
             return null;
         }
 
         const client = await this.identityResolver.resolveById(IdentityType.CLIENT, clientId);
 
-        if (client?.type !== IdentityType.CLIENT || client.data.realmId !== realmId) {
+        if (
+            client?.type !== IdentityType.CLIENT ||
+            client.data.id !== clientId ||
+            client.data.realmId !== realmId
+        ) {
             return null;
         }
 
