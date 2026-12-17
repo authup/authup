@@ -74,14 +74,6 @@ describe('ClientCertificateIdentityValidator', () => {
         expect(output).not.toHaveProperty('realmId');
     });
 
-    it('should require the type and the value on provisioning', async () => {
-        const input = { type: ClientCertificateIdentityType.DNS, value: 'etl.example.com' };
-
-        await expect(validator.run({ type: input.type }, { group: ValidatorGroup.PROVISIONING })).rejects.toThrow();
-        await expect(validator.run({ value: input.value }, { group: ValidatorGroup.PROVISIONING })).rejects.toThrow();
-        await expect(validator.run(input, { group: ValidatorGroup.PROVISIONING })).resolves.toEqual(input);
-    });
-
     it('should offer nothing to update', async () => {
         await expect(validator.run(buildInput(), { group: ValidatorGroup.UPDATE })).resolves.toEqual({});
     });

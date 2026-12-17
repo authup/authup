@@ -31,9 +31,11 @@ Core logic lives in `core/provisioning/`, wiring in `app/modules/provisioning/`.
 - **`app/modules/provisioning/sources/`**: `default` (built-ins), `file`
   (`.json`, `.yaml`, `.ts`, `.js`), `composite`.
 - **The composite source DEEP-MERGES colliding entries** (key
-  `name:realmId:clientId`, a nameless entry keying on its `path` or `audience`), never replaces wholesale: a mounted file declaring
-  the master realm to add one client must not displace the default source's
-  admin user and `system` client relations. Later source wins per scalar;
+  `name:realmId:clientId`, a nameless entry keying on its `path`, its
+  `audience`, or its trust anchor, type and value), never replaces wholesale: a
+  mounted file declaring the master realm to add one client must not displace
+  the default source's admin user and `system` client relations. Later source
+  wins per scalar;
   relation lists union (entity lists recurse by key, scalar lists dedup);
   policy `extraAttributes` merge per key with the later source winning (they
   are configuration, not a set); `strategy` is replaced only when the later
@@ -69,9 +71,18 @@ config-gated `assignDefaultPolicy` backfill.
 
 - Graph: policies, permissions, roles, scopes, realms.
 - Per realm (`RealmProvisioningSynchronizer`): scopes, paths, policies,
-  permissions, roles, clients (with their own policies, then permissions and
-  roles), users, and only then
-  every relation binding (#3854). The synchronizers queue their junction
+  permissions, roles, trust anchors, clients (with their own policies, then
+  permissions and roles), users, then every relation binding (#3854), then
+  trust anchors declared `absent` (one still in use is refused). **Additions
+  before removals**: a removal of `absent` identities or anchors goes through
+  the context's `finalize`, which runs only when nothing of the realm failed.
+  Otherwise a typo takes the old CA away and leaves the client on the URI SAN
+  rule. What is known to fail there (two additions waiting for one row, an
+  anchor that stays in use) is refused before it is queued. So a check of an
+  identity that needs the client's id (`assertCertificateValueOwner`) belongs
+  with the additions.
+  A `urn:authup:client:` identity that can never apply (wildcard entry, or a
+  `createOnly` client) is refused before anything is written. The synchronizers queue their junction
   writes on the `ProvisioningSynchronizeContext` the realm hands down, so a
   relation resolves whatever order the file declares its ends in; binding
   inline made a client's realm permissions miss on the first boot, which
@@ -126,9 +137,10 @@ a bare `*` is an alias token.
 - **Relations only.** Realm-level attributes and `strategy` are rejected
   (`RealmWildcardProvisioningValidator`); a partial pattern like `tenant-*`
   fails the ordinary name check. Child strategies keep the full vocabulary.
-  `createOnly` binds a user's or client's declared roles, permissions and
-  scopes only on the pass that creates it, except a `builtIn` client (only
-  provisioning writes it, so system clients stay extendable).
+  `createOnly` binds a user's or client's declared roles, permissions,
+  scopes and certificate identities only on the pass that creates it, except a
+  `builtIn` client (only provisioning writes it, so system clients stay
+  extendable).
 - **Expansion.** `ProvisionerModule.setup` folds the wildcard entries (shared
   helpers in `core/provisioning/merge/`) and deep-merges the result UNDER every
   explicit realm entry, with the composite-source rules (explicit wins). A

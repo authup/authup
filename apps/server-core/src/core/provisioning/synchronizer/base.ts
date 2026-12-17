@@ -35,6 +35,19 @@ export abstract class BaseProvisioningSynchronizer<T> implements IProvisioningSy
         await task();
     }
 
+    /**
+     * Run now, or in the final step of the context's set.
+     */
+    protected async finalize(task: () => Promise<void>, context?: ProvisioningSynchronizeContext): Promise<void> {
+        if (context) {
+            context.finalize(task);
+
+            return;
+        }
+
+        await task();
+    }
+
     // canonical identifier form: provisioning sources may carry raw names.
     // The file source validates (and canonicalizes) with the PROVISIONING
     // group, but the default source and programmatic sources bypass that

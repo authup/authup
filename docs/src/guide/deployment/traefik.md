@@ -71,3 +71,25 @@ Traefik should request, not authorize, the certificate. Do not duplicate every
 realm trust anchor into Traefik: that creates two trust stores with different
 reload and realm semantics. For the complete client configuration and token
 behavior, see [OAuth Client Certificates](../user/client-certificates.md).
+
+## Protect an API with client certificates
+
+Authup can decide per request whether a client certificate may reach an API,
+see [GET /forward-auth](../development/api-oauth2.md#forward-auth-for-a-reverse-proxy).
+Traefik's `forwardAuth` middleware can call that endpoint, but the certificate
+does not arrive in a form Authup reads: Traefik 3 writes the bare base64
+certificate into `X-Forwarded-Tls-Client-Cert`, without the PEM markers
+(tested with 3.8). Authup treats that header as malformed and refuses every
+request with `401`. Use [NGINX](./nginx.md#protect-an-api-with-client-certificates)
+in front of such an API, or a gateway that emits the RFC 9440 `Client-Cert`
+header with `CERTIFICATE_SOURCE=standard`.
+
+With any other proxy:
+
+- remove `Client-Cert`, `Client-Cert-Chain` and `X-Forwarded-Tls-Client-Cert`
+  of the caller before the check;
+- call the endpoint with `GET`. With Traefik's `preserveRequestMethod` every
+  request except `GET` and `HEAD` is refused with `405`;
+- count only a `2xx` answer as permitted;
+- check the whole API and list the open routes, never the reverse
+  ([why](./nginx.md#protect-an-api-with-client-certificates)).

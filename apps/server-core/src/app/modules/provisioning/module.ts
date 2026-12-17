@@ -6,6 +6,7 @@
  */
 import type {
     Client,
+    ClientCertificateIdentity,
     ClientPermission,
     ClientRole,
     ClientScope,
@@ -22,6 +23,7 @@ import type {
 import type { DataSource, Repository } from 'typeorm';
 import { withDatabaseLock } from 'typeorm-extension';
 import {
+    ClientCertificateIdentityEntity,
     ClientEntity,
     ClientPermissionEntity,
     ClientRoleEntity,
@@ -45,6 +47,7 @@ import { PolicyRepository } from '../database/repositories/policy/index.ts';
 import { convertLegacyAttributes } from '../database/repositories/attribute/index.ts';
 import type { IContainer } from 'eldin';
 import {
+    ClientCertificateIdentityProvisioningSynchronizer,
     ClientProvisioningSynchronizer,
     ClientTokenExchangeCapabilityProvisioningSynchronizer,
     GraphProvisioningSynchronizer,
@@ -54,8 +57,10 @@ import {
     RealmProvisioningSynchronizer,
     RoleProvisioningSynchronizer,
     ScopeProvisioningSynchronizer,
+    TrustAnchorProvisioningSynchronizer,
     UserProvisioningSynchronizer,
 } from '../../../core/provisioning/synchronizer/index.ts';
+import { assertCertificateIdentitiesConsistent } from '../../../core/provisioning/entities/index.ts';
 import type { RealmProvisioningRelations } from '../../../core/provisioning/entities/index.ts';
 import {
     WildcardRealmProvisioner,
@@ -66,6 +71,7 @@ import type { IProvisioningSource } from '../../../core/provisioning/types.ts';
 import { PROVISIONING_DATABASE_LOCK, ProvisioningInjectionKey } from './constants.ts';
 import { ProvisioningRealmRepairer } from './realm-repairer.ts';
 import {
+    ClientCertificateIdentityRepositoryAdapter,
     ClientPermissionRepositoryAdapter,
     ClientRepositoryAdapter,
     ClientRoleRepositoryAdapter,
@@ -80,6 +86,7 @@ import {
     RolePermissionRepositoryAdapter,
     RoleRepositoryAdapter,
     ScopeRepositoryAdapter,
+    TrustAnchorRepositoryAdapter,
     UserPermissionRepositoryAdapter,
     UserRepositoryAdapter,
     UserRoleRepositoryAdapter,
@@ -171,6 +178,12 @@ export class ProvisionerModule implements IModule {
             wildcardVariants = expandWildcardRealmEntry(wildcardEntry, data);
         }
 
+        assertCertificateIdentitiesConsistent([
+            // first, since its clients are merged into every explicit entry
+            ...(wildcardEntry ? [wildcardEntry] : []),
+            ...(data.realms ?? []),
+        ]);
+
         const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
         const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
 
@@ -259,6 +272,11 @@ export class ProvisionerModule implements IModule {
             ),
         });
 
+        const trustAnchorRepository = new TrustAnchorRepositoryAdapter(dataSource);
+        const certificateIdentityRepository = new ClientCertificateIdentityRepositoryAdapter(
+            container.resolve<Repository<ClientCertificateIdentity>>(ClientCertificateIdentityEntity),
+        );
+
         const clientSynchronizer = new ClientProvisioningSynchronizer({
             clientRepository,
             pathRepository,
@@ -279,6 +297,10 @@ export class ProvisionerModule implements IModule {
             roleSynchronizer,
             permissionSynchronizer,
             policySynchronizer,
+            certificateIdentitySynchronizer: new ClientCertificateIdentityProvisioningSynchronizer({
+                repository: certificateIdentityRepository,
+                trustAnchorRepository,
+            }),
             tokenExchangeCapabilitySynchronizer: new ClientTokenExchangeCapabilityProvisioningSynchronizer({
                 repository: new ClientTokenExchangeCapabilityRepositoryAdapter(
                     container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
@@ -317,6 +339,11 @@ export class ProvisionerModule implements IModule {
             userSynchronizer,
             scopeSynchronizer,
             pathSynchronizer,
+            trustAnchorSynchronizer: new TrustAnchorProvisioningSynchronizer({
+                repository: trustAnchorRepository,
+                eventService: container.resolve(DatabaseInjectionKey.EventService),
+                logger,
+            }),
         });
 
         const rootSynchronizer = new GraphProvisioningSynchronizer({

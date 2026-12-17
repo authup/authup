@@ -8,6 +8,16 @@
 import { isObject } from '@authup/kit';
 import type { MergeProvisioningOptions, MergeableProvisioningEntity } from './types.ts';
 
+function buildCertificateIdentityKey(
+    {
+        trustAnchor,
+        type,
+        value,
+    }: MergeableProvisioningEntity['attributes'],
+): string | undefined {
+    return trustAnchor && type && value ? `${trustAnchor}/${type}/${value}` : undefined;
+}
+
 export function buildProvisioningEntityKey(
     attributes: MergeableProvisioningEntity['attributes'],
 ): string | undefined {
@@ -17,7 +27,12 @@ export function buildProvisioningEntityKey(
     // create would then delete and recreate that subtree on every boot
     // a token exchange capability has no name either; it is unique per client
     // and audience
-    const identifier = attributes.name || attributes.path || attributes.audience;
+    // a certificate identity is unique per trust anchor, type and value; neither
+    // of the first two carries a slash, so the parts can not run into each other
+    const identifier = attributes.name ||
+        attributes.path ||
+        attributes.audience ||
+        buildCertificateIdentityKey(attributes);
 
     if (!identifier) {
         return undefined;

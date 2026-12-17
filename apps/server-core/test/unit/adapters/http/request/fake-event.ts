@@ -21,6 +21,7 @@ export type FakeEventInit = {
     headers?: Record<string, string>,
     cookies?: Record<string, string>,
     query?: Record<string, any>,
+    search?: string,
     body?: Record<string, any>,
     store?: Record<string | symbol, unknown>,
 };
@@ -49,7 +50,7 @@ export function createFakeEvent(init: FakeEventInit = {}): IAppEvent {
         method: init.method || 'GET',
         mountPath: '',
         headers,
-        searchParams: new URLSearchParams(),
+        searchParams: new URLSearchParams(init.search),
         store,
         // A response envelope, so a helper that WRITES (a cookie, a header) can
         // be asserted rather than silently throwing into a caller's catch.

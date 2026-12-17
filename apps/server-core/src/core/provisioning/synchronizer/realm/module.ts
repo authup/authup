@@ -14,6 +14,7 @@ import type { PathProvisioningEntity } from '../../entities/path/index.ts';
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
 import type { RealmProvisioningEntity } from '../../entities/realm/index.ts';
 import type { RoleProvisioningEntity } from '../../entities/role/index.ts';
+import type { TrustAnchorProvisioningEntity } from '../../entities/trust-anchor/index.ts';
 import type { UserProvisioningEntity } from '../../entities/user/index.ts';
 import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
 import type { IProvisioningSynchronizer, ProvisioningSynchronizeContext } from '../../types.ts';
@@ -37,6 +38,8 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
 
     protected pathSynchronizer : IProvisioningSynchronizer<PathProvisioningEntity>;
 
+    protected trustAnchorSynchronizer: IProvisioningSynchronizer<TrustAnchorProvisioningEntity>;
+
     constructor(ctx: RealmProvisioningSynchronizerContext) {
         super();
 
@@ -48,6 +51,7 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
         this.userSynchronizer = ctx.userSynchronizer;
         this.scopeSynchronizer = ctx.scopeSynchronizer;
         this.pathSynchronizer = ctx.pathSynchronizer;
+        this.trustAnchorSynchronizer = ctx.trustAnchorSynchronizer;
     }
 
     async synchronize(input: RealmProvisioningEntity): Promise<RealmProvisioningEntity> {
@@ -103,10 +107,15 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
         // a permission another client owns) binds only once both exist,
         // whatever order the file declares them in (#3854).
         const deferred: Array<() => Promise<void>> = [];
+        const final: Array<() => Promise<void>> = [];
         const context: ProvisioningSynchronizeContext = {
             defer: (task) => {
                 deferred.push(task);
             },
+            finalize: (task) => {
+                final.push(task);
+            },
+            trustAnchorUses: new Map(),
         };
 
         // A failing entity still lets the bindings queued before it run:
@@ -139,6 +148,18 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
 
         if (errors.length > 0) {
             throw errors[0];
+        }
+
+        // Only on a pass that failed nowhere. The anchors come last: one is
+        // removable once the clients gave up their identities naming it.
+        // They are judged now, by what the queued tasks will leave.
+        await this.trustAnchorSynchronizer.synchronizeMany(
+            this.collectTrustAnchors(input, attributes).filter((child) => this.isAbsent(child)),
+            context,
+        );
+
+        for (const task of final) {
+            await task();
         }
 
         return {
@@ -215,6 +236,10 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
             await this.roleSynchronizer.synchronizeMany(roles, context);
         }
 
+        await this.trustAnchorSynchronizer.synchronizeMany(
+            this.collectTrustAnchors(input, attributes).filter((child) => !this.isAbsent(child)),
+        );
+
         if (input.relations && input.relations.clients) {
             const clients = input.relations.clients.map(
                 (child) => {
@@ -240,5 +265,18 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
         });
 
         await this.userSynchronizer.synchronizeMany(users, context);
+    }
+
+    protected collectTrustAnchors(input: RealmProvisioningEntity, attributes: Realm): TrustAnchorProvisioningEntity[] {
+        return (input.relations?.trustAnchors ?? []).map((child) => {
+            child.attributes.realmId = attributes.id;
+            child.attributes.realm = attributes;
+
+            return child;
+        });
+    }
+
+    protected isAbsent(child: TrustAnchorProvisioningEntity): boolean {
+        return child.strategy?.type === ProvisioningEntityStrategyType.ABSENT;
     }
 }

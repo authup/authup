@@ -32,7 +32,7 @@ export class ClientCertificateIdentityValidator extends Container<ClientCertific
 
         const type = createValidator(z.enum(ClientCertificateIdentityType));
 
-        this.mount('type', { group: [ValidatorGroup.CREATE, ValidatorGroup.PROVISIONING] }, type);
+        this.mount('type', { group: ValidatorGroup.CREATE }, type);
 
         // Not trimmed: dropping whitespace other than a space would name
         // another certificate, so canonicalizing the value decides on it.
@@ -45,7 +45,6 @@ export class ClientCertificateIdentityValidator extends Container<ClientCertific
         );
 
         this.mount('value', { group: ValidatorGroup.CREATE, optional: true }, value);
-        this.mount('value', { group: ValidatorGroup.PROVISIONING }, value);
 
         this.mount(
             'certificate',

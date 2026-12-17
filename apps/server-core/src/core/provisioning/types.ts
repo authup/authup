@@ -32,6 +32,20 @@ export type ProvisioningSynchronizeContext = {
      * Queue a relation binding for after the entities of the set.
      */
     defer(task: () => Promise<void>): void,
+
+    /**
+     * Queue a task for after every binding, which runs only when nothing of
+     * the set failed. A removal belongs here, so that a failed pass takes
+     * nothing away, together with what can follow a removal only. Whatever
+     * can be known to fail is checked before the task is queued.
+     */
+    finalize(task: () => Promise<void>): void,
+
+    /**
+     * By how much the queued final tasks change the number of certificate
+     * identities naming a trust anchor, by its id.
+     */
+    trustAnchorUses: Map<string, number>,
 };
 
 /**

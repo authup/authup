@@ -8,6 +8,7 @@
 import type { X509Certificate } from '@peculiar/x509';
 import type { Client } from '@authup/core-kit';
 import type { IClientCertificateIdentityRepository, ITrustAnchorRepository } from '../entities/index.ts';
+import type { IIdentityResolver } from '../identity/resolver/types.ts';
 
 /**
  * Runtime-neutral evidence derived from the certificate used in the external
@@ -23,6 +24,7 @@ export type ClientCertificateEvidence = {
 export type ClientCertificateValidatorContext = {
     trustAnchorRepository: Pick<ITrustAnchorRepository, 'findManyBy'>,
     identityRepository: Pick<IClientCertificateIdentityRepository, 'findManyBy'>,
+    identityResolver: Pick<IIdentityResolver, 'resolveById'>,
     crypto?: Crypto,
 };
 
@@ -34,9 +36,10 @@ export interface IClientCertificateValidator {
     ): Promise<void>;
 
     /**
-     * The client of the realm whose certificate identity the evidence proves,
-     * `null` when none or more than one does. Whether that client may log in
-     * (active, `authMethod`) is the caller's check.
+     * The client the evidence proves, by one of its certificate identities or,
+     * for a client of the realm without any, by its URI SAN; `null` when none
+     * or more than one is proved. Whether that client may log in (active,
+     * `authMethod`) is the caller's check.
      */
     resolveClientId(
         realmId: string,

@@ -158,8 +158,9 @@ central PII write boundary.
   `LOGIN_FAILED` carries the canonicalized attempted identifier in `actorName`
   with `actorId` null (deliberate: it is the throttle key). Token issuance
   emits nothing (`auth_session_tokens` inventories it). Keys and trust anchors
-  are subscriber-less, so their services record metadata-only ENTITY-scope
-  rows themselves (#3269), never key material or certificate bytes.
+  are subscriber-less, so whoever writes one (their services, provisioning for
+  anchors) records metadata-only ENTITY-scope rows itself (#3269), never key
+  material or certificate bytes.
 - **Entity-CRUD mirror.** `EntityEventHandler` (registered when
   `eventLogEnabled && eventLogEntityEnabled`) mirrors subscriber publishes into
   scope-`entity` `created|updated|deleted` rows with a short per-row TTL

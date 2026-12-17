@@ -7,9 +7,12 @@
 
 import { randomUUID } from 'node:crypto';
 import { ValidatorGroup } from '@authup/kit';
+import { flattenIssueItems } from '@ebec/core';
+import { isValidupError } from 'validup';
 import { describe, expect, it } from 'vitest';
 import { ClientProvisioningRelationsValidator } from '../../../../../src/core/provisioning/entities/client/relations-validator.ts';
 import type { ClientProvisioningRelations } from '../../../../../src/core/provisioning/entities/client/index.ts';
+import type { ClientCertificateIdentityProvisioningEntity } from '../../../../../src/core/provisioning/entities/client-certificate-identity/index.ts';
 import { mergeProvisioningEntities } from '../../../../../src/core/provisioning/merge/index.ts';
 import { RoleProvisioningRelationsValidator } from '../../../../../src/core/provisioning/entities/role/relations-validator.ts';
 import { RootProvisioningValidator } from '../../../../../src/core/provisioning/entities/root/validator.ts';
@@ -116,6 +119,130 @@ describe('core/provisioning/entities/client tokenExchangeCapabilities', () => {
         expect(merged.map((entry) => entry.attributes)).toEqual([
             { audience: 'storage', value: 'bucket-file' },
             { audience: 'registry', value: 'image' },
+        ]);
+    });
+});
+
+describe('core/provisioning/entities/client certificateIdentities', () => {
+    const run = (attributes: Record<string, unknown>) => new ClientProvisioningRelationsValidator().run(
+        { certificateIdentities: [{ attributes }] } as unknown as ClientProvisioningRelations,
+        { group: ValidatorGroup.PROVISIONING },
+    );
+
+    it('should canonicalize the anchor name and the value and drop everything else', async () => {
+        const output = await run({
+            trustAnchor: ' Partner-CA ',
+            type: 'subject',
+            value: 'cn=etl,O=Example',
+            trustAnchorId: randomUUID(),
+            clientId: randomUUID(),
+            client: { id: randomUUID() },
+            realm: { id: randomUUID() },
+        });
+
+        expect(output.certificateIdentities).toEqual([{
+            attributes: {
+                trustAnchor: 'partner-ca',
+                type: 'subject',
+                value: 'CN=etl, O=Example',
+            },
+        }]);
+    });
+
+    it.each([
+        ['a missing anchor', { type: 'subject', value: 'CN=etl' }, 'trustAnchor'],
+        ['a malformed anchor name', {
+            trustAnchor: 'partner ca',
+            type: 'subject',
+            value: 'CN=etl',
+        }, 'trustAnchor'],
+        ['a certificate instead of a value', {
+            trustAnchor: 'partner-ca',
+            type: 'subject',
+            certificate: 'a'.repeat(64),
+        }, 'value'],
+        ['a subject it can not read', {
+            trustAnchor: 'partner-ca',
+            type: 'subject',
+            value: 'etl',
+        }, 'value'],
+        ['a subject that is too long', {
+            trustAnchor: 'partner-ca',
+            type: 'subject',
+            value: `CN=${'a'.repeat(600)}`,
+        }, 'value'],
+        ['a missing type', { trustAnchor: 'partner-ca', value: 'CN=etl' }, 'type'],
+        ['an unknown type', {
+            trustAnchor: 'partner-ca',
+            type: 'email',
+            value: 'a@b.de',
+        }, 'type'],
+        ['a missing value', { trustAnchor: 'partner-ca', type: 'dns' }, 'value'],
+        ['a wildcard', {
+            trustAnchor: 'partner-ca',
+            type: 'dns',
+            value: '*.example.com',
+        }, 'value'],
+        ['a relative uri', {
+            trustAnchor: 'partner-ca',
+            type: 'uri',
+            value: '/etl',
+        }, 'value'],
+    ])('should refuse %s at its field', async (_label, attributes, field) => {
+        const error = await run(attributes).catch((e: unknown) => e);
+
+        if (!isValidupError(error)) {
+            throw new Error('The run did not reject with a ValidupError.');
+        }
+
+        expect(flattenIssueItems(error.issues).map((issue) => issue.path))
+            .toEqual([['certificateIdentities', 0, 'attributes', field]]);
+    });
+
+    it.each([
+        ['dns', 'ETL.example.com.', 'etl.example.com'],
+        ['uri', 'spiffe://Example.org/Etl', 'spiffe://Example.org/Etl'],
+    ])('should canonicalize a %s', async (type, value, expected) => {
+        const output = await run({
+            trustAnchor: 'partner-ca',
+            type,
+            value,
+        });
+
+        expect(output.certificateIdentities![0]!.attributes.value).toEqual(expected);
+    });
+
+    it('should keep one value under two types apart', () => {
+        const declare = (type: 'dns' | 'uri') => ({
+            attributes: {
+                trustAnchor: 'partner-ca',
+                type,
+                value: 'a:b',
+            },
+        });
+
+        expect(mergeProvisioningEntities([declare('dns')], [declare('uri')])).toEqual([declare('dns'), declare('uri')]);
+    });
+
+    it('should fold an identity two sources declare and keep others apart', () => {
+        const declare = (trustAnchor: string, value: string, type = 'createOnly') => ({
+            strategy: { type },
+            attributes: {
+                trustAnchor,
+                type: 'subject',
+                value,
+            },
+        }) as ClientCertificateIdentityProvisioningEntity;
+
+        const merged = mergeProvisioningEntities(
+            [declare('partner-ca', 'CN=etl'), declare('partner-ca', 'CN=backup')],
+            [declare('partner-ca', 'CN=etl', 'absent'), declare('other-ca', 'CN=etl')],
+        );
+
+        expect(merged).toEqual([
+            declare('partner-ca', 'CN=etl', 'absent'),
+            declare('partner-ca', 'CN=backup'),
+            declare('other-ca', 'CN=etl'),
         ]);
     });
 });

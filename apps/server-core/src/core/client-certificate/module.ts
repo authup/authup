@@ -22,6 +22,7 @@ import type { Client, ClientCertificateIdentity, TrustAnchor } from '@authup/cor
 import {
     CLIENT_CERTIFICATE_URI_PREFIX,
     ClientCertificateIdentityType,
+    IdentityType,
     buildClientCertificateURI,
 } from '@authup/core-kit';
 import { ValidationError, isValidationError } from '@authup/errors';
@@ -32,6 +33,9 @@ import type {
     ClientCertificateValidatorContext,
     IClientCertificateValidator,
 } from './types.ts';
+
+// As ids are stored; anything else is a driver error on postgres.
+const CLIENT_ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 const MAX_CHAIN_DEPTH = 10;
 const CERTIFICATE_BLOCK_PATTERN = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g;
@@ -88,11 +92,14 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
 
     protected identityRepository: ClientCertificateValidatorContext['identityRepository'];
 
+    protected identityResolver: ClientCertificateValidatorContext['identityResolver'];
+
     protected crypto?: Crypto;
 
     constructor(ctx: ClientCertificateValidatorContext) {
         this.trustAnchorRepository = ctx.trustAnchorRepository;
         this.identityRepository = ctx.identityRepository;
+        this.identityResolver = ctx.identityResolver;
         this.crypto = ctx.crypto;
     }
 
@@ -153,6 +160,12 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
             // One certificate can carry the names of two clients, and two
             // anchors can hold the same CA key. Neither client is preferred.
             const clientIds = new Set(presented.map((identity) => identity.clientId));
+            const clientIdByURI = await this.findClientIdByURI(realmId, evidence);
+
+            if (clientIdByURI) {
+                clientIds.add(clientIdByURI);
+            }
+
             const [clientId] = clientIds;
 
             return clientId && clientIds.size === 1 ? clientId : null;
@@ -181,6 +194,37 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
             ...evidence,
             chain: evidence.chain.filter((certificate) => isCertificateDecodable(certificate)),
         };
+    }
+
+    /**
+     * The client the URI SAN names, under the rule `validateForAuthentication`
+     * applies: only while that client has no identity. A URI naming no client
+     * of the realm says nothing here, another deployment may have issued it.
+     */
+    private async findClientIdByURI(
+        realmId: string,
+        evidence: ClientCertificateEvidence,
+    ): Promise<string | null> {
+        const [uri, ...others] = readClientCertificateURIs(evidence.certificate);
+        const clientId = uri?.slice(CLIENT_CERTIFICATE_URI_PREFIX.length);
+
+        if (!clientId || others.length > 0 || !CLIENT_ID_PATTERN.test(clientId)) {
+            return null;
+        }
+
+        const client = await this.identityResolver.resolveById(IdentityType.CLIENT, clientId);
+
+        if (client?.type !== IdentityType.CLIENT || client.data.realmId !== realmId) {
+            return null;
+        }
+
+        const identities = await this.identityRepository.findManyBy({ clientId });
+
+        if (identities.length > 0) {
+            return null;
+        }
+
+        return await this.isTrustedByURI({ id: clientId, realmId }, evidence) ? clientId : null;
     }
 
     private async isTrustedByURI(
@@ -323,14 +367,14 @@ export async function buildClientCertificateThumbprint(
 }
 
 function parseAnchorCertificate(anchor: TrustAnchor): X509Certificate | undefined {
+    // Rows are validated on create. Treat a corrupt legacy/database row as
+    // unusable trust material instead of turning client authentication into
+    // a 500 or accidentally trusting another certificate in its PEM chain.
     try {
         const [certificate] = parseClientCertificateChain(anchor.certificate);
 
         return certificate && isCertificateDecodable(certificate) ? certificate : undefined;
     } catch {
-        // Rows are validated on create. Treat a corrupt legacy/database row as
-        // unusable trust material instead of turning client authentication into
-        // a 500 or accidentally trusting another certificate in its PEM chain.
         return undefined;
     }
 }
@@ -538,15 +582,19 @@ function assertIssuerExtendedKeyUsage(certificate: X509Certificate): void {
     }
 }
 
-function assertClientCertificateIdentity(certificate: X509Certificate, clientId: string): void {
+function readClientCertificateURIs(certificate: X509Certificate): string[] {
     const subjectAlternativeName = certificate.getExtension(SubjectAlternativeNameExtension);
-    const authupUris = subjectAlternativeName ?
+
+    return subjectAlternativeName ?
         subjectAlternativeName.names.items
             .filter((name) => name.type === GENERAL_NAME_URL)
             .map((name) => name.value)
             .filter((value) => value.startsWith(CLIENT_CERTIFICATE_URI_PREFIX)) :
         [];
+}
 
+function assertClientCertificateIdentity(certificate: X509Certificate, clientId: string): void {
+    const authupUris = readClientCertificateURIs(certificate);
     const expected = buildClientCertificateURI(clientId);
 
     if (authupUris.length !== 1 || authupUris[0] !== expected) {

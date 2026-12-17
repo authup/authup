@@ -11,6 +11,7 @@ import type { PermissionProvisioningEntity } from '../permission/index.ts';
 import type { PolicyProvisioningEntity } from '../policy/index.ts';
 import type { RoleProvisioningEntity } from '../role/index.ts';
 import type { ScopeProvisioningEntity } from '../scope/index.ts';
+import type { TrustAnchorProvisioningEntity } from '../trust-anchor/index.ts';
 import type { BaseProvisioningEntity } from '../types.ts';
 import type { UserProvisioningEntity } from '../user/index.ts';
 
@@ -32,6 +33,9 @@ export type RealmProvisioningRelations = {
 
     // Create Permissions for Realm
     permissions?: PermissionProvisioningEntity[],
+
+    // Trusted CAs the certificate identities of the clients name
+    trustAnchors?: TrustAnchorProvisioningEntity[],
 };
 
 export type RealmProvisioningEntity = BaseProvisioningEntity<Realm> & {

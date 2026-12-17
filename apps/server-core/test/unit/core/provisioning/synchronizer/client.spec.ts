@@ -24,6 +24,7 @@ import {
     expect,
     it,
 } from 'vitest';
+import { ClientCertificateIdentityProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/client-certificate-identity/index.ts';
 import { ClientProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/client/module.ts';
 import type { ClientProvisioningEntity } from '../../../../../src/core/provisioning/entities/client/types.ts';
 import type { ClientTokenExchangeCapabilityProvisioningEntity } from '../../../../../src/core/provisioning/entities/client-token-exchange-capability/index.ts';
@@ -38,7 +39,9 @@ import type {
 } from '../../../../../src/core/entities/index.ts';
 import { isRealmCipherBlob } from '../../../../../src/core/key/index.ts';
 import { FakeClientRepository } from '../../entities/client/fake-repository.ts';
+import { FakeClientCertificateIdentityRepository } from '../../entities/client-certificate-identity/fake-repository.ts';
 import { FakePathRepository } from '../../entities/path/fake-repository.ts';
+import { FakeTrustAnchorRepository } from '../../entities/trust-anchor/fake-repository.ts';
 import { createFakeRealmCipher } from '../../helpers/realm-cipher.ts';
 
 /**
@@ -52,6 +55,8 @@ describe('core/provisioning/synchronizer/client', () => {
     let pathRepository: FakePathRepository;
     let roleRepository: FakeEntityRepository<Role>;
     let clientRoleRepository: FakeEntityRepository<ClientRole>;
+    let certificateIdentityRepository: FakeClientCertificateIdentityRepository;
+    let trustAnchorRepository: FakeTrustAnchorRepository;
     let synchronizer: ClientProvisioningSynchronizer;
     const realmId = randomUUID();
     const cipher = createFakeRealmCipher(realmId);
@@ -62,6 +67,9 @@ describe('core/provisioning/synchronizer/client', () => {
         pathRepository = new FakePathRepository();
         roleRepository = new FakeEntityRepository<Role>();
         clientRoleRepository = new FakeEntityRepository<ClientRole>();
+        certificateIdentityRepository = new FakeClientCertificateIdentityRepository();
+        trustAnchorRepository = new FakeTrustAnchorRepository();
+        trustAnchorRepository.seed({ name: 'partner-ca', realmId });
         synchronizer = new ClientProvisioningSynchronizer({
             clientRepository,
             pathRepository,
@@ -86,6 +94,10 @@ describe('core/provisioning/synchronizer/client', () => {
                 synchronize: async (input) => input,
                 synchronizeMany: async (inputs) => inputs,
             },
+            certificateIdentitySynchronizer: new ClientCertificateIdentityProvisioningSynchronizer({
+                repository: certificateIdentityRepository,
+                trustAnchorRepository,
+            }),
             tokenExchangeCapabilitySynchronizer: {
                 synchronize: async (input) => input,
                 synchronizeMany: async (inputs) => {
@@ -121,6 +133,199 @@ describe('core/provisioning/synchronizer/client', () => {
             clientId: stored.id,
             realmId,
         });
+    });
+
+    function buildIdentityInput(type: `${ProvisioningEntityStrategyType}`, ...trustAnchors: string[]): ClientProvisioningEntity {
+        return {
+            strategy: { type },
+            attributes: { name: 'etl-job', realmId },
+            relations: {
+                certificateIdentities: trustAnchors.map((trustAnchor) => ({
+                    attributes: {
+                        trustAnchor,
+                        type: 'subject',
+                        value: 'CN=etl',
+                    },
+                })),
+            },
+        };
+    }
+
+    it('a createOnly client gets its identity on the first boot only', async () => {
+        const boot = (type: `${ProvisioningEntityStrategyType}`) => synchronizer.synchronize(buildIdentityInput(type, 'partner-ca'));
+
+        await boot(ProvisioningEntityStrategyType.CREATE_ONLY);
+
+        const [identity] = certificateIdentityRepository.getAll();
+
+        expect(identity).toMatchObject({
+            clientId: clientRepository.getAll()[0]!.id,
+            realmId,
+            type: 'subject',
+            value: 'CN=etl',
+        });
+
+        await certificateIdentityRepository.remove(identity!);
+        await boot(ProvisioningEntityStrategyType.CREATE_ONLY);
+
+        expect(certificateIdentityRepository.getAll()).toHaveLength(0);
+
+        await boot(ProvisioningEntityStrategyType.MERGE);
+
+        expect(certificateIdentityRepository.getAll()).toHaveLength(1);
+    });
+
+    it('should queue the identities behind the entities, and one that fails costs no other', async () => {
+        const deferred: (() => Promise<void>)[] = [];
+
+        await synchronizer.synchronize(
+            buildIdentityInput(ProvisioningEntityStrategyType.CREATE_ONLY, 'unknown-ca', 'partner-ca'),
+            {
+                defer: (task) => {
+                    deferred.push(task);
+                },
+                finalize: () => {},
+                trustAnchorUses: new Map(),
+            },
+        );
+
+        expect(certificateIdentityRepository.getAll()).toHaveLength(0);
+
+        const results = await Promise.allSettled(deferred.map((task) => task()));
+
+        expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+        expect(certificateIdentityRepository.getAll()).toHaveLength(1);
+    });
+
+    it('should leave the removals, and what waits for them, to the final step', async () => {
+        const declare = (value: string, type: 'createOnly' | 'absent') => ({
+            strategy: { type },
+            attributes: {
+                trustAnchor: 'partner-ca',
+                type: 'subject' as const,
+                value,
+            },
+        });
+        const build = (name: string, ...certificateIdentities: ReturnType<typeof declare>[]): ClientProvisioningEntity => ({
+            strategy: { type: ProvisioningEntityStrategyType.MERGE },
+            attributes: { name, realmId },
+            relations: { certificateIdentities },
+        });
+
+        await synchronizer.synchronize(build('first', declare('CN=etl', 'createOnly')));
+
+        const deferred: (() => Promise<void>)[] = [];
+        const final: (() => Promise<void>)[] = [];
+
+        await synchronizer.synchronizeMany(
+            [
+                build('first', declare('CN=etl', 'absent')),
+                build('second', declare('CN=etl', 'createOnly'), declare('CN=backup', 'createOnly')),
+            ],
+            {
+                defer: (task) => {
+                    deferred.push(task);
+                },
+                finalize: (task) => {
+                    final.push(task);
+                },
+                trustAnchorUses: new Map(),
+            },
+        );
+
+        const { id: first } = (await clientRepository.findOneBy({ name: 'first' }))!;
+        const { id: second } = (await clientRepository.findOneBy({ name: 'second' }))!;
+        const read = () => certificateIdentityRepository.getAll().map((row) => [row.clientId, row.value]);
+
+        for (const task of deferred) {
+            await task();
+        }
+
+        expect(read()).toEqual([[first, 'CN=etl'], [second, 'CN=backup']]);
+
+        for (const task of final) {
+            await task();
+        }
+
+        expect(read()).toEqual([[second, 'CN=backup'], [second, 'CN=etl']]);
+    });
+
+    it.each([
+        ['subject', 'CN=etl'],
+        ['dns', 'etl.example.com'],
+        ['uri', 'spiffe://example.org/etl'],
+    ] as const)('should move a %s to another client whatever order the file declares them in', async (identityType, value) => {
+        const declare = (name: string, type: `${ProvisioningEntityStrategyType}`): ClientProvisioningEntity => ({
+            strategy: { type: ProvisioningEntityStrategyType.MERGE },
+            attributes: { name, realmId },
+            relations: {
+                certificateIdentities: [{
+                    strategy: { type },
+                    attributes: {
+                        trustAnchor: 'partner-ca',
+                        type: identityType,
+                        value,
+                    },
+                }],
+            },
+        });
+
+        await synchronizer.synchronize(declare('first', ProvisioningEntityStrategyType.CREATE_ONLY));
+
+        for (const owner of ['second', 'first']) {
+            await synchronizer.synchronizeMany(['second', 'first'].map((name) => declare(
+                name,
+                name === owner ? ProvisioningEntityStrategyType.CREATE_ONLY : ProvisioningEntityStrategyType.ABSENT,
+            )));
+
+            const client = await clientRepository.findOneBy({ name: owner });
+
+            expect(certificateIdentityRepository.getAll()).toEqual([expect.objectContaining({
+                clientId: client!.id,
+                type: identityType,
+                value,
+            })]);
+        }
+    });
+
+    it('should still bind the clients saved before one that fails, and remove nothing', async () => {
+        const [, stored] = [
+            await synchronizer.synchronize(buildIdentityInput(ProvisioningEntityStrategyType.CREATE_ONLY, 'partner-ca')),
+            certificateIdentityRepository.getAll()[0]!,
+        ];
+
+        await expect(synchronizer.synchronizeMany([
+            {
+                strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                attributes: { name: 'etl-job', realmId },
+                relations: {
+                    certificateIdentities: [
+                        {
+                            strategy: { type: 'absent' },
+                            attributes: {
+                                trustAnchor: 'partner-ca',
+                                type: 'subject',
+                                value: 'CN=etl',
+                            },
+                        },
+                        {
+                            attributes: {
+                                trustAnchor: 'partner-ca',
+                                type: 'subject',
+                                value: 'CN=backup',
+                            },
+                        },
+                    ],
+                },
+            },
+            buildInput({
+                secret: 'raw',
+                secretHashed: true,
+                secretEncrypted: true,
+            }),
+        ])).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+
+        expect(certificateIdentityRepository.getAll()).toEqual([stored, expect.objectContaining({ type: 'subject', value: 'CN=backup' })]);
     });
 
     it('should reach the capabilities of a createOnly client that already exists', async () => {
@@ -378,6 +583,10 @@ describe('core/provisioning/synchronizer/client', () => {
                     return inputs;
                 },
             },
+            certificateIdentitySynchronizer: new ClientCertificateIdentityProvisioningSynchronizer({
+                repository: certificateIdentityRepository,
+                trustAnchorRepository,
+            }),
             tokenExchangeCapabilitySynchronizer: {
                 synchronize: async (input) => input,
                 synchronizeMany: async (inputs) => inputs,

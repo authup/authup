@@ -160,6 +160,25 @@ describe('SCHEMA', () => {
         expect((resolve(file, readSchemaFromEnv<AuthupConfig>(SCHEMA, source)) as any).core.worker.port).toEqual(4003);
     });
 
+    it('takes forwardAuthEnabled only next to a certificate source', () => {
+        const resolve = (env: Record<string, string>) => resolveSchemaData<AuthupConfig>(
+            SCHEMA,
+            mergeSchemaData<AuthupConfig>(
+                SCHEMA,
+                buildSchemaDefaults<AuthupConfig>(SCHEMA),
+                readSchemaFromEnv<AuthupConfig>(SCHEMA, new Envix({ read: (key) => env[key] })),
+            ),
+        );
+
+        expect(resolve({}).core?.forwardAuthEnabled).toBe(false);
+        expect(resolve({
+            FORWARD_AUTH_ENABLED: 'true',
+            CERTIFICATE_SOURCE: 'forwarded',
+        }).core?.forwardAuthEnabled).toBe(true);
+        expect(() => resolve({ FORWARD_AUTH_ENABLED: 'true' }))
+            .toThrow('forwardAuthEnabled requires certificateSource to be enabled.');
+    });
+
     it('reads the policy endpoints from the environment as a JSON document', () => {
         const value = {
             pdp: {

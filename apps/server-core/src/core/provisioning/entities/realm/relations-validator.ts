@@ -12,6 +12,7 @@ import { PermissionProvisioningValidator } from '../permission/index.ts';
 import { PolicyProvisioningValidator } from '../policy/index.ts';
 import { RoleProvisioningValidator } from '../role/index.ts';
 import { ScopeProvisioningValidator } from '../scope/index.ts';
+import { TrustAnchorProvisioningValidator } from '../trust-anchor/index.ts';
 import { UserProvisioningValidator } from '../user/index.ts';
 import { createProvisioningEntitiesValidator } from '../utils.ts';
 import type { RealmProvisioningRelations } from './types.ts';
@@ -26,6 +27,7 @@ export class RealmProvisioningRelationsValidator extends Container<RealmProvisio
         const permissionValidator = new PermissionProvisioningValidator();
         const scopeValidator = new ScopeProvisioningValidator();
         const pathValidator = new PathProvisioningValidator();
+        const trustAnchorValidator = new TrustAnchorProvisioningValidator();
         const userValidator = new UserProvisioningValidator();
 
         this.mount('clients', { optional: true }, createProvisioningEntitiesValidator(clientValidator));
@@ -39,6 +41,8 @@ export class RealmProvisioningRelationsValidator extends Container<RealmProvisio
         this.mount('scopes', { optional: true }, createProvisioningEntitiesValidator(scopeValidator));
 
         this.mount('paths', { optional: true }, createProvisioningEntitiesValidator(pathValidator));
+
+        this.mount('trustAnchors', { optional: true }, createProvisioningEntitiesValidator(trustAnchorValidator));
 
         this.mount('users', { optional: true }, createProvisioningEntitiesValidator(userValidator));
     }
