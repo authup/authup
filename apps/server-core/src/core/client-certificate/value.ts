@@ -36,7 +36,7 @@ const HOST_NAME_LABEL_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$
 // A number as the last label makes the name an IPv4 address.
 const NUMBER_PATTERN = /^(?:\d+|0[Xx][0-9A-Fa-f]*)$/;
 
-const URI_PATTERN = /^[A-Za-z][A-Za-z0-9+.-]*:[\u0021-\u007e]+$/;
+const URI_PATTERN = /^[A-Za-z][A-Za-z0-9+.-]*:(?:%[0-9A-Fa-f]{2}|[\u0021-\u0024\u0026-\u007e])+$/;
 
 const GENERAL_NAME_TYPES = {
     [ClientCertificateIdentityType.DNS]: GENERAL_NAME_DNS,
@@ -63,7 +63,7 @@ function canonicalizeHostName(input: string): string {
 
 function canonicalizeURI(input: string): string {
     if (!URI_PATTERN.test(input)) {
-        throw new ValidationError('The URI must be absolute and contain neither whitespace nor characters outside ASCII.');
+        throw new ValidationError('The URI must be absolute and contain neither whitespace, characters outside ASCII nor a % without two hexadecimal digits.');
     }
 
     return input;

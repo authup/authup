@@ -122,6 +122,8 @@ describe('core/client-certificate/value', () => {
             'spiffe://example.org/ns/prod/sa/etl',
             'urn:uuid:F81D4FAE-7dec-11d0-a765-00a0c91e6bf6',
             'https://Example.com/%7Ea?b=c#d',
+            'https://example.com/%7ea',
+            'a:%20',
         ])('keeps the uri %s as it is', (input) => {
             expect(canonicalizeCertificateValue(URI, input)).toBe(input);
         });
@@ -139,6 +141,10 @@ describe('core/client-certificate/value', () => {
             'spiffe://example.org/etl\n',
             'spiffe://example.org/etl\0',
             'spiffe://example.org/m\u00fcller',
+            'https://example.org/%GG',
+            'https://example.org/%',
+            'https://example.org/%4',
+            'https://example.org/%%41',
         ])('refuses the uri %j', (input) => {
             expect(() => canonicalizeCertificateValue(URI, input)).toThrow(ValidationError);
         });

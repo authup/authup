@@ -147,8 +147,8 @@ can obtain a certificate for this name from the CA may act as the client.
 
 #### URI
 
-The URI is compared as it is, including the letter case. It must be absolute
-and free of whitespace. This fits workload identities such as SPIFFE: add the
+The URI is compared as it is, including the letter case. It must be absolute,
+free of whitespace and without malformed percent escapes (`%GG`). This fits workload identities such as SPIFFE: add the
 CA of the trust domain as a trust anchor and the SPIFFE ID of the workload,
 for example `spiffe://example.org/ns/prod/sa/etl`, as the value.
 
