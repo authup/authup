@@ -130,10 +130,8 @@ protocol: endpoints, issuer and every POST that mints or ends something.
   at boot in `createStatusController`). `docs` / `openapi` are null while
   `middlewareSwagger` is off; a disabled console is null; the auth console is
   always present. `internalUrl` and `mtlsPublicUrl` never appear. `GET /`
-  serves no document: preferring `text/html` it is the one hop to the
-  console's landing page `/`; anything else (`*/*`, none, an API client's
-  mixed header) is a 302 to the well-known route, which is how a released
-  kit reading `/` still gets the document (#3999, #4003). Do not answer the
+  serves no document: it is the one hop to the console's landing page `/`
+  for every client, whatever its `Accept` (#4008). Do not answer the
   JSON at `/` again: two addresses for one document is what the move ended.
   The well-known route never negotiates: it is JSON for every `Accept`.
 - **Sub-path deployment.** A service's public path is the path of

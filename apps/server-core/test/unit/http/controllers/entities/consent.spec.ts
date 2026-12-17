@@ -15,7 +15,7 @@ import {
 import type { Client, Realm, User } from '@authup/core-kit';
 import { CLIENT_ADMIN_CONSOLE_NAME, IdentityType, ScopeName } from '@authup/core-kit';
 import { Client as HTTPClient } from '@authup/core-http-kit';
-import { OAuth2AuthorizationResponseType } from '@authup/specs';
+import { OAuth2AuthorizationCodeChallengeMethod, OAuth2AuthorizationResponseType } from '@authup/specs';
 import { generateOAuth2CodeVerifier } from '../../../../../src/core/index.ts';
 import {
     createFakeClient,
@@ -238,6 +238,7 @@ describe('consent', () => {
             scope: ScopeName.GLOBAL,
             state: generateOAuth2CodeVerifier(),
             code_challenge: generateOAuth2CodeVerifier(),
+            code_challenge_method: OAuth2AuthorizationCodeChallengeMethod.SHA_256,
         });
 
         expect(new URL(response.url).searchParams.get('code')).toBeTruthy();

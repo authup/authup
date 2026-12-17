@@ -139,13 +139,14 @@ that `/authorize` rejects an incomplete request by rendering an error card
 required:
 
 ```text
-http://localhost:3000/authorize?response_type=code&client_id=admin-console&realm_id=master&scope=openid&state=devstate&code_challenge=devchallenge&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2F
+http://localhost:3000/authorize?response_type=code&client_id=admin-console&realm_id=master&scope=openid&state=devstate&code_challenge=devchallenge&code_challenge_method=S256&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2F
 ```
 
 The submit button should be red. `realm_id` is needed because a client
 identified by name is only unique per realm and every realm carries the
-same-named system clients; `state` (at least 5 characters) and
-`code_challenge` are required because `admin-console` is a public client; and
+same-named system clients; `state` (at least 5 characters), `code_challenge`
+and `code_challenge_method=S256` are required because `admin-console` is a
+public client; and
 `redirect_uri` has to match one of its registered patterns, which are derived
 from `PUBLIC_URL` and `TRUSTED_ORIGINS`.
 

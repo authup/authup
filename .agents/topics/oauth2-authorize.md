@@ -58,7 +58,8 @@ realm-mismatch card in `Authorize.vue` is UX only. Server-side, three points:
   and again in `OAuth2Authorization.authorize()` (`unsupported_response_type`).
   Discovery advertises only `code`. No `c_hash` (hybrid only).
 - Hence the verifier requires PKCE + `state` for public clients
-  unconditionally, and refuses a client with no registered `redirectUri`
+  unconditionally, refuses any `code_challenge` whose method is not `S256`
+  (absent means `plain`), and refuses a client with no registered `redirectUri`
   patterns (an unchecked `redirect_uri` would issue codes anywhere).
   `redirectUriVerified` is `false` only when the request carries no
   `redirect_uri`.

@@ -40,6 +40,11 @@ export type OpenIDProviderMetadata = {
     grant_types_supported?: string[],
 
     /**
+     * RFC 8414 §2: the PKCE code_challenge_method values this server supports.
+     */
+    code_challenge_methods_supported?: string[],
+
+    /**
      * List of the supported subject (end-user) identifier types.
      */
     subject_types_supported: string[],

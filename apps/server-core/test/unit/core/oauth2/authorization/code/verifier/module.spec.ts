@@ -159,33 +159,18 @@ describe('OAuth2AuthorizationCodeVerifier', () => {
             ).rejects.toThrow(expect.objectContaining({ code: ErrorCode.OAUTH_REDIRECT_URI_MISMATCH }));
         });
 
-        it('should verify PKCE plain challenge', async () => {
+        it.each([
+            [undefined],
+            ['plain'],
+        ])('should refuse a code whose challenge is not S256 (method: %s)', async (method) => {
             const codeVerifier = 'my-plain-verifier';
             const code = repository.seed({
                 code_challenge: codeVerifier,
-                code_challenge_method: OAuth2AuthorizationCodeChallengeMethod.PLAIN,
-            });
-            const result = await verifier.verify(code.id, { codeVerifier });
-
-            expect(result.id).toBe(code.id);
-        });
-
-        it('should verify PKCE plain challenge when method is omitted (RFC 7636 default)', async () => {
-            const codeVerifier = 'my-plain-verifier-no-method';
-            const code = repository.seed({ code_challenge: codeVerifier });
-            const result = await verifier.verify(code.id, { codeVerifier });
-
-            expect(result.id).toBe(code.id);
-        });
-
-        it('should throw grantInvalid when PKCE plain verifier does not match', async () => {
-            const code = repository.seed({
-                code_challenge: 'correct-verifier',
-                code_challenge_method: OAuth2AuthorizationCodeChallengeMethod.PLAIN,
+                ...(method ? { code_challenge_method: method } : {}),
             });
 
             await expect(
-                verifier.verify(code.id, { codeVerifier: 'wrong-verifier' }),
+                verifier.verify(code.id, { codeVerifier }),
             ).rejects.toThrow(expect.objectContaining({ code: ErrorCode.OAUTH_GRANT_INVALID }));
         });
 

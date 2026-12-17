@@ -84,6 +84,7 @@ describe('OIDC conformance smoke', () => {
         // spec-required values
         expect(discovery.response_types_supported).toContain('code');
         expect(discovery.subject_types_supported).toContain('public');
+        expect(discovery.code_challenge_methods_supported).toEqual(['S256']);
 
         // authup extensions (RP-initiated logout, RFC 7009 revocation, RFC 7662)
         expect(discovery.end_session_endpoint.endsWith('/logout')).toBe(true);

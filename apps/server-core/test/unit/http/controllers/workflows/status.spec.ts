@@ -67,26 +67,12 @@ describe('src/http/controllers/workflows/status/*.ts', () => {
         });
     });
 
-    it('should send a browser to the auth console landing page', async () => {
-        const config = suite.container.resolve<Config>(ConfigInjectionKey);
-
-        const response = await httpRequest(suite, 'GET', '/', {
-            headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' },
-            redirect: 'manual',
-        });
-
-        expect(response.status).toEqual(302);
-        expect(response.headers.get('location')).toEqual(`${config.authConsole.url.replace(/\/+$/, '')}/`);
-        expect(response.headers.get('vary')).toMatch(/accept/i);
-    });
-
     it.each([
+        ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'],
         ['application/json'],
         ['*/*'],
-        ['application/json, text/plain, */*'],
-        ['text/html;q=0.5, application/json'],
         [undefined],
-    ])('should send any other client to the status document (Accept: %s)', async (accept) => {
+    ])('should send every client to the auth console landing page (Accept: %s)', async (accept) => {
         const config = suite.container.resolve<Config>(ConfigInjectionKey);
 
         const response = await httpRequest(suite, 'GET', '/', {
@@ -95,9 +81,7 @@ describe('src/http/controllers/workflows/status/*.ts', () => {
         });
 
         expect(response.status).toEqual(302);
-        expect(response.headers.get('location'))
-            .toEqual(new URL('.well-known/authup-configuration', config.publicUrl).href);
-        expect(response.headers.get('vary')).toMatch(/accept/i);
+        expect(response.headers.get('location')).toEqual(`${config.authConsole.url.replace(/\/+$/, '')}/`);
     });
 
     it('should answer the well-known document as json, even to a browser', async () => {

@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Client, Scope } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
-import { OAuth2AuthorizationResponseType } from '@authup/specs';
+import { OAuth2AuthorizationCodeChallengeMethod, OAuth2AuthorizationResponseType } from '@authup/specs';
 import {
     beforeEach,
     describe,
@@ -153,6 +153,7 @@ describe('OAuth2AuthorizationCodeRequestVerifier', () => {
                     client_id: client.id,
                     response_type: OAuth2AuthorizationResponseType.CODE,
                     code_challenge: 'challenge',
+                    code_challenge_method: OAuth2AuthorizationCodeChallengeMethod.SHA_256,
                 }),
             ).rejects.toThrow(/state is required for public clients/);
         });
@@ -163,10 +164,30 @@ describe('OAuth2AuthorizationCodeRequestVerifier', () => {
                 client_id: client.id,
                 response_type: OAuth2AuthorizationResponseType.CODE,
                 code_challenge: 'challenge',
+                code_challenge_method: OAuth2AuthorizationCodeChallengeMethod.SHA_256,
                 state: 's',
             });
 
             expect(result.client.id).toBe(client.id);
+        });
+
+        it.each([
+            ['none' as const, undefined],
+            ['none' as const, 'plain'],
+            ['secret' as const, undefined],
+            ['secret' as const, 'plain'],
+        ])('should reject a code_challenge which is not S256 (authMethod: %s, method: %s)', async (authMethod, method) => {
+            const client = clientRepository.seed({ authMethod, tokenBindingMethod: 'none' });
+
+            await expect(
+                verifier.verify({
+                    client_id: client.id,
+                    response_type: OAuth2AuthorizationResponseType.CODE,
+                    code_challenge: 'challenge',
+                    ...(method ? { code_challenge_method: method } : {}),
+                    state: 's',
+                }),
+            ).rejects.toThrow(expect.objectContaining({ code: ErrorCode.OAUTH_REQUEST_INVALID }));
         });
 
         it('should not require state for confidential clients', async () => {

@@ -9,6 +9,7 @@ import type { OAuth2AuthorizationCodeRequest } from '@authup/core-kit';
 import { isClientPublic } from '@authup/core-kit';
 import { isSafeRedirectURLScheme, isSimpleURLMatch, isUUID } from '@authup/kit';
 import {
+    OAuth2AuthorizationCodeChallengeMethod,
     OAuth2ClientError,
     OAuth2GrantError,
     OAuth2RequestError,
@@ -83,6 +84,15 @@ export class OAuth2AuthorizationCodeRequestVerifier implements IOAuth2Authorizat
         // is the only supported response type, so this holds unconditionally.
         if (isClientPublic(client) && !data.code_challenge) {
             throw OAuth2RequestError.malformed('PKCE code_challenge is required for public clients.');
+        }
+
+        // S256 only (OAuth 2.1, RFC 9700 §2.1.1). An absent method means `plain`
+        // (RFC 7636 §4.3), which puts the verifier itself in the front channel.
+        if (
+            data.code_challenge &&
+            data.code_challenge_method !== OAuth2AuthorizationCodeChallengeMethod.SHA_256
+        ) {
+            throw OAuth2RequestError.malformed('The code_challenge_method must be S256.');
         }
 
         // Public clients SHOULD include state to bind the redirect to the

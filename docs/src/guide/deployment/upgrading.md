@@ -5,7 +5,29 @@ Entries are grouped by release, newest first. Routine changes (features, fixes) 
 [changelog](https://github.com/authup/authup/blob/master/CHANGELOG.md); anything listed here
 either requires operator action or deliberately changes behavior.
 
-## Next release (after v1.0.0-beta.79)
+## Next release (after v1.0.0-beta.80)
+
+### `GET /` redirects every client to the landing page
+
+`GET /` no longer looks at the `Accept` header: every request is redirected (`302`) to the auth
+console's landing page. The transitional redirect to the status document is gone.
+
+**Action required:** a client that still reads the status document from `/` has to read
+`GET /.well-known/authup-configuration`. That covers `client.status.get()` of `@authup/core-http-kit`
+up to `v1.0.0-beta.77`, and scripts or probes of your own.
+
+### PKCE accepts `S256` only
+
+`/authorize` refuses `code_challenge_method=plain`, and a `code_challenge` sent without a method,
+which means `plain` (RFC 7636). Discovery lists the supported methods as
+`code_challenge_methods_supported`. `OAuth2AuthorizationCodeChallengeMethod.PLAIN` is removed from
+`@authup/specs`.
+
+**Action required:** only for a client that sends a `code_challenge` without
+`code_challenge_method=S256`. The authup consoles, `@authup/client-web-kit` and confidential clients
+that use no PKCE are unaffected.
+
+## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 
 ### A `remote` policy no longer sends withheld record fields
 
@@ -21,7 +43,7 @@ HTTP client's own error, with authup's status and the address asked in its messa
 with `UpstreamError` (502) or `UpstreamTimeoutError` (504), the original failure as `cause`. An
 error handler matching the client error must match these instead.
 
-## Next release (after v1.0.0-beta.78)
+## v1.0.0-beta.79 (was: next release after v1.0.0-beta.78)
 
 ### Users can no longer write their own custom attributes
 
