@@ -140,9 +140,17 @@ describe('core/provisioning/synchronizer/realm', () => {
 
             return {
                 synchronize,
-                synchronizeMany: async (inputs) => {
-                    for (const input of inputs) {
-                        await synchronize(input);
+                synchronizeMany: async (inputs, context) => {
+                    const run = async () => {
+                        for (const input of inputs) {
+                            await synchronize(input);
+                        }
+                    };
+
+                    if (context) {
+                        context.finalize(run);
+                    } else {
+                        await run();
                     }
 
                     return inputs;

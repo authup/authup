@@ -12,11 +12,17 @@ import { pickRecord } from '@authup/kit';
 import type { Logger } from '@authup/server-kit';
 import type { X509Certificate } from 'node:crypto';
 import type { IEventService } from '../../../entities/event/types.ts';
-import { buildTrustAnchorEvent, pickTrustAnchorAuditFields, removeUnusedTrustAnchor } from '../../../entities/trust-anchor/helpers.ts';
+import {
+    assertTrustAnchorUnused,
+    buildTrustAnchorEvent,
+    pickTrustAnchorAuditFields,
+    removeUnusedTrustAnchor,
+} from '../../../entities/trust-anchor/helpers.ts';
 import type { ITrustAnchorRepository } from '../../../entities/trust-anchor/types.ts';
 import { parseCertificateChain } from '../../../key/index.ts';
 import type { TrustAnchorProvisioningEntity } from '../../entities/trust-anchor/index.ts';
 import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
+import type { ProvisioningSynchronizeContext } from '../../types.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { TrustAnchorProvisioningSynchronizerContext } from './types.ts';
 
@@ -37,31 +43,81 @@ export class TrustAnchorProvisioningSynchronizer extends BaseProvisioningSynchro
         this.logger = ctx.logger;
     }
 
-    async synchronize(input: TrustAnchorProvisioningEntity): Promise<TrustAnchorProvisioningEntity> {
-        this.canonicalizeName(input.attributes);
+    async synchronize(
+        input: TrustAnchorProvisioningEntity,
+        context?: ProvisioningSynchronizeContext,
+    ): Promise<TrustAnchorProvisioningEntity> {
+        const [output] = await this.synchronizeMany([input], context);
 
-        const strategy = normalizeEntityProvisioningStrategy(input.strategy);
-        const entity = await this.repository.findOneBy({
-            name: input.attributes.name,
-            realmId: input.attributes.realmId,
-        });
+        return output!;
+    }
 
-        if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
-            const removed = entity && await removeUnusedTrustAnchor(
-                this.repository,
-                entity.id,
-                { label: this.describe(input.attributes) },
-            );
+    /**
+     * Every anchor to remove is checked before anything the final step does,
+     * counting the identities that step removes and adds: one that stays in
+     * use would otherwise fail the pass after the removals.
+     */
+    override async synchronizeMany(
+        inputs: TrustAnchorProvisioningEntity[],
+        context?: ProvisioningSynchronizeContext,
+    ): Promise<TrustAnchorProvisioningEntity[]> {
+        const output: TrustAnchorProvisioningEntity[] = [];
+        const removals: { id: string, attributes: Attributes }[] = [];
 
-            if (removed) {
-                await this.eventService.record(buildTrustAnchorEvent(EventName.DELETED, removed));
+        for (const input of inputs) {
+            this.canonicalizeName(input.attributes);
+
+            const entity = await this.repository.findOneBy({
+                name: input.attributes.name,
+                realmId: input.attributes.realmId,
+            });
+
+            if (normalizeEntityProvisioningStrategy(input.strategy).type !== ProvisioningEntityStrategyType.ABSENT) {
+                output.push(await this.upsert(input, entity));
+
+                continue;
             }
 
-            return {
-                ...input,
-                attributes: entity || input.attributes,
-            };
+            if (entity) {
+                const uses = await this.repository.countUses(entity.id);
+
+                assertTrustAnchorUnused(
+                    uses + (context?.trustAnchorUses.get(entity.id) ?? 0),
+                    this.describe(input.attributes),
+                );
+                removals.push({ id: entity.id, attributes: input.attributes });
+            }
+
+            output.push({ ...input, attributes: entity || input.attributes });
         }
+
+        if (removals.length > 0) {
+            await this.finalize(async () => {
+                for (const { id, attributes } of removals) {
+                    await this.remove(id, attributes);
+                }
+            }, context);
+        }
+
+        return output;
+    }
+
+    protected async remove(id: string, attributes: Attributes): Promise<void> {
+        const removed = await removeUnusedTrustAnchor(this.repository, id, {
+            assert: (current) => this.assertDeclared(current, attributes),
+            label: this.describe(attributes),
+        });
+
+        if (removed) {
+            await this.eventService.record(buildTrustAnchorEvent(EventName.DELETED, removed));
+        }
+    }
+
+    protected async upsert(
+        input: TrustAnchorProvisioningEntity,
+        entity: TrustAnchor | null,
+    ): Promise<TrustAnchorProvisioningEntity> {
+        const strategy = normalizeEntityProvisioningStrategy(input.strategy);
 
         if (!entity) {
             return { ...input, attributes: await this.create(input.attributes) };
@@ -127,6 +183,8 @@ export class TrustAnchorProvisioningSynchronizer extends BaseProvisioningSynchro
                 throw new ValidationError(`${this.describe(attributes)} was deleted while it was provisioned.`);
             }
 
+            this.assertDeclared(current, attributes);
+
             const fields = pickTrustAnchorAuditFields(current);
 
             if (current.enabled === enabled) {
@@ -141,6 +199,16 @@ export class TrustAnchorProvisioningSynchronizer extends BaseProvisioningSynchro
         }
 
         return saved;
+    }
+
+    /**
+     * The anchor is found by its name and locked by its id, so a request can
+     * rename it in between.
+     */
+    protected assertDeclared(current: TrustAnchor, attributes: Attributes): void {
+        if (current.name !== attributes.name || current.realmId !== attributes.realmId) {
+            throw new ValidationError(`${this.describe(attributes)} was renamed while it was provisioned.`);
+        }
     }
 
     protected assertCertificateUnchanged(entity: TrustAnchor, attributes: Attributes): void {

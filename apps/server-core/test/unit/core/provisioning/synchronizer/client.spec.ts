@@ -185,6 +185,7 @@ describe('core/provisioning/synchronizer/client', () => {
                     deferred.push(task);
                 },
                 finalize: () => {},
+                trustAnchorUses: new Map(),
             },
         );
 
@@ -228,6 +229,7 @@ describe('core/provisioning/synchronizer/client', () => {
                 finalize: (task) => {
                     final.push(task);
                 },
+                trustAnchorUses: new Map(),
             },
         );
 

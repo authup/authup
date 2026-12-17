@@ -17,6 +17,7 @@ import {
 } from 'vitest';
 import type { ClientCertificateIdentityProvisioningEntity } from '../../../../../src/core/provisioning/entities/client-certificate-identity/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../../../src/core/provisioning/strategy/index.ts';
+import type { ProvisioningSynchronizeContext } from '../../../../../src/core/provisioning/types.ts';
 import { ClientCertificateIdentityProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/client-certificate-identity/index.ts';
 import { FakeClientCertificateIdentityRepository } from '../../entities/client-certificate-identity/fake-repository.ts';
 import { FakeTrustAnchorRepository } from '../../entities/trust-anchor/fake-repository.ts';
@@ -91,6 +92,74 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
 
         expect(repository.getAll().map((row) => row.value)).toEqual(['CN=backup']);
         await expect(synchronizer.synchronize(buildInput({}, ProvisioningEntityStrategyType.ABSENT))).resolves.toBeDefined();
+        expect(repository.getAll().map((row) => row.value)).toEqual(['CN=backup']);
+    });
+
+    it('should remove nothing when two clients wait for one value', async () => {
+        const second = {
+            ...client, 
+            id: randomUUID(), 
+            name: 'second-job', 
+        } as Client;
+        const third = {
+            ...client, 
+            id: randomUUID(), 
+            name: 'third-job', 
+        } as Client;
+
+        await synchronizer.synchronize(buildInput());
+
+        const before = repository.getAll();
+
+        await expect(synchronizer.synchronizeMany([
+            buildInput({}, ProvisioningEntityStrategyType.ABSENT),
+            buildInput({ client: second }),
+            buildInput({ client: third }),
+        ])).rejects.toThrow(/'CN=etl, O=Example'.*'partner-ca'.*'third-job'.*'acme'.*'second-job'/);
+        expect(repository.getAll()).toEqual(before);
+    });
+
+    it('should move a value once when the file declares it twice for one client', async () => {
+        const second = {
+            ...client, 
+            id: randomUUID(), 
+            name: 'second-job', 
+        } as Client;
+
+        await synchronizer.synchronize(buildInput());
+        await synchronizer.synchronizeMany([
+            buildInput({}, ProvisioningEntityStrategyType.ABSENT),
+            buildInput({}, ProvisioningEntityStrategyType.ABSENT),
+            buildInput({ client: second }),
+            buildInput({ client: second, value: 'CN=etl,O=Example' }),
+        ]);
+
+        expect(repository.getAll()).toEqual([expect.objectContaining({ clientId: second.id })]);
+    });
+
+    it('should tell how the final step changes the uses of each anchor', async () => {
+        const second = {
+            ...client, 
+            id: randomUUID(), 
+            name: 'second-job', 
+        } as Client;
+        const context: ProvisioningSynchronizeContext = {
+            defer: () => {},
+            finalize: () => {},
+            trustAnchorUses: new Map(),
+        };
+
+        await synchronizer.synchronize(buildInput());
+        await synchronizer.synchronize(buildInput({ value: 'CN=backup' }));
+        await synchronizer.synchronizeMany([
+            buildInput({}, ProvisioningEntityStrategyType.ABSENT),
+            buildInput({}, ProvisioningEntityStrategyType.ABSENT),
+            buildInput({ value: 'CN=backup' }, ProvisioningEntityStrategyType.ABSENT),
+            buildInput({ client: second }),
+        ], context);
+
+        expect(context.trustAnchorUses).toEqual(new Map([[anchor.id, -1]]));
+        expect(repository.getAll()).toHaveLength(2);
     });
 
     it('should fail on an unknown anchor and name it', async () => {

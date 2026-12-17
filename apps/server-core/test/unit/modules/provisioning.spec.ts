@@ -408,10 +408,23 @@ describe('app/modules/provisioning', () => {
         const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
         const readAnchors = async () => (await dataSource.getRepository(TrustAnchorEntity).findBy({ realmId: realm.id }))
             .map((row) => row.name);
+        const client = await dataSource.getRepository(ClientEntity).findOneByOrFail({ name: 'etl-job', realmId: realm.id });
+        const expectIdentityOn = async (trustAnchor: string) => {
+            const { id } = await dataSource.getRepository(TrustAnchorEntity).findOneByOrFail({ name: trustAnchor, realmId: realm.id });
+
+            expect(await dataSource.getRepository(ClientCertificateIdentityEntity).findBy({ realmId: realm.id }))
+                .toEqual([expect.objectContaining({
+                    clientId: client.id,
+                    trustAnchorId: id,
+                    type: 'subject',
+                    value: 'CN=etl',
+                })]);
+        };
 
         await expect(boot({ trustAnchors: [{ strategy: { type: 'absent' }, attributes: { name: 'old-ca' } }] }))
             .rejects.toThrow(/'old-ca'.*in use/);
         expect(await readAnchors()).toEqual(['old-ca']);
+        await expectIdentityOn('old-ca');
 
         const change = () => boot({
             trustAnchors: [
@@ -429,7 +442,7 @@ describe('app/modules/provisioning', () => {
         await change();
 
         expect(await readAnchors()).toEqual(['new-ca']);
-        expect(await dataSource.getRepository(ClientCertificateIdentityEntity).countBy({ realmId: realm.id })).toEqual(1);
+        await expectIdentityOn('new-ca');
     });
 
     it('should keep the old CA usable when a CA change fails, and complete it with the corrected file', async () => {
@@ -583,7 +596,17 @@ describe('app/modules/provisioning', () => {
 
         await boot(change);
         await expect(signIn()).rejects.toThrow();
-        expect(await countAnchors()).toEqual(1);
+
+        const anchors = await dataSource.getRepository(TrustAnchorEntity).findBy({ realmId: realm.id });
+
+        expect(anchors.map((row) => row.name)).toEqual(['new-ca']);
+        expect(await dataSource.getRepository(ClientCertificateIdentityEntity).findBy({ realmId: realm.id }))
+            .toEqual([expect.objectContaining({
+                clientId: client.id,
+                trustAnchorId: anchors[0]!.id,
+                type: 'subject',
+                value: subject,
+            })]);
     });
 
     it('should refuse an identity declared both absent and present before anything is synchronized', async () => {
@@ -596,25 +619,199 @@ describe('app/modules/provisioning', () => {
                 value,
             },
         });
-        const build = (name: string, ...certificateIdentities: ClientCertificateIdentityProvisioningEntity[]) => ({ load: async () => ({ realms: [{ attributes: { name }, relations: { clients: [{ attributes: { name: 'etl-job' }, relations: { certificateIdentities } }] } }] }) });
+        const clientName = `etl-${randomUUID().slice(0, 8)}`;
+        const build = (name: string, ...certificateIdentities: ClientCertificateIdentityProvisioningEntity[]) => ({
+            load: async () => ({
+                realms: [{
+                    attributes: { name },
+                    relations: {
+                        clients: [{
+                            strategy: { type: 'merge' as const },
+                            attributes: { name: clientName },
+                            relations: { certificateIdentities },
+                        }],
+                    },
+                }],
+            }),
+        });
+        const expectNothingWritten = async () => {
+            expect(await dataSource.getRepository(RealmEntity).countBy({ name: realmName })).toEqual(0);
+            expect(await dataSource.getRepository(ClientEntity).countBy({ name: clientName })).toEqual(0);
+        };
 
         for (const name of [realmName, '*']) {
             await expect(new ProvisionerModule([
                 build(name, declare('CN=etl, O=Example', 'absent'), declare('CN=etl,O=Example', 'merge')),
-            ]).setup(di)).rejects.toThrow(/'partner-ca'.*'CN=etl, O=Example'.*'etl-job'/);
+            ]).setup(di)).rejects.toThrow(new RegExp(`'partner-ca'.*'CN=etl, O=Example'.*'${clientName}'`));
+            await expectNothingWritten();
         }
 
         await expect(new ProvisionerModule([
             build(realmName, declare('ETL.example.com.', 'absent', 'dns'), declare('etl.example.com', 'merge', 'dns')),
         ]).setup(di)).rejects.toThrow(/dns 'etl.example.com'/);
+        await expectNothingWritten();
+
+        const certificate = await fs.readFile('test/data/certificates/certificate.pem', 'utf8');
+        const anchorSource = {
+            load: async () => ({
+                realms: [{
+                    attributes: { name: realmName },
+                    relations: { trustAnchors: [{ attributes: { name: 'partner-ca', certificate } }] },
+                }],
+            }),
+        };
+        const present = build(realmName, declare('CN=etl, O=Example', 'merge'));
+
+        await new ProvisionerModule([anchorSource, present]).setup(di);
+
+        const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
+        const count = () => dataSource.getRepository(ClientCertificateIdentityEntity).countBy({ realmId: realm.id });
+
+        expect(await count()).toEqual(1);
 
         // in two files the later one wins, as everywhere
-        await new ProvisionerModule([
-            build(realmName, declare('CN=etl, O=Example', 'merge')),
-            build(realmName, declare('CN=etl, O=Example', 'absent')),
-        ]).setup(di);
+        await new ProvisionerModule([present, build(realmName, declare('CN=etl, O=Example', 'absent'))]).setup(di);
 
-        expect(await dataSource.getRepository(RealmEntity).countBy({ name: realmName })).toEqual(1);
+        expect(await count()).toEqual(0);
+    });
+
+    describe('with a declaration that can not be applied as a whole', () => {
+        type Declaration = [trustAnchor: string, value: string, type?: 'absent'];
+
+        let realmName: string;
+        let certificate: string;
+
+        beforeEach(async () => {
+            realmName = `conflict-${randomUUID().slice(0, 8)}`;
+            certificate = await fs.readFile('test/data/certificates/certificate.pem', 'utf8');
+        });
+
+        function boot(trustAnchors: Record<string, 'absent' | 'createOnly'>, clients: Record<string, Declaration[]>) {
+            const relations: RealmProvisioningRelations = {
+                trustAnchors: Object.entries(trustAnchors).map(([name, type]) => ({
+                    strategy: { type },
+                    attributes: { name, ...(type === 'absent' ? {} : { certificate }) },
+                })),
+                clients: Object.entries(clients).map(([name, declarations]) => ({
+                    strategy: { type: 'merge' },
+                    attributes: { name },
+                    relations: {
+                        certificateIdentities: declarations.map(([trustAnchor, value, type]) => ({
+                            strategy: { type: type ?? 'createOnly' },
+                            attributes: {
+                                trustAnchor,
+                                type: 'subject',
+                                value,
+                            },
+                        })),
+                    },
+                })),
+            };
+
+            return new ProvisionerModule([
+                { load: async () => ({ realms: [{ attributes: { name: realmName }, relations }] }) },
+            ]).setup(di);
+        }
+
+        async function read() {
+            const { id: realmId } = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
+            const anchors = await dataSource.getRepository(TrustAnchorEntity).findBy({ realmId });
+            const identities = await dataSource.getRepository(ClientCertificateIdentityEntity).find({
+                where: { realmId },
+                relations: { client: true, trustAnchor: true },
+            });
+
+            return {
+                anchors: anchors.map((row) => row.name).sort(),
+                ids: identities.map((row) => row.id).sort(),
+                identities: identities.map((row) => `${row.client.name} ${row.trustAnchor.name} ${row.value}`).sort(),
+            };
+        }
+
+        it('should keep the identity two other clients are to take over', async () => {
+            const anchors = { 'partner-ca': 'createOnly' } as const;
+
+            await boot(anchors, { first: [['partner-ca', 'CN=etl']] });
+
+            const before = await read();
+
+            for (let i = 0; i < 2; i++) {
+                await expect(boot(anchors, {
+                    first: [['partner-ca', 'CN=etl', 'absent']],
+                    second: [['partner-ca', 'CN=etl']],
+                    third: [['partner-ca', 'CN=etl']],
+                })).rejects.toThrow(new RegExp(`'CN=etl'.*'partner-ca'.*'third'.*'${realmName}'.*'second'`));
+                expect(await read()).toEqual(before);
+            }
+
+            await boot(anchors, {
+                first: [['partner-ca', 'CN=etl', 'absent']],
+                second: [['partner-ca', 'CN=etl']],
+                third: [['partner-ca', 'CN=other']],
+            });
+            expect((await read()).identities).toEqual(['second partner-ca CN=etl', 'third partner-ca CN=other']);
+        });
+
+        it('should judge two values that differ in letter case as the database does', async () => {
+            const anchors = { 'partner-ca': 'createOnly' } as const;
+
+            await boot(anchors, { first: [['partner-ca', 'CN=ETL']] });
+
+            const before = await read();
+            const change = () => boot(anchors, {
+                first: [['partner-ca', 'CN=ETL', 'absent']],
+                second: [['partner-ca', 'CN=etl']],
+                third: [['partner-ca', 'CN=ETL']],
+            });
+
+            if (dataSource.options.type === 'mysql') {
+                await expect(change()).rejects.toThrow(/'CN=ETL'.*'third'.*'CN=etl'.*'second'/);
+                expect(await read()).toEqual(before);
+            } else {
+                await change();
+                expect((await read()).identities).toEqual(['second partner-ca CN=etl', 'third partner-ca CN=ETL']);
+            }
+        });
+
+        it('should keep every identity when an anchor declared absent stays in use', async () => {
+            await boot({ 'old-ca': 'createOnly' }, { first: [['old-ca', 'CN=etl'], ['old-ca', 'CN=backup']] });
+
+            const before = await read();
+            const anchors = { 'old-ca': 'absent', 'new-ca': 'createOnly' } as const;
+
+            for (let i = 0; i < 2; i++) {
+                await expect(boot(anchors, { first: [['old-ca', 'CN=etl', 'absent'], ['new-ca', 'CN=etl']] }))
+                    .rejects.toThrow(/'old-ca'.*in use \(1 reference\)/);
+
+                // what the file adds is kept, as in every failed start
+                expect(await read()).toMatchObject({
+                    anchors: ['new-ca', 'old-ca'],
+                    ids: expect.arrayContaining(before.ids),
+                    identities: ['first new-ca CN=etl', 'first old-ca CN=backup', 'first old-ca CN=etl'],
+                });
+            }
+
+            await boot(anchors, {
+                first: [
+                    ['old-ca', 'CN=etl', 'absent'],
+                    ['old-ca', 'CN=backup', 'absent'],
+                    ['new-ca', 'CN=etl'],
+                ],
+            });
+            expect(await read()).toMatchObject({ anchors: ['new-ca'], identities: ['first new-ca CN=etl'] });
+        });
+
+        it('should count an identity that waits for a removal as a use of its anchor', async () => {
+            await boot({ 'old-ca': 'createOnly' }, { first: [['old-ca', 'CN=etl']] });
+
+            const before = await read();
+
+            await expect(boot({ 'old-ca': 'absent' }, {
+                first: [['old-ca', 'CN=etl', 'absent']],
+                second: [['old-ca', 'CN=etl']],
+            })).rejects.toThrow(/'old-ca'.*in use \(1 reference\)/);
+            expect(await read()).toEqual(before);
+        });
     });
 
     describe('with the URI of a client that can not be applied', () => {
@@ -711,7 +908,26 @@ describe('app/modules/provisioning', () => {
         });
 
         it('should leave a removal alone', async () => {
-            await expect(provision(build(realmName, clientName, uri, undefined, { type: 'absent' }))).resolves.toBeUndefined();
+            const merge = { type: 'merge' } as const;
+            const certificate = await fs.readFile('test/data/certificates/certificate.pem', 'utf8');
+
+            await provision({
+                attributes: { name: realmName },
+                relations: {
+                    trustAnchors: [{ attributes: { name: 'partner-ca', certificate } }],
+                    clients: [{ attributes: { name: clientName } }],
+                },
+            });
+
+            const client = await dataSource.getRepository(ClientEntity).findOneByOrFail({ name: clientName });
+            const count = () => dataSource.getRepository(ClientCertificateIdentityEntity).countBy({ clientId: client.id });
+            const own = buildClientCertificateURI(client.id);
+
+            await provision(build(realmName, clientName, own, merge));
+            expect(await count()).toEqual(1);
+
+            await provision(build(realmName, clientName, own, merge, { type: 'absent' }));
+            expect(await count()).toEqual(0);
         });
     });
 

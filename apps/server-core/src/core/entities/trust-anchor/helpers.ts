@@ -47,6 +47,12 @@ export function buildTrustAnchorEvent(
     };
 }
 
+export function assertTrustAnchorUnused(uses: number, label = 'The trust anchor'): void {
+    if (uses > 0) {
+        throw new EntityConflictError(`${label} is still in use (${uses} reference${uses === 1 ? '' : 's'}).`);
+    }
+}
+
 /**
  * Removes the anchor unless an identity names it, and answers the removed
  * row, or null when there is none. The foreign key cascades, so that a realm
@@ -70,11 +76,7 @@ export async function removeUnusedTrustAnchor(
 
         const uses = await locked.countUses(id);
 
-        if (uses > 0) {
-            const { label = 'The trust anchor' } = options;
-
-            throw new EntityConflictError(`${label} is still in use (${uses} reference${uses === 1 ? '' : 's'}).`);
-        }
+        assertTrustAnchorUnused(uses, options.label);
 
         const output = { ...current };
 

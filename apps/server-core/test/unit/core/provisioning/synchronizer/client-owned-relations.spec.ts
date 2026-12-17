@@ -282,6 +282,7 @@ describe('core/provisioning/synchronizer client-owned relations', () => {
                 tasks.push(task);
             },
             finalize: () => {},
+            trustAnchorUses: new Map(),
         };
 
         await clientSynchronizer.synchronize({

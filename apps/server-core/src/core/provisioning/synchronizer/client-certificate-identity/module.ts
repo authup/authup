@@ -14,7 +14,11 @@ import type { ClientCertificateIdentityProvisioningEntity } from '../../entities
 import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
 import type { ProvisioningSynchronizeContext } from '../../types.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
-import type { ClientCertificateIdentityProvisioningSynchronizerContext } from './types.ts';
+import type {
+    ClientCertificateIdentityPlan,
+    ClientCertificateIdentityProvisioningSynchronizerContext,
+    ClientCertificateIdentityWaitingAddition,
+} from './types.ts';
 
 type Attributes = ClientCertificateIdentityProvisioningEntity['attributes'];
 
@@ -47,17 +51,18 @@ export class ClientCertificateIdentityProvisioningSynchronizer
      * The removals are left to the final step: a pass that fails must not
      * take away the certificate a client signs in with, which would also put
      * it back on the URI SAN rule. An addition that fails costs no other one,
-     * since a createOnly client is never bound again. A value that is taken until a removal of the same
-     * pass (it moves between clients, or differs in letter case only, which
-     * the unique index of mysql ignores) is added behind the removals.
+     * since a createOnly client is never bound again. A value that is taken
+     * until a removal of the same pass (it moves between clients, or differs
+     * in letter case only, which the unique index of mysql ignores) is added
+     * behind the removals, and two of them waiting for one row are refused
+     * here, where nothing is removed yet.
      */
     override async synchronizeMany(
         inputs: ClientCertificateIdentityProvisioningEntity[],
         context?: ProvisioningSynchronizeContext,
     ): Promise<ClientCertificateIdentityProvisioningEntity[]> {
         const additions: Attributes[] = [];
-        const waiting: Attributes[] = [];
-        const removals: ClientCertificateIdentity[] = [];
+        const plan: ClientCertificateIdentityPlan = { removals: new Map(), waiting: [] };
         const errors: unknown[] = [];
 
         for (const input of inputs) {
@@ -71,24 +76,39 @@ export class ClientCertificateIdentityProvisioningSynchronizer
                 const entity = await this.findRemovable(input.attributes);
 
                 if (entity) {
-                    removals.push(entity);
+                    plan.removals.set(entity.id, entity);
                 }
             } catch (e) {
                 errors.push(e);
             }
         }
 
-        await this.addMany(additions, errors, removals, waiting);
+        await this.addMany(additions, errors, plan);
 
         if (errors.length > 0) {
             throw errors[0];
         }
 
-        if (removals.length > 0) {
-            await this.finalize(() => this.replace(removals, waiting), context);
+        if (plan.removals.size > 0) {
+            for (const { trustAnchorId } of plan.removals.values()) {
+                this.planUse(trustAnchorId, -1, context);
+            }
+
+            for (const { trustAnchorId } of plan.waiting) {
+                this.planUse(trustAnchorId, 1, context);
+            }
+
+            await this.finalize(() => this.replace(
+                plan.removals.values().toArray(),
+                plan.waiting.map((addition) => addition.attributes),
+            ), context);
         }
 
         return inputs;
+    }
+
+    protected planUse(trustAnchorId: string, change: number, context?: ProvisioningSynchronizeContext): void {
+        context?.trustAnchorUses.set(trustAnchorId, (context.trustAnchorUses.get(trustAnchorId) ?? 0) + change);
     }
 
     protected async replace(removals: ClientCertificateIdentity[], additions: Attributes[]): Promise<void> {
@@ -108,14 +128,11 @@ export class ClientCertificateIdentityProvisioningSynchronizer
     protected async addMany(
         additions: Attributes[],
         errors: unknown[],
-        removals: ClientCertificateIdentity[] = [],
-        waiting: Attributes[] = [],
+        plan?: ClientCertificateIdentityPlan,
     ): Promise<void> {
         for (const attributes of additions) {
             try {
-                if (!await this.add(attributes, removals)) {
-                    waiting.push(attributes);
-                }
+                await this.add(attributes, plan);
             } catch (e) {
                 errors.push(e);
             }
@@ -123,9 +140,10 @@ export class ClientCertificateIdentityProvisioningSynchronizer
     }
 
     /**
-     * Answers `false` when the value is free only after the removals.
+     * Leaves an addition to `plan.waiting` when its value is free only after
+     * the removals.
      */
-    protected async add(attributes: Attributes, removals: ClientCertificateIdentity[] = []): Promise<boolean> {
+    protected async add(attributes: Attributes, plan?: ClientCertificateIdentityPlan): Promise<void> {
         const client = this.getClient(attributes);
         const { type } = attributes;
         const value = this.resolveValue(attributes);
@@ -150,11 +168,10 @@ export class ClientCertificateIdentityProvisioningSynchronizer
         const isStored = rows.some((row) => row.value === value && row.clientId === client.id);
 
         if (isStored) {
-            return true;
+            return;
         }
 
-        const removalIds = new Set(removals.map((removal) => removal.id));
-        const isTaken = rows.some((row) => !removalIds.has(row.id));
+        const isTaken = rows.some((row) => !plan?.removals.has(row.id));
 
         if (isTaken) {
             throw new EntityConflictError({
@@ -163,8 +180,15 @@ export class ClientCertificateIdentityProvisioningSynchronizer
             });
         }
 
-        if (rows.length > 0) {
-            return false;
+        if (plan && rows.length > 0) {
+            this.wait({
+                attributes,
+                trustAnchorId: trustAnchor.id,
+                value,
+                blockedBy: rows.map((row) => row.id),
+            }, plan.waiting);
+
+            return;
         }
 
         const entity = this.repository.create({
@@ -182,8 +206,35 @@ export class ClientCertificateIdentityProvisioningSynchronizer
 
             await repository.save(entity);
         });
+    }
 
-        return true;
+    /**
+     * Only one of the additions waiting for a row can take its place. The row
+     * decides, not the value: which values exclude each other is up to the
+     * collation of the database.
+     */
+    protected wait(
+        addition: ClientCertificateIdentityWaitingAddition,
+        waiting: ClientCertificateIdentityWaitingAddition[],
+    ): void {
+        const { attributes, value } = addition;
+        const rival = waiting.find((other) => other.blockedBy.some((id) => addition.blockedBy.includes(id)));
+
+        if (!rival) {
+            waiting.push(addition);
+
+            return;
+        }
+
+        if (rival.value === value && rival.attributes.client?.id === attributes.client?.id) {
+            return;
+        }
+
+        throw new EntityConflictError({
+            message: `The ${attributes.type} '${value}' of ${this.describe(attributes)} conflicts with ` +
+                `the ${attributes.type} '${rival.value}' declared for the client '${rival.attributes.client?.name}': ` +
+                'a trust anchor accepts only one of them.',
+        });
     }
 
     protected async findRemovable(attributes: Attributes): Promise<ClientCertificateIdentity | undefined> {

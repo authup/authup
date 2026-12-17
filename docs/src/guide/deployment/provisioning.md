@@ -848,15 +848,20 @@ Identities are removed only once everything else of the realm succeeded, right
 before the trust anchors declared `absent`. A start that fails before, for
 example because of a misspelled anchor name or a user that cannot be saved,
 leaves the old ones in place. Declaring one identity of a client both `absent`
-and present in the same file fails the startup.
+and present in the same file fails the startup, and so do these two, before any
+identity is removed:
+
+- two clients that are to take over the same value from a third one,
+- a trust anchor declared `absent` that an identity would still use afterwards.
 
 A value may move from one client to another in one file. It is then added right
 after it is removed, and so is one that differs from the old value in letter
 case only. When a start fails before these steps, the value stays with the old
-client; when the database fails between them, it belongs to no client. The next
-start completes the move, but a new client that the failed start created with
-`createOnly` needs `merge` for that. A client left without any identity is
-recognised by its URI SAN until then.
+client. When the database fails between them, or a request takes the value or
+deletes the trust anchor at that moment, the value does not reach the new client.
+The next start completes the move if the value is still free, but a new client
+that the failed start created with `createOnly` needs `merge` for that. A client
+left without any identity is recognised by its URI SAN until then.
 
 Identities follow the client's strategy like its role and permission assignments:
 under `createOnly` they are applied only by the start that creates the client.

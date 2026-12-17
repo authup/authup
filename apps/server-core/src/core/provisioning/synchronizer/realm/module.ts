@@ -115,6 +115,7 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
             finalize: (task) => {
                 final.push(task);
             },
+            trustAnchorUses: new Map(),
         };
 
         // A failing entity still lets the bindings queued before it run:
@@ -151,11 +152,11 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
 
         // Only on a pass that failed nowhere. The anchors come last: one is
         // removable once the clients gave up their identities naming it.
-        context.finalize(async () => {
-            await this.trustAnchorSynchronizer.synchronizeMany(
-                this.collectTrustAnchors(input, attributes).filter((child) => this.isAbsent(child)),
-            );
-        });
+        // They are judged now, by what the queued tasks will leave.
+        await this.trustAnchorSynchronizer.synchronizeMany(
+            this.collectTrustAnchors(input, attributes).filter((child) => this.isAbsent(child)),
+            context,
+        );
 
         for (const task of final) {
             await task();

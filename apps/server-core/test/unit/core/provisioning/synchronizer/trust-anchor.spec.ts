@@ -206,6 +206,52 @@ describe('core/provisioning/synchronizer/trust-anchor', () => {
         expect(eventService.recordCalls).toEqual([]);
     });
 
+    it('should refuse every removal before the first one when an anchor stays in use', async () => {
+        const absent = { type: ProvisioningEntityStrategyType.ABSENT } as const;
+        const finalize = vi.fn();
+
+        await synchronizer.synchronize(buildInput());
+        await synchronizer.synchronize(buildInput({ name: 'used-ca', certificate: CA_PEM }));
+
+        const used = repository.getAll().find((row) => row.name === 'used-ca')!;
+        const run = (change: number) => synchronizer.synchronizeMany(
+            [buildInput({}, absent), buildInput({ name: 'used-ca' }, absent)],
+            {
+                defer: () => {}, 
+                finalize, 
+                trustAnchorUses: new Map([[used.id, change]]), 
+            },
+        );
+
+        repository.uses.set(used.id, 3);
+
+        await expect(run(-1)).rejects.toThrow(/'used-ca'.*in use \(2 references\)/);
+        expect(finalize).not.toHaveBeenCalled();
+        expect(repository.getAll()).toHaveLength(2);
+
+        await run(-3);
+        expect(finalize).toHaveBeenCalledOnce();
+        expect(repository.getAll()).toHaveLength(2);
+    });
+
+    it.each([
+        ProvisioningEntityStrategyType.ABSENT,
+        ProvisioningEntityStrategyType.MERGE,
+    ] as const)('should not apply a %s to an anchor renamed meanwhile', async (type) => {
+        await synchronizer.synchronize(buildInput());
+
+        eventService.recordCalls = [];
+        repository.beforeTransaction = async () => {
+            await repository.save({ ...repository.getAll()[0]!, name: 'renamed-ca' });
+        };
+
+        const message = await readFailure(buildInput({ enabled: false }, { type }));
+
+        expect(message).toMatch(/'partner-ca'.*'acme'/);
+        expect(repository.getAll()).toEqual([expect.objectContaining({ name: 'renamed-ca', enabled: true })]);
+        expect(eventService.recordCalls).toEqual([]);
+    });
+
     it('should neither fail nor record a removal a request made first', async () => {
         await synchronizer.synchronize(buildInput());
 
