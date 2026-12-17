@@ -25,8 +25,8 @@ which means `plain` (RFC 7636). Discovery lists the supported methods as
 `code_challenge_methods_supported`. `OAuth2AuthorizationCodeChallengeMethod.PLAIN` is removed from
 `@authup/specs`.
 
-**Action required:** only for a client that sends a `code_challenge` without
-`code_challenge_method=S256`. The authup consoles, `@authup/client-web-kit` and confidential clients
+**Action required:** for a client that sends a `code_challenge` without
+`code_challenge_method=S256`, and for code that references the removed `PLAIN` member. The authup consoles, `@authup/client-web-kit` and confidential clients
 that use no PKCE are unaffected.
 
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
