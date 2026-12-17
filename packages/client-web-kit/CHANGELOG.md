@@ -1,5 +1,26 @@
 # Change Log
 
+## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
+
+
+### Bug Fixes
+
+* **client-web-kit:** send the access token with the account preference write ([#4125](https://github.com/authup/authup/issues/4125)) ([ccc6fae](https://github.com/authup/authup/commit/ccc6fae57c8729d69759aee68fa9621ff0a91597))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/access bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/core-http-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/core-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/core-realtime-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/errors bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/i18n bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/specs bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+
 ## [1.0.0-beta.79](https://github.com/authup/authup/compare/v1.0.0-beta.78...v1.0.0-beta.79) (2026-12-14)
 
 

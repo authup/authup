@@ -1,5 +1,39 @@
 # Change Log
 
+## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
+
+
+### Features
+
+* **client-web-components:** export the record summary card ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** list the recently used realms first in the realm switcher ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+
+
+### Bug Fixes
+
+* **access:** allow a field name of fewer than three characters in an attribute names policy ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** create clients and identity providers in the managed realm ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** edit every options schema of a custom policy type and hold its bounds ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** label the policy rule builder and give its inputs no shared id ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** read whole numbers strictly in the url generator and the rule builder ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @authup/access bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/client-web-components bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/client-web-components-theme bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/client-web-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/client-web-theme bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/core-http-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/core-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/errors bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/i18n bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/specs bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+
 ## [1.0.0-beta.79](https://github.com/authup/authup/compare/v1.0.0-beta.78...v1.0.0-beta.79) (2026-12-14)
 
 

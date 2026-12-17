@@ -1,7 +1,7 @@
 {
     "name": "@authup/core-kit",
     "type": "module",
-    "version": "1.0.0-beta.79",
+    "version": "1.0.0-beta.80",
     "description": "Domain types, enums and validators for every Authup entity, shared by server and clients.",
     "license": "Apache-2.0",
     "exports": {
@@ -56,9 +56,9 @@
     },
     "homepage": "https://github.com/authup/authup#readme",
     "dependencies": {
-        "@authup/errors": "^1.0.0-beta.79",
-        "@authup/kit": "^1.0.0-beta.79",
-        "@authup/specs": "^1.0.0-beta.79",
+        "@authup/errors": "^1.0.0-beta.80",
+        "@authup/kit": "^1.0.0-beta.80",
+        "@authup/specs": "^1.0.0-beta.80",
         "@validup/zod": "^3.0.0",
         "validup": "^3.0.0",
         "zod": "^4.6.7"
