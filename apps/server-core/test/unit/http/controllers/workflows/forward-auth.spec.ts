@@ -371,8 +371,26 @@ describe('GET /forward-auth', () => {
     });
 
     describe('the permission', () => {
-        it('requires exactly one', async () => {
-            expect((await check(`?realm=${realm.name}`, CERTIFICATE)).status).toBe(400);
+        it('admits every active client when none is named', async () => {
+            const response = await check(`?realm=${realm.name}`, CERTIFICATE);
+
+            expect(response.status).toBe(204);
+            expect(response.headers.get('x-authup-subject')).toBe(client.id);
+            expect((await check(`?realm=${realm.name}`)).status).toBe(401);
+            expect((await check(`?realm=${realm.name}`, { authorization: bearer })).status).toBe(401);
+        });
+
+        it.each([
+            'permisson=import',
+            'Permission=import',
+            'permissions=import',
+            'scope=import',
+        ])('refuses the unknown parameter %s instead of admitting without a permission', async (parameter) => {
+            expect((await check(`?${parameter}&realm=${realm.name}`, CERTIFICATE)).status).toBe(400);
+        });
+
+        it('refuses an empty, a repeated and a nested one', async () => {
+            expect((await check(`?permission&realm=${realm.name}`, CERTIFICATE)).status).toBe(400);
             expect((await check(`?permission=&realm=${realm.name}`, CERTIFICATE)).status).toBe(400);
             expect((await check(`${query}&permission=${permission.name}`, CERTIFICATE)).status).toBe(400);
             expect((await check(`?permission[name]=${permission.name}&realm=${realm.name}`, CERTIFICATE)).status).toBe(400);
@@ -388,6 +406,24 @@ describe('GET /forward-auth', () => {
 
         it('refuses an unknown one', async () => {
             expect((await check(`?permission=nope&realm=${realm.name}`, CERTIFICATE)).status).toBe(403);
+        });
+
+        it('refuses one that is not granted, even when no policy restricts it', async () => {
+            const open = await createPermission(suite);
+            const { data: bound } = await suite.client.permissionPolicy.getMany({ filters: { permissionId: open.id } });
+
+            for (const row of bound) {
+                await suite.client.permissionPolicy.delete(row.id);
+            }
+
+            const openQuery = `?permission=${open.name}&realm=${realm.name}`;
+
+            expect((await check(openQuery, CERTIFICATE)).status).toBe(403);
+            expect(warnings[0]).toContain('not granted');
+
+            await suite.client.clientPermission.create({ clientId: client.id, permissionId: open.id });
+
+            expect((await check(openQuery, CERTIFICATE)).status).toBe(204);
         });
 
         it('takes one held through a role', async () => {

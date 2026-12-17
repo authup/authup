@@ -394,8 +394,9 @@ export default {
 
         /**
          * Serve GET /forward-auth, through which a reverse proxy asks whether
-         * the TLS client certificate of a request belongs to an active client
-         * holding a permission. Answers 404 while it is off.
+         * the TLS client certificate of a request belongs to an active client,
+         * and whether that client holds a permission the proxy names. It checks
+         * client certificates only, no tokens. Answers 404 while it is off.
          * Requires certificateSource to be enabled.
          * env: FORWARD_AUTH_ENABLED
          * default: false

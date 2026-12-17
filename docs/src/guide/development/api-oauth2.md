@@ -672,13 +672,14 @@ claims, setup and errors are described in [Token Exchange](../user/token-exchang
 ## Forward auth for a reverse proxy
 
 `GET /forward-auth` lets a reverse proxy ask, per request, whether the TLS client
-certificate of the caller belongs to an active client that holds a permission.
+certificate of the caller belongs to an active client and, optionally, whether
+that client holds a permission.
 It is not part of OAuth2 and issues no token. It is off by default:
 `FORWARD_AUTH_ENABLED=true` turns it on and requires a `CERTIFICATE_SOURCE`.
 
 | Query parameter | Meaning |
 |---|---|
-| `permission` | Required. The name of a global permission. |
+| `permission` | Optional. The name of a global permission the client must hold. Without it, every active client the certificate identifies is admitted. |
 | `realm` | Id or name of the realm whose clients and trust anchors count. Default: `master`. |
 
 The proxy sets both parameters and the certificate header. A client counts when
@@ -687,23 +688,25 @@ it is active, has `authMethod: tls` and one of its
 matches the certificate, by its subject, a DNS name or a URI. A certificate that
 matches the identities of two clients proves neither. A client without an
 identity is not found here, since the default URI SAN rule does not apply, and
-the `Authorization` header and cookies are not looked at either. The permission is then evaluated like on
-every other route, with the grants and roles of the client. A permission whose
-policy needs data this request does not have (attributes of a record, for
-example) is refused.
+the `Authorization` header and cookies are not looked at either.
 
-Two rules of permissions deserve attention here. A permission with no policy
-bound to it is unrestricted, so it admits every client whose certificate is
-known; a new permission gets `system.default`, which requires a grant, and
-should keep it. The realm reach of a grant is not applied, since an API behind a
+When `permission` is given, it must exist and be granted to the client, directly
+or through a role, and its policies must allow the request. A permission whose
+policy needs data this request does not have (attributes of a record, for
+example) is refused. Name a permission when the API behind the proxy does not
+check access itself. Leave it out when the API decides on its own, from
+`X-Authup-Subject`.
+
+Two rules deserve attention. A permission without any policy is open to everyone
+elsewhere in Authup; here it needs a grant like any other. The realm reach of a grant is not applied, since an API behind a
 proxy belongs to no realm: a grant with the reach `none` admits as well.
 
 | Status | Meaning |
 |---|---|
-| `204` | Permitted. `X-Authup-Subject` holds the client id, `X-Authup-Subject-Name` the client name. |
-| `400` | `permission` is missing or given more than once. |
+| `204` | Admitted. `X-Authup-Subject` holds the client id, `X-Authup-Subject-Name` the client name. |
+| `400` | `permission` is empty or given more than once, or the proxy sent a parameter other than `permission` and `realm`. |
 | `401` | No certificate, a malformed header, an unknown realm, or no active client for the certificate. |
-| `403` | The client does not hold the permission, or the permission does not exist. |
+| `403` | The named permission does not exist or is not granted to the client. |
 | `404` | The endpoint is off. |
 | `405` | The proxy sent another method than `GET` or `HEAD`. |
 

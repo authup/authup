@@ -199,8 +199,8 @@ and token-binding requirements.
 ## Protect an API with client certificates
 
 NGINX can ask Authup on every request whether the TLS client certificate of the
-caller belongs to an active client that holds a permission. The API behind it
-needs no change, and the caller no token. Turn the endpoint on:
+caller belongs to an active client, and whether that client holds a permission.
+The API behind it needs no change, and the caller no token. Turn the endpoint on:
 
 ```dotenv
 CERTIFICATE_SOURCE=forwarded
@@ -221,6 +221,12 @@ location below:
 ```nginx
 proxy_pass http://127.0.0.1:[SERVER_CORE_PORT]/forward-auth?permission=data_import&realm=partners;
 ```
+
+The `permission` parameter is optional. Keep it when the API does not check
+access itself: the client must then hold that permission. Without it, **every**
+active client the certificate identifies is admitted, whatever it was created
+for. That suits an API that decides on its own, from the client id in
+`X-Authup-Subject`.
 
 The block below serves one API under `/api/` and Authup under `/auth/`. The whole
 API needs the permission, except the one route listed as open, `/api/status`:

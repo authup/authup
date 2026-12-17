@@ -446,8 +446,8 @@ and accept `a-z`, `0-9`, `-`, `_`, `.`, and `:` (for example, `run:read` or
 ::: danger Bind a policy to every permission
 
 A permission with no policy bound to it is **unrestricted**: every check of it
-passes, whether or not the caller was granted it. On the forward-auth endpoint
-it admits every client whose certificate is known.
+passes, whether or not the caller was granted it. The forward-auth endpoint is
+the exception: it always requires the grant.
 
 A permission declared without `policies` gets `system.default`, which requires a
 grant, only while [`core.permissionsDefaultPolicyAssignment`](./configuration-server-core.md)
@@ -873,7 +873,7 @@ permissions:
   - attributes:
       name: data_import
     relations:
-      # without a policy the permission is open to everyone
+      # without a policy the permission is open to everyone elsewhere in Authup
       policies: [system.default]
 
 realms:
