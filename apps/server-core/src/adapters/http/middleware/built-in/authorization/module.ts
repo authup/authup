@@ -9,6 +9,7 @@ import type { IPermissionProvider, PermissionPolicyBinding } from '@authup/acces
 import { PermissionEvaluator } from '@authup/access';
 import type { Client, Session, User } from '@authup/core-kit';
 import {
+    ClientAuthMethod,
     IdentityType,
     REALM_MASTER_NAME,
     ScopeName,
@@ -43,6 +44,7 @@ import {
     isTokenSubjectActive,
 } from '../../../../../core/index.ts';
 import type {
+    ClientCertificateEvidence,
     ICredentialsAuthenticator,
     IIdentityPermissionProvider,
     IIdentityResolver,
@@ -59,6 +61,9 @@ import {
     extractClientCertificateEvidence,
     getRequestRealmId,
     isSameOriginRequest,
+    readForwardAuthParameters,
+    setRequestForwardAuthClient,
+    setRequestForwardAuthRefusal,
     setRequestGrantsResolver,
     setRequestIdentity,
     setRequestMfaLoginTicket,
@@ -69,8 +74,13 @@ import {
     setRequestTokenPayload,
     useRequestTokenPayload,
 } from '../../../request/index.ts';
+import { describeCertificate, isForwardAuthPath } from './forward-auth.ts';
 import { isOAuth2IssuancePath } from './issuance.ts';
-import type { HTTPAuthorizationMiddlewareContext, HTTPAuthorizationMiddlewareOptions } from './types.ts';
+import type {
+    HTTPAuthorizationMiddlewareContext,
+    HTTPAuthorizationMiddlewareOptions,
+    HTTPForwardAuthContext,
+} from './types.ts';
 
 const runSymbol = Symbol('RAuthorizationMiddlewareRun');
 
@@ -97,6 +107,8 @@ export class AuthorizationMiddleware {
 
     protected logger? : Logger;
 
+    protected forwardAuth? : HTTPForwardAuthContext;
+
     // --------------------------------------
 
     protected clientAuthenticator : ICredentialsAuthenticator<Client>;
@@ -114,6 +126,7 @@ export class AuthorizationMiddleware {
         this.sessionManager = ctx.sessionManager;
         this.sessionRepository = ctx.sessionRepository;
         this.logger = ctx.logger;
+        this.forwardAuth = ctx.forwardAuth;
 
         this.clientAuthenticator = new ClientAuthenticator(ctx.identityResolver, { cipher: ctx.cipher });
         this.userAuthenticator = new UserAuthenticator(ctx.identityResolver);
@@ -169,6 +182,14 @@ export class AuthorizationMiddleware {
 
         setRequestPermissionEvaluator(event, requestAccessContext);
 
+        // Ahead of every other way to authenticate: the request being checked
+        // brings headers and cookies meant for the API behind the proxy.
+        if (this.forwardAuth && isForwardAuthPath(event.path)) {
+            await this.runForwardAuth(event, this.forwardAuth);
+
+            return;
+        }
+
         const headerValue = event.headers.get('authorization');
 
         if (!headerValue) {
@@ -195,6 +216,78 @@ export class AuthorizationMiddleware {
         }
 
         throw AuthHeaderError.unsupportedType(header.type);
+    }
+
+    /**
+     * Resolves the client a certificate proves. A refusal leaves the request
+     * anonymous, which the endpoint answers with 401; a failing lookup is
+     * raised, so it never reads as an untrusted certificate.
+     */
+    protected async runForwardAuth(event: IAppEvent, ctx: HTTPForwardAuthContext): Promise<void> {
+        let evidence : ClientCertificateEvidence | undefined;
+
+        const refuse = (reason: string) => {
+            const certificate = evidence ? ` ${describeCertificate(evidence)}.` : '';
+
+            setRequestForwardAuthRefusal(event, `${reason}.${certificate}`);
+        };
+
+        try {
+            evidence = await extractClientCertificateEvidence(
+                event,
+                this.options.certificateSource ?? 'disabled',
+            );
+        } catch {
+            refuse('the client certificate header is malformed');
+
+            return;
+        }
+
+        if (!evidence) {
+            refuse('no client certificate was presented');
+
+            return;
+        }
+
+        const parameters = readForwardAuthParameters(event);
+
+        if (!parameters) {
+            refuse('the query parameters are invalid');
+
+            return;
+        }
+
+        const realmId = await ctx.realmRepository.resolveId(parameters.realm ?? REALM_MASTER_NAME);
+
+        if (!realmId) {
+            refuse('the realm is unknown');
+
+            return;
+        }
+
+        const clientId = await ctx.certificateValidator.resolveClientId(realmId, evidence);
+
+        if (!clientId) {
+            refuse('the certificate proves no client of the realm');
+
+            return;
+        }
+
+        const identity = await this.identityResolver.resolveById(IdentityType.CLIENT, clientId);
+
+        if (
+            !isTokenSubjectActive(identity, { sub: clientId, realm_id: realmId }) ||
+            identity.type !== IdentityType.CLIENT ||
+            identity.data.authMethod !== ClientAuthMethod.TLS
+        ) {
+            refuse(`the client ${clientId} is inactive or does not authenticate by certificate`);
+
+            return;
+        }
+
+        setRequestScopes(event, [ScopeName.GLOBAL]);
+        setRequestIdentity(event, identity);
+        setRequestForwardAuthClient(event, identity.data);
     }
 
     /**

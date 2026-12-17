@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 import type { Client } from '@authup/core-kit';
+import type { ClientCertificateIdentityProvisioningEntity } from '../client-certificate-identity/index.ts';
 import type { ClientTokenExchangeCapabilityProvisioningEntity } from '../client-token-exchange-capability/index.ts';
 import type { PolicyProvisioningEntity } from '../policy/index.ts';
 import type { PermissionProvisioningEntity } from '../permission/index.ts';
@@ -85,6 +86,13 @@ export type ClientProvisioningRelations = {
      * Create, update or remove the token exchange capabilities of the client.
      */
     tokenExchangeCapabilities?: ClientTokenExchangeCapabilityProvisioningEntity[],
+
+    // ------------------------------------------
+
+    /**
+     * Create or remove the certificate identities of the client.
+     */
+    certificateIdentities?: ClientCertificateIdentityProvisioningEntity[],
 };
 
 export type ClientProvisioningEntity = BaseProvisioningEntity<Client> & {

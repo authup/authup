@@ -8,6 +8,7 @@
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
+import { ClientCertificateIdentityProvisioningValidator } from '../client-certificate-identity/index.ts';
 import { ClientTokenExchangeCapabilityProvisioningValidator } from '../client-token-exchange-capability/index.ts';
 import { createPathValidator } from '../path/utils.ts';
 import { PermissionProvisioningValidator } from '../permission/index.ts';
@@ -23,6 +24,7 @@ export class ClientProvisioningRelationsValidator extends Container<ClientProvis
         const permissionValidator = new PermissionProvisioningValidator();
         const policyValidator = new PolicyProvisioningValidator();
         const roleValidator = new RoleProvisioningValidator();
+        const certificateIdentityValidator = new ClientCertificateIdentityProvisioningValidator();
         const tokenExchangeCapabilityValidator = new ClientTokenExchangeCapabilityProvisioningValidator();
 
         this.mount('path', { optional: true }, createPathValidator());
@@ -66,5 +68,7 @@ export class ClientProvisioningRelationsValidator extends Container<ClientProvis
         ));
 
         this.mount('tokenExchangeCapabilities', { optional: true }, createProvisioningEntitiesValidator(tokenExchangeCapabilityValidator));
+
+        this.mount('certificateIdentities', { optional: true }, createProvisioningEntitiesValidator(certificateIdentityValidator));
     }
 }

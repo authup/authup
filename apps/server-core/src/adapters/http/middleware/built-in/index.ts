@@ -12,6 +12,7 @@ export * from './realm-resolver/index.ts';
 export * from './basic.ts';
 export * from './cors.ts';
 export * from './error.ts';
+export * from './forward-auth.ts';
 export * from './logger.ts';
 export * from './prometheus.ts';
 export * from './rate-limit.ts';

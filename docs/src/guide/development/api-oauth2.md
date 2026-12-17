@@ -669,6 +669,76 @@ also needs a token exchange capability for the audience. The token is verified l
 resource server and is never accepted as an Authup access token. Its parameters,
 claims, setup and errors are described in [Token Exchange](../user/token-exchange.md).
 
+## Forward auth for a reverse proxy
+
+`GET /forward-auth` lets a reverse proxy ask, per request, whether the TLS client
+certificate of the caller belongs to an active client and, optionally, whether
+that client holds a permission.
+It is not part of OAuth2 and issues no token. It is off by default:
+`FORWARD_AUTH_ENABLED=true` turns it on and requires a `CERTIFICATE_SOURCE`.
+
+| Query parameter | Meaning |
+|---|---|
+| `permission` | Optional. The name of a global permission the client must hold. Without it, every active client the certificate identifies is admitted. |
+| `realm` | Id or name of the realm whose clients and trust anchors count. Default: `master`. |
+
+The proxy sets both parameters and the certificate header. A client counts when
+it is active, has `authMethod: tls` and is recognised by the certificate under
+the same [rules](../user/client-certificates.md) as at the token endpoint:
+through one of its certificate identities (subject, DNS name or URI), or, without
+any identity, through its own URI `urn:authup:client:<client-uuid>` below any
+trusted CA of the realm. Here the caller names no client, so a certificate that
+fits two clients of the realm proves neither, and one over the limits for
+alternative names proves none. The `Authorization` header and cookies are not
+looked at.
+
+When `permission` is given, it must exist and be granted to the client, directly
+or through a role, and its policies must allow the request. A permission whose
+policy needs data this request does not have (attributes of a record, for
+example) is refused. Name a permission when the API behind the proxy does not
+check access itself. Leave it out when the API decides on its own, from
+`X-Authup-Subject`.
+
+Two rules deserve attention. A permission without any policy is open to everyone
+elsewhere in Authup; here it needs a grant. A condition (policy) on a grant is
+checked only when the permission itself has `system.default`, so bind that
+policy. The realm reach of a grant is not applied, since an API behind a proxy
+belongs to no realm: a grant with the reach `none` admits as well.
+
+| Status | Meaning |
+|---|---|
+| `204` | Admitted. `X-Authup-Subject` holds the client id, `X-Authup-Subject-Name` the client name. |
+| `400` | A parameter is empty or given more than once, or is neither `permission` nor `realm`. |
+| `401` | No certificate, a malformed header, an unknown realm, or no active client for the certificate. |
+| `403` | The named permission does not exist or is not granted to the client. |
+| `404` | The endpoint is off. |
+| `405` | The proxy sent another method than `GET` or `HEAD`. |
+
+A refusal does not tell the caller why. For `401` and `403` the server log does:
+one `warn` line with the reason and the client, or the subject and the SHA-256
+thumbprint of the certificate. A `400` or `405` is not logged. The subject is
+`none` for a certificate without one. The thumbprint has the base64url form of
+`x5t#S256`, which this command prints:
+
+```shell
+openssl x509 -in client.crt -outform DER | openssl dgst -sha256 -binary \
+    | openssl base64 | tr '+/' '-_' | tr -d '='
+```
+
+Requests beyond the rate limit are answered `429` and not logged.
+
+The result itself is not cached. Trust anchors and certificate identities are
+read from the database every time, so a change applies to the next request. The
+client, its grants and the permission come from the read cache: a deactivated or
+deleted client or a removed grant applies to the next request with one API
+process or with Redis. Several processes
+[without Redis](../deployment/configuration-server-core-redis.md) can answer
+from older data for up to 60 seconds. A known client spends the rate limit
+budget of clients, everything else the anonymous budget of its address.
+
+See the [NGINX](../deployment/nginx.md#protect-an-api-with-client-certificates)
+guide for a complete configuration.
+
 ## Token Size
 
 An access token carries the role names of its subject, so its length grows with

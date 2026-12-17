@@ -8,11 +8,12 @@
 import type { IPermissionProvider } from '@authup/access';
 import type { Logger } from '@authup/server-kit';
 import type {
-
+    IClientCertificateValidator,
     IIdentityPermissionProvider,
     IIdentityResolver,
     IOAuth2TokenVerifier,
     IPolicyTypeRegistry,
+    IRealmRepository,
     ISessionManager,
     ISessionRepository,
     IUserAuthenticatorRepository,
@@ -30,6 +31,11 @@ export type HTTPAuthorizationMiddlewareOptions = {
      * is ignored entirely — the gate cannot be evaluated, so it fails closed.
      */
     baseURL?: string,
+};
+
+export type HTTPForwardAuthContext = {
+    certificateValidator: IClientCertificateValidator,
+    realmRepository: Pick<IRealmRepository, 'resolveId'>,
 };
 
 export type HTTPAuthorizationMiddlewareContext = {
@@ -57,6 +63,11 @@ export type HTTPAuthorizationMiddlewareContext = {
      * cannot stand in for that factor.
      */
     userAuthenticatorRepository?: Pick<IUserAuthenticatorRepository, 'hasConfirmedByUser'>,
+
+    /**
+     * Set when the forward-auth endpoint is served.
+     */
+    forwardAuth?: HTTPForwardAuthContext,
 
     /**
      * Reports a cookie presented from an origin that is not publicUrl's, once

@@ -11,6 +11,7 @@ import type { ClientProvisioningEntity } from '../../entities/client/index.ts';
 import type { PathProvisioningEntity } from '../../entities/path/index.ts';
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
 import type { RoleProvisioningEntity } from '../../entities/role/index.ts';
+import type { TrustAnchorProvisioningEntity } from '../../entities/trust-anchor/index.ts';
 import type { UserProvisioningEntity } from '../../entities/user/index.ts';
 import type { IProvisioningSynchronizer } from '../../types.ts';
 import type { PolicyProvisioningSynchronizer } from '../policy/module.ts';
@@ -25,4 +26,5 @@ export type RealmProvisioningSynchronizerContext = {
     userSynchronizer: IProvisioningSynchronizer<UserProvisioningEntity>,
     scopeSynchronizer: IProvisioningSynchronizer<ScopeProvisioningEntity>,
     pathSynchronizer: IProvisioningSynchronizer<PathProvisioningEntity>,
+    trustAnchorSynchronizer: IProvisioningSynchronizer<TrustAnchorProvisioningEntity>,
 };

@@ -99,6 +99,10 @@ describe('core/provisioning/synchronizer client-owned relations', () => {
                 FakeEntityRepository<Scope> & IScopeRepository,
             roleSynchronizer,
             permissionSynchronizer: new PermissionProvisioningSynchronizer({ repository: permissionRepository, realmRepairer }),
+            certificateIdentitySynchronizer: {
+                synchronize: async (input) => input,
+                synchronizeMany: async (inputs) => inputs,
+            },
             tokenExchangeCapabilitySynchronizer: {
                 synchronize: async (input) => input,
                 synchronizeMany: async (inputs) => inputs,
@@ -277,6 +281,8 @@ describe('core/provisioning/synchronizer client-owned relations', () => {
             defer: (task) => {
                 tasks.push(task);
             },
+            finalize: () => {},
+            trustAnchorUses: new Map(),
         };
 
         await clientSynchronizer.synchronize({

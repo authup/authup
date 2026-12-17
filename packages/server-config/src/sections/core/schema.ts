@@ -201,6 +201,22 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             env: EnvironmentVariable.CERTIFICATE_SOURCE,
             readEnv: readEnvString,
         },
+        forwardAuthEnabled: {
+            type: booleanType,
+            default: false,
+            description: 'Serve GET /forward-auth, through which a reverse proxy asks whether the TLS client certificate of a request belongs to an active client, and whether that client holds a permission the proxy names. It checks client certificates only; an API that receives tokens uses the introspection endpoint.',
+            env: EnvironmentVariable.FORWARD_AUTH_ENABLED,
+            readEnv: readEnvBoolStrict,
+            // Without a certificate source no evidence ever arrives, and
+            // every check would be refused.
+            resolve: ({ value, get }) => {
+                if (value && get('core.certificateSource') === 'disabled') {
+                    throw new Error('forwardAuthEnabled requires certificateSource to be enabled.');
+                }
+
+                return value as boolean;
+            },
+        },
         trustProxy: {
             type: z.union([
                 z.boolean(),

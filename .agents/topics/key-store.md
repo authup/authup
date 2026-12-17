@@ -109,8 +109,9 @@ verifies/decrypts, `disabled` neither. Imported signature keys may carry a
 - Realm-bound, unique name, immutable PEM, `enabled` switch; the first
   certificate must be a CA. Replacement is delete + create. Reuses `KEY_*`
   permissions. Enabled anchors are what turn on mTLS client auth (RFC 8705).
-- No subscriber; `TrustAnchorService` records the same explicit lifecycle
-  events (`refType: trustAnchor`, never certificate bytes), because enabling an
+- No subscriber; `TrustAnchorService` and the provisioning synchronizer record
+  the same explicit lifecycle events (`buildTrustAnchorEvent`, `refType:
+  trustAnchor`, never certificate bytes), as any new writer must: enabling an
   anchor changes a realm's authentication and must be auditable.
 
 - **`use` hygiene is load-bearing:** the signer supports oct keys, so without

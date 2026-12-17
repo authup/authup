@@ -15,6 +15,7 @@ export * from './authorize/index.ts';
 export * from './console-login/index.ts';
 export * from './device/index.ts';
 export * from './device-authorization/index.ts';
+export * from './forward-auth/index.ts';
 export * from './jwks/index.ts';
 export * from './logout/index.ts';
 export * from './openid/index.ts';

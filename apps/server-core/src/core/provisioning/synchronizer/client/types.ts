@@ -16,6 +16,7 @@ import type {
     IScopeRepository,
 } from '../../../entities/index.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
+import type { ClientCertificateIdentityProvisioningEntity } from '../../entities/client-certificate-identity/index.ts';
 import type { ClientTokenExchangeCapabilityProvisioningEntity } from '../../entities/client-token-exchange-capability/index.ts';
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
 import type { RoleProvisioningEntity } from '../../entities/role/index.ts';
@@ -43,6 +44,7 @@ export type ClientProvisioningSynchronizerContext = {
     roleSynchronizer: IProvisioningSynchronizer<RoleProvisioningEntity>,
     policySynchronizer?: Pick<PolicyProvisioningSynchronizer, 'synchronizeOwned'>,
     permissionSynchronizer: IProvisioningSynchronizer<PermissionProvisioningEntity>,
+    certificateIdentitySynchronizer: IProvisioningSynchronizer<ClientCertificateIdentityProvisioningEntity>,
     tokenExchangeCapabilitySynchronizer: IProvisioningSynchronizer<ClientTokenExchangeCapabilityProvisioningEntity>,
 
     /**
