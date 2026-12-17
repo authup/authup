@@ -712,9 +712,9 @@ belongs to no realm: a grant with the reach `none` admits as well.
 | `404` | The endpoint is off. |
 | `405` | The proxy sent another method than `GET` or `HEAD`. |
 
-A refusal does not tell the caller why. The server log does: one `warn` line
-with the reason and the client, or the subject and the SHA-256 thumbprint of the
-certificate. The subject is `none` for a certificate without one. The thumbprint
+A refusal does not tell the caller why. For `401` and `403` the server log does:
+one `warn` line with the reason and the client, or the subject and the SHA-256
+thumbprint of the certificate. A `400` or `405` is not logged. The subject is `none` for a certificate without one. The thumbprint
 has the base64url form of `x5t#S256`, which this command prints:
 
 ```shell
