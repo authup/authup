@@ -184,12 +184,12 @@ describe('GET /forward-auth', () => {
         });
 
         it('looks in the master realm when none is named', async () => {
-            expect((await check(`?permission=${permission.name}`, CERTIFICATE)).status).toBe(401);
-
             const { data: master } = await suite.client.realm.getOne('master');
 
             // another spec file may have left one behind
             await suite.dataSource.getRepository(ClientCertificateIdentityEntity).delete({ realmId: master.id });
+
+            expect((await check(`?permission=${permission.name}`, CERTIFICATE)).status).toBe(401);
 
             const other = await createTLSClient(suite, master.id);
 
