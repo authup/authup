@@ -24,7 +24,7 @@ import {
     PermissionName,
     TrustAnchorValidator,
 } from '@authup/core-kit';
-import { EntityNotFoundError, ValidationError } from '@authup/errors';
+import { EntityConflictError, EntityNotFoundError, ValidationError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
 import {
@@ -292,20 +292,46 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecord(actor.permissionEvaluator, {
-            name: PermissionName.KEY_DELETE,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
-
         const { id: entityId } = entity;
 
-        await this.repository.remove(entity);
-        entity.id = entityId;
+        const deleted = await retryOnStaleRow({
+            row: entity,
+            reread: () => this.repository.findOneBy({ id: entityId }),
+        }, async (stored) => {
+            const before = { ...stored };
 
-        await this.recordEvent(EventName.DELETED, entity, actor);
+            await evaluateRecord(actor.permissionEvaluator, {
+                name: PermissionName.KEY_DELETE,
+                realm: before.realmId,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: before },
+            });
 
-        return entity;
+            await this.repository.transaction(async (repository) => {
+                const current = await repository.findOneBy({ id: entityId });
+
+                if (!current) {
+                    throw new EntityNotFoundError();
+                }
+
+                assertRowUnchanged(before, current);
+
+                // Creating an identity takes the lock held here, so none can
+                // be added between the count and the cascade.
+                const uses = await repository.countUses(entityId);
+
+                if (uses > 0) {
+                    throw new EntityConflictError(`The trust anchor is still in use (${uses} reference${uses === 1 ? '' : 's'}).`);
+                }
+
+                await repository.remove(current);
+            });
+
+            return stored;
+        });
+
+        await this.recordEvent(EventName.DELETED, deleted, actor);
+
+        return deleted;
     }
 
     // ------------------------------------------------------------------

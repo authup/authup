@@ -60,7 +60,13 @@ export type StorePreferenceSyncContext = {
      * The signed-in user's id, or nothing: a change is written for nobody
      * else, and a client subject has no attributes to write to.
      */
-    userId: () => string | undefined
+    userId: () => string | undefined,
+    /**
+     * The access token a write is sent with, or nothing in cookie-session
+     * mode: the client here is the store's own, which carries no
+     * authentication hook.
+     */
+    accessToken: () => string | undefined
 };
 
 type StoreData = ReturnType<typeof createStore>;

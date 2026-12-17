@@ -11,7 +11,6 @@ import { EntityType } from '@authup/core-kit';
 import { OAuth2UIColorMode } from '@authup/specs';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createAttributeFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = {
     realm: EntityType.REALM,
@@ -44,13 +43,13 @@ export const userSchema = defineSchema<User>({
         email: 'string',
         emailVerified: 'boolean',
         firstName: 'string',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         lastName: 'string',
         locale: 'string',
         name: 'string',
         nameLocked: 'boolean',
-        pathId: UUID_FIELD_TYPE,
-        realmId: UUID_FIELD_TYPE,
+        pathId: { type: 'string', format: 'uuid' },
+        realmId: { type: 'string', format: 'uuid' },
         status: 'string',
         statusMessage: 'string',
     },

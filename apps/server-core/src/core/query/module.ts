@@ -13,6 +13,7 @@ import type {
 } from '@rapiq/core';
 import { Query, SchemaRegistry, isObject } from '@rapiq/core';
 import { clientSchema } from '../entities/client/schema.ts';
+import { clientCertificateIdentitySchema } from '../entities/client-certificate-identity/schema.ts';
 import { clientPermissionSchema } from '../entities/client-permission/schema.ts';
 import { clientRoleSchema } from '../entities/client-role/schema.ts';
 import { clientScopeSchema } from '../entities/client-scope/schema.ts';
@@ -71,6 +72,7 @@ export const schemaRegistry = new SchemaRegistry();
  */
 export const schemas : Schema<any>[] = [
     clientSchema,
+    clientCertificateIdentitySchema,
     clientPermissionSchema,
     clientRoleSchema,
     clientScopeSchema,

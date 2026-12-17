@@ -242,6 +242,7 @@ export function createStore(context: StoreCreateContext) {
         client,
         preferences: context.preferences ?? {},
         userId: () => user.value?.id,
+        accessToken: () => (context.cookieSession ? undefined : accessToken.value ?? undefined),
     });
 
     // --------------------------------------------------------------------

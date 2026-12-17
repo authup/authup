@@ -69,7 +69,10 @@ describe('core/entities/trust-anchor/service token exchange authority', () => {
     beforeEach(() => {
         repository = new FakeTrustAnchorRepository();
         capabilityRepository = new FakeClientTokenExchangeCapabilityRepository();
-        service = new TrustAnchorService({ repository, tokenExchangeCapabilityRepository: capabilityRepository });
+        service = new TrustAnchorService({
+            repository,
+            tokenExchangeCapabilityRepository: capabilityRepository,
+        });
     });
 
     it('should not let an echoed enabled undo a disable that landed in between', async () => {

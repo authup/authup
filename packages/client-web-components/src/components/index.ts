@@ -9,5 +9,6 @@ export * from './data-view/index.ts';
 export * from './entities/index.ts';
 export * from './junction/index.ts';
 export * from './landing/index.ts';
+export * from './record-summary/index.ts';
 export * from './utility/index.ts';
 export * from './workflows/index.ts';

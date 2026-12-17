@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
+
+
+### Features
+
+* **client-web-components:** export the record summary card ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** list the recently used realms first in the realm switcher ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* translate the sort toolbar and button loading labels and describe client secret modes ([0096b4e](https://github.com/authup/authup/commit/0096b4ee9ae3a264c9404569289977855a89006a))
+
+
+### Bug Fixes
+
+* **access:** allow a field name of fewer than three characters in an attribute names policy ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** create clients and identity providers in the managed realm ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** edit every options schema of a custom policy type and hold its bounds ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** label the policy rule builder and give its inputs no shared id ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** read whole numbers strictly in the url generator and the rule builder ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* show the loading state on the login, mfa and secret rotation buttons ([165c59b](https://github.com/authup/authup/commit/165c59bc6194e0740d1232c2bb704bccc46b30c8))
+* use the default radio description layout in the secret rotation dialog ([d7d948d](https://github.com/authup/authup/commit/d7d948d4be9209ae6a0496c163f3bd61299aeee1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/access bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/client-web-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/core-http-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/core-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/core-realtime-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/errors bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/i18n bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/specs bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+
 ## [1.0.0-beta.79](https://github.com/authup/authup/compare/v1.0.0-beta.78...v1.0.0-beta.79) (2026-12-14)
 
 

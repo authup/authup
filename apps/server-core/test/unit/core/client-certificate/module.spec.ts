@@ -5,10 +5,25 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { X509Certificate } from '@peculiar/x509';
-import type { Client, TrustAnchor } from '@authup/core-kit';
 import {
+    BasicConstraintsExtension,
+    ExtendedKeyUsage,
+    ExtendedKeyUsageExtension,
+    Extension,
+    SubjectAlternativeNameExtension,
+    X509Certificate,
+    X509CertificateGenerator,
+} from '@peculiar/x509';
+import type { JsonGeneralName } from '@peculiar/x509';
+import { buildClientCertificateURI } from '@authup/core-kit';
+import type { Client, ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
+import { ErrorCode } from '@authup/errors';
+import { FakeEntityRepository } from '@authup/server-test-kit';
+import {
+    beforeAll,
+    beforeEach,
     describe,
     expect,
     it,
@@ -21,6 +36,7 @@ import {
     buildClientCertificateThumbprint,
 } from '../../../../src/core/client-certificate/index.ts';
 import { extractClientCertificateEvidence } from '../../../../src/adapters/http/request/index.ts';
+import { FakeClientCertificateIdentityRepository } from '../entities/client-certificate-identity/fake-repository.ts';
 
 const CLIENT_ID = '00000000-0000-4000-8000-000000000072';
 const REALM_ID = '00000000-0000-4000-8000-000000000001';
@@ -61,6 +77,7 @@ function createValidator(enabled = true, crypto?: Crypto) {
         findManyBy,
         validator: new ClientCertificateValidator({
             trustAnchorRepository: { findManyBy },
+            identityRepository: new FakeClientCertificateIdentityRepository(),
             crypto,
         }),
     };
@@ -145,6 +162,906 @@ describe('ClientCertificateValidator', () => {
 function bare(pem: string): string {
     return pem.replace(/-----[^-]+-----|\s/g, '');
 }
+
+const KEY_ALGORITHM = { name: 'ECDSA', namedCurve: 'P-256' };
+const SIGNING_ALGORITHM = { name: 'ECDSA', hash: 'SHA-256' };
+const CA_NAME = 'CN=Site CA';
+const SUBJECT = 'C=DE, O=UKx, CN=etl';
+const DAY = 86_400_000;
+
+type CertificateInput = {
+    subject: string,
+    issuer: string,
+    keys: CryptoKeyPair,
+    signingKey: CryptoKey,
+    ca?: boolean,
+    expired?: boolean,
+    usages?: string[],
+    pathLength?: number,
+    hash?: string,
+    extensions?: Extension[],
+};
+
+function createKeys(): Promise<CryptoKeyPair> {
+    return crypto.subtle.generateKey(KEY_ALGORITHM, true, ['sign', 'verify']);
+}
+
+function createCertificate(input: CertificateInput): Promise<X509Certificate> {
+    return X509CertificateGenerator.create({
+        subject: input.subject,
+        issuer: input.issuer,
+        notBefore: new Date(Date.now() - (2 * DAY)),
+        notAfter: new Date(Date.now() + (input.expired ? -DAY : DAY)),
+        publicKey: input.keys.publicKey,
+        signingKey: input.signingKey,
+        signingAlgorithm: { ...SIGNING_ALGORITHM, ...(input.hash ? { hash: input.hash } : {}) },
+        extensions: [
+            new BasicConstraintsExtension(!!input.ca, input.pathLength, true),
+            ...(input.usages ? [new ExtendedKeyUsageExtension(input.usages)] : []),
+            ...(input.extensions ?? []),
+        ],
+    });
+}
+
+/**
+ * A certificate signed with RSA-PSS whose signature parameters are no PSS
+ * parameters. It still parses, and fails once the algorithm is read.
+ */
+async function createCertificateWithInvalidSignatureParameters(): Promise<X509Certificate> {
+    const keys = await crypto.subtle.generateKey({
+        name: 'RSA-PSS',
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: 'SHA-256',
+    }, true, ['sign', 'verify']);
+    const certificate = await X509CertificateGenerator.create({
+        subject: SUBJECT,
+        issuer: CA_NAME,
+        publicKey: keys.publicKey,
+        signingKey: keys.privateKey,
+        signingAlgorithm: {
+            name: 'RSA-PSS',
+            hash: 'SHA-256',
+            saltLength: 32,
+        } as EcdsaParams,
+    });
+    const raw = Buffer.from(certificate.rawData);
+    const oid = Buffer.from(Uint8Array.fromHex('06092a864886f70d01010a'));
+    const parameters = raw.lastIndexOf(oid) + oid.length;
+
+    expect(raw[parameters]).toBe(0x30);
+    raw[parameters] = 0x31;
+
+    return new X509Certificate(raw);
+}
+
+function createRoot(keys: CryptoKeyPair, name = CA_NAME): Promise<X509Certificate> {
+    return createCertificate({
+        subject: name,
+        issuer: name,
+        keys,
+        signingKey: keys.privateKey,
+        ca: true,
+    });
+}
+
+describe('ClientCertificateValidator with certificate identities', () => {
+    let leafKeys: CryptoKeyPair;
+    let caKeys: CryptoKeyPair;
+    let otherCaKeys: CryptoKeyPair;
+
+    let ca: X509Certificate;
+    let otherCa: X509Certificate;
+    let leaf: X509Certificate;
+    let otherLeaf: X509Certificate;
+
+    let trustAnchorRepository: FakeEntityRepository<TrustAnchor>;
+    let identityRepository: FakeClientCertificateIdentityRepository;
+    let validator: ClientCertificateValidator;
+
+    function issue(data: Partial<CertificateInput> = {}): Promise<X509Certificate> {
+        return createCertificate({
+            subject: SUBJECT,
+            issuer: CA_NAME,
+            keys: leafKeys,
+            signingKey: caKeys.privateKey,
+            ...data,
+        });
+    }
+
+    function present(certificate: X509Certificate, chain: X509Certificate[] = []): ClientCertificateEvidence {
+        return {
+            certificate,
+            chain,
+            thumbprint: 'unused-by-validator',
+        };
+    }
+
+    function trust(certificate: X509Certificate, data: Partial<TrustAnchor> = {}): TrustAnchor {
+        return trustAnchorRepository.seed({
+            certificate: certificate.toString('pem'),
+            enabled: true,
+            realmId: REALM_ID,
+            ...data,
+        });
+    }
+
+    function identify(trustAnchor: TrustAnchor, data: Partial<ClientCertificateIdentity> = {}): ClientCertificateIdentity {
+        return identityRepository.seed({
+            clientId: CLIENT_ID,
+            trustAnchorId: trustAnchor.id,
+            type: 'subject',
+            value: SUBJECT,
+            realmId: REALM_ID,
+            ...data,
+        });
+    }
+
+    async function expectRefused(input: ClientCertificateEvidence) {
+        await expect(validator.validateForAuthentication(client(), input))
+            .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+        await expect(validator.resolveClientId(REALM_ID, input)).resolves.toBeNull();
+    }
+
+    async function expectAccepted(input: ClientCertificateEvidence) {
+        await expect(validator.validateForAuthentication(client(), input)).resolves.toBeUndefined();
+        await expect(validator.resolveClientId(REALM_ID, input)).resolves.toBe(CLIENT_ID);
+    }
+
+    beforeAll(async () => {
+        [leafKeys, caKeys, otherCaKeys] = await Promise.all([createKeys(), createKeys(), createKeys()]);
+        [ca, otherCa, leaf, otherLeaf] = await Promise.all([
+            createRoot(caKeys),
+            createRoot(otherCaKeys, 'CN=Other CA'),
+            issue(),
+            issue({ issuer: 'CN=Other CA', signingKey: otherCaKeys.privateKey }),
+        ]);
+    });
+
+    beforeEach(() => {
+        trustAnchorRepository = new FakeEntityRepository<TrustAnchor>();
+        identityRepository = new FakeClientCertificateIdentityRepository();
+        validator = new ClientCertificateValidator({ trustAnchorRepository, identityRepository });
+    });
+
+    it('accepts a certificate without an authup URI through its identity', async () => {
+        identify(trust(ca));
+
+        await expectAccepted(present(leaf));
+    });
+
+    it('accepts a supplied intermediate below the anchor of the identity', async () => {
+        const intermediateKeys = await createKeys();
+        const intermediate = await issue({
+            subject: 'CN=Site Sub CA',
+            keys: intermediateKeys,
+            ca: true,
+        });
+        const certificate = await issue({ issuer: 'CN=Site Sub CA', signingKey: intermediateKeys.privateKey });
+
+        identify(trust(ca));
+
+        await expectAccepted(present(certificate, [intermediate]));
+        await expectRefused(present(certificate));
+    });
+
+    it('accepts an intermediate that is the anchor of the identity', async () => {
+        const intermediateKeys = await createKeys();
+        const intermediate = await issue({
+            subject: 'CN=Site Sub CA',
+            keys: intermediateKeys,
+            ca: true,
+        });
+        const certificate = await issue({ issuer: 'CN=Site Sub CA', signingKey: intermediateKeys.privateKey });
+
+        identify(trust(intermediate));
+
+        await expectAccepted(present(certificate));
+        await expectRefused(present(leaf));
+    });
+
+    it('refuses the right subject signed by another enabled anchor of the realm', async () => {
+        identify(trust(ca));
+        trust(otherCa);
+
+        await expectRefused(present(otherLeaf));
+    });
+
+    it('refuses the right subject signed by a CA that only copies the name of the anchor', async () => {
+        identify(trust(ca));
+
+        await expectRefused(present(
+            await issue({ signingKey: otherCaKeys.privateKey }),
+            [await createRoot(otherCaKeys)],
+        ));
+    });
+
+    it('refuses a matching URI SAN once the client has an identity', async () => {
+        const anchor = trust(new X509Certificate(ROOT_PEM));
+
+        await expect(validator.validateForAuthentication(client(), evidence(DIRECT_LEAF_PEM))).resolves.toBeUndefined();
+
+        identify(anchor);
+
+        await expectRefused(evidence(DIRECT_LEAF_PEM));
+    });
+
+    it('accepts either of two identities during a CA change', async () => {
+        identify(trust(ca));
+        identify(trust(otherCa));
+
+        await expectAccepted(present(leaf));
+        await expectAccepted(present(otherLeaf));
+    });
+
+    it('refuses through a disabled anchor', async () => {
+        identify(trust(ca, { enabled: false }));
+
+        await expectRefused(present(leaf));
+    });
+
+    it('refuses through an anchor of another realm', async () => {
+        identify(trust(ca, { realmId: randomUUID() }));
+
+        await expectRefused(present(leaf));
+    });
+
+    it('refuses through an expired anchor', async () => {
+        identify(trust(await createCertificate({
+            subject: CA_NAME,
+            issuer: CA_NAME,
+            keys: caKeys,
+            signingKey: caKeys.privateKey,
+            ca: true,
+            expired: true,
+        })));
+
+        await expectRefused(present(leaf));
+    });
+
+    it('refuses a subject differing only in case', async () => {
+        const identity = identify(trust(ca), { value: SUBJECT.toLowerCase() });
+
+        await expectRefused(present(leaf));
+
+        // A case-insensitive collation hands the row out for either spelling.
+        vi.spyOn(identityRepository, 'findManyBy').mockResolvedValue([identity]);
+
+        await expectRefused(present(leaf));
+    });
+
+    it('checks the purpose and the validity of the certificate', async () => {
+        identify(trust(ca));
+
+        await expectAccepted(present(await issue({ usages: [ExtendedKeyUsage.clientAuth] })));
+        await expectRefused(present(await issue({ usages: [ExtendedKeyUsage.serverAuth] })));
+        await expectRefused(present(await issue({ expired: true })));
+        await expectRefused(present(await issue({ ca: true })));
+    });
+
+    it('refuses an unsupported critical extension', async () => {
+        const build = async (critical: boolean) => present(await issue({ extensions: [new Extension('1.2.3.4', critical, new Uint8Array([5, 0]))] }));
+
+        identify(trust(ca));
+
+        await expectAccepted(await build(false));
+        await expectRefused(await build(true));
+    });
+
+    it('refuses a weak signature', async () => {
+        identify(trust(ca));
+
+        await expectRefused(present(await issue({ hash: 'SHA-1' })));
+    });
+
+    it('refuses an intermediate that breaks a path length', async () => {
+        const [upperKeys, lowerKeys] = await Promise.all([createKeys(), createKeys()]);
+        const lower = await issue({
+            subject: 'CN=Lower CA',
+            issuer: 'CN=Upper CA',
+            keys: lowerKeys,
+            signingKey: upperKeys.privateKey,
+            ca: true,
+        });
+        const certificate = await issue({ issuer: 'CN=Lower CA', signingKey: lowerKeys.privateKey });
+        const buildUpper = (pathLength: number) => issue({
+            subject: 'CN=Upper CA',
+            keys: upperKeys,
+            ca: true,
+            pathLength,
+        });
+
+        identify(trust(ca));
+
+        await expectAccepted(present(certificate, [lower, await buildUpper(1)]));
+        await expectRefused(present(certificate, [lower, await buildUpper(0)]));
+    });
+
+    it('refuses an intermediate that may not issue client certificates', async () => {
+        const keys = await createKeys();
+        const certificate = await issue({ issuer: 'CN=Site Sub CA', signingKey: keys.privateKey });
+        const buildIntermediate = (usage: string) => issue({
+            subject: 'CN=Site Sub CA',
+            keys,
+            ca: true,
+            usages: [usage],
+        });
+
+        identify(trust(ca));
+
+        await expectAccepted(present(certificate, [await buildIntermediate(ExtendedKeyUsage.clientAuth)]));
+        await expectRefused(present(certificate, [await buildIntermediate(ExtendedKeyUsage.serverAuth)]));
+    });
+
+    describe('with intermediates of one subject and key', () => {
+        const uri = buildClientCertificateURI(CLIENT_ID);
+
+        let certificate: X509Certificate;
+        let usable: X509Certificate;
+        let unusable: [string, X509Certificate][];
+
+        beforeAll(async () => {
+            const keys = await createKeys();
+            const buildIntermediate = (data: Partial<CertificateInput> = {}) => issue({
+                subject: 'CN=Site Sub CA',
+                keys,
+                ca: true,
+                ...data,
+            });
+
+            certificate = await issue({
+                issuer: 'CN=Site Sub CA',
+                signingKey: keys.privateKey,
+                extensions: [new SubjectAlternativeNameExtension([{ type: 'url', value: uri }])],
+            });
+            usable = await buildIntermediate();
+            unusable = [
+                ['for servers only', await buildIntermediate({ usages: [ExtendedKeyUsage.serverAuth] })],
+                ['expired', await buildIntermediate({ expired: true })],
+                ['no CA', await buildIntermediate({ ca: false })],
+            ];
+        });
+
+        it.each([
+            ['with an identity', true],
+            ['by the URI rule', false],
+        ])('finds the usable one in any order %s', async (_label, withIdentity) => {
+            const anchor = trust(ca);
+
+            if (withIdentity) {
+                identify(anchor);
+            }
+
+            for (const [label, other] of unusable) {
+                for (const chain of [[other, usable], [usable, other]]) {
+                    await expect(
+                        validator.validateForAuthentication(client(), present(certificate, chain)),
+                        label,
+                    ).resolves.toBeUndefined();
+                }
+
+                await expect(validator.validateForAuthentication(client(), present(certificate, [other])), label)
+                    .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+            }
+        });
+
+        it('finds the anchor below an issuer that may not issue client certificates', async () => {
+            const [upperKeys, lowerKeys] = await Promise.all([createKeys(), createKeys()]);
+            const buildUpper = (usages?: string[]) => issue({
+                subject: 'CN=Upper CA',
+                keys: upperKeys,
+                ca: true,
+                usages,
+            });
+            const lower = await issue({
+                subject: 'CN=Lower CA',
+                issuer: 'CN=Upper CA',
+                keys: lowerKeys,
+                signingKey: upperKeys.privateKey,
+                ca: true,
+            });
+            const below = await issue({ issuer: 'CN=Lower CA', signingKey: lowerKeys.privateKey });
+
+            identify(trust(ca));
+
+            await expectAccepted(present(below, [
+                lower,
+                await buildUpper([ExtendedKeyUsage.serverAuth]),
+                await buildUpper(),
+            ]));
+        });
+
+        it('bounds the signature verifications when no path is usable', async () => {
+            const chain = await Promise.all(Array.from({ length: 12 }, () => issue({
+                subject: CA_NAME,
+                keys: caKeys,
+                ca: true,
+                usages: [ExtendedKeyUsage.serverAuth],
+            })));
+            const verify = vi.spyOn(crypto.subtle, 'verify');
+
+            try {
+                identify(trust(await createCertificate({
+                    subject: CA_NAME,
+                    issuer: CA_NAME,
+                    keys: caKeys,
+                    signingKey: caKeys.privateKey,
+                    ca: true,
+                    expired: true,
+                })));
+
+                await expectRefused(present(leaf, chain));
+                expect(verify.mock.calls.length).toBeGreaterThan(64);
+                expect(verify.mock.calls.length).toBeLessThanOrEqual(128);
+            } finally {
+                verify.mockRestore();
+            }
+        });
+    });
+
+    it('refuses through an anchor that can not be decoded and tries the next', async () => {
+        const broken = await issue({
+            subject: CA_NAME,
+            keys: caKeys,
+            ca: true,
+            extensions: [new Extension('2.5.29.15', false, new Uint8Array())],
+        });
+        const anchor = trust(broken);
+
+        identify(anchor);
+        await expectRefused(present(leaf));
+
+        identify(trust(ca));
+        await expectAccepted(present(leaf));
+    });
+
+    describe('with a certificate that can not be decoded', () => {
+        const EXTENSIONS = [
+            ['basicConstraints', '2.5.29.19'],
+            ['keyUsage', '2.5.29.15'],
+            ['extKeyUsage', '2.5.29.37'],
+            ['subjectAltName', '2.5.29.17'],
+            ['authorityKeyIdentifier', '2.5.29.35'],
+        ] as const;
+
+        // The library keeps the extensions read so far, so a second look at
+        // the same certificate finds none of them and no error.
+        async function expectRefusedRepeatedly(input: ClientCertificateEvidence) {
+            await expectRefused(input);
+            await expectRefused(input);
+            expect(() => validator.validateForBinding(input)).toThrow(expect.objectContaining({ code: ErrorCode.BAD_REQUEST }));
+        }
+
+        it.each(EXTENSIONS)('refuses a leaf with a malformed %s extension', async (_name, type) => {
+            identify(trust(ca));
+
+            await expectRefusedRepeatedly(present(await issue({ extensions: [new Extension(type, false, new Uint8Array())] })));
+        });
+
+        it('refuses a malformed leaf for binding first', async () => {
+            const certificate = await issue({ extensions: [new Extension('2.5.29.19', false, new Uint8Array())] });
+
+            expect(() => validator.validateForBinding(present(certificate)))
+                .toThrow(expect.objectContaining({ code: ErrorCode.BAD_REQUEST }));
+            identify(trust(ca));
+            await expectRefused(present(certificate));
+        });
+
+        it('refuses malformed RSA-PSS parameters', async () => {
+            identify(trust(ca));
+
+            await expectRefusedRepeatedly(present(await createCertificateWithInvalidSignatureParameters()));
+        });
+
+        it('refuses a malformed leaf of a client without identities', async () => {
+            trust(ca);
+
+            await expectRefused(present(await issue({ extensions: [new Extension('2.5.29.17', false, new Uint8Array())] })));
+        });
+
+        it.each(EXTENSIONS)('takes no chain certificate with a malformed %s extension as an issuer', async (_name, type) => {
+            const keys = await createKeys();
+            const intermediate = {
+                subject: 'CN=Site Sub CA',
+                keys,
+                ca: true,
+            };
+            const malformed = await issue({ ...intermediate, extensions: [new Extension(type, false, new Uint8Array())] });
+            const certificate = await issue({ issuer: 'CN=Site Sub CA', signingKey: keys.privateKey });
+
+            identify(trust(otherCa));
+            identify(trust(ca));
+
+            const input = present(certificate, [malformed]);
+
+            await expectRefused(input);
+            await expectRefused(input);
+            await expectAccepted(present(certificate, [malformed, await issue(intermediate)]));
+        });
+    });
+
+    describe('with the type of an identity', () => {
+        const HOST = 'etl.example.com';
+        const ADDRESS = 'spiffe://example.org/Etl';
+
+        function issueWithNames(names: JsonGeneralName[], data: Partial<CertificateInput> = {}): Promise<X509Certificate> {
+            return issue({ ...data, extensions: [new SubjectAlternativeNameExtension(names)] });
+        }
+
+        it('accepts each type by its own value', async () => {
+            const certificate = present(await issueWithNames([
+                { type: 'dns', value: HOST },
+                { type: 'url', value: ADDRESS },
+            ]));
+            const anchor = trust(ca);
+
+            for (const [type, value] of [['subject', SUBJECT], ['dns', HOST], ['uri', ADDRESS]] as const) {
+                identityRepository.clear();
+                identify(anchor, { type, value });
+
+                await expectAccepted(certificate);
+                await expectRefused(present(await issue({ subject: 'CN=another' })));
+            }
+        });
+
+        it('refuses the right value with the wrong type', async () => {
+            const name = 'CN=etl';
+            const certificate = present(await issueWithNames([
+                { type: 'dns', value: HOST },
+                { type: 'url', value: ADDRESS },
+                { type: 'email', value: 'etl@example.com' },
+                { type: 'dn', value: 'CN=inner' },
+            ], { subject: name }));
+            const anchor = trust(ca);
+
+            for (const [type, value] of [
+                ['uri', HOST],
+                ['subject', HOST],
+                ['dns', ADDRESS],
+                ['subject', ADDRESS],
+                ['dns', name],
+                ['uri', name],
+                ['subject', 'CN=inner'],
+                ['dns', 'etl@example.com'],
+                ['uri', 'etl@example.com'],
+            ] as const) {
+                identityRepository.clear();
+                identify(anchor, { type, value });
+
+                await expectRefused(certificate);
+            }
+        });
+
+        it('does not read a host name from the subject', async () => {
+            identify(trust(ca), { type: 'dns', value: HOST });
+
+            await expectRefused(present(await issue({ subject: `CN=${HOST}` })));
+        });
+
+        it.each([
+            ['dns', { type: 'dns', value: HOST }],
+            ['uri', { type: 'url', value: ADDRESS }],
+        ] as const)('refuses the right %s below another anchor', async (type, name) => {
+            identify(trust(ca), { type, value: name.value });
+            trust(otherCa);
+
+            await expectAccepted(present(await issueWithNames([name])));
+            await expectRefused(present(await issueWithNames([name], {
+                issuer: 'CN=Other CA',
+                signingKey: otherCaKeys.privateKey,
+            })));
+        });
+
+        it('takes the anchor of the matching identity only', async () => {
+            identify(trust(ca), { type: 'dns', value: 'other.example.com' });
+            identify(trust(otherCa), { type: 'dns', value: HOST });
+
+            await expectRefused(present(await issueWithNames([{ type: 'dns', value: HOST }])));
+        });
+
+        it('accepts any one of several names', async () => {
+            identify(trust(ca), { type: 'dns', value: HOST });
+
+            await expectAccepted(present(await issueWithNames([
+                { type: 'dns', value: 'first.example.com' },
+                { type: 'url', value: ADDRESS },
+                { type: 'dns', value: HOST },
+                { type: 'dns', value: 'last.example.com' },
+            ])));
+        });
+
+        it('accepts a certificate without a subject by its name', async () => {
+            identify(trust(ca), { type: 'uri', value: ADDRESS });
+
+            await expectAccepted(present(await issueWithNames([{ type: 'url', value: ADDRESS }], { subject: '' })));
+        });
+
+        it('compares a host name without case and an address with it', async () => {
+            const anchor = trust(ca);
+
+            identify(anchor, { type: 'dns', value: HOST });
+            await expectAccepted(present(await issueWithNames([{ type: 'dns', value: HOST.toUpperCase() }])));
+
+            const other = present(await issueWithNames([{ type: 'url', value: ADDRESS.toLowerCase() }]));
+
+            identityRepository.clear();
+
+            const identity = identify(anchor, { type: 'uri', value: ADDRESS });
+
+            await expectRefused(other);
+
+            // A case-insensitive collation hands the row out for either spelling.
+            vi.spyOn(identityRepository, 'findManyBy').mockResolvedValue([identity]);
+
+            await expectRefused(other);
+        });
+
+        it('never matches a wildcard name', async () => {
+            const certificate = present(await issueWithNames([{ type: 'dns', value: '*.example.com' }]));
+            const anchor = trust(ca);
+
+            for (const value of ['a.example.com', 'example.com', '*.example.com']) {
+                identityRepository.clear();
+                identify(anchor, { type: 'dns', value });
+
+                await expectRefused(certificate);
+            }
+        });
+
+        it('refuses a certificate with its URI only once the client has a dns identity', async () => {
+            const certificate = present(await issueWithNames([{ type: 'url', value: buildClientCertificateURI(CLIENT_ID) }]));
+            const anchor = trust(ca);
+
+            await expect(validator.validateForAuthentication(client(), certificate)).resolves.toBeUndefined();
+
+            identify(anchor, { type: 'dns', value: HOST });
+
+            await expectRefused(certificate);
+        });
+
+        it('pins the URI of the client to one anchor', async () => {
+            const name = { type: 'url' as const, value: buildClientCertificateURI(CLIENT_ID) };
+            const foreign = present(await issueWithNames([name], {
+                issuer: 'CN=Other CA',
+                signingKey: otherCaKeys.privateKey,
+            }));
+            const anchor = trust(ca);
+
+            trust(otherCa);
+
+            await expect(validator.validateForAuthentication(client(), foreign)).resolves.toBeUndefined();
+
+            identify(anchor, { type: 'uri', value: name.value });
+
+            await expectAccepted(present(await issueWithNames([name])));
+            await expectRefused(foreign);
+        });
+
+        it('resolveClientId answers null when one certificate names two clients', async () => {
+            const anchor = trust(ca);
+            const certificate = present(await issueWithNames([
+                { type: 'dns', value: HOST },
+                { type: 'dns', value: 'other.example.com' },
+                { type: 'url', value: ADDRESS },
+            ]));
+
+            identify(anchor, { type: 'dns', value: HOST });
+
+            const other = identify(anchor, {
+                type: 'dns',
+                value: 'other.example.com',
+                clientId: randomUUID(),
+            });
+
+            await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBeNull();
+
+            other.type = 'uri';
+            other.value = ADDRESS;
+
+            await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBeNull();
+
+            other.type = 'subject';
+            other.value = SUBJECT;
+
+            await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBeNull();
+
+            other.value = 'CN=another';
+
+            await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBe(CLIENT_ID);
+        });
+
+        it('bounds the names it looks up', async () => {
+            const names = Array.from({ length: 101 }, (_, index) => ({ type: 'dns' as const, value: `a${index}.example.com` }));
+            const findManyBy = vi.spyOn(identityRepository, 'findManyBy');
+
+            identify(trust(ca), { type: 'dns', value: 'a1.example.com' });
+
+            await expectAccepted(present(await issueWithNames(names.slice(0, 100))));
+            expect(findManyBy).toHaveBeenLastCalledWith({ realmId: REALM_ID, value: expect.toSatisfy((value: string[]) => value.length === 101) });
+
+            findManyBy.mockClear();
+
+            await expectRefused(present(await issueWithNames(names)));
+            expect(findManyBy).toHaveBeenCalledTimes(1);
+            expect(findManyBy).toHaveBeenCalledWith({ clientId: CLIENT_ID });
+        });
+
+        it.each([
+            ['too many names', [Array.from({ length: 101 }, (_, index) => `a${index}.example.com`)]],
+            ['two lists of names', [['a0.example.com'], ['b.example.com']]],
+        ])('refuses a certificate with %s whatever identities a client has', async (_label, lists) => {
+            const anchor = trust(ca);
+            const certificate = present(await issue({ extensions: lists.map((names) => new SubjectAlternativeNameExtension(names.map((value) => ({ type: 'dns' as const, value })))) }));
+
+            identify(anchor);
+            await expectRefused(certificate);
+            await expectAccepted(present(leaf));
+
+            identify(anchor, { type: 'dns', value: 'a0.example.com' });
+            await expectRefused(certificate);
+            await expectAccepted(present(leaf));
+        });
+
+        it('keeps the URI rule for a client without identities whatever the number of names', async () => {
+            const certificate = present(await issueWithNames([
+                { type: 'url', value: buildClientCertificateURI(CLIENT_ID) },
+                ...Array.from({ length: 101 }, (_, index) => ({ type: 'dns' as const, value: `a${index}.example.com` })),
+            ]));
+
+            trust(ca);
+
+            await expect(validator.validateForAuthentication(client(), certificate)).resolves.toBeUndefined();
+        });
+
+        it('refuses a certificate with two lists of names', async () => {
+            identify(trust(ca), { type: 'dns', value: HOST });
+
+            await expectRefused(present(await issue({
+                extensions: [
+                    new SubjectAlternativeNameExtension([{ type: 'dns', value: HOST }]),
+                    new SubjectAlternativeNameExtension([{ type: 'dns', value: 'other.example.com' }]),
+                ],
+            })));
+        });
+
+        // A constructed or universal string is no dNSName, though other
+        // parsers may read the same text from it.
+        it.each([0xa2, 0x16, 0x42, 0xc2])('refuses a name with the tag 0x%s', async (tag) => {
+            const inner = new TextEncoder().encode(HOST);
+            const content = tag === 0xa2 ? [0x16, inner.length, ...inner] : [...inner];
+            const extension = new Extension(
+                '2.5.29.17',
+                false,
+                new Uint8Array([0x30, content.length + 2, tag, content.length, ...content]),
+            );
+
+            identify(trust(ca), { type: 'dns', value: HOST });
+
+            await expectRefused(present(await issue({ extensions: [extension] })));
+        });
+
+        it('ignores an identity of an unknown type', async () => {
+            const identity = identify(trust(ca));
+
+            Object.assign(identity, { type: 'email' });
+
+            await expectRefused(present(leaf));
+        });
+    });
+
+    it('refuses the identity of another client', async () => {
+        const otherClientId = randomUUID();
+        const anchor = trust(ca);
+
+        identify(anchor, { clientId: otherClientId });
+        identify(anchor, { value: 'CN=other' });
+
+        await expect(validator.validateForAuthentication(client(), present(leaf)))
+            .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+        await expect(validator.resolveClientId(REALM_ID, present(leaf))).resolves.toBe(otherClientId);
+    });
+
+    it('tells clients with the same subject apart by the authority', async () => {
+        const otherClientId = randomUUID();
+
+        identify(trust(ca));
+        identify(trust(otherCa), { clientId: otherClientId });
+
+        await expectAccepted(present(leaf));
+        await expect(validator.resolveClientId(REALM_ID, present(otherLeaf))).resolves.toBe(otherClientId);
+        await expect(validator.validateForAuthentication(client(), present(otherLeaf)))
+            .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+    });
+
+    it('keeps the URI SAN rule for a client without identities', async () => {
+        identify(trust(ca), { clientId: randomUUID() });
+        trust(new X509Certificate(ROOT_PEM));
+
+        await expect(validator.validateForAuthentication(client(), evidence(DIRECT_LEAF_PEM))).resolves.toBeUndefined();
+        await expect(validator.validateForAuthentication(client(), evidence(WRONG_LEAF_PEM)))
+            .rejects.toThrow(buildClientCertificateURI(CLIENT_ID));
+        await expect(validator.validateForAuthentication(client(), present(leaf)))
+            .rejects.toThrow(buildClientCertificateURI(CLIENT_ID));
+    });
+
+    it('resolveClientId answers null for an unknown subject, a self-signed and an expired certificate', async () => {
+        identify(trust(ca));
+
+        await expect(validator.resolveClientId(REALM_ID, present(await issue({ subject: 'CN=unknown' })))).resolves.toBeNull();
+        await expect(validator.resolveClientId(REALM_ID, present(await issue({
+            issuer: SUBJECT,
+            signingKey: leafKeys.privateKey,
+        })))).resolves.toBeNull();
+        await expect(validator.resolveClientId(REALM_ID, present(await issue({ expired: true })))).resolves.toBeNull();
+    });
+
+    it('resolveClientId finds no identity through a URI SAN', async () => {
+        trust(new X509Certificate(ROOT_PEM));
+
+        await expect(validator.resolveClientId(REALM_ID, evidence(DIRECT_LEAF_PEM))).resolves.toBeNull();
+    });
+
+    it('resolveClientId answers null in another realm', async () => {
+        identify(trust(ca));
+
+        await expect(validator.resolveClientId(randomUUID(), present(leaf))).resolves.toBeNull();
+    });
+
+    it('resolveClientId answers null when the identities of two clients match', async () => {
+        const first = trust(ca);
+        const second = trust(await createRoot(caKeys));
+
+        identify(first);
+
+        const identity = identify(second, { clientId: randomUUID() });
+
+        await expect(validator.resolveClientId(REALM_ID, present(leaf))).resolves.toBeNull();
+
+        identity.clientId = CLIENT_ID;
+
+        await expect(validator.resolveClientId(REALM_ID, present(leaf))).resolves.toBe(CLIENT_ID);
+    });
+
+    it('resolveClientId rethrows a repository failure', async () => {
+        const error = new Error('The database is unreachable.');
+
+        identify(trust(ca));
+
+        vi.spyOn(trustAnchorRepository, 'findManyBy').mockRejectedValueOnce(error);
+        await expect(validator.resolveClientId(REALM_ID, present(leaf))).rejects.toBe(error);
+
+        vi.spyOn(identityRepository, 'findManyBy').mockRejectedValueOnce(error);
+        await expect(validator.resolveClientId(REALM_ID, present(leaf))).rejects.toBe(error);
+    });
+
+    it('bounds the signature verifications of a chain whose certificates issue each other', async () => {
+        const loopKeys = await createKeys();
+        const chain = await Promise.all(Array.from({ length: 9 }, () => createCertificate({
+            subject: CA_NAME,
+            issuer: CA_NAME,
+            keys: loopKeys,
+            signingKey: loopKeys.privateKey,
+            ca: true,
+        })));
+        const certificate = await issue({ signingKey: loopKeys.privateKey });
+        const verify = vi.spyOn(crypto.subtle, 'verify');
+
+        try {
+            identify(trust(ca));
+
+            await expect(validator.validateForAuthentication(client(), present(certificate, chain))).rejects.toThrow();
+            expect(verify.mock.calls.length).toBeLessThanOrEqual(64);
+
+            verify.mockClear();
+
+            await expect(validator.resolveClientId(REALM_ID, present(certificate, chain))).resolves.toBeNull();
+            expect(verify.mock.calls.length).toBeGreaterThan(0);
+            expect(verify.mock.calls.length).toBeLessThanOrEqual(64);
+        } finally {
+            verify.mockRestore();
+        }
+    });
+});
 
 describe('extractClientCertificateEvidence', () => {
     it('reads RFC 9440 structured leaf and chain headers', async () => {

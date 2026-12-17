@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyTypeDescription } from '@authup/access';
+import type { JSONSchema, PolicyTypeDescription } from '@authup/access';
 import { BuiltInPolicyType } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 import { flushPromises } from '@vue/test-utils';
@@ -225,6 +225,40 @@ describe('custom policy types', () => {
         expect(wrapper.find('[data-policy-options-stored]').text()).toContain('["10.0.0.1"]');
         expect(wrapper.find('[data-generated-field]').exists()).toBe(false);
         expect(wrapper.find('[data-policy-options-json]').exists()).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it.each([
+        ['a union', { oneOf: [{ type: 'object', properties: { a: { type: 'string' } } }, { type: 'object', properties: { b: { type: 'string' } } }] }],
+        ['free keys', { type: 'object', additionalProperties: { type: 'string' } }],
+    ] as [string, JSONSchema][])('should edit options described as %s as JSON', async (_name, options) => {
+        const { wrapper, httpClient } = mountKitComponent(
+            APolicyForm,
+            { entity: policy('unionType', { a: 'x' }) },
+            {
+                'GET /policies/@types': () => ({
+                    data: [{
+                        type: 'unionType',
+                        builtIn: false,
+                        options,
+                        data: {},
+                    }],
+                    meta: { total: 1 },
+                }),
+                [`POST /policies/${ID}`]: updated('unionType'),
+            },
+        );
+
+        await flushPromises();
+
+        await wrapper.get('textarea[data-policy-options-json]').setValue('{ "b": "y" }');
+        await wrapper.findComponent(AFormSubmit).emit('submit');
+        await flushPromises();
+
+        const request = httpClient.requests.find((r) => r.method === 'POST' && r.url === `policies/${ID}`);
+
+        expect(request?.body).toMatchObject({ a: null, b: 'y' });
 
         wrapper.unmount();
     });

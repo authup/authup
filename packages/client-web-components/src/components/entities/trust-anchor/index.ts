@@ -6,6 +6,7 @@
  */
 
 export * from './ATrustAnchor.ts';
+export * from './AFormTrustAnchorPicker.ts';
 export * from './ATrustAnchors.ts';
 
 export { default as ATrustAnchorForm } from './ATrustAnchorForm.vue';

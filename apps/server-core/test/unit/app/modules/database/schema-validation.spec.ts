@@ -15,6 +15,7 @@ import {
     it,
 } from 'vitest';
 import {
+    ClientCertificateIdentityEntity,
     ClientEntity,
     ClientPermissionEntity,
     ClientRoleEntity,
@@ -64,6 +65,7 @@ describe('app/modules/database/repositories/schema-validation', () => {
             database: ':memory:',
             entities: [
                 ClientEntity,
+                ClientCertificateIdentityEntity,
                 ClientPermissionEntity,
                 ClientRoleEntity,
                 ClientScopeEntity,

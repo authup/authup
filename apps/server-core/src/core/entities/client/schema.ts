@@ -24,7 +24,6 @@ import { createFieldsReadGate } from '../../query/fields.ts';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { CLIENT_READ_PERMISSIONS } from './constants.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = {
     realm: EntityType.REALM,
@@ -114,7 +113,7 @@ export const clientSchema = defineSchema<Client>({
     types: {
         createdAt: 'date',
         updatedAt: 'date',
-        accessPolicyId: UUID_FIELD_TYPE,
+        accessPolicyId: { type: 'string', format: 'uuid' },
         active: 'boolean',
         authMethod: 'string',
         backchannelLogoutUri: 'string',
@@ -123,11 +122,11 @@ export const clientSchema = defineSchema<Client>({
         description: 'string',
         displayName: 'string',
         grantTypes: 'string',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         name: 'string',
-        pathId: UUID_FIELD_TYPE,
+        pathId: { type: 'string', format: 'uuid' },
         postLogoutRedirectUri: 'string',
-        realmId: UUID_FIELD_TYPE,
+        realmId: { type: 'string', format: 'uuid' },
         redirectUri: 'string',
         secretEncrypted: 'boolean',
         secretHashed: 'boolean',

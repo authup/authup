@@ -108,6 +108,44 @@ export default defineComponent({
 </template>
 ```
 
+## Summary card
+
+`ARecordSummary` shows the total of one of a record's lists, with its newest
+event or first entries, as on the overview page of the admin console.
+
+| Prop | Purpose |
+|---|---|
+| `label` | The card title, already translated. |
+| `entityId` | The id of the record. |
+| `load` | A `RecordSummaryLoader`: `summarizeUserSessions`, `summarizeUserAuthenticators`, the result of `buildActivitySummary(entityType)`, or your own. |
+| `to` | Optional link to the full list. |
+
+```vue
+<script lang="ts">
+import { ARecordSummary, summarizeUserSessions } from '@authup/client-web-components';
+import { defineComponent } from 'vue';
+
+export default defineComponent({
+    components: { ARecordSummary },
+    props: { userId: { type: String, required: true } },
+    setup() {
+        return { summarizeUserSessions };
+    },
+});
+</script>
+<template>
+    <ARecordSummary
+        label="Sessions"
+        :entity-id="userId"
+        :load="summarizeUserSessions"
+        :to="`/users/${userId}/sessions`"
+    />
+</template>
+```
+
+The card checks no permission itself: render it only for a user who may read
+the list.
+
 ## Permissions
 
 A view asks the API with the signed-in user's token, so it lists only what

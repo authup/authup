@@ -171,10 +171,7 @@ export default defineComponent({
         // none yet. That empty value is what hides the picker: there are no
         // global folders, so an unscoped query would ask for `realmId = ''`
         // against a uuid column.
-        const resolvedRealmId = computed<string>(() => props.realmId ||
-            (manager.data.value ? manager.data.value.realmId : '') ||
-            form.realmId ||
-            '');
+        const resolvedRealmId = computed<string>(() => form.realmId || '');
 
         // A folder is realm bound, so the picker lists the tree of that realm.
         // Unlike the realm picker it renders on edit too: a user is movable
@@ -230,10 +227,26 @@ export default defineComponent({
 
         initForm();
 
+        // An open create form follows the realm it is given, and a folder
+        // does not outlive the realm it was picked in.
+        watch(() => props.realmId, (value) => {
+            if (!isEditing.value) {
+                form.realmId = value ?? '';
+            }
+        });
+
+        watch(() => form.realmId, () => {
+            if (!isEditing.value) {
+                form.pathId = null;
+            }
+        });
+
         const submit = async () => {
             if (busy.value || isInvalid.value) {
                 return;
             }
+
+            const creating = !isEditing.value;
 
             busy.value = true;
 
@@ -255,6 +268,13 @@ export default defineComponent({
                             'pathId',
                         ]),
                 );
+
+                // the record keeps the realm it was created in, whatever the form
+                // followed meanwhile
+                if (creating && manager.data.value) {
+                    form.realmId = manager.data.value.realmId ?? '';
+                    form.pathId = manager.data.value.pathId ?? null;
+                }
             } finally {
                 busy.value = false;
             }
@@ -498,6 +518,7 @@ export default defineComponent({
                                         </template>
                                         <template #default>
                                             <AFormPathPicker
+                                                :key="resolvedRealmId"
                                                 :value="v.fields.pathId.$model.value ?? ''"
                                                 :query="pathQuery"
                                                 @change="(input: string[]) => {

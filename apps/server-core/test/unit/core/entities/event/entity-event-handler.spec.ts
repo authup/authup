@@ -101,6 +101,7 @@ describe('EntityEventHandler', () => {
     });
 
     it.each([
+        [EntityType.CLIENT_CERTIFICATE_IDENTITY, 'realmId'],
         [EntityType.CLIENT_PERMISSION, 'clientRealmId'],
         [EntityType.CLIENT_ROLE, 'clientRealmId'],
         [EntityType.CLIENT_SCOPE, 'clientRealmId'],
@@ -340,6 +341,47 @@ describe('EntityEventHandler', () => {
         expect(eventService.recordCalls).toHaveLength(2);
         expect(eventService.recordCalls[0].data).toBeNull();
         expect(eventService.recordCalls[1].data).toBeNull();
+    });
+
+    it('records the type and the value of a created certificate identity', async () => {
+        await buildHandler().handle(buildPublishContext({
+            content: {
+                type: EntityType.CLIENT_CERTIFICATE_IDENTITY,
+                data: {
+                    id: entityId,
+                    realmId,
+                    type: 'dns',
+                    value: 'etl.example.com',
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                },
+            },
+        }));
+
+        expect(eventService.recordCalls[0].data).toEqual({ type: 'dns', value: 'etl.example.com' });
+    });
+
+    it.each([
+        ['the published row', {
+            id: entityId,
+            type: 'dns',
+            value: 'etl.example.com',
+        }, undefined],
+        ['the previous row when the published one is stripped', { id: entityId }, {
+            id: entityId,
+            type: 'dns',
+            value: 'etl.example.com',
+        }],
+    ])('records the type and the value of a deleted certificate identity from %s', async (_label, data, dataPrevious) => {
+        await buildHandler().handle(buildPublishContext({
+            content: {
+                type: EntityType.CLIENT_CERTIFICATE_IDENTITY,
+                event: 'deleted',
+                data,
+            },
+            dataPrevious,
+        }));
+
+        expect(eventService.recordCalls[0].data).toEqual({ type: 'dns', value: 'etl.example.com' });
     });
 
     it('records an updated event whose content carries no data (diff skipped, no throw)', async () => {

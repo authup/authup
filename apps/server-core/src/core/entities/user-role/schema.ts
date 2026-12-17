@@ -10,7 +10,6 @@ import type { UserRole } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { user: EntityType.USER, role: EntityType.ROLE };
 
@@ -31,11 +30,11 @@ export const userRoleSchema = defineSchema<UserRole>({
     types: {
         createdAt: 'date',
         updatedAt: 'date',
-        id: UUID_FIELD_TYPE,
-        roleId: UUID_FIELD_TYPE,
-        roleRealmId: UUID_FIELD_TYPE,
-        userId: UUID_FIELD_TYPE,
-        userRealmId: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
+        roleId: { type: 'string', format: 'uuid' },
+        roleRealmId: { type: 'string', format: 'uuid' },
+        userId: { type: 'string', format: 'uuid' },
+        userRealmId: { type: 'string', format: 'uuid' },
     },
     fields: {
         required: ['userRealmId'],

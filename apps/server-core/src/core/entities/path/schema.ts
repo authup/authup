@@ -10,7 +10,6 @@ import type { Path } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = {
     realm: EntityType.REALM,
@@ -37,11 +36,11 @@ export const pathSchema = defineSchema<Path>({
         updatedAt: 'date',
         description: 'string',
         displayName: 'string',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         name: 'string',
-        parentId: UUID_FIELD_TYPE,
+        parentId: { type: 'string', format: 'uuid' },
         path: 'string',
-        realmId: UUID_FIELD_TYPE,
+        realmId: { type: 'string', format: 'uuid' },
     },
     fields: {
         required: ['realmId'],

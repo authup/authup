@@ -74,11 +74,11 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-function mountView() {
+function mountView(handlers: FakeHandlerMap = HANDLERS) {
     const result = mountKitComponent(
         AClientTokenExchangeCapabilitiesView,
         { entity: { id: CLIENT_ID, name: 'hub' } as Client },
-        HANDLERS,
+        handlers,
         {},
         { stubs: { VCIcon: true } },
     );
@@ -122,6 +122,18 @@ describe('AClientTokenExchangeCapabilitiesView', () => {
 
         expect(wrapper.findComponent(AEntityDelete).exists()).toBe(false);
         expect(wrapper.find('button[aria-label="Details"]').exists()).toBe(false);
+    });
+
+    it('should emit failed when the list can not be loaded', async () => {
+        allow(...Object.values(PermissionName));
+
+        const { wrapper } = mountView({
+            'GET /client-token-exchange-capabilities': () => {
+                throw new Error('unreachable');
+            },
+        });
+
+        await vi.waitFor(() => expect(wrapper.emitted('failed')).toHaveLength(1));
     });
 
     it('should emit failed when a delete is refused', async () => {
