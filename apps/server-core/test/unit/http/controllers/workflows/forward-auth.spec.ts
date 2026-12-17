@@ -385,8 +385,21 @@ describe('GET /forward-auth', () => {
 
         it('refuses the URI of a client of another realm, of another method and of none', async () => {
             const { data: secret } = await suite.client.client.create(createFakeClient({ realmId: names.id }));
+            const { data: plain } = await suite.client.client.create(createFakeClient({
+                authMethod: 'tls',
+                secret: null,
+                realmId: names.id,
+            }));
 
-            for (const id of [client.id, secret.id, '00000000-0000-4000-8000-000000000099']) {
+            await suite.client.clientPermission.create({ clientId: plain.id, permissionId: permission.id });
+
+            for (const id of [
+                client.id,
+                secret.id,
+                '00000000-0000-4000-8000-000000000099',
+                plain.id.toUpperCase(),
+                plain.name,
+            ]) {
                 const response = await checkNames(await issue({ type: 'url', value: buildClientCertificateURI(id) }));
 
                 expect(response.status).toBe(401);

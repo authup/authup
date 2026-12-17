@@ -452,9 +452,7 @@ the exception: it always requires the grant.
 A permission declared without `policies` gets `system.default`, which requires a
 grant, only while [`core.permissionsDefaultPolicyAssignment`](./configuration-server-core.md)
 is on. It is on by default, but deprecated and due for removal. With the option
-off, the permission stays open. The option also works at startup only: a permission that a
-[wildcard entry](#realm-wildcard-name) creates in a realm made at runtime is
-open until the next start.
+off, the permission stays open.
 
 So bind the policy yourself:
 
@@ -838,9 +836,10 @@ it in the admin console. With another uuid than the client's the startup fails
 before any identity is removed.
 
 An identity is its anchor, type and value, so an existing one is left alone by
-every strategy except `absent`, which removes it. An unknown trust anchor, or a
-value that another client already has for the same anchor and type, fails the
-startup.
+every strategy except `absent`, which removes it. To add one, the trust anchor
+must exist and no other client may have the value for the same anchor and type;
+otherwise the startup fails. An `absent` entry that matches no identity of the
+client does nothing.
 
 Identities are removed only once everything else of the realm succeeded, right
 before the trust anchors declared `absent`. A start that fails before, for

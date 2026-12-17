@@ -294,19 +294,23 @@ header contract to the private backend request.
 `CERTIFICATE_SOURCE` is disabled by default and accepts exactly one of:
 
 - `standard`: RFC 9440 `Client-Cert` and optional `Client-Cert-Chain` headers;
-- `forwarded`: one URL-escaped PEM leaf in
-  `X-Forwarded-Tls-Client-Cert`; or
+- `forwarded`: `X-Forwarded-Tls-Client-Cert` as NGINX writes it (one URL-escaped
+  PEM leaf) or as Traefik writes it (base64 without PEM markers, the leaf
+  followed by any intermediates the caller sent); or
 - `disabled`: ignore all certificate headers.
+
+Use `forwarded` for NGINX and Traefik. Choose `standard` only when your proxy can
+write the RFC 9440 headers.
 
 Authup never falls back between these header families. The backend port must
 not be reachable by public clients; otherwise an attacker could forge the
 header and impersonate a certificate holder.
 
-The native NGINX and Traefik forwarded formats carry only the leaf. In
-`forwarded` mode, a TLS-authentication leaf must therefore be signed directly
-by an enabled realm trust anchor, or, for a client with certificate
-identities, by the anchor of a matching identity. Use `standard` mode and
-`Client-Cert-Chain` when the PKI requires intermediate certificates.
+The NGINX format carries only the leaf, so behind NGINX a TLS-authentication
+leaf must be signed directly by an enabled realm trust anchor, which may be an
+intermediate CA. For a client with certificate identities, that is the anchor
+of a matching identity. Traefik also forwards the intermediates the caller
+sent. In `standard` mode they travel in `Client-Cert-Chain`.
 
 See the [NGINX](../deployment/nginx.md) and
 [Traefik](../deployment/traefik.md) deployment examples.

@@ -17,9 +17,11 @@ import {
 } from '../../../core/index.ts';
 import type { CertificateSource } from './types.ts';
 
+const PEM_BEGIN_MARKER = '-----BEGIN CERTIFICATE-----';
 const MAX_CERTIFICATE_HEADER_LENGTH = 128 * 1024;
 const MAX_CERTIFICATE_CHAIN_LENGTH = 10;
 const STRUCTURED_BINARY_PATTERN = /^:([A-Za-z0-9+/]*={0,2}):$/;
+const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 
 export async function extractClientCertificateEvidence(
     event: IAppEvent,
@@ -85,14 +87,18 @@ function extractForwardedEvidence(
     let pem: string;
 
     try {
-        // Native raw PEM is useful in tests and a few proxy integrations. The
-        // NGINX/Traefik contract is escaped PEM: query-style `+` represents a
-        // space, while literal base64 plus signs arrive as `%2B`.
-        pem = value.includes('-----BEGIN CERTIFICATE-----') ?
-            value :
-            decodeURIComponent(value.replace(/\+/g, '%20'));
+        // In an escaped value `+` represents a space and a literal base64 plus
+        // sign arrives as `%2B`. An unescaped one (raw PEM, or the bare base64
+        // Traefik sends) carries its plus signs as they are.
+        pem = value.includes('%') && !value.includes(PEM_BEGIN_MARKER) ?
+            decodeURIComponent(value.replace(/\+/g, '%20')) :
+            value;
     } catch {
         throw certificateHeaderError();
+    }
+
+    if (!pem.includes(PEM_BEGIN_MARKER)) {
+        return parseBareCertificates(pem);
     }
 
     let certificates: X509Certificate[];
@@ -111,6 +117,36 @@ function extractForwardedEvidence(
         certificate: certificates[0],
         chain: [],
     };
+}
+
+/**
+ * Traefik's `passTLSClientCert.pem`: the certificates of the handshake, leaf
+ * first, as base64 without PEM markers, joined by a comma. Entries are not
+ * trimmed: a header a proxy appended to the caller's own arrives joined by a
+ * comma and a space, and its first entry would be the caller's choice.
+ */
+function parseBareCertificates(
+    value: string,
+): Omit<ClientCertificateEvidence, 'thumbprint'> {
+    const items = value.split(',');
+
+    if (items.length > MAX_CERTIFICATE_CHAIN_LENGTH + 1) {
+        throw certificateHeaderError();
+    }
+
+    const [certificate, ...chain] = items.map((item) => {
+        if (!BASE64_PATTERN.test(item)) {
+            throw certificateHeaderError();
+        }
+
+        return parseBase64Certificate(item);
+    });
+
+    if (!certificate) {
+        throw certificateHeaderError();
+    }
+
+    return { certificate, chain };
 }
 
 function parseStructuredCertificateList(value: string): X509Certificate[] {
@@ -134,8 +170,12 @@ function parseStructuredCertificate(value: string): X509Certificate {
         throw certificateHeaderError();
     }
 
+    return parseBase64Certificate(match[1]);
+}
+
+function parseBase64Certificate(value: string): X509Certificate {
     try {
-        const raw = base64ToArrayBuffer(match[1]);
+        const raw = base64ToArrayBuffer(value);
 
         if (raw.byteLength === 0) {
             throw certificateHeaderError();
@@ -145,7 +185,7 @@ function parseStructuredCertificate(value: string): X509Certificate {
 
         if (
             certificate.toString('base64').replace(/=+$/, '') !==
-            match[1].replace(/=+$/, '')
+            value.replace(/=+$/, '')
         ) {
             throw certificateHeaderError();
         }

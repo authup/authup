@@ -117,12 +117,15 @@ export class WildcardRealmProvisioner implements IRealmProvisioner {
 
     protected synchronizer: IProvisioningSynchronizer<RealmProvisioningEntity>;
 
+    protected assignDefaultPolicy?: WildcardRealmProvisionerContext['assignDefaultPolicy'];
+
     protected logger?: Logger;
 
     constructor(ctx: WildcardRealmProvisionerContext) {
         this.relations = ctx.relations;
         this.relationsByRealmName = ctx.relationsByRealmName;
         this.synchronizer = ctx.synchronizer;
+        this.assignDefaultPolicy = ctx.assignDefaultPolicy;
         this.logger = ctx.logger;
     }
 
@@ -151,9 +154,15 @@ export class WildcardRealmProvisioner implements IRealmProvisioner {
         const name = canonicalizeRealmName(realm.name);
         const relations = this.relationsByRealmName?.get(name) ?? this.relations;
 
-        await this.synchronizer.synchronize(structuredClone({
-            attributes: { name },
-            relations,
-        }));
+        try {
+            await this.synchronizer.synchronize(structuredClone({
+                attributes: { name },
+                relations,
+            }));
+        } finally {
+            // Once every entry had the chance to name a policy, and after a
+            // failure too: a permission created before it is stored already.
+            await this.assignDefaultPolicy?.(realm);
+        }
     }
 }

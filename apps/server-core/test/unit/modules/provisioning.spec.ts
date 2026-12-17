@@ -44,6 +44,7 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 import { FakeIdentityResolver } from '../core/helpers/index.ts';
 import {
@@ -75,7 +76,7 @@ import { X509Certificate } from '@peculiar/x509';
 import { Container } from 'eldin';
 import type { IContainer } from 'eldin';
 import { ClientCertificateValidator } from '../../../src/core/client-certificate/index.ts';
-import { PolicyProvisioningSynchronizer, SYSTEM_CLIENT_SCOPE_NAMES } from '../../../src/core/index.ts';
+import { PermissionProvisioningSynchronizer, PolicyProvisioningSynchronizer, SYSTEM_CLIENT_SCOPE_NAMES } from '../../../src/core/index.ts';
 import type { ClientProvisioningEntity } from '../../../src/core/provisioning/entities/client/index.ts';
 import type { ClientCertificateIdentityProvisioningEntity } from '../../../src/core/provisioning/entities/client-certificate-identity/index.ts';
 import type { RealmProvisioningEntity, RealmProvisioningRelations } from '../../../src/core/provisioning/entities/realm/index.ts';
@@ -1355,6 +1356,129 @@ describe('app/modules/provisioning', () => {
 
         await expect(source.load()).rejects.toThrow(/reserved-client\.yaml/);
         await expect(source.load()).rejects.toThrow(/reserved/);
+    });
+
+    it('should bind the default policy to a wildcard permission of a realm created at runtime', async () => {
+        const realmRepository = di.resolve<Repository<Realm>>(RealmEntity);
+        const permissionRepository = dataSource.getRepository(PermissionEntity);
+        const source = {
+            async load() {
+                return {
+                    realms: [{
+                        attributes: { name: '*' },
+                        relations: { permissions: [{ attributes: { name: 'wildcard_runtime' } }] },
+                    }],
+                };
+            },
+        };
+
+        await new ProvisionerModule([new DefaultProvisioningSource(), source]).setup(di);
+
+        const realm = await realmRepository.save(
+            realmRepository.create({ name: `wc-policy-${randomUUID().slice(0, 8)}` }),
+        );
+
+        try {
+            await di.resolve(ProvisioningInjectionKey.WildcardRealmProvisioner).ensureForRealm(realm);
+
+            const permission = await permissionRepository.findOneByOrFail({ name: 'wildcard_runtime', realmId: realm.id });
+            const bound = await dataSource.getRepository(PermissionPolicyEntity).find({
+                where: { permissionId: permission.id },
+                relations: { policy: true },
+            });
+
+            expect(bound.map((row) => row.policy.name)).toEqual([SystemPolicyName.DEFAULT]);
+        } finally {
+            await permissionRepository.delete({ name: 'wildcard_runtime' });
+            await realmRepository.delete({ id: realm.id });
+        }
+    });
+
+    it('should bind the default policy although a later wildcard entry fails, and on a retry', async () => {
+        const realmRepository = di.resolve<Repository<Realm>>(RealmEntity);
+        const permissionRepository = dataSource.getRepository(PermissionEntity);
+        const junctionRepository = dataSource.getRepository(PermissionPolicyEntity);
+        const source = {
+            async load() {
+                return {
+                    realms: [{
+                        attributes: { name: '*' },
+                        relations: { permissions: [{ attributes: { name: 'wildcard_partial' } }] },
+                    }],
+                };
+            },
+        };
+
+        await new ProvisionerModule([new DefaultProvisioningSource(), source]).setup(di);
+
+        const provisioner = di.resolve(ProvisioningInjectionKey.WildcardRealmProvisioner);
+        const realm = await realmRepository.save(
+            realmRepository.create({ name: `wc-partial-${randomUUID().slice(0, 8)}` }),
+        );
+        const synchronizeMany = vi.spyOn(PermissionProvisioningSynchronizer.prototype, 'synchronizeMany');
+
+        try {
+            synchronizeMany.mockImplementationOnce(async function failAfter(this: PermissionProvisioningSynchronizer, ...args) {
+                synchronizeMany.mockRestore();
+                await this.synchronizeMany(...args);
+
+                throw new Error('a later entry failed');
+            });
+
+            await expect(provisioner.ensureForRealm(realm)).rejects.toThrow('a later entry failed');
+
+            const permission = await permissionRepository.findOneByOrFail({ name: 'wildcard_partial', realmId: realm.id });
+
+            expect(await junctionRepository.countBy({ permissionId: permission.id })).toBe(1);
+
+            await junctionRepository.delete({ permissionId: permission.id });
+            await provisioner.ensureForRealm(realm);
+
+            expect(await junctionRepository.countBy({ permissionId: permission.id })).toBe(1);
+        } finally {
+            synchronizeMany.mockRestore();
+            await permissionRepository.delete({ name: 'wildcard_partial' });
+            await realmRepository.delete({ id: realm.id });
+        }
+    });
+
+    it('should not bind the default policy next to one a later declaration names', async () => {
+        const realmRepository = di.resolve<Repository<Realm>>(RealmEntity);
+        const permissionRepository = dataSource.getRepository(PermissionEntity);
+        const realm = await realmRepository.save(
+            realmRepository.create({ name: `twice-${randomUUID().slice(0, 8)}` }),
+        );
+        const source = {
+            async load() {
+                return {
+                    permissions: [{ attributes: { name: 'declared_twice', realmId: realm.id } }],
+                    realms: [{
+                        attributes: { name: realm.name },
+                        relations: {
+                            permissions: [{
+                                attributes: { name: 'declared_twice' },
+                                relations: { policies: [SystemPolicyName.CLIENT_OWNED] },
+                            }],
+                        },
+                    }],
+                };
+            },
+        };
+
+        try {
+            await new ProvisionerModule([new DefaultProvisioningSource(), source]).setup(di);
+
+            const permission = await permissionRepository.findOneByOrFail({ name: 'declared_twice', realmId: realm.id });
+            const bound = await dataSource.getRepository(PermissionPolicyEntity).find({
+                where: { permissionId: permission.id },
+                relations: { policy: true },
+            });
+
+            expect(bound.map((row) => row.policy.name)).toEqual([SystemPolicyName.CLIENT_OWNED]);
+        } finally {
+            await permissionRepository.delete({ name: 'declared_twice' });
+            await realmRepository.delete({ id: realm.id });
+        }
     });
 
     it('should apply a wildcard realm entry to every realm', async () => {

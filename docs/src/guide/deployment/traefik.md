@@ -50,20 +50,17 @@ hostname must carry a certificate. `RequestClientCert` is useful when the same
 host must also accept ordinary secret/public OAuth clients; Authup still fails
 closed when a particular client or token requires certificate evidence.
 
-The middleware writes the URL-escaped PEM leaf to
+The middleware writes the certificate as base64 without PEM markers to
 `X-Forwarded-Tls-Client-Cert`. Do not expose the Authup backend service outside
 the private container/Kubernetes network, and ensure no second route reaches
 it while preserving a caller-supplied certificate header.
 
-::: danger Native forwarded mode has no intermediate chain
+::: tip Intermediate certificates
 
-Traefik's PEM option forwards the leaf certificate, not the complete chain.
-With `CERTIFICATE_SOURCE=forwarded`, an `authMethod: tls` leaf must be signed
-directly by an enabled trust anchor in the client's realm.
-
-If your PKI issues through intermediates, use a gateway that emits RFC 9440
-`Client-Cert` plus `Client-Cert-Chain` and configure
-`CERTIFICATE_SOURCE=standard`.
+Traefik forwards every certificate the caller sent in the handshake, the leaf
+first. With an intermediate CA, let the caller send its certificate followed by
+the intermediate, and add the root as trust anchor. A caller that sends only
+its leaf needs the issuing intermediate itself as trust anchor.
 
 :::
 
@@ -76,20 +73,91 @@ behavior, see [OAuth Client Certificates](../user/client-certificates.md).
 
 Authup can decide per request whether a client certificate may reach an API,
 see [GET /forward-auth](../development/api-oauth2.md#forward-auth-for-a-reverse-proxy).
-Traefik's `forwardAuth` middleware can call that endpoint, but the certificate
-does not arrive in a form Authup reads: Traefik 3 writes the bare base64
-certificate into `X-Forwarded-Tls-Client-Cert`, without the PEM markers
-(tested with 3.8). Authup treats that header as malformed and refuses every
-request with `401`. Use [NGINX](./nginx.md#protect-an-api-with-client-certificates)
-in front of such an API, or a gateway that emits the RFC 9440 `Client-Cert`
-header with `CERTIFICATE_SOURCE=standard`.
+Enable the endpoint in Authup, next to the settings above:
 
-With any other proxy:
+```dotenv
+CERTIFICATE_SOURCE=forwarded
+FORWARD_AUTH_ENABLED=true
+TRUST_PROXY=1
+```
 
-- remove `Client-Cert`, `Client-Cert-Chain` and `X-Forwarded-Tls-Client-Cert`
-  of the caller before the check;
-- call the endpoint with `GET`. With Traefik's `preserveRequestMethod` every
-  request except `GET` and `HEAD` is refused with `405`;
-- count only a `2xx` answer as permitted;
-- check the whole API and list the open routes, never the reverse
-  ([why](./nginx.md#protect-an-api-with-client-certificates)).
+The trust anchor, the client and the permission are set up as described for
+[NGINX](./nginx.md#protect-an-api-with-client-certificates). This configuration
+serves an API under `/api/`, with `/api/status` open to everyone:
+
+```yaml
+# Traefik dynamic configuration
+http:
+  routers:
+    api:
+      rule: Host(`api.example.com`) && PathPrefix(`/api/`)
+      service: api
+      middlewares:
+        - client-certificate
+        - data-import
+      tls:
+        options: client-certificate
+
+    api-status:
+      rule: Host(`api.example.com`) && Path(`/api/status`)
+      # Above the length of the other rule, which is its default priority.
+      priority: 1000
+      service: api
+      middlewares:
+        - drop-identity-headers
+      tls:
+        options: client-certificate
+
+  middlewares:
+    # Must stand before the check: it writes the header the check reads, and
+    # removes the one a caller sent.
+    client-certificate:
+      passTLSClientCert:
+        pem: true
+
+    data-import:
+      forwardAuth:
+        address: http://authup:3000/forward-auth?permission=data_import
+        # The caller's Authorization and Cookie are not for Authup.
+        authRequestHeaders:
+          - X-Forwarded-Tls-Client-Cert
+        authResponseHeaders:
+          - X-Authup-Subject
+          - X-Authup-Subject-Name
+
+    drop-identity-headers:
+      headers:
+        customRequestHeaders:
+          X-Authup-Subject: ""
+          X-Authup-Subject-Name: ""
+
+  services:
+    api:
+      loadBalancer:
+        servers:
+          - url: http://api:8080
+
+tls:
+  options:
+    client-certificate:
+      clientAuth:
+        clientAuthType: RequestClientCert
+```
+
+Tested with Traefik 2.11 and 3.8. What matters:
+
+- **Check the whole API and list the open routes, never the reverse**
+  ([why](./nginx.md#protect-an-api-with-client-certificates)). Use `Path` for an
+  open route, not `PathPrefix` or a regular expression.
+- **List both headers in `authResponseHeaders`.** Traefik then replaces what the
+  caller sent in them. A route without the check must drop them, as above.
+- **Leave `preserveRequestMethod` off.** With it, every request except `GET` and
+  `HEAD` is refused with `405`.
+- **Keep the API reachable through Traefik only**, like Authup itself.
+
+The `permission` parameter is optional, and `realm` names a realm other than
+`master`.
+
+With any other proxy, remove `Client-Cert`, `Client-Cert-Chain` and
+`X-Forwarded-Tls-Client-Cert` of the caller before the check, call the endpoint
+with `GET` and count only a `2xx` answer as permitted.

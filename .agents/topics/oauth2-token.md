@@ -98,7 +98,8 @@ is the separate management-API Basic authenticator and accepts `secret` only.
 
 - `certificateSource`: `disabled` (default), `standard` (RFC 9440
   `Client-Cert` + optional `Client-Cert-Chain`) or `forwarded`
-  (`X-Forwarded-Tls-Client-Cert`, URL-escaped PEM). Exactly one header family,
+  (`X-Forwarded-Tls-Client-Cert`: NGINX's URL-escaped PEM leaf, or Traefik's bare
+  base64 leaf and chain joined by a comma). Exactly one header family,
   never a fallback probe. Enabling it asserts the listener is private and the
   proxy overwrites these headers.
 - Validation uses `@peculiar/x509` plus WebCrypto, no Node crypto types.
