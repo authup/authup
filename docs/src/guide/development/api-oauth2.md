@@ -729,12 +729,12 @@ Requests beyond the rate limit are answered `429` and not logged.
 
 The result itself is not cached. Trust anchors and certificate identities are
 read from the database every time, so a change applies to the next request. The
-client, its grants and the permission come from the read cache: a deactivated
-client or a removed grant applies to the next request with one API process or
-with Redis. Several processes
+client, its grants and the permission come from the read cache: a deactivated or
+deleted client or a removed grant applies to the next request with one API
+process or with Redis. Several processes
 [without Redis](../deployment/configuration-server-core-redis.md) can answer
-from older data for up to 60 seconds. A known client spends the rate limit budget of
-clients, everything else the anonymous budget of its address.
+from older data for up to 60 seconds. A known client spends the rate limit
+budget of clients, everything else the anonymous budget of its address.
 
 See the [NGINX](../deployment/nginx.md#protect-an-api-with-client-certificates)
 guide for a complete configuration.
