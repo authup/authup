@@ -15,6 +15,7 @@ import type {
     IAuthZENAPI,
     IAuthorizationAPI,
     IClientAPI,
+    IClientCertificateIdentityAPI,
     IClientPermissionAPI,
     IClientRoleAPI,
     IClientScopeAPI,
@@ -89,6 +90,8 @@ export interface IClient extends IBaseClient {
     readonly clientRole : IClientRoleAPI;
 
     readonly clientScope : IClientScopeAPI;
+
+    readonly clientCertificateIdentity : IClientCertificateIdentityAPI;
 
     readonly clientTokenExchangeCapability : IClientTokenExchangeCapabilityAPI;
 

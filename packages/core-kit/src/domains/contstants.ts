@@ -7,6 +7,7 @@
 
 export enum EntityType {
     CLIENT = 'client',
+    CLIENT_CERTIFICATE_IDENTITY = 'clientCertificateIdentity',
     CLIENT_PERMISSION = 'clientPermission',
     CLIENT_ROLE = 'clientRole',
     CLIENT_SCOPE = 'clientScope',

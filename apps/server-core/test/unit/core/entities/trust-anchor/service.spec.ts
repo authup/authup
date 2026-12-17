@@ -62,7 +62,10 @@ describe('core/entities/trust-anchor/service', () => {
     beforeEach(() => {
         repository = new FakeTrustAnchorRepository();
         capabilityRepository = new FakeClientTokenExchangeCapabilityRepository();
-        service = new TrustAnchorService({ repository, tokenExchangeCapabilityRepository: capabilityRepository });
+        service = new TrustAnchorService({
+            repository,
+            tokenExchangeCapabilityRepository: capabilityRepository,
+        });
     });
 
     describe('getMany', () => {
@@ -267,6 +270,64 @@ describe('core/entities/trust-anchor/service', () => {
 
             expect(deleted.id).toEqual(seeded.id);
             expect(repository.getAll()).toHaveLength(0);
+        });
+
+        it.each([
+            [1, '1 reference'],
+            [2, '2 references'],
+        ])('refuses an anchor referenced by %d certificate identities', async (count, text) => {
+            const [seeded, other] = repository.seed([buildTrustAnchor(), buildTrustAnchor()]);
+
+            repository.uses.set(seeded.id, count);
+
+            await expect(service.delete(seeded.id, createAllowAllActor())).rejects.toMatchObject({
+                code: ErrorCode.ENTITY_CONFLICT,
+                message: `The trust anchor is still in use (${text}).`,
+            });
+
+            expect(repository.getAll()).toHaveLength(2);
+            await expect(service.delete(other.id, createAllowAllActor())).resolves.toBeDefined();
+        });
+
+        it('refuses an anchor an identity names since the transaction opened', async () => {
+            const [seeded] = repository.seed([buildTrustAnchor()]);
+
+            repository.beforeTransaction = () => {
+                repository.uses.set(seeded.id, 1);
+            };
+
+            await expect(service.delete(seeded.id, createAllowAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.ENTITY_CONFLICT });
+            expect(repository.getAll()).toHaveLength(1);
+        });
+
+        it('answers not found for an anchor deleted in between', async () => {
+            const [seeded] = repository.seed([buildTrustAnchor()]);
+
+            repository.beforeTransaction = () => repository.remove(seeded);
+
+            await expect(service.delete(seeded.id, createAllowAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+        });
+
+        it('authorizes an anchor changed in between again', async () => {
+            const [seeded] = repository.seed([buildTrustAnchor({ name: 'reachable' })]);
+            const actor = createAllowAllActor();
+
+            actor.permissionEvaluator.setBehavior(({ ctx }) => {
+                const attributes = ctx.data?.get<TrustAnchor>(BuiltInPolicyType.ATTRIBUTES);
+
+                if (attributes && attributes.name !== 'reachable') {
+                    throw PermissionError.denied(PermissionName.KEY_DELETE);
+                }
+            });
+            repository.beforeTransaction = async () => {
+                await repository.save({ ...seeded, name: 'unreachable' });
+            };
+
+            await expect(service.delete(seeded.id, actor))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+            expect(repository.getAll()).toHaveLength(1);
         });
     });
 

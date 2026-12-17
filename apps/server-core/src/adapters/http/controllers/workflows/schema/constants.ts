@@ -15,6 +15,7 @@ import { EntityType } from '@authup/core-kit';
  */
 export const SCHEMA_COLLECTIONS: Record<string, `${EntityType}`> = {
     clients: EntityType.CLIENT,
+    'client-certificate-identities': EntityType.CLIENT_CERTIFICATE_IDENTITY,
     'client-permissions': EntityType.CLIENT_PERMISSION,
     'client-roles': EntityType.CLIENT_ROLE,
     'client-scopes': EntityType.CLIENT_SCOPE,

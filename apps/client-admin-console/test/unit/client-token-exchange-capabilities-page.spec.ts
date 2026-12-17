@@ -129,7 +129,7 @@ describe('client token exchange capabilities view', () => {
     });
 
     it('should hide the tab without any permission that reads the capabilities', async () => {
-        allow(PermissionName.CLIENT_UPDATE);
+        allow(PermissionName.CLIENT_ROLE_READ);
 
         const mounted = await mountCapabilities(`/clients/${CLIENT_ID}/probe`, (current) => {
             expect(current.wrapper.find('.probe').exists()).toBe(true);
@@ -142,7 +142,7 @@ describe('client token exchange capabilities view', () => {
     });
 
     it('should neither render nor load the capabilities without a permission that reads them', async () => {
-        allow(PermissionName.CLIENT_UPDATE);
+        allow(PermissionName.CLIENT_ROLE_READ);
 
         // the tab holds nothing the actor may see, so the record's Overview answers
         const mounted = await mountCapabilities(CAPABILITIES_URL, (current) => {

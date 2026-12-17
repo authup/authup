@@ -12,11 +12,13 @@ import {
 } from '@authup/i18n';
 import { EntityType, PermissionName } from '@authup/core-kit';
 import {
+    AClientCertificateIdentitiesView,
     AClientTokenExchangeCapabilitiesView,
     AIdentityProviderRolesView,
     AJunctionAssignments,
     ASessionTokensView,
     AUserIdentityProviderAccountsView,
+    CLIENT_CERTIFICATE_IDENTITY_ACCESS_PERMISSIONS,
     CLIENT_PERMISSION_JUNCTION,
     CLIENT_ROLE_JUNCTION,
     CLIENT_SCOPE_JUNCTION,
@@ -182,6 +184,13 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
             label: entityLabel('CLIENT_TOKEN_EXCHANGE_CAPABILITY'),
             permissions: TOKEN_EXCHANGE_CAPABILITY_ACCESS_PERMISSIONS,
             component: async () => AClientTokenExchangeCapabilitiesView,
+        },
+        {
+            key: 'certificate-identities',
+            tab: 'security',
+            label: entityLabel('CLIENT_CERTIFICATE_IDENTITY'),
+            permissions: CLIENT_CERTIFICATE_IDENTITY_ACCESS_PERMISSIONS,
+            component: async () => AClientCertificateIdentitiesView,
         },
         {
             key: 'sessions',

@@ -58,6 +58,11 @@ export const RELATION_TARGET_READ_GATES : Partial<Record<`${EntityType}`, Permis
         PermissionName.PERMISSION_UPDATE,
         PermissionName.PERMISSION_DELETE,
     ],
+    [EntityType.TRUST_ANCHOR]: [
+        PermissionName.KEY_READ,
+        PermissionName.KEY_UPDATE,
+        PermissionName.KEY_DELETE,
+    ],
 };
 
 /**

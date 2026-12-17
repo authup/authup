@@ -212,6 +212,7 @@ export default defineComponent({
         v-if="hasReadPermission"
         :query="query"
         :client-id="entity.id"
+        @failed="handleFailed"
     >
         <template #header="props">
             <div class="mb-3 flex items-start justify-between gap-3">

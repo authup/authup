@@ -7,7 +7,7 @@
 
 import { X509Certificate, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import type { Realm } from '@authup/core-kit';
+import type { Realm, TrustAnchor } from '@authup/core-kit';
 import type { OAuth2TokenGrantResponse, OAuth2TokenPayload } from '@authup/specs';
 import {
     afterAll,
@@ -32,6 +32,7 @@ function readCertificate(name: string): string {
 const ROOT_PEM = readCertificate('certificate.pem');
 const INTERMEDIATE_PEM = readCertificate('client-intermediate.pem');
 const LEAF_PEM = readCertificate('client-leaf.pem');
+const DIRECT_LEAF_PEM = readCertificate('client-direct-leaf.pem');
 const WRONG_LEAF_PEM = readCertificate('client-wrong-leaf.pem');
 const SELF_SIGNED_LEAF_PEM = readCertificate('non-ca-certificate.pem');
 
@@ -61,16 +62,17 @@ describe('OAuth2 TLS client authentication and certificate-bound tokens', () => 
     });
 
     let realm: Realm;
+    let trustAnchor: TrustAnchor;
 
     beforeAll(async () => {
         await suite.setup();
         realm = (await suite.client.realm.getOne('master')).data;
 
-        await suite.client.trustAnchor.create({
+        trustAnchor = (await suite.client.trustAnchor.create({
             name: 'oauth-client-root',
             certificate: ROOT_PEM,
             realmId: realm.id,
-        });
+        })).data;
 
         await suite.dataSource.getRepository(ClientEntity).save({
             id: TLS_CLIENT_ID,
@@ -158,6 +160,83 @@ describe('OAuth2 TLS client authentication and certificate-bound tokens', () => 
         });
 
         expect(withBoundCertificate.status).toBe(200);
+    });
+
+    async function requestToken(clientId: string, leafPEM: string, chainPEM?: string): Promise<number> {
+        const response = await httpRequest(suite, 'POST', '/token', {
+            form: {
+                grant_type: 'client_credentials',
+                client_id: clientId,
+                realm_id: realm.id,
+            },
+            headers: certificateHeaders(leafPEM, chainPEM),
+        });
+
+        return response.status;
+    }
+
+    it('authenticates a client by certificate authority and subject', async () => {
+        const { data: client } = await suite.client.client.create(createFakeClient({
+            authMethod: 'tls',
+            secret: null,
+            realmId: realm.id,
+            grantTypes: 'client_credentials',
+        }));
+
+        expect(await requestToken(client.id, DIRECT_LEAF_PEM)).toBe(401);
+
+        await suite.client.clientCertificateIdentity.create({
+            clientId: client.id,
+            trustAnchorId: trustAnchor.id,
+            type: 'subject',
+            certificate: DIRECT_LEAF_PEM,
+        });
+
+        expect(await requestToken(client.id, DIRECT_LEAF_PEM)).toBe(200);
+        expect(await requestToken(client.id, LEAF_PEM, INTERMEDIATE_PEM)).toBe(401);
+
+        await suite.client.trustAnchor.update(trustAnchor.id, { enabled: false });
+        expect(await requestToken(client.id, DIRECT_LEAF_PEM)).toBe(401);
+
+        await suite.client.trustAnchor.update(trustAnchor.id, { enabled: true });
+        expect(await requestToken(client.id, DIRECT_LEAF_PEM)).toBe(200);
+    });
+
+    it('authenticates a client by a DNS name below its certificate authority', async () => {
+        const { data: client } = await suite.client.client.create(createFakeClient({
+            authMethod: 'tls',
+            secret: null,
+            realmId: realm.id,
+            grantTypes: 'client_credentials',
+        }));
+        const { data: identity } = await suite.client.clientCertificateIdentity.create({
+            clientId: client.id,
+            trustAnchorId: trustAnchor.id,
+            type: 'dns',
+            certificate: LEAF_PEM,
+        });
+
+        expect(identity.value).toBe('client.example.test');
+        expect(await requestToken(client.id, LEAF_PEM, INTERMEDIATE_PEM)).toBe(200);
+        expect(await requestToken(client.id, WRONG_LEAF_PEM)).toBe(401);
+        expect(await requestToken(TLS_CLIENT_ID, LEAF_PEM, INTERMEDIATE_PEM)).toBe(200);
+    });
+
+    it('ignores the URI SAN only while the client has an identity', async () => {
+        expect(await requestToken(TLS_CLIENT_ID, LEAF_PEM, INTERMEDIATE_PEM)).toBe(200);
+
+        const { data: identity } = await suite.client.clientCertificateIdentity.create({
+            clientId: TLS_CLIENT_ID,
+            trustAnchorId: trustAnchor.id,
+            type: 'subject',
+            value: 'CN=another-certificate',
+        });
+
+        expect(await requestToken(TLS_CLIENT_ID, LEAF_PEM, INTERMEDIATE_PEM)).toBe(401);
+
+        await suite.client.clientCertificateIdentity.delete(identity.id);
+
+        expect(await requestToken(TLS_CLIENT_ID, LEAF_PEM, INTERMEDIATE_PEM)).toBe(200);
     });
 
     it('accepts an untrusted self-signed certificate for binding and requires it again on refresh', async () => {

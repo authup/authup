@@ -38,7 +38,7 @@ const SECTIONS : Section[] = [
         tabs: ['Overview', 'Access', 'Security', 'Activity'],
         views: {
             access: ['Roles', 'Permissions', 'Scopes'],
-            security: ['Token exchange capabilities', 'Sessions', 'Authorization'],
+            security: ['Token exchange capabilities', 'Certificate identities', 'Sessions', 'Authorization'],
             activity: [],
         },
     },
@@ -181,12 +181,12 @@ describe('record shell on every section', () => {
         wrapper.unmount();
     });
 
-    it('should drop the client Security tab without a capability or session permission', async () => {
+    it('should drop the client Security tab without a capability, certificate identity or session permission', async () => {
         vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf')
             .mockImplementation(async (ctx: PermissionEvaluationContext) => {
                 const requested = Array.isArray(ctx.name) ? ctx.name : [ctx.name];
 
-                const granted = requested.includes('client_update');
+                const granted = requested.includes('client_role_read');
 
                 if (!granted) {
                     throw new Error('denied');
@@ -244,6 +244,7 @@ describe('record shell on every section', () => {
         ['clients', 'permissions', 'access', 'permissions'],
         ['clients', 'scopes', 'access', 'scopes'],
         ['clients', 'token-exchange-capabilities', 'security', 'token-exchange-capabilities'],
+        ['clients', 'certificate-identities', 'security', 'certificate-identities'],
         ['roles', 'users', 'access', 'users'],
         ['roles', 'clients', 'access', 'clients'],
         ['roles', 'permissions', 'access', 'permissions'],

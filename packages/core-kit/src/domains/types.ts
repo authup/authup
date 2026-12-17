@@ -6,6 +6,7 @@
  */
 
 import type { Client } from './client/index.ts';
+import type { ClientCertificateIdentity } from './client-certificate-identity/index.ts';
 import type { ClientPermission } from './client-permission/index.ts';
 import type { ClientRole } from './client-role/index.ts';
 import type { ClientScope } from './client-scope/index.ts';
@@ -38,6 +39,7 @@ import type { UserRole } from './user-role/index.ts';
 
 type EntityTypeMapRaw = {
     [EntityType.CLIENT]: Client,
+    [EntityType.CLIENT_CERTIFICATE_IDENTITY]: ClientCertificateIdentity,
     [EntityType.CLIENT_PERMISSION]: ClientPermission,
     [EntityType.CLIENT_ROLE]: ClientRole,
     [EntityType.CLIENT_SCOPE]: ClientScope,

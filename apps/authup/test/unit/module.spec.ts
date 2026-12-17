@@ -95,6 +95,7 @@ describe('createCLIEntryPointCommand', () => {
 
         expect(Object.keys(api.subCommands ?? {}).sort()).toEqual([
             'client',
+            'client-certificate-identity',
             'client-permission',
             'client-role',
             'client-scope',
