@@ -449,6 +449,34 @@ describe('core/entities/client-certificate-identity/service', () => {
             expect(repository.getAll()).toHaveLength(1);
         });
 
+        it('should write the identity once its trust anchor is locked', async () => {
+            const lock = vi.spyOn(repository, 'lockTrustAnchor');
+            const save = vi.spyOn(repository, 'save');
+            const payload = buildPayload();
+
+            repository.beforeTransaction = () => {
+                expect(lock).not.toHaveBeenCalled();
+            };
+
+            await service.create(payload, createAllowAllActor());
+
+            expect(repository.transactionCalls).toBe(1);
+            expect(lock).toHaveBeenCalledWith(payload.trustAnchorId);
+            expect(lock.mock.invocationCallOrder[0]).toBeLessThan(save.mock.invocationCallOrder[0]!);
+        });
+
+        it('should refuse a trust anchor deleted in between', async () => {
+            const payload = buildPayload();
+
+            repository.beforeTransaction = () => {
+                repository.deletedTrustAnchorIds.add(payload.trustAnchorId);
+            };
+
+            await expect(service.create(payload, createAllowAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+            expect(repository.getAll()).toHaveLength(0);
+        });
+
         it('should refuse a second identity for the same anchor and subject', async () => {
             const payload = buildPayload();
 

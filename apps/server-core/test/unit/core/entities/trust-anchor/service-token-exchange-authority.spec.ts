@@ -18,7 +18,6 @@ import {
     it,
 } from 'vitest';
 import { TrustAnchorService } from '../../../../../src/core/entities/trust-anchor/service.ts';
-import { FakeClientCertificateIdentityRepository } from '../client-certificate-identity/fake-repository.ts';
 import { FakeClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/fake-repository.ts';
 import { FakeTrustAnchorRepository } from './fake-repository.ts';
 
@@ -73,7 +72,6 @@ describe('core/entities/trust-anchor/service token exchange authority', () => {
         service = new TrustAnchorService({
             repository,
             tokenExchangeCapabilityRepository: capabilityRepository,
-            clientCertificateIdentityRepository: new FakeClientCertificateIdentityRepository(),
         });
     });
 

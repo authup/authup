@@ -18,6 +18,15 @@ export class FakeTrustAnchorRepository extends FakeEntityRepository<TrustAnchor>
     }
 
     /**
+     * Count of the certificate identities per anchor id.
+     */
+    uses = new Map<string, number>();
+
+    async countUses(id: string): Promise<number> {
+        return this.uses.get(id) ?? 0;
+    }
+
+    /**
      * Runs as the transaction opens, before the callback's locked read: a
      * spec commits a concurrent write here.
      */

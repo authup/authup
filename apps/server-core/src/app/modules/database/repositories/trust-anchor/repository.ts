@@ -7,7 +7,7 @@
 
 import type { TrustAnchor } from '@authup/core-kit';
 import type { DataSource, EntityManager, Repository } from 'typeorm';
-import { RealmEntity, TrustAnchorEntity } from '../../../../../adapters/database/index.ts';
+import { ClientCertificateIdentityEntity, RealmEntity, TrustAnchorEntity } from '../../../../../adapters/database/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
 import type { ITrustAnchorRepository } from '../../../../../core/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
@@ -26,6 +26,12 @@ export class TrustAnchorRepositoryAdapter extends EntityRepositoryAdapter<TrustA
             realmRepository: createRealmNameResolver(dataSource.getRepository(RealmEntity)),
             lockRows: options.lockRows,
         });
+    }
+
+    async countUses(id: string): Promise<number> {
+        return this.repository.manager
+            .getRepository(ClientCertificateIdentityEntity)
+            .countBy({ trustAnchorId: id });
     }
 
     async transaction<R>(fn: (repository: ITrustAnchorRepository) => Promise<R>): Promise<R> {

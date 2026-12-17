@@ -1056,9 +1056,6 @@ export class HTTPControllerModule {
             tokenExchangeCapabilityRepository: new ClientTokenExchangeCapabilityRepositoryAdapter(
                 container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
             ),
-            clientCertificateIdentityRepository: new ClientCertificateIdentityRepositoryAdapter(
-                container.resolve<Repository<ClientCertificateIdentity>>(ClientCertificateIdentityEntity),
-            ),
             eventService: container.resolve(DatabaseInjectionKey.EventService),
             requestContext: useRequestEventContext,
         });
