@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { IClient } from '@authup/core-http-kit';
+
 /** What an overview card shows of a record view: the total and its first rows. */
 export type RecordViewSummary = {
     total: number,
@@ -20,3 +22,10 @@ export type RecordViewSummary = {
 export type RecordSummaryContext = {
     translateEntityName: (type: string, entity: { name?: string, displayName?: string }) => string,
 };
+
+/** Reads what `ARecordSummary` shows of the record with the given id. */
+export type RecordSummaryLoader = (
+    client: IClient,
+    id: string,
+    context: RecordSummaryContext,
+) => Promise<RecordViewSummary>;

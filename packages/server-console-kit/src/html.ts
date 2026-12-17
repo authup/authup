@@ -112,25 +112,62 @@ export const UI_PAGE_CSP_DEFAULT = 'frame-ancestors \'none\'';
 /**
  * Characters that would end a source expression or the directive itself:
  * whitespace separates sources, `;` directives, `,` whole policies, and a
- * quote opens a keyword or hash source such as `'unsafe-inline'`.
+ * quote opens a keyword or hash source such as `'unsafe-inline'`. Anything
+ * but printable ASCII is no source either, and a header may refuse it.
  */
-const CSP_SOURCE_FORBIDDEN = /[\s;,'"]/;
+const CSP_SOURCE_FORBIDDEN = /[^\x21-\x7E]|[;,'"]/;
 
 /**
- * Validate the extra origins of a shell policy once, when the handler is
- * built, so a misconfigured origin fails the boot instead of every page
- * request. `serve` takes only the result.
+ * The quoted keywords a source list may carry. No hash or nonce: the kit
+ * names the one inline script itself.
+ */
+const CSP_SOURCE_KEYWORDS = ['\'self\'', '\'unsafe-inline\''];
+
+function assertSource(source: string, label: string, keywords: string[] = []) : void {
+    if (!keywords.includes(source) && (!source || CSP_SOURCE_FORBIDDEN.test(source))) {
+        throw new InternalError(`The ${label} ${JSON.stringify(source)} is not a valid content security policy source.`);
+    }
+}
+
+function buildOriginDirective(name: string, origins: string[]) : string {
+    origins.forEach((origin) => assertSource(origin, 'origin'));
+
+    return [name, '\'self\'', ...origins].join(' ');
+}
+
+function buildSourceDirective(name: string, sources: string[]) : string {
+    sources.forEach((source) => assertSource(source, 'source', CSP_SOURCE_KEYWORDS));
+
+    return [name, ...(sources.length > 0 ? sources : ['\'none\''])].join(' ');
+}
+
+/**
+ * Validate the sources of a shell policy once, when the handler is built, so
+ * a misconfigured one fails the boot instead of every page request. `serve`
+ * takes only the result.
  */
 export function defineStaticConsoleCSP(options: StaticConsoleCSPOptions = {}) : StaticConsoleCSP {
     const origins = options.origins ?? [];
 
-    for (const origin of origins) {
-        if (!origin || CSP_SOURCE_FORBIDDEN.test(origin)) {
-            throw new InternalError(`The origin ${JSON.stringify(origin)} is not a valid content security policy source.`);
+    const directives = [
+        buildOriginDirective('connect-src', origins),
+        buildOriginDirective('form-action', options.formOrigins ?? origins),
+    ];
+
+    const lists : [string, string[] | undefined][] = [
+        ['default-src', options.defaultSrc],
+        ['style-src', options.styles],
+        ['img-src', options.images],
+        ['font-src', options.fonts],
+    ];
+
+    for (const [name, sources] of lists) {
+        if (sources) {
+            directives.push(buildSourceDirective(name, sources));
         }
     }
 
-    return Object.freeze({ sources: ['\'self\'', ...origins].join(' ') });
+    return Object.freeze({ directives: Object.freeze(directives) });
 }
 
 /**
@@ -140,8 +177,9 @@ export function defineStaticConsoleCSP(options: StaticConsoleCSPOptions = {}) : 
  * the own origin plus the validated ones, no plugins, no `<base>`, no
  * framing.
  *
- * Styles, images and fonts stay unrestricted: the theme splices an inline
- * `<style>` and its assets may come from anywhere the operator points them.
+ * Styles, images and fonts stay unrestricted unless the caller names their
+ * sources: the theme splices an inline `<style>` and its assets may come from
+ * anywhere the operator points them.
  */
 export function buildShellContentSecurityPolicy(inlineScript: string, csp: StaticConsoleCSP) : string {
     const hash = createHash('sha256')
@@ -150,8 +188,7 @@ export function buildShellContentSecurityPolicy(inlineScript: string, csp: Stati
 
     return [
         `script-src 'self' 'sha256-${hash}'`,
-        `connect-src ${csp.sources}`,
-        `form-action ${csp.sources}`,
+        ...csp.directives,
         'object-src \'none\'',
         'base-uri \'none\'',
         UI_PAGE_CSP_DEFAULT,

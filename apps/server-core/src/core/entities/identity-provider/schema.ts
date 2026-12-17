@@ -15,11 +15,10 @@ import type {
 import { EntityType, IDENTITY_PROVIDER_PROPERTY_NAMES_ALL } from '@authup/core-kit';
 import { createFieldsReadGate } from '../../query/fields.ts';
 import { createRelationsReadGate } from '../../query/relations.ts';
-import { createTimestampFiltersGate } from '../../query/filters.ts';
+import { createAttributeFiltersGate } from '../../query/filters.ts';
 import type { QueryDecodeContext } from '../../query/types.ts';
 import { IDENTITY_PROVIDER_SECRET_ATTRIBUTES } from '../../identity/provider/constants.ts';
 import { buildConfigReadGates, createConfigFiltersGate } from './gate.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { realm: EntityType.REALM };
 
@@ -38,7 +37,7 @@ const secrets : readonly string[] = IDENTITY_PROVIDER_SECRET_ATTRIBUTES;
  */
 const FILTER_SETTINGS = IDENTITY_PROVIDER_PROPERTY_NAMES_ALL.filter((name) => !secrets.includes(name) && name !== 'tls');
 
-const timestampFiltersGate = createTimestampFiltersGate();
+const attributeFiltersGate = createAttributeFiltersGate(FILTER_SETTINGS);
 const configFiltersGate = createConfigFiltersGate();
 
 export const identityProviderSchema = defineSchema<IdentityProviderRecord>({
@@ -58,11 +57,11 @@ export const identityProviderSchema = defineSchema<IdentityProviderRecord>({
         updatedAt: 'date',
         displayName: 'string',
         enabled: 'boolean',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         name: 'string',
         preset: 'string',
         protocol: 'string',
-        realmId: UUID_FIELD_TYPE,
+        realmId: { type: 'string', format: 'uuid' },
     },
     fields: {
         required: ['realmId'],
@@ -84,11 +83,7 @@ export const identityProviderSchema = defineSchema<IdentityProviderRecord>({
         arrays: [],
         allowed: ['name', 'displayName', 'protocol', 'enabled', 'realmId', 'id', 'createdAt', 'updatedAt', ...FILTER_SETTINGS],
         indexed: true,
-        validate: async (input: IFilter, context: QueryDecodeContext | undefined) => {
-            const output = await timestampFiltersGate(input, context);
-
-            return output ? configFiltersGate(input, context) : output;
-        },
+        validate: (input: IFilter, context: QueryDecodeContext | undefined) => configFiltersGate(attributeFiltersGate(input), context),
     },
     relations: { allowed: ['realm'], validate: createRelationsReadGate(schemaMapping) },
     sorts: { allowed: ['id', 'name', 'createdAt', 'updatedAt'], indexed: false },

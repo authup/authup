@@ -10,7 +10,6 @@ import type { RolePermission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { role: EntityType.ROLE, permission: EntityType.PERMISSION };
 
@@ -30,13 +29,13 @@ export const rolePermissionSchema = defineSchema<RolePermission>({
     types: {
         createdAt: 'date',
         updatedAt: 'date',
-        id: UUID_FIELD_TYPE,
-        permissionId: UUID_FIELD_TYPE,
-        permissionRealmId: UUID_FIELD_TYPE,
-        policyId: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
+        permissionId: { type: 'string', format: 'uuid' },
+        permissionRealmId: { type: 'string', format: 'uuid' },
+        policyId: { type: 'string', format: 'uuid' },
         realmScope: 'string',
-        roleId: UUID_FIELD_TYPE,
-        roleRealmId: UUID_FIELD_TYPE,
+        roleId: { type: 'string', format: 'uuid' },
+        roleRealmId: { type: 'string', format: 'uuid' },
     },
     fields: {
         required: ['roleRealmId'],

@@ -49,6 +49,14 @@ describe('src/policy/attribute-names', () => {
         expect(output.names).toEqual(['foo', 'bar']);
     });
 
+    it('should allow a field name shorter than an entity name, and refuse an empty one', async () => {
+        const outcome = await evaluator.evaluate({ names: ['id', 'ip'] }, definePolicyEvaluationContext({ data: new PolicyData({ attributeNames: ['id'] }) }));
+
+        expect(outcome.success).toBeTruthy();
+
+        await expect(new AttributeNamesPolicyValidator().run({ names: [''] })).rejects.toThrow();
+    });
+
     it('should parse the resource trimmed, and refuse an empty one', async () => {
         const validator = new AttributeNamesPolicyValidator();
         const output = await validator.run({ names: ['name'], resource: ' user ' } satisfies AttributeNamesPolicy);

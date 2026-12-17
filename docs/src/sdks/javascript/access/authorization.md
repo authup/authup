@@ -463,6 +463,7 @@ const { decision } = await client.authzen.evaluate({
   evaluated as authup stores it, with its grants. Asking about anyone but your
   own identity needs `permission_check` reaching the subject's realm (403
   otherwise, 404 for an unknown subject), the rule of `POST /permissions/:id/check`.
+  A deactivated subject is always denied.
 - `action.name` is a permission; `action.properties.realmId` / `clientId`
   name the definition's owner (omitted: the global definition).
 - `resource.properties` is the record. With it the permission is evaluated in

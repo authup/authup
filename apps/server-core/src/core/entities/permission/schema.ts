@@ -9,7 +9,6 @@ import { defineSchema } from '@rapiq/core';
 import type { Permission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 export const permissionSchema = defineSchema<Permission>({
     name: EntityType.PERMISSION,
@@ -30,13 +29,13 @@ export const permissionSchema = defineSchema<Permission>({
         createdAt: 'date',
         updatedAt: 'date',
         builtIn: 'boolean',
-        clientId: UUID_FIELD_TYPE,
+        clientId: { type: 'string', format: 'uuid' },
         decisionStrategy: 'string',
         description: 'string',
         displayName: 'string',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         name: 'string',
-        realmId: UUID_FIELD_TYPE,
+        realmId: { type: 'string', format: 'uuid' },
     },
     fields: {
         required: ['realmId', 'clientId'],

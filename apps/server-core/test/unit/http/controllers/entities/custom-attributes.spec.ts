@@ -122,6 +122,46 @@ describe('src/http/controllers (custom attributes)', () => {
         await suite.client.user.delete(created.id);
     });
 
+    it('should find a text attribute whose value reads as another type', async () => {
+        const values : AttributeValue[] = [
+            '007',
+            7,
+            '1e3',
+            '1234567890123456789',
+            'null',
+            'true',
+            true,
+            [7],
+        ];
+        const users = await Promise.all(values.map(async (code) => {
+            const { data } = await suite.client.user.create({ ...createFakeUser(), attributes: { code } });
+
+            return data;
+        }));
+        const ids = users.map((user) => user.id);
+
+        const find = async (code: string) => {
+            const { data } = await suite.client.user.getMany({ filters: { 'attributes.code': code, id: ids } as any });
+
+            return data.map((user) => values[ids.indexOf(user.id)]);
+        };
+
+        expect(await find('007')).toEqual(['007']);
+        expect(await find('7')).toEqual([7]);
+        expect(await find('1e3')).toEqual(['1e3']);
+        expect(await find('1234567890123456789')).toEqual(['1234567890123456789']);
+        expect(await find('null')).toEqual(['null']);
+        expect(new Set(await find('true'))).toEqual(new Set(['true', true]));
+        expect(await find('[7]')).toEqual([]);
+
+        // the bracket dialect reads the same, a bare null stays the null check
+        expect(await findUserIds('filter[attributes.code]=007', ids)).toEqual([ids[0]]);
+        expect(await findUserIds('filter[attributes.code]=007,7', ids)).toEqual([ids[0], ids[1]].sort());
+        expect(await findUserIds('filter[attributes.code]=null', ids)).toEqual([]);
+
+        await Promise.all(ids.map((id) => suite.client.user.delete(id)));
+    });
+
     it('should filter users by attribute, one condition per key', async () => {
         const sets : Record<string, AttributeValue>[] = [
             { department: 'sales', location: 'berlin' },

@@ -8,13 +8,14 @@
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
+import { REMOTE_POLICY_PROPERTIES_WITHHELD } from './constants.ts';
 
 /**
  * The options of a `remote` policy. It names an endpoint by key, so only
- * the given keys can be written.
+ * the given keys can be written, and no record field in `withheld`.
  */
 export class RemotePolicyValidator extends Container<Record<string, any>> {
-    constructor(endpoints: string[]) {
+    constructor(endpoints: string[], withheld: readonly string[] = REMOTE_POLICY_PROPERTIES_WITHHELD) {
         super();
 
         const endpoint = endpoints.length > 0 ?
@@ -27,7 +28,12 @@ export class RemotePolicyValidator extends Container<Record<string, any>> {
                 .describe('The resource type the decision point is told about; the record is then required.'),
         ));
         this.mount('properties', { optional: true }, createValidator(
-            z.array(z.string().min(1).max(128)).max(64)
+            z.array(
+                z.string().min(1).max(128).refine(
+                    (name) => !withheld.includes(name),
+                    { error: (issue) => `The field ${String(issue.input)} is never sent to a decision point.` },
+                ),
+            ).max(64)
                 .describe('Fields of the record sent as resource properties.'),
         ));
         this.mount('requires', { optional: true }, createValidator(

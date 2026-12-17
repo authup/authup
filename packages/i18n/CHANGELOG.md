@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
+
+
+### Features
+
+* translate the sort toolbar and button loading labels and describe client secret modes ([0096b4e](https://github.com/authup/authup/commit/0096b4ee9ae3a264c9404569289977855a89006a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/access bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/core-kit bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+    * @authup/errors bumped from ^1.0.0-beta.79 to ^1.0.0-beta.80
+
 ## [1.0.0-beta.79](https://github.com/authup/authup/compare/v1.0.0-beta.78...v1.0.0-beta.79) (2026-12-14)
 
 

@@ -11,8 +11,7 @@ import type { PolicyOptionName } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
-import { createTimestampFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
+import { createAttributeFiltersGate } from '../../query/filters.ts';
 
 const schemaMapping = {
     children: EntityType.POLICY,
@@ -48,14 +47,14 @@ export const policySchema = defineSchema<PolicyRecord>({
         createdAt: 'date',
         updatedAt: 'date',
         builtIn: 'boolean',
-        clientId: UUID_FIELD_TYPE,
+        clientId: { type: 'string', format: 'uuid' },
         description: 'string',
         displayName: 'string',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         invert: 'boolean',
         name: 'string',
-        parentId: UUID_FIELD_TYPE,
-        realmId: UUID_FIELD_TYPE,
+        parentId: { type: 'string', format: 'uuid' },
+        realmId: { type: 'string', format: 'uuid' },
         type: 'string',
     },
     fields: {
@@ -80,7 +79,7 @@ export const policySchema = defineSchema<PolicyRecord>({
         arrays: [],
         allowed: ['id', 'name', 'displayName', 'type', 'parentId', 'clientId', 'realmId', 'builtIn', 'createdAt', 'updatedAt', ...FILTER_OPTIONS],
         indexed: true,
-        validate: createTimestampFiltersGate(),
+        validate: createAttributeFiltersGate(FILTER_OPTIONS),
     },
     relations: { allowed: ['children', 'realm', 'client'], validate: createRelationsReadGate(schemaMapping) },
     sorts: { allowed: ['id', 'name', 'createdAt', 'updatedAt'], indexed: false },

@@ -110,7 +110,13 @@ export function createStorePreferenceSync(ctx: StorePreferenceSyncContext) {
      */
     const write = async (preference: Preference, value: string, userId: string) : Promise<boolean> => {
         try {
-            await ctx.client.user.update(userId, { [preference.name]: value === preference.unset ? null : value });
+            const token = ctx.accessToken();
+
+            await ctx.client.user.update(
+                userId,
+                { [preference.name]: value === preference.unset ? null : value },
+                token ? { authorizationHeader: { type: 'Bearer', token } } : undefined,
+            );
 
             return true;
         } catch (e) {
@@ -126,8 +132,15 @@ export function createStorePreferenceSync(ctx: StorePreferenceSyncContext) {
 
         preference.pending += 1;
         preference.chain = preference.chain
-            .then(() => write(preference, value, userId))
-            .then((stored) => {
+            .then(async () => {
+                // The session ended or changed hands while this was queued:
+                // the token held now is not this user's.
+                if (owner !== generation) {
+                    return;
+                }
+
+                const stored = await write(preference, value, userId);
+
                 if (owner !== generation) {
                     return;
                 }

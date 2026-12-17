@@ -117,14 +117,37 @@ export type StaticConsoleCSPOptions = {
      * quotes.
      */
     origins?: string[],
+    /**
+     * Origins the console submits forms to besides its own. Default:
+     * `origins`. An empty list leaves the own origin alone.
+     */
+    formOrigins?: string[],
+    /**
+     * The complete source lists below replace nothing by default: without one
+     * the directive is absent and the browser does not restrict it. The own
+     * origin must be listed (`'self'`), a keyword with its quotes. An empty
+     * list admits nothing (`'none'`).
+     *
+     * `defaultSrc` applies to every fetch directive the policy does not name.
+     */
+    defaultSrc?: string[],
+    /**
+     * `style-src`. The theme splices an inline `<style>` into the shell, so a
+     * themed console needs `'unsafe-inline'`.
+     */
+    styles?: string[],
+    /** `img-src`. */
+    images?: string[],
+    /** `font-src`. */
+    fonts?: string[],
 };
 
 /**
  * A validated shell policy, built by `defineStaticConsoleCSP`.
  */
 export type StaticConsoleCSP = {
-    /** The source list of `connect-src` and `form-action`. */
-    readonly sources: string,
+    /** The directives the options decide, in the order they are sent. */
+    readonly directives: readonly string[],
 };
 
 export type StaticConsole = {

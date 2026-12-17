@@ -25,6 +25,7 @@ type BuildOptions = {
     claims?: Record<string, string>,
     locale?: string,
     colorMode?: string,
+    cookieSession?: boolean,
     handlers?: FakeHandlerMap
 };
 
@@ -57,6 +58,7 @@ function buildStore(options: BuildOptions = {}) {
     const store = createStore({
         httpClient,
         dispatcher: createStoreDispatcher(),
+        cookieSession: options.cookieSession,
         preferences: { locale, colorMode },
     });
 
@@ -77,6 +79,21 @@ function preferenceRequests(httpClient: FakeClient) : FakeRequest[] {
 function pathname(request: FakeRequest) : string {
     return new URL(request.url, 'http://localhost').pathname;
 }
+
+function authorization(request: FakeRequest) : string | null {
+    return new Headers(request.headers).get('authorization');
+}
+
+const INTROSPECTION = {
+    active: true,
+    exp: 9999999999,
+    sub: 'user-1',
+    sub_kind: 'user',
+    name: 'admin',
+    realm_id: 'realm-1',
+    realm_name: 'master',
+    permissions: [],
+};
 
 describe('core/store/preferences', () => {
     beforeEach(() => {
@@ -509,5 +526,91 @@ describe('core/store/preferences', () => {
         });
 
         expect(locale.value).toEqual('de');
+    });
+
+    it('authenticates a write with the access token held when it runs', async () => {
+        const releases : (() => void)[] = [];
+        const {
+            store,
+            httpClient,
+            locale,
+        } = buildStore({
+            claims: { locale: 'de' },
+            handlers: {
+                'POST /users/:id': (request) => new Promise((resolve) => {
+                    releases.push(() => resolve({ data: { id: request.params.id }, meta: {} }));
+                }),
+            },
+        });
+
+        store.accessToken.value = 'abc';
+        await store.resolve();
+
+        locale.value = 'fr';
+        await vi.advanceTimersByTimeAsync(WRITE_DELAY);
+
+        // queued behind the first write, which has not answered yet
+        locale.value = 'es';
+        await vi.advanceTimersByTimeAsync(WRITE_DELAY);
+
+        store.applyTokenGrantResponse({
+            access_token: 'def',
+            token_type: 'Bearer',
+            expires_in: 3600,
+        });
+
+        releases[0]();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(preferenceRequests(httpClient).map(authorization)).toEqual([
+            'Bearer abc',
+            'Bearer def',
+        ]);
+    });
+
+    it('sends no authorization header for a cookie session', async () => {
+        const { store, httpClient } = buildStore({
+            locale: 'fr',
+            cookieSession: true,
+            handlers: { 'GET /sessions/@me/introspect': () => INTROSPECTION },
+        });
+
+        await store.resolve();
+        await vi.advanceTimersByTimeAsync(WRITE_DELAY);
+
+        const requests = preferenceRequests(httpClient);
+
+        expect(requests).toHaveLength(1);
+        expect(authorization(requests[0])).toBeNull();
+    });
+
+    it('drops a queued write once its user signed out', async () => {
+        const releases : (() => void)[] = [];
+        const {
+            store,
+            httpClient,
+            locale,
+        } = buildStore({
+            claims: { locale: 'de' },
+            handlers: {
+                'POST /users/:id': (request) => new Promise((resolve) => {
+                    releases.push(() => resolve({ data: { id: request.params.id }, meta: {} }));
+                }),
+            },
+        });
+
+        store.accessToken.value = 'abc';
+        await store.resolve();
+
+        locale.value = 'fr';
+        await vi.advanceTimersByTimeAsync(WRITE_DELAY);
+        locale.value = 'es';
+        await vi.advanceTimersByTimeAsync(WRITE_DELAY);
+
+        await store.logout();
+        releases[0]();
+        await vi.advanceTimersByTimeAsync(WRITE_DELAY);
+
+        expect(preferenceRequests(httpClient)).toHaveLength(1);
     });
 });

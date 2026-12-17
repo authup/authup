@@ -14,7 +14,12 @@ import { defineQuery } from '@rapiq/core';
 import { useValidup } from '@validup/vue';
 import { VCFormGroup, VCFormSwitchRow } from '@vuecs/forms';
 import type { PropType } from 'vue';
-import { computed, defineComponent, reactive } from 'vue';
+import {
+    computed,
+    defineComponent,
+    reactive,
+    watch,
+} from 'vue';
 import {
     onChange,
     useIsEditing,
@@ -101,6 +106,13 @@ export default defineComponent({
 
         assign(entityAttributes());
 
+        // The policy picked for a new provider does not outlive its realm.
+        watch(() => props.realmId, () => {
+            if (!isEditing.value) {
+                form.enrollmentPolicyId = null;
+            }
+        });
+
         const translations = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.FIELD,
@@ -162,6 +174,7 @@ export default defineComponent({
                 </template>
                 <template #default>
                     <AFormPolicyPicker
+                        :key="realmId"
                         :value="policyField.$model.value"
                         :query="policyQuery"
                         @change="onPolicyChange"

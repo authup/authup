@@ -10,7 +10,6 @@ import type { SessionToken } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { session: EntityType.SESSION };
 
@@ -36,16 +35,16 @@ export const sessionTokenSchema = defineSchema<SessionToken>({
     ],
     types: {
         createdAt: 'date',
-        clientId: UUID_FIELD_TYPE,
+        clientId: { type: 'string', format: 'uuid' },
         consumedAt: 'string',
         expiresAt: 'string',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         ipAddress: 'string',
         kind: 'string',
-        parentId: UUID_FIELD_TYPE,
-        refreshTokenId: UUID_FIELD_TYPE,
+        parentId: { type: 'string', format: 'uuid' },
+        refreshTokenId: { type: 'string', format: 'uuid' },
         revokedAt: 'string',
-        sessionId: UUID_FIELD_TYPE,
+        sessionId: { type: 'string', format: 'uuid' },
         userAgent: 'string',
     },
     fields: {

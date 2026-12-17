@@ -11,6 +11,7 @@ import type { Policy } from '@authup/core-kit';
 import { PolicyIssueCode } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { onChange, useTranslationsForNamespace, useUpdatedAt } from '@authup/client-web-kit';
+import { IssueCode } from '@ebec/core';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { useValidup } from '@validup/vue';
 import { createValidator } from '@validup/zod';
@@ -24,7 +25,12 @@ import {
 } from '@vuecs/forms';
 import { Container } from 'validup';
 import type { PropType } from 'vue';
-import { computed, defineComponent, reactive } from 'vue';
+import {
+    computed,
+    defineComponent,
+    reactive,
+    watch,
+} from 'vue';
 import { z } from 'zod';
 import AFormInputList from '../../../utility/form-input-list/AFormInputList.vue';
 import { buildGeneratedFields, extractPolicyOptions } from './schema.ts';
@@ -33,14 +39,63 @@ import type { GeneratedField } from './types.ts';
 /** A JSON field whose text does not parse holds this until it does. */
 const INVALID_JSON = Symbol('invalid-json');
 
+/**
+ * A JSON Schema pattern is a unicode one; a pattern valid without the flag
+ * only is read without it, and any other is left to the server.
+ */
+function buildPattern(pattern: string) : RegExp | undefined {
+    for (const flags of ['u', '']) {
+        try {
+            return new RegExp(pattern, flags);
+        } catch {
+            // not valid with these flags
+        }
+    }
+
+    return undefined;
+}
+
+function buildStringSchema(field: GeneratedField) : z.ZodType {
+    let schema = z.string().min(Math.max(field.minLength ?? 0, field.required ? 1 : 0));
+
+    if (typeof field.maxLength === 'number') {
+        schema = schema.max(field.maxLength);
+    }
+
+    const pattern = typeof field.pattern === 'string' ? buildPattern(field.pattern) : undefined;
+
+    return pattern ? schema.regex(pattern) : schema;
+}
+
+function buildNumberSchema(field: GeneratedField) : z.ZodType {
+    let schema = field.kind === 'integer' ? z.number().int() : z.number();
+
+    if (typeof field.minimum === 'number') {
+        schema = schema.min(field.minimum);
+    }
+
+    if (typeof field.maximum === 'number') {
+        schema = schema.max(field.maximum);
+    }
+
+    if (typeof field.exclusiveMinimum === 'number') {
+        schema = schema.gt(field.exclusiveMinimum);
+    }
+
+    if (typeof field.exclusiveMaximum === 'number') {
+        schema = schema.lt(field.exclusiveMaximum);
+    }
+
+    return schema;
+}
+
 function buildFieldSchema(field: GeneratedField) : z.ZodType {
     switch (field.kind) {
         case 'string':
-            return field.required ? z.string().min(1) : z.string();
+            return buildStringSchema(field);
         case 'number':
-            return z.number();
         case 'integer':
-            return z.number().int();
+            return buildNumberSchema(field);
         case 'boolean':
             return z.boolean();
         case 'enum': {
@@ -58,7 +113,12 @@ function buildFieldSchema(field: GeneratedField) : z.ZodType {
                 .min(field.minItems ?? (field.required ? 1 : 0));
         }
         default:
-            return z.custom((value) => value !== INVALID_JSON && typeof value !== 'undefined');
+            // null is the emptied text: an optional option skips the check
+            return z.custom((value) => value !== null && typeof value !== 'undefined', {
+                abort: true,
+                message: 'The value is required',
+                params: { code: IssueCode.REQUIRED },
+            }).refine((value) => value !== INVALID_JSON);
     }
 }
 
@@ -105,27 +165,33 @@ export default defineComponent({
         schema: { type: Object as PropType<JSONSchema>, required: true },
     },
     setup(props) {
-        const fields = buildGeneratedFields(props.schema);
+        const fields = computed(() => buildGeneratedFields(props.schema));
 
-        const form = reactive<Record<string, unknown>>(Object.fromEntries(fields.map((field) => [field.key, toInitialValue(field, undefined)])));
+        const form = reactive<Record<string, unknown>>(
+            Object.fromEntries(fields.value.map((field) => [field.key, toInitialValue(field, undefined)])),
+        );
         const jsonTexts = reactive<Record<string, string>>({});
 
-        const container = new Container<Record<string, unknown>>();
+        const validator = computed(() => {
+            const container = new Container<Record<string, unknown>>();
 
-        for (const field of fields) {
-            container.mount(
-                field.key,
-                field.required ? {} : { optional: (value: unknown) => value === null || typeof value === 'undefined' },
-                createValidator(buildFieldSchema(field)),
-            );
-        }
+            for (const field of fields.value) {
+                container.mount(
+                    field.key,
+                    field.required ? {} : { optional: (value: unknown) => value === null || typeof value === 'undefined' },
+                    createValidator(buildFieldSchema(field)),
+                );
+            }
 
-        const v = useValidup(container, form, { name: 'type' });
+            return container;
+        });
 
-        const assign = (entity?: Partial<Policy>) => {
+        const v = useValidup(validator, form, { name: 'type' });
+
+        const assign = (entity?: Partial<Policy>, targets: GeneratedField[] = fields.value) => {
             const options = extractPolicyOptions(entity);
 
-            for (const field of fields) {
+            for (const field of targets) {
                 const value = toInitialValue(field, options[field.key]);
 
                 v.fields.at(field.key).$model.value = value;
@@ -141,6 +207,21 @@ export default defineComponent({
         onChange(updatedAt, () => assign(props.entity));
 
         assign(props.entity);
+
+        // A changed schema keeps what was entered for an option of the same kind.
+        watch(fields, (next, previous) => {
+            const kinds = new Map(previous.map((field) => [field.key, field.kind]));
+            const keys = new Set(next.map((field) => field.key));
+
+            for (const field of previous) {
+                if (!keys.has(field.key)) {
+                    delete form[field.key];
+                    delete jsonTexts[field.key];
+                }
+            }
+
+            assign(props.entity, next.filter((field) => kinds.get(field.key) !== field.kind));
+        });
 
         const setText = (field: GeneratedField, text: string) => {
             v.fields.at(field.key).$model.value = text === '' ? null : text;
@@ -186,7 +267,7 @@ export default defineComponent({
             return Array.isArray(value) ? value : [];
         };
 
-        const enumOptions = computed(() => Object.fromEntries(fields
+        const enumOptions = computed(() => Object.fromEntries(fields.value
             .filter((field) => field.kind === 'enum')
             .map((field) => [field.key, (field.values || []).map((value) => ({ value, label: value }))])));
 
@@ -232,7 +313,7 @@ export default defineComponent({
                     :data-generated-field="field.key"
                 >
                     <template
-                        v-if="field.kind !== 'boolean'"
+                        v-if="field.kind !== 'boolean' && field.kind !== 'stringList'"
                         #label
                     >
                         {{ field.label }}<span v-if="field.required"> *</span>
@@ -271,7 +352,11 @@ export default defineComponent({
                         :item-min-length="field.itemMinLength ?? 1"
                         :item-max-length="field.itemMaxLength ?? null"
                         @changed="(next: string[]) => setList(field, next)"
-                    />
+                    >
+                        <template #label>
+                            {{ field.label }}<span v-if="field.required"> *</span>
+                        </template>
+                    </AFormInputList>
                     <template v-else>
                         <VCFormTextarea
                             :model-value="jsonTexts[field.key] ?? ''"

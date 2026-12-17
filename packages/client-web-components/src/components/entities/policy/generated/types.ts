@@ -18,6 +18,15 @@ export type GeneratedField = {
     hint?: string,
     /** The allowed values of an `enum` field. */
     values?: string[],
+    /** The bounds of a `string` field. */
+    minLength?: number,
+    maxLength?: number,
+    pattern?: string,
+    /** The bounds of a `number` or `integer` field. */
+    minimum?: number,
+    maximum?: number,
+    exclusiveMinimum?: number,
+    exclusiveMaximum?: number,
     /** The fewest items of a `stringList` field. */
     minItems?: number,
     /** The shortest item of a `stringList` field. */

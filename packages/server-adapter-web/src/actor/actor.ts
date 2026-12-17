@@ -10,6 +10,7 @@ import type {
     ActorIdentity,
     AuthorizationCatalogView,
     AuthorizationGrant,
+    IAuthorizationCatalogCache,
     INarrowablePermissionEvaluator,
     IPermissionEvaluator,
     PermissionCompileContext,
@@ -23,6 +24,7 @@ import {
     buildPermissionKey,
     isSameGrant,
 } from '@authup/access';
+import { toUpstreamError } from '@authup/server-adapter-kit';
 import type { BuildActorOptions } from './types.ts';
 
 type GrantPair = { grant: AuthorizationGrant, binding: PermissionPolicyBinding };
@@ -92,6 +94,32 @@ function isWithheld(policy: unknown) : boolean {
 function isAmbiguous(matches: GrantPair[]) : boolean {
     return matches.some((pair) => isWithheld(pair.binding.policies)) &&
         new Set(matches.map((pair) => JSON.stringify(pair.grant))).size > 1;
+}
+
+/**
+ * A failed catalog read is the upstream's failure, whatever status or message
+ * it carries: mapped like the token verifier maps its own requests. An error
+ * building the snapshot is none, and a stale catalog must reach the cache.
+ */
+async function readSnapshot(
+    catalogCache: IAuthorizationCatalogCache,
+    build: (view: AuthorizationCatalogView) => Promise<Snapshot>,
+) : Promise<Snapshot> {
+    let own : { error: unknown } | undefined;
+
+    try {
+        return await catalogCache.withCatalog(async (view) => {
+            try {
+                return await build(view);
+            } catch (error) {
+                own = { error };
+
+                throw error;
+            }
+        });
+    } catch (e) {
+        throw own && own.error === e ? e : toUpstreamError(e);
+    }
 }
 
 class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
@@ -192,7 +220,7 @@ export function buildActor(options: BuildActorOptions = {}) : ActorContext<Actor
         }
 
         if (!snapshot) {
-            const current = catalogCache.withCatalog(async (view) => ({
+            const current = readSnapshot(catalogCache, async (view) => ({
                 view,
                 pairs: identity ? await resolvePairs(view, wire) : [],
             }));
