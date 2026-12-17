@@ -12,16 +12,9 @@ import type {
     AuthorizationCheckRealms,
     AuthorizationCheckTargetRealms,
 } from '@authup/access';
-import type { AuthorizationHeader } from 'hapic';
 import type { APIRequestOptions } from '../../types-base.ts';
 
-export type AuthorizationRequestOptions = APIRequestOptions & {
-    /**
-     * Read the catalog with another credential than the client's own, the way
-     * the kit store hands over the access token it is staging a session for.
-     */
-    authorizationHeader?: string | AuthorizationHeader,
-};
+export type AuthorizationRequestOptions = APIRequestOptions;
 
 export type AuthorizationCheckPayload = {
     /**

@@ -116,9 +116,10 @@ console.log(response);
 Every method of every sub-API, plus `getJwks`, `getJwk` and
 `getWellKnownOpenIDConfiguration`, takes one optional options argument as its
 last parameter: `signal` aborts the call, `timeout` (milliseconds) bounds it
-and overrides the client's own `timeout` for this call. Where a method already
+and overrides the client's own `timeout` for this call. `authorizationHeader`
+sends the call with another credential than the client's own. Where a method already
 takes an options object (`client.token.*`, `client.authorization.*`,
-`client.key.delete`, the authenticator challenge calls), the two keys ride in
+`client.key.delete`, the authenticator challenge calls), these keys ride in
 that same object.
 
 ```typescript
