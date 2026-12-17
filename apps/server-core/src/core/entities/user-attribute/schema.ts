@@ -10,7 +10,6 @@ import type { UserAttribute } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { user: EntityType.USER, realm: EntityType.REALM };
 
@@ -28,11 +27,11 @@ export const userAttributeSchema = defineSchema<UserAttribute>({
     types: {
         createdAt: 'date',
         updatedAt: 'date',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         kind: 'string',
         name: 'string',
-        realmId: UUID_FIELD_TYPE,
-        userId: UUID_FIELD_TYPE,
+        realmId: { type: 'string', format: 'uuid' },
+        userId: { type: 'string', format: 'uuid' },
         value: 'string',
         valueType: 'string',
     },

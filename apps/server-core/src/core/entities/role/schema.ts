@@ -10,7 +10,6 @@ import type { Role } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createAttributeFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { realm: EntityType.REALM };
 
@@ -45,12 +44,12 @@ export const roleSchema = defineSchema<Role>({
         createdAt: 'date',
         updatedAt: 'date',
         builtIn: 'boolean',
-        clientId: UUID_FIELD_TYPE,
+        clientId: { type: 'string', format: 'uuid' },
         description: 'string',
         displayName: 'string',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         name: 'string',
-        realmId: UUID_FIELD_TYPE,
+        realmId: { type: 'string', format: 'uuid' },
         target: 'string',
     },
     fields: {

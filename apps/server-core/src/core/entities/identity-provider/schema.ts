@@ -19,7 +19,6 @@ import { createAttributeFiltersGate } from '../../query/filters.ts';
 import type { QueryDecodeContext } from '../../query/types.ts';
 import { IDENTITY_PROVIDER_SECRET_ATTRIBUTES } from '../../identity/provider/constants.ts';
 import { buildConfigReadGates, createConfigFiltersGate } from './gate.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { realm: EntityType.REALM };
 
@@ -58,11 +57,11 @@ export const identityProviderSchema = defineSchema<IdentityProviderRecord>({
         updatedAt: 'date',
         displayName: 'string',
         enabled: 'boolean',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         name: 'string',
         preset: 'string',
         protocol: 'string',
-        realmId: UUID_FIELD_TYPE,
+        realmId: { type: 'string', format: 'uuid' },
     },
     fields: {
         required: ['realmId'],

@@ -9,7 +9,6 @@ import { defineSchema } from '@rapiq/core';
 import type { Realm } from '@authup/core-kit';
 import { EntityType, RealmAttributeName } from '@authup/core-kit';
 import { createAttributeFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 export const realmSchema = defineSchema<Realm>({
     name: EntityType.REALM,
@@ -28,7 +27,7 @@ export const realmSchema = defineSchema<Realm>({
         builtIn: 'boolean',
         description: 'string',
         displayName: 'string',
-        id: UUID_FIELD_TYPE,
+        id: { type: 'string', format: 'uuid' },
         name: 'string',
     },
     fields: {

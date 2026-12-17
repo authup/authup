@@ -16,6 +16,8 @@ and decoding, adapters only execute.
   were rejected (#3279): every derivable part must be overridden under
   `EntityType` naming anyway, and a boot-populated registry breaks
   DataSource-free decode in unit tests and `vi.mock` hoisting.
+  An id column is typed `{ type: 'string', format: 'uuid' }`, so a filter value
+  that is no uuid is refused, not compared.
 - **Registry and decode**: `core/query/` owns the `SchemaRegistry`, the URL
   codec (v2 expression dialect and legacy v1 brackets) and the async
   `decodeQuery(input, { schema, parameters?, actor? })`. `parameters`

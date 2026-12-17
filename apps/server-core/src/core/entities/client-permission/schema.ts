@@ -10,7 +10,6 @@ import type { ClientPermission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
-import { UUID_FIELD_TYPE } from '../../query/field-types.ts';
 
 const schemaMapping = { client: EntityType.CLIENT, permission: EntityType.PERMISSION };
 
@@ -30,12 +29,12 @@ export const clientPermissionSchema = defineSchema<ClientPermission>({
     types: {
         createdAt: 'date',
         updatedAt: 'date',
-        clientId: UUID_FIELD_TYPE,
-        clientRealmId: UUID_FIELD_TYPE,
-        id: UUID_FIELD_TYPE,
-        permissionId: UUID_FIELD_TYPE,
-        permissionRealmId: UUID_FIELD_TYPE,
-        policyId: UUID_FIELD_TYPE,
+        clientId: { type: 'string', format: 'uuid' },
+        clientRealmId: { type: 'string', format: 'uuid' },
+        id: { type: 'string', format: 'uuid' },
+        permissionId: { type: 'string', format: 'uuid' },
+        permissionRealmId: { type: 'string', format: 'uuid' },
+        policyId: { type: 'string', format: 'uuid' },
         realmScope: 'string',
     },
     fields: {
