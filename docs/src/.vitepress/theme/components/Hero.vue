@@ -4,12 +4,12 @@
             <div class="max-w-[640px]">
                 <span class="au-eyebrow text-night-accent-1">Authentication &amp; Authorization</span>
                 <h1 class="mb-5 leading-[1.05] font-extrabold tracking-[-0.03em] text-[clamp(2.75rem,6.5vw,4.5rem)]">
-                    OAuth2 &amp; OpenID Connect identity and
-                    <span class="au-gradient-text">access management</span>
+                    Login for your app, and control over
+                    <span class="au-gradient-text">who sees which data</span>
                 </h1>
                 <p class="mb-8 max-w-[46ch] text-lg leading-[1.55] text-night-fg-muted">
-                    With multi-realm tenancy and declarative, isomorphic permissions you can share between
-                    API, UI, and microservices.
+                    Self-hosted OAuth2 and OpenID Connect, with permissions that decide which records each
+                    user may see, in Authup and in your own services.
                 </p>
                 <div class="flex flex-wrap gap-3">
                     <a
@@ -20,11 +20,9 @@
                     </a>
                     <a
                         :class="secondaryButtonClass"
-                        href="https://github.com/authup/authup"
-                        target="_blank"
-                        rel="noopener"
+                        href="/getting-started/why"
                     >
-                        View on GitHub
+                        Why Authup?
                     </a>
                 </div>
             </div>

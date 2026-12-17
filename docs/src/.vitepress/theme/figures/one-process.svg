@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260" role="img" aria-label="Your application signs people in at one Authup process, which stores its data in one database">
+    <defs><marker id="figure-one-process" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" class="head"/></marker></defs>
+    <rect class="box yours" x="10" y="90" width="150" height="80" rx="12"/>
+    <text class="title" x="85" y="126">Your app</text>
+    <text class="muted" x="85" y="145">any language</text>
+    <rect class="panel" x="260" y="10" width="270" height="240" rx="18"/>
+    <text class="label" x="278" y="35">Authup, one process</text>
+    <rect class="box authup" x="280" y="50" width="230" height="54" rx="12"/>
+    <text class="title" x="395" y="82">API and login</text>
+    <rect class="box authup" x="280" y="114" width="230" height="54" rx="12"/>
+    <text class="title" x="395" y="146">Consoles</text>
+    <rect class="box authup" x="280" y="178" width="230" height="54" rx="12"/>
+    <text class="title" x="395" y="210">Background jobs</text>
+    <path class="arrow" d="M160 130H258" marker-end="url(#figure-one-process)"/>
+    <text class="arrow-label" x="209" y="121">sign in, API</text>
+    <rect class="box store" x="620" y="90" width="130" height="80" rx="12"/>
+    <text class="title" x="685" y="117">Database</text>
+    <text class="muted" x="685" y="136">PostgreSQL</text>
+    <text class="muted" x="685" y="155">or MySQL</text>
+    <path class="arrow" d="M530 130H618" marker-end="url(#figure-one-process)"/>
+    <text class="arrow-label" x="574" y="121">SQL</text>
+</svg>
