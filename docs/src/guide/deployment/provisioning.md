@@ -131,7 +131,13 @@ options.)
 ::: danger Security
 The system clients are built-in with the `global` scope, so **any** allowlisted
 origin can complete a login and obtain a full-permission token. Only add
-origins you fully control to `trustedOrigins`. The consoles authup serves need
+origins you fully control to `trustedOrigins`. The list is deployment-wide:
+each entry is a valid redirect target for the system clients of **every** realm.
+In a deployment with one realm per tenant, an origin added for tenant A can also
+complete a login in tenant B's realm, so do not add an origin one tenant
+controls. Register a client of its own in that tenant's realm instead, with the
+application's callback URL (`https://app.example.com/callback`) as its
+`redirectUri`. The consoles authup serves need
 no entry: they live on the `publicUrl` origin. In non-production, the admin
 console's vite dev server origin (`http://localhost:3000`) is seeded
 automatically so the realm-selection login works out of the box; in production

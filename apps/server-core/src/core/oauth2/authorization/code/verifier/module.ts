@@ -63,16 +63,13 @@ export class OAuth2AuthorizationCodeVerifier implements IOAuth2AuthorizationCode
                 throw OAuth2GrantError.invalid('Code verifier invalid.');
             }
 
-            // RFC 7636 §4.3: code_challenge_method defaults to "plain" when
-            // absent. Only treat the challenge as S256 when the client
-            // explicitly sent code_challenge_method=S256.
-            if (entity.code_challenge_method === OAuth2AuthorizationCodeChallengeMethod.SHA_256) {
-                const codeVerifierHash = await buildOAuth2CodeChallenge(options.codeVerifier);
+            if (entity.code_challenge_method !== OAuth2AuthorizationCodeChallengeMethod.SHA_256) {
+                throw OAuth2GrantError.invalid('The code_challenge_method must be S256.');
+            }
 
-                if (codeVerifierHash !== entity.code_challenge) {
-                    throw OAuth2GrantError.invalid('PKCE code_verifier mismatch.');
-                }
-            } else if (options.codeVerifier !== entity.code_challenge) {
+            const codeVerifierHash = await buildOAuth2CodeChallenge(options.codeVerifier);
+
+            if (codeVerifierHash !== entity.code_challenge) {
                 throw OAuth2GrantError.invalid('PKCE code_verifier mismatch.');
             }
         }

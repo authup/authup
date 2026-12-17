@@ -23,6 +23,7 @@ import { LOCALE_CODES } from '@authup/i18n';
 import type { OAuth2JsonWebKey, OpenIDProviderMetadata } from '@authup/specs';
 import {
     OAuth2AuthenticationContextClass,
+    OAuth2AuthorizationCodeChallengeMethod,
     OAuth2AuthorizationPrompt,
     OAuth2AuthorizationResponseType,
     OAuth2TokenGrant,
@@ -241,6 +242,7 @@ export class RealmController {
             // `authorization_code, implicit`, wrong on both counts here.
             device_authorization_endpoint: resolveURL(baseURL, 'device_authorization'),
             grant_types_supported: Object.values(OAuth2TokenGrant),
+            code_challenge_methods_supported: Object.values(OAuth2AuthorizationCodeChallengeMethod),
 
             token_endpoint_auth_methods_supported: [
                 'none',

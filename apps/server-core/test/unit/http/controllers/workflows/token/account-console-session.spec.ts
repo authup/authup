@@ -20,9 +20,9 @@ import {
     ScopeName,
 } from '@authup/core-kit';
 import type { OAuth2TokenPayload } from '@authup/specs';
-import { OAuth2AuthorizationPrompt, OAuth2AuthorizationResponseType } from '@authup/specs';
+import { OAuth2AuthorizationCodeChallengeMethod, OAuth2AuthorizationPrompt, OAuth2AuthorizationResponseType } from '@authup/specs';
 import { SessionTokenEntity } from '../../../../../../src/adapters/database/domains/index.ts';
-import { generateOAuth2CodeVerifier } from '../../../../../../src/core/index.ts';
+import { buildOAuth2CodeChallenge, generateOAuth2CodeVerifier } from '../../../../../../src/core/index.ts';
 import { createFakeUser } from '../../../../../utils/index.ts';
 import { createTestApplication } from '../../../../../app/index.ts';
 
@@ -92,7 +92,8 @@ describe('account-console session continuity (plan 080 work item 0)', () => {
                 redirect_uri: redirectUri,
                 scope: `${ScopeName.GLOBAL} ${ScopeName.OPEN_ID}`,
                 state: generateOAuth2CodeVerifier(),
-                code_challenge: codeVerifier,
+                code_challenge: await buildOAuth2CodeChallenge(codeVerifier),
+                code_challenge_method: OAuth2AuthorizationCodeChallengeMethod.SHA_256,
                 ...(prompt ? { prompt } : {}),
             });
 

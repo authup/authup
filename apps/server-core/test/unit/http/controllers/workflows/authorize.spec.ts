@@ -19,7 +19,7 @@ import {
     ScopeName,
 } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
-import { OAuth2AuthorizationResponseType, OAuth2UIColorMode } from '@authup/specs';
+import { OAuth2AuthorizationCodeChallengeMethod, OAuth2AuthorizationResponseType, OAuth2UIColorMode } from '@authup/specs';
 import { LOCALE_CODES } from '@authup/i18n';
 import { generateOAuth2CodeVerifier } from '../../../../../src/core/index.ts';
 import { createFakeClient, createFakeRealm, expectClientError } from '../../../../utils/index.ts';
@@ -163,6 +163,7 @@ describe('src/http/controllers/token', () => {
             scope: ScopeName.OPEN_ID,
             state: generateOAuth2CodeVerifier(),
             code_challenge: generateOAuth2CodeVerifier(),
+            code_challenge_method: OAuth2AuthorizationCodeChallengeMethod.SHA_256,
         });
 
         expect(new URL(response.url).searchParams.get('code')).toBeTruthy();
@@ -183,6 +184,7 @@ describe('src/http/controllers/token', () => {
             scope: `${ScopeName.GLOBAL} ${ScopeName.OPEN_ID}`,
             state: generateOAuth2CodeVerifier(),
             code_challenge: generateOAuth2CodeVerifier(),
+            code_challenge_method: OAuth2AuthorizationCodeChallengeMethod.SHA_256,
         });
 
         expect(new URL(response.url).searchParams.get('code')).toBeTruthy();

@@ -104,7 +104,7 @@ async function bootApplication(env = {}) {
         }
 
         try {
-            const response = await fetch(`http://127.0.0.1:${port}/`);
+            const response = await fetch(`http://127.0.0.1:${port}/readyz`);
 
             if (response.ok) {
                 return child;

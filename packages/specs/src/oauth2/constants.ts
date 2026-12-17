@@ -69,7 +69,6 @@ export enum OAuth2AuthorizationResponseType {
 
 export enum OAuth2AuthorizationCodeChallengeMethod {
     SHA_256 = 'S256',
-    PLAIN = 'plain',
 }
 
 /**
