@@ -10,7 +10,7 @@ import {
     injectHTTPClient,
     useTranslations,
 } from '@authup/client-web-kit';
-import { ClientCertificateIdentityType } from '@authup/core-kit';
+import { ClientCertificateIdentityType, ClientCertificateIdentityValidator } from '@authup/core-kit';
 import type { ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
 import {
     TranslatorTranslationClientKey,
@@ -18,7 +18,10 @@ import {
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
+import { ValidatorGroup } from '@authup/kit';
+import { IFieldValidation } from '@ilingo/validup-vue';
 import { defineQuery } from '@rapiq/core';
+import { useValidup } from '@validup/vue';
 import { VCAlert } from '@vuecs/elements';
 import {
     VCFormGroup,
@@ -35,6 +38,7 @@ import {
 import { AFormSubmit } from '../../utility/index.ts';
 import { AFormTrustAnchorPicker } from '../trust-anchor/index.ts';
 import { useClientCertificateIdentityTypeLabels } from './composable.ts';
+import { trimCertificateIdentityText } from './helpers.ts';
 
 const PEM_PREFIX = '-----BEGIN CERTIFICATE-----';
 
@@ -42,6 +46,7 @@ export default defineComponent({
     components: {
         AFormSubmit,
         AFormTrustAnchorPicker,
+        IFieldValidation,
         VCAlert,
         VCFormGroup,
         VCFormRadio,
@@ -66,10 +71,20 @@ export default defineComponent({
         const httpClient = injectHTTPClient();
 
         const form = reactive({
-            trustAnchorId: '',
+            trustAnchorId: undefined as string | undefined,
             type: ClientCertificateIdentityType.SUBJECT as `${ClientCertificateIdentityType}`,
-            text: '',
+            value: '' as string | undefined,
+            certificate: undefined as string | undefined,
         });
+
+        const v = useValidup(
+            new ClientCertificateIdentityValidator({ pathsToInclude: ['trustAnchorId', 'type', 'value', 'certificate'] }),
+            form,
+            // An empty text is refused rather than counted as left out.
+            { group: ValidatorGroup.CREATE, optionalValue: 'undefined' },
+        );
+
+        const text = ref('');
 
         const busy = ref(false);
         const error = ref<string | null>(null);
@@ -80,22 +95,35 @@ export default defineComponent({
         }));
 
         const handleAnchorChange = (input: string[]) => {
-            form.trustAnchorId = input[0] ?? '';
+            form.trustAnchorId = input[0];
+            v.fields.trustAnchorId.$touch();
         };
 
         const setType = (next: unknown) => {
-            form.type = next as `${ClientCertificateIdentityType}`;
+            v.fields.type.$model.value = next as `${ClientCertificateIdentityType}`;
+        };
+
+        const textField = computed(() => (form.certificate === undefined ?
+            v.fields.value :
+            v.fields.certificate));
+
+        // One input holds either of the two, so the other is always absent.
+        const setText = (next: string) => {
+            const trimmed = trimCertificateIdentityText(next);
+            const isCertificate = trimmed.startsWith(PEM_PREFIX);
+
+            text.value = next;
+            form.value = isCertificate ? undefined : trimmed;
+            form.certificate = isCertificate ? trimmed : undefined;
+            textField.value.$touch();
         };
 
         const handleFailed = (e: Error) => {
             emit('failed', e);
         };
 
-        const text = computed(() => form.text.trim());
-        const isInvalid = computed(() => !form.trustAnchorId || !text.value);
-
         const submit = async () => {
-            if (isInvalid.value || busy.value) {
+            if (busy.value) {
                 return;
             }
 
@@ -103,18 +131,23 @@ export default defineComponent({
             error.value = null;
 
             try {
+                // The verdict of the last change may still be pending.
+                const { success } = await v.$validate();
+                const { trustAnchorId, ...data } = form;
+
+                if (!success || !trustAnchorId) {
+                    return;
+                }
+
                 const response = await httpClient.clientCertificateIdentity.create({
                     clientId: props.clientId,
-                    trustAnchorId: form.trustAnchorId,
-                    type: form.type,
-                    ...(text.value.startsWith(PEM_PREFIX) ?
-                        { certificate: text.value } :
-                        { value: text.value }),
+                    trustAnchorId,
+                    ...data,
                 });
 
                 // The write answers no joined anchor, which the list names it by.
                 const trustAnchor = await httpClient.trustAnchor
-                    .getOne(form.trustAnchorId)
+                    .getOne(trustAnchorId)
                     .then((anchorResponse) => anchorResponse.data)
                     .catch(() => undefined);
 
@@ -171,12 +204,15 @@ export default defineComponent({
             form,
             handleAnchorChange,
             handleFailed,
-            isInvalid,
+            setText,
             setType,
             submit,
+            text,
+            textField,
             translations,
             typeHints,
             typeLabels,
+            v,
         };
     },
 });
@@ -197,55 +233,70 @@ export default defineComponent({
                 {{ error }}
             </VCAlert>
 
-            <VCFormGroup>
-                <template #label>
-                    {{ translations.trustAnchor }}
-                </template>
-                <AFormTrustAnchorPicker
-                    :value="form.trustAnchorId"
-                    :query="anchorQuery"
-                    @change="handleAnchorChange"
-                    @failed="handleFailed"
-                />
-            </VCFormGroup>
-
-            <VCFormGroup>
-                <template #label>
-                    {{ translations.type }}
-                </template>
-                <VCFormRadioGroup
-                    :model-value="form.type"
-                    @update:model-value="setType"
-                >
-                    <VCFormRadio
-                        v-for="(label, type) in typeLabels"
-                        :key="type"
-                        :value="type"
-                        :label-content="label"
-                        group-tag="label"
+            <IFieldValidation
+                v-slot="{ value }"
+                :field="v.fields.trustAnchorId"
+            >
+                <VCFormGroup :validation="value">
+                    <template #label>
+                        {{ translations.trustAnchor }}
+                    </template>
+                    <AFormTrustAnchorPicker
+                        :value="form.trustAnchorId"
+                        :query="anchorQuery"
+                        @change="handleAnchorChange"
+                        @failed="handleFailed"
                     />
-                </VCFormRadioGroup>
-            </VCFormGroup>
+                </VCFormGroup>
+            </IFieldValidation>
 
-            <VCFormGroup>
-                <template #label>
-                    {{ translations.certificateIdentityInput }}
-                </template>
-                <VCFormTextarea
-                    :model-value="form.text"
-                    :rows="6"
-                    @update:model-value="(next: string) => { form.text = next; }"
-                />
-                <template #hint>
-                    {{ typeHints[form.type] }}
-                </template>
-            </VCFormGroup>
+            <IFieldValidation
+                v-slot="{ value }"
+                :field="v.fields.type"
+            >
+                <VCFormGroup :validation="value">
+                    <template #label>
+                        {{ translations.type }}
+                    </template>
+                    <VCFormRadioGroup
+                        :model-value="form.type"
+                        @update:model-value="setType"
+                    >
+                        <VCFormRadio
+                            v-for="(label, type) in typeLabels"
+                            :key="type"
+                            :value="type"
+                            :label-content="label"
+                            group-tag="label"
+                        />
+                    </VCFormRadioGroup>
+                </VCFormGroup>
+            </IFieldValidation>
+
+            <IFieldValidation
+                v-slot="{ value }"
+                :field="textField"
+            >
+                <VCFormGroup :validation="value">
+                    <template #label>
+                        {{ translations.certificateIdentityInput }}
+                    </template>
+                    <VCFormTextarea
+                        :model-value="text"
+                        :rows="6"
+                        @update:model-value="setText"
+                    />
+                    <template #hint>
+                        {{ typeHints[form.type] }}
+                    </template>
+                </VCFormGroup>
+            </IFieldValidation>
 
             <div class="flex items-center gap-2">
                 <AFormSubmit
                     :is-busy="busy"
                     :is-editing="false"
-                    :is-invalid="isInvalid"
+                    :is-invalid="v.$invalid.value"
                     @submit="submit"
                 />
                 <slot name="actions" />
