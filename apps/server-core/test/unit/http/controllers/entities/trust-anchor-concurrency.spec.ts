@@ -226,4 +226,42 @@ describe.skipIf(!rowLockable)('http/controllers/trust-anchor (concurrency)', () 
         expect(outcomes.added).toBeGreaterThan(0);
         expect(outcomes.deleted).toBeGreaterThan(0);
     }, 120_000);
+
+    it('should keep a provisioned identity waiting for a delete that has counted the uses', async () => {
+        const trustAnchorRepository = new TrustAnchorRepositoryAdapter(suite.dataSource);
+        const synchronizer = new ClientCertificateIdentityProvisioningSynchronizer({
+            repository: new ClientCertificateIdentityRepositoryAdapter(
+                suite.dataSource.getRepository(ClientCertificateIdentityEntity),
+            ),
+            trustAnchorRepository,
+        });
+        const anchor = await createTrustAnchor('counted');
+
+        const [added] = await trustAnchorRepository.transaction(async (repository) => {
+            const current = await repository.findOneBy({ id: anchor.id });
+
+            await expect(repository.countUses(anchor.id)).resolves.toEqual(0);
+
+            const addition = Promise.allSettled([synchronizer.synchronize({
+                attributes: {
+                    trustAnchor: anchor.name,
+                    type: 'subject',
+                    value: 'CN=counted',
+                    client,
+                    realm,
+                },
+            })]);
+
+            await delay(300);
+            await repository.remove(current!);
+
+            // Wrapped, since awaiting the addition here would never end.
+            return [addition] as const;
+        });
+        const [result] = await added;
+
+        expect(result.status).toEqual('rejected');
+        expect((result as PromiseRejectedResult).reason.message).toContain(anchor.name);
+        expect(isValidationError((result as PromiseRejectedResult).reason)).toBe(true);
+    });
 });
