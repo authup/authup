@@ -452,9 +452,7 @@ the exception: it always requires the grant.
 A permission declared without `policies` gets `system.default`, which requires a
 grant, only while [`core.permissionsDefaultPolicyAssignment`](./configuration-server-core.md)
 is on. It is on by default, but deprecated and due for removal. With the option
-off, the permission stays open. The option also works at startup only: a permission that a
-[wildcard entry](#realm-wildcard-name) creates in a realm made at runtime is
-open until the next start.
+off, the permission stays open.
 
 So bind the policy yourself:
 

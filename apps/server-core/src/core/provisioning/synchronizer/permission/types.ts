@@ -15,12 +15,6 @@ export type PermissionProvisioningSynchronizerContext = {
     permissionPolicyRepository?: IPermissionPolicyRepository,
 
     /**
-     * Name of the global policy a created permission is bound to when the
-     * entry declares none: a permission without a policy is open to everyone.
-     */
-    defaultPolicyName?: string,
-
-    /**
      * Gives the rows referring to a client-owned row stored without a realm
      * the realm of its client; without it only the row itself is repaired.
      */

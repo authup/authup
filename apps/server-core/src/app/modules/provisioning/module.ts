@@ -259,9 +259,6 @@ export class ProvisionerModule implements IModule {
             realmRepairer,
             policyRepository,
             permissionPolicyRepository,
-            defaultPolicyName: config.permissionsDefaultPolicyAssignment ?
-                SystemPolicyName.DEFAULT :
-                undefined,
         });
 
         const roleSynchronizer = new RoleProvisioningSynchronizer({
@@ -397,6 +394,9 @@ export class ProvisionerModule implements IModule {
                 relations: wildcardEntry.relations ?? {},
                 relationsByRealmName: wildcardVariants,
                 synchronizer: realmSynchronizer,
+                assignDefaultPolicy: config.permissionsDefaultPolicyAssignment ?
+                    (realm) => this.assignDefaultPolicy(dataSource, policyRepository, realm.id) :
+                    undefined,
                 logger: container.resolve(LoggerInjectionKey),
             });
             container.register(ProvisioningInjectionKey.WildcardRealmProvisioner, { useValue: wildcardProvisioner });
@@ -426,6 +426,7 @@ export class ProvisionerModule implements IModule {
     protected async assignDefaultPolicy(
         dataSource: DataSource,
         policyRepository: PolicyRepositoryAdapter,
+        realmId?: string,
     ): Promise<void> {
         const defaultPolicy = await policyRepository.findOneBy({
             name: SystemPolicyName.DEFAULT,
@@ -440,9 +441,15 @@ export class ProvisionerModule implements IModule {
         const permissionRepo = dataSource.getRepository(PermissionEntity);
         const junctionRepo = dataSource.getRepository(PermissionPolicyEntity);
 
-        const permissions = await permissionRepo.find({ select: { id: true, realmId: true } });
+        const permissions = await permissionRepo.find({
+            select: { id: true, realmId: true },
+            where: realmId ? { realmId } : {},
+        });
 
-        const bound = await junctionRepo.find({ select: { permissionId: true } });
+        const bound = await junctionRepo.find({
+            select: { permissionId: true },
+            where: realmId ? { permission: { realmId } } : {},
+        });
         const boundIds = new Set(bound.map((row) => row.permissionId));
         const missing = permissions.filter((permission) => !boundIds.has(permission.id));
 

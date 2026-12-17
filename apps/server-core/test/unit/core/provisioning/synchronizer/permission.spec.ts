@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { SystemPolicyName } from '@authup/access';
 import type { Permission, PermissionPolicy } from '@authup/core-kit';
 import {
     beforeEach,
@@ -37,71 +36,6 @@ describe('core/provisioning/synchronizer/permission', () => {
             repository: permissionRepository,
             policyRepository,
             permissionPolicyRepository,
-        });
-    });
-
-    describe('default policy', () => {
-        beforeEach(() => {
-            synchronizer = new PermissionProvisioningSynchronizer({
-                repository: permissionRepository,
-                policyRepository,
-                permissionPolicyRepository,
-                defaultPolicyName: SystemPolicyName.DEFAULT,
-            });
-            policyRepository.seed([
-                {
-                    id: 'realm-twin',
-                    name: SystemPolicyName.DEFAULT,
-                    realmId: 'realm',
-                    clientId: null,
-                },
-                {
-                    id: 'global',
-                    name: SystemPolicyName.DEFAULT,
-                    realmId: null,
-                    clientId: null,
-                },
-                {
-                    id: 'other',
-                    name: 'other',
-                    realmId: null,
-                    clientId: null,
-                },
-            ]);
-        });
-
-        const declare = (policies?: string[]): PermissionProvisioningEntity => ({
-            attributes: {
-                name: 'import',
-                realmId: 'realm',
-                clientId: null,
-            },
-            ...(policies ? { relations: { policies } } : {}),
-        });
-
-        it('should bind the global default policy to a created permission without policies', async () => {
-            await synchronizer.synchronize(declare());
-
-            expect(permissionPolicyRepository.getAll().map((row) => row.policyId)).toEqual(['global']);
-        });
-
-        it('should bind the declared policies only', async () => {
-            await synchronizer.synchronize(declare(['other']));
-
-            expect(permissionPolicyRepository.getAll().map((row) => row.policyId)).toEqual(['other']);
-        });
-
-        it('should leave an existing permission alone', async () => {
-            permissionRepository.seed({
-                id: 'existing',
-                name: 'import',
-                realmId: 'realm',
-                clientId: null,
-            });
-
-            await synchronizer.synchronize(declare());
-
-            expect(permissionPolicyRepository.getAll()).toHaveLength(0);
         });
     });
 
