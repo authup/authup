@@ -45,6 +45,7 @@ import {
     expect,
     it,
 } from 'vitest';
+import { FakeIdentityResolver } from '../core/helpers/index.ts';
 import {
     CacheModule,
     ClientCertificateIdentityEntity,
@@ -582,6 +583,7 @@ describe('app/modules/provisioning', () => {
         const signIn = () => new ClientCertificateValidator({
             trustAnchorRepository: new TrustAnchorRepositoryAdapter(dataSource),
             identityRepository: new ClientCertificateIdentityRepositoryAdapter(di.resolve(ClientCertificateIdentityEntity)),
+            identityResolver: new FakeIdentityResolver(),
         }).validateForAuthentication(client, {
             certificate,
             chain: [],

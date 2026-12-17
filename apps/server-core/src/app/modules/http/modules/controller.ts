@@ -1160,6 +1160,7 @@ export class HTTPControllerModule {
                 identityRepository: new ClientCertificateIdentityRepositoryAdapter(
                     container.resolve<Repository<ClientCertificateIdentity>>(ClientCertificateIdentityEntity),
                 ),
+                identityResolver: container.resolve(IdentityInjectionKey.Resolver),
             }),
             cipher: container.resolve(OAuth2InjectionToken.RealmCipher),
         });

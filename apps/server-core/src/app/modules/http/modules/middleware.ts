@@ -248,6 +248,7 @@ export class HTTPMiddlewareModule {
                         identityRepository: new ClientCertificateIdentityRepositoryAdapter(
                             container.resolve<Repository<ClientCertificateIdentity>>(ClientCertificateIdentityEntity),
                         ),
+                        identityResolver,
                     }),
                     realmRepository: new RealmRepositoryAdapter(
                         container.resolve<Repository<Realm>>(RealmEntity),

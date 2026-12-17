@@ -15,6 +15,7 @@ import type {
     Realm,
     TrustAnchor,
 } from '@authup/core-kit';
+import { buildClientCertificateURI } from '@authup/core-kit';
 import {
     BasicConstraintsExtension,
     SubjectAlternativeNameExtension,
@@ -353,6 +354,43 @@ describe('GET /forward-auth', () => {
 
             expect(response.status).toBe(204);
             expect(response.headers.get('x-authup-subject')).toBe(clients[type].id);
+        });
+
+        it('admits a client without an identity by its own URI, like the token endpoint', async () => {
+            const { data: plain } = await suite.client.client.create(createFakeClient({
+                authMethod: 'tls',
+                secret: null,
+                realmId: names.id,
+            }));
+            const headers = await issue({ type: 'url', value: buildClientCertificateURI(plain.id) });
+
+            expect((await checkNames(headers)).status).toBe(403);
+
+            await suite.client.clientPermission.create({ clientId: plain.id, permissionId: permission.id });
+
+            const response = await checkNames(headers);
+
+            expect(response.status).toBe(204);
+            expect(response.headers.get('x-authup-subject')).toBe(plain.id);
+
+            await suite.client.clientCertificateIdentity.create({
+                clientId: plain.id,
+                trustAnchorId: anchor.id,
+                type: 'dns',
+                value: 'plain.example.com',
+            });
+
+            expect((await checkNames(headers)).status).toBe(401);
+        });
+
+        it('refuses the URI of a client of another realm, of another method and of none', async () => {
+            const { data: secret } = await suite.client.client.create(createFakeClient({ realmId: names.id }));
+
+            for (const id of [client.id, secret.id, '00000000-0000-4000-8000-000000000099']) {
+                const response = await checkNames(await issue({ type: 'url', value: buildClientCertificateURI(id) }));
+
+                expect(response.status).toBe(401);
+            }
         });
 
         it('refuses a name no client has', async () => {

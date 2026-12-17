@@ -820,11 +820,9 @@ It needs OpenSSL 1.1.1 or later. The `openssl` that comes with macOS is LibreSSL
 and does not know `-ext`; use `openssl x509 -in client.crt -noout -text` there
 and look for `Subject Alternative Name`.
 
-The URI `urn:authup:client:<client-uuid>` needs no entry at the token endpoint: a
-client without a certificate identity is recognised by it there, below any
-trusted CA of its realm. Declare it to pin it to one CA, or to let
-[forward auth](../development/api-oauth2.md#forward-auth-for-a-reverse-proxy)
-find the client by it, which looks at certificate identities only.
+The URI `urn:authup:client:<client-uuid>` needs no entry: a client without a
+certificate identity is recognised by it, below any trusted CA of its realm.
+Declare it only to pin it to one CA.
 
 Such an entry names one client that already exists, since Authup assigns the uuid
 when it creates the client. The startup therefore fails, before anything is

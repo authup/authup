@@ -683,12 +683,14 @@ It is not part of OAuth2 and issues no token. It is off by default:
 | `realm` | Id or name of the realm whose clients and trust anchors count. Default: `master`. |
 
 The proxy sets both parameters and the certificate header. A client counts when
-it is active, has `authMethod: tls` and one of its
-[certificate identities](../user/client-certificates.md#certificate-identities-a-ca-and-a-name)
-matches the certificate, by its subject, a DNS name or a URI. A certificate that
-matches the identities of two clients proves neither. A client without an
-identity is not found here, since the default URI SAN rule does not apply, and
-the `Authorization` header and cookies are not looked at either.
+it is active, has `authMethod: tls` and is recognised by the certificate under
+the same [rules](../user/client-certificates.md) as at the token endpoint:
+through one of its certificate identities (subject, DNS name or URI), or, without
+any identity, through its own URI `urn:authup:client:<client-uuid>` below any
+trusted CA of the realm. Here the caller names no client, so a certificate that
+fits two clients of the realm proves neither, and one over the limits for
+alternative names proves none. The `Authorization` header and cookies are not
+looked at.
 
 When `permission` is given, it must exist and be granted to the client, directly
 or through a role, and its policies must allow the request. A permission whose

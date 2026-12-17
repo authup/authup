@@ -18,7 +18,7 @@ import {
     X509CertificateGenerator,
 } from '@peculiar/x509';
 import type { JsonGeneralName } from '@peculiar/x509';
-import { buildClientCertificateURI } from '@authup/core-kit';
+import { IdentityType, buildClientCertificateURI } from '@authup/core-kit';
 import type { Client, ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
 import { FakeEntityRepository } from '@authup/server-test-kit';
@@ -38,6 +38,7 @@ import {
 } from '../../../../src/core/client-certificate/index.ts';
 import { extractClientCertificateEvidence } from '../../../../src/adapters/http/request/index.ts';
 import { FakeClientCertificateIdentityRepository } from '../entities/client-certificate-identity/fake-repository.ts';
+import { FakeIdentityResolver } from '../helpers/index.ts';
 
 const CLIENT_ID = '00000000-0000-4000-8000-000000000072';
 const REALM_ID = '00000000-0000-4000-8000-000000000001';
@@ -79,6 +80,7 @@ function createValidator(enabled = true, crypto?: Crypto) {
         validator: new ClientCertificateValidator({
             trustAnchorRepository: { findManyBy },
             identityRepository: new FakeClientCertificateIdentityRepository(),
+            identityResolver: new FakeIdentityResolver(),
             crypto,
         }),
     };
@@ -254,6 +256,7 @@ describe('ClientCertificateValidator with certificate identities', () => {
 
     let trustAnchorRepository: FakeEntityRepository<TrustAnchor>;
     let identityRepository: FakeClientCertificateIdentityRepository;
+    let identityResolver: FakeIdentityResolver;
     let validator: ClientCertificateValidator;
 
     function issue(data: Partial<CertificateInput> = {}): Promise<X509Certificate> {
@@ -318,7 +321,12 @@ describe('ClientCertificateValidator with certificate identities', () => {
     beforeEach(() => {
         trustAnchorRepository = new FakeEntityRepository<TrustAnchor>();
         identityRepository = new FakeClientCertificateIdentityRepository();
-        validator = new ClientCertificateValidator({ trustAnchorRepository, identityRepository });
+        identityResolver = new FakeIdentityResolver();
+        validator = new ClientCertificateValidator({
+            trustAnchorRepository,
+            identityRepository,
+            identityResolver,
+        });
     });
 
     it('accepts a certificate without an authup URI through its identity', async () => {
@@ -1012,10 +1020,87 @@ describe('ClientCertificateValidator with certificate identities', () => {
         await expect(validator.resolveClientId(REALM_ID, present(await issue({ expired: true })))).resolves.toBeNull();
     });
 
-    it('resolveClientId finds no identity through a URI SAN', async () => {
-        trust(new X509Certificate(ROOT_PEM));
+    describe('resolveClientId by the URI of a client without identities', () => {
+        const uri = (id: string) => new SubjectAlternativeNameExtension([{ type: 'url', value: buildClientCertificateURI(id) }]);
+        const resolve = (certificate: X509Certificate, realmId = REALM_ID) => validator.resolveClientId(realmId, present(certificate));
 
-        await expect(validator.resolveClientId(REALM_ID, evidence(DIRECT_LEAF_PEM))).resolves.toBeNull();
+        const register = (data: Partial<Client> = {}) => identityResolver.setIdentity({
+            type: IdentityType.CLIENT,
+            data: { ...client(), ...data } as Client,
+        });
+
+        beforeEach(() => {
+            register();
+        });
+
+        it('lets a URI that names no client of the realm aside', async () => {
+            const otherClientId = randomUUID();
+
+            identify(trust(ca), { clientId: otherClientId });
+
+            for (const realmId of [randomUUID(), undefined]) {
+                identityResolver = new FakeIdentityResolver();
+
+                if (realmId) {
+                    register({ realmId });
+                }
+
+                validator = new ClientCertificateValidator({
+                    trustAnchorRepository,
+                    identityRepository,
+                    identityResolver,
+                });
+
+                await expect(resolve(await issue({ extensions: [uri(CLIENT_ID)] }))).resolves.toBe(otherClientId);
+                await expect(resolve(await issue({ subject: 'CN=other', extensions: [uri(CLIENT_ID)] }))).resolves.toBeNull();
+            }
+        });
+
+        it('finds the client the URI names', async () => {
+            trust(ca);
+
+            await expect(resolve(await issue({ extensions: [uri(CLIENT_ID)] }))).resolves.toBe(CLIENT_ID);
+        });
+
+        it('needs an enabled anchor of the realm that issued it', async () => {
+            const certificate = await issue({ extensions: [uri(CLIENT_ID)] });
+
+            trust(otherCa);
+            trust(ca, { enabled: false });
+            trust(ca, { realmId: randomUUID() });
+
+            await expect(resolve(certificate)).resolves.toBeNull();
+        });
+
+        it('ignores the URI once the client has an identity', async () => {
+            const certificate = await issue({ subject: 'CN=other', extensions: [uri(CLIENT_ID)] });
+
+            identify(trust(ca));
+
+            await expect(resolve(certificate)).resolves.toBeNull();
+        });
+
+        it('answers null when the URI and an identity name two clients', async () => {
+            const otherClientId = randomUUID();
+
+            identify(trust(ca), { clientId: otherClientId });
+
+            await expect(resolve(await issue({ extensions: [uri(CLIENT_ID)] }))).resolves.toBeNull();
+            await expect(resolve(await issue({ extensions: [uri(otherClientId)] }))).resolves.toBe(otherClientId);
+        });
+
+        it('refuses two client URIs and one that names no uuid', async () => {
+            const two = new SubjectAlternativeNameExtension([CLIENT_ID, randomUUID()]
+                .map((id) => ({ type: 'url' as const, value: buildClientCertificateURI(id) })));
+
+            trust(ca);
+
+            await expect(resolve(await issue({ extensions: [two] }))).resolves.toBeNull();
+
+            for (const id of ['', 'etl', `${CLIENT_ID}x`, CLIENT_ID.replace('72', 'AB')]) {
+                await expect(resolve(await issue({ extensions: [uri(id)] }))).resolves.toBeNull();
+            }
+        });
     });
 
     it('resolveClientId answers null in another realm', async () => {

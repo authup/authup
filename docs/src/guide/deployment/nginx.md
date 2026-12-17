@@ -210,9 +210,10 @@ TRUST_PROXY=1
 
 In Authup, create a [trust anchor](../user/trust-anchors.md) for the CA, a
 client with the authentication method `TLS certificate` and a
-[certificate identity](../user/client-certificates.md#certificate-identities-a-ca-and-a-name),
-and a global permission (`data_import` below), then assign the permission to
-the client or to a role of the client.
+[certificate identity](../user/client-certificates.md#certificate-identities-a-ca-and-a-name)
+(not needed when the certificate contains the client's own URI). Then create a
+global permission (`data_import` below) and assign it to the client or to a role
+of the client.
 
 The trust anchor, the client and its certificate identity must be in the realm
 `master`. To use another realm, name it in the `proxy_pass` line of the internal
