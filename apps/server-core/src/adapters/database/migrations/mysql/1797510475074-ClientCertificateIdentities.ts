@@ -12,14 +12,14 @@
 
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class ClientCertificateIdentities1797444981527 implements MigrationInterface {
-    name = 'ClientCertificateIdentities1797444981527';
+export class ClientCertificateIdentities1797510475074 implements MigrationInterface {
+    name = 'ClientCertificateIdentities1797510475074';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
             CREATE TABLE \`auth_client_certificate_identities\` (
                 \`id\` varchar(36) NOT NULL,
-                \`type\` varchar(16) NOT NULL,
+                \`type\` varchar(32) NOT NULL,
                 \`value\` varchar(480) NOT NULL,
                 \`created_at\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
                 \`updated_at\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),

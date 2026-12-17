@@ -35,7 +35,7 @@ export class ClientCertificateIdentityEntity implements ClientCertificateIdentit
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
-    @Column({ type: 'varchar', length: 16 })
+    @Column({ type: 'varchar', length: 32 })
     type: `${ClientCertificateIdentityType}`;
 
     @Column({ type: 'varchar', length: CLIENT_CERTIFICATE_IDENTITY_VALUE_MAX_LENGTH })
