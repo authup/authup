@@ -698,9 +698,10 @@ check access itself. Leave it out when the API decides on its own, from
 `X-Authup-Subject`.
 
 Two rules deserve attention. A permission without any policy is open to everyone
-elsewhere in Authup; here it needs a grant. A condition (policy) on that grant is
-not checked then, so bind `system.default` to the permission. The realm reach of a grant is not applied, since an API behind a
-proxy belongs to no realm: a grant with the reach `none` admits as well.
+elsewhere in Authup; here it needs a grant. A condition (policy) on a grant is
+checked only when the permission itself has `system.default`, so bind that
+policy. The realm reach of a grant is not applied, since an API behind a proxy
+belongs to no realm: a grant with the reach `none` admits as well.
 
 | Status | Meaning |
 |---|---|
