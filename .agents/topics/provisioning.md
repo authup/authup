@@ -78,8 +78,9 @@ config-gated `assignDefaultPolicy` backfill.
   the context's `finalize`, which runs only when nothing of the realm failed.
   Otherwise a typo takes the old CA away and leaves the client on the URI SAN
   rule. What is known to fail there (two additions waiting for one row, an
-  anchor that stays in use) is refused before it is queued. So a check of an identity that needs the client's id
-  (`assertCertificateValueOwner`) belongs with the additions.
+  anchor that stays in use) is refused before it is queued. So a check of an
+  identity that needs the client's id (`assertCertificateValueOwner`) belongs
+  with the additions.
   A `urn:authup:client:` identity that can never apply (wildcard entry, or a
   `createOnly` client) is refused before anything is written. The synchronizers queue their junction
   writes on the `ProvisioningSynchronizeContext` the realm hands down, so a

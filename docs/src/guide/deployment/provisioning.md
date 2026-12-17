@@ -854,6 +854,9 @@ identity is removed:
 - two clients that are to take over the same value from a third one,
 - a trust anchor declared `absent` that an identity would still use afterwards.
 
+A client declared `absent` is the exception: it is removed at once, together
+with its identities.
+
 A value may move from one client to another in one file. It is then added right
 after it is removed, and so is one that differs from the old value in letter
 case only. When a start fails before these steps, the value stays with the old
