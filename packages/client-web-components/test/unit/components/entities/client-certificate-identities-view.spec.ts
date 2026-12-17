@@ -433,6 +433,24 @@ describe('AClientCertificateIdentityForm', () => {
         });
     });
 
+    it('should post a certificate pasted with the text openssl prints above it', async () => {
+        const { wrapper, httpClient } = mountForm(CREATE);
+
+        await flushPromises();
+
+        pickAnchor(wrapper);
+        await wrapper.find('textarea').setValue(`subject=CN=etl\n${PEM}\n`);
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(findCreate(httpClient.requests)?.body).toEqual({
+            clientId: CLIENT_ID,
+            trustAnchorId: ANCHOR_ID,
+            type: 'subject',
+            certificate: `subject=CN=etl\n${PEM}`,
+        });
+    });
+
     it.each([
         ['dns', 'etl.example.com'],
         ['uri', 'spiffe://example.org/etl'],

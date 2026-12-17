@@ -40,7 +40,7 @@ import { AFormTrustAnchorPicker } from '../trust-anchor/index.ts';
 import { useClientCertificateIdentityTypeLabels } from './composable.ts';
 import { trimCertificateIdentityText } from './helpers.ts';
 
-const PEM_PREFIX = '-----BEGIN CERTIFICATE-----';
+const PEM_BEGIN_MARKER = '-----BEGIN CERTIFICATE-----';
 
 export default defineComponent({
     components: {
@@ -110,7 +110,7 @@ export default defineComponent({
         // One input holds either of the two, so the other is always absent.
         const setText = (next: string) => {
             const trimmed = trimCertificateIdentityText(next);
-            const isCertificate = trimmed.startsWith(PEM_PREFIX);
+            const isCertificate = trimmed.includes(PEM_BEGIN_MARKER);
 
             text.value = next;
             form.value = isCertificate ? undefined : trimmed;

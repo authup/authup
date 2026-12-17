@@ -178,7 +178,8 @@ first identity switches that rule off. From then on, a certificate in use that
 no identity matches is refused, so the identities must cover **every**
 certificate in use. A `subject` identity covers one subject only. Every
 certificate accepted under the URI SAN rule carries the client's own URI, so an
-identity of the type `uri` with that URI covers all of them below one CA.
+identity of the type `uri` with that URI covers all of them below one CA, except
+a certificate with too many alternative names (see the limits above).
 
 When all certificates in use come from one CA, the steps below interrupt
 nothing. With several CAs, step 1 has a short gap:
