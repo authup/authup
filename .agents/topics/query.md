@@ -16,6 +16,8 @@ and decoding, adapters only execute.
   were rejected (#3279): every derivable part must be overridden under
   `EntityType` naming anyway, and a boot-populated registry breaks
   DataSource-free decode in unit tests and `vi.mock` hoisting.
+  An id column is typed `{ type: 'string', format: 'uuid' }`, so a filter value
+  that is no uuid is refused, not compared.
 - **Registry and decode**: `core/query/` owns the `SchemaRegistry`, the URL
   codec (v2 expression dialect and legacy v1 brackets) and the async
   `decodeQuery(input, { schema, parameters?, actor? })`. `parameters`
@@ -185,6 +187,11 @@ and decoding, adapters only execute.
   may become filterable when it is readable (never a `select: false` secret,
   hence `user.email` stays out), leads a real index, and compares correctly
   once bound.
+- **A key an attribute store serves declares no type**, so its operand
+  decodes as text (`coerce: false`) and the schema's
+  `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled
+  policy condition passes there, and its text operand must not match number
+  rows the in-memory evaluation denies.
 - **`createdAt`/`updatedAt` take range operators only** (#3639). The declared
   `date` field type refuses a malformed date before the adapter: the
   condition matches no row, a negated one every row (tada5hi/rapiq#1118).

@@ -11,7 +11,7 @@ import type { Client } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import type { FakeHandlerMap, FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
-import { VCFormRadioGroup } from '@vuecs/forms';
+import { VCFormGroup, VCFormRadioGroup } from '@vuecs/forms';
 import {
     afterEach,
     describe,
@@ -369,6 +369,52 @@ describe('AClientCertificateIdentityForm', () => {
         expect(wrapper.emitted('created')![0]![0]).toMatchObject({ trustAnchor: { name: 'partner-ca' } });
     });
 
+    it.each([
+        ['an escaped space at the end', ' CN=\\ a\\ ', 'CN=\\ a\\ '],
+        ['one of several spaces at the end', 'CN=a\\  \n', 'CN=a\\ '],
+        ['no space after an escaped backslash', 'CN=a\\\\ \n', 'CN=a\\\\'],
+        ['no line break after a backslash', 'CN=a\\\n', 'CN=a\\'],
+    ])('should keep %s', async (_label, text, value) => {
+        const { wrapper, httpClient } = mountForm(CREATE);
+
+        await flushPromises();
+
+        pickAnchor(wrapper);
+        await wrapper.find('textarea').setValue(text);
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(findCreate(httpClient.requests)?.body).toMatchObject({ value });
+    });
+
+    it.each([
+        ['a value', 'a'.repeat(481)],
+        ['a certificate', '-----BEGIN CERTIFICATE-----'],
+    ])('should explain why %s is refused without a request', async (_label, text) => {
+        const { wrapper, httpClient } = mountForm(CREATE);
+
+        await flushPromises();
+
+        pickAnchor(wrapper);
+        await flushPromises();
+
+        const findGroup = () => wrapper.findAllComponents(VCFormGroup).at(-1)!;
+
+        expect(findGroup().props('validation')).toMatchObject({ messages: [] });
+
+        await wrapper.find('textarea').setValue(text);
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(findGroup().props('validation')).toMatchObject({ severity: 'warning', messages: [{ value: expect.any(String) }] });
+        expect(findCreate(httpClient.requests)).toBeUndefined();
+
+        await wrapper.find('textarea').setValue(SUBJECT);
+        await flushPromises();
+
+        expect(findGroup().props('validation')).toMatchObject({ messages: [] });
+    });
+
     it('should post a pasted certificate as the certificate', async () => {
         const { wrapper, httpClient } = mountForm(CREATE);
 
@@ -384,6 +430,24 @@ describe('AClientCertificateIdentityForm', () => {
             trustAnchorId: ANCHOR_ID,
             type: 'subject',
             certificate: PEM,
+        });
+    });
+
+    it('should post a certificate pasted with the text openssl prints above it', async () => {
+        const { wrapper, httpClient } = mountForm(CREATE);
+
+        await flushPromises();
+
+        pickAnchor(wrapper);
+        await wrapper.find('textarea').setValue(`subject=CN=etl\n${PEM}\n`);
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(findCreate(httpClient.requests)?.body).toEqual({
+            clientId: CLIENT_ID,
+            trustAnchorId: ANCHOR_ID,
+            type: 'subject',
+            certificate: `subject=CN=etl\n${PEM}`,
         });
     });
 
@@ -477,6 +541,17 @@ describe('AClientCertificateIdentityForm', () => {
         await flushPromises();
 
         pickAnchor(wrapper);
+        await flushPromises();
+
+        const isDisabled = () => wrapper.find('button[type="submit"]').attributes('disabled') !== undefined;
+
+        expect(isDisabled()).toBe(true);
+
+        await wrapper.find('textarea').setValue(SUBJECT);
+        await flushPromises();
+
+        expect(isDisabled()).toBe(false);
+
         await wrapper.find('textarea').setValue(' '.repeat(3));
         await wrapper.find('form').trigger('submit');
         await flushPromises();

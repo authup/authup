@@ -31,7 +31,6 @@ import {
 import { TrustAnchorService } from '../../../../../src/core/entities/trust-anchor/service.ts';
 import { FakeEventService, readEvaluatedRecordRealms } from '../../helpers/index.ts';
 import { FakeTrustAnchorRepository } from './fake-repository.ts';
-import { FakeClientCertificateIdentityRepository } from '../client-certificate-identity/fake-repository.ts';
 import { FakeClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/fake-repository.ts';
 
 const CA_CERTIFICATE = readFileSync(
@@ -59,16 +58,13 @@ describe('core/entities/trust-anchor/service', () => {
     let repository: FakeTrustAnchorRepository;
     let service: TrustAnchorService;
     let capabilityRepository: FakeClientTokenExchangeCapabilityRepository;
-    let identityRepository: FakeClientCertificateIdentityRepository;
 
     beforeEach(() => {
         repository = new FakeTrustAnchorRepository();
         capabilityRepository = new FakeClientTokenExchangeCapabilityRepository();
-        identityRepository = new FakeClientCertificateIdentityRepository();
         service = new TrustAnchorService({
             repository,
             tokenExchangeCapabilityRepository: capabilityRepository,
-            clientCertificateIdentityRepository: identityRepository,
         });
     });
 
@@ -282,9 +278,7 @@ describe('core/entities/trust-anchor/service', () => {
         ])('refuses an anchor referenced by %d certificate identities', async (count, text) => {
             const [seeded, other] = repository.seed([buildTrustAnchor(), buildTrustAnchor()]);
 
-            for (let i = 0; i < count; i++) {
-                identityRepository.seed({ trustAnchorId: seeded.id, value: `CN=${i}` });
-            }
+            repository.uses.set(seeded.id, count);
 
             await expect(service.delete(seeded.id, createAllowAllActor())).rejects.toMatchObject({
                 code: ErrorCode.ENTITY_CONFLICT,
@@ -293,6 +287,47 @@ describe('core/entities/trust-anchor/service', () => {
 
             expect(repository.getAll()).toHaveLength(2);
             await expect(service.delete(other.id, createAllowAllActor())).resolves.toBeDefined();
+        });
+
+        it('refuses an anchor an identity names since the transaction opened', async () => {
+            const [seeded] = repository.seed([buildTrustAnchor()]);
+
+            repository.beforeTransaction = () => {
+                repository.uses.set(seeded.id, 1);
+            };
+
+            await expect(service.delete(seeded.id, createAllowAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.ENTITY_CONFLICT });
+            expect(repository.getAll()).toHaveLength(1);
+        });
+
+        it('answers not found for an anchor deleted in between', async () => {
+            const [seeded] = repository.seed([buildTrustAnchor()]);
+
+            repository.beforeTransaction = () => repository.remove(seeded);
+
+            await expect(service.delete(seeded.id, createAllowAllActor()))
+                .rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+        });
+
+        it('authorizes an anchor changed in between again', async () => {
+            const [seeded] = repository.seed([buildTrustAnchor({ name: 'reachable' })]);
+            const actor = createAllowAllActor();
+
+            actor.permissionEvaluator.setBehavior(({ ctx }) => {
+                const attributes = ctx.data?.get<TrustAnchor>(BuiltInPolicyType.ATTRIBUTES);
+
+                if (attributes && attributes.name !== 'reachable') {
+                    throw PermissionError.denied(PermissionName.KEY_DELETE);
+                }
+            });
+            repository.beforeTransaction = async () => {
+                await repository.save({ ...seeded, name: 'unreachable' });
+            };
+
+            await expect(service.delete(seeded.id, actor))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+            expect(repository.getAll()).toHaveLength(1);
         });
     });
 
@@ -314,7 +349,6 @@ describe('core/entities/trust-anchor/service', () => {
             eventService = new FakeEventService();
             service = new TrustAnchorService({
                 tokenExchangeCapabilityRepository: capabilityRepository,
-                clientCertificateIdentityRepository: identityRepository,
                 repository,
                 eventService,
                 requestContext: () => ({

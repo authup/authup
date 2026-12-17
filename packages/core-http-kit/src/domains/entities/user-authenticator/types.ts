@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AuthorizationHeader } from 'hapic';
 import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { User, UserAuthenticator, UserAuthenticatorKind } from '@authup/core-kit';
 import type { OAuth2TokenGrantResponse } from '@authup/specs';
@@ -86,7 +85,6 @@ export type UserAuthenticatorChallengeVerifyResponse = {
  * no session yet during a fresh login).
  */
 export type UserAuthenticatorChallengeRequestOptions = APIRequestOptions & {
-    authorizationHeader?: string | AuthorizationHeader,
     /**
      * The `acr_values` of the authorization request being satisfied. Only the
      * caller knows it, and it is what decides whether an externally

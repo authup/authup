@@ -17,9 +17,10 @@ import type { Logger } from '@authup/server-kit';
 import type { IContainer } from 'eldin';
 import { read } from 'locter';
 import type { IModule } from 'orkos';
-import { PolicyEntity } from '../../../adapters/database/domains/policy/entity.ts';
+import { getMetadataArgsStorage } from 'typeorm';
+import { PolicyEntity } from '../../../adapters/database/domains/index.ts';
 import type { IPolicyTypeRegistry } from '../../../core/index.ts';
-import { PolicyTypeRegistry } from '../../../core/index.ts';
+import { IDENTITY_PROVIDER_SECRET_ATTRIBUTES, PolicyTypeRegistry } from '../../../core/index.ts';
 import { describeError } from '../../../utils/error.ts';
 import { ConfigInjectionKey } from '../config/index.ts';
 import { ModuleName } from '../constants.ts';
@@ -55,6 +56,7 @@ export class PolicyModule implements IModule {
             if (Object.keys(config.policyEndpoints).length > 0) {
                 definitions.push(createRemotePolicyType({
                     endpoints: config.policyEndpoints,
+                    withheldProperties: collectWithheldProperties(),
                     authorization: createPolicyEndpointAuthorization(config.policyEndpoints),
                     onError: ({ endpoint, error }) => logger.warn(describeError(error, `The policy endpoint ${endpoint} gave no decision.`)),
                 }));
@@ -65,6 +67,21 @@ export class PolicyModule implements IModule {
 
         await warnUnregisteredTypes(container, container.resolve(PolicyTypeRegistryInjectionKey), logger);
     }
+}
+
+/**
+ * The record fields no remote policy may send: every column a read leaves out
+ * (`select: false`, read off typeorm's metadata as `EntitySubscriber` does)
+ * and the identity provider secrets, which are attribute rows. By name alone,
+ * since a policy may name no resource.
+ */
+function collectWithheldProperties() : string[] {
+    return [
+        ...getMetadataArgsStorage().columns
+            .filter((column) => column.options.select === false)
+            .map((column) => column.propertyName),
+        ...IDENTITY_PROVIDER_SECRET_ATTRIBUTES,
+    ];
 }
 
 async function loadPolicyTypes(specifiers: string[]) : Promise<PolicyTypeDefinition[]> {

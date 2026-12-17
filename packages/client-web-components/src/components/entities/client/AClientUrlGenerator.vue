@@ -5,7 +5,7 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import { defineQuery } from '@rapiq/core';
+import { defineQuery, toSafeInteger } from '@rapiq/core';
 import {
     TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
@@ -150,7 +150,7 @@ export default defineComponent({
         const promptOptions : FormOption[] = PROMPT_VALUES.map((value) => ({ value, label: value }));
 
         const generatedUrl = computed(() => {
-            const maxAge = Number.parseInt(options.maxAge, 10);
+            const maxAge = toSafeInteger(options.maxAge);
 
             // nothing to build on: the generator still renders, without a url
             if (!apiUrl.value) {
@@ -165,7 +165,7 @@ export default defineComponent({
                 prompt: options.prompt || undefined,
                 uiLocales: options.uiLocales || undefined,
                 loginHint: options.loginHint || undefined,
-                maxAge: Number.isNaN(maxAge) ? undefined : maxAge,
+                maxAge: maxAge.success && maxAge.data >= 0 ? maxAge.data : undefined,
                 acrValues: options.acrValues || undefined,
             });
         });

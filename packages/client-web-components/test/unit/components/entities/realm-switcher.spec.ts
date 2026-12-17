@@ -7,12 +7,13 @@
 
 import { PermissionEvaluator } from '@authup/access';
 import { injectStore } from '@authup/client-web-kit';
-import type { Realm } from '@authup/core-kit';
+import type { Realm, User } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
 import {
     afterEach,
+    beforeEach,
     describe,
     expect,
     it,
@@ -227,6 +228,131 @@ describe('components/entities/realm/ARealmSwitcher', () => {
 
         expect(options.map((option) => option.textContent?.trim())).toEqual(['zulu', 'master', 'Other']);
         expect(options[0]!.getAttribute('aria-current')).toEqual('true');
+    });
+
+    describe('recently used realms', () => {
+        const USER = {
+            id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e01',
+            name: 'alice',
+            email: null,
+            displayName: null,
+        } as unknown as User;
+        const letters = 'abcdefgh'.split('');
+        const realms = letters.map((letter, index) => ({
+            id: `0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e1${index}`,
+            name: `realm-${letter}`,
+        }) as Realm);
+
+        /** The list reads a page holding the first four realms, by id every readable one. */
+        const pagedHandlers = (readable: Realm[] = realms) : FakeHandlerMap => ({
+            'GET /realms': (request) => {
+                const url = decodeURIComponent(request.url);
+                const data = url.includes('(id') ?
+                    readable.filter((realm) => url.includes(realm.id)) :
+                    readable.slice(0, 4);
+
+                return { data, meta: { total: readable.length } };
+            },
+            'GET /realms/:id': (request) => ({ data: readable.find((realm) => request.url.includes(realm.id)), meta: {} }),
+        });
+
+        const names = () => [...document.body.querySelectorAll('.a-realm-switcher-option')]
+            .map((option) => option.textContent?.trim().replace('realm-', ''));
+
+        async function mountFor(user: User, handlers: FakeHandlerMap = pagedHandlers()) {
+            const result = await mountSwitcher(handlers);
+
+            result.store.setUser(user);
+            result.store.setRealmManagement(realms[0]!);
+            await flushPromises();
+
+            return {
+                ...result,
+                toggle: async () => {
+                    await result.wrapper.find('button.a-realm-switcher-toggle').trigger('click');
+                    await flushPromises();
+                },
+            };
+        }
+
+        async function choose(name: string) {
+            const option = [...document.body.querySelectorAll<HTMLButtonElement>('.a-realm-switcher-option')]
+                .find((el) => el.textContent?.trim() === name);
+
+            option!.click();
+            await flushPromises();
+        }
+
+        beforeEach(() => {
+            localStorage.clear();
+            allowRealmRead(true);
+        });
+
+        it('should follow the current realm, newest first and once each, until a term is entered', async () => {
+            const { toggle } = await mountFor(USER);
+
+            await toggle();
+            expect(names()).toEqual(['a', 'b', 'c', 'd']);
+
+            await choose('realm-c');
+            await toggle();
+            expect(names()).toEqual(['c', 'a', 'b', 'd']);
+
+            await choose('realm-d');
+            await toggle();
+            expect(names()).toEqual(['d', 'c', 'a', 'b']);
+
+            const input = document.body.querySelector<HTMLInputElement>('.a-realm-search-input')!;
+
+            input.value = 'realm';
+            input.dispatchEvent(new Event('input'));
+            await flushPromises();
+
+            expect(names()).toEqual(['d', 'a', 'b', 'c']);
+        });
+
+        it('should list one beyond the page, and drop one that can no longer be read', async () => {
+            localStorage.setItem(`authup:recent-realms:${USER.id}`, JSON.stringify([realms[6]!.id, realms[7]!.id]));
+
+            const { toggle } = await mountFor(USER, pagedHandlers(realms.slice(0, 7)));
+
+            await toggle();
+
+            expect(names()).toEqual(['a', 'g', 'b', 'c', 'd']);
+        });
+
+        it('should keep the last five per user', async () => {
+            const { toggle } = await mountFor(USER);
+
+            localStorage.setItem(`authup:recent-realms:${USER.id}`, JSON.stringify(realms.slice(3).map((realm) => realm.id)));
+            await toggle();
+            await choose('realm-b');
+
+            expect(JSON.parse(localStorage.getItem(`authup:recent-realms:${USER.id}`)!))
+                .toEqual([realms[1], realms[0], realms[3], realms[4], realms[5]].map((realm) => realm!.id));
+
+            const other = await mountFor({ ...USER, id: '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e02' });
+
+            await other.toggle();
+
+            expect(names()).toEqual(['a', 'b', 'c', 'd']);
+        });
+
+        it('should switch realms where site data is blocked', async () => {
+            vi.spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockImplementation(() => {
+                throw new Error('blocked');
+            });
+            vi.spyOn(Object.getPrototypeOf(localStorage), 'setItem').mockImplementation(() => {
+                throw new Error('blocked');
+            });
+
+            const { store, toggle } = await mountFor(USER);
+
+            await toggle();
+            await choose('realm-b');
+
+            expect(store.realmManagement?.id).toEqual(realms[1]!.id);
+        });
     });
 
     it('should keep the verdict of the newest realm-count read', async () => {

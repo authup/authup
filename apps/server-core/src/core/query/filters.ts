@@ -5,8 +5,13 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IFilter, Validator } from '@rapiq/core';
-import { ErrorCode, FilterFieldOperator, FiltersParseError } from '@rapiq/core';
+import type { IFilter } from '@rapiq/core';
+import {
+    ErrorCode,
+    Filter,
+    FilterFieldOperator,
+    FiltersParseError,
+} from '@rapiq/core';
 
 const RANGE_OPERATORS: string[] = [
     FilterFieldOperator.LESS_THAN,
@@ -46,8 +51,10 @@ const MAP_PREFIXES = ['attributes'];
  * A key below a key-value map (`attributes.createdAt`) and every other
  * leaf pass through untouched.
  */
-export function createTimestampFiltersGate(keys: string[] = TIMESTAMP_FILTER_KEYS): Validator {
-    return (input: IFilter) => {
+export function createTimestampFiltersGate(
+    keys: string[] = TIMESTAMP_FILTER_KEYS,
+): (input: IFilter) => IFilter {
+    return (input) => {
         const segments = input.field.split('.');
         const name = segments[segments.length - 1];
         const isMapKey = segments.slice(0, -1).some((segment) => MAP_PREFIXES.includes(segment));
@@ -60,5 +67,57 @@ export function createTimestampFiltersGate(keys: string[] = TIMESTAMP_FILTER_KEY
             message: `The key ${input.field} accepts only the range operators ${RANGE_OPERATORS.join(', ')}.`,
             code: ErrorCode.OPERATOR_UNSUPPORTED,
         });
+    };
+}
+
+/**
+ * The text of an attribute operand as the value it spells: a number or a
+ * boolean only when that is the canonical text the attribute store keeps for
+ * it, so no digit and no notation is lost (`007`, `1e3` and a 19-digit id
+ * stay text). A number or boolean operand matches the text rows of the same
+ * spelling too, text matches text rows only.
+ */
+function readAttributeOperand(value: unknown): unknown {
+    if (Array.isArray(value)) {
+        return value.map((element) => readAttributeOperand(element));
+    }
+
+    if (typeof value !== 'string') {
+        return value;
+    }
+
+    if (value === 'true' || value === 'false') {
+        return value === 'true';
+    }
+
+    const number = Number(value);
+
+    return Number.isFinite(number) && `${number}` === value ? number : value;
+}
+
+/**
+ * The filters validate hook of a schema whose `keys` an attribute store
+ * serves (a name, or a map as `attributes.*`). Those keys declare no type,
+ * so the decode hands their operand over as text (#4104). It is read here,
+ * at the client's leaf, and not in the store: a compiled policy condition
+ * reaches the store as well, and its text operand must not match a number
+ * row the in-memory evaluation denies. Every other leaf is held to the
+ * timestamp rule.
+ */
+export function createAttributeFiltersGate(keys: readonly string[]): (input: IFilter) => IFilter {
+    const timestampGate = createTimestampFiltersGate();
+    const names = new Set(keys.filter((key) => !key.endsWith('.*')));
+    const prefixes = keys
+        .filter((key) => key.endsWith('.*'))
+        .map((key) => key.slice(0, -1));
+
+    return (input) => {
+        const isMapKey = prefixes.some((prefix) => input.field.startsWith(prefix));
+
+        if (isMapKey || names.has(input.field)) {
+            return new Filter(input.operator, input.field, readAttributeOperand(input.value));
+        }
+
+        return timestampGate(input);
     };
 }

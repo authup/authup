@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
+
+
+### Features
+
+* **client-web-components:** export the record summary card ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** list the recently used realms first in the realm switcher ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **server-console-kit:** let a console restrict form, style, image and font sources ([1dbf00e](https://github.com/authup/authup/commit/1dbf00e71e33ea76b9d0e7e39e967eb677ca081c))
+* translate the sort toolbar and button loading labels and describe client secret modes ([0096b4e](https://github.com/authup/authup/commit/0096b4ee9ae3a264c9404569289977855a89006a))
+
+
+### Bug Fixes
+
+* **access:** allow a field name of fewer than three characters in an attribute names policy ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **access:** ask an unreachable decision point once per subject and withhold credential fields ([1dbf00e](https://github.com/authup/authup/commit/1dbf00e71e33ea76b9d0e7e39e967eb677ca081c))
+* **authup:** refuse page bounds the query codec does not transport ([1dbf00e](https://github.com/authup/authup/commit/1dbf00e71e33ea76b9d0e7e39e967eb677ca081c))
+* **client-web-components:** create clients and identity providers in the managed realm ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** edit every options schema of a custom policy type and hold its bounds ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** label the policy rule builder and give its inputs no shared id ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-components:** read whole numbers strictly in the url generator and the rule builder ([fe51395](https://github.com/authup/authup/commit/fe5139589b2828e0f3e73885c7ddd9e11ff7ebef))
+* **client-web-kit:** send the access token with the account preference write ([#4125](https://github.com/authup/authup/issues/4125)) ([ccc6fae](https://github.com/authup/authup/commit/ccc6fae57c8729d69759aee68fa9621ff0a91597))
+* **deps:** bump the minorandpatch group with 3 updates ([#4107](https://github.com/authup/authup/issues/4107)) ([23afa5f](https://github.com/authup/authup/commit/23afa5f505397011c20b2b391ad46ba2cb9de8fe))
+* ensure consistent version for release ([60d30b5](https://github.com/authup/authup/commit/60d30b5789ae2c1aeea900a4a542dba1cc3df089))
+* **server-adapter-web:** answer a failed catalog read with an upstream error ([1dbf00e](https://github.com/authup/authup/commit/1dbf00e71e33ea76b9d0e7e39e967eb677ca081c))
+* **server-core:** deny an authorization check about a deactivated subject ([1dbf00e](https://github.com/authup/authup/commit/1dbf00e71e33ea76b9d0e7e39e967eb677ca081c))
+* **server-core:** find a text attribute value that reads as a number ([1dbf00e](https://github.com/authup/authup/commit/1dbf00e71e33ea76b9d0e7e39e967eb677ca081c))
+* **server-core:** print every issue of a refused provisioning file ([1dbf00e](https://github.com/authup/authup/commit/1dbf00e71e33ea76b9d0e7e39e967eb677ca081c))
+* show the loading state on the login, mfa and secret rotation buttons ([165c59b](https://github.com/authup/authup/commit/165c59bc6194e0740d1232c2bb704bccc46b30c8))
+* use the default radio description layout in the secret rotation dialog ([d7d948d](https://github.com/authup/authup/commit/d7d948d4be9209ae6a0496c163f3bd61299aeee1))
+
 ## [1.0.0-beta.79](https://github.com/authup/authup/compare/v1.0.0-beta.78...v1.0.0-beta.79) (2026-12-14)
 
 

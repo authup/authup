@@ -206,6 +206,23 @@ describe('AClientUrlGenerator', () => {
         expect(wrapper.find('[data-client-url-redirect-unmatched]').exists()).toBe(false);
     });
 
+    it('should take whole seconds as max_age only', async () => {
+        const { wrapper } = await mountGenerator({ entity: client });
+        const input = wrapper.get('input[type="number"]');
+        const maxAgeOf = async (value: string) => {
+            await input.setValue(value);
+
+            return readGeneratedURL(wrapper).searchParams.get('max_age');
+        };
+
+        expect(await maxAgeOf('0')).toEqual('0');
+        expect(await maxAgeOf('1e1')).toEqual('10');
+        expect(await maxAgeOf('1.5')).toBeNull();
+        expect(await maxAgeOf('-1')).toBeNull();
+        expect(await maxAgeOf('9007199254740993')).toBeNull();
+        expect(await maxAgeOf('')).toBeNull();
+    });
+
     it('should copy the generated URL', async () => {
         const writeText = vi.fn(async () => undefined);
 

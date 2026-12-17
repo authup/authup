@@ -143,6 +143,17 @@ describe('app/modules/provisioning', () => {
         );
     });
 
+    it('should print one line per issue when a provisioning file holds several', async () => {
+        const source = new FileProvisioningSource({ cwd: 'test/data/sources-invalid-many' });
+        const error = await source.load().then(() => undefined, (e: Error) => e);
+
+        expect(error?.message.split('\n').slice(1)).toEqual([
+            '  policies[0].children[0].attributes.name: Too small: expected string to have >=3 characters',
+            '  policies[1].children: A composite policy must define at least one child policy.',
+            '  roles[0].attributes.name: Too small: expected string to have >=3 characters',
+        ]);
+    });
+
     it('should provision system.client-owned and the client_admin role bound to it', async () => {
         const policy = await policyRepositoryAdapter.findOneByName(SystemPolicyName.CLIENT_OWNED);
 

@@ -4,8 +4,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { RecordSummaryContext, RecordViewSummary } from '@authup/client-web-components';
-import type { IClient } from '@authup/core-http-kit';
+import type { RecordSummaryLoader } from '@authup/client-web-components';
 import type { Component } from 'vue';
 import type { LayoutKey } from './contants.ts';
 
@@ -59,5 +58,5 @@ export type RecordView = {
     /** Titles the Overview panel when it differs from the view's own label. */
     summaryLabel?: NavigationItemTranslation,
     /** Feeds the Overview panel; a view without one gets no panel. */
-    summary?: (client: IClient, id: string, context: RecordSummaryContext) => Promise<RecordViewSummary>,
+    summary?: RecordSummaryLoader,
 };

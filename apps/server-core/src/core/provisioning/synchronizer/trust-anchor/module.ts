@@ -25,8 +25,6 @@ type Attributes = TrustAnchorProvisioningEntity['attributes'];
 export class TrustAnchorProvisioningSynchronizer extends BaseProvisioningSynchronizer<TrustAnchorProvisioningEntity> {
     protected repository: ITrustAnchorRepository;
 
-    protected certificateIdentityRepository: TrustAnchorProvisioningSynchronizerContext['certificateIdentityRepository'];
-
     protected eventService: Pick<IEventService, 'record'>;
 
     protected logger: Logger;
@@ -35,7 +33,6 @@ export class TrustAnchorProvisioningSynchronizer extends BaseProvisioningSynchro
         super();
 
         this.repository = ctx.repository;
-        this.certificateIdentityRepository = ctx.certificateIdentityRepository;
         this.eventService = ctx.eventService;
         this.logger = ctx.logger;
     }
@@ -51,7 +48,7 @@ export class TrustAnchorProvisioningSynchronizer extends BaseProvisioningSynchro
 
         if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
             if (entity) {
-                await assertTrustAnchorUnused(entity, this.certificateIdentityRepository, this.describe(input.attributes));
+                await assertTrustAnchorUnused(entity, this.repository, this.describe(input.attributes));
 
                 const event = buildTrustAnchorEvent(EventName.DELETED, entity);
 

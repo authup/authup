@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { toSafeInteger } from '@rapiq/core';
 import type { FieldTypeNormalized, SchemaDescription } from '@rapiq/core';
 import { readFieldTypeKind } from '../../data/helpers.ts';
 import type { PolicyDataFieldKind } from '../../data/types.ts';
@@ -376,14 +377,16 @@ function readItemValue(text: string, kind: PolicyDataFieldKind) : Primitive | nu
         return undefined;
     }
 
-    if (kind === 'number' || kind === 'integer') {
+    if (kind === 'integer') {
+        const value = toSafeInteger(trimmed);
+
+        return value.success ? value.data : undefined;
+    }
+
+    if (kind === 'number') {
         const value = Number(trimmed);
 
-        if (!Number.isFinite(value) || (kind === 'integer' && !Number.isSafeInteger(value))) {
-            return undefined;
-        }
-
-        return value;
+        return Number.isFinite(value) ? value : undefined;
     }
 
     if (kind === 'boolean') {

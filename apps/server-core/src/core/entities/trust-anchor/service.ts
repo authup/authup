@@ -45,7 +45,6 @@ import {
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
-import type { IClientCertificateIdentityRepository } from '../client-certificate-identity/types.ts';
 import { assertTokenExchangeAuthority } from '../client-token-exchange-capability/helpers.ts';
 import type { IClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/types.ts';
 import { trustAnchorSchema } from './schema.ts';
@@ -54,7 +53,6 @@ import type { RealmReadOptions } from '../realm/types.ts';
 export type TrustAnchorServiceContext = {
     repository: ITrustAnchorRepository,
     tokenExchangeCapabilityRepository: Pick<IClientTokenExchangeCapabilityRepository, 'findManyBy'>,
-    clientCertificateIdentityRepository: Pick<IClientCertificateIdentityRepository, 'findManyBy'>,
     eventService?: IEventService,
     requestContext?: () => EventRequestContext | undefined,
 };
@@ -70,8 +68,6 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
 
     protected tokenExchangeCapabilityRepository: Pick<IClientTokenExchangeCapabilityRepository, 'findManyBy'>;
 
-    protected clientCertificateIdentityRepository: Pick<IClientCertificateIdentityRepository, 'findManyBy'>;
-
     protected validator: TrustAnchorValidator;
 
     protected eventService?: IEventService;
@@ -82,7 +78,6 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
         super();
         this.repository = ctx.repository;
         this.tokenExchangeCapabilityRepository = ctx.tokenExchangeCapabilityRepository;
-        this.clientCertificateIdentityRepository = ctx.clientCertificateIdentityRepository;
         this.validator = new TrustAnchorValidator();
         this.eventService = ctx.eventService;
         this.requestContext = ctx.requestContext;
@@ -294,22 +289,42 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecord(actor.permissionEvaluator, {
-            name: PermissionName.KEY_DELETE,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
-
         const { id: entityId } = entity;
 
-        await assertTrustAnchorUnused(entity, this.clientCertificateIdentityRepository);
+        const deleted = await retryOnStaleRow({
+            row: entity,
+            reread: () => this.repository.findOneBy({ id: entityId }),
+        }, async (stored) => {
+            const before = { ...stored };
 
-        await this.repository.remove(entity);
-        entity.id = entityId;
+            await evaluateRecord(actor.permissionEvaluator, {
+                name: PermissionName.KEY_DELETE,
+                realm: before.realmId,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: before },
+            });
 
-        await this.recordEvent(EventName.DELETED, entity, actor);
+            await this.repository.transaction(async (repository) => {
+                const current = await repository.findOneBy({ id: entityId });
 
-        return entity;
+                if (!current) {
+                    throw new EntityNotFoundError();
+                }
+
+                assertRowUnchanged(before, current);
+
+                // Creating an identity takes the lock held here, so none can
+                // be added between the count and the cascade.
+                await assertTrustAnchorUnused(current, repository);
+
+                await repository.remove(current);
+            });
+
+            return stored;
+        });
+
+        await this.recordEvent(EventName.DELETED, deleted, actor);
+
+        return deleted;
     }
 
     // ------------------------------------------------------------------

@@ -70,6 +70,21 @@ export function readGeneratedFieldKind(schema: Record<string, any>) : GeneratedF
 }
 
 /**
+ * Whether one field per property covers the options. A union, or a schema
+ * that only describes free keys, is edited as one JSON object instead.
+ */
+export function hasGeneratedFields(schema: JSONSchema) : boolean {
+    if (!isObject(schema.properties) || schema.oneOf || schema.anyOf || schema.allOf) {
+        return false;
+    }
+
+    return Object.keys(schema.properties).length > 0 || !schema.additionalProperties;
+}
+
+const STRING_BOUNDS = ['minLength', 'maxLength'] as const;
+const NUMBER_BOUNDS = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'] as const;
+
+/**
  * One field per property of a type's options schema, in declaration order.
  * A property whose shape has no input of its own (an object, a union, a list
  * of anything but strings) is edited as JSON.
@@ -97,6 +112,26 @@ export function buildGeneratedFields(schema: JSONSchema | null | undefined) : Ge
 
         if (kind === 'enum') {
             field.values = property.enum as string[];
+        }
+
+        if (kind === 'string') {
+            for (const key of STRING_BOUNDS) {
+                if (typeof property[key] === 'number') {
+                    field[key] = property[key];
+                }
+            }
+
+            if (typeof property.pattern === 'string') {
+                field.pattern = property.pattern;
+            }
+        }
+
+        if (kind === 'number' || kind === 'integer') {
+            for (const key of NUMBER_BOUNDS) {
+                if (typeof property[key] === 'number') {
+                    field[key] = property[key];
+                }
+            }
         }
 
         if (kind === 'stringList') {

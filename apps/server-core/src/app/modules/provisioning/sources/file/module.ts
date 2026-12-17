@@ -6,6 +6,7 @@
  */
 
 import { ValidatorGroup, isObject } from '@authup/kit';
+import { flattenIssueItems } from '@ebec/core';
 import { locateMany, read } from 'locter';
 import path from 'node:path';
 import { isValidupError, stringifyPath } from 'validup';
@@ -83,7 +84,7 @@ export class FileProvisioningSource implements IProvisioningSource {
                     throw e;
                 }
 
-                const issues = e.issues
+                const issues = flattenIssueItems(e.issues)
                     .map((issue) => `  ${stringifyPath(issue.path)}: ${issue.message}`)
                     .join('\n');
 

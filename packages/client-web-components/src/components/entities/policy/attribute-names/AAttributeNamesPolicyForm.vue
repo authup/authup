@@ -42,7 +42,7 @@ class AttributeNamesPolicyFormValidator extends Container<Form> {
         super.initialize();
 
         this.mount('resource', createValidator(z.string().min(1).max(64).nullable()));
-        this.mount('names', createValidator(z.array(z.string().min(3).max(128)).min(1)));
+        this.mount('names', createValidator(z.array(z.string().min(1).max(128)).min(1)));
     }
 }
 

@@ -204,6 +204,11 @@ export default defineComponent({
                 data.preset = presetEff.value as IdentityProviderPreset;
             }
 
+            // a provider keeps the realm it was created in
+            if (!isEditing.value && props.realmId) {
+                data.realmId = props.realmId;
+            }
+
             await manager.createOrUpdate(data);
         };
 

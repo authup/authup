@@ -37,9 +37,9 @@ const MAX_CHAIN_DEPTH = 10;
 const CERTIFICATE_BLOCK_PATTERN = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g;
 
 /**
- * Hard ceiling on signature verifications performed while building a single
- * certification path. A legitimate chain of the maximum accepted length only
- * needs O(depth²) verifications; the ceiling exists purely to defuse the
+ * Hard ceiling on signature verifications performed while searching a
+ * certification path to one anchor. A legitimate chain of the maximum accepted
+ * length only needs O(depth²) verifications; the ceiling exists to defuse the
  * factorial backtracking blow-up an attacker can induce with certificates
  * that mutually "issue" one another (shared key, identical subject/issuer
  * DNs). Reaching the ceiling is treated as "no path found" (fail closed).
@@ -248,27 +248,15 @@ export class ClientCertificateValidator implements IClientCertificateValidator {
         }
 
         const budget: SignatureVerificationBudget = { remaining: MAX_PATH_SIGNATURE_VERIFICATIONS };
-        const path = await buildPath(
+
+        return hasCertificationPath(
             evidence.certificate,
             evidence.chain,
             anchorCertificate,
+            [evidence.certificate],
             budget,
             this.crypto,
         );
-
-        if (!path) {
-            return false;
-        }
-
-        try {
-            assertCertificationPath(path);
-
-            return true;
-        } catch {
-            // A chain reaching this anchor failed its CA constraints; another
-            // anchor may still yield a valid path.
-            return false;
-        }
     }
 }
 
@@ -347,34 +335,31 @@ function parseAnchorCertificate(anchor: TrustAnchor): X509Certificate | undefine
     }
 }
 
-async function buildPath(
-    leaf: X509Certificate,
-    intermediates: X509Certificate[],
-    anchor: X509Certificate,
-    budget: SignatureVerificationBudget,
-    crypto?: Crypto,
-): Promise<X509Certificate[] | undefined> {
-    return continuePath(leaf, intermediates, anchor, [leaf], budget, crypto);
-}
-
-async function continuePath(
+/**
+ * A path that reaches the anchor but breaks a constraint does not end the
+ * search: the chain may hold another certificate of the same CA.
+ */
+async function hasCertificationPath(
     current: X509Certificate,
     available: X509Certificate[],
     anchor: X509Certificate,
     path: X509Certificate[],
     budget: SignatureVerificationBudget,
     crypto?: Crypto,
-): Promise<X509Certificate[] | undefined> {
+): Promise<boolean> {
     if (path.length > MAX_CHAIN_DEPTH) {
-        return undefined;
+        return false;
     }
 
     if (sameCertificate(current, anchor)) {
-        return path;
+        return isCertificationPathValid(path);
     }
 
-    if (await isIssuedBy(current, anchor, budget, crypto)) {
-        return [...path, anchor];
+    if (
+        await isIssuedBy(current, anchor, budget, crypto) &&
+        isCertificationPathValid([...path, anchor])
+    ) {
+        return true;
     }
 
     for (let index = 0; index < available.length; index += 1) {
@@ -388,7 +373,7 @@ async function continuePath(
             continue;
         }
 
-        const next = await continuePath(
+        const isFound = await hasCertificationPath(
             candidate,
             available.filter((_item, candidateIndex) => candidateIndex !== index),
             anchor,
@@ -397,12 +382,12 @@ async function continuePath(
             crypto,
         );
 
-        if (next) {
-            return next;
+        if (isFound) {
+            return true;
         }
     }
 
-    return undefined;
+    return false;
 }
 
 async function isIssuedBy(
@@ -451,6 +436,20 @@ function sameCertificate(left: X509Certificate, right: X509Certificate): boolean
 
     return leftRaw.length === rightRaw.length &&
         leftRaw.every((value, index) => value === rightRaw[index]);
+}
+
+function isCertificationPathValid(path: X509Certificate[]): boolean {
+    try {
+        assertCertificationPath(path);
+
+        return true;
+    } catch (e) {
+        if (isValidationError(e)) {
+            return false;
+        }
+
+        throw e;
+    }
 }
 
 function assertCertificationPath(path: X509Certificate[]): void {

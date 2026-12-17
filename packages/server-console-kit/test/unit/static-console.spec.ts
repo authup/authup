@@ -235,6 +235,49 @@ describe('defineStaticConsole: csp', () => {
         expect(response.headers.get('content-security-policy')).toContain('connect-src \'self\';');
     });
 
+    it('restricts forms, styles, images, fonts and the default when asked to', async () => {
+        const response = await serveOnce(defineTestConsole(), {
+            ...OPTIONS,
+            csp: defineStaticConsoleCSP({
+                origins: ['https://api.example.com'],
+                formOrigins: [],
+                defaultSrc: ['\'self\''],
+                styles: ['\'self\'', '\'unsafe-inline\''],
+                images: ['\'self\'', 'data:', 'blob:'],
+                fonts: [],
+            }),
+        });
+
+        const directives = (response.headers.get('content-security-policy') ?? '')
+            .split('; ')
+            .slice(1);
+
+        expect(directives).toEqual([
+            'connect-src \'self\' https://api.example.com',
+            'form-action \'self\'',
+            'default-src \'self\'',
+            'style-src \'self\' \'unsafe-inline\'',
+            'img-src \'self\' data: blob:',
+            'font-src \'none\'',
+            'object-src \'none\'',
+            'base-uri \'none\'',
+            'frame-ancestors \'none\'',
+        ]);
+    });
+
+    it.each([
+        { formOrigins: ['\'self\''] },
+        { formOrigins: ['https://a.example.com; script-src *'] },
+        { defaultSrc: ['\'unsafe-eval\''] },
+        { styles: ['\'self\' *'] },
+        { images: ['data:; script-src *'] },
+        { fonts: [''] },
+        { fonts: ['https://a.example.com/\0'] },
+        { images: ['https://\u4f8b.example.com'] },
+    ])('refuses the sources %j when the policy is defined', (options) => {
+        expect(() => defineStaticConsoleCSP(options)).toThrow(/not a valid content security policy source/);
+    });
+
     it.each([
         'https://a.example.com; script-src *',
         '\'unsafe-inline\'',

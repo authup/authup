@@ -12,7 +12,9 @@ import {
     PolicyDefaultValidators,
     isPermissionError,
 } from '@authup/access';
+import { isUpstreamError, isUpstreamTimeoutError } from '@authup/errors';
 import { createValidator } from '@validup/zod';
+import { Client, MemoryTransport } from 'hapic';
 import { Container } from 'validup';
 import { z } from 'zod';
 import type { OAuth2TokenPermission } from '@authup/specs';
@@ -154,6 +156,60 @@ describe('buildActor', () => {
         const actor = buildActor({ identity, grants: [grant('post_read')] });
 
         await expect(actor.permissionEvaluator.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
+    });
+
+    it('rejects with an upstream error when the catalog can not be read, then reads again', async () => {
+        const url = 'http://authup.internal/authorization';
+        const failures : unknown[] = [];
+        const client = new Client({
+            baseURL: 'http://authup.internal',
+            transport: new MemoryTransport({
+                fetch: async () => {
+                    const failure = failures.shift();
+
+                    if (Error.isError(failure)) {
+                        throw failure;
+                    }
+
+                    return failure as Response ?? Response.json({ data: buildCatalog(['post_read']), meta: {} });
+                },
+            }),
+        });
+        const catalogCache = new AuthorizationCatalogCache({ read: async () => (await client.get(url)).data.data });
+        const actor = buildActor({
+            identity, 
+            grants: [grant('post_read')], 
+            catalogCache, 
+        });
+
+        failures.push(Response.json({ message: 'nope' }, { status: 401 }), new TypeError('fetch failed'));
+
+        const refused = await actor.permissionEvaluator.evaluate({ name: 'post_read' }).catch((e: unknown) => e);
+
+        expect(isUpstreamError(refused)).toBe(true);
+        expect((refused as Error).message).not.toContain('nope');
+        expect((refused as Error).cause).toBeDefined();
+
+        const unreachable = await actor.grants!().catch((e: unknown) => e);
+
+        expect(isUpstreamError(unreachable)).toBe(true);
+        expect((unreachable as Error).message).not.toContain('authup.internal');
+
+        await expect(actor.permissionEvaluator.evaluate({ name: 'post_read' })).resolves.toBeUndefined();
+    });
+
+    it('rejects with an upstream timeout error when the catalog read runs out of time', async () => {
+        const client = new Client({ transport: new MemoryTransport({ fetch: () => new Promise<Response>(() => {}) }) });
+        const catalogCache = new AuthorizationCatalogCache({ read: async () => (await client.get('http://authup.internal/authorization', { timeout: 20 })).data });
+        const actor = buildActor({
+            identity, 
+            grants: [grant('post_read')], 
+            catalogCache, 
+        });
+
+        const error = await actor.permissionEvaluator.preEvaluate({ name: 'post_read' }).catch((e: unknown) => e);
+
+        expect(isUpstreamTimeoutError(error)).toBe(true);
     });
 
     it('exposes identity and resolves grants to bindings once', async () => {

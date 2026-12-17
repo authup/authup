@@ -24,7 +24,6 @@ import {
 import type { TrustAnchorProvisioningEntity } from '../../../../../src/core/provisioning/entities/trust-anchor/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../../../src/core/provisioning/strategy/index.ts';
 import { TrustAnchorProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/trust-anchor/index.ts';
-import { FakeClientCertificateIdentityRepository } from '../../entities/client-certificate-identity/fake-repository.ts';
 import { FakeEventService } from '../../helpers/index.ts';
 import { FakeTrustAnchorRepository } from '../../entities/trust-anchor/fake-repository.ts';
 
@@ -40,7 +39,6 @@ describe('core/provisioning/synchronizer/trust-anchor', () => {
     const realm = { id: randomUUID(), name: 'acme' } as Realm;
 
     let repository: FakeTrustAnchorRepository;
-    let certificateIdentityRepository: FakeClientCertificateIdentityRepository;
     let eventService: FakeEventService;
     const logger = createNoopLogger();
     let synchronizer: TrustAnchorProvisioningSynchronizer;
@@ -48,10 +46,8 @@ describe('core/provisioning/synchronizer/trust-anchor', () => {
     beforeEach(() => {
         repository = new FakeTrustAnchorRepository();
         eventService = new FakeEventService();
-        certificateIdentityRepository = new FakeClientCertificateIdentityRepository();
         synchronizer = new TrustAnchorProvisioningSynchronizer({
             repository,
-            certificateIdentityRepository,
             eventService,
             logger,
         });
@@ -187,11 +183,7 @@ describe('core/provisioning/synchronizer/trust-anchor', () => {
     it('should refuse removing an anchor that identities still use', async () => {
         await synchronizer.synchronize(buildInput());
 
-        certificateIdentityRepository.seed({
-            trustAnchorId: repository.getAll()[0]!.id,
-            type: 'subject',
-            value: 'CN=etl',
-        });
+        repository.uses.set(repository.getAll()[0]!.id, 1);
 
         const message = await readFailure(buildInput({}, { type: ProvisioningEntityStrategyType.ABSENT }));
 

@@ -20,6 +20,12 @@ export interface ITrustAnchorRepository extends IEntityRepository<TrustAnchor> {
 
     findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<TrustAnchor | null>;
 
+    /**
+     * How many client certificate identities name the anchor. The foreign key
+     * cascades, so a delete must refuse a used anchor itself.
+     */
+    countUses(id: string): Promise<number>;
+
     transaction<R>(fn: (repository: ITrustAnchorRepository) => Promise<R>): Promise<R>;
 }
 

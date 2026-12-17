@@ -31,6 +31,16 @@ export type PermissionCheckerDataOptions = {
     storedIdentity?: boolean,
 };
 
+export type PermissionCheckerData = {
+    data: Record<string, any>,
+    /**
+     * The check names a stored subject that is deactivated. Its identity is
+     * evaluated holding no grants; a permission check denies it outright,
+     * since a permission asking for no grant would pass it otherwise.
+     */
+    inactive: boolean,
+};
+
 /**
  * The data a permission or policy check evaluates, decided by its own
  * `identity` key (#3604):
@@ -52,7 +62,7 @@ export async function buildPermissionCheckerData(
     actor: ActorContext,
     ctx: PermissionCheckerDataContext,
     options: PermissionCheckerDataOptions = {},
-) : Promise<Record<string, any>> {
+) : Promise<PermissionCheckerData> {
     const output = { ...data };
 
     const own = toIdentityPolicyData(actor.identity);
@@ -66,13 +76,14 @@ export async function buildPermissionCheckerData(
             };
         }
 
-        return output;
+        return { data: output, inactive: false };
     }
 
     if (identity === null) {
-        return output;
+        return { data: output, inactive: false };
     }
 
+    let inactive = false;
     let evaluated : IdentityPolicyData = identity;
 
     if (isOwnIdentity(identity, own)) {
@@ -82,6 +93,8 @@ export async function buildPermissionCheckerData(
     } else {
         const subject = await authorizeCheckFor(identity, own, actor, ctx.identityResolver);
 
+        inactive = !subject.data.active;
+
         if (options.storedIdentity) {
             evaluated = toIdentityPolicyData(subject)!;
         }
@@ -89,10 +102,10 @@ export async function buildPermissionCheckerData(
 
     output[BuiltInPolicyType.IDENTITY] = {
         ...evaluated,
-        grants: await loadCheckerGrants(evaluated, own, actor, ctx),
+        grants: inactive ? [] : await loadCheckerGrants(evaluated, own, actor, ctx),
     };
 
-    return output;
+    return { data: output, inactive };
 }
 
 function isOwnIdentity(identity: unknown, own: IdentityPolicyData | undefined) : boolean {

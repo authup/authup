@@ -10,8 +10,7 @@ import type { EventName, TrustAnchor } from '@authup/core-kit';
 import { EntityConflictError } from '@authup/errors';
 import { buildEntityDiff } from '../event/index.ts';
 import type { EventRecordInput } from '../event/index.ts';
-import type { IClientCertificateIdentityRepository } from '../client-certificate-identity/types.ts';
-import type { TrustAnchorAuditFields } from './types.ts';
+import type { ITrustAnchorRepository, TrustAnchorAuditFields } from './types.ts';
 
 export function pickTrustAnchorAuditFields(entity: TrustAnchor): TrustAnchorAuditFields {
     return {
@@ -54,10 +53,10 @@ export function buildTrustAnchorEvent(
  */
 export async function assertTrustAnchorUnused(
     entity: TrustAnchor,
-    repository: Pick<IClientCertificateIdentityRepository, 'findManyBy'>,
+    repository: Pick<ITrustAnchorRepository, 'countUses'>,
     label = 'The trust anchor',
 ): Promise<void> {
-    const { length: uses } = await repository.findManyBy({ trustAnchorId: entity.id });
+    const uses = await repository.countUses(entity.id);
 
     if (uses > 0) {
         throw new EntityConflictError(`${label} is still in use (${uses} reference${uses === 1 ? '' : 's'}).`);

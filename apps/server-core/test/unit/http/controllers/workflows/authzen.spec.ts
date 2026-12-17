@@ -168,6 +168,40 @@ describe('src/http/controllers/workflows/authzen', () => {
         );
     });
 
+    it('denies an inactive subject, whatever the permission asks for', async () => {
+        const { data: subject } = await suite.client.user.create(createFakeUser());
+        const { data: userRead } = await suite.client.permission.getOne(PermissionName.USER_READ);
+
+        await suite.client.userPermission.create({ userId: subject.id, permissionId: userRead.id });
+
+        // a permission without a policy, which passes without a grant
+        const open = uniqueName('open');
+        const { data: permission } = await suite.client.permission.create({ name: open, realmId: null });
+        const { data: links } = await suite.client.permissionPolicy.getMany({ filters: { permissionId: permission.id } });
+
+        await Promise.all(links.map((link) => suite.client.permissionPolicy.delete(link.id)));
+
+        const ask = async () => {
+            const { evaluations } = await suite.client.authzen.evaluateMany({
+                subject: subjectOf(subject),
+                resource,
+                evaluations: [
+                    { action: { name: PermissionName.USER_READ } },
+                    { action: { name: open } },
+                ],
+            });
+            const check = await suite.client.permission.check(open, { identity: { type: 'user', id: subject.id } });
+
+            return [...evaluations.map((entry) => entry.decision), check.status];
+        };
+
+        expect(await ask()).toEqual([true, true, 'success']);
+
+        await suite.client.user.update(subject.id, { active: false });
+
+        expect(await ask()).toEqual([false, false, 'error']);
+    });
+
     it('evaluates the definition the action owner names', async () => {
         const { data: owner } = await suite.client.client.create(createFakeClient());
         const name = uniqueName('owned');

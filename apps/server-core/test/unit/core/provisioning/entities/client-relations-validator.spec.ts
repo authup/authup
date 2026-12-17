@@ -7,6 +7,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { ValidatorGroup } from '@authup/kit';
+import { flattenIssueItems } from '@ebec/core';
+import { isValidupError } from 'validup';
 import { describe, expect, it } from 'vitest';
 import { ClientProvisioningRelationsValidator } from '../../../../../src/core/provisioning/entities/client/relations-validator.ts';
 import type { ClientProvisioningRelations } from '../../../../../src/core/provisioning/entities/client/index.ts';
@@ -187,7 +189,14 @@ describe('core/provisioning/entities/client certificateIdentities', () => {
             value: '/etl',
         }, 'value'],
     ])('should refuse %s at its field', async (_label, attributes, field) => {
-        await expect(run(attributes)).rejects.toMatchObject({ issues: [expect.objectContaining({ path: ['certificateIdentities', 0, 'attributes', field] })] });
+        const error = await run(attributes).catch((e: unknown) => e);
+
+        if (!isValidupError(error)) {
+            throw new Error('The run did not reject with a ValidupError.');
+        }
+
+        expect(flattenIssueItems(error.issues).map((issue) => issue.path))
+            .toEqual([['certificateIdentities', 0, 'attributes', field]]);
     });
 
     it.each([

@@ -156,7 +156,15 @@ export class ClientCertificateIdentityService extends AbstractEntityService impl
 
         await this.repository.checkUniqueness(entity);
 
-        return this.repository.save(entity);
+        return this.repository.transaction(async (repository) => {
+            // The foreign key alone does not hold off a delete of the anchor,
+            // which would cascade to the identity created here.
+            if (!await repository.lockTrustAnchor(entity.trustAnchorId)) {
+                throw new EntityNotFoundError();
+            }
+
+            return repository.save(entity);
+        });
     }
 
     async delete(

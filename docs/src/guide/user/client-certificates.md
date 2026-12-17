@@ -147,8 +147,8 @@ can obtain a certificate for this name from the CA may act as the client.
 
 #### URI
 
-The URI is compared as it is, including the letter case. It must be absolute
-and free of whitespace. This fits workload identities such as SPIFFE: add the
+The URI is compared as it is, including the letter case. It must be absolute,
+free of whitespace and without malformed percent escapes (`%GG`). This fits workload identities such as SPIFFE: add the
 CA of the trust domain as a trust anchor and the SPIFFE ID of the workload,
 for example `spiffe://example.org/ns/prod/sa/etl`, as the value.
 
@@ -172,18 +172,31 @@ stay the same.
 ### Change the CA of a client
 
 Replace the CA without downtime by letting both CAs vouch for a while.
-Every step below keeps the certificates in use working:
 
-1. If the client has no certificate identity yet, it is still on the URI SAN
-   rule, and its first identity switches that rule off. Add an identity for
-   the **current** CA first, with a value of the certificate in use, such as
-   its subject or the client URI. Skip this step when the client already has one.
+A client without a certificate identity is still on the URI SAN rule, and its
+first identity switches that rule off. From then on, a certificate in use that
+no identity matches is refused, so the identities must cover **every**
+certificate in use. A `subject` identity covers one subject only. Every
+certificate accepted under the URI SAN rule carries the client's own URI, so an
+identity of the type `uri` with that URI covers all of them below one CA, except
+a certificate with too many alternative names (see the limits above).
+
+When all certificates in use come from one CA, the steps below interrupt
+nothing. With several CAs, step 1 has a short gap:
+
+1. Skip this step when the client already has an identity. Otherwise add an
+   identity with the **current** CA, the type `uri` and the client's own URI,
+   for example `urn:authup:client:4e88f4b8-9d93-4da4-97d3-34c91fddc4e2`. When
+   the certificates in use come from several CAs, add one such identity per CA.
+   Only the first one switches the rule off, so start with the CA most
+   certificates come from and add the others right after it: until then, their
+   certificates are refused.
 2. Add the new CA as a [trust anchor](./trust-anchors.md).
 3. Add a certificate identity for the client with the new anchor and a value
    of its new certificate. The identity of the current CA stays.
 4. Roll out the new client certificates. Both old and new certificates
    authenticate during this time.
-5. Delete the identity of the old CA, then disable or delete the old anchor
+5. Delete every identity of the old CA, then disable or delete the old anchor
    once no other client uses it.
 
 If the client holds token exchange capabilities, the server also requires

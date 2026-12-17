@@ -34,6 +34,7 @@ export default defineComponent({
 <template>
     <div>
         <AIdentityProviderForm
+            :realm-id="realmManagementId"
             @created="handleCreated"
             @failed="handleFailed"
         />
