@@ -293,6 +293,12 @@
                     "default": "disabled",
                     "x-authup-env": "CERTIFICATE_SOURCE"
                 },
+                "forwardAuthEnabled": {
+                    "type": "boolean",
+                    "description": "Serve GET /forward-auth, through which a reverse proxy asks whether the TLS client certificate of a request belongs to an active client, and whether that client holds a permission the proxy names. It checks client certificates only; an API that receives tokens uses the introspection endpoint.",
+                    "default": false,
+                    "x-authup-env": "FORWARD_AUTH_ENABLED"
+                },
                 "trustProxy": {
                     "anyOf": [
                         {
