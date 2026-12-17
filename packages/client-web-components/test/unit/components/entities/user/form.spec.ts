@@ -168,7 +168,7 @@ async function submit(entity: User, canManage: boolean) {
 }
 
 // The admin-only keys are gated on the payload, not only in the template: a
-// self-edit is evaluated against `system.user-names-self-manage`, an inverted
+// self-edit is evaluated against `system.user_names_self_manage`, an inverted
 // ATTRIBUTE_NAMES policy that denies on key PRESENCE rather than on a changed
 // value, so posting them at their unchanged values rejected every account
 // console profile save.

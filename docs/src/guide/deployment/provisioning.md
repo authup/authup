@@ -405,7 +405,7 @@ Example: defining a realm-match policy with custom settings:
 ```yaml
 policies:
   - attributes:
-      name: system.realm-match
+      name: system.realm_match
       type: realmMatch
       builtIn: true
     extraAttributes:

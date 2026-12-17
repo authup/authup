@@ -53,9 +53,9 @@ export enum BuiltInPolicyType {
 export const SystemPolicyName = {
     DEFAULT: 'system.default',
     IDENTITY: 'system.identity',
-    PERMISSION_BINDING: 'system.permission-binding',
-    REALM_MATCH: 'system.realm-match',
-    CLIENT_OWNED: 'system.client-owned',
-    CLIENT_NAMES_SELF_MANAGE: 'system.client-names-self-manage',
-    USER_NAMES_SELF_MANAGE: 'system.user-names-self-manage',
+    PERMISSION_BINDING: 'system.permission_binding',
+    REALM_MATCH: 'system.realm_match',
+    CLIENT_OWNED: 'system.client_owned',
+    CLIENT_NAMES_SELF_MANAGE: 'system.client_names_self_manage',
+    USER_NAMES_SELF_MANAGE: 'system.user_names_self_manage',
 } as const;

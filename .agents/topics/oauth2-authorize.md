@@ -357,7 +357,7 @@ failure is `access_denied` (400, neutral message, no oracle).
   `AuthorizeController.confirm` returns 200 `{ url: ...?error=access_denied }`;
   unverified means a 400 body and a terminal card. `redirectUri`/`state` are
   non-enumerable fields on `OAuth2AccessDeniedError`, so they never serialize.
-- **Guardrails**: `accessPolicyId` is in the `system.client-names-self-manage`
+- **Guardrails**: `accessPolicyId` is in the `system.client_names_self_manage`
   denylist and absent from `ClientSummary`. `ClientService.save` refuses a
   policy of another realm (`assertAccessPolicyRealm`; global allowed; checked
   only when the reference changes). Every leg evaluates with the client's

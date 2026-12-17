@@ -14,7 +14,7 @@ A client-owned policy is referenced only by rows of its own client (its tree, pe
 Layer 1: Permission-level policies (from auth_permission_policies)
   └── system.default (composite, UNANIMOUS)
         ├── system.identity
-        └── system.permission-binding   (also enforces the realmScope enum + Layer-2 policy)
+        └── system.permission_binding   (also enforces the realmScope enum + Layer-2 policy)
 
 Layer 2: per-grant junction (from role-permission.policyId + realmScope, etc.)
   ├── realmScope enum  (coarse realm reach: own / ownOrNull / any)
@@ -22,7 +22,7 @@ Layer 2: per-grant junction (from role-permission.policyId + realmScope, etc.)
 ```
 
 - Both layers must pass. Layer 1 runs in `PermissionEvaluator` (`@authup/access`).
-- `system.permission-binding` is evaluated by `IdentityPermissionBindingPolicyEvaluator`
+- `system.permission_binding` is evaluated by `IdentityPermissionBindingPolicyEvaluator`
   (`@authup/access`, registered for `PERMISSION_BINDING` by server-core's policy engine,
   `core/security/policy/engine.ts`). It evaluates the per-grant disjunction: access iff some
   grant passes BOTH its `realmScope` match against the resource realm AND its own `policyId`
@@ -520,15 +520,15 @@ stripping in services.
 
 | Permission | Identity type | Denylist policy |
 |---|---|---|
-| `client_self_manage` | client | `system.client-names-self-manage` (`invert: true`) |
-| `user_self_manage` | user (own User columns and own UserAttribute rows) | `system.user-names-self-manage` (`invert: true`) |
+| `client_self_manage` | client | `system.client_names_self_manage` (`invert: true`) |
+| `user_self_manage` | user (own User columns and own UserAttribute rows) | `system.user_names_self_manage` (`invert: true`) |
 
 Defaults (declared in `app/modules/provisioning/sources/default/module.ts`):
 
 | Policy | Denylist `names` |
 |---|---|
-| `system.client-names-self-manage` | `active, realmId, pathId, authMethod, tokenBindingMethod, secretHashed, secretEncrypted, grantTypes, accessPolicyId` |
-| `system.user-names-self-manage` | `active, nameLocked, status, statusMessage, realmId, pathId, emailVerified` |
+| `system.client_names_self_manage` | `active, realmId, pathId, authMethod, tokenBindingMethod, secretHashed, secretEncrypted, grantTypes, accessPolicyId` |
+| `system.user_names_self_manage` | `active, nameLocked, status, statusMessage, realmId, pathId, emailVerified` |
 
 - Client: `authMethod` (switching away from `secret` clears it), `tokenBindingMethod`, the
   storage flags (downgrade persists plaintext), and the admission controls `grantTypes` /
@@ -609,7 +609,7 @@ Defaults (declared in `app/modules/provisioning/sources/default/module.ts`):
     Every gated site supplies the key (`RecordTarget.owner`, `EntityUpdateEvaluationResolvers.owner`:
     a permission, role or policy row's own `clientId`, a junction's definition owner, for role-permission
     the ROLE). Absent in a settled evaluation it is unevaluable and fails, never inverted;
-    in a preliminary one it pends. Never matches a user. Backs the built-in `system.client-owned`
+    in a preliminary one it pends. Never matches a user. Backs the built-in `system.client_owned`
     policy. A grant carrying it is delegable like any held grant and keeps the policy, which
     then reads the new holder's definitions: a `client_admin` client can make another client
     admin of its own definitions, and revoking the first does not revoke the copy.

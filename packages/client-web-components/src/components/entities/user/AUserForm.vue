@@ -253,7 +253,7 @@ export default defineComponent({
             try {
                 // The admin-only keys have to be gated on the PAYLOAD, not only
                 // in the template: a self-edit is evaluated against the
-                // `system.user-names-self-manage` denylist, which denies on key
+                // `system.user_names_self_manage` denylist, which denies on key
                 // presence rather than on a changed value, so posting them at
                 // their unchanged values rejects the whole save.
                 const hasAttributes = Object.keys(attributes.value.patch).length > 0;

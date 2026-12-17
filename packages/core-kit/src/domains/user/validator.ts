@@ -143,7 +143,7 @@ export class UserValidator extends Container<User> {
 
         // Admin-settable, like `active`, so an operator can vouch for an address
         // an activation round-trip never covered. Denied on the self-edit path
-        // by `system.user-names-self-manage` (#3519).
+        // by `system.user_names_self_manage` (#3519).
         this.mount(
             'emailVerified',
             { optional: true },

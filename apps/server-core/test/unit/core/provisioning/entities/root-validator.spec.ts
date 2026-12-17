@@ -181,6 +181,26 @@ describe('core/provisioning/entities/root-validator', () => {
         expect(relations!.globalPermissionsRealmScopeOverrides).toEqual({ [RealmScope.OWN_OR_NULL]: ['realm_read'] });
     });
 
+    it('should refuse a policy under the old name of a built-in one and name the new one', async () => {
+        const issues = await readIssues(run({
+            policies: [
+                {
+                    attributes: {
+                        name: 'system.user-names-self-manage',
+                        type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                        invert: true,
+                        builtIn: true,
+                    },
+                    extraAttributes: { names: ['active'] },
+                },
+            ],
+        }));
+
+        expect(issues).toHaveLength(1);
+        expect(issues[0].path).toEqual(['policies', 0, 'attributes', 'name']);
+        expect(issues[0].message).toContain('system.user_names_self_manage');
+    });
+
     it('should validate and preserve top-level policies including children', async () => {
         const output = await run({
             policies: [
