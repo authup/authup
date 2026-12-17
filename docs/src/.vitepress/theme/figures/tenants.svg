@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-label="Staff of two customers sign in to their own realm in one Authup, and one application receives tokens that name the realm">
+    <defs><marker id="figure-tenants" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" class="head"/></marker></defs>
+    <rect class="box yours" x="10" y="55" width="140" height="76" rx="12"/>
+    <text class="title" x="80" y="89">Acme</text>
+    <text class="muted" x="80" y="108">their staff</text>
+    <rect class="box yours" x="10" y="185" width="140" height="76" rx="12"/>
+    <text class="title" x="80" y="219">Globex</text>
+    <text class="muted" x="80" y="238">their staff</text>
+    <rect class="panel" x="248" y="10" width="250" height="280" rx="18"/>
+    <text class="label" x="266" y="35">Authup</text>
+    <rect class="box authup" x="268" y="50" width="210" height="86" rx="12"/>
+    <text class="title" x="373" y="89">Realm acme</text>
+    <text class="muted" x="373" y="108">users, roles, keys</text>
+    <rect class="box authup" x="268" y="180" width="210" height="86" rx="12"/>
+    <text class="title" x="373" y="219">Realm globex</text>
+    <text class="muted" x="373" y="238">users, roles, keys</text>
+    <path class="arrow" d="M150 93H266" marker-end="url(#figure-tenants)"/>
+    <text class="arrow-label" x="200" y="84">sign in</text>
+    <path class="arrow" d="M150 223H266" marker-end="url(#figure-tenants)"/>
+    <text class="arrow-label" x="200" y="214">sign in</text>
+    <rect class="box yours" x="606" y="118" width="144" height="80" rx="12"/>
+    <text class="title" x="678" y="154">Your app</text>
+    <text class="muted" x="678" y="173">one installation</text>
+    <path class="arrow" d="M478 93H678V116" marker-end="url(#figure-tenants)"/>
+    <text class="arrow-label" x="590" y="84">token for acme</text>
+    <path class="arrow" d="M478 223H678V200" marker-end="url(#figure-tenants)"/>
+    <text class="arrow-label" x="590" y="242">token for globex</text>
+</svg>

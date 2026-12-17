@@ -139,8 +139,12 @@ export default defineConfig({
                     text: 'Overview',
                     items: [
                         {
-                            text: 'What is Authup?',
+                            text: 'What is it?',
                             link: '/getting-started/', 
+                        },
+                        {
+                            text: 'Why?',
+                            link: '/getting-started/why',
                         },
                         {
                             text: 'Features',
@@ -149,10 +153,6 @@ export default defineConfig({
                         {
                             text: 'Architecture',
                             link: '/getting-started/architecture', 
-                        },
-                        {
-                            text: 'API Comparison',
-                            link: '/getting-started/comparison',
                         },
                         {
                             text: 'Guides',
@@ -462,6 +462,10 @@ export default defineConfig({
                         {
                             text: 'Query Reference',
                             link: '/guide/development/api-query-reference',
+                        },
+                        {
+                            text: 'API Comparison',
+                            link: '/getting-started/comparison',
                         },
                         {
                             text: 'Examples',

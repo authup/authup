@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-label="The app signs in at Authup, sends the token to your API, the API checks it with Authup and queries its own database">
+    <defs><marker id="figure-app-and-api" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" class="head"/></marker></defs>
+    <rect class="box yours" x="10" y="110" width="150" height="80" rx="12"/>
+    <text class="title" x="85" y="146">Your app</text>
+    <text class="muted" x="85" y="165">web or mobile</text>
+    <rect class="box authup" x="340" y="10" width="190" height="90" rx="12"/>
+    <text class="title" x="435" y="60">Authup</text>
+    <rect class="box api" x="340" y="200" width="190" height="90" rx="12"/>
+    <text class="title" x="435" y="250">Your API</text>
+    <rect class="box store" x="630" y="205" width="120" height="80" rx="12"/>
+    <text class="title" x="690" y="250">Your data</text>
+    <path class="arrow" d="M60 110V35H338" marker-end="url(#figure-app-and-api)"/>
+    <text class="arrow-label" x="210" y="26">1 sign in</text>
+    <path class="arrow" d="M340 75H110V108" marker-end="url(#figure-app-and-api)"/>
+    <text class="arrow-label" x="222" y="66">2 token</text>
+    <path class="arrow" d="M85 190V245H338" marker-end="url(#figure-app-and-api)"/>
+    <text class="arrow-label" x="212" y="236">3 request with token</text>
+    <path class="arrow" d="M435 200V102" marker-end="url(#figure-app-and-api)"/>
+    <text class="arrow-label start" x="446" y="155">4 what may this user do?</text>
+    <path class="arrow" d="M530 245H628" marker-end="url(#figure-app-and-api)"/>
+    <text class="arrow-label" x="579" y="236">5 query</text>
+</svg>

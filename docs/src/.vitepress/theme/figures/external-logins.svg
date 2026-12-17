@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-label="Several applications use one Authup, which signs people in with an external provider, a company directory or a local account">
+    <defs><marker id="figure-external-logins" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" class="head"/></marker></defs>
+    <rect class="box yours" x="10" y="20" width="140" height="60" rx="12"/>
+    <text class="title" x="80" y="55">Shop</text>
+    <rect class="box yours" x="10" y="120" width="140" height="60" rx="12"/>
+    <text class="title" x="80" y="155">Intranet</text>
+    <rect class="box yours" x="10" y="220" width="140" height="60" rx="12"/>
+    <text class="title" x="80" y="255">Mobile app</text>
+    <rect class="box authup" x="290" y="85" width="190" height="130" rx="12"/>
+    <text class="title" x="385" y="137">Authup</text>
+    <text class="muted" x="385" y="156">links the accounts,</text>
+    <text class="muted" x="385" y="175">assigns roles</text>
+    <path class="arrow" d="M150 50H220V125H288" marker-end="url(#figure-external-logins)"/>
+    <path class="arrow" d="M150 150H288" marker-end="url(#figure-external-logins)"/>
+    <text class="arrow-label" x="190" y="141">one login</text>
+    <path class="arrow" d="M150 250H220V175H288" marker-end="url(#figure-external-logins)"/>
+    <rect class="box store" x="588" y="20" width="164" height="76" rx="12"/>
+    <text class="title" x="670" y="54">Google, GitHub</text>
+    <text class="muted" x="670" y="73">OAuth2, OIDC</text>
+    <rect class="box store" x="588" y="112" width="164" height="76" rx="12"/>
+    <text class="title" x="670" y="146">Company directory</text>
+    <text class="muted" x="670" y="165">LDAP</text>
+    <rect class="box store" x="588" y="204" width="164" height="76" rx="12"/>
+    <text class="title" x="670" y="238">Local account</text>
+    <text class="muted" x="670" y="257">in Authup itself</text>
+    <path class="arrow" d="M480 125H540V58H586" marker-end="url(#figure-external-logins)"/>
+    <path class="arrow" d="M480 150H586" marker-end="url(#figure-external-logins)"/>
+    <path class="arrow" d="M480 175H540V242H586" marker-end="url(#figure-external-logins)"/>
+</svg>

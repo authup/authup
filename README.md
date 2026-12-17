@@ -5,9 +5,9 @@
 <h1 align="center">Authup</h1>
 
 <p align="center">
-    <b>Self-hostable identity and access management for your applications and APIs.</b><br>
-    Login pages, OAuth 2.0 and OpenID Connect, second factors, external logins and permissions,<br>
-    in one process that any language can talk to.
+    <b>Login for your app, and control over which records each user may see.</b><br>
+    Self-hosted identity and access management: OAuth 2.0 and OpenID Connect, second factors,<br>
+    external logins, and permissions for Authup's own data and for yours.
 </p>
 
 <p align="center">
@@ -38,7 +38,27 @@
 
 ## Why Authup?
 
-Every application with users ends up building the same layer: login and password reset pages, sessions and tokens, a second factor, "Sign in with GitHub", an admin screen, and permission checks spread through every API. Authup is that layer, run as a service and spoken to over open standards.
+A login alone gives your application a user and perhaps a list of roles. Authup also decides which records each user may see. It does this for its own users, roles and sessions, and your services can use the same rules for their data:
+
+| | Works from |
+|---|---|
+| **Lists of users, roles and sessions** that contain only what the caller may see | Any language, over the REST API |
+| **One decision about your data**: may this user edit this project? | Any language, over HTTP ([AuthZEN](https://openid.net/specs/authorization-api-1_0.html)) |
+| **Lists of your own data**, filtered in your database query | JavaScript and TypeScript |
+
+In TypeScript, once you have the evaluator of the signed-in user, the filter for your own list is one call:
+
+```typescript
+const scope = await scopeReadQuery(query, authorization, { names: ['project_read'] });
+// a user limited to the active projects of their own tenant:
+// WHERE realmId = <tenant> AND status = 'active'
+```
+
+The rule lives in Authup, not in your endpoints: change the policy in the admin console, and the result follows without a change to your code.
+
+[Why Authup?](https://authup.org/getting-started/why) explains when it fits and how it differs from Keycloak, authentik and Zitadel.
+
+### What you get
 
 | Concern | With Authup |
 |---|---|
@@ -56,7 +76,8 @@ Every application with users ends up building the same layer: login and password
 
 ### What sets Authup apart
 
-- **Authorization is built in.** Permissions are granted to roles, users and clients with a realm reach and optional policies, not just roles in a token.
+- **Permissions become database filters.** The lists of the Authup API load only the rows the caller may see, and JavaScript and TypeScript services can filter their own tables the same way.
+- **Login and authorization in one system.** Permissions are granted to roles, users and clients with a realm reach and optional policies, with no second service to keep in sync.
 - **The same model runs in your services.** [`@authup/access`](https://github.com/authup/authup/tree/master/packages/access) evaluates the permissions Authup reports for a token with the server's own rules.
 - **One query language for the whole API.** Filters with `and` / `or`, relations, sorting and paging work the same on every collection, not only on users, and 13 entities can be counted per hour, day or month. See the [comparison with Keycloak, authentik and Zitadel](https://authup.org/getting-started/comparison).
 - **One process.** API, login pages and consoles start with `npx authup start` and split into replicas when you need them.
