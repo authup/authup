@@ -97,14 +97,14 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
 
     it('should remove nothing when two clients wait for one value', async () => {
         const second = {
-            ...client, 
-            id: randomUUID(), 
-            name: 'second-job', 
+            ...client,
+            id: randomUUID(),
+            name: 'second-job',
         } as Client;
         const third = {
-            ...client, 
-            id: randomUUID(), 
-            name: 'third-job', 
+            ...client,
+            id: randomUUID(),
+            name: 'third-job',
         } as Client;
 
         await synchronizer.synchronize(buildInput());
@@ -121,9 +121,9 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
 
     it('should move a value once when the file declares it twice for one client', async () => {
         const second = {
-            ...client, 
-            id: randomUUID(), 
-            name: 'second-job', 
+            ...client,
+            id: randomUUID(),
+            name: 'second-job',
         } as Client;
 
         await synchronizer.synchronize(buildInput());
@@ -139,9 +139,9 @@ describe('core/provisioning/synchronizer/client-certificate-identity', () => {
 
     it('should tell how the final step changes the uses of each anchor', async () => {
         const second = {
-            ...client, 
-            id: randomUUID(), 
-            name: 'second-job', 
+            ...client,
+            id: randomUUID(),
+            name: 'second-job',
         } as Client;
         const context: ProvisioningSynchronizeContext = {
             defer: () => {},

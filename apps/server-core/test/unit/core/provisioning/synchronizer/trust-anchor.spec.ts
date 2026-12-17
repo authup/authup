@@ -217,9 +217,9 @@ describe('core/provisioning/synchronizer/trust-anchor', () => {
         const run = (change: number) => synchronizer.synchronizeMany(
             [buildInput({}, absent), buildInput({ name: 'used-ca' }, absent)],
             {
-                defer: () => {}, 
-                finalize, 
-                trustAnchorUses: new Map([[used.id, change]]), 
+                defer: () => {},
+                finalize,
+                trustAnchorUses: new Map([[used.id, change]]),
             },
         );
 
