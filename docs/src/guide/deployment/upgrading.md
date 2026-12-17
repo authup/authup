@@ -14,7 +14,9 @@ console's landing page. The transitional redirect to the status document is gone
 
 **Action required:** a client that still reads the status document from `/` has to read
 `GET /.well-known/authup-configuration`. That covers `client.status.get()` of `@authup/core-http-kit`
-up to `v1.0.0-beta.77`, and scripts or probes of your own.
+up to `v1.0.0-beta.77`, and scripts of your own. Point a health probe that requests `/` at `/readyz`:
+on a server that runs without the consoles (`authup start core`), that process does not serve the landing
+page, so a probe following the redirect can fail.
 
 ### PKCE accepts `S256` only
 
