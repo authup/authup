@@ -302,7 +302,7 @@ export class PathService extends AbstractEntityService implements IPathService {
                     return { descendant, path };
                 });
 
-                // Users and clients follow their folder by id and are not
+                // The rows filed under a folder follow it by id and are not
                 // touched.
                 for (const item of rewritten) {
                     item.descendant.path = item.path;

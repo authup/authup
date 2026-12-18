@@ -116,11 +116,12 @@ describe('src/http/controllers/path', () => {
 
     it('should list the subtree through the path prefix filter', async () => {
         // `sales/~` is the simple dialect's startsWith: the DESCENDANTS, never
-        // the folder itself, so the two queries together are the subtree.
+        // the folder itself, so the two queries together are the subtree. The
+        // realm filter keeps folders of other specs out of the answer.
         const descendants = await httpRequest(
             suite,
             'GET',
-            `/paths?filter[path]=${encodeURIComponent('sales/~')}`,
+            `/paths?filter[realmId]=${realm.id}&filter[path]=${encodeURIComponent('sales/~')}`,
             { headers: { Authorization: ADMIN_AUTHORIZATION } },
         );
 
@@ -133,7 +134,7 @@ describe('src/http/controllers/path', () => {
         const self = await httpRequest(
             suite,
             'GET',
-            '/paths?filter[path]=sales',
+            `/paths?filter[realmId]=${realm.id}&filter[path]=sales`,
             { headers: { Authorization: ADMIN_AUTHORIZATION } },
         );
 
@@ -397,16 +398,24 @@ describe('src/http/controllers/path', () => {
         await suite.client.path.delete(folder.id);
     });
 
-    it('should list a realm_admin only the folders of its own realm', async () => {
+    it('should list a realm_admin the folders of its own realm and global ones, never a foreign one', async () => {
         const { data } = await realmAdmin.path.getMany();
 
         // the reach compiles into the WHERE, so the foreign rows are absent
         // from the page AND from the total
         expect(data.length).toBeGreaterThan(0);
-        expect(data.every((entity) => entity.realmId === otherRealm.id)).toBe(true);
-        expect(data.some((entity) => entity.path === 'engineering')).toBe(true);
+        expect(data.every((entity) => entity.realmId === null || entity.realmId === otherRealm.id)).toBe(true);
         expect(data.some((entity) => entity.id === berlin.id)).toBe(false);
         expect(data.some((entity) => entity.id === sales.id)).toBe(false);
+
+        const { data: own } = await realmAdmin.path.getMany({ filters: { realmId: otherRealm.id } });
+
+        expect(own.some((entity) => entity.path === 'engineering')).toBe(true);
+
+        const { data: foreign, meta } = await realmAdmin.path.getMany({ filters: { realmId: realm.id } });
+
+        expect(foreign).toEqual([]);
+        expect(meta.total).toEqual(0);
     });
 
     it('should refuse a realm_admin the single read of a foreign folder', async () => {

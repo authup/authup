@@ -5,10 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { randomUUID } from 'node:crypto';
 import { BuiltInPolicyType, RealmScope } from '@authup/access';
 import { PermissionName } from '@authup/core-kit';
 import type { Client, Role, User } from '@authup/core-kit';
 import { Client as HTTPClient } from '@authup/core-http-kit';
+import type { IClient } from '@authup/core-http-kit';
 import { ErrorCode } from '@authup/errors';
 import {
     afterAll,
@@ -20,10 +22,24 @@ import {
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeClient,
+    createFakePermission,
     createFakeRole,
     createFakeUser,
     expectClientError,
 } from '../../../../utils/index.ts';
+import { createFakeTimePolicy } from '../../../../utils/domains/policy.ts';
+
+/**
+ * What the role, permission and policy apis share, so one block covers them.
+ */
+type DefinitionAPI = {
+    getOne(id: string): Promise<{ data: { id: string } }>,
+    getMany(query: Record<string, any>): Promise<{ data: { id: string }[] }>,
+};
+
+function pickDefinitionAPI(client: IClient, type: 'role' | 'permission' | 'policy'): DefinitionAPI {
+    return client[type];
+}
 
 /**
  * A record policy is evaluated on the row, whatever part of it the request
@@ -174,6 +190,103 @@ describe('record policy (field projection)', () => {
                 realmId,
                 clientId: null,
             }]);
+        });
+    });
+
+    describe('folder names in an attribute name allowlist', () => {
+        const refusal = { status: 403, code: ErrorCode.PERMISSION_EVALUATION_FAILED };
+
+        // two allowlists naming every field of the row, which differ in the
+        // folder alone; the unloaded relations read as keys of the row too
+        const createReaders = async (permissionName: `${PermissionName}`, row: object) => {
+            const names = [...Object.keys(row), 'realm', 'client', 'parent', 'children']
+                .filter((name) => name !== 'pathId' && name !== 'path');
+
+            const create = (suffix: string, list: string[]) => {
+                const name = `folder-allowlist-${permissionName}-${suffix}-${randomUUID()}`;
+
+                return createReader(name, permissionName, {
+                    name,
+                    type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                    invert: false,
+                    names: list,
+                });
+            };
+
+            return {
+                without: await create('without', names),
+                complete: await create('complete', [...names, 'pathId', 'path']),
+            };
+        };
+
+        describe.each([
+            {
+                type: 'role' as const,
+                permissionName: PermissionName.ROLE_READ,
+                create: () => suite.client.role.create({ ...createFakeRole(), realmId }),
+            },
+            {
+                type: 'permission' as const,
+                permissionName: PermissionName.PERMISSION_READ,
+                create: () => suite.client.permission.create({ ...createFakePermission(), realmId }),
+            },
+            {
+                type: 'policy' as const,
+                permissionName: PermissionName.PERMISSION_READ,
+                create: () => suite.client.policy.create({ ...createFakeTimePolicy(), realmId }),
+            },
+        ])('$type read', ({
+            type,
+            permissionName,
+            create,
+        }) => {
+            let without: DefinitionAPI;
+            let complete: DefinitionAPI;
+            let id: string;
+
+            beforeAll(async () => {
+                ({ data: { id } } = await create());
+
+                const { data: row } = await pickDefinitionAPI(suite.client, type).getOne(id);
+
+                const readers = await createReaders(permissionName, row);
+
+                without = pickDefinitionAPI(readers.without, type);
+                complete = pickDefinitionAPI(readers.complete, type);
+            });
+
+            it('should refuse the record without the folder names and answer it with them', async () => {
+                await expectClientError(() => without.getOne(id), refusal);
+
+                expect((await complete.getOne(id)).data.id).toEqual(id);
+            });
+
+            it('should omit the row from a list without the folder names and contain it with them', async () => {
+                expect((await without.getMany({ filters: { id } })).data).toEqual([]);
+                expect((await complete.getMany({ filters: { id } })).data.map((row) => row.id)).toEqual([id]);
+            });
+        });
+
+        it('should decide a role update and a role delete alike', async () => {
+            const { data: { id } } = await suite.client.role.create({ ...createFakeRole(), realmId });
+            const { data: row } = await suite.client.role.getOne(id);
+
+            const updaters = await createReaders(PermissionName.ROLE_UPDATE, row);
+
+            await expectClientError(() => updaters.without.role.update(id, { description: 'refused' }), refusal);
+            expect((await suite.client.role.getOne(id)).data.description).toEqual(row.description);
+
+            const { data: updated } = await updaters.complete.role.update(id, { description: 'updated' });
+
+            expect(updated.description).toEqual('updated');
+
+            const deleters = await createReaders(PermissionName.ROLE_DELETE, row);
+
+            await expectClientError(() => deleters.without.role.delete(id), refusal);
+            expect((await suite.client.role.getOne(id)).data.id).toEqual(id);
+
+            await deleters.complete.role.delete(id);
+            await expectClientError(() => suite.client.role.getOne(id), { status: 404 });
         });
     });
 
