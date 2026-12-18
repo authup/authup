@@ -157,7 +157,7 @@ describe('record policy (field projection)', () => {
                 type: BuiltInPolicyType.ATTRIBUTE_NAMES,
                 invert: false,
                 // the unloaded relations read as keys of the row too
-                names: ['name', 'realmId', 'clientId', 'realm', 'client'],
+                names: ['name', 'realmId', 'clientId', 'realm', 'client', 'path'],
             });
         });
 

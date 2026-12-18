@@ -15,7 +15,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { ensurePath } from '../../../../../src/core/entities/path/helpers.ts';
+import { assertPathAssignable, ensurePath } from '../../../../../src/core/entities/path/helpers.ts';
 import { createFakePath } from '../../../../utils/domains/index.ts';
 import { FakePathRepository } from './fake-repository.ts';
 
@@ -133,5 +133,42 @@ describe('core/entities/path/helpers', () => {
 
         expect(leaf.id).toBe(winner!.id);
         expect((await repository.findManyBy({ realmId })).length).toBe(1);
+    });
+
+    describe('assertPathAssignable', () => {
+        it.each([
+            ['a folder of the realm of the row', (realm: string) => realm, (realm: string) => realm],
+            ['a realm id spelled in another case', (realm: string) => realm.toUpperCase(), (realm: string) => realm],
+            ['a global folder for a row of a realm', () => null, (realm: string) => realm],
+            ['a global folder for a global row', () => null, () => null],
+        ])('should accept %s', async (_name, folderRealm, rowRealm) => {
+            const folder = repository.seed(createFakePath({ realmId: folderRealm(realmId) }));
+
+            await expect(assertPathAssignable(repository, folder.id, rowRealm(realmId))).resolves.toBeUndefined();
+        });
+
+        it('should refuse a folder of another realm', async () => {
+            const folder = repository.seed(createFakePath({ realmId: randomUUID() }));
+
+            await expect(assertPathAssignable(repository, folder.id, realmId))
+                .rejects.toThrow('The path belongs to another realm.');
+        });
+
+        it('should refuse a folder of a realm for a global row', async () => {
+            const folder = repository.seed(createFakePath({ realmId }));
+
+            await expect(assertPathAssignable(repository, folder.id, null))
+                .rejects.toThrow('The path belongs to another realm.');
+        });
+
+        it('should refuse a folder that does not exist', async () => {
+            await expect(assertPathAssignable(repository, randomUUID(), realmId))
+                .rejects.toThrow('The path does not exist.');
+        });
+
+        it('should refuse a folder when no folder repository is given', async () => {
+            await expect(assertPathAssignable(undefined, randomUUID(), realmId))
+                .rejects.toThrow('Paths are not available.');
+        });
     });
 });

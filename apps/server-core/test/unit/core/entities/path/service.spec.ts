@@ -245,6 +245,22 @@ describe('core/entities/path/service', () => {
             ).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
         });
 
+        it('should accept a parent whose realm id is spelled in another case', async () => {
+            const parent = seedPath({
+                name: 'sales',
+                path: 'sales',
+                realmId: realmId.toUpperCase(),
+            });
+
+            const result = await service.create({
+                name: 'berlin',
+                parentId: parent.id,
+                realmId,
+            }, createAllowAllActor());
+
+            expect(result.path).toBe('sales/berlin');
+        });
+
         it('should refuse a global folder under a realm folder', async () => {
             const parent = seedPath({ name: 'sales', path: 'sales' });
 
@@ -629,9 +645,9 @@ describe('core/entities/path/service', () => {
             const renameConcurrently = (folder: Path, child: Path | undefined, name: string) => {
                 repository.beforeTransaction = async () => {
                     await repository.save({
-                        ...folder, 
-                        name, 
-                        path: name, 
+                        ...folder,
+                        name,
+                        path: name,
                     });
 
                     if (child) {
@@ -686,9 +702,9 @@ describe('core/entities/path/service', () => {
 
                 repository.beforeTransaction = async () => {
                     await repository.save({
-                        ...target, 
-                        parentId: null, 
-                        path: 'target', 
+                        ...target,
+                        parentId: null,
+                        path: 'target',
                     });
                 };
 

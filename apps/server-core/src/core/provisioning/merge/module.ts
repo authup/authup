@@ -30,7 +30,7 @@ export function buildProvisioningEntityKey(
     // a certificate identity is unique per trust anchor, type and value; neither
     // of the first two carries a slash, so the parts can not run into each other
     const identifier = attributes.name ||
-        attributes.path ||
+        (typeof attributes.path === 'string' ? attributes.path : undefined) ||
         attributes.audience ||
         buildCertificateIdentityKey(attributes);
 

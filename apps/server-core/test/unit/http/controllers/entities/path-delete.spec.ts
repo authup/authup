@@ -5,12 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type {
-    Client,
-    Path,
-    Realm,
-    User,
-} from '@authup/core-kit';
+import type { Path, Realm } from '@authup/core-kit';
 import { PATH_MAX_DEPTH } from '@authup/core-kit';
 import {
     afterAll,
@@ -19,15 +14,18 @@ import {
     expect,
     it,
 } from 'vitest';
-import { ClientEntity, UserEntity } from '../../../../../src/adapters/database/domains/index.ts';
-import { DatabaseInjectionKey } from '../../../../../src/app/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeClient,
+    createFakePermission,
     createFakeRealm,
+    createFakeRole,
     createFakeUser,
     expectClientError,
 } from '../../../../utils/index.ts';
+import { createFakeTimePolicy } from '../../../../utils/domains/policy.ts';
+
+type OccupantIds = Partial<Record<'user' | 'client' | 'role' | 'permission' | 'policy', { id: string }>>;
 
 /**
  * Left to the database cascades, a delete reaching filed users and clients
@@ -75,6 +73,29 @@ describe('http/controllers/path (delete)', () => {
         });
 
         return { user, client };
+    };
+
+    const fileDefinitions = async (realmId: string | null, path: Path) => {
+        const data = { realmId, pathId: path.id };
+
+        const { data: role } = await suite.client.role.create({ ...createFakeRole(), ...data });
+        const { data: permission } = await suite.client.permission.create({ ...createFakePermission(), ...data });
+        const { data: policy } = await suite.client.policy.create({ ...createFakeTimePolicy(), ...data });
+
+        return {
+            role,
+            permission,
+            policy,
+        };
+    };
+
+    const readPathIds = async (occupants: OccupantIds) => {
+        const rows = await Promise.all(
+            (Object.keys(occupants) as (keyof OccupantIds)[])
+                .map((type) => suite.client[type].getOne(occupants[type]!.id)),
+        );
+
+        return rows.map(({ data }) => data.pathId);
     };
 
     it('should delete the root of a full-depth chain with occupants filed at the bottom', async () => {
@@ -126,21 +147,18 @@ describe('http/controllers/path (delete)', () => {
             parentId: globalRoot.id,
         });
 
-        const occupants : { user: User, client: Client }[] = [];
-        const dataSource = suite.container.resolve(DatabaseInjectionKey.DataSource);
+        expect(globalRoot.realmId).toBeNull();
+        expect(globalChild.realmId).toBeNull();
+
+        const occupants : OccupantIds[] = [await fileDefinitions(null, globalChild)];
 
         for (let i = 0; i < 2; i++) {
             const { data: realm } = await suite.client.realm.create(createFakeRealm());
-            const { data: user } = await suite.client.user.create(createFakeUser({ realmId: realm.id }));
-            const { data: client } = await suite.client.client.create({
-                ...createFakeClient(),
-                realmId: realm.id,
+
+            occupants.push({
+                ...await fileOccupants(realm, globalChild),
+                ...await fileDefinitions(realm.id, globalChild),
             });
-
-            await dataSource.getRepository(UserEntity).update({ id: user.id }, { pathId: globalChild.id });
-            await dataSource.getRepository(ClientEntity).update({ id: client.id }, { pathId: globalChild.id });
-
-            occupants.push({ user, client });
         }
 
         const { data: realm } = await suite.client.realm.create(createFakeRealm());
@@ -153,7 +171,10 @@ describe('http/controllers/path (delete)', () => {
             parentId: realmRoot.id,
             realmId: realm.id,
         });
-        const realmOccupants = await fileOccupants(realm, realmChild);
+        const realmOccupants = {
+            ...await fileOccupants(realm, realmChild),
+            ...await fileDefinitions(realm.id, realmChild),
+        };
 
         await suite.client.path.delete(globalRoot.id);
 
@@ -162,14 +183,12 @@ describe('http/controllers/path (delete)', () => {
             { status: 404 },
         );
 
-        for (const { user, client } of occupants) {
-            expect((await suite.client.user.getOne(user.id)).data.pathId).toBeNull();
-            expect((await suite.client.client.getOne(client.id)).data.pathId).toBeNull();
+        for (const item of occupants) {
+            expect((await readPathIds(item)).every((pathId) => pathId === null)).toBe(true);
         }
 
         expect((await suite.client.path.getOne(realmChild.id)).data.path).toEqual('global-delete/child');
-        expect((await suite.client.user.getOne(realmOccupants.user.id)).data.pathId).toEqual(realmChild.id);
-        expect((await suite.client.client.getOne(realmOccupants.client.id)).data.pathId).toEqual(realmChild.id);
+        expect((await readPathIds(realmOccupants)).every((pathId) => pathId === realmChild.id)).toBe(true);
     });
 
     it('should keep global folders when a realm is deleted', async () => {
@@ -179,6 +198,8 @@ describe('http/controllers/path (delete)', () => {
             realmId: realm.id,
         });
         const { data: globalFolder } = await suite.client.path.create({ name: 'global-kept' });
+
+        expect(globalFolder.realmId).toBeNull();
 
         await suite.client.realm.delete(realm.id);
 

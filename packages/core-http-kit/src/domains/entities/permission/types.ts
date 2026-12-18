@@ -23,7 +23,7 @@ export type PermissionAPICheckResponse = {
 
 // Mirrors `PermissionValidator` mounts in @authup/core-kit.
 export type PermissionCreatePayload = Pick<Permission, 'name'> &
-    Partial<Pick<Permission, 'displayName' | 'description' | 'clientId' | 'realmId' | 'decisionStrategy'>>;
+    Partial<Pick<Permission, 'displayName' | 'description' | 'clientId' | 'realmId' | 'pathId' | 'decisionStrategy'>>;
 export type PermissionUpdatePayload = Partial<PermissionCreatePayload>;
 export type PermissionSavePayload = PermissionCreatePayload;
 

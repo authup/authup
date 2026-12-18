@@ -11,7 +11,10 @@ import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';
 import { createAttributeFiltersGate } from '../../query/filters.ts';
 
-const schemaMapping = { realm: EntityType.REALM };
+const schemaMapping = {
+    realm: EntityType.REALM,
+    path: EntityType.PATH,
+};
 
 const fields = [
     'id',
@@ -22,6 +25,7 @@ const fields = [
     'description',
     'clientId',
     'realmId',
+    'pathId',
     'createdAt',
     'updatedAt',
 ] as const;
@@ -36,6 +40,7 @@ export const roleSchema = defineSchema<Role>({
         ['target'],
         ['clientId'],
         ['realmId'],
+        ['pathId'],
         ['createdAt'],
         ['updatedAt'],
         ['attributes.*'],
@@ -50,6 +55,7 @@ export const roleSchema = defineSchema<Role>({
         id: { type: 'string', format: 'uuid' },
         name: 'string',
         realmId: { type: 'string', format: 'uuid' },
+        pathId: { type: 'string', format: 'uuid' },
         target: 'string',
     },
     fields: {
@@ -59,12 +65,12 @@ export const roleSchema = defineSchema<Role>({
     },
     filters: {
         arrays: [],
-        allowed: ['id', 'builtIn', 'name', 'displayName', 'target', 'clientId', 'realmId', 'createdAt', 'updatedAt', 'attributes.*'],
+        allowed: ['id', 'builtIn', 'name', 'displayName', 'target', 'clientId', 'realmId', 'pathId', 'createdAt', 'updatedAt', 'attributes.*'],
         indexed: true,
         validate: createAttributeFiltersGate(['attributes.*']),
     },
     relations: {
-        allowed: ['realm'],
+        allowed: ['realm', 'path'],
         validate: createRelationsReadGate(schemaMapping),
     },
     sorts: { allowed: ['id', 'name', 'updatedAt', 'createdAt'], indexed: false },

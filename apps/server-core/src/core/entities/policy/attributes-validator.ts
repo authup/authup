@@ -31,6 +31,8 @@ export const POLICY_KEYS = new Set<string>([
     'client',
     'realmId',
     'realm',
+    'pathId',
+    'path',
     'createdAt',
     'updatedAt',
 ] satisfies (keyof Policy)[]);

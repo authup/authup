@@ -11,6 +11,9 @@ import { isDatabaseLockConflictError, isRowLockSupported } from 'typeorm-extensi
 import {
     ClientEntity,
     PathEntity,
+    PermissionEntity,
+    PolicyEntity,
+    RoleEntity,
     UserEntity,
 } from '../../../../../adapters/database/domains/index.ts';
 
@@ -48,12 +51,12 @@ export function buildPathRealmCondition(realmId: string | null) : [string, Recor
  * `null`) without relying on the database cascades.
  *
  * On mysql a delete that cascades down `parent_id` and then sets `path_id`
- * NULL on the users and clients filed there counts every level against
- * InnoDB's cascade limits: 15 levels deep, and (from MySQL 9) 30 tables per
- * statement. A realm holding a user three folders deep already exceeded the
- * second, so the realm delete answered 500. Unfiling the occupants first and
- * deleting the folders deepest level first leaves every statement with
- * nothing below it to cascade into, on every dialect.
+ * NULL on the rows filed there counts every level against InnoDB's cascade
+ * limits: 15 levels deep, and (from MySQL 9) 30 tables per statement. A realm
+ * holding a user three folders deep already exceeded the second, so the realm
+ * delete answered 500. Unfiling the occupants first and deleting the folders
+ * deepest level first leaves every statement with nothing below it to cascade
+ * into, on every dialect.
  *
  * `path` narrows to one folder and its descendants; without it every folder
  * of that realm is removed. The folder named by `path` is left in place when
@@ -95,6 +98,9 @@ export async function unwindPaths(
     for (const part of chunk(ids)) {
         await manager.getRepository(UserEntity).update({ pathId: In(part) }, { pathId: null });
         await manager.getRepository(ClientEntity).update({ pathId: In(part) }, { pathId: null });
+        await manager.getRepository(RoleEntity).update({ pathId: In(part) }, { pathId: null });
+        await manager.getRepository(PermissionEntity).update({ pathId: In(part) }, { pathId: null });
+        await manager.getRepository(PolicyEntity).update({ pathId: In(part) }, { pathId: null });
     }
 
     const levels = new Map<number, string[]>();

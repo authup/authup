@@ -8,7 +8,10 @@
 import { defineSchema } from '@rapiq/core';
 import type { Permission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
+import { createRelationsReadGate } from '../../query/relations.ts';
 import { createTimestampFiltersGate } from '../../query/filters.ts';
+
+const schemaMapping = { path: EntityType.PATH };
 
 export const permissionSchema = defineSchema<Permission>({
     name: EntityType.PERMISSION,
@@ -18,6 +21,7 @@ export const permissionSchema = defineSchema<Permission>({
         ['displayName'],
         ['builtIn'],
         ['realmId'],
+        ['pathId'],
         ['clientId'],
         ['createdAt'],
         ['updatedAt'],
@@ -36,6 +40,7 @@ export const permissionSchema = defineSchema<Permission>({
         id: { type: 'string', format: 'uuid' },
         name: 'string',
         realmId: { type: 'string', format: 'uuid' },
+        pathId: { type: 'string', format: 'uuid' },
     },
     fields: {
         required: ['realmId', 'clientId'],
@@ -48,19 +53,24 @@ export const permissionSchema = defineSchema<Permission>({
             'decisionStrategy',
             'clientId',
             'realmId',
+            'pathId',
             'createdAt',
             'updatedAt',
         ],
     },
     filters: {
         arrays: [],
-        allowed: ['id', 'displayName', 'name', 'builtIn', 'realmId', 'clientId', 'createdAt', 'updatedAt'],
+        allowed: ['id', 'displayName', 'name', 'builtIn', 'realmId', 'pathId', 'clientId', 'createdAt', 'updatedAt'],
         indexed: true,
         validate: createTimestampFiltersGate(),
     },
-    relations: { allowed: [] },
+    relations: {
+        allowed: ['path'],
+        validate: createRelationsReadGate(schemaMapping),
+    },
     sorts: { allowed: ['id', 'name', 'createdAt', 'updatedAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },
+    schemaMapping,
 });

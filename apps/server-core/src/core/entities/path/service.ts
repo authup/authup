@@ -31,6 +31,7 @@ import {
     retryOnStaleRow,
 } from '@authup/server-kit';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
+import { isSameRealm } from '../realm/helpers.ts';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import type { IPathRepository, IPathService, PathReadOptions } from './types.ts';
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
@@ -422,7 +423,7 @@ export class PathService extends AbstractEntityService implements IPathService {
             throw new ValidationError('The parent path does not exist.');
         }
 
-        if (parent.realmId !== realmId) {
+        if (!isSameRealm(parent.realmId, realmId)) {
             throw new ValidationError('The parent path belongs to another realm.');
         }
 

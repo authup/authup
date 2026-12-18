@@ -74,6 +74,14 @@ export class PermissionValidator extends Container<
             createValidator(z.uuid().nullable().optional()),
         );
 
+        // Unlike realmId above, a folder is not fixed at creation: a permission
+        // moves between folders, so every group may write it.
+        this.mount(
+            'pathId',
+            { optional: true },
+            createValidator(z.uuid().nullable()),
+        );
+
         this.mount(
             'decisionStrategy',
             { optional: true },

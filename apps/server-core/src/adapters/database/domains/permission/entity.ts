@@ -18,7 +18,8 @@ import {
 } from 'typeorm';
 import { dateToISOStringTransformer } from '../../helpers/index.ts';
 import type { DecisionStrategy } from '@authup/kit';
-import type { Client, Realm } from '@authup/core-kit';
+import type { Client, Path, Realm } from '@authup/core-kit';
+import { PathEntity } from '../path/entity.ts';
 import { RealmEntity } from '../realm/index.ts';
 import { ClientEntity } from '../client/entity.ts';
 
@@ -99,6 +100,23 @@ export class PermissionEntity {
     })
     @JoinColumn({ name: 'realm_id' })
     realm: Realm | null;
+
+    // ------------------------------------------------------------------
+
+    @Index()
+    @Column({
+        name: 'path_id',
+        type: 'uuid',
+        nullable: true,
+    })
+    pathId: Path['id'] | null;
+
+    @ManyToOne(() => PathEntity, {
+        onDelete: 'SET NULL',
+        nullable: true,
+    })
+    @JoinColumn({ name: 'path_id' })
+    path: Path | null;
 
     // ------------------------------------------------------------------
 

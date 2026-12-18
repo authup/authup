@@ -13,7 +13,7 @@ import {
     reachesRecordOneOf,
     scopeReadQuery,
 } from '@authup/access';
-import { ValidatorGroup, isPropertySet, isUUID } from '@authup/kit';
+import { ValidatorGroup, isUUID } from '@authup/kit';
 import { EntityNotFoundError, InternalError, ValidationError } from '@authup/errors';
 import { eq } from '@rapiq/core';
 import type { IQuery } from '@rapiq/core';
@@ -24,6 +24,7 @@ import {
 import type { User } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
+import { assertPathAssignable } from '../path/helpers.ts';
 import type { IPathRepository } from '../path/types.ts';
 import type { EventRequestContext } from '../event/types.ts';
 import type { ISessionManager } from '../../authentication/session/types.ts';
@@ -342,13 +343,6 @@ export class UserService extends AbstractEntityService implements IUserService {
 
         await this.repository.validateJoinColumns(validated);
 
-        // Outside the write transaction below: this read would take a second
-        // pooled connection while that one is pinned (#3526). The create
-        // branch runs it further down, after the realm defaulting.
-        if (entity && isPropertySet(validated, 'pathId') && validated.pathId) {
-            await this.assertPathRealm(validated.pathId, entity.realmId);
-        }
-
         const credentialsService = new UserCredentialsService();
 
         if (entity) {
@@ -462,6 +456,12 @@ export class UserService extends AbstractEntityService implements IUserService {
                     isSelfEdit = grant === 'self';
                 }
 
+                // Outside the write transaction below: this read would take a
+                // second pooled connection while that one is pinned (#3526).
+                if (validated.pathId) {
+                    await assertPathAssignable(this.pathRepository, validated.pathId, stored.realmId);
+                }
+
                 if (!password && validated.password) {
                     password = await credentialsService.protect(validated.password);
                 }
@@ -543,10 +543,6 @@ export class UserService extends AbstractEntityService implements IUserService {
             }
         }
 
-        if (isPropertySet(validated, 'pathId') && validated.pathId) {
-            await this.assertPathRealm(validated.pathId, validated.realmId ?? null);
-        }
-
         entity = this.repository.create(validated);
 
         await evaluateRecord(actor.permissionEvaluator, {
@@ -554,6 +550,10 @@ export class UserService extends AbstractEntityService implements IUserService {
             realm: entity.realmId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
         });
+
+        if (validated.pathId) {
+            await assertPathAssignable(this.pathRepository, validated.pathId, validated.realmId ?? null);
+        }
 
         if (validated.password) {
             entity.password = await credentialsService.protect(validated.password);
@@ -565,31 +565,6 @@ export class UserService extends AbstractEntityService implements IUserService {
             entity,
             created: true,
         };
-    }
-
-    // validateJoinColumns proves the folder exists, not that it sits in the
-    // row's realm. A folder is realm-bound, so a cross-realm reference is
-    // refused here, like a cross-realm parent on the folder itself.
-    protected async assertPathRealm(pathId: string, realmId: string | null): Promise<void> {
-        if (!this.pathRepository) {
-            throw new ValidationError('Paths are not available.');
-        }
-
-        const path = await this.pathRepository.findOneById(pathId);
-
-        if (!path) {
-            throw new ValidationError('The path does not exist.');
-        }
-
-        // a realm-less row can reach no folder at all, which is a different
-        // refusal from naming a foreign one (PathService.create's wording)
-        if (!realmId) {
-            throw new ValidationError('A path needs a realm.');
-        }
-
-        if (path.realmId !== realmId) {
-            throw new ValidationError('The path belongs to another realm.');
-        }
     }
 
     async delete(

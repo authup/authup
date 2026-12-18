@@ -15,7 +15,35 @@ import {
     joinPath,
     splitPath,
 } from '@authup/core-kit';
+import { isSameRealm } from '../realm/helpers.ts';
 import type { IPathRepository } from './types.ts';
+
+/**
+ * Whether a row of `realmId` may be filed in the folder: a folder of its own
+ * realm or a global one, so a global row accepts global folders only.
+ * `validateJoinColumns` proves only that the folder exists, and the `path`
+ * relation is ungated, so a foreign folder would show up in the reads of the
+ * row's realm.
+ */
+export async function assertPathAssignable(
+    repository: Pick<IPathRepository, 'findOneById'> | undefined,
+    pathId: string,
+    realmId: string | null,
+) : Promise<void> {
+    if (!repository) {
+        throw new ValidationError('Paths are not available.');
+    }
+
+    const path = await repository.findOneById(pathId);
+
+    if (!path) {
+        throw new ValidationError('The path does not exist.');
+    }
+
+    if (path.realmId !== null && !isSameRealm(path.realmId, realmId)) {
+        throw new ValidationError('The path belongs to another realm.');
+    }
+}
 
 export function buildPathForParent(parent: Path | null, name: string) : string {
     return joinPath(parent ? parent.path : '', name);

@@ -7,6 +7,7 @@
 
 import type { DecisionStrategy } from '@authup/kit';
 import type { Client } from '../client/index.ts';
+import type { Path } from '../path/index.ts';
 import type { Policy } from '../policy/index.ts';
 import type { Realm } from '../realm/index.ts';
 import type { RealmScopeValue } from './constants.ts';
@@ -55,6 +56,10 @@ export interface Permission {
     realmId: Realm['id'] | null;
 
     realm: Realm | null;
+
+    pathId: Path['id'] | null;
+
+    path: Path | null;
 
     // ------------------------------------------------------------------
 

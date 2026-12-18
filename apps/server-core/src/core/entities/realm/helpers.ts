@@ -16,3 +16,12 @@ export function isRealmReachable(
 ) : boolean {
     return !resourceRealmId || resourceRealmId === (realmId ?? null);
 }
+
+/**
+ * Whether two realm ids name the same realm, or both are null (global). Ids
+ * are compared case-insensitively: a uuid spelled in upper case names the
+ * same realm.
+ */
+export function isSameRealm(a: string | null, b: string | null) : boolean {
+    return a?.toLowerCase() === b?.toLowerCase();
+}

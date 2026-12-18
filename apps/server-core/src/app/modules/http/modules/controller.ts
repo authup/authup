@@ -812,6 +812,13 @@ export class HTTPControllerModule {
         });
     }
 
+    private createPathRepository(container: IContainer): PathRepositoryAdapter {
+        return new PathRepositoryAdapter({
+            repository: container.resolve<Repository<Path>>(PathEntity),
+            realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
+        });
+    }
+
     private createRoleRepository(container: IContainer): RoleRepositoryAdapter {
         return new RoleRepositoryAdapter({
             repository: container.resolve<Repository<Role>>(RoleEntity),
@@ -849,6 +856,7 @@ export class HTTPControllerModule {
             repository,
             realmRepository: realmRepositoryAdapter,
             clientRepository,
+            pathRepository: this.createPathRepository(container),
             roleRepository,
             rolePermissionRepository,
             policyRepository,
@@ -881,6 +889,7 @@ export class HTTPControllerModule {
             repository,
             realmRepository,
             clientRepository: this.createClientRepository(container),
+            pathRepository: this.createPathRepository(container),
         });
 
         return new RoleController({
@@ -1470,6 +1479,7 @@ export class HTTPControllerModule {
             repository,
             realmRepository: realmRepositoryAdapter,
             clientRepository,
+            pathRepository: this.createPathRepository(container),
             policyTypes,
         });
         const identityPermissionProvider = container.resolve(IdentityInjectionKey.PermissionProvider);

@@ -254,6 +254,9 @@ describe('src/http/controllers/path', () => {
         const globalTree = await create(null);
         const realmTree = await create(realm.id);
 
+        expect(globalTree.root.realmId).toBeNull();
+        expect(globalTree.child.realmId).toBeNull();
+
         await suite.client.path.update(globalTree.root.id, { name: 'global-renamed' });
 
         expect((await suite.client.path.getOne(globalTree.child.id)).data.path).toEqual('global-renamed/child');
@@ -369,6 +372,8 @@ describe('src/http/controllers/path', () => {
 
     it('should let a realm_admin read a global folder and not write one', async () => {
         const { data: folder } = await suite.client.path.create({ name: 'global-read-only' });
+
+        expect(folder.realmId).toBeNull();
 
         expect((await realmAdmin.path.getOne(folder.id)).data.id).toEqual(folder.id);
 

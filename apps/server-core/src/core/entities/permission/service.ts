@@ -30,6 +30,8 @@ import type { IPermissionPolicyRepository } from '../permission-policy/types.ts'
 import type { IPolicyRepository } from '../policy/types.ts';
 import { isRealmReachable } from '../realm/helpers.ts';
 import type { ClientOwnedReadOptions, IClientRepository } from '../client/types.ts';
+import { assertPathAssignable } from '../path/helpers.ts';
+import type { IPathRepository } from '../path/types.ts';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IRoleRepository } from '../role/types.ts';
 import type { IRolePermissionRepository } from '../role-permission/types.ts';
@@ -49,6 +51,12 @@ export type PermissionServiceContext = {
     repository: IPermissionRepository;
     realmRepository: IRealmRepository;
     clientRepository: IClientRepository;
+    /**
+     * Optional so a caller that never writes a `pathId` needs no folder
+     * repository. A supplied `pathId` without it is refused, never accepted
+     * unchecked.
+     */
+    pathRepository?: IPathRepository;
     roleRepository: IRoleRepository;
     rolePermissionRepository: IRolePermissionRepository;
     policyRepository: IPolicyRepository;
@@ -68,6 +76,8 @@ export class PermissionService extends AbstractEntityService implements IPermiss
 
     protected clientRepository: IClientRepository;
 
+    protected pathRepository?: IPathRepository;
+
     protected roleRepository: IRoleRepository;
 
     protected rolePermissionRepository: IRolePermissionRepository;
@@ -83,6 +93,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
         this.repository = ctx.repository;
         this.realmRepository = ctx.realmRepository;
         this.clientRepository = ctx.clientRepository;
+        this.pathRepository = ctx.pathRepository;
         this.roleRepository = ctx.roleRepository;
         this.rolePermissionRepository = ctx.rolePermissionRepository;
         this.policyRepository = ctx.policyRepository;
@@ -254,6 +265,10 @@ export class PermissionService extends AbstractEntityService implements IPermiss
                 },
             );
 
+            if (validated.pathId) {
+                await assertPathAssignable(this.pathRepository, validated.pathId, entity.realmId);
+            }
+
             await this.repository.checkUniqueness(validated, entity);
 
             entity = this.repository.merge(entity, validated);
@@ -282,6 +297,10 @@ export class PermissionService extends AbstractEntityService implements IPermiss
 
         applyOwningClientRealm(validated);
         validated.realmId = validated.realmId ?? null;
+
+        if (validated.pathId) {
+            await assertPathAssignable(this.pathRepository, validated.pathId, validated.realmId);
+        }
 
         await this.repository.checkUniqueness(validated);
 

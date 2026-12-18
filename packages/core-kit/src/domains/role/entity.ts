@@ -7,6 +7,7 @@
 
 import type { AttributeValue } from '../attribute/index.ts';
 import type { Client } from '../client/index.ts';
+import type { Path } from '../path/index.ts';
 import type { Realm } from '../realm/index.ts';
 
 export interface Role {
@@ -32,6 +33,10 @@ export interface Role {
     realmId: Realm['id'] | null;
 
     realm: Realm | null;
+
+    pathId: Path['id'] | null;
+
+    path: Path | null;
 
     // ------------------------------------------------------------------
 

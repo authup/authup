@@ -43,9 +43,9 @@ describe('src/http/controllers/entities (query schema meta)', () => {
         expect(meta.schema!.sorts!.allowed).toContain('name');
         expect(meta.schema!.pagination!.maxLimit).toEqual(50);
         expect(meta.schema!.relations).toEqual({
-            allowed: ['realm'],
+            allowed: ['realm', 'path'],
             default: null,
-            schemas: { realm: 'realm' },
+            schemas: { realm: 'realm', path: 'path' },
         });
     });
 

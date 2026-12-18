@@ -29,6 +29,8 @@ function createEntity() : Role {
         target: null,
         client: null,
         realm: null,
+        pathId: null,
+        path: null,
         attributes: { tier: 'gold' },
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
