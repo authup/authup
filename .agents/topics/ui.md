@@ -383,8 +383,9 @@ there are no render-function builders (`buildForm*`, `buildList`) (#3139).
     sees the load it waited for): on top of a newest-first first page,
     dropping the tail; elsewhere appended only while the page has room. A
     row not held still counts toward `total`. Never gate a create by hand.
-    Filtered lists reload on socket creates and updates unless `processEvent`
-    checks membership or a held row's filter fields are unchanged (#3955, #4135).
+    Check socket creates and updates against the composed filters (#3955, #4135).
+    Reload for unknown membership and moves between result sets. An unseen
+    nonmatch can still have left another page and changed the total.
     Wait for the load outcome (the loading flag clears before draft cleanup)
     and let the view defer refreshes while folder IDs resolve.
   - **Records** (`defineEntityManager`) sit on `defineDataRecord`: the

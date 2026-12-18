@@ -472,7 +472,7 @@ describe('defineEntityCollectionManager (data source)', () => {
             setup() {
                 provide(SocketClientSymbol, { connect: async () => socket });
 
-                return () => h(Collection, { query: { filters: { pathId: 'forum' } } });
+                return () => h(Collection, { query: { filters: { pathId: ['forum', 'mods'] } } });
             },
         });
 
@@ -560,7 +560,8 @@ describe('defineEntityCollectionManager (data source)', () => {
             return respond(rows);
         });
 
-        await update('forum');
+        await update('mods');
+        expect(manager.data.value[0]?.pathId).toBe('mods');
         expect(manager.data.value[0]?.name).toEqual('edited');
         expect(requests).toEqual(1);
 
@@ -586,9 +587,28 @@ describe('defineEntityCollectionManager (data source)', () => {
         expect(manager.total.value).toEqual(0);
     });
 
-    // The event cannot say whether the row matches the list's filters, so a
-    // filtered list asks the server again instead of inserting it.
-    it('a socket insert into a filtered list reloads instead of inserting', async () => {
+    it('skips an unseen nonmatch only when the entire result is held', async () => {
+        let requests = 0;
+        const { manager, update } = await mountFolder(async () => {
+            requests += 1;
+
+            const page = respond([]);
+
+            page.meta.total = requests === 2 ? 10 : 0;
+
+            return page;
+        });
+
+        await update('other');
+        expect(requests).toBe(1);
+
+        await manager.load({ pagination: { offset: 10, limit: 10 } });
+        await update('other');
+        expect(requests).toBe(3);
+        expect(manager.total.value).toBe(0);
+    });
+
+    it('matches socket inserts locally and reloads for incomplete or ambiguous data', async () => {
         let manager : EntityCollectionManager<Role> | undefined;
         let requests = 0;
         const listeners : Record<string, SocketListener> = {};
@@ -620,13 +640,27 @@ describe('defineEntityCollectionManager (data source)', () => {
         });
         await flushPromises();
 
-        listeners[buildEventFullName('role', EntityDefaultEventName.CREATED)]({
-            data: { id: 'role-2', name: 'member' },
-            meta: { roomName: buildEntityChannelName('role') },
-        });
-        await flushPromises();
+        const insert = async (data: Partial<Role>) => {
+            listeners[buildEventFullName('role', EntityDefaultEventName.CREATED)]({
+                data,
+                meta: { roomName: buildEntityChannelName('role') },
+            });
+            await flushPromises();
+        };
 
-        expect(requests).toEqual(2);
-        expect(manager?.data.value.map((row) => row.id)).toEqual(['role-1']);
+        await insert({ id: 'role-2', name: 'member' });
+        expect(manager?.total.value).toBe(1);
+        expect(requests).toBe(1);
+
+        await insert({ id: 'role-3', name: 'admin' });
+        expect(manager?.data.value.map((row) => row.id)).toEqual(['role-1', 'role-3']);
+        expect(manager?.total.value).toBe(2);
+        expect(requests).toBe(1);
+
+        await insert({ id: 'role-4' });
+        expect(requests).toBe(2);
+
+        await insert({ id: 'role-5', name: 'ADMIN' });
+        expect(requests).toBe(3);
     });
 });
