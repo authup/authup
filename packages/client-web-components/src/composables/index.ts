@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+export * from './client-owner/index.ts';
 export * from './data-view/index.ts';
 export * from './filter-condition/index.ts';
 export * from './assignment-defaults/index.ts';

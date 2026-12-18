@@ -34,16 +34,15 @@ import { withSortableColumns } from '@vuecs/table';
 import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
+import { useClientOwner } from '../../../composables/client-owner/index.ts';
 import { useEntityDataView } from '../../../composables/data-view/index.ts';
 import {
     FILTER_NAME_SEARCH_FIELDS,
-    FILTER_OWNER_NONE,
     buildFilterBooleanCondition,
     buildFilterOwnerCondition,
     buildFilterSearchCondition,
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
-import { useClientFilterOptions } from '../../../composables/filter-options/index.ts';
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
 
 const FILTER_KEYS = ['q', 'in', 'builtIn', 'owner'] as const;
@@ -116,11 +115,7 @@ export default defineComponent({
             });
         });
 
-        const canReadClients = usePermissionCheck({ name: PermissionName.CLIENT_READ });
-        const clientOptions = useClientFilterOptions({
-            realmId: realmManagementId,
-            enabled: canReadClients,
-        });
+        const owner = useClientOwner({ realmId: realmManagementId });
 
         const canUpdate = usePermissionCheck({ name: PermissionName.ROLE_UPDATE });
         const canDelete = usePermissionCheck({ name: PermissionName.ROLE_DELETE });
@@ -135,7 +130,6 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_OWNER },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_OWNER_NONE },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
         ]);
 
@@ -147,11 +141,6 @@ export default defineComponent({
         const originOptions = computed<FormOption[]>(() => [
             { value: 'true', label: translations.builtIn },
             { value: 'false', label: translations.filterCustom },
-        ]);
-
-        const ownerOptions = computed<FormOption[]>(() => [
-            { value: FILTER_OWNER_NONE, label: translations.filterOwnerNone },
-            ...clientOptions.value,
         ]);
 
         const columns = computed<TableColumn<Role>[]>(() => withSortableColumns([
@@ -173,6 +162,7 @@ export default defineComponent({
                 headerClass: 'text-center',
                 cellClass: 'text-center',
             },
+            ...owner.columns.value,
             {
                 key: 'createdAt',
                 label: translations.createdAt,
@@ -200,7 +190,7 @@ export default defineComponent({
             columns,
             handleDeleted: (entity: Role) => emit('deleted', entity),
             originOptions,
-            ownerOptions,
+            ownerOptions: owner.options,
             query,
             searchFields,
             set: view.filter.set,

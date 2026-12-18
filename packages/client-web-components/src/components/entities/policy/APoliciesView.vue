@@ -38,10 +38,12 @@ import { withSortableColumns } from '@vuecs/table';
 import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
+import { useClientOwner } from '../../../composables/client-owner/index.ts';
 import { useEntityDataView } from '../../../composables/data-view/index.ts';
 import {
     FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
+    buildFilterOwnerCondition,
     buildFilterSearchCondition,
     buildFilterValueCondition,
     composeFilters,
@@ -55,6 +57,7 @@ const FILTER_SCHEMA = {
     in: storeParam.string(),
     type: storeParam.string(),
     builtIn: storeParam.string(),
+    owner: storeParam.string(),
     top: storeParam.boolean(),
 };
 
@@ -122,6 +125,7 @@ export default defineComponent({
                     }),
                     buildFilterValueCondition('type', values.type),
                     buildFilterBooleanCondition('builtIn', values.builtIn),
+                    buildFilterOwnerCondition(values.owner),
                     values.top ? eq('parentId', null) : undefined,
                 ]),
                 sorts: view.sorts.value,
@@ -134,6 +138,8 @@ export default defineComponent({
             set: (value) => view.filter.set({ top: value ? true : null }),
         });
 
+        const owner = useClientOwner({ realmId: realmManagementId });
+
         const canUpdate = usePermissionCheck({ name: PermissionName.PERMISSION_UPDATE });
         const canDelete = usePermissionCheck({ name: PermissionName.PERMISSION_DELETE });
 
@@ -144,6 +150,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_OWNER },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_TOP_LEVEL },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
@@ -164,7 +171,7 @@ export default defineComponent({
             { value: 'false', label: translations.filterCustom },
         ]);
 
-        const columns : TableColumn<Policy>[] = withSortableColumns([
+        const columns = computed<TableColumn<Policy>[]>(() => withSortableColumns([
             {
                 key: 'name',
                 label: 'Name',
@@ -177,6 +184,7 @@ export default defineComponent({
                 headerClass: 'text-left',
                 cellClass: 'text-left',
             },
+            ...owner.columns.value,
             {
                 key: 'createdAt',
                 label: 'Created at',
@@ -194,7 +202,7 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ], SORT_KEYS);
+        ], SORT_KEYS));
 
         return {
             APolicies,
@@ -205,6 +213,7 @@ export default defineComponent({
             displayName,
             handleDeleted: (entity: Policy) => emit('deleted', entity),
             originOptions,
+            ownerOptions: owner.options,
             query,
             searchFields,
             set: view.filter.set,
@@ -289,6 +298,13 @@ export default defineComponent({
                     v-bind="view.filter.bind('builtIn')"
                     :options="originOptions"
                     :label="translations.filterOrigin"
+                />
+            </VCFilterField>
+            <VCFilterField :label="translations.filterOwner">
+                <VCFilterSelect
+                    v-bind="view.filter.bind('owner')"
+                    :options="ownerOptions"
+                    :label="translations.filterOwner"
                 />
             </VCFilterField>
             <VCFormCheckbox
