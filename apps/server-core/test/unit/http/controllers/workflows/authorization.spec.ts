@@ -23,7 +23,7 @@ import {
     RealmScope,
     createAuthorizationEvaluator,
 } from '@authup/access';
-import { PermissionName } from '@authup/core-kit';
+import { PermissionName, REALM_MASTER_NAME } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
 import type { OAuth2TokenPermission } from '@authup/specs';
 import { OAuth2TokenKind } from '@authup/specs';
@@ -266,7 +266,7 @@ describe('src/http/controllers/workflows/authorization/*.ts', () => {
     });
 
     it('exports each realm reach into identical row checks and query conditions', async () => {
-        const user = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin' });
+        const user = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin', realm: { name: REALM_MASTER_NAME } });
         const policy = await suite.dataSource.getRepository(PolicyEntity).findOneByOrFail({ type: BuiltInPolicyType.PERMISSION_BINDING });
         const permissionRepository = suite.dataSource.getRepository(PermissionEntity);
         const permissionPolicyRepository = suite.dataSource.getRepository(PermissionPolicyEntity);
@@ -412,7 +412,7 @@ describe('src/http/controllers/workflows/authorization/*.ts', () => {
     });
 
     it('carries the junction policy a grant names, so a restricted grant round-trips into the evaluator', async () => {
-        const user = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin' });
+        const user = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin', realm: { name: REALM_MASTER_NAME } });
         const binding = await suite.dataSource.getRepository(PolicyEntity).findOneByOrFail({ type: BuiltInPolicyType.PERMISSION_BINDING });
         const permissionRepository = suite.dataSource.getRepository(PermissionEntity);
         const permissionPolicyRepository = suite.dataSource.getRepository(PermissionPolicyEntity);
@@ -486,7 +486,7 @@ describe('src/http/controllers/workflows/authorization/*.ts', () => {
     });
 
     it('reports a grant whose junction policy the catalog cannot project, as a tree no consumer can evaluate', async () => {
-        const user = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin' });
+        const user = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin', realm: { name: REALM_MASTER_NAME } });
         const binding = await suite.dataSource.getRepository(PolicyEntity).findOneByOrFail({ type: BuiltInPolicyType.PERMISSION_BINDING });
         const permissionRepository = suite.dataSource.getRepository(PermissionEntity);
         const permissionPolicyRepository = suite.dataSource.getRepository(PermissionPolicyEntity);
@@ -540,7 +540,7 @@ describe('src/http/controllers/workflows/authorization/*.ts', () => {
     });
 
     it('decides an inverted binding check over such a grant on the consumer as the server does', async () => {
-        const user = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin' });
+        const user = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin', realm: { name: REALM_MASTER_NAME } });
         const permissionRepository = suite.dataSource.getRepository(PermissionEntity);
         const permissionPolicyRepository = suite.dataSource.getRepository(PermissionPolicyEntity);
         const userPermissionRepository = suite.dataSource.getRepository(UserPermissionEntity);

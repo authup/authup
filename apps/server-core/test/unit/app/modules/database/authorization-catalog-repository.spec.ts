@@ -14,7 +14,7 @@ import {
     vi,
 } from 'vitest';
 import { BuiltInPolicyType, buildPermissionKey } from '@authup/access';
-import { PermissionName } from '@authup/core-kit';
+import { PermissionName, REALM_MASTER_NAME } from '@authup/core-kit';
 import { InternalError } from '@authup/errors';
 import { PermissionDatabaseProvider } from '../../../../../src/app/modules/database/repositories/permission-provider/module.ts';
 import { DatabaseInjectionKey } from '../../../../../src/app/index.ts';
@@ -101,7 +101,7 @@ describe('app/modules/database/repositories/permission-provider (definitions)', 
         const provider = new PermissionDatabaseProvider(suite.dataSource, suite.container.resolve(DatabaseInjectionKey.QueryCache));
         const permissions = suite.dataSource.getRepository(PermissionEntity);
 
-        const admin = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin' });
+        const admin = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin', realm: { name: REALM_MASTER_NAME } });
         const { data: role } = await suite.client.role.create(createFakeRole());
         const { data: client } = await suite.client.client.create(createFakeClient());
         const { data: shared } = await suite.client.policy.create(createFakeTimePolicy());
