@@ -1543,6 +1543,19 @@ describe('core/entities/policy/service', () => {
                     .rejects.toThrow('The path belongs to another realm.');
             });
 
+            it('should file a child nested in an update under a global folder', async () => {
+                const pathId = seedFolder(null);
+                const entity = seed('filed-root');
+
+                const updated = await service.update(
+                    entity.id,
+                    { children: tree({ pathId }).children },
+                    createAllowAllActor(),
+                );
+
+                expect(updated.children[0]!.children[0]!.pathId).toBe(pathId);
+            });
+
             it('should check each child against its own realm', async () => {
                 const pathId = seedFolder(realmId);
 

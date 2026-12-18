@@ -776,10 +776,7 @@ export class HTTPControllerModule {
             tokenExchangeCapabilityRepository: new ClientTokenExchangeCapabilityRepositoryAdapter(
                 container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
             ),
-            pathRepository: new PathRepositoryAdapter({
-                repository: container.resolve<Repository<Path>>(PathEntity),
-                realmRepository,
-            }),
+            pathRepository: this.createPathRepository(container),
             cipher: container.resolve(OAuth2InjectionToken.RealmCipher),
             eventService: container.resolve(DatabaseInjectionKey.EventService),
             requestContext: useRequestEventContext,
@@ -1030,10 +1027,7 @@ export class HTTPControllerModule {
             container.resolve<Repository<Realm>>(RealmEntity),
             container.resolve(DatabaseInjectionKey.QueryCache),
         );
-        const repository = new PathRepositoryAdapter({
-            repository: container.resolve<Repository<Path>>(PathEntity),
-            realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
-        });
+        const repository = this.createPathRepository(container);
         const service = new PathService({
             repository,
             realmRepository,
@@ -1362,10 +1356,7 @@ export class HTTPControllerModule {
         return new UserService({
             repository,
             realmRepository: realmRepositoryAdapter,
-            pathRepository: new PathRepositoryAdapter({
-                repository: container.resolve<Repository<Path>>(PathEntity),
-                realmRepository,
-            }),
+            pathRepository: this.createPathRepository(container),
             passwordMinLength: config.passwordMinLength,
             sessionManager: container.resolve(AuthenticationInjectionKey.SessionManager),
             requestContext: useRequestEventContext,

@@ -853,16 +853,18 @@ describe('core/identity/provider/account', () => {
             providerRealmId: provider.realmId,
         }));
 
-        const account = await accountManager.save({
-            data: claims,
-            id: 'mapped-global-folder',
-            attributeCandidates: { name: ['mapped-global-folder'] },
-            provider,
-        });
+        try {
+            const account = await accountManager.save({
+                data: claims,
+                id: 'mapped-global-folder',
+                attributeCandidates: { name: ['mapped-global-folder'] },
+                provider,
+            });
 
-        expect(account.user.pathId).toEqual(folder.id);
-
-        await mappings.remove(mapping);
+            expect(account.user.pathId).toEqual(folder.id);
+        } finally {
+            await mappings.remove(mapping);
+        }
     });
 
     it('should refuse a mapping naming a folder of another realm', async () => {
