@@ -201,6 +201,19 @@ describe('core/provisioning/entities/root-validator', () => {
         expect(issues[0].message).toContain('system.user_names_self_manage');
     });
 
+    it('should accept a policy named like an Object.prototype member', async () => {
+        const output = await run({
+            policies: [
+                {
+                    attributes: { name: 'constructor', type: BuiltInPolicyType.ATTRIBUTE_NAMES },
+                    extraAttributes: { names: ['active'] },
+                },
+            ],
+        });
+
+        expect(output.policies![0].attributes.name).toEqual('constructor');
+    });
+
     it('should validate and preserve top-level policies including children', async () => {
         const output = await run({
             policies: [

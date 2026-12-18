@@ -17,12 +17,12 @@ import { createProvisioningEntitiesValidator } from '../utils.ts';
 import type { PolicyProvisioningEntity } from './types.ts';
 
 // The names the built-in policies had up to v1.0.0-beta.80 (#3909).
-const RENAMED_POLICY_NAMES: Record<string, string> = {
-    'system.permission-binding': SystemPolicyName.PERMISSION_BINDING,
-    'system.client-owned': SystemPolicyName.CLIENT_OWNED,
-    'system.client-names-self-manage': SystemPolicyName.CLIENT_NAMES_SELF_MANAGE,
-    'system.user-names-self-manage': SystemPolicyName.USER_NAMES_SELF_MANAGE,
-};
+const RENAMED_POLICY_NAMES = new Map<string | undefined, string>([
+    ['system.permission-binding', SystemPolicyName.PERMISSION_BINDING],
+    ['system.client-owned', SystemPolicyName.CLIENT_OWNED],
+    ['system.client-names-self-manage', SystemPolicyName.CLIENT_NAMES_SELF_MANAGE],
+    ['system.user-names-self-manage', SystemPolicyName.USER_NAMES_SELF_MANAGE],
+]);
 
 export class PolicyProvisioningValidator extends Container<PolicyProvisioningEntity> {
     override async run(
@@ -33,7 +33,7 @@ export class PolicyProvisioningValidator extends Container<PolicyProvisioningEnt
 
         // An override under the old name would create an unused policy and leave
         // the default one in force, so a tightened denylist would silently open.
-        const renamedTo = RENAMED_POLICY_NAMES[output.attributes?.name ?? ''];
+        const renamedTo = RENAMED_POLICY_NAMES.get(output.attributes?.name);
 
         if (renamedTo) {
             throw new ValidupError([

@@ -9,7 +9,9 @@
  * The built-in policies carry snake_case names, like the built-in permissions,
  * roles and scopes (#3909). Renaming the rows keeps their ids, so the
  * permissions and grants bound to them keep their policy; provisioning alone
- * would create new rows and leave the old ones bound. Data only, no DDL.
+ * would create new rows and leave the old ones bound. A global name is unique,
+ * so the row is the built-in policy even where an override cleared `built_in`.
+ * Data only, no DDL.
  */
 
 import type { MigrationInterface, QueryRunner } from 'typeorm';
@@ -26,7 +28,6 @@ function buildQuery(from: string, to: string): string {
         UPDATE auth_policies
         SET name = '${to}'
         WHERE name = '${from}'
-          AND built_in = true
           AND realm_id IS NULL
           AND client_id IS NULL
     `;
