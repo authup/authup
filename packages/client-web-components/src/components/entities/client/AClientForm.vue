@@ -609,6 +609,7 @@ export default defineComponent({
                         v-if="v.fields.realmId.$model.value"
                         :field="v.fields.pathId"
                         :realm-id="v.fields.realmId.$model.value"
+                        @change="(pathId: string | null) => { v.fields.pathId.$model.value = pathId; }"
                     />
                     <VCFormSwitchRow
                         v-model="v.fields.active.$model.value"

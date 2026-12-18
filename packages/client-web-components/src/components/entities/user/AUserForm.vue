@@ -493,6 +493,7 @@ export default defineComponent({
                             v-if="$props.canManage && form.realmId"
                             :field="v.fields.pathId"
                             :realm-id="form.realmId"
+                            @change="(pathId: string | null) => { v.fields.pathId.$model.value = pathId; }"
                         />
                         <div
                             v-if="showRealmPicker"

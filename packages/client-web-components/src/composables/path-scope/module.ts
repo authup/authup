@@ -115,18 +115,6 @@ export async function collectPathPages(
 }
 
 /**
- * One folder per path: a path may exist globally and in the realm, and the
- * tree shows it once, as the folder of the realm.
- */
-function mergePathTrees(paths: Path[]) : Path[] {
-    const own = new Set(paths
-        .filter((entry) => entry.realmId !== null)
-        .map((entry) => entry.path));
-
-    return paths.filter((entry) => entry.realmId !== null || !own.has(entry.path));
-}
-
-/**
  * The order of a paged folder walk. A path may exist globally and in the
  * realm, so `path` alone has ties and a row could fall between two pages.
  */
@@ -364,7 +352,7 @@ export function usePathScope(context: PathScopeContext) : PathScope {
                 return;
             }
 
-            options.value = mergePathTrees(collected.data);
+            options.value = collected.data;
             optionsTruncated.value = collected.truncated;
         } catch {
             if (current !== optionsGeneration) {

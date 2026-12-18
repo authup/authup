@@ -336,6 +336,7 @@ export default defineComponent({
                 <AFormPathField
                     :field="v.fields.pathId"
                     :realm-id="pathRealmId"
+                    @change="(pathId: string | null) => { v.fields.pathId.$model.value = pathId; }"
                 />
             </VCFormSection>
             <VCFormSection

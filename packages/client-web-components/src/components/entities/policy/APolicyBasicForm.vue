@@ -278,6 +278,7 @@ export default defineComponent({
             :field="v.fields.pathId"
             :realm-id="v.fields.realmId.$model.value"
             :disabled="!!entity?.builtIn"
+            @change="(pathId: string | null) => { v.fields.pathId.$model.value = pathId; }"
         />
     </div>
 </template>

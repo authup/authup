@@ -57,7 +57,10 @@ export type PathScopeContext = {
 export type PathScope = {
     /** The selected folder's full path, or null while the page is unscoped. */
     path: ComputedRef<string | null>,
-    /** The realm's and the global folders, one per path: the tree the control renders. */
+    /**
+     * The realm's and the global folders. A path existing in both is listed
+     * twice; the tree renders it as one node.
+     */
     options: Ref<Path[]>,
     /**
      * True when there are more folders than {@see PATH_TREE_LIMIT}.

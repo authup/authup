@@ -409,13 +409,5 @@ describe('src/composables/path-scope -> usePathScope', () => {
             expect(scope.filters.value).toEqual({ pathId: ['global-forum', 'realm-forum', 'global-mods', 'realm-staff'] });
             expect(scope.missing.value).toBe(false);
         });
-
-        it('should offer a path once, as the folder of the realm', async () => {
-            for (const data of [MERGED, [...MERGED].reverse()]) {
-                const { scope } = await mountMerged(data);
-
-                expect(scope.options.value.map((entry) => entry.id).sort()).toEqual(['global-mods', 'realm-forum', 'realm-staff']);
-            }
-        });
     });
 });

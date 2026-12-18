@@ -43,15 +43,13 @@ export default defineComponent({
             default: false,
         },
     },
-    setup(props) {
+    emits: { change: (_pathId: string | null) => true },
+    setup(props, { emit }) {
         // A record is filed in a folder of its own realm or a global one, so a
         // global record takes global folders only.
         const query = computed(() => defineQuery<Path>({ filters: { realmId: [...(props.realmId ? [props.realmId] : []), null] } }));
 
-        const onChange = (input: string[]) => {
-            // eslint-disable-next-line vue/no-mutating-props
-            props.field.$model.value = input[0] ?? null;
-        };
+        const onChange = (input: string[]) => emit('change', input[0] ?? null);
 
         const translations = useTranslations([
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.PATH },
