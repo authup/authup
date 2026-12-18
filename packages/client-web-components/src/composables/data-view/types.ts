@@ -61,6 +61,8 @@ export type EntityDataView<
     /** The page (`?page=`) over the same store. */
     pagination: PaginationState,
     filter: FilterState<K, V>,
+    /** Whether the selected controls narrow the collection. */
+    collectionFiltered?: ComputedRef<boolean>,
     /** The table's `v-model:sort`. */
     sort: WritableComputedRef<TableSortState>,
     /** The same order as rapiq sorts, for the view's query. */

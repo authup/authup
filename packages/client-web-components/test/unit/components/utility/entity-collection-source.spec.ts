@@ -454,9 +454,8 @@ describe('defineEntityCollectionManager (data source)', () => {
         expect(manager?.total.value).toEqual(11);
     });
 
-    it('refreshes folder membership and totals only when an update can change them', async () => {
+    async function mountFolder(getRoles: (req: FakeRequest) => Promise<ReturnType<typeof respond>>) {
         let manager : EntityCollectionManager<Role> | undefined;
-        let requests = 0;
         const listeners : Record<string, SocketListener> = {};
         const socket = {
             emit: () => undefined,
@@ -477,19 +476,7 @@ describe('defineEntityCollectionManager (data source)', () => {
             },
         });
 
-        let rows = [{
-            id: 'role-1',
-            pathId: 'forum',
-            name: 'admin',
-        }];
-
-        mountKitComponent(Host, {}, {
-            'GET /roles': () => {
-                requests += 1;
-
-                return respond(rows);
-            },
-        });
+        mountKitComponent(Host, {}, { 'GET /roles': getRoles });
         await flushPromises();
 
         const update = async (pathId: string) => {
@@ -504,14 +491,83 @@ describe('defineEntityCollectionManager (data source)', () => {
             await flushPromises();
         };
 
+        return { manager: manager!, update };
+    }
+
+    it('refreshes the committed page after an update during pagination', async () => {
+        const offsets : number[] = [];
+        const page = servePages((offset) => rangeOfRoles(offset, offset + 10), 30, offsets);
+        const { promise, resolve } = Promise.withResolvers<void>();
+        const { manager, update } = await mountFolder(async (req) => {
+            const response = page(req);
+
+            if (offsets.length === 2) {
+                await promise;
+            }
+
+            return response;
+        });
+
+        const load = manager.load({ pagination: { offset: 10, limit: 10 } });
+
+        await update('other');
+        resolve();
+        await load;
+        await flushPromises();
+
+        expect(offsets).toEqual([0, 10, 10]);
+        expect(manager.data.value[0]?.id).toEqual('role-10');
+    });
+
+    it('refreshes the committed filters after a failed search', async () => {
+        const filters : (string | null)[] = [];
+        const { promise, resolve } = Promise.withResolvers<void>();
+        const { manager, update } = await mountFolder(async (req) => {
+            filters.push(new URL(req.url, 'http://fake.test').searchParams.get('filter'));
+
+            if (filters.length === 2) {
+                await promise;
+
+                throw new Error('Rejected search');
+            }
+
+            return respond([]);
+        });
+
+        const load = manager.load({ filters: { name: 'rejected' } });
+
+        await update('other');
+        resolve();
+        await load;
+        await flushPromises();
+
+        expect(filters[1]).toContain('rejected');
+        expect(filters).toHaveLength(3);
+        expect(filters[2]).toEqual(filters[0]);
+    });
+
+    it('refreshes folder membership and totals only when an update can change them', async () => {
+        let requests = 0;
+        let rows = [{
+            id: 'role-1',
+            pathId: 'forum',
+            name: 'admin',
+        }];
+
+        const { manager, update } = await mountFolder(async () => {
+            requests += 1;
+
+            return respond(rows);
+        });
+
         await update('forum');
-        expect(manager?.data.value[0]?.name).toEqual('edited');
+        expect(manager.data.value[0]?.name).toEqual('edited');
         expect(requests).toEqual(1);
 
         rows = [];
         await update('other');
-        expect(manager?.data.value).toEqual([]);
-        expect(manager?.total.value).toEqual(0);
+        expect(manager.data.value).toEqual([]);
+        expect(manager.total.value).toEqual(0);
 
         rows = [{
             id: 'role-1',
@@ -519,15 +575,15 @@ describe('defineEntityCollectionManager (data source)', () => {
             name: 'edited',
         }];
         await update('forum');
-        expect(manager?.data.value).toEqual(rows);
-        expect(manager?.total.value).toEqual(1);
+        expect(manager.data.value).toEqual(rows);
+        expect(manager.total.value).toEqual(1);
         expect(requests).toEqual(3);
 
         // A burst during a fetch needs just one follow-up request.
         rows = [];
         await Promise.all([update('other'), update('other'), update('other')]);
         expect(requests).toEqual(5);
-        expect(manager?.total.value).toEqual(0);
+        expect(manager.total.value).toEqual(0);
     });
 
     // The event cannot say whether the row matches the list's filters, so a

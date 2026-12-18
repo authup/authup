@@ -107,10 +107,13 @@ async function mountView(
         },
     };
 
+    let pathDelay : Promise<void> | undefined;
     const httpClient = createFakeClient({
         handlers: {
-            'GET /paths': (request: FakeRequest) => {
+            'GET /paths': async (request: FakeRequest) => {
                 urls.push(decodeURIComponent(request.url));
+
+                await pathDelay;
 
                 return page(PATHS);
             },
@@ -179,6 +182,9 @@ async function mountView(
         wrapper,
         store,
         listeners,
+        delayPaths: (delay: Promise<void>) => {
+            pathDelay = delay;
+        },
         reads: (name: string) => urls.filter((url) => url.replace(/^\//, '').startsWith(name)),
     };
 }
@@ -231,6 +237,37 @@ describe.each(VIEWS)('folders of the %s list', (prefix, component, type) => {
         await vi.waitFor(() => expect(reads(prefix).at(-1)).toContain('in(pathId,\'global-forum\',\'realm-forum\',\'global-forum-mods\')'));
 
         expect(store.values.value.path).toEqual('forum');
+    });
+
+    it('holds socket refreshes until the new folder resolves', async () => {
+        const {
+            store,
+            listeners,
+            reads,
+            delayPaths,
+        } = await mountView(prefix, component, { path: 'forum' });
+
+        await vi.waitFor(() => expect(reads(prefix)).toHaveLength(1));
+
+        const { promise, resolve } = Promise.withResolvers<void>();
+
+        delayPaths(promise);
+        store.set({ path: 'forum/mods' });
+        await flushPromises();
+
+        for (const event of ['Updated', 'Created']) {
+            listeners[`${type}${event}`]!({
+                data: { id: 'unseen', realmId: REALM_ID },
+                meta: { roomName: buildEntityChannelName(type) },
+            });
+            await flushPromises();
+        }
+
+        expect(reads(prefix)).toHaveLength(1);
+
+        resolve();
+        await vi.waitFor(() => expect(reads(prefix)).toHaveLength(2));
+        expect(reads(prefix)[1]).toContain('in(pathId,');
     });
 
     it('should hold the first load of a deep link until its folder is resolved', async () => {

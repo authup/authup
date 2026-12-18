@@ -383,10 +383,10 @@ there are no render-function builders (`buildForm*`, `buildList`) (#3139).
     sees the load it waited for): on top of a newest-first first page,
     dropping the tail; elsewhere appended only while the page has room. A
     row not held still counts toward `total`. Never gate a create by hand.
-    Socket creates and updates into a FILTERED list reload (#3955, #4135)
-    unless a held row’s filter fields are known and unchanged. The event
-    does not say whether the row matches the filters, unless the list's
-    socket `processEvent` checks the event against its own scope.
+    Filtered lists reload on socket creates and updates unless `processEvent`
+    checks membership or a held row's filter fields are unchanged (#3955, #4135).
+    Wait for the load outcome (the loading flag clears before draft cleanup)
+    and let the view defer refreshes while folder IDs resolve.
   - **Records** (`defineEntityManager`) sit on `defineDataRecord`: the
     resolve precedence (`props.entity` ▷ `entityId` ▷ a single-row
     `getMany`) is the loader and `resolve()` is `ensure(input)`. `ensure`

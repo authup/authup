@@ -39,9 +39,9 @@ import {
     computed,
     h,
     isRef,
+    onScopeDispose,
     onServerPrefetch,
     unref,
-    watch,
 } from 'vue';
 import { EntityCollectionSlotName } from './constants.ts';
 import { isObject } from 'smob';
@@ -365,14 +365,34 @@ function create<
     }
 
     // Socket updates during a load must check its draft, not the last applied query.
-    let requestedQuery : Query | undefined;
+    let pendingQuery : Query | undefined;
+    let refreshPending = false;
+
+    onScopeDispose(() => {
+        refreshPending = false;
+    });
+
+    function refreshFromSocket() {
+        if (pendingQuery) {
+            refreshPending = true;
+
+            return;
+        }
+
+        if (context.props.socketReload) {
+            void context.props.socketReload();
+        } else {
+            void load();
+        }
+    }
 
     async function loadQuery(draft: SourceMeta) : Promise<DataCollectionLoadResult<RECORD, SourceMeta>> {
         if (!draft.query) {
             return { data: [] };
         }
 
-        requestedQuery = draft.query;
+        pendingQuery = draft.query;
+        refreshPending = false;
 
         return fetchAll(draft.query);
     }
@@ -514,7 +534,19 @@ function create<
             return undefined;
         }
 
+        const requested = pendingQuery;
         const result = await outcome;
+
+        // The loading flag clears before the controller discards its draft.
+        // Wait for the outcome so a follow-up uses committed filters and page.
+        if (requested === pendingQuery && result.status !== 'superseded') {
+            pendingQuery = undefined;
+
+            if (refreshPending) {
+                refreshPending = false;
+                refreshFromSocket();
+            }
+        }
 
         if (result.status === 'failed') {
             failed(isError(result.error) ? result.error : new Error('The entities could not be loaded.'));
@@ -936,11 +968,17 @@ function create<
         // the event against its own scope has vouched for the row.
         const vouched = typeof socketContext.processEvent === 'function';
 
-        socketContext.onCreated = (entity) => {
-            const { query } = source.meta;
+        function filteredQuery() {
+            const query = pendingQuery ?? source.meta.query;
 
-            if (!vouched && query && serializeFilters(query) !== serializeFilters(new Query())) {
-                load();
+            return !vouched && query && serializeFilters(query) !== serializeFilters(new Query()) ?
+                query :
+                undefined;
+        }
+
+        socketContext.onCreated = (entity) => {
+            if (filteredQuery() || (!pendingQuery && !source.meta.query && context.props.socketReload)) {
+                refreshFromSocket();
 
                 return;
             }
@@ -950,26 +988,12 @@ function create<
         socketContext.onDeleted = (entity: RECORD) => {
             deleted(entity);
         };
-
-        // Coalesce updates arriving during a fetch into one follow-up.
-        // Superseding each request could starve a busy list of results.
-        let refreshPending = false;
-
-        watch(loading, (active) => {
-            if (active || !refreshPending) {
-                return;
-            }
-
-            refreshPending = false;
-            load();
-        });
-
         socketContext.onUpdated = (entity: RECORD) => {
-            const query = loading.value ? requestedQuery : source.meta.query;
+            const query = filteredQuery();
 
-            if (!vouched && query && serializeFilters(query) !== serializeFilters(new Query())) {
-                if (loading.value) {
-                    refreshPending = true;
+            if (query) {
+                if (pendingQuery) {
+                    refreshFromSocket();
 
                     return;
                 }
@@ -986,7 +1010,7 @@ function create<
                 ));
 
                 if (needsRefresh) {
-                    load();
+                    refreshFromSocket();
 
                     return;
                 }

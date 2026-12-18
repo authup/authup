@@ -44,6 +44,7 @@ export function defineEntityCollectionVProps<T>() {
             type: Boolean,
             default: false,
         },
+        socketReload: Function as PropType<() => Promise<void>>,
         loadOnSetup: {
             type: Boolean,
             default: true,

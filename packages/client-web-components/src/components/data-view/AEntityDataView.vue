@@ -40,7 +40,6 @@ export default defineComponent({
     },
     props: {
         view: {
-            // any view: the component reads no filter value itself
             type: Object as PropType<EntityDataView<string, Record<string, unknown>>>,
             required: true,
         },
@@ -215,6 +214,7 @@ export default defineComponent({
             handleFailed: (error: Error) => emit('failed', error),
             pathScope: props.view.pathScope,
             filterActive: props.view.filter.active,
+            collectionFiltered: props.view.collectionFiltered ?? props.view.filter.active,
             filterReset: props.view.filter.reset,
             pending: props.view.pending,
             indicatorsThemeClass,
@@ -234,11 +234,12 @@ export default defineComponent({
             :is="component"
             ref="collection"
             :query="query"
-            :filter-active="filterActive"
+            :filter-active="collectionFiltered"
             :body="{tag: 'div'}"
             :footer="true"
             :load-on-setup="loadOnSetup()"
             :realtime="realtime"
+            :socket-reload="reload"
             @deleted="handleDeleted"
             @failed="handleFailed"
         >
