@@ -187,10 +187,11 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
         one: 'Esto elimina la carpeta y {{count}} subcarpeta.',
         other: 'Esto elimina la carpeta y {{count}} subcarpetas.',
     }),
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_SINGLE]: 'Esto elimina la carpeta.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Esto elimina la carpeta y todas sus subcarpetas. No se pudieron leer los recuentos.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED]: 'Todo lo archivado en ellas se conserva, pero pierde su carpeta.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED]: 'Todo lo archivado ahí se conserva, pero pierde su carpeta.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_COUNTS]: 'Elementos afectados: {{items}}.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'La carpeta es global, por lo que también afecta a filas de otros dominios.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'La carpeta es global, por lo que también pueden verse afectadas filas de otros dominios.',
 
     [TranslatorTranslationAppKey.FILTERS]: 'Filtros',
     [TranslatorTranslationAppKey.FILTER_RESET]: 'Restablecer',

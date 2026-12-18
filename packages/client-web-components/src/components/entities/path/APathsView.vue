@@ -50,6 +50,11 @@ const FILTER_KEYS = ['q', PATH_SCOPE_QUERY_KEY] as const;
 
 const SORT_KEYS = ['path', 'createdAt'];
 
+type DeleteCallbacks = {
+    deleted: (item: Path) => void,
+    reload: () => Promise<void>,
+};
+
 /** The APaths list with its filter rail, search, sorting and URL state. */
 export default defineComponent({
     components: {
@@ -115,7 +120,9 @@ export default defineComponent({
 
             return defineQuery<Path>({
                 filters: conditions.length === 1 ? conditions[0] : and(...conditions),
-                sorts: view.sorts.value,
+                // a path may exist globally and in the realm, so the order needs
+                // a unique last key, or a row could repeat or miss on a page turn
+                sorts: { ...view.sorts.value, id: 'ASC' },
             });
         });
 
@@ -154,6 +161,17 @@ export default defineComponent({
                 ...input,
             });
 
+            const describeFolders = (subfolders: number | null) => {
+                if (subfolders === null) {
+                    return translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN);
+                }
+
+                // no plural form selects zero in the catalogs' languages
+                return subfolders === 0 ?
+                    translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_SINGLE) :
+                    translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION, { count: subfolders });
+            };
+
             const items = await Promise.all([
                 { key: EntityType.USER, count: counts.users },
                 { key: EntityType.CLIENT, count: counts.clients },
@@ -169,9 +187,7 @@ export default defineComponent({
             ])));
 
             const sentences = await Promise.all([
-                paths === null ?
-                    translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN) :
-                    translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION, { count: paths }),
+                describeFolders(paths),
                 translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED),
                 ...(items.length > 0 ?
                     [translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_COUNTS, { data: { items: items.join(', ') } })] :
@@ -188,7 +204,7 @@ export default defineComponent({
         // A folder delete is never refused on occupancy: it removes the subtree
         // and unfiles everything in it, so this dialog is the only place the
         // operator learns how much that is.
-        const runDelete = async (row: Path, deletedCb: (item: Path) => void) => {
+        const runDelete = async (row: Path, done: DeleteCallbacks) => {
             const description = await describeDelete(row);
 
             const confirmed = await confirmDialog({
@@ -210,17 +226,22 @@ export default defineComponent({
             try {
                 const deleted = await httpClient.path.delete(row.id);
 
-                deletedCb({ ...deleted.data, id: row.id });
+                done.deleted({ ...deleted.data, id: row.id });
             } catch (e) {
                 emit('failed', e);
+
+                return;
             }
+
+            // the subfolders went with it, on this page and on others
+            void done.reload();
         };
 
         // One dialog and one DELETE per click: a second click while the
         // first is still resolving would queue a second prompt and a second
         // request that answers 404.
         const deleteBusy = ref(false);
-        const handleDelete = async (row: Path, deletedCb: (item: Path) => void) => {
+        const handleDelete = async (row: Path, done: DeleteCallbacks) => {
             if (deleteBusy.value) {
                 return;
             }
@@ -228,7 +249,7 @@ export default defineComponent({
             deleteBusy.value = true;
 
             try {
-                await runDelete(row, deletedCb);
+                await runDelete(row, done);
             } finally {
                 deleteBusy.value = false;
             }
@@ -314,7 +335,7 @@ export default defineComponent({
         <template #cell-createdAt="{ row }">
             <VCTimeago :datetime="row.createdAt" />
         </template>
-        <template #cell-options="{ row, deleted }">
+        <template #cell-options="{ row, deleted, reload }">
             <VCButton
                 v-if="recordTo"
                 :as="VCLink"
@@ -339,7 +360,7 @@ export default defineComponent({
                 color="error"
                 variant="outline"
                 :disabled="!canDelete"
-                @click.prevent="handleDelete(row, deleted)"
+                @click.prevent="handleDelete(row, { deleted, reload })"
             >
                 <template #leading>
                     <VCIcon name="fa6-solid:trash" />

@@ -187,10 +187,11 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
         one: 'Dies löscht den Ordner und {{count}} Unterordner.',
         other: 'Dies löscht den Ordner und {{count}} Unterordner.',
     }),
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_SINGLE]: 'Dies löscht den Ordner.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Dies löscht den Ordner und alle seine Unterordner. Die Anzahl konnte nicht gelesen werden.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED]: 'Alles darin Abgelegte bleibt erhalten, verliert aber seinen Ordner.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_COUNTS]: 'Betroffen: {{items}}.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'Der Ordner ist global, daher sind auch Einträge in anderen Organisationen betroffen.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'Der Ordner ist global, daher können auch Einträge in anderen Organisationen betroffen sein.',
 
     [TranslatorTranslationAppKey.FILTERS]: 'Filter',
     [TranslatorTranslationAppKey.FILTER_RESET]: 'Zurücksetzen',

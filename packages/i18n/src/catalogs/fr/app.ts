@@ -187,10 +187,11 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
         one: 'Cette action supprime le dossier et {{count}} sous-dossier.',
         other: 'Cette action supprime le dossier et {{count}} sous-dossiers.',
     }),
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_SINGLE]: 'Cette action supprime le dossier.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Cette action supprime le dossier et tous ses sous-dossiers. Les nombres n\'ont pas pu être lus.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED]: 'Tout ce qui y est classé est conservé, mais perd son dossier.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_COUNTS]: 'Éléments concernés : {{items}}.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'Le dossier est global, donc des lignes d\'autres domaines sont aussi concernées.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'Le dossier est global, donc des lignes d\'autres domaines peuvent aussi être concernées.',
 
     [TranslatorTranslationAppKey.FILTERS]: 'Filtres',
     [TranslatorTranslationAppKey.FILTER_RESET]: 'Réinitialiser',

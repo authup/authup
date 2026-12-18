@@ -26,8 +26,8 @@ import { createCollectionReloader } from '../../composables/path-scope/index.ts'
 /**
  * An entity collection with a sortable table and a filter panel, over the
  * state of {@link useEntityDataView}. The view's own component (`AUsers`,
- * ...) loads the rows; `cell-*` slots reach the table with the row and the
- * list's `deleted` callback.
+ * ...) loads the rows; `cell-*` slots reach the table with the row, the
+ * list's `deleted` callback and `reload`, which reads the current page again.
  */
 export default defineComponent({
     components: {
@@ -77,7 +77,7 @@ export default defineComponent({
         const collection = ref<ReloadableCollection | null>(null);
         const { pagination, sort } = props.view;
 
-        const reload = createCollectionReloader(
+        const requestLoad = createCollectionReloader(
             () => collection.value,
             () => props.view.pending.value,
             () => ({ limit: pagination.limit.value, offset: pagination.offset.value }),
@@ -110,7 +110,7 @@ export default defineComponent({
 
             const id = reloads;
 
-            const applied = await reload();
+            const applied = await requestLoad();
 
             if (applied && id === reloads && !props.view.pending.value) {
                 clampable.value = true;
@@ -222,6 +222,7 @@ export default defineComponent({
             sort,
             loadOnSetup: () => !owed,
             pagination,
+            reload: load,
             translations,
         };
     },
@@ -328,6 +329,7 @@ export default defineComponent({
                             v-bind="cell"
                             :deleted="props.deleted"
                             :updated="props.updated"
+                            :reload="reload"
                         />
                     </template>
                 </VCTable>

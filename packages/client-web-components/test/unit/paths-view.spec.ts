@@ -24,7 +24,12 @@ import {
     vi,
 } from 'vitest';
 import type { App } from 'vue';
-import { APathsView, PATH_SCOPE_LIMIT, provideDataViewStore } from '../../src/index.ts';
+import {
+    APagination,
+    APathsView,
+    PATH_SCOPE_LIMIT,
+    provideDataViewStore,
+} from '../../src/index.ts';
 
 const REALM_ID = '5cb2b3fa-6a3a-4f1e-9a4f-2d1f6a1b0c11';
 const OTHER_REALM_ID = '5cb2b3fa-6a3a-4f1e-9a4f-2d1f6a1b0c12';
@@ -93,6 +98,8 @@ afterEach(() => {
 
 async function mountView(options: {
     path?: string,
+    page?: string,
+    sort?: string,
     withRealm?: boolean,
     handlers?: FakeHandlerMap,
     /** The answer to the read of the subtree a delete removes. */
@@ -100,6 +107,11 @@ async function mountView(options: {
     locale?: string
 } = {}) {
     const pinia = createPinia();
+    const store = createMemoryFilterStore({
+        ...(options.path ? { path: options.path } : {}),
+        ...(options.page ? { page: options.page } : {}),
+        ...(options.sort ? { sort: options.sort } : {}),
+    });
     const httpClient = createFakeClient({
         handlers: {
             'GET /paths': (request: FakeRequest) => (options.subtree && decodeURIComponent(request.url).includes(`page[limit]=${PATH_SCOPE_LIMIT}`) ?
@@ -131,7 +143,7 @@ async function mountView(options: {
                 }],
                 {
                     install: (app: App) => {
-                        provideDataViewStore(createMemoryFilterStore(options.path ? { path: options.path } : {}), app);
+                        provideDataViewStore(store, app);
 
                         if (options.withRealm ?? true) {
                             injectStore(pinia, app).setRealmManagement({ id: REALM_ID, name: 'tenant' });
@@ -153,8 +165,11 @@ async function mountView(options: {
 
     return {
         wrapper,
+        store,
         httpClient,
         reads,
+        /** The read of the subtree a delete removes. */
+        subtreeRead: () => reads('paths').findLast((url) => url.includes(`page[limit]=${PATH_SCOPE_LIMIT}`)),
         /** Click delete in the row of a folder, and answer what the dialog said. */
         async remove(row: 'global' | 'realm') {
             await wrapper.findAll('tbody tr').at(row === 'global' ? 0 : 1)!
@@ -190,6 +205,18 @@ describe('the folders listed', () => {
             .toContain(`and(in(realmId,'${REALM_ID}',null),or(eq(path,'forum'),startsWith(path,'forum/')))`);
     });
 
+    it.each([
+        [undefined, 'sort=path,id'],
+        ['-createdAt', 'sort=-createdAt,id'],
+    ])('should be ordered by a unique key last (%s)', async (sort, expected) => {
+        const { wrapper, reads } = await mountView({ sort });
+
+        expect(reads('paths')[0]).toMatch(new RegExp(`${expected}(&|$)`));
+        // the tiebreak is not a sort the visitor chose
+        expect(wrapper.find('[data-sort-indicators]').text()).not.toMatch(/\bid\b/i);
+        expect(wrapper.findAll('thead th[aria-sort="ascending"], thead th[aria-sort="descending"]')).toHaveLength(1);
+    });
+
     it('should never be those of every realm', async () => {
         const { reads } = await mountView({ withRealm: false });
 
@@ -202,15 +229,16 @@ describe('the folder delete', () => {
         const {
             httpClient,
             reads,
+            subtreeRead,
             remove,
         } = await mountView({ subtree: () => page([{ id: 'a' }, { id: 'b' }, { id: 'c' }]) });
 
         expect(await remove('realm')).toEqual('This deletes the folder and 2 subfolders. ' +
-            'Everything filed in them is kept but loses its folder. ' +
+            'Everything filed there is kept but loses its folder. ' +
             'Affected: 3 Users, 1 Client, 0 Roles, 4 Permissions, 2 Policies. ' +
             'This action cannot be undone.');
 
-        expect(reads('paths').at(-1)).toContain(`and(eq(realmId,'${REALM_ID}'),or(`);
+        expect(subtreeRead()).toContain(`and(eq(realmId,'${REALM_ID}'),or(`);
 
         for (const name of ['users', 'clients', 'roles', 'permissions', 'policies']) {
             expect(reads(name)).toHaveLength(1);
@@ -219,27 +247,26 @@ describe('the folder delete', () => {
             expect(reads(name)[0]).toMatch(/page\[limit\]=1(&|$)/);
         }
 
-        expect(httpClient.requests.at(-1)).toMatchObject({ method: 'DELETE' });
-        expect(httpClient.requests.at(-1)!.url).toContain('paths/realm-forum');
+        expect(httpClient.requests.find((request) => request.method === 'DELETE')!.url).toContain('paths/realm-forum');
     });
 
     it('should read the global tree only for a global folder, and name the other realms', async () => {
-        const { reads, remove } = await mountView({ subtree: () => page([{ id: 'a' }, { id: 'b' }]) });
+        const { subtreeRead, remove } = await mountView({ subtree: () => page([{ id: 'a' }, { id: 'b' }]) });
 
         const text = await remove('global');
 
         expect(text).toContain('and 1 subfolder. ');
-        expect(text).toContain('The folder is global, so rows in other realms are affected too.');
-        expect(reads('paths').at(-1)).toContain('and(eq(realmId,null),or(');
-        expect(reads('paths').at(-1)).not.toContain(REALM_ID);
+        expect(text).toContain('The folder is global, so rows in other realms may be affected too.');
+        expect(subtreeRead()).toContain('and(eq(realmId,null),or(');
+        expect(subtreeRead()).not.toContain(REALM_ID);
     });
 
     it('should read the tree of the row, not of the managed realm', async () => {
-        const { reads, remove } = await mountView({ handlers: { 'GET /paths': () => page([GLOBAL_FORUM, { ...REALM_FORUM, realmId: OTHER_REALM_ID }]) } });
+        const { subtreeRead, remove } = await mountView({ handlers: { 'GET /paths': () => page([GLOBAL_FORUM, { ...REALM_FORUM, realmId: OTHER_REALM_ID }]) } });
 
         await remove('realm');
 
-        expect(reads('paths').at(-1)).toContain(`eq(realmId,'${OTHER_REALM_ID}')`);
+        expect(subtreeRead()).toContain(`eq(realmId,'${OTHER_REALM_ID}')`);
     });
 
     it('should leave out a count that was refused, and only that one', async () => {
@@ -257,8 +284,8 @@ describe('the folder delete', () => {
             handlers: Object.fromEntries(Object.keys(COUNTS).map((key) => [key, refuse])),
         });
 
-        expect(await remove('realm')).toEqual('This deletes the folder and 0 subfolders. ' +
-            'Everything filed in them is kept but loses its folder. ' +
+        expect(await remove('realm')).toEqual('This deletes the folder. ' +
+            'Everything filed there is kept but loses its folder. ' +
             'This action cannot be undone.');
     });
 
@@ -271,10 +298,92 @@ describe('the folder delete', () => {
         const text = await remove('global');
 
         expect(text).toEqual('This deletes the folder and all its subfolders. The counts could not be read. ' +
-            'Everything filed in them is kept but loses its folder. ' +
-            'The folder is global, so rows in other realms are affected too. ' +
+            'Everything filed there is kept but loses its folder. ' +
+            'The folder is global, so rows in other realms may be affected too. ' +
             'This action cannot be undone.');
         expect(reads('users')).toHaveLength(0);
+    });
+
+    it.each([
+        ['en', 'This deletes the folder. Everything filed there is kept'],
+        ['de', 'Dies löscht den Ordner. Alles darin Abgelegte bleibt erhalten'],
+        ['fr', 'Cette action supprime le dossier. Tout ce qui y est classé est conservé'],
+        ['es', 'Esto elimina la carpeta. Todo lo archivado ahí se conserva'],
+    ])('should name no subfolders for a folder without any (%s)', async (locale, expected) => {
+        const { remove } = await mountView({ locale, subtree: () => page([{ id: 'a' }]) });
+
+        expect((await remove('global')).startsWith(expected)).toBe(true);
+    });
+
+    it.each([
+        ['fr', 'des lignes d\'autres domaines peuvent aussi être concernées.'],
+        ['es', 'también pueden verse afectadas filas de otros dominios.'],
+    ])('should say that other realms may be affected (%s)', async (locale, expected) => {
+        const { remove } = await mountView({ locale, subtree: () => page([{ id: 'a' }]) });
+
+        expect(await remove('global')).toContain(expected);
+    });
+
+    it('should drop the subfolders from the list, and keep the same path of the other tree', async () => {
+        const global = [GLOBAL_FORUM, {
+            ...GLOBAL_FORUM,
+            id: 'global-forum-x',
+            path: 'forum/x',
+        }];
+        const realm = [REALM_FORUM, {
+            ...REALM_FORUM,
+            id: 'realm-forum-x',
+            path: 'forum/x',
+        }];
+        let deleted = false;
+
+        const { wrapper, remove } = await mountView({
+            handlers: {
+                'GET /paths': () => page([...(deleted ? [] : global), ...realm]),
+                'DELETE /paths/:id': () => {
+                    deleted = true;
+
+                    return { data: GLOBAL_FORUM, meta: {} };
+                },
+            },
+        });
+
+        expect(wrapper.findAll('tbody tr')).toHaveLength(4);
+
+        await remove('global');
+
+        await vi.waitFor(() => expect(wrapper.findAll('tbody tr')
+            .map((row) => row.findAll('td').at(0)!.text())).toEqual(['forum', 'forum/x']));
+        expect(wrapper.findAll('tbody [name="fa6-solid:check"]')).toHaveLength(0);
+        expect(wrapper.findComponent(APagination).props('meta')).toMatchObject({ total: 2 });
+        expect(wrapper.findComponent(APathsView).emitted('deleted')).toHaveLength(1);
+    });
+
+    it('should return to the last page left when the page is gone with the subtree', async () => {
+        let deleted = false;
+
+        const {
+            reads,
+            remove,
+            store,
+        } = await mountView({
+            page: '2',
+            handlers: {
+                'GET /paths': () => page([GLOBAL_FORUM, REALM_FORUM], deleted ? 5 : 12),
+                'DELETE /paths/:id': () => {
+                    deleted = true;
+
+                    return { data: GLOBAL_FORUM, meta: {} };
+                },
+            },
+        });
+
+        expect(reads('paths')[0]).toContain('page[offset]=10');
+
+        await remove('global');
+
+        await vi.waitFor(() => expect(reads('paths').at(-1)).toMatch(/page\[offset\]=0|^(?!.*page\[offset\])/));
+        expect(store.values.value.page).toBeUndefined();
     });
 
     it('should read as whole sentences in German', async () => {
@@ -283,7 +392,7 @@ describe('the folder delete', () => {
         expect(await remove('global')).toEqual('Dies löscht den Ordner und 1 Unterordner. ' +
             'Alles darin Abgelegte bleibt erhalten, verliert aber seinen Ordner. ' +
             'Betroffen: 3 Benutzer, 1 Client, 0 Rollen, 4 Berechtigungen, 2 Richtlinien. ' +
-            'Der Ordner ist global, daher sind auch Einträge in anderen Organisationen betroffen. ' +
+            'Der Ordner ist global, daher können auch Einträge in anderen Organisationen betroffen sein. ' +
             'Diese Aktion kann nicht rückgängig gemacht werden.');
     });
 });

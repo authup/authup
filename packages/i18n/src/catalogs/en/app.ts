@@ -187,10 +187,11 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
         one: 'This deletes the folder and {{count}} subfolder.',
         other: 'This deletes the folder and {{count}} subfolders.',
     }),
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_SINGLE]: 'This deletes the folder.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'This deletes the folder and all its subfolders. The counts could not be read.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED]: 'Everything filed in them is kept but loses its folder.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED]: 'Everything filed there is kept but loses its folder.',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_COUNTS]: 'Affected: {{items}}.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'The folder is global, so rows in other realms are affected too.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'The folder is global, so rows in other realms may be affected too.',
 
     [TranslatorTranslationAppKey.FILTERS]: 'Filters',
     [TranslatorTranslationAppKey.FILTER_RESET]: 'Reset',

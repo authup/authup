@@ -537,6 +537,7 @@ export enum TranslatorTranslationAppKey {
     PATH_SCOPE_FAILED = 'pathScopeFailed',
     PATH_SCOPE_MISSING = 'pathScopeMissing',
     PATH_DELETE_CONFIRM_DESCRIPTION = 'pathDeleteConfirmDescription',
+    PATH_DELETE_CONFIRM_SINGLE = 'pathDeleteConfirmSingle',
     PATH_DELETE_CONFIRM_UNKNOWN = 'pathDeleteConfirmUnknown',
     PATH_DELETE_CONFIRM_UNFILED = 'pathDeleteConfirmUnfiled',
     PATH_DELETE_CONFIRM_COUNTS = 'pathDeleteConfirmCounts',
