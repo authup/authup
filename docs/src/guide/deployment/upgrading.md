@@ -97,7 +97,9 @@ refuses the request with `403`, and lists leave the rows out.
 
 **Action required:** add `pathId` and `path` to the `names` of such a policy. `path` is needed even when
 a request does not include the folder. A list read with `include=path` is judged on the folder's own fields
-(`path.id`, `path.name` and so on), so list those too if you use it. Inverted policies are unaffected.
+(`path.id`, `path.name` and so on), so list those too if you use it. The admin console always reads
+these lists with `include=path`: without the folder's own fields, its users do not see the filed rows
+under such a policy. Inverted policies are unaffected.
 
 ### The folder migration cannot be reverted while global folders exist
 

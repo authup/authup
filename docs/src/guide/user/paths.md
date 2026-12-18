@@ -64,12 +64,13 @@ hold a `sales/berlin`.
   with a folder: the folder reference is cleared and the rows become unfiled.
   Deleting a global folder unfiles its rows in every realm. A delete is never
   refused because a folder is in use and needs no force flag. Before it sends
-  the request the admin console reads the subtree and names three numbers in the
-  confirmation: how many subfolders are deleted, and how many users and how many
-  clients are unfiled. It does not count roles, permissions and policies. When
-  one of those reads is refused, or the subtree is larger than the console can
-  resolve, the confirmation says the counts are unavailable and describes the
-  effect instead.
+  the request the admin console reads the subtree and names in the confirmation
+  how many subfolders are deleted and how many users, clients, roles, permissions
+  and policies are unfiled, in every realm you can read. A count you may not read
+  is left out. For a global folder the confirmation also says that rows in other
+  realms are affected. When the subtree cannot be read, or is larger than the
+  console can resolve, the confirmation says the counts are unavailable and
+  describes the effect instead.
 
 ## Realm folders and global folders
 
@@ -85,9 +86,6 @@ uses.
 - The same path may exist globally and in any number of realms. `forum` as a
   global folder and `forum` in a realm are two separate folders.
 - Deleting a realm deletes its folders and keeps the global ones.
-
-The admin console does not show global folders yet. Manage them through the API
-or a [provisioning file](#declaring-folders-in-a-provisioning-file).
 
 ## Filing a row
 
@@ -139,25 +137,35 @@ folders of that realm only.
 Reading the folder of a row is not gated on `path_read`. A folder row holds
 organizational metadata only (its name, its path, a display name and a
 description), so a reader who may see the row may see where it is filed: the
-folder column in the admin console's user list renders for every reader of that
+folder column in the admin console's lists renders for every reader of the
 list, and the account console shows a user their own folder without granting
-them anything. The folder **collection** is gated: listing the realm's folders
-requires a permission on folders, which is why the folder tree that scopes the
-users and clients lists is shown only to a reader holding it.
+them anything. The folder **collection** is gated: listing folders requires a
+permission on folders, which is why the folder tree that scopes the lists is
+shown only to a reader holding it.
 
 To manage folders in the admin console:
 
 1. Select the target realm.
-2. Open **Paths** in the sidebar and build the tree there.
-3. On the users and clients pages, pick a folder in the tree beside the table
-   to scope the list to that folder and everything below it. The chosen
-   folder is written into the address, so a scoped list can be shared as a
-   link and survives a reload; **All paths** clears it. The search box is
+2. Open **Paths** in the sidebar and build the tree there. The page lists the
+   folders of the realm and the global ones, and the **Global** column tells them
+   apart. An administrator of the master realm chooses the realm of a new folder
+   in the form; without one the folder is global. Any other administrator creates
+   folders in its own realm. The parent of a folder comes from the same tree, so
+   a global folder is offered global parents only.
+3. On the users, clients, roles, permissions and policies pages, pick a folder in
+   the tree beside the table to scope the list to that folder and everything
+   below it. The tree merges the folders of the realm with the global ones: a
+   path that exists in both is one entry, and picking it lists the rows filed
+   under either folder. The chosen folder is written into the address, so a
+   scoped list can be shared as a link and survives a reload; **All paths** clears it. The search box is
    independent of that scope: it searches names and display names, and the
    two narrow the list together. A subtree with more folders than the console
    can carry in one request is not scoped at all: the page then lists every
    row and says why, rather than showing a silently shortened list.
-4. On a user or client form, choose the folder the row belongs to.
+4. On the form of a user, client, role, permission or policy, choose the folder
+   the row belongs to. The form offers the folders of the row's realm and the
+   global ones, which are marked **Global**; a global row is offered global
+   folders only.
 
 ## Federated users
 
@@ -264,7 +272,7 @@ Two limits are worth knowing before relying on this:
 ## When you do not need paths
 
 Most deployments do not need folders. A realm already separates tenants, and
-the admin console searches users and clients by name and display name without
+the admin console searches its lists by name and display name without
 one. Reach for folders when a realm holds enough rows that browsing it needs
 structure, when the roles and permissions of several application modules mix,
 when the provenance of an account is worth recording, or when a set of rows
