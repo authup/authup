@@ -1127,13 +1127,14 @@ using the `merge` or `replace` strategy.
 
 Entities are synchronized in dependency order:
 
-1. Policies (global)
-2. Permissions (global)
-3. Roles (global, with permission assignments)
-4. Scopes (global)
-5. Realms, then for each realm:
-   1. Scopes (realm-scoped)
-   2. Paths (folders for users and clients)
+1. Paths (global folders)
+2. Policies (global)
+3. Permissions (global)
+4. Roles (global, with permission assignments)
+5. Scopes (global)
+6. Realms, then for each realm:
+   1. Paths (folders of the realm)
+   2. Scopes (realm-scoped)
    3. Policies (realm-scoped)
    4. Permissions (realm-scoped)
    5. Roles (realm-scoped)

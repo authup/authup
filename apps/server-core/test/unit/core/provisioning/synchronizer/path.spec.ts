@@ -96,6 +96,21 @@ describe('core/provisioning/synchronizer/path', () => {
         expect(leaf!.displayName).toEqual('Berlin');
     });
 
+    it('should apply the attributes of a folder declared after one below it', async () => {
+        const output = await synchronizer.synchronizeMany([
+            { attributes: { path: 'forum/mods', displayName: 'Moderators' } },
+            { attributes: { path: 'forum', displayName: 'Forum' } },
+        ]);
+
+        const parent = await repository.findOneBy({ realmId: null, path: 'forum' });
+        const child = await repository.findOneBy({ realmId: null, path: 'forum/mods' });
+
+        expect(parent!.displayName).toEqual('Forum');
+        expect(child!.displayName).toEqual('Moderators');
+        expect(child!.parentId).toEqual(parent!.id);
+        expect(output).toHaveLength(2);
+    });
+
     it('should leave an existing folder alone under the createOnly default', async () => {
         repository.seed({
             name: 'sales',

@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { splitPath } from '@authup/core-kit';
 import type { Path } from '@authup/core-kit';
 import { ensurePath } from '../../../entities/path/helpers.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
@@ -28,6 +29,16 @@ export class PathProvisioningSynchronizer extends BaseProvisioningSynchronizer<P
         super();
 
         this.repository = ctx.repository;
+    }
+
+    /**
+     * Parents first: a folder created on the way to one below it exists by the
+     * time its own entry runs, which createOnly then leaves alone.
+     */
+    override async synchronizeMany(input: PathProvisioningEntity[]): Promise<PathProvisioningEntity[]> {
+        const depth = (entity: PathProvisioningEntity) => splitPath(entity.attributes.path).length;
+
+        return super.synchronizeMany([...input].sort((a, b) => depth(a) - depth(b)));
     }
 
     async synchronize(input: PathProvisioningEntity): Promise<PathProvisioningEntity> {
