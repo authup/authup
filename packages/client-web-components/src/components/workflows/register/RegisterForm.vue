@@ -27,9 +27,15 @@ import { VCAlert } from '@vuecs/elements';
 import { VCFormGroup, VCFormInput, useSubmitButton } from '@vuecs/forms';
 import type { LinkProps } from '@vuecs/link';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { injectHTTPClient, useTranslations, wrapFnWithBusyState } from '@authup/client-web-kit';
+import {
+    injectHTTPClient,
+    useErrorTranslator,
+    useTranslations,
+    wrapFnWithBusyState,
+} from '@authup/client-web-kit';
 import { AAuthBackLink } from '../../utility/index.ts';
 import ActivateForm from './ActivateForm.vue';
+import { useServerIssues } from '../../../core/index.ts';
 
 // Permissive client-side shape on purpose — the server's
 // RegistrationService runs the authoritative UserValidator (canonical
@@ -72,6 +78,8 @@ export default defineComponent({
         });
 
         const v = useValidup(new RegisterValidator(), form);
+        const translateError = useErrorTranslator();
+        const showServerIssues = useServerIssues(v);
 
         const translations = useTranslations([
             {
@@ -128,7 +136,8 @@ export default defineComponent({
                     awaitingActivation.value = true;
                 }
             } catch (e) {
-                error.value = e instanceof Error ? e.message : null;
+                showServerIssues(e);
+                error.value = await translateError(e);
                 emit('failed', e);
             }
         });
@@ -175,62 +184,67 @@ export default defineComponent({
             </div>
 
             <form @submit.prevent="submit">
-                <VCAlert
-                    v-if="error"
-                    color="error"
-                    variant="soft"
-                    class="mb-3"
+                <fieldset
+                    :disabled="busy"
+                    class="m-0 min-w-0 border-0 p-0"
                 >
-                    {{ error }}
-                </VCAlert>
+                    <VCAlert
+                        v-if="error"
+                        color="error"
+                        variant="soft"
+                        class="mb-3"
+                    >
+                        {{ error }}
+                    </VCAlert>
 
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.name"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translations.name }}
-                        </template>
-                        <VCFormInput v-model="v.fields.name.$model.value" />
-                    </VCFormGroup>
-                </IFieldValidation>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.name"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translations.name }}
+                            </template>
+                            <VCFormInput v-model="v.fields.name.$model.value" />
+                        </VCFormGroup>
+                    </IFieldValidation>
 
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.email"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translations.email }}
-                        </template>
-                        <VCFormInput
-                            v-model="v.fields.email.$model.value"
-                            type="email"
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.email"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translations.email }}
+                            </template>
+                            <VCFormInput
+                                v-model="v.fields.email.$model.value"
+                                type="email"
+                            />
+                        </VCFormGroup>
+                    </IFieldValidation>
 
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.password"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translations.password }}
-                        </template>
-                        <VCFormInput
-                            v-model="v.fields.password.$model.value"
-                            type="password"
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.password"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translations.password }}
+                            </template>
+                            <VCFormInput
+                                v-model="v.fields.password.$model.value"
+                                type="password"
+                            />
+                        </VCFormGroup>
+                    </IFieldValidation>
 
-                <VCButton
-                    v-bind="submitButton"
-                    :label="translations.register"
-                    class="w-full"
-                />
+                    <VCButton
+                        v-bind="submitButton"
+                        :label="translations.register"
+                        class="w-full"
+                    />
+                </fieldset>
             </form>
         </template>
 

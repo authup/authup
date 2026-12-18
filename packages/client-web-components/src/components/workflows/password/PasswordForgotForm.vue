@@ -26,8 +26,14 @@ import { VCAlert } from '@vuecs/elements';
 import { VCFormGroup, VCFormInput, useSubmitButton } from '@vuecs/forms';
 import type { LinkProps } from '@vuecs/link';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { injectHTTPClient, useTranslations, wrapFnWithBusyState } from '@authup/client-web-kit';
+import {
+    injectHTTPClient,
+    useErrorTranslator,
+    useTranslations,
+    wrapFnWithBusyState,
+} from '@authup/client-web-kit';
 import { AAuthBackLink } from '../../utility/index.ts';
+import { useServerIssues } from '../../../core/index.ts';
 
 class PasswordForgotValidator extends Container<{ identifier: string }> {
     protected override initialize() {
@@ -56,6 +62,8 @@ export default defineComponent({
         const form = reactive({ identifier: '' });
 
         const v = useValidup(new PasswordForgotValidator(), form);
+        const translateError = useErrorTranslator();
+        const showServerIssues = useServerIssues(v);
 
         const translations = useTranslations([
             {
@@ -97,7 +105,8 @@ export default defineComponent({
                 sent.value = true;
                 emit('done', response);
             } catch (e) {
-                error.value = e instanceof Error ? e.message : null;
+                showServerIssues(e);
+                error.value = await translateError(e);
                 emit('failed', e);
             }
         });
@@ -140,32 +149,37 @@ export default defineComponent({
             v-else
             @submit.prevent="submit"
         >
-            <VCAlert
-                v-if="error"
-                color="error"
-                variant="soft"
-                class="mb-3"
+            <fieldset
+                :disabled="busy"
+                class="m-0 min-w-0 border-0 p-0"
             >
-                {{ error }}
-            </VCAlert>
+                <VCAlert
+                    v-if="error"
+                    color="error"
+                    variant="soft"
+                    class="mb-3"
+                >
+                    {{ error }}
+                </VCAlert>
 
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.identifier"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translations.emailOrName }}
-                    </template>
-                    <VCFormInput v-model="v.fields.identifier.$model.value" />
-                </VCFormGroup>
-            </IFieldValidation>
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.identifier"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translations.emailOrName }}
+                        </template>
+                        <VCFormInput v-model="v.fields.identifier.$model.value" />
+                    </VCFormGroup>
+                </IFieldValidation>
 
-            <VCButton
-                v-bind="submitButton"
-                :label="translations.send"
-                class="w-full"
-            />
+                <VCButton
+                    v-bind="submitButton"
+                    :label="translations.send"
+                    class="w-full"
+                />
+            </fieldset>
         </form>
 
         <AAuthBackLink :link="backLink" />

@@ -5,6 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { Composable } from '@validup/vue';
+
+export type ServerIssuesTarget = Composable<any> | (() => (Composable<any> | undefined)[]);
+
 export type PartialRecordWithNull<T extends Record<string, any>> = {
     [K in keyof T]?: T[K] | null
 };

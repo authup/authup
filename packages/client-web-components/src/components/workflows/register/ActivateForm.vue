@@ -26,7 +26,13 @@ import { VCButton } from '@vuecs/button';
 import { VCAlert } from '@vuecs/elements';
 import { VCFormGroup, VCFormInput, useSubmitButton } from '@vuecs/forms';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { injectHTTPClient, useTranslations, wrapFnWithBusyState } from '@authup/client-web-kit';
+import {
+    injectHTTPClient,
+    useErrorTranslator,
+    useTranslations,
+    wrapFnWithBusyState,
+} from '@authup/client-web-kit';
+import { useServerIssues } from '../../../core/index.ts';
 
 class ActivateValidator extends Container<{ token: string }> {
     protected override initialize() {
@@ -61,6 +67,8 @@ export default defineComponent({
         });
 
         const v = useValidup(new ActivateValidator(), form);
+        const translateError = useErrorTranslator();
+        const showServerIssues = useServerIssues(v);
 
         const translations = useTranslations([
             {
@@ -94,7 +102,8 @@ export default defineComponent({
                 finished.value = true;
                 emit('done');
             } catch (e) {
-                error.value = e instanceof Error ? e.message : null;
+                showServerIssues(e);
+                error.value = await translateError(e);
                 emit('failed', e);
             }
         });
@@ -137,32 +146,37 @@ export default defineComponent({
             v-else
             @submit.prevent="submit"
         >
-            <VCAlert
-                v-if="error"
-                color="error"
-                variant="soft"
-                class="mb-3"
+            <fieldset
+                :disabled="busy"
+                class="m-0 min-w-0 border-0 p-0"
             >
-                {{ error }}
-            </VCAlert>
+                <VCAlert
+                    v-if="error"
+                    color="error"
+                    variant="soft"
+                    class="mb-3"
+                >
+                    {{ error }}
+                </VCAlert>
 
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.token"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translations.code }}
-                    </template>
-                    <VCFormInput v-model="v.fields.token.$model.value" />
-                </VCFormGroup>
-            </IFieldValidation>
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.token"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translations.code }}
+                        </template>
+                        <VCFormInput v-model="v.fields.token.$model.value" />
+                    </VCFormGroup>
+                </IFieldValidation>
 
-            <VCButton
-                v-bind="submitButton"
-                :label="translations.activate"
-                class="w-full"
-            />
+                <VCButton
+                    v-bind="submitButton"
+                    :label="translations.activate"
+                    class="w-full"
+                />
+            </fieldset>
         </form>
     </div>
 </template>

@@ -30,6 +30,7 @@ import { defineIssueItem } from '@ebec/core';
 import { z } from 'zod';
 import { AFormSubmit } from '../../utility/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
+import { useServerIssues } from '../../../core/index.ts';
 
 // Cross-field equality between `password` and `passwordRepeat` — runs
 // as a second mount on `passwordRepeat` so the first mount's length
@@ -145,6 +146,7 @@ export default defineComponent({
             new UserPasswordValidator(createSameAsPassword(() => translations.passwordMustMatch)),
             form,
         );
+        const showServerIssues = useServerIssues(v);
 
         const submit = wrapFnWithBusyState(busy, async () => {
             // `v.$invalid` already covers length + password-repeat match
@@ -161,6 +163,8 @@ export default defineComponent({
 
                 ctx.emit('updated', user.data);
             } catch (e) {
+                showServerIssues(e);
+
                 if (e instanceof Error) {
                     ctx.emit('failed', e);
                 }
@@ -181,54 +185,56 @@ export default defineComponent({
 </script>
 
 <template>
-    <form
-        class="flex flex-col gap-3"
-        @submit.prevent="submit"
-    >
-        <IFieldValidation
-            v-slot="{ value }"
-            :field="v.fields.password"
+    <form @submit.prevent="submit">
+        <fieldset
+            :disabled="busy"
+            class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
         >
-            <VCFormGroup :validation="value">
-                <template #label>
-                    {{ translations.password }}
-                </template>
-                <VCFormInput
-                    v-model="v.fields.password.$model.value"
-                    :type="passwordShow ? 'text' : 'password'"
-                    autocomplete="new-password"
-                />
-            </VCFormGroup>
-        </IFieldValidation>
+            <IFieldValidation
+                v-slot="{ value }"
+                :field="v.fields.password"
+            >
+                <VCFormGroup :validation="value">
+                    <template #label>
+                        {{ translations.password }}
+                    </template>
+                    <VCFormInput
+                        v-model="v.fields.password.$model.value"
+                        :type="passwordShow ? 'text' : 'password'"
+                        autocomplete="new-password"
+                    />
+                </VCFormGroup>
+            </IFieldValidation>
 
-        <IFieldValidation
-            v-slot="{ value }"
-            :field="v.fields.passwordRepeat"
-        >
-            <VCFormGroup :validation="value">
-                <template #label>
-                    {{ translations.passwordRepeat }}
-                </template>
-                <VCFormInput
-                    v-model="v.fields.passwordRepeat.$model.value"
-                    :type="passwordShow ? 'text' : 'password'"
-                    autocomplete="new-password"
-                />
-            </VCFormGroup>
-        </IFieldValidation>
+            <IFieldValidation
+                v-slot="{ value }"
+                :field="v.fields.passwordRepeat"
+            >
+                <VCFormGroup :validation="value">
+                    <template #label>
+                        {{ translations.passwordRepeat }}
+                    </template>
+                    <VCFormInput
+                        v-model="v.fields.passwordRepeat.$model.value"
+                        :type="passwordShow ? 'text' : 'password'"
+                        autocomplete="new-password"
+                    />
+                </VCFormGroup>
+            </IFieldValidation>
 
-        <VCFormSwitchRow
-            v-model="passwordShow"
-            :label="`${translations.password} ${passwordShow ? actionTranslations.hide : actionTranslations.show}`"
-        />
-
-        <div>
-            <AFormSubmit
-                :is-busy="busy"
-                :is-editing="true"
-                :is-invalid="v.$invalid.value"
-                @submit="submit"
+            <VCFormSwitchRow
+                v-model="passwordShow"
+                :label="`${translations.password} ${passwordShow ? actionTranslations.hide : actionTranslations.show}`"
             />
-        </div>
+
+            <div>
+                <AFormSubmit
+                    :is-busy="busy"
+                    :is-editing="true"
+                    :is-invalid="v.$invalid.value"
+                    @submit="submit"
+                />
+            </div>
+        </fieldset>
     </form>
 </template>

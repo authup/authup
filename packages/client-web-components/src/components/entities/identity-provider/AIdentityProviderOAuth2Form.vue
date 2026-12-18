@@ -47,6 +47,7 @@ import AIdentityProviderOAuth2ClientFields from './AIdentityProviderOAuth2Client
 import AIdentityProviderOAuth2EndpointFields from './AIdentityProviderOAuth2EndpointFields.vue';
 import { AIdentityProviderPreset } from './AIdentityProviderPreset.ts';
 import { AIdentityProviderProtocol } from './AIdentityProviderProtocol.ts';
+import { useServerIssues } from '../../../core/index.ts';
 
 export default defineComponent({
     components: {
@@ -100,6 +101,7 @@ export default defineComponent({
             type: EntityType.IDENTITY_PROVIDER,
             setup: ctx,
             props,
+            onFailed: (error) => showServerIssues(error),
         });
 
         const protocolEff = computed(() => {
@@ -120,6 +122,12 @@ export default defineComponent({
 
         // Parent collector — see APolicyForm for the same pattern.
         const v = useValidup(new Container(), reactive({}), { stopPropagation: true });
+        const showServerIssues = useServerIssues(() => [
+            v.$getResultsForChild('basic'),
+            v.$getResultsForChild('client'),
+            v.$getResultsForChild('endpoint'),
+            v.$getResultsForChild('enrollment'),
+        ]);
         const isEditing = useIsEditing(manager.data);
 
         const isInvalid = computed(() => {

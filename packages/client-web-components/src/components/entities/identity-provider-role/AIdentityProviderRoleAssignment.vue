@@ -17,7 +17,7 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { useTranslations } from '@authup/client-web-kit';
-import { DEFAULT_BUTTON_SIZE, assignFormProperties } from '../../../core/index.ts';
+import { DEFAULT_BUTTON_SIZE, assignFormProperties, useServerIssues } from '../../../core/index.ts';
 import { z } from 'zod';
 import type { PropType } from 'vue';
 import { defineComponent, reactive, ref } from 'vue';
@@ -92,6 +92,7 @@ export default defineComponent({
         });
 
         const v = useValidup(new RoleMappingAttributesValidator(), form);
+        const showServerIssues = useServerIssues(v);
 
         const translationsDefault = useTranslations([
             {
@@ -129,6 +130,7 @@ export default defineComponent({
                         event.data.providerId === props.entityId;
                 },
             },
+            onFailed: (error) => showServerIssues(error),
         });
 
         await manager.resolve({
@@ -232,51 +234,56 @@ export default defineComponent({
             v-if="display"
             class="mt-2"
         >
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.name"
+            <fieldset
+                :disabled="manager.busy.value"
+                class="m-0 min-w-0 border-0 p-0"
             >
-                <VCFormGroup
-                    :label="true"
-                    :validation="value"
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.name"
                 >
-                    <template #label>
-                        Name
-                    </template>
-                    <VCFormInput v-model="v.fields.name.$model.value" />
-                </VCFormGroup>
-            </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.value"
-            >
-                <VCFormGroup
-                    :label="true"
-                    :validation="value"
+                    <VCFormGroup
+                        :label="true"
+                        :validation="value"
+                    >
+                        <template #label>
+                            Name
+                        </template>
+                        <VCFormInput v-model="v.fields.name.$model.value" />
+                    </VCFormGroup>
+                </IFieldValidation>
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.value"
                 >
-                    <template #label>
-                        Value
-                    </template>
-                    <VCFormInput v-model="v.fields.value.$model.value" />
-                </VCFormGroup>
-            </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.valueIsRegex"
-            >
-                <VCFormGroup
-                    :label="true"
-                    :validation="value"
+                    <VCFormGroup
+                        :label="true"
+                        :validation="value"
+                    >
+                        <template #label>
+                            Value
+                        </template>
+                        <VCFormInput v-model="v.fields.value.$model.value" />
+                    </VCFormGroup>
+                </IFieldValidation>
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.valueIsRegex"
                 >
-                    <template #label>
-                        Regex
-                    </template>
-                    <VCFormSwitch
-                        v-model="v.fields.valueIsRegex.$model.value"
-                        :label-content="translationsDefault.valueIsRegex"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
+                    <VCFormGroup
+                        :label="true"
+                        :validation="value"
+                    >
+                        <template #label>
+                            Regex
+                        </template>
+                        <VCFormSwitch
+                            v-model="v.fields.valueIsRegex.$model.value"
+                            :label-content="translationsDefault.valueIsRegex"
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
+            </fieldset>
         </div>
     </div>
 </template>
