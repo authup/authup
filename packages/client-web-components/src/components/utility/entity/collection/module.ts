@@ -365,22 +365,22 @@ function create<
     }
 
     // Socket updates during a load must check its draft, not the last applied query.
-    let pendingQuery : Query | undefined;
-    let refreshPending = false;
+    let inFlightQuery : Query | undefined;
+    let isReloadQueued = false;
 
     onScopeDispose(() => {
-        refreshPending = false;
+        isReloadQueued = false;
     });
 
-    function refreshFromSocket() {
-        if (pendingQuery) {
-            refreshPending = true;
+    function scheduleReload() {
+        if (inFlightQuery) {
+            isReloadQueued = true;
 
             return;
         }
 
-        if (context.props.socketReload) {
-            void context.props.socketReload();
+        if (context.props.requestReload) {
+            void context.props.requestReload();
         } else {
             void load();
         }
@@ -391,8 +391,8 @@ function create<
             return { data: [] };
         }
 
-        pendingQuery = draft.query;
-        refreshPending = false;
+        inFlightQuery = draft.query;
+        isReloadQueued = false;
 
         return fetchAll(draft.query);
     }
@@ -534,17 +534,17 @@ function create<
             return undefined;
         }
 
-        const requested = pendingQuery;
+        const requestedQuery = inFlightQuery;
         const result = await outcome;
 
         // The loading flag clears before the controller discards its draft.
         // Wait for the outcome so a follow-up uses committed filters and page.
-        if (requested === pendingQuery && result.status !== 'superseded') {
-            pendingQuery = undefined;
+        if (requestedQuery === inFlightQuery && result.status !== 'superseded') {
+            inFlightQuery = undefined;
 
-            if (refreshPending) {
-                refreshPending = false;
-                refreshFromSocket();
+            if (isReloadQueued) {
+                isReloadQueued = false;
+                scheduleReload();
             }
         }
 
@@ -905,7 +905,7 @@ function create<
                 !loading.value &&
                 total.value === 0
             ) {
-                const noResults = context.props.filterActive || hasInteractiveFilters();
+                const noResults = context.props.hasAppliedFilters || hasInteractiveFilters();
                 const noMoreSlot = slots[EntityCollectionSlotName.NO_MORE];
                 const noMoreContent = noMoreSlot ? noMoreSlot(undefined) : noMoreOpt?.content;
 
@@ -969,7 +969,7 @@ function create<
         const vouched = typeof socketContext.processEvent === 'function';
 
         function filteredQuery() {
-            const query = pendingQuery ?? source.meta.query;
+            const query = inFlightQuery ?? source.meta.query;
 
             return !vouched && query && serializeFilters(query) !== serializeFilters(new Query()) ?
                 query :
@@ -977,8 +977,8 @@ function create<
         }
 
         socketContext.onCreated = (entity) => {
-            if (filteredQuery() || (!pendingQuery && !source.meta.query && context.props.socketReload)) {
-                refreshFromSocket();
+            if (filteredQuery() || (!inFlightQuery && !source.meta.query && context.props.requestReload)) {
+                scheduleReload();
 
                 return;
             }
@@ -992,8 +992,8 @@ function create<
             const query = filteredQuery();
 
             if (query) {
-                if (pendingQuery) {
-                    refreshFromSocket();
+                if (inFlightQuery) {
+                    scheduleReload();
 
                     return;
                 }
@@ -1010,7 +1010,7 @@ function create<
                 ));
 
                 if (needsRefresh) {
-                    refreshFromSocket();
+                    scheduleReload();
 
                     return;
                 }

@@ -40,11 +40,11 @@ export function defineEntityCollectionVProps<T>() {
             type: String,
             default: undefined,
         },
-        filterActive: {
+        hasAppliedFilters: {
             type: Boolean,
             default: false,
         },
-        socketReload: Function as PropType<() => Promise<void>>,
+        requestReload: Function as PropType<() => Promise<void>>,
         loadOnSetup: {
             type: Boolean,
             default: true,
