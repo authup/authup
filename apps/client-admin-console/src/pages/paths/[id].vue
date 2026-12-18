@@ -9,6 +9,7 @@ import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
 import { useTranslate } from '@ilingo/vue';
 import type { Path } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
+import { VCBadge } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
@@ -21,7 +22,11 @@ import { useErrorToast } from '../../composables/error.ts';
 import { useToast } from '../../composables/toast.ts';
 
 export default defineComponent({
-    components: { VCBreadcrumb, VCIcon },
+    components: {
+        VCBadge,
+        VCBreadcrumb,
+        VCIcon,
+    },
     async setup() {
         const toast = useToast();
         const errorToast = useErrorToast();
@@ -37,6 +42,10 @@ export default defineComponent({
             {
                 namespace: TranslatorTranslationNamespace.COMMON,
                 key: TranslatorTranslationCommonKey.GENERAL,
+            },
+            {
+                namespace: TranslatorTranslationNamespace.COMMON,
+                key: TranslatorTranslationCommonKey.GLOBAL,
             },
             {
                 namespace: TranslatorTranslationNamespace.ENTITY,
@@ -118,6 +127,7 @@ export default defineComponent({
             breadcrumbItems,
             entity,
             items,
+            translationsDefault,
             handleUpdated,
             handleFailed,
         };
@@ -136,6 +146,14 @@ export default defineComponent({
                     name="fa6-solid:folder-tree"
                     class="me-1"
                 /> {{ heading.label }}
+                <VCBadge
+                    v-if="entity.realmId === null"
+                    color="neutral"
+                    variant="soft"
+                    class="ms-2 align-middle"
+                >
+                    {{ translationsDefault.global }}
+                </VCBadge>
             </h1>
             <p
                 v-if="heading.subTitle"
