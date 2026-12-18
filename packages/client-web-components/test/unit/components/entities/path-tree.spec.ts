@@ -125,4 +125,28 @@ describe('components/entities/path/APathTree', () => {
 
         expect(readRows(wrapper).map((row) => row.label)).toEqual(['sales', 'sales2']);
     });
+
+    it('should nest the folders of both trees, below an ancestor only one of them has', async () => {
+        const wrapper = await mountTree({
+            paths: [
+                {
+                    ...buildPath('forum'),
+                    id: 'global-forum',
+                    realmId: null,
+                },
+                { ...buildPath('forum'), id: 'realm-forum' },
+                { ...buildPath('forum/mods'), realmId: null },
+                { ...buildPath('forum/mods/eu'), realmId: null },
+                buildPath('forum/staff'),
+            ],
+            modelValue: 'forum/mods/eu',
+        });
+
+        expect(readRows(wrapper).map((row) => `${row.level} ${row.label}`)).toEqual([
+            '1 forum',
+            '2 mods',
+            '3 eu',
+            '2 staff',
+        ]);
+    });
 });

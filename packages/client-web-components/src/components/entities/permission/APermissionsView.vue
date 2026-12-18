@@ -6,6 +6,7 @@ import {
     useEntityNameSearch,
     useEntityNameTranslator,
     usePermissionCheck,
+    usePermissionCheckState,
     useTranslations,
 } from '@authup/client-web-kit';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
@@ -49,6 +50,7 @@ import {
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
+import APathScopeFilter from '../../data-view/APathScopeFilter.vue';
 
 const FILTER_KEYS = ['q', 'in', 'builtIn', 'owner', 'realm'] as const;
 
@@ -59,6 +61,7 @@ export default defineComponent({
     components: {
         AEntityDataView,
         AEntityDelete,
+        APathScopeFilter,
         VCButton,
         VCFilterChoice,
         VCFilterField,
@@ -93,9 +96,18 @@ export default defineComponent({
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
 
+        // Gates the folder tree and the request behind it. The folder column is
+        // ungated, like the `path` relation it reads.
+        const pathRead = usePermissionCheckState({ name: PermissionName.PATH_READ });
+
         const view = useEntityDataView({
             filters: FILTER_KEYS,
             sort: { allowed: SORT_KEYS, multiple: true },
+            pathScope: {
+                realmId: realmManagementId,
+                enabled: pathRead.allowed,
+                settled: pathRead.settled,
+            },
         });
 
         const searchEntityNames = useEntityNameSearch();
@@ -105,7 +117,10 @@ export default defineComponent({
             const realmId = realmManagementId.value ?? null;
 
             return defineQuery<Permission>({
-                filters: composeFilters({ realmId: [realmId, null] }, [
+                filters: composeFilters({
+                    realmId: [realmId, null],
+                    ...view.pathScope?.filters.value,
+                }, [
                     props.filter,
                     buildFilterSearchCondition({
                         type: EntityType.PERMISSION,
@@ -118,6 +133,7 @@ export default defineComponent({
                     buildFilterOwnerCondition(values.owner),
                     buildFilterRealmCondition(values.realm, realmId),
                 ]),
+                relations: ['path'],
                 sorts: view.sorts.value,
             });
         });
@@ -140,6 +156,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.GLOBAL },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.PATH },
             {
                 namespace: TranslatorTranslationNamespace.ENTITY,
                 key: TranslatorTranslationEntityKey.REALM,
@@ -166,6 +183,12 @@ export default defineComponent({
             {
                 key: 'name',
                 label: 'Name',
+                headerClass: 'text-left',
+                cellClass: 'text-left',
+            },
+            {
+                key: 'path',
+                label: translations.path,
                 headerClass: 'text-left',
                 cellClass: 'text-left',
             },
@@ -211,6 +234,7 @@ export default defineComponent({
             handleDeleted: (entity: Permission) => emit('deleted', entity),
             originOptions,
             ownerOptions: owner.options,
+            pathRead: pathRead.allowed,
             query,
             realmOptions,
             searchFields,
@@ -254,6 +278,9 @@ export default defineComponent({
                 :class="!row.realmId ? 'text-success-600' : 'text-error-600'"
             />
         </template>
+        <template #cell-path="{ row }">
+            {{ row.path?.path ?? '' }}
+        </template>
         <template #cell-createdAt="{ row }">
             <VCTimeago :datetime="row.createdAt" />
         </template>
@@ -293,6 +320,10 @@ export default defineComponent({
                 :fields="searchFields"
                 @update:model-value="set({ q: $event })"
                 @update:field="set({ in: $event })"
+            />
+            <APathScopeFilter
+                v-if="pathRead && view.pathScope"
+                :scope="view.pathScope"
             />
             <VCFilterField :label="translations.filterOrigin">
                 <VCFilterChoice

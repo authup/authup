@@ -49,6 +49,7 @@ import {
     defineEntityVEmitOptions,
     useFormSectionOrder,
 } from '../../utility/index.ts';
+import { AFormPathField } from '../path/index.ts';
 import { AFormRealmPicker } from '../realm/index.ts';
 import { PERMISSION_FORM_SECTIONS } from './constants.ts';
 import { VCAlert } from '@vuecs/elements';
@@ -58,6 +59,7 @@ export default defineComponent({
     components: {
         VCFormSection,
         ANameInput,
+        AFormPathField,
         AFormRealmPicker,
         AFormSubmit,
         VCFormGroup,
@@ -93,6 +95,7 @@ export default defineComponent({
             displayName: '',
             description: '',
             decisionStrategy: '',
+            pathId: null as string | null,
             realmId: '',
         });
 
@@ -131,6 +134,9 @@ export default defineComponent({
                 null;
         });
 
+        // An existing record keeps its realm, whatever the form carries.
+        const pathRealmId = computed(() => (isEditing.value ? manager.data.value?.realmId : form.realmId) || null);
+
         const updatedAt = useUpdatedAt(() => props.entity);
         const isBuiltIn = computed(() => !!(manager.data.value && manager.data.value.builtIn));
 
@@ -156,6 +162,13 @@ export default defineComponent({
         });
 
         initForm();
+
+        // A folder does not outlive the realm it was picked in.
+        watch(() => form.realmId, () => {
+            if (!isEditing.value) {
+                form.pathId = null;
+            }
+        });
 
         const submit = async () => {
             if (busy.value || v.$invalid.value) {
@@ -242,6 +255,7 @@ export default defineComponent({
             v,
             isEditing,
             isBuiltIn,
+            pathRealmId,
             realmId,
             decisionStrategyOptions,
             decisionStrategyHint: decisionStrategyHintComputed,
@@ -356,6 +370,11 @@ export default defineComponent({
                                 </VCFormGroup>
                             </IFieldValidation>
                         </template>
+
+                        <AFormPathField
+                            :field="v.fields.pathId"
+                            :realm-id="pathRealmId"
+                        />
                     </slot>
                 </VCFormSection>
                 <VCFormSection

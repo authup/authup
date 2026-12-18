@@ -37,7 +37,7 @@ export type ReloadableCollection<T extends ObjectLiteral = ObjectLiteral> = {
 export type PathScopeContext = {
     /** Where the folder is kept (`?path=` in the admin console). */
     store: FilterStore,
-    /** The realm whose folders are offered and resolved. */
+    /** The realm whose folders are offered and resolved, next to the global ones. */
     realmId?: MaybeRefOrGetter<string | undefined>,
     /**
      * Whether the actor may read folders at all. A page gates this on
@@ -57,10 +57,10 @@ export type PathScopeContext = {
 export type PathScope = {
     /** The selected folder's full path, or null while the page is unscoped. */
     path: ComputedRef<string | null>,
-    /** The realm's folders, the tree the control renders. */
+    /** The realm's and the global folders, one per path: the tree the control renders. */
     options: Ref<Path[]>,
     /**
-     * True when the realm holds more folders than {@see PATH_TREE_LIMIT}.
+     * True when there are more folders than {@see PATH_TREE_LIMIT}.
      * The pane then shows a prefix of the tree, so the page has to say that
      * a folder may be missing rather than let it read as absent.
      */

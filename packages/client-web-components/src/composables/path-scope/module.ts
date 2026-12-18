@@ -9,7 +9,12 @@ import { buildPathScopeCondition, injectHTTPClient } from '@authup/client-web-ki
 import type { Path } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import type { ICondition } from '@rapiq/core';
-import { and, defineQuery, eq } from '@rapiq/core';
+import {
+    and,
+    defineQuery,
+    eq,
+    inArray,
+} from '@rapiq/core';
 import { readStoreValue } from '@vuecs/core';
 import {
     computed,
@@ -108,6 +113,24 @@ export async function collectPathPages(
         truncated: true,
     };
 }
+
+/**
+ * One folder per path: a path may exist globally and in the realm, and the
+ * tree shows it once, as the folder of the realm.
+ */
+function mergePathTrees(paths: Path[]) : Path[] {
+    const own = new Set(paths
+        .filter((entry) => entry.realmId !== null)
+        .map((entry) => entry.path));
+
+    return paths.filter((entry) => entry.realmId !== null || !own.has(entry.path));
+}
+
+/**
+ * The order of a paged folder walk. A path may exist globally and in the
+ * realm, so `path` alone has ties and a row could fall between two pages.
+ */
+const PATH_WALK_SORTS = ['path', 'id'] as const;
 
 /** How long to wait before looking at a busy collection again. */
 const RELOAD_POLL_INTERVAL = 50;
@@ -265,7 +288,8 @@ export function buildPathCollectionFilters(
  * view's store (the route query in the admin console), so the selection
  * survives a reload and can be shared as a link.
  *
- * A scope is the folder AND everything below it, so it resolves through a
+ * A scope is the folder AND everything below it, in the realm and globally
+ * (the lists show global rows next to those of the realm), so it resolves through a
  * prefix lookup into the id list the page filters by. The lookup is one
  * request per folder change; the page reloads its collection when
  * {@see PathScope.filters} changes, since the collection reads its base
@@ -320,14 +344,14 @@ export function usePathScope(context: PathScopeContext) : PathScope {
         }
 
         try {
-            // The whole realm, not one page: a tree is read by walking it
+            // Every folder, not one page: a tree is read by walking it
             // down, so a folder missing from the pane is a folder the
             // visitor cannot reach at all, where a dropdown merely showed
             // fewer entries.
             const collected = await collectPathPages(
                 (offset) => httpClient.path.getMany(defineQuery<Path>({
-                    filters: { realmId },
-                    sorts: ['path'],
+                    filters: { realmId: [realmId, null] },
+                    sorts: [...PATH_WALK_SORTS],
                     pagination: {
                         limit: PATH_SCOPE_LIMIT,
                         offset,
@@ -340,7 +364,7 @@ export function usePathScope(context: PathScopeContext) : PathScope {
                 return;
             }
 
-            options.value = collected.data;
+            options.value = mergePathTrees(collected.data);
             optionsTruncated.value = collected.truncated;
         } catch {
             if (current !== optionsGeneration) {
@@ -395,8 +419,8 @@ export function usePathScope(context: PathScopeContext) : PathScope {
 
         try {
             const collected = await collectPathPages((offset) => httpClient.path.getMany(defineQuery<Path>({
-                filters: and(eq('realmId', realmId), buildPathScopeCondition(value)),
-                sorts: ['path'],
+                filters: and(inArray('realmId', [realmId, null]), buildPathScopeCondition(value)),
+                sorts: [...PATH_WALK_SORTS],
                 pagination: {
                     limit: PATH_SCOPE_LIMIT,
                     offset,

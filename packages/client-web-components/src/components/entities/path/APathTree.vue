@@ -43,8 +43,8 @@ export default defineComponent({
     setup(props, { emit }) {
         // `parseTreePaths` keeps first-seen order per level, so the sort is
         // what makes the pane alphabetical whatever order the rows arrived
-        // in. The paths are unique per realm, but a caller merging pages can
-        // repeat one, and a duplicate would otherwise mint a second node.
+        // in. A path may exist globally and in the realm, and a duplicate would
+        // otherwise mint a second node.
         const items = computed(() => parseTreePaths(
             [...new Set(props.paths.map((entry) => entry.path))].sort(),
             PATH_SEPARATOR,

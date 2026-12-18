@@ -35,6 +35,7 @@ import {
     VCFormTextarea,
 } from '@vuecs/forms';
 import { BuiltInPolicyType } from '@authup/access';
+import { AFormPathField } from '../path/index.ts';
 import { AFormRealmPicker } from '../realm/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import {
@@ -45,6 +46,7 @@ export default defineComponent({
     components: {
         VCFormSwitchRow,
         ANameInput,
+        AFormPathField,
         AFormRealmPicker,
         VCFormInput,
         VCFormGroup,
@@ -65,6 +67,7 @@ export default defineComponent({
             invert: false,
             displayName: '',
             description: '',
+            pathId: null as string | null,
             realmId: null as string | null,
             type: '',
         });
@@ -124,6 +127,13 @@ export default defineComponent({
         if (!isEditing.value && !form.realmId) {
             form.realmId = realmId.value || null;
         }
+
+        // A folder does not outlive the realm it was picked in.
+        watch(() => form.realmId, () => {
+            if (!isEditing.value) {
+                form.pathId = null;
+            }
+        });
 
         // `type` is the policy discriminator owned by the parent
         // <APolicyForm>, not edited here. It's mounted (required on
@@ -263,5 +273,11 @@ export default defineComponent({
                 </VCFormGroup>
             </IFieldValidation>
         </div>
+        <!-- the server refuses every update of a built-in policy -->
+        <AFormPathField
+            :field="v.fields.pathId"
+            :realm-id="v.fields.realmId.$model.value"
+            :disabled="!!entity?.builtIn"
+        />
     </div>
 </template>

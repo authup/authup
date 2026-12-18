@@ -7,6 +7,7 @@ import {
     useEntityNameSearch,
     useEntityNameTranslator,
     usePermissionCheck,
+    usePermissionCheckState,
     useTranslations,
 } from '@authup/client-web-kit';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
@@ -49,6 +50,7 @@ import {
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
+import APathScopeFilter from '../../data-view/APathScopeFilter.vue';
 
 // Raw strings except the switch: a value filter keeps rapiq's negation and
 // comma-list syntax.
@@ -68,6 +70,7 @@ export default defineComponent({
     components: {
         AEntityDataView,
         AEntityDelete,
+        APathScopeFilter,
         VCButton,
         VCFilterChoice,
         VCFilterField,
@@ -103,9 +106,18 @@ export default defineComponent({
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
 
+        // Gates the folder tree and the request behind it. The folder column is
+        // ungated, like the `path` relation it reads.
+        const pathRead = usePermissionCheckState({ name: PermissionName.PATH_READ });
+
         const view = useEntityDataView({
             filters: FILTER_SCHEMA,
             sort: { allowed: SORT_KEYS, multiple: true },
+            pathScope: {
+                realmId: realmManagementId,
+                enabled: pathRead.allowed,
+                settled: pathRead.settled,
+            },
         });
 
         const searchEntityNames = useEntityNameSearch();
@@ -114,7 +126,10 @@ export default defineComponent({
             const values = view.filter.values.value;
 
             return defineQuery<Policy>({
-                filters: composeFilters({ realmId: [realmManagementId.value ?? null, null] }, [
+                filters: composeFilters({
+                    realmId: [realmManagementId.value ?? null, null],
+                    ...view.pathScope?.filters.value,
+                }, [
                     props.filter,
                     buildFilterSearchCondition({
                         type: EntityType.POLICY,
@@ -128,6 +143,7 @@ export default defineComponent({
                     buildFilterOwnerCondition(values.owner),
                     values.top ? eq('parentId', null) : undefined,
                 ]),
+                relations: ['path'],
                 sorts: view.sorts.value,
             });
         });
@@ -155,6 +171,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.PATH },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.TYPE },
         ]);
 
@@ -175,6 +192,12 @@ export default defineComponent({
             {
                 key: 'name',
                 label: 'Name',
+                headerClass: 'text-left',
+                cellClass: 'text-left',
+            },
+            {
+                key: 'path',
+                label: translations.path,
                 headerClass: 'text-left',
                 cellClass: 'text-left',
             },
@@ -214,6 +237,7 @@ export default defineComponent({
             handleDeleted: (entity: Policy) => emit('deleted', entity),
             originOptions,
             ownerOptions: owner.options,
+            pathRead: pathRead.allowed,
             query,
             searchFields,
             set: view.filter.set,
@@ -245,6 +269,9 @@ export default defineComponent({
                 v-if="displayName(row) !== row.name"
                 class="block text-fg-muted"
             >{{ row.name }}</small>
+        </template>
+        <template #cell-path="{ row }">
+            {{ row.path?.path ?? '' }}
         </template>
         <template #cell-createdAt="{ row }">
             <VCTimeago :datetime="row.createdAt" />
@@ -285,6 +312,10 @@ export default defineComponent({
                 :fields="searchFields"
                 @update:model-value="set({ q: $event })"
                 @update:field="set({ in: $event })"
+            />
+            <APathScopeFilter
+                v-if="pathRead && view.pathScope"
+                :scope="view.pathScope"
             />
             <VCFilterField :label="translations.type">
                 <VCFilterSelect

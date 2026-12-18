@@ -5,7 +5,7 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import type { Path, User } from '@authup/core-kit';
+import type { User } from '@authup/core-kit';
 import {
     EntityType,
     UserValidator,
@@ -21,7 +21,6 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { OAuth2UIColorMode } from '@authup/specs';
-import { defineQuery } from '@rapiq/core';
 import {
     useIsEditing,
     useTranslations,
@@ -59,7 +58,7 @@ import {
 } from '../../utility/index.ts';
 import type { AttributesEditorChange } from '../../utility/index.ts';
 import { USER_FORM_SECTIONS } from './constants.ts';
-import { AFormPathPicker } from '../path/index.ts';
+import { AFormPathField } from '../path/index.ts';
 import { ARealms } from '../realm/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
 
@@ -78,7 +77,7 @@ export default defineComponent({
         VCFormSection,
         VCFormSwitchRow,
         AAttributesEditor,
-        AFormPathPicker,
+        AFormPathField,
         ARealms,
         AFormSubmit,
         ANameInput,
@@ -168,17 +167,6 @@ export default defineComponent({
         const showRealmPicker = computed(() => props.canManage &&
             !isRealmLocked.value &&
             !isEditing.value);
-
-        // The realm the folder picker scopes to, '' while a create form has
-        // none yet. That empty value is what hides the picker: there are no
-        // global folders, so an unscoped query would ask for `realmId = ''`
-        // against a uuid column.
-        const resolvedRealmId = computed<string>(() => form.realmId || '');
-
-        // A folder is realm bound, so the picker lists the tree of that realm.
-        // Unlike the realm picker it renders on edit too: a user is movable
-        // between folders.
-        const pathQuery = computed(() => defineQuery<Path>({ filters: { realmId: [resolvedRealmId.value] } }));
 
         function initForm() {
             // a refreshed record without a preference shows Default again,
@@ -329,17 +317,12 @@ export default defineComponent({
                     namespace: TranslatorTranslationNamespace.FIELD,
                     key: TranslatorTranslationFieldKey.DESCRIPTION,
                 },
-                {
-                    namespace: TranslatorTranslationNamespace.FIELD,
-                    key: TranslatorTranslationFieldKey.PATH,
-                },
             ],
         );
 
         const translationsApp = useTranslationsForNamespace(
             TranslatorTranslationNamespace.APP,
             [
-                { key: TranslatorTranslationAppKey.PATH_HINT },
                 { key: TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES },
                 { key: TranslatorTranslationAppKey.FORM_SECTION_PREFERENCES_HINT },
                 { key: TranslatorTranslationAppKey.FORM_SECTION_ATTRIBUTES },
@@ -406,8 +389,6 @@ export default defineComponent({
             form,
             v,
             isEditing,
-            pathQuery,
-            resolvedRealmId,
             showRealmPicker,
             translationsApp,
             translationsDefault,
@@ -507,34 +488,12 @@ export default defineComponent({
                             </VCFormGroup>
                         </IFieldValidation>
 
-                        <template v-if="$props.canManage">
-                            <!-- folders are realm bound, so the picker waits for a realm -->
-                            <template v-if="resolvedRealmId">
-                                <IFieldValidation
-                                    v-slot="{ value }"
-                                    :field="v.fields.pathId"
-                                >
-                                    <VCFormGroup :validation="value">
-                                        <template #label>
-                                            {{ translationsDefault.path }}
-                                        </template>
-                                        <template #default>
-                                            <AFormPathPicker
-                                                :key="resolvedRealmId"
-                                                :value="v.fields.pathId.$model.value ?? ''"
-                                                :query="pathQuery"
-                                                @change="(input: string[]) => {
-                                                    v.fields.pathId.$model.value = input.length > 0 ? input[0] ?? null : null;
-                                                }"
-                                            />
-                                        </template>
-                                        <template #hint>
-                                            {{ translationsApp.pathHint }}
-                                        </template>
-                                    </VCFormGroup>
-                                </IFieldValidation>
-                            </template>
-                        </template>
+                        <!-- a user always has a realm, so the picker waits for one -->
+                        <AFormPathField
+                            v-if="$props.canManage && form.realmId"
+                            :field="v.fields.pathId"
+                            :realm-id="form.realmId"
+                        />
                         <div
                             v-if="showRealmPicker"
                             class="vc-form-section-full"
