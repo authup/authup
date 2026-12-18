@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { definePlural } from 'ilingo';
 import { TranslatorTranslationAppKey } from '../../constants.ts';
 import type { NamespaceTranslations } from '../../types.ts';
 
@@ -34,7 +35,7 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.POLICY_DESCRIPTION]: 'Reglas que deciden cuándo se aplica un permiso.',
     [TranslatorTranslationAppKey.EVENT_DESCRIPTION]: 'Registro de auditoría inalterable de la actividad de seguridad.',
     [TranslatorTranslationAppKey.SESSION_DESCRIPTION]: 'Inicios de sesión activos, con los dispositivos y tokens asociados.',
-    [TranslatorTranslationAppKey.PATH_DESCRIPTION]: 'Carpetas que organizan usuarios y clientes dentro de un dominio.',
+    [TranslatorTranslationAppKey.PATH_DESCRIPTION]: 'Carpetas que organizan usuarios, clientes, roles, permisos y políticas.',
     [TranslatorTranslationAppKey.DASHBOARD]: 'Panel',
     [TranslatorTranslationAppKey.DASHBOARD_DESCRIPTION]: 'Inicios de sesión, autorizaciones y eventos de este dominio de un vistazo.',
     [TranslatorTranslationAppKey.DASHBOARD_WINDOW]: 'Período',
@@ -175,14 +176,21 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.KEY_DELETE_FORCE_CONFIRM_DESCRIPTION]: 'Esta clave todavía es referenciada por {{count}} secreto(s) cifrado(s). Eliminarla los hará permanentemente irrecuperables.',
 
     [TranslatorTranslationAppKey.PATH_HINT]: 'Solo organizativo. Una ruta no afecta permisos, roles ni el inicio de sesión.',
+    [TranslatorTranslationAppKey.PATH_REALM_HINT]: 'Sin dominio, la carpeta es global.',
     [TranslatorTranslationAppKey.PATH_SCOPE]: 'Ruta',
     [TranslatorTranslationAppKey.PATH_SCOPE_ALL]: 'Todas las rutas',
     [TranslatorTranslationAppKey.PATH_SCOPE_TRUNCATED]: 'Esta carpeta contiene demasiadas subcarpetas para acotar la lista, por lo que se muestran todas las filas.',
-    [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'Este dominio contiene demasiadas carpetas para mostrarlas todas, por lo que el árbol está incompleto.',
+    [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'Hay demasiadas carpetas para mostrarlas todas, por lo que el árbol está incompleto.',
     [TranslatorTranslationAppKey.PATH_SCOPE_FAILED]: 'No se pudo cargar la carpeta, por lo que no se muestra nada.',
     [TranslatorTranslationAppKey.PATH_SCOPE_MISSING]: 'Esta carpeta ya no existe, por lo que no se muestra nada.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: 'Esto elimina {{paths}} subcarpetas y desarchiva {{users}} usuarios y {{clients}} clientes. No se elimina ningún usuario ni cliente. Esta acción no se puede deshacer.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Las subcarpetas de esta carpeta se eliminan y todos los usuarios y clientes archivados en ellas quedan sin carpeta. No se pudieron leer los recuentos. Esta acción no se puede deshacer.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: definePlural({
+        one: 'Esto elimina la carpeta y {{count}} subcarpeta.',
+        other: 'Esto elimina la carpeta y {{count}} subcarpetas.',
+    }),
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Esto elimina la carpeta y todas sus subcarpetas. No se pudieron leer los recuentos.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED]: 'Todo lo archivado en ellas se conserva, pero pierde su carpeta.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_COUNTS]: 'Elementos afectados: {{items}}.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'La carpeta es global, por lo que también afecta a filas de otros dominios.',
 
     [TranslatorTranslationAppKey.FILTERS]: 'Filtros',
     [TranslatorTranslationAppKey.FILTER_RESET]: 'Restablecer',

@@ -192,26 +192,25 @@ describe('src/composables/path-scope -> collectPathPages', () => {
 });
 
 describe('src/composables/path-scope -> buildPathCollectionFilters', () => {
-    it('should list every folder of the realm without a folder in the route', () => {
+    it('should list the folders of the realm and the global ones without a folder in the route', () => {
         expect(encodeFilters(buildPathCollectionFilters(null, REALM_ID)))
-            .toBe(`?codec=url-expression&filter=eq(realmId,'${REALM_ID}')`);
+            .toBe(`?codec=url-expression&filter=in(realmId,'${REALM_ID}',null)`);
     });
 
-    // The realm stays ANDed on, since a folder path is unique per realm
-    // only. The exact leg reaches the folder itself and the prefix leg its
+    // The realm leg stays ANDed on, since the same path may exist in every
+    // realm. The exact leg reaches the folder itself and the prefix leg its
     // descendants; the prefix carries the separator, so a sibling merely
     // sharing it (`sales/berlin2`) is out of reach. Both legs compare the
     // derived `path` column, which the folders table indexes.
     it('should narrow to the folder and the subtree below it', () => {
         expect(encodeFilters(buildPathCollectionFilters('sales/berlin', REALM_ID)))
-            .toBe(`?codec=url-expression&filter=and(eq(realmId,'${REALM_ID}'),or(eq(path,'sales/berlin'),startsWith(path,'sales/berlin/')))`);
+            .toBe(`?codec=url-expression&filter=and(in(realmId,'${REALM_ID}',null),or(eq(path,'sales/berlin'),startsWith(path,'sales/berlin/')))`);
     });
 
-    // A folder always belongs to a realm, so a bound `null` matches none of
-    // them. Dropping the leg instead would list every realm's folders.
+    // Dropping the leg would list every realm's folders.
     it('should keep the realm leg when no realm is known', () => {
         expect(encodeFilters(buildPathCollectionFilters(null, null)))
-            .toBe('?codec=url-expression&filter=eq(realmId,null)');
+            .toBe('?codec=url-expression&filter=in(realmId,null)');
     });
 
     // What the folder collection page watches: leaving `?path=` behind is a

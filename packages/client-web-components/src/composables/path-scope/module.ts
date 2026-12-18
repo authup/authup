@@ -12,7 +12,6 @@ import type { ICondition } from '@rapiq/core';
 import {
     and,
     defineQuery,
-    eq,
     inArray,
 } from '@rapiq/core';
 import { readStoreValue } from '@vuecs/core';
@@ -246,23 +245,22 @@ export function buildPathScopeFilters(
 }
 
 /**
- * The filter the folder collection itself composes: the realm's folders,
- * narrowed to one subtree when the route names a folder.
+ * The filter the folder collection itself composes: the realm's folders and
+ * the global ones, narrowed to one subtree when the route names a folder.
  *
  * It is the other end of the crumbs {@see buildPathAncestors} builds, which
  * link an ancestor segment to `/paths?path=<prefix>`. The narrowing is a
  * condition over the derived `path` column, so it is one indexed lookup on
  * the folders table rather than a walk of the parent chain.
  *
- * The realm leg is always present, `null` included: a folder always belongs
- * to a realm, so binding `null` matches none of them, where dropping the
- * leg would list every realm's folders.
+ * The realm leg is always present: without a realm it names the global folders
+ * alone, where dropping it would list every realm's folders.
  */
 export function buildPathCollectionFilters(
     path: string | null,
     realmId: string | null,
 ) : ICondition {
-    const realm = eq('realmId', realmId);
+    const realm = inArray('realmId', [...(realmId ? [realmId] : []), null]);
 
     if (!path) {
         return realm;

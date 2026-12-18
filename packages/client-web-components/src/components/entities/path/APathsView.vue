@@ -13,6 +13,7 @@ import { APaths } from './APaths.ts';
 import {
     TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
+    TranslatorTranslationCommonKey,
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
@@ -96,7 +97,8 @@ export default defineComponent({
 
         // A record's breadcrumb links an ancestor segment to
         // `?path=<prefix>`, so the list narrows to that subtree when the
-        // store names one. Without it the realm's whole tree is listed.
+        // store names one. Without it the realm's folders and the global ones
+        // are listed.
         // The path schema allows no filter on `name`, so the search matches
         // the full derived path and the display name.
         const query = computed(() => {
@@ -124,6 +126,7 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.PATH },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
+            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.GLOBAL },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.DELETE },
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.ABORT },
@@ -140,15 +143,53 @@ export default defineComponent({
         const confirmDialog = useAlertDialog();
         const translate = useTranslate();
 
-        // A folder delete is never refused on occupancy: the cascade removes
-        // the subtree and the SET NULL unfiles every user and client in it, so
-        // this dialog is the only place the operator learns how much that is.
+        // Whole sentences, each of which holds on its own, so a number that
+        // could not be read is left out without a gap.
+        const describeDelete = async (row: Path) : Promise<string> => {
+            const { paths, ...counts } = await readPathDeleteImpact(httpClient, row);
+
+            const translateApp = (key: TranslatorTranslationAppKey, input: { count?: number, data?: Record<string, string> } = {}) => translate({
+                namespace: TranslatorTranslationNamespace.APP,
+                key,
+                ...input,
+            });
+
+            const items = await Promise.all([
+                { key: EntityType.USER, count: counts.users },
+                { key: EntityType.CLIENT, count: counts.clients },
+                { key: EntityType.ROLE, count: counts.roles },
+                { key: EntityType.PERMISSION, count: counts.permissions },
+                { key: EntityType.POLICY, count: counts.policies },
+            ].flatMap(({ key, count }) => (count === null ? [] : [
+                translate({
+                    namespace: TranslatorTranslationNamespace.ENTITY,
+                    key,
+                    count,
+                }).then((noun) => `${count} ${noun}`),
+            ])));
+
+            const sentences = await Promise.all([
+                paths === null ?
+                    translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN) :
+                    translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION, { count: paths }),
+                translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED),
+                ...(items.length > 0 ?
+                    [translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_COUNTS, { data: { items: items.join(', ') } })] :
+                    []),
+                ...(row.realmId === null ?
+                    [translateApp(TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL)] :
+                    []),
+                translateApp(TranslatorTranslationAppKey.DELETE_CONFIRM_DESCRIPTION),
+            ]);
+
+            return sentences.join(' ');
+        };
+
+        // A folder delete is never refused on occupancy: it removes the subtree
+        // and unfiles everything in it, so this dialog is the only place the
+        // operator learns how much that is.
         const runDelete = async (row: Path, deletedCb: (item: Path) => void) => {
-            const impact = await readPathDeleteImpact(
-                httpClient,
-                realmManagementId.value ?? null,
-                row.path,
-            );
+            const description = await describeDelete(row);
 
             const confirmed = await confirmDialog({
                 title: await translate({
@@ -156,19 +197,7 @@ export default defineComponent({
                     key: TranslatorTranslationAppKey.DELETE_CONFIRM_TITLE,
                     data: { entity: entityLabel.value },
                 }),
-                // A count that could not be read degrades to the plain
-                // warning rather than to a number nobody stands behind.
-                description: await translate({
-                    namespace: TranslatorTranslationNamespace.APP,
-                    key: impact.resolved ?
-                        TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION :
-                        TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN,
-                    data: {
-                        paths: impact.paths,
-                        users: impact.users,
-                        clients: impact.clients,
-                    },
-                }),
+                description,
                 confirmLabel: translations.delete,
                 cancelLabel: translations.abort,
                 tone: 'error',
@@ -217,6 +246,12 @@ export default defineComponent({
                 label: translations.displayName,
                 headerClass: 'text-left',
                 cellClass: 'text-left',
+            },
+            {
+                key: 'global',
+                label: translations.global,
+                headerClass: 'text-center',
+                cellClass: 'text-center',
             },
             {
                 key: 'createdAt',
@@ -269,6 +304,12 @@ export default defineComponent({
         </template>
         <template #cell-displayName="{ row }">
             {{ row.displayName ?? '' }}
+        </template>
+        <template #cell-global="{ row }">
+            <VCIcon
+                :name="!row.realmId ? 'fa6-solid:check' : 'fa6-solid:xmark'"
+                :class="!row.realmId ? 'text-success-600' : 'text-error-600'"
+            />
         </template>
         <template #cell-createdAt="{ row }">
             <VCTimeago :datetime="row.createdAt" />

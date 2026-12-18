@@ -14,6 +14,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import type { App, Component } from 'vue';
+import APathForm from '../../../../src/components/entities/path/APathForm.vue';
 import APermissionForm from '../../../../src/components/entities/permission/APermissionForm.vue';
 import APolicyForm from '../../../../src/components/entities/policy/APolicyForm.vue';
 import ARoleForm from '../../../../src/components/entities/role/ARoleForm.vue';
@@ -50,6 +51,8 @@ type FormCase = {
     path: string,
     props?: Record<string, any>,
     slots?: Record<string, string>,
+    /** The name to enter, for a form that generates none. */
+    nameInput?: string,
 };
 
 const cases: FormCase[] = [
@@ -67,6 +70,12 @@ const cases: FormCase[] = [
         name: 'APermissionForm',
         component: APermissionForm,
         path: '/permissions',
+    },
+    {
+        name: 'APathForm',
+        component: APathForm,
+        path: '/paths',
+        nameInput: 'forum',
     },
     {
         name: 'APolicyForm',
@@ -87,6 +96,7 @@ function mountForm(
         handlers: {
             'GET /realms': collectionHandler,
             'GET /clients': collectionHandler,
+            'GET /paths': collectionHandler,
             [`POST ${entry.path}`]: createHandler,
         },
     });
@@ -140,6 +150,11 @@ async function submit(entry: FormCase, realm: { id: string, name: string }) {
     const { wrapper, httpClient } = mountForm(entry, realm);
 
     await flushPromises();
+
+    if (entry.nameInput) {
+        wrapper.findComponent({ name: 'ANameInput' }).vm.$emit('update:modelValue', entry.nameInput);
+        await flushPromises();
+    }
 
     await wrapper.findComponent(AFormSubmit).emit('submit');
     await flushPromises();

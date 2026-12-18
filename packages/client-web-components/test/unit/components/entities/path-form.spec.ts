@@ -10,10 +10,12 @@ import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import APathForm from '../../../../src/components/entities/path/APathForm.vue';
 import { AFormPathPicker, APaths } from '../../../../src/components/entities/path/index.ts';
+import { AFormRealmPicker } from '../../../../src/components/entities/realm/index.ts';
 import { AFormSubmit } from '../../../../src/components/utility/index.ts';
 import { mountKitComponent } from '../../../utils/index.ts';
 
 const REALM_ID = '5cb2b3fa-6a3a-4f1e-9a4f-2d1f6a1b0c11';
+const PARENT_ID = '5cb2b3fa-6a3a-4f1e-9a4f-2d1f6a1b0c12';
 
 const collectionHandler = () => ({
     data: [],
@@ -28,6 +30,7 @@ function mountForm(props: Record<string, any> = { realmId: REALM_ID }) {
     return mountKitComponent(APathForm, props, {
         // the parent picker is an entity collection
         'GET /paths': collectionHandler,
+        'GET /realms': collectionHandler,
         'POST /paths': (request: FakeRequest) => ({
             data: {
                 id: '9a5c1d3e-2b4f-4a6c-8d7e-1f2a3b4c5d6e',
@@ -35,7 +38,7 @@ function mountForm(props: Record<string, any> = { realmId: REALM_ID }) {
             },
             meta: {},
         }),
-    });
+    }, { translatorLocale: 'en' });
 }
 
 function findCreateRequest(httpClient: FakeClient) : FakeRequest | undefined {
@@ -97,16 +100,76 @@ describe('APathForm', () => {
         wrapper.unmount();
     });
 
-    // There are no global folders, so an unscoped picker would ask for
-    // `realmId = ''` against a uuid column. With no realm the picker is not
-    // rendered at all, and it appears once the realm picker sets one.
-    it('should not load the parent picker before a realm is known', async () => {
+    it('should create a global folder under a global parent without a realm', async () => {
         const { wrapper, httpClient } = mountForm({});
 
         await flushPromises();
 
-        expect(wrapper.findComponent(AFormPathPicker).exists()).toBe(false);
-        expect(findCollectionRequests(httpClient)).toHaveLength(0);
+        expect(wrapper.text()).toContain('Without a realm, the folder is global.');
+
+        const requests = findCollectionRequests(httpClient);
+
+        expect(requests).toHaveLength(1);
+        expect(decodeURIComponent(requests[0]!.url)).toContain('filter=in(realmId,null)');
+
+        wrapper.findComponent({ name: 'ANameInput' }).vm.$emit('update:modelValue', 'forum');
+        wrapper.findComponent(AFormPathPicker).vm.$emit('change', [PARENT_ID]);
+        await flushPromises();
+
+        wrapper.findComponent(AFormSubmit).vm.$emit('submit');
+        await flushPromises();
+
+        expect(findCreateRequest(httpClient)!.body).toMatchObject({
+            name: 'forum',
+            parentId: PARENT_ID,
+            realmId: null,
+        });
+
+        wrapper.unmount();
+    });
+
+    it('should drop the parent and offer those of the new realm when the realm changes', async () => {
+        const { wrapper, httpClient } = mountForm({});
+
+        await flushPromises();
+
+        wrapper.findComponent({ name: 'ANameInput' }).vm.$emit('update:modelValue', 'forum');
+        wrapper.findComponent(AFormPathPicker).vm.$emit('change', [PARENT_ID]);
+        await flushPromises();
+
+        wrapper.findComponent(AFormRealmPicker).vm.$emit('change', [REALM_ID]);
+        await flushPromises();
+
+        // never a mix of both trees: the server refuses a parent of another one
+        expect(decodeURIComponent(findCollectionRequests(httpClient).at(-1)!.url)).toContain(`filter=in(realmId,'${REALM_ID}')`);
+
+        wrapper.findComponent(AFormSubmit).vm.$emit('submit');
+        await flushPromises();
+
+        expect(findCreateRequest(httpClient)!.body).toMatchObject({ parentId: null, realmId: REALM_ID });
+
+        wrapper.unmount();
+    });
+
+    it('should offer global parents to an existing global folder, whatever realm is given', async () => {
+        const { wrapper, httpClient } = mountForm({
+            realmId: REALM_ID,
+            entity: {
+                id: '0d7b1c2e-3f4a-4b5c-8d6e-7f8a9b0c1d2e',
+                name: 'forum',
+                path: 'forum',
+                parentId: null,
+                realmId: null,
+            },
+        });
+
+        await flushPromises();
+
+        const requests = findCollectionRequests(httpClient);
+
+        expect(requests).toHaveLength(1);
+        expect(decodeURIComponent(requests[0]!.url)).toContain('and(in(realmId,null),not(');
+        expect(wrapper.findComponent(AFormRealmPicker).exists()).toBe(false);
 
         wrapper.unmount();
     });
