@@ -68,7 +68,7 @@ hold a `sales/berlin`.
   how many subfolders are deleted and how many users, clients, roles, permissions
   and policies are unfiled, in every realm you can read. A count you may not read
   is left out. For a global folder the confirmation also says that rows in other
-  realms are affected. When the subtree cannot be read, or is larger than the
+  realms may be affected. When the subtree cannot be read, or is larger than the
   console can resolve, the confirmation says the counts are unavailable and
   describes the effect instead.
 
@@ -148,8 +148,9 @@ To manage folders in the admin console:
 1. Select the target realm.
 2. Open **Paths** in the sidebar and build the tree there. The page lists the
    folders of the realm and the global ones, and the **Global** column tells them
-   apart. An administrator of the master realm chooses the realm of a new folder
-   in the form; without one the folder is global. Any other administrator creates
+   apart. For an administrator of the master realm the form of a new folder
+   starts with the selected realm; another one can be picked, and with the realm
+   removed the folder is global. Any other administrator creates
    folders in its own realm. The parent of a folder comes from the same tree, so
    a global folder is offered global parents only.
 3. On the users, clients, roles, permissions and policies pages, pick a folder in
