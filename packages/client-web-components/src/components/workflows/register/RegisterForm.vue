@@ -184,62 +184,67 @@ export default defineComponent({
             </div>
 
             <form @submit.prevent="submit">
-                <VCAlert
-                    v-if="error"
-                    color="error"
-                    variant="soft"
-                    class="mb-3"
+                <fieldset
+                    :disabled="busy"
+                    class="m-0 min-w-0 border-0 p-0"
                 >
-                    {{ error }}
-                </VCAlert>
+                    <VCAlert
+                        v-if="error"
+                        color="error"
+                        variant="soft"
+                        class="mb-3"
+                    >
+                        {{ error }}
+                    </VCAlert>
 
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.name"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translations.name }}
-                        </template>
-                        <VCFormInput v-model="v.fields.name.$model.value" />
-                    </VCFormGroup>
-                </IFieldValidation>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.name"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translations.name }}
+                            </template>
+                            <VCFormInput v-model="v.fields.name.$model.value" />
+                        </VCFormGroup>
+                    </IFieldValidation>
 
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.email"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translations.email }}
-                        </template>
-                        <VCFormInput
-                            v-model="v.fields.email.$model.value"
-                            type="email"
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.email"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translations.email }}
+                            </template>
+                            <VCFormInput
+                                v-model="v.fields.email.$model.value"
+                                type="email"
+                            />
+                        </VCFormGroup>
+                    </IFieldValidation>
 
-                <IFieldValidation
-                    v-slot="{ value }"
-                    :field="v.fields.password"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translations.password }}
-                        </template>
-                        <VCFormInput
-                            v-model="v.fields.password.$model.value"
-                            type="password"
-                        />
-                    </VCFormGroup>
-                </IFieldValidation>
+                    <IFieldValidation
+                        v-slot="{ value }"
+                        :field="v.fields.password"
+                    >
+                        <VCFormGroup :validation="value">
+                            <template #label>
+                                {{ translations.password }}
+                            </template>
+                            <VCFormInput
+                                v-model="v.fields.password.$model.value"
+                                type="password"
+                            />
+                        </VCFormGroup>
+                    </IFieldValidation>
 
-                <VCButton
-                    v-bind="submitButton"
-                    :label="translations.register"
-                    class="w-full"
-                />
+                    <VCButton
+                        v-bind="submitButton"
+                        :label="translations.register"
+                        class="w-full"
+                    />
+                </fieldset>
             </form>
         </template>
 

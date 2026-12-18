@@ -149,32 +149,37 @@ export default defineComponent({
             v-else
             @submit.prevent="submit"
         >
-            <VCAlert
-                v-if="error"
-                color="error"
-                variant="soft"
-                class="mb-3"
+            <fieldset
+                :disabled="busy"
+                class="m-0 min-w-0 border-0 p-0"
             >
-                {{ error }}
-            </VCAlert>
+                <VCAlert
+                    v-if="error"
+                    color="error"
+                    variant="soft"
+                    class="mb-3"
+                >
+                    {{ error }}
+                </VCAlert>
 
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.identifier"
-            >
-                <VCFormGroup :validation="value">
-                    <template #label>
-                        {{ translations.emailOrName }}
-                    </template>
-                    <VCFormInput v-model="v.fields.identifier.$model.value" />
-                </VCFormGroup>
-            </IFieldValidation>
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.identifier"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translations.emailOrName }}
+                        </template>
+                        <VCFormInput v-model="v.fields.identifier.$model.value" />
+                    </VCFormGroup>
+                </IFieldValidation>
 
-            <VCButton
-                v-bind="submitButton"
-                :label="translations.send"
-                class="w-full"
-            />
+                <VCButton
+                    v-bind="submitButton"
+                    :label="translations.send"
+                    class="w-full"
+                />
+            </fieldset>
         </form>
 
         <AAuthBackLink :link="backLink" />

@@ -11,7 +11,8 @@ import type { Component } from 'vue';
 import { AIdentityProviderLdapForm } from '../../../src/components/entities/identity-provider/index.ts';
 import { ARoleForm } from '../../../src/components/entities/role/index.ts';
 import { AUserPasswordForm } from '../../../src/components/entities/user/index.ts';
-import { ARegisterForm } from '../../../src/components/workflows/register/index.ts';
+import { APasswordForgotForm, APasswordResetForm } from '../../../src/components/workflows/password/index.ts';
+import { AActivateForm, ARegisterForm } from '../../../src/components/workflows/register/index.ts';
 import { mountKitComponent } from '../../utils/index.ts';
 
 const MESSAGE = 'The minimum length allowed is 10';
@@ -121,5 +122,46 @@ describe('server issues', () => {
         expect(wrapper.emitted('failed')).toHaveLength(1);
         expect(wrapper.text()).toContain(MESSAGE);
         expect(wrapper.text()).not.toContain('400 Bad Request');
+    });
+
+    // a value corrected while the save is pending must not receive the refusal
+    // of the submitted one
+    it.each<[string, Component, Record<string, unknown>, string, string[]]>([
+        ['AUserPasswordForm', AUserPasswordForm, { id: 'u1' }, 'POST /users/:id', ['start456', 'start456']],
+        ['ARegisterForm', ARegisterForm, {}, 'POST /register', ['alpha', 'alpha@example.com', 'start456']],
+        ['AActivateForm', AActivateForm, {}, 'POST /activate', ['code']],
+        ['APasswordForgotForm', APasswordForgotForm, {}, 'POST /password-forgot', ['alpha']],
+        ['APasswordResetForm', APasswordResetForm, {}, 'POST /password-reset', ['alpha', 'code', 'start456']],
+    ])('should lock the fields of %s while the request is pending', async (_name, component, props, route, values) => {
+        const deferred = Promise.withResolvers<void>();
+        const { wrapper } = mountKitComponent(component, props, {
+            [route]: async () => {
+                await deferred.promise;
+
+                return refuse('password')();
+            },
+        });
+
+        await flushPromises();
+
+        const inputs = wrapper.findAll('input:not([type="checkbox"])');
+
+        for (const [index, value] of values.entries()) {
+            await inputs[index]!.setValue(value);
+        }
+
+        const isLocked = () => wrapper.get('fieldset').attributes('disabled') !== undefined;
+
+        expect(isLocked()).toBe(false);
+
+        await submit(wrapper);
+
+        expect(isLocked()).toBe(true);
+
+        deferred.resolve();
+        await flushPromises();
+
+        expect(wrapper.emitted('failed')).toHaveLength(1);
+        expect(isLocked()).toBe(false);
     });
 });

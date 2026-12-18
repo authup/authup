@@ -234,51 +234,56 @@ export default defineComponent({
             v-if="display"
             class="mt-2"
         >
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.name"
+            <fieldset
+                :disabled="manager.busy.value"
+                class="m-0 min-w-0 border-0 p-0"
             >
-                <VCFormGroup
-                    :label="true"
-                    :validation="value"
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.name"
                 >
-                    <template #label>
-                        Name
-                    </template>
-                    <VCFormInput v-model="v.fields.name.$model.value" />
-                </VCFormGroup>
-            </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.value"
-            >
-                <VCFormGroup
-                    :label="true"
-                    :validation="value"
+                    <VCFormGroup
+                        :label="true"
+                        :validation="value"
+                    >
+                        <template #label>
+                            Name
+                        </template>
+                        <VCFormInput v-model="v.fields.name.$model.value" />
+                    </VCFormGroup>
+                </IFieldValidation>
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.value"
                 >
-                    <template #label>
-                        Value
-                    </template>
-                    <VCFormInput v-model="v.fields.value.$model.value" />
-                </VCFormGroup>
-            </IFieldValidation>
-            <IFieldValidation
-                v-slot="{ value }"
-                :field="v.fields.valueIsRegex"
-            >
-                <VCFormGroup
-                    :label="true"
-                    :validation="value"
+                    <VCFormGroup
+                        :label="true"
+                        :validation="value"
+                    >
+                        <template #label>
+                            Value
+                        </template>
+                        <VCFormInput v-model="v.fields.value.$model.value" />
+                    </VCFormGroup>
+                </IFieldValidation>
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.valueIsRegex"
                 >
-                    <template #label>
-                        Regex
-                    </template>
-                    <VCFormSwitch
-                        v-model="v.fields.valueIsRegex.$model.value"
-                        :label-content="translationsDefault.valueIsRegex"
-                    />
-                </VCFormGroup>
-            </IFieldValidation>
+                    <VCFormGroup
+                        :label="true"
+                        :validation="value"
+                    >
+                        <template #label>
+                            Regex
+                        </template>
+                        <VCFormSwitch
+                            v-model="v.fields.valueIsRegex.$model.value"
+                            :label-content="translationsDefault.valueIsRegex"
+                        />
+                    </VCFormGroup>
+                </IFieldValidation>
+            </fieldset>
         </div>
     </div>
 </template>

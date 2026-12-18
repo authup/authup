@@ -283,64 +283,69 @@ export default defineComponent({
                     v-else
                     @submit.prevent="submit"
                 >
-                    <IFieldValidation
-                        v-slot="{ value }"
-                        :field="v.fields.secret"
+                    <fieldset
+                        :disabled="busy"
+                        class="m-0 min-w-0 border-0 p-0"
                     >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translations.secret }}
-                            </template>
-                            <ASecretInput
-                                :model-value="v.fields.secret.$model.value ?? ''"
-                                @update:model-value="(next: string) => { v.fields.secret.$model.value = next; }"
-                            />
-                            <template #hint>
-                                {{ translations.secretRotateHint }}
-                            </template>
-                        </VCFormGroup>
-                    </IFieldValidation>
-                    <IFieldValidation
-                        v-slot="{ value }"
-                        :field="v.fields.mode"
-                    >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translations.secretMode }}
-                            </template>
-                            <VCFormRadioGroup
-                                :model-value="v.fields.mode.$model.value"
-                                @update:model-value="setMode"
-                            >
-                                <VCFormRadio
-                                    v-for="option in modeOptions"
-                                    :key="option.value"
-                                    :value="option.value"
-                                    :label-content="option.label"
-                                    group-tag="label"
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.secret"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translations.secret }}
+                                </template>
+                                <ASecretInput
+                                    :model-value="v.fields.secret.$model.value ?? ''"
+                                    @update:model-value="(next: string) => { v.fields.secret.$model.value = next; }"
+                                />
+                                <template #hint>
+                                    {{ translations.secretRotateHint }}
+                                </template>
+                            </VCFormGroup>
+                        </IFieldValidation>
+                        <IFieldValidation
+                            v-slot="{ value }"
+                            :field="v.fields.mode"
+                        >
+                            <VCFormGroup :validation="value">
+                                <template #label>
+                                    {{ translations.secretMode }}
+                                </template>
+                                <VCFormRadioGroup
+                                    :model-value="v.fields.mode.$model.value"
+                                    @update:model-value="setMode"
                                 >
-                                    <template #description>
-                                        {{ option.description }}
-                                    </template>
-                                </VCFormRadio>
-                            </VCFormRadioGroup>
-                        </VCFormGroup>
-                    </IFieldValidation>
-                    <div class="flex gap-2">
-                        <VCButton
-                            type="submit"
-                            color="primary"
-                            :disabled="busy || v.$invalid.value"
-                            :loading="busy"
-                            :label="translations.secretRotate"
-                        />
-                        <VCButton
-                            color="neutral"
-                            :disabled="busy"
-                            :label="translations.abort"
-                            @click="setOpen(false)"
-                        />
-                    </div>
+                                    <VCFormRadio
+                                        v-for="option in modeOptions"
+                                        :key="option.value"
+                                        :value="option.value"
+                                        :label-content="option.label"
+                                        group-tag="label"
+                                    >
+                                        <template #description>
+                                            {{ option.description }}
+                                        </template>
+                                    </VCFormRadio>
+                                </VCFormRadioGroup>
+                            </VCFormGroup>
+                        </IFieldValidation>
+                        <div class="flex gap-2">
+                            <VCButton
+                                type="submit"
+                                color="primary"
+                                :disabled="busy || v.$invalid.value"
+                                :loading="busy"
+                                :label="translations.secretRotate"
+                            />
+                            <VCButton
+                                color="neutral"
+                                :disabled="busy"
+                                :label="translations.abort"
+                                @click="setOpen(false)"
+                            />
+                        </div>
+                    </fieldset>
                 </form>
             </VCModalContent>
         </VCModal>

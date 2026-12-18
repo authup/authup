@@ -185,54 +185,56 @@ export default defineComponent({
 </script>
 
 <template>
-    <form
-        class="flex flex-col gap-3"
-        @submit.prevent="submit"
-    >
-        <IFieldValidation
-            v-slot="{ value }"
-            :field="v.fields.password"
+    <form @submit.prevent="submit">
+        <fieldset
+            :disabled="busy"
+            class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
         >
-            <VCFormGroup :validation="value">
-                <template #label>
-                    {{ translations.password }}
-                </template>
-                <VCFormInput
-                    v-model="v.fields.password.$model.value"
-                    :type="passwordShow ? 'text' : 'password'"
-                    autocomplete="new-password"
-                />
-            </VCFormGroup>
-        </IFieldValidation>
+            <IFieldValidation
+                v-slot="{ value }"
+                :field="v.fields.password"
+            >
+                <VCFormGroup :validation="value">
+                    <template #label>
+                        {{ translations.password }}
+                    </template>
+                    <VCFormInput
+                        v-model="v.fields.password.$model.value"
+                        :type="passwordShow ? 'text' : 'password'"
+                        autocomplete="new-password"
+                    />
+                </VCFormGroup>
+            </IFieldValidation>
 
-        <IFieldValidation
-            v-slot="{ value }"
-            :field="v.fields.passwordRepeat"
-        >
-            <VCFormGroup :validation="value">
-                <template #label>
-                    {{ translations.passwordRepeat }}
-                </template>
-                <VCFormInput
-                    v-model="v.fields.passwordRepeat.$model.value"
-                    :type="passwordShow ? 'text' : 'password'"
-                    autocomplete="new-password"
-                />
-            </VCFormGroup>
-        </IFieldValidation>
+            <IFieldValidation
+                v-slot="{ value }"
+                :field="v.fields.passwordRepeat"
+            >
+                <VCFormGroup :validation="value">
+                    <template #label>
+                        {{ translations.passwordRepeat }}
+                    </template>
+                    <VCFormInput
+                        v-model="v.fields.passwordRepeat.$model.value"
+                        :type="passwordShow ? 'text' : 'password'"
+                        autocomplete="new-password"
+                    />
+                </VCFormGroup>
+            </IFieldValidation>
 
-        <VCFormSwitchRow
-            v-model="passwordShow"
-            :label="`${translations.password} ${passwordShow ? actionTranslations.hide : actionTranslations.show}`"
-        />
-
-        <div>
-            <AFormSubmit
-                :is-busy="busy"
-                :is-editing="true"
-                :is-invalid="v.$invalid.value"
-                @submit="submit"
+            <VCFormSwitchRow
+                v-model="passwordShow"
+                :label="`${translations.password} ${passwordShow ? actionTranslations.hide : actionTranslations.show}`"
             />
-        </div>
+
+            <div>
+                <AFormSubmit
+                    :is-busy="busy"
+                    :is-editing="true"
+                    :is-invalid="v.$invalid.value"
+                    @submit="submit"
+                />
+            </div>
+        </fieldset>
     </form>
 </template>
