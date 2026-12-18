@@ -61,22 +61,32 @@ refuses to start on an old one and names the file and the entry.
 ### A folder without a realm is global
 
 [Folders](../user/paths.md) can be global, and roles, permissions and policies can be filed under a
-folder like users and clients. A folder still grants nothing and restricts nothing. The folder
-routes follow the rule of the other entities that can be global, which changes two requests:
+folder like users and clients. A folder still grants nothing and restricts nothing.
+
+**Requests.** The folder routes follow the rule of the other entities that can be global:
 
 - `POST /paths` without a `realmId`, or with `realmId: null`, creates a **global** folder. It landed in
   the realm of the caller before; this entry replaces what the notes of earlier releases say about it.
   A `realm_admin` may not create global folders, so this request answers `403` for it.
+- `POST /paths` with the `parentId` of a realm's folder and no `realmId` answers `400`: the new folder
+  would be global and its parent is not.
 - A full path as the key on `/paths/:id` addresses the **global** folder of that path, for the read,
   the update and the delete. It searched the folders of every realm before. Without such a global
   folder the request answers `404`.
 
-`realmId` is nullable on the `Path` type of `@authup/core-kit`, and a list of folders may contain
-global ones.
+A list of folders may contain global ones.
+
+**Grants.** A custom grant on `path_create`, `path_update` or `path_delete` at reach `ownOrNull` or
+`any` now also covers global folders, and deleting a global folder unfiles rows in every realm. The
+built-in `realm_admin` holds these permissions at `own` and is unaffected.
+
+**Types.** In `@authup/core-kit`, `realmId` is nullable on `Path`, and `Role`, `Permission` and `Policy`
+carry the required properties `pathId` and `path`. Code that builds these objects itself must set them.
 
 **Action required:** send the realm's id as `realmId`, or use `/realms/:realmId/paths`, to create a
 folder in a realm. Address a realm's folder by its id or as `/realms/:realmId/paths/<full path>`, with
-the path percent-encoded. `POST /realms/:realmId/paths` is unchanged.
+the path percent-encoded. `POST /realms/:realmId/paths` is unchanged. Lower a custom grant to `own`
+if its holder must write only the folders of its own realm.
 
 ### Name allowlists on roles, permissions and policies must list the folder
 
