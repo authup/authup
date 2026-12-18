@@ -30,6 +30,7 @@ import { defineIssueItem } from '@ebec/core';
 import { z } from 'zod';
 import { AFormSubmit } from '../../utility/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
+import { useServerIssues } from '../../../core/index.ts';
 
 // Cross-field equality between `password` and `passwordRepeat` — runs
 // as a second mount on `passwordRepeat` so the first mount's length
@@ -145,6 +146,7 @@ export default defineComponent({
             new UserPasswordValidator(createSameAsPassword(() => translations.passwordMustMatch)),
             form,
         );
+        const showServerIssues = useServerIssues(v);
 
         const submit = wrapFnWithBusyState(busy, async () => {
             // `v.$invalid` already covers length + password-repeat match
@@ -161,6 +163,8 @@ export default defineComponent({
 
                 ctx.emit('updated', user.data);
             } catch (e) {
+                showServerIssues(e);
+
                 if (e instanceof Error) {
                     ctx.emit('failed', e);
                 }

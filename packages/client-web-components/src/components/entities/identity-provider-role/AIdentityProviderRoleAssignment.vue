@@ -17,7 +17,7 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { useTranslations } from '@authup/client-web-kit';
-import { DEFAULT_BUTTON_SIZE, assignFormProperties } from '../../../core/index.ts';
+import { DEFAULT_BUTTON_SIZE, assignFormProperties, useServerIssues } from '../../../core/index.ts';
 import { z } from 'zod';
 import type { PropType } from 'vue';
 import { defineComponent, reactive, ref } from 'vue';
@@ -92,6 +92,7 @@ export default defineComponent({
         });
 
         const v = useValidup(new RoleMappingAttributesValidator(), form);
+        const showServerIssues = useServerIssues(v);
 
         const translationsDefault = useTranslations([
             {
@@ -129,6 +130,7 @@ export default defineComponent({
                         event.data.providerId === props.entityId;
                 },
             },
+            onFailed: (error) => showServerIssues(error),
         });
 
         await manager.resolve({

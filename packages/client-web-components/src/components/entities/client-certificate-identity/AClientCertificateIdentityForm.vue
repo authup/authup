@@ -39,6 +39,7 @@ import { AFormSubmit } from '../../utility/index.ts';
 import { AFormTrustAnchorPicker } from '../trust-anchor/index.ts';
 import { useClientCertificateIdentityTypeLabels } from './composable.ts';
 import { trimCertificateIdentityText } from './helpers.ts';
+import { useServerIssues } from '../../../core/index.ts';
 
 const PEM_BEGIN_MARKER = '-----BEGIN CERTIFICATE-----';
 
@@ -83,6 +84,7 @@ export default defineComponent({
             // An empty text is refused rather than counted as left out.
             { group: ValidatorGroup.CREATE, optionalValue: 'undefined' },
         );
+        const showServerIssues = useServerIssues(v);
 
         const text = ref('');
 
@@ -153,6 +155,8 @@ export default defineComponent({
 
                 emit('created', trustAnchor ? { ...response.data, trustAnchor } : response.data);
             } catch (e) {
+                showServerIssues(e);
+
                 if (e instanceof Error) {
                     error.value = extractErrorContext(e).message ?? e.message;
                 }

@@ -38,7 +38,7 @@ import {
     useTranslations,
     useUpdatedAt,
 } from '@authup/client-web-kit';
-import { assignFormProperties } from '../../../core/index.ts';
+import { assignFormProperties, useServerIssues } from '../../../core/index.ts';
 import {
     AFormSubmit,
     ANameInput,
@@ -94,6 +94,7 @@ export default defineComponent({
             type: EntityType.TRUST_ANCHOR,
             setup: ctx,
             props,
+            onFailed: (error) => showServerIssues(error),
         });
 
         const isEditing = useIsEditing(manager.data);
@@ -102,6 +103,7 @@ export default defineComponent({
             form as Partial<TrustAnchor>,
             { group: computed(() => (isEditing.value ? ValidatorGroup.UPDATE : ValidatorGroup.CREATE)) },
         );
+        const showServerIssues = useServerIssues(v);
 
         const store = injectStore();
         const storeRefs = storeToRefs(store);

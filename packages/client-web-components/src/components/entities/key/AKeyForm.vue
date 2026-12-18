@@ -32,7 +32,7 @@ import {
     useTranslationsForNamespace,
     useUpdatedAt,
 } from '@authup/client-web-kit';
-import { assignFormProperties } from '../../../core/index.ts';
+import { assignFormProperties, useServerIssues } from '../../../core/index.ts';
 import type { PropType } from 'vue';
 import {
     computed,
@@ -149,6 +149,7 @@ export default defineComponent({
             type: EntityType.KEY,
             setup: ctx,
             props,
+            onFailed: (error) => showServerIssues(error),
         });
 
         const isEditing = useIsEditing(manager.data);
@@ -158,6 +159,7 @@ export default defineComponent({
             form as Partial<Key>,
             { group: computed(() => (isEditing.value ? ValidatorGroup.UPDATE : ValidatorGroup.CREATE)) },
         );
+        const showServerIssues = useServerIssues(v);
 
         const store = injectStore();
         const storeRefs = storeToRefs(store);

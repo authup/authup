@@ -26,7 +26,13 @@ import { VCButton } from '@vuecs/button';
 import { VCAlert } from '@vuecs/elements';
 import { VCFormGroup, VCFormInput, useSubmitButton } from '@vuecs/forms';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { injectHTTPClient, useTranslations, wrapFnWithBusyState } from '@authup/client-web-kit';
+import {
+    injectHTTPClient,
+    useErrorTranslator,
+    useTranslations,
+    wrapFnWithBusyState,
+} from '@authup/client-web-kit';
+import { useServerIssues } from '../../../core/index.ts';
 
 class ActivateValidator extends Container<{ token: string }> {
     protected override initialize() {
@@ -61,6 +67,8 @@ export default defineComponent({
         });
 
         const v = useValidup(new ActivateValidator(), form);
+        const translateError = useErrorTranslator();
+        const showServerIssues = useServerIssues(v);
 
         const translations = useTranslations([
             {
@@ -94,7 +102,8 @@ export default defineComponent({
                 finished.value = true;
                 emit('done');
             } catch (e) {
-                error.value = e instanceof Error ? e.message : null;
+                showServerIssues(e);
+                error.value = await translateError(e);
                 emit('failed', e);
             }
         });

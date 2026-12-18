@@ -26,7 +26,7 @@ import {
     watch,
 } from 'vue';
 import { useIsEditing, useTranslationsForNamespace, useUpdatedAt  } from '@authup/client-web-kit';
-import { assignFormProperties } from '../../../core/index.ts';
+import { assignFormProperties, useServerIssues } from '../../../core/index.ts';
 import { AFormSubmit, defineEntityManager, defineEntityVEmitOptions } from '../../utility/index.ts';
 
 const LIFETIME_DEFAULT = 3600;
@@ -62,6 +62,7 @@ export default defineComponent({
             type: EntityType.CLIENT_TOKEN_EXCHANGE_CAPABILITY,
             setup: ctx,
             props,
+            onFailed: (error) => showServerIssues(error),
         });
 
         const isEditing = useIsEditing(manager.data);
@@ -74,6 +75,7 @@ export default defineComponent({
             form,
             { group: ValidatorGroup.CREATE },
         );
+        const showServerIssues = useServerIssues(v);
 
         const updatedAt = useUpdatedAt(() => props.entity);
 

@@ -39,6 +39,7 @@ import AIdentityProviderLdapCredentialsFields from './AIdentityProviderLdapCrede
 import AIdentityProviderLdapGroupFields from './AIdentityProviderLdapGroupFields.vue';
 import AIdentityProviderLdapUserFields from './AIdentityProviderLdapUserFields.vue';
 import { AIdentityProviderProtocol } from './AIdentityProviderProtocol.ts';
+import { useServerIssues } from '../../../core/index.ts';
 
 export default defineComponent({
     components: {
@@ -86,12 +87,21 @@ export default defineComponent({
             type: EntityType.IDENTITY_PROVIDER,
             setup: ctx,
             props,
+            onFailed: (error) => showServerIssues(error),
         });
 
         const isEditing = useIsEditing(manager.data);
         const busy = ref(false);
         // Parent collector — see APolicyForm for the same pattern.
         const v = useValidup(new Container(), reactive({}), { stopPropagation: true });
+        const showServerIssues = useServerIssues(() => [
+            v.$getResultsForChild('basic'),
+            v.$getResultsForChild('enrollment'),
+            v.$getResultsForChild('connection'),
+            v.$getResultsForChild('credentials'),
+            v.$getResultsForChild('group'),
+            v.$getResultsForChild('user'),
+        ]);
 
         const isInvalid = computed(() => {
             const slots = ['basic', 'enrollment', 'connection', 'credentials', 'group', 'user'] as const;

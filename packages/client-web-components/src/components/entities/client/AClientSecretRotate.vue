@@ -38,6 +38,7 @@ import {
 } from 'vue';
 import { extractErrorContext, injectHTTPClient, useTranslations } from '@authup/client-web-kit';
 import { ASecretInput } from '../../utility/index.ts';
+import { useServerIssues } from '../../../core/index.ts';
 
 /**
  * Rotates a client's secret through `POST /clients/:id/secret`, the one
@@ -133,6 +134,7 @@ export default defineComponent({
         });
 
         const v = useValidup(new ClientSecretRotateValidator(), form);
+        const showServerIssues = useServerIssues(v);
 
         const setMode = (next: unknown) => {
             v.fields.mode.$model.value = next as `${ClientSecretMode}`;
@@ -173,6 +175,7 @@ export default defineComponent({
                 secret.value = response.meta.secret;
                 emit('updated', response.data);
             } catch (e) {
+                showServerIssues(e);
                 error.value = extractErrorContext(e).message ?? null;
                 emit('failed', e);
             } finally {

@@ -27,9 +27,15 @@ import { VCAlert } from '@vuecs/elements';
 import { VCFormGroup, VCFormInput, useSubmitButton } from '@vuecs/forms';
 import type { LinkProps } from '@vuecs/link';
 import { IFieldValidation } from '@ilingo/validup-vue';
-import { injectHTTPClient, useTranslations, wrapFnWithBusyState } from '@authup/client-web-kit';
+import {
+    injectHTTPClient,
+    useErrorTranslator,
+    useTranslations,
+    wrapFnWithBusyState,
+} from '@authup/client-web-kit';
 import { AAuthBackLink } from '../../utility/index.ts';
 import ActivateForm from './ActivateForm.vue';
+import { useServerIssues } from '../../../core/index.ts';
 
 // Permissive client-side shape on purpose — the server's
 // RegistrationService runs the authoritative UserValidator (canonical
@@ -72,6 +78,8 @@ export default defineComponent({
         });
 
         const v = useValidup(new RegisterValidator(), form);
+        const translateError = useErrorTranslator();
+        const showServerIssues = useServerIssues(v);
 
         const translations = useTranslations([
             {
@@ -128,7 +136,8 @@ export default defineComponent({
                     awaitingActivation.value = true;
                 }
             } catch (e) {
-                error.value = e instanceof Error ? e.message : null;
+                showServerIssues(e);
+                error.value = await translateError(e);
                 emit('failed', e);
             }
         });

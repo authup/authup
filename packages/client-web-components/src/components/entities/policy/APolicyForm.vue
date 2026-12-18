@@ -46,6 +46,7 @@ import AClientMatchPolicyForm from './client-match/AClientMatchPolicyForm.vue';
 import ARealmMatchPolicyForm from './realm-match/ARealmMatchPolicyForm.vue';
 import ATimePolicyForm from './time/ATimePolicyForm.vue';
 import AIdentityPolicyForm from './identity/AIdentityPolicyForm.vue';
+import { useServerIssues } from '../../../core/index.ts';
 
 export default defineComponent({
     components: {
@@ -95,6 +96,7 @@ export default defineComponent({
             type: EntityType.POLICY,
             setup: ctx,
             props,
+            onFailed: (error) => showServerIssues(error),
         });
 
         const isEditing = useIsEditing(manager.data);
@@ -118,6 +120,10 @@ export default defineComponent({
         // — don't register THIS form with an even-higher-level collector
         // (no real one exists today, but it future-proofs the contract).
         const v = useValidup(new Container(), reactive({}), { stopPropagation: true });
+        const showServerIssues = useServerIssues(() => [
+            v.$getResultsForChild('basic'),
+            v.$getResultsForChild('type'),
+        ]);
 
         // The parent's `$invalid` only includes the parent's own issues
         // (which is always empty here); aggregate the children's status
