@@ -364,10 +364,11 @@ realms:
 
 ### Root
 
-The top-level object has five optional arrays. Items at this level are **global** (not scoped to any realm).
+The top-level object has six optional arrays. Items at this level are **global** (not scoped to any realm).
 
 | Field         | Type                          | Description               |
 |---------------|-------------------------------|---------------------------|
+| `paths`       | `PathProvisioning[]`          | Global [folders](#path)   |
 | `policies`    | `PolicyProvisioning[]`        | Global policies           |
 | `permissions` | `PermissionProvisioning[]`    | Global permissions        |
 | `scopes`      | `ScopeProvisioning[]`         | Global scopes             |
@@ -379,6 +380,7 @@ The top-level object has five optional arrays. Items at this level are **global*
 | Field              | Type                     | Description                          |
 |--------------------|--------------------------|--------------------------------------|
 | `attributes`       | object                   | `name` (required), `type`, `builtIn`, `realmId` |
+| `relations`        | object                   | `path` or `globalPath`: the [folder](#path) the policy is filed under |
 | `extraAttributes`  | object                   | Policy-specific configuration (e.g. `decisionStrategy`, `attributeName`) |
 | `children`         | `PolicyProvisioning[]`   | Child policies (for composite policies) |
 
@@ -447,7 +449,7 @@ and accept `a-z`, `0-9`, `-`, `_`, `.`, and `:` (for example, `run:read` or
 |--------------|--------------------|--------------------------------------|
 | `strategy`   | `Strategy`         | Sync strategy (optional)             |
 | `attributes` | object             | `name` (required), `description`, `displayName` |
-| `relations`  | object             | `policies`: names of the policies to bind |
+| `relations`  | object             | `policies`: names of the policies to bind. `path` or `globalPath`: the [folder](#path) the permission is filed under |
 
 ::: danger Bind a policy to every permission
 
@@ -494,6 +496,8 @@ in addition. List it as well if the permission should still require a grant.
 
 | Field                          | Type       | Description                                                                          |
 |--------------------------------|------------|--------------------------------------------------------------------------------------|
+| `path`                             | `string`                | Full path of the [folder](#path) the role is filed under, in the realm of the role (a global folder for a global role). |
+| `globalPath`                       | `string`                | Full path of a global folder, instead of `path`. |
 | `globalPermissions`                | `string[]`              | Permission names to assign (global scope). `'*'` = all.                             |
 | `globalPermissionsExclude`         | `string[]`              | Permission names to exclude when using `'*'` wildcard in `globalPermissions`.        |
 | `globalPermissionsRealmScope`      | `string`                | Default `realmScope` (`own`, `ownOrNull`, `any`) stamped on each `globalPermissions` junction entry. |
@@ -521,16 +525,18 @@ and `relations`.
 | `permissions` | `PermissionProvisioning[]`    | Realm-scoped permissions         |
 | `scopes`      | `ScopeProvisioning[]`         | Realm-scoped scopes              |
 | `roles`       | `RoleProvisioning[]`          | Realm-scoped roles               |
-| `paths`       | `PathProvisioning[]`          | Folders for users and clients    |
+| `paths`       | `PathProvisioning[]`          | [Folders](#path) of this realm   |
 | `trustAnchors` | `TrustAnchorProvisioning[]`  | Trusted CAs of this realm        |
 | `users`       | `UserProvisioning[]`          | Users in this realm              |
 | `clients`     | `ClientProvisioning[]`        | OAuth2 clients in this realm     |
 
 ### Path
 
-Paths are folders that organize the users and clients of a realm, and must be
-nested inside one. They carry no authorization: a folder grants nothing and
-restricts nothing. See [Paths](../user/paths.md) for the concept.
+Paths are folders that organize users, clients, roles, permissions and
+policies. An entry under a realm's `paths` is a folder of that realm. An entry
+under the top-level `paths` is a global folder and must not name a `realmId`.
+Folders carry no authorization: a folder grants nothing and restricts nothing.
+See [Paths](../user/paths.md) for the concept.
 
 | Field        | Type               | Description                          |
 |--------------|--------------------|--------------------------------------|
@@ -568,14 +574,64 @@ realms:
             path: engineering
 ```
 
-Folders are synchronized before the realm's clients and users, so a folder
-declared in the same entry can be referenced by both. A `relations.path` that
-names a folder no `paths` entry declares creates it, missing parents included,
-so declaring a folder under `paths` is only necessary to give it a display name
-or a description. A user or client entry that names no folder leaves the row
-unfiled. The folder follows the entry's strategy: `createOnly` leaves an
-existing row where it is filed, and `merge` refiles it even when the
-strategy's `attributes` list does not name `pathId`.
+A user, client, role, permission or policy entry names its folder under
+`relations`, with at most one of two keys:
+
+| Key          | Folder                                                          |
+|--------------|-----------------------------------------------------------------|
+| `path`       | In the realm of the row. For a global row, a global folder      |
+| `globalPath` | Always a global folder                                          |
+
+An entry that declares both fails the startup. When several files, or a
+wildcard and an explicit realm entry, declare the same entity, the folder of
+the later file (or of the explicit entry) wins, whichever of the two keys it
+uses.
+
+```yaml
+paths:
+  - attributes:
+      path: forum
+      displayName: Forum
+
+roles:
+  - attributes:
+      name: forum.moderator
+    relations:
+      path: forum          # a global role, so the global folder
+
+realms:
+  - attributes:
+      name: acme
+    relations:
+      clients:
+        - attributes:
+            name: acme-forum
+            authMethod: none
+          relations:
+            globalPath: forum   # the global folder
+            roles:
+              - attributes:
+                  name: forum.admin
+                relations:
+                  path: forum   # the folder `forum` of the realm acme
+```
+
+Folders are synchronized first, the global ones before everything else and a
+realm's before its other entities, so a folder declared in the same file can be
+referenced by all of them. A relation that names a folder no `paths` entry
+declares creates it, missing parents included, so declaring a folder under
+`paths` is only necessary to give it a display name or a description.
+
+The folder follows the strategy of the entry that names it:
+
+- `createOnly` leaves an existing row where it is filed, and creates no folder
+  for it.
+- `merge` and `replace` refile the row, `merge` even when the strategy's
+  `attributes` list does not name `pathId`.
+- A policy has no strategy. A declared folder is applied again on every start.
+
+An entry that names no folder leaves a new row unfiled and an existing row where
+it is, so a row filed by hand stays in its folder.
 
 ### Trust anchor
 
@@ -621,7 +677,8 @@ If `email` is omitted, a placeholder is generated automatically.
 
 | Field               | Type                       | Description                                                   |
 |---------------------|----------------------------|---------------------------------------------------------------|
-| `path`              | `string`                   | Full path of the folder this user is filed under. The folder and its missing parents are created when the path does not exist yet. |
+| `path`              | `string`                   | Full path of the [folder](#path) of this realm the user is filed under. The folder and its missing parents are created when the path does not exist yet. |
+| `globalPath`        | `string`                   | Full path of a global folder, instead of `path`.             |
 | `globalPermissions` | `string[]`                 | Global permission names. `'*'` = all.                        |
 | `realmPermissions`  | `string[]`                 | Realm permission names. `'*'` = all.                         |
 | `clientPermissions` | `Record<string, string[]>` | Key = client name, value = permission names. `'*'` = all.    |
@@ -722,7 +779,8 @@ realms:
 
 | Field               | Type                          | Description                                              |
 |---------------------|-------------------------------|----------------------------------------------------------|
-| `path`              | `string`                      | Full path of the folder this client is filed under. The folder and its missing parents are created when the path does not exist yet. |
+| `path`              | `string`                      | Full path of the [folder](#path) of this realm the client is filed under. The folder and its missing parents are created when the path does not exist yet. |
+| `globalPath`        | `string`                      | Full path of a global folder, instead of `path`.         |
 | `permissions`       | `PermissionProvisioning[]`    | Define new client-scoped permissions                     |
 | `roles`             | `RoleProvisioning[]`          | Define new client-scoped roles                           |
 | `globalPermissions` | `string[]`                    | Assign global permissions. `'*'` = all.                 |

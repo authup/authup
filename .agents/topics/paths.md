@@ -1,11 +1,12 @@
-# Paths (folders for users and clients)
+# Paths (folders)
 
 Loaded on demand, not imported by CLAUDE.md. Read it before changing this area.
 
-### Paths (folders for users and clients)
+### Paths (folders)
 
-`auth_paths` is a realm-bound folder tree users and clients are filed under
-(Keycloak groups without role mappings).
+`auth_paths` holds the folder trees users, clients, roles, permissions and
+policies are filed under (Keycloak groups without role mappings): one tree per
+realm plus a global one.
 
 **Shape.**
 
@@ -13,11 +14,20 @@ Loaded on demand, not imported by CLAUDE.md. Read it before changing this area.
   segment, canonicalized like every identifier. `path`: the SERVER-MANAGED
   full slash path (`sales/berlin`, `varchar(255)`, unique per
   `(realmId, path)`), derived from the parent chain and never accepted from a
-  caller. `realmId` is NOT NULL: a folder is never global.
+  caller. `realmId` null = a global folder, immutable like every realm. A
+  parent has the same realm value, so the trees never nest into each other,
+  and one path may exist in all of them.
+- **Only an explicit `null` selects the global folders** in the repository and
+  `unwindPaths` (`buildPathRealmCondition`); an unset realm matches nothing. A
+  `findOneBy` drops an undefined key and then matches any realm, so callers
+  pass `realmId ?? null`.
+- A full path as key addresses the global folder unless a realm key comes with
+  it (`PathService.findOneByKey`), for read, update and delete alike: searching
+  every realm would let `DELETE /paths/forum` hit an arbitrary one.
 - No `@Tree`, no closure table: descendants are a prefix on `path`, ancestors
-  its prefixes, children `eq('parentId', x)`. Because `path` is NOT NULL, no
-  #3559 coalesce index is needed: a duplicate segment collides on the derived
-  path.
+  its prefixes, children `eq('parentId', x)`. A duplicate segment collides on
+  the derived path; for global folders that needs the #3559 coalesce index
+  (topics/realms.md -> *Entity Categories*).
 - Depth is capped at `PATH_MAX_DEPTH` (15, `@authup/core-kit`).
 
 **No authorization semantics.** A folder grants and withholds nothing and is
@@ -38,12 +48,24 @@ not a reach axis; `@authup/access` knows nothing of it. Do not add a
   grant (#3158 / #3159 / #3160). A `sales` admin cannot mint a `sales/emea`
   one.
 
-**`pathId` on `User` and `Client`.** Nullable, `ON DELETE SET NULL`, null =
-unfiled. Mounted for CREATE, UPDATE and PROVISIONING (unlike `realmId`, a row
-is movable). The service asserts the folder's realm equals the row's, since
-`validateJoinColumns` checks existence only. It is in both `*-names-self-manage`
-denylists, so nobody refiles themselves. It is filterable and index-leading but
-deliberately NOT sortable.
+**`pathId` on user, client, role, permission and policy.** Nullable,
+`ON DELETE SET NULL`, null = unfiled. Mounted for CREATE, UPDATE and
+PROVISIONING (unlike `realmId`, a row is movable). It is in both
+`*-names-self-manage` denylists, so nobody refiles themselves. It is filterable
+and index-leading but deliberately NOT sortable.
+
+- **Filing rule:** a folder of the row's own realm or a global one, so a global
+  row takes global folders only. `assertPathAssignable`
+  (`core/entities/path/helpers.ts`) is its one assertion: every service write
+  taking a `pathId` and `saveUser` below call it, since `validateJoinColumns`
+  checks existence only. It runs after the permission gate, per node of a
+  policy tree (a child inherits no folder).
+- On a policy `pathId` is a COLUMN: it stays in `POLICY_KEYS`, else it lands in
+  the option store.
+- `NON_SEMANTIC_POLICY_KEYS` (`@authup/access`) must keep `pathId` and `path`:
+  `isPolicyEquivalent` compares whole rows, so identical policies in different
+  folders would stop matching in the superset check and refuse role
+  assignments.
 
 **The `path` relation is ungated, the collection is not.** `path` is ungated in
 `RELATION_TARGET_READ_GATES` like `realm`: a reader of a row may see where it
@@ -55,7 +77,7 @@ folder tree and subtree lookups need `PATH_READ`.
 
 - Rename (`{ name }`) and move (`{ parentId }`) recompute the folder's `path`
   and rewrite every descendant's by prefix in ONE transaction with row locks
-  (`lockRows`). A new parent must be in the same realm and not the folder or a
+  (`lockRows`). A new parent must share the realm value and not the folder or a
   descendant.
 - Two renames at different depths of one chain take locks in opposite orders
   and the database aborts one side. The adapter retries on
@@ -69,34 +91,40 @@ folder tree and subtree lookups need `PATH_READ`.
   or one no policy saw, and nothing recomputes it later.
 - Delete is never refused on occupancy and never relies on the DB cascades:
   `unwindPaths` (`app/modules/database/repositories/path/unwind.ts`) unfiles
-  the subtree's users and clients, then deletes folders deepest first, in one
-  transaction. The realm delete runs the same unwind. Left to the cascades,
-  InnoDB's limits (15 cascade levels, 30 tables per statement from MySQL 9)
-  make a deep delete a 500. The cascades stay as a backstop.
+  the subtree's rows of all five types (for a global folder in every realm),
+  then deletes folders deepest first, in one transaction. A new type carrying
+  `pathId` must be added there. The realm delete runs the same unwind. Left to
+  the cascades, InnoDB's limits (15 cascade levels, 30 tables per statement
+  from MySQL 9) make a deep delete a 500. The cascades stay as a backstop.
 
 **`ensurePath(repository, realmId, 'a/b/c')`** ("mkdir -p") is the one
-primitive for any caller holding a path STRING: the provisioning synchronizers
-(realm `paths` and a user/client `relations.path`) and
+primitive for any caller holding a path STRING (`null` = the global tree): the
+provisioning synchronizers (`paths`, `relations.path` / `globalPath`) and
 `IdentityProviderAccountManager.saveUser`.
 
 - Federated users are filed under `sources/<provider name>` at CREATE when no
   attribute mapping targets the folder. Forward-only (never refiles) and
   never-fail (a folder must not fail a login).
 - A MAPPING re-applies on every login (overwrites a manual refile), supplies a
-  folder UUID, and is realm-checked in `saveUser`, because that write bypasses
-  `UserService.save` and a foreign folder would leak through `include=path`.
+  folder UUID, and runs `assertPathAssignable` in `saveUser`, because that write
+  bypasses `UserService.save` and a foreign folder would leak through
+  `include=path`.
 - The walk runs inside the repository transaction so no ancestor is renamed
   under it. A unique-index race on a not-yet-created segment is recovered
   OUTSIDE the transaction by re-running the walk: postgres aborts the whole
   transaction on a failed statement, so an in-transaction re-read fails too.
 
-**Provisioning.** A realm entry's `paths` declares folders by full `path` plus
-`displayName` / `description` and `strategy`, synchronized after scopes and
-before clients and users. A user/client `relations.path` goes through
-`ensurePath`, so it needs no `paths` declaration. The folder is resolved only
-on the branch that writes the row (`createOnly` over an existing row creates no
-chain), and under `merge` a declared `relations.path` applies even when the
-strategy's `attributes` list omits `pathId` (#3632).
+**Provisioning.** `paths` of a realm entry or of the root (global folders)
+declares folders by full `path` plus `displayName` / `description` and
+`strategy`, synchronized before everything that can be filed. An entry is filed
+through `relations.path` (the row's own realm) or `relations.globalPath`, one of
+the two (`resolveRelationPath`), over `ensurePath`, so it needs no `paths`
+declaration. The folder is resolved only on the branch that writes the row
+(`createOnly` over an existing row creates no chain), and under `merge` a
+declared folder applies even when the strategy's `attributes` list omits
+`pathId` (#3632). The policy synchronizer knows no strategy: it applies a
+declared folder on every boot and leaves `pathId` out of the write otherwise, so
+a manual filing stays.
 
 **Listing rows by folder.**
 

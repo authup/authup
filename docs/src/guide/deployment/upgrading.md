@@ -58,6 +58,46 @@ A migration renames the existing policies, so every permission and grant keeps i
 override `system.user-names-self-manage` as described under v1.0.0-beta.79. Use the new name. authup
 refuses to start on an old one and names the file and the entry.
 
+### A folder without a realm is global
+
+[Folders](../user/paths.md) can be global, and roles, permissions and policies can be filed under a
+folder like users and clients. A folder still grants nothing and restricts nothing. The folder
+routes follow the rule of the other entities that can be global, which changes two requests:
+
+- `POST /paths` without a `realmId`, or with `realmId: null`, creates a **global** folder. It landed in
+  the realm of the caller before; this entry replaces what the notes of earlier releases say about it.
+  A `realm_admin` may not create global folders, so this request answers `403` for it.
+- A full path as the key on `/paths/:id` addresses the **global** folder of that path, for the read,
+  the update and the delete. It searched the folders of every realm before. Without such a global
+  folder the request answers `404`.
+
+`realmId` is nullable on the `Path` type of `@authup/core-kit`, and a list of folders may contain
+global ones.
+
+**Action required:** send the realm's id as `realmId`, or use `/realms/:realmId/paths`, to create a
+folder in a realm. Address a realm's folder by its id or as `/realms/:realmId/paths/<full path>`, with
+the path percent-encoded. `POST /realms/:realmId/paths` is unchanged.
+
+### Name allowlists on roles, permissions and policies must list the folder
+
+Role, permission and policy records carry the new fields `pathId` and `path`. An `attributeNames`
+policy that is an allowlist (not inverted) refuses a record with a field it does not name. Bound to a
+grant to read, update or delete one of these entities, such a policy without the two names now
+refuses the request with `403`, and lists leave the rows out.
+
+**Action required:** add `pathId` and `path` to the `names` of such a policy. `path` is needed even when
+a request does not include the folder. A list read with `include=path` is judged on the folder's own fields
+(`path.id`, `path.name` and so on), so list those too if you use it. Inverted policies are unaffected.
+
+### The folder migration cannot be reverted while global folders exist
+
+Migration `1797595504463-GlobalFolders` makes `auth_paths.realm_id` nullable and adds a nullable
+`path_id` to `auth_roles`, `auth_permissions` and `auth_policies`. Existing folders keep their realm
+and existing rows come up unfiled.
+
+Reverting it refuses before it changes anything while a global folder exists. Delete the global
+folders first. The revert also drops the folder of every role, permission and policy.
+
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 
 ### A `remote` policy no longer sends withheld record fields
