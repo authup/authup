@@ -53,6 +53,16 @@ describe('core/entities/path/helpers', () => {
         expect((await repository.findManyBy({ realmId })).length).toBe(3);
     });
 
+    it('should create a global chain next to a realm chain of the same path', async () => {
+        await ensurePath(repository, realmId, 'a/b');
+
+        const leaf = await ensurePath(repository, null, 'a/b');
+
+        expect(leaf.realmId).toBeNull();
+        expect((await repository.findManyBy({ realmId: null })).map((entity) => entity.path)).toEqual(['a', 'a/b']);
+        expect((await repository.findManyBy({ realmId })).length).toBe(2);
+    });
+
     it('should be idempotent', async () => {
         const first = await ensurePath(repository, realmId, 'sales/berlin/east');
         const second = await ensurePath(repository, realmId, 'sales/berlin/east');

@@ -23,6 +23,6 @@ export type PathProvisioningEntity = BaseProvisioningEntity<Path> & {
          * Stamped by the realm synchronizer from the realm the entry is
          * nested in; a file never carries it.
          */
-        realmId?: Realm['id'],
+        realmId?: Realm['id'] | null,
     }
 };

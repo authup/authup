@@ -54,7 +54,7 @@ const ENSURE_PATH_ATTEMPTS = 3;
  */
 async function walkPath(
     repository: IPathRepository,
-    realmId: string,
+    realmId: string | null,
     path: string,
 ) : Promise<Path> {
     let parent: Path | null = null;
@@ -90,8 +90,8 @@ async function walkPath(
 }
 
 /**
- * Creates every missing folder of `input` in `realmId` (mkdir -p) and answers
- * the leaf.
+ * Creates every missing folder of `input` in `realmId`, or every missing
+ * global folder for `null` (mkdir -p), and answers the leaf.
  *
  * Two walkers can reach the same missing segment, and the loser's insert is
  * refused by the (realmId, path) unique key. That refusal cannot be recovered
@@ -101,7 +101,7 @@ async function walkPath(
  */
 export async function ensurePath(
     repository: IPathRepository,
-    realmId: string,
+    realmId: string | null,
     input: string,
 ) : Promise<Path> {
     const path = input.trim().toLowerCase();

@@ -13,7 +13,7 @@ import type { RealmReadOptions } from '../realm/types.ts';
 export interface IPathRepository extends IEntityRepository<Path> {
     checkUniqueness(data: Partial<Path>, existing?: Path): Promise<void>;
 
-    /** Every folder below `entity` (prefix `entity.path + '/'`) in its realm. */
+    /** Every folder below `entity` (prefix `entity.path + '/'`) in its realm, or among the global folders. */
     findDescendants(entity: Path): Promise<Path[]>;
 
     /** The #3526 seam: the callback's repository is bound to one transaction. */
@@ -29,6 +29,10 @@ export type PathReadOptions = {
     realmId?: string,
 };
 
+/**
+ * A folder is addressed by id or by its full path. A path without a realm
+ * key addresses the global folder, never a realm's folder of the same path.
+ */
 export interface IPathService extends IReadScoper {
     getMany(query: Record<string, any>, actor: ActorContext, options?: PathReadOptions): Promise<EntityRepositoryFindManyResult<Path>>;
     getOne(id: string, actor: ActorContext, options?: RealmReadOptions): Promise<Path>;

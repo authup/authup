@@ -13,7 +13,7 @@ export interface Path {
     name: string;
 
     /**
-     * The full slash path from the realm root, derived by the server from the
+     * The full slash path from the root of the folder's tree, derived by the server from the
      * parent chain and this folder's own `name`. A caller never supplies it.
      */
     path: string;
@@ -32,7 +32,8 @@ export interface Path {
 
     parent: Path | null;
 
-    realmId: Realm['id'];
+    /** Null for a global folder. */
+    realmId: Realm['id'] | null;
 
-    realm: Realm;
+    realm: Realm | null;
 }

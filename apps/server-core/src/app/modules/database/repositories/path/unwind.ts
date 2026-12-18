@@ -34,8 +34,18 @@ function countSegments(path: string) : number {
 }
 
 /**
- * Remove a folder subtree (or every folder of a realm) without relying on the
- * database cascades.
+ * The folders of one realm, or the global ones for `null`. Only `null` selects
+ * the global folders: an unset realm id matches nothing.
+ */
+export function buildPathRealmCondition(realmId: string | null) : [string, Record<string, any>] {
+    return realmId === null ?
+        ['path.realmId IS NULL', {}] :
+        ['path.realmId = :realmId', { realmId }];
+}
+
+/**
+ * Remove a folder subtree (or every folder of a realm, the global folders for
+ * `null`) without relying on the database cascades.
  *
  * On mysql a delete that cascades down `parent_id` and then sets `path_id`
  * NULL on the users and clients filed there counts every level against
@@ -46,14 +56,14 @@ function countSegments(path: string) : number {
  * nothing below it to cascade into, on every dialect.
  *
  * `path` narrows to one folder and its descendants; without it every folder
- * of the realm is removed. The folder named by `path` is left in place when
+ * of that realm is removed. The folder named by `path` is left in place when
  * `keepRoot` is set, so the caller can remove that one row through the
  * repository and keep its subscriber.
  */
 export async function unwindPaths(
     manager: EntityManager,
     where: {
-        realmId: string,
+        realmId: string | null,
         path?: string,
         keepRoot?: boolean
     },
@@ -61,7 +71,7 @@ export async function unwindPaths(
     const qb = manager.getRepository(PathEntity)
         .createQueryBuilder('path')
         .select(['path.id', 'path.path'])
-        .where('path.realmId = :realmId', { realmId: where.realmId });
+        .where(...buildPathRealmCondition(where.realmId));
 
     if (where.path) {
         const { path } = where;
