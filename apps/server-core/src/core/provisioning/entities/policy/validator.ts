@@ -13,6 +13,8 @@ import { Container, ValidupError } from 'validup';
 import { defineIssueItem } from '@ebec/core';
 import { z } from 'zod';
 import { ProvisioningStrategyValidator } from '../../strategy/index.ts';
+import type { PathProvisioningRelations } from '../path/index.ts';
+import { mountPathRelations } from '../path/utils.ts';
 import { createProvisioningEntitiesValidator } from '../utils.ts';
 import type { PolicyProvisioningEntity } from './types.ts';
 
@@ -74,6 +76,12 @@ export class PolicyProvisioningValidator extends Container<PolicyProvisioningEnt
         const attributesValidator = new PolicyValidator();
 
         this.mount('attributes', attributesValidator);
+
+        const relationsValidator = new Container<PathProvisioningRelations>();
+
+        mountPathRelations(relationsValidator);
+
+        this.mount('relations', { optional: true }, relationsValidator);
 
         this.mount('extraAttributes', { optional: true }, createValidator(
             z.record(z.string(), z.any()),

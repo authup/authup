@@ -9,6 +9,7 @@ import { ValidationError } from '@authup/errors';
 import { pickRecord } from '@authup/kit';
 import type { Permission, Role, RolePermission } from '@authup/core-kit';
 import type { IClientRepository, IPolicyRepository, IRoleRepository } from '../../../entities/index.ts';
+import type { IPathRepository } from '../../../entities/path/types.ts';
 import type { RoleProvisioningEntity, RoleProvisioningRelations } from '../../entities/role/index.ts';
 import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
 import type { IProvisioningRealmRepairer, ProvisioningSynchronizeContext } from '../../types.ts';
@@ -16,12 +17,15 @@ import { BaseProvisioningSynchronizer } from '../base.ts';
 import { findOwnedEntity } from '../owner.ts';
 import { ProvisioningEntityResolver } from '../entity-resolver.ts';
 import { ProvisioningJunctionSynchronizer } from '../junction-synchronizer.ts';
+import { resolveRelationPath } from '../path/relation.ts';
 import type { RoleProvisioningSynchronizerContext } from './types.ts';
 
 export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<RoleProvisioningEntity> {
     protected repository : IRoleRepository;
 
     protected realmRepairer?: IProvisioningRealmRepairer;
+
+    protected pathRepository?: IPathRepository;
 
     protected clientRepository: IClientRepository;
 
@@ -36,6 +40,7 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
 
         this.repository = ctx.repository;
         this.realmRepairer = ctx.realmRepairer;
+        this.pathRepository = ctx.pathRepository;
         this.clientRepository = ctx.clientRepository;
         this.policyRepository = ctx.policyRepository;
         this.permissionResolver = new ProvisioningEntityResolver(ctx.permissionRepository);
@@ -88,20 +93,37 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
             await this.resolvePolicyId(input.relations) :
             undefined;
 
+        // A folder is created only for a row this pass writes: createOnly
+        // leaves an existing one alone.
+        const pathId = !attributes || strategy.type !== ProvisioningEntityStrategyType.CREATE_ONLY ?
+            await resolveRelationPath(this.pathRepository, input.relations, input.attributes.realmId || null) :
+            undefined;
+
+        if (pathId) {
+            input.attributes.pathId = pathId;
+        }
 
         if (attributes) {
             switch (strategy.type) {
-                case ProvisioningEntityStrategyType.MERGE:
+                case ProvisioningEntityStrategyType.MERGE: {
+                    // Declaring the folder IS the ask, so a selective merge
+                    // carries it whether or not its list names `pathId`
+                    // (#3632).
+                    const keys = pathId && strategy.attributes ?
+                        [...strategy.attributes, 'pathId' as const] :
+                        strategy.attributes;
+
                     attributes = this.repository.merge(
                         attributes,
-                        strategy.attributes ?
-                            pickRecord(input.attributes, strategy.attributes) :
+                        keys ?
+                            pickRecord(input.attributes, keys) :
                             input.attributes,
                     );
 
                     attributes = await this.repository.save(attributes);
 
                     break;
+                }
                 case ProvisioningEntityStrategyType.REPLACE:
                     input.attributes.id = attributes.id;
                     attributes = await this.repository.save(this.repository.create(input.attributes));

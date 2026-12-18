@@ -14,13 +14,11 @@ import type {
     Role,
     Scope,
 } from '@authup/core-kit';
-import { AuthupError } from '@authup/errors';
 import { isBCryptHash, pickRecord } from '@authup/kit';
 import { ClientCredentialsService } from '../../../authentication/credential/entities/client/module.ts';
 import { assertSecretModeExclusive } from '../../../entities/client/service.ts';
 import { removeClientOwnedDefinitions } from '../../../entities/client/owned.ts';
 import type { IClientRepository, IPermissionRepository, IPolicyRepository } from '../../../entities/index.ts';
-import { ensurePath } from '../../../entities/path/helpers.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
 import { isRealmCipherBlob } from '../../../key/realm-cipher.ts';
 import type { IRealmCipher } from '../../../key/types.ts';
@@ -34,6 +32,7 @@ import type { IProvisioningSynchronizer, ProvisioningSynchronizeContext } from '
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import { ProvisioningEntityResolver } from '../entity-resolver.ts';
 import { ProvisioningJunctionSynchronizer } from '../junction-synchronizer.ts';
+import { resolveRelationPath } from '../path/relation.ts';
 import type { ClientProvisioningSynchronizerContext } from './types.ts';
 
 export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer<ClientProvisioningEntity> {
@@ -191,15 +190,23 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
         let created = false;
 
+        // A folder is created only for a row this pass writes: createOnly
+        // leaves an existing one alone.
+        const pathId = !attributes || strategy.type !== ProvisioningEntityStrategyType.CREATE_ONLY ?
+            await resolveRelationPath(this.pathRepository, input.relations, input.attributes.realmId || null) :
+            undefined;
+
+        if (pathId) {
+            input.attributes.pathId = pathId;
+        }
+
         if (attributes) {
             switch (strategy.type) {
                 case ProvisioningEntityStrategyType.MERGE: {
-                    await this.resolvePath(input);
-
-                    // Declaring `relations.path` IS the ask, so a selective
-                    // merge carries the folder whether or not its list names
-                    // `pathId` (#3632).
-                    const keys = strategy.attributes && input.relations && input.relations.path ?
+                    // Declaring the folder IS the ask, so a selective merge
+                    // carries it whether or not its list names `pathId`
+                    // (#3632).
+                    const keys = pathId && strategy.attributes ?
                         [...strategy.attributes, 'pathId' as const] :
                         strategy.attributes;
 
@@ -214,7 +221,6 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
                     break;
                 }
                 case ProvisioningEntityStrategyType.REPLACE:
-                    await this.resolvePath(input);
                     input.attributes.id = attributes.id;
                     attributes = await this.clientRepository.save(this.clientRepository.create(input.attributes));
 
@@ -222,7 +228,6 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
             }
         } else {
             created = true;
-            await this.resolvePath(input);
             attributes = await this.clientRepository.save(this.clientRepository.create(input.attributes));
         }
 
@@ -387,28 +392,6 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
                 'scopeRealmId',
             );
         }
-    }
-
-    /**
-     * A client is filed by the FULL path of its folder, so the chain is
-     * created on demand and only the resolved id reaches the row.
-     */
-    protected async resolvePath(input: ClientProvisioningEntity): Promise<void> {
-        if (!input.relations || !input.relations.path) {
-            return;
-        }
-
-        if (!this.pathRepository) {
-            throw new AuthupError('A client path relation needs the path repository, which is not wired here.');
-        }
-
-        const entity = await ensurePath(
-            this.pathRepository,
-            input.attributes.realmId as string,
-            input.relations.path,
-        );
-
-        input.attributes.pathId = entity.id;
     }
 
     /**

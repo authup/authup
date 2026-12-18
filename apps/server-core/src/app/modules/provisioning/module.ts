@@ -197,8 +197,13 @@ export class ProvisionerModule implements IModule {
             realmRepository,
         });
 
+        const pathRepository = new PathRepositoryAdapter({
+            repository: container.resolve<Repository<Path>>(PathEntity),
+            realmRepository,
+        });
+
         // ---------------------------------------------------------------
-        // Synchronize all entities (policies → permissions → roles → ...)
+        // Synchronize all entities (folders → policies → permissions → ...)
         // ---------------------------------------------------------------
 
         const permissionPolicyRepository = new PermissionPolicyRepositoryAdapter(
@@ -208,6 +213,7 @@ export class ProvisionerModule implements IModule {
         const policySynchronizer = new PolicyProvisioningSynchronizer({
             repository: policyRepository,
             permissionPolicyRepository,
+            pathRepository,
         });
 
         const queryCache = container.resolve(DatabaseInjectionKey.QueryCache);
@@ -226,10 +232,6 @@ export class ProvisionerModule implements IModule {
         const clientScopeRepository = new ClientScopeRepositoryAdapter(
             container.resolve<Repository<ClientScope>>(ClientScopeEntity),
         );
-        const pathRepository = new PathRepositoryAdapter({
-            repository: container.resolve<Repository<Path>>(PathEntity),
-            realmRepository,
-        });
 
         // The oauth2 module's key store registration is PREFERRED but
         // optional, so provisioning stays runnable in minimal module graphs
@@ -259,6 +261,7 @@ export class ProvisionerModule implements IModule {
             realmRepairer,
             policyRepository,
             permissionPolicyRepository,
+            pathRepository,
         });
 
         const roleSynchronizer = new RoleProvisioningSynchronizer({
@@ -267,6 +270,7 @@ export class ProvisionerModule implements IModule {
             clientRepository,
             policyRepository,
             permissionRepository,
+            pathRepository,
             rolePermissionRepository: new RolePermissionRepositoryAdapter(
                 container.resolve<Repository<RolePermission>>(RolePermissionEntity),
             ),
@@ -347,6 +351,7 @@ export class ProvisionerModule implements IModule {
         });
 
         const rootSynchronizer = new GraphProvisioningSynchronizer({
+            pathSynchronizer,
             policySynchronizer,
             permissionSynchronizer,
             roleSynchronizer,

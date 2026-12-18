@@ -10,11 +10,13 @@ import { ValidationError } from '@authup/errors';
 import type { Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPolicyRepository } from '../../../entities/index.ts';
+import type { IPathRepository } from '../../../entities/path/types.ts';
 import { POLICY_KEYS } from '../../../entities/policy/attributes-validator.ts';
 import { assertPolicyTreeOwner } from '../../../entities/policy/ownership.ts';
 import { assertPolicyResource } from '../../../entities/policy/resource.ts';
 import type { PolicyProvisioningEntity } from '../../entities/policy/index.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
+import { resolveRelationPath } from '../path/relation.ts';
 import type { PolicyProvisioningSynchronizerContext } from './types.ts';
 
 export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer<PolicyProvisioningEntity> {
@@ -22,11 +24,14 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
     protected permissionPolicyRepository: IPermissionPolicyRepository;
 
+    protected pathRepository?: IPathRepository;
+
     constructor(ctx: PolicyProvisioningSynchronizerContext) {
         super();
 
         this.repository = ctx.repository;
         this.permissionPolicyRepository = ctx.permissionPolicyRepository;
+        this.pathRepository = ctx.pathRepository;
     }
 
     async synchronizeMany(input: PolicyProvisioningEntity[]): Promise<PolicyProvisioningEntity[]> {
@@ -97,6 +102,15 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
         assertPolicyResource(input.attributes.type, options);
 
+        // Left out of the write when no folder is declared, so that a policy
+        // filed by hand stays where it is.
+        const pathId = await resolveRelationPath(
+            this.pathRepository,
+            input.relations,
+            input.attributes.realmId || null,
+        );
+        const filing: Partial<Policy> = pathId ? { pathId } : {};
+
         if (entity) {
             // Only assign `invert` when the source declares it explicitly.
             // TypeORM's `merge` is a plain assign and would otherwise clobber
@@ -107,6 +121,7 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
                 builtIn: input.attributes.builtIn,
                 parentId: input.attributes.parentId,
                 parent: input.attributes.parent,
+                ...filing,
             };
 
             if (typeof input.attributes.invert !== 'undefined') {
@@ -117,7 +132,11 @@ export class PolicyProvisioningSynchronizer extends BaseProvisioningSynchronizer
             entity = this.repository.merge(entity, { ...options, ...mergeData });
             await this.repository.save(entity);
         } else {
-            entity = this.repository.create({ ...options, ...input.attributes });
+            entity = this.repository.create({
+                ...options,
+                ...input.attributes,
+                ...filing,
+            });
             await this.repository.save(entity);
         }
 

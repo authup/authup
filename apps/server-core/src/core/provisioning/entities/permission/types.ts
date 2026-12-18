@@ -5,9 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 import type { Permission } from '@authup/core-kit';
+import type { PathProvisioningRelations } from '../path/index.ts';
 import type { BaseProvisioningEntity } from '../types.ts';
 
-export type PermissionProvisioningRelations = {
+export type PermissionProvisioningRelations = PathProvisioningRelations & {
     /**
      * Policy names to attach to this permission via auth_permission_policies.
      * Resolved to IDs and inserted as junction rows during provisioning.

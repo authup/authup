@@ -173,7 +173,20 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
         attributes: Realm,
         context: ProvisioningSynchronizeContext,
     ): Promise<void> {
-        // Scopes first: they are leaf entities carrying no relations of their
+        // Folders first: the policies, permissions, roles, clients and users
+        // below may be filed under one, and an entry declared here is what
+        // gives such a folder a display name or a description.
+        if (input.relations && input.relations.paths) {
+            const paths = input.relations.paths.map((child) => {
+                child.attributes.realmId = attributes.id;
+
+                return child;
+            });
+
+            await this.pathSynchronizer.synchronizeMany(paths);
+        }
+
+        // Scopes next: they are leaf entities carrying no relations of their
         // own, and a client below may bind them through `realmScopes`.
         if (input.relations && input.relations.scopes) {
             const scopes = input.relations.scopes.map((child) => {
@@ -184,19 +197,6 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
             });
 
             await this.scopeSynchronizer.synchronizeMany(scopes);
-        }
-
-        // Folders next: both the clients and the users below may be filed
-        // under one through `relations.path`, and an entry declared here is
-        // what gives such a folder a display name or a description.
-        if (input.relations && input.relations.paths) {
-            const paths = input.relations.paths.map((child) => {
-                child.attributes.realmId = attributes.id;
-
-                return child;
-            });
-
-            await this.pathSynchronizer.synchronizeMany(paths);
         }
 
         if (input.relations && input.relations.policies) {

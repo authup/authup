@@ -36,7 +36,7 @@ import {
     buildClientCertificateURI,
 } from '@authup/core-kit';
 import type { DataSource, Repository } from 'typeorm';
-import { In, IsNull } from 'typeorm';
+import { In, IsNull, Like } from 'typeorm';
 import {
     afterAll,
     beforeAll,
@@ -61,6 +61,7 @@ import {
     EventEntity,
     FileProvisioningSource,
     LoggerModule,
+    PathEntity,
     PermissionEntity,
     PermissionPolicyEntity,
     PolicyEntity,
@@ -303,6 +304,108 @@ describe('app/modules/provisioning', () => {
             realmScope: 'any',
             realmId: realm!.id,
         });
+    });
+
+    it('should provision global folders and file rows in folders, and change nothing on the next boot', async () => {
+        const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'authup-folders-'));
+        const boot = () => new ProvisionerModule([new FileProvisioningSource({ cwd })]).setup(di);
+
+        try {
+            await fs.writeFile(path.join(cwd, 'folders.json'), JSON.stringify({
+                paths: [{ attributes: { path: 'folders-forum', displayName: 'Forum' } }],
+                policies: [{
+                    attributes: { name: 'folders-gate', type: BuiltInPolicyType.IDENTITY },
+                    relations: { path: 'folders-forum/policies' },
+                }],
+                roles: [{
+                    strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                    attributes: { name: 'folders-ops' },
+                    relations: { path: 'folders-forum' },
+                }],
+                realms: [{
+                    attributes: { name: 'folders' },
+                    relations: {
+                        paths: [{ attributes: { path: 'folders-forum', displayName: 'Realm Forum' } }],
+                        clients: [{
+                            strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                            attributes: { name: 'folders-app' },
+                            relations: {
+                                globalPath: 'folders-forum',
+                                roles: [{
+                                    strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                                    attributes: { name: 'folders-mod' },
+                                    relations: { path: 'folders-forum' },
+                                }],
+                            },
+                        }],
+                    },
+                }],
+            }));
+
+            const read = async () => {
+                const where = { name: Like('folders-%') };
+
+                return {
+                    paths: await dataSource.getRepository(PathEntity).find({
+                        where: { path: Like('folders-forum%') },
+                        order: { id: 'ASC' },
+                    }),
+                    policies: await dataSource.getRepository(PolicyEntity).find({ where, relations: { path: true } }),
+                    roles: await dataSource.getRepository(RoleEntity).find({
+                        where,
+                        relations: { path: true },
+                        order: { name: 'ASC' },
+                    }),
+                    clients: await dataSource.getRepository(ClientEntity).find({ where, relations: { path: true } }),
+                    events: await dataSource.getRepository<Event>(EventEntity).countBy({
+                        scope: EventScope.ENTITY,
+                        refType: In([
+                            EntityType.PATH,
+                            EntityType.POLICY,
+                            EntityType.ROLE,
+                            EntityType.CLIENT,
+                        ]),
+                    }),
+                };
+            };
+
+            // a folder of another realm already holds the path of the global one
+            const other = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: REALM_MASTER_NAME });
+
+            await dataSource.getRepository(PathEntity).save({
+                name: 'folders-forum',
+                path: 'folders-forum',
+                realmId: other.id,
+            });
+
+            await boot();
+
+            const first = await read();
+            const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: 'folders' });
+
+            expect(first.paths.map((row) => [row.path, row.realmId, row.displayName])).toEqual([
+                ['folders-forum', other.id, null],
+                ['folders-forum', null, 'Forum'],
+                ['folders-forum/policies', null, null],
+                ['folders-forum', realm.id, 'Realm Forum'],
+            ]);
+            expect(first.policies.map((row) => row.path)).toEqual([
+                expect.objectContaining({ path: 'folders-forum/policies', realmId: null }),
+            ]);
+            expect(first.roles.map((row) => [row.name, row.path!.path, row.path!.realmId])).toEqual([
+                ['folders-mod', 'folders-forum', realm.id],
+                ['folders-ops', 'folders-forum', null],
+            ]);
+            expect(first.clients.map((row) => row.path)).toEqual([
+                expect.objectContaining({ path: 'folders-forum', realmId: null }),
+            ]);
+
+            await boot();
+
+            expect(await read()).toEqual(first);
+        } finally {
+            await fs.rm(cwd, { recursive: true });
+        }
     });
 
     it('should provision the trust anchor and the certificate identity of a file once', async () => {

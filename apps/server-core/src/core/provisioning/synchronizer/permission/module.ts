@@ -9,17 +9,21 @@ import { pickRecord } from '@authup/kit';
 import type { Permission, Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPermissionRepository, IPolicyRepository } from '../../../entities/index.ts';
+import type { IPathRepository } from '../../../entities/path/types.ts';
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
 import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
 import type { IProvisioningRealmRepairer } from '../../types.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import { findOwnedEntity } from '../owner.ts';
+import { resolveRelationPath } from '../path/relation.ts';
 import type { PermissionProvisioningSynchronizerContext } from './types.ts';
 
 export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchronizer<PermissionProvisioningEntity> {
     protected repository : IPermissionRepository;
 
     protected realmRepairer?: IProvisioningRealmRepairer;
+
+    protected pathRepository?: IPathRepository;
 
     protected policyRepository?: IPolicyRepository;
 
@@ -30,6 +34,7 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
 
         this.repository = ctx.repository;
         this.realmRepairer = ctx.realmRepairer;
+        this.pathRepository = ctx.pathRepository;
         this.policyRepository = ctx.policyRepository;
         this.permissionPolicyRepository = ctx.permissionPolicyRepository;
     }
@@ -61,19 +66,37 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
             };
         }
 
+        // A folder is created only for a row this pass writes: createOnly
+        // leaves an existing one alone.
+        const pathId = !attributes || strategy.type !== ProvisioningEntityStrategyType.CREATE_ONLY ?
+            await resolveRelationPath(this.pathRepository, input.relations, input.attributes.realmId || null) :
+            undefined;
+
+        if (pathId) {
+            input.attributes.pathId = pathId;
+        }
+
         if (attributes) {
             switch (strategy.type) {
-                case ProvisioningEntityStrategyType.MERGE:
+                case ProvisioningEntityStrategyType.MERGE: {
+                    // Declaring the folder IS the ask, so a selective merge
+                    // carries it whether or not its list names `pathId`
+                    // (#3632).
+                    const keys = pathId && strategy.attributes ?
+                        [...strategy.attributes, 'pathId' as const] :
+                        strategy.attributes;
+
                     attributes = this.repository.merge(
                         attributes,
-                        strategy.attributes ?
-                            pickRecord(input.attributes, strategy.attributes) :
+                        keys ?
+                            pickRecord(input.attributes, keys) :
                             input.attributes,
                     );
 
                     attributes = await this.repository.save(attributes);
 
                     break;
+                }
                 case ProvisioningEntityStrategyType.REPLACE:
                     input.attributes.id = attributes.id;
                     attributes = await this.repository.save(this.repository.create(input.attributes));

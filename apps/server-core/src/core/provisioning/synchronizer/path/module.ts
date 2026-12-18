@@ -32,9 +32,10 @@ export class PathProvisioningSynchronizer extends BaseProvisioningSynchronizer<P
 
     async synchronize(input: PathProvisioningEntity): Promise<PathProvisioningEntity> {
         const strategy = normalizeEntityProvisioningStrategy(input.strategy);
-        // a folder entry only exists nested in a realm, so the realm
-        // synchronizer has stamped the key by the time this runs
-        const realmId = input.attributes.realmId as string;
+        // The realm synchronizer stamps the realm of a nested entry, so one
+        // without it is global. Spelled as null: an undefined key is dropped
+        // from the lookup, which then matches the folder of any realm.
+        const realmId = input.attributes.realmId ?? null;
         const path = input.attributes.path.trim().toLowerCase();
 
         const existing = await this.repository.findOneBy({ realmId, path });
