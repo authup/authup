@@ -379,8 +379,8 @@ function create<
             return;
         }
 
-        if (context.props.requestReload) {
-            void context.props.requestReload();
+        if (context.props.reload) {
+            void context.props.reload();
         } else {
             void load();
         }
@@ -977,7 +977,7 @@ function create<
         }
 
         socketContext.onCreated = (entity) => {
-            if (filteredQuery() || (!inFlightQuery && !source.meta.query && context.props.requestReload)) {
+            if (filteredQuery() || (!inFlightQuery && !source.meta.query && context.props.reload)) {
                 scheduleReload();
 
                 return;

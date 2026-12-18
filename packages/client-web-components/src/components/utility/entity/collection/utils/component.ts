@@ -44,7 +44,7 @@ export function defineEntityCollectionVProps<T>() {
             type: Boolean,
             default: false,
         },
-        requestReload: Function as PropType<() => Promise<void>>,
+        reload: Function as PropType<() => Promise<void>>,
         loadOnSetup: {
             type: Boolean,
             default: true,

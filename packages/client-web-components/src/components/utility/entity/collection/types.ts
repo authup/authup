@@ -109,7 +109,7 @@ export type EntityCollectionVProps<T> = {
     /** The query includes filters chosen by the user in the surrounding view. */
     hasFilters?: boolean,
     /** Delegate socket refreshes to the view that owns folder resolution and pagination. */
-    requestReload?: () => Promise<void>,
+    reload?: () => Promise<void>,
     loadOnSetup?: boolean,
     realtime?: boolean,
 } & EntityCollectionRenderOptions<T>;

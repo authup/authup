@@ -239,7 +239,7 @@ export default defineComponent({
             :footer="true"
             :load-on-setup="loadOnSetup()"
             :realtime="realtime"
-            :request-reload="reload"
+            :reload="reload"
             @deleted="handleDeleted"
             @failed="handleFailed"
         >
