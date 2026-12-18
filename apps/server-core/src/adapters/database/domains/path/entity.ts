@@ -27,12 +27,12 @@ import { RealmEntity } from '../realm/index.ts';
 
 @Entity({ name: 'auth_paths' })
 @Unique(['path', 'realmId'])
-// A global folder has a NULL in the key and is outside the constraint above, since every
-// dialect treats NULLs as distinct. A migration adds a unique index over the same tuple with
-// the NULL coalesced; it is declared here, under a given name (the builder never names an
-// index it does not synchronize), so the schema builder matches it by name and leaves it
-// alone (synchronize: false), because an expression index cannot be described in entity
-// metadata. Issue #3559.
+// A global folder (realm_id NULL) is outside the constraint above, since every dialect treats
+// NULLs as distinct. The migration GlobalFolders1797595504463 adds a unique index
+// over the same tuple with the NULL coalesced; it is declared here, under a given name (the
+// builder never names an index it does not synchronize), so the schema builder
+// matches it by name and leaves it alone (synchronize: false), because an expression index
+// cannot be described in entity metadata. Issue #3559.
 @Index('IDX_auth_paths_global_path', { synchronize: false })
 export class PathEntity implements Path {
     @PrimaryGeneratedColumn('uuid')
