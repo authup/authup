@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.80) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* GET / no longer redirects an API client to the status document. Read /.well-known/authup-configuration instead. /authorize refuses the plain code_challenge_method and a code_challenge without a method. OAuth2AuthorizationCodeChallengeMethod.PLAIN is removed from the specs package.
+
+### Features
+
+* redirect GET / to the landing page and require S256 for PKCE ([#4127](https://github.com/authup/authup/issues/4127)) ([4acc0c0](https://github.com/authup/authup/commit/4acc0c0f74614056b4acaf86e1eadd514763d777))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/errors bumped from ^1.0.0-beta.80 to ^1.0.1-beta.80
+    * @authup/kit bumped from ^1.0.0-beta.80 to ^1.0.1-beta.80
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.1-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.1-beta.80) (2026-12-18)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/kit bumped from ^1.0.0-beta.80 to ^1.0.1-beta.80
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 

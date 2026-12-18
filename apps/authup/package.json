@@ -51,8 +51,8 @@
     "dependencies": {
         "@authup/core-http-kit": "^1.0.0-beta.80",
         "@authup/core-kit": "^1.0.0-beta.80",
-        "@authup/errors": "^1.0.0-beta.80",
-        "@authup/kit": "^1.0.0-beta.80",
+        "@authup/errors": "^1.0.1-beta.80",
+        "@authup/kit": "^1.0.1-beta.80",
         "@authup/server-account-console": "^1.0.0-beta.80",
         "@authup/server-admin-console": "^1.0.0-beta.80",
         "@authup/server-auth-console": "^1.0.0-beta.80",

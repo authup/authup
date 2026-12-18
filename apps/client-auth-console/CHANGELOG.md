@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.80) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group across 1 directory with 16 updates ([#4130](https://github.com/authup/authup/issues/4130)) ([32cb038](https://github.com/authup/authup/commit/32cb0386ef8fa28fc1a85bcca659b39a8811412e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @authup/client-web-theme bumped from ^1.0.0-beta.80 to ^1.0.1-beta.80
+    * @authup/kit bumped from ^1.0.0-beta.80 to ^1.0.1-beta.80
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 

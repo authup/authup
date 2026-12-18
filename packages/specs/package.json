@@ -56,8 +56,8 @@
     },
     "homepage": "https://github.com/authup/authup#readme",
     "dependencies": {
-        "@authup/errors": "^1.0.0-beta.80",
-        "@authup/kit": "^1.0.0-beta.80",
+        "@authup/errors": "^1.0.1-beta.80",
+        "@authup/kit": "^1.0.1-beta.80",
         "pathtrace": "^2.2.3",
         "smob": "^1.6.2"
     },
