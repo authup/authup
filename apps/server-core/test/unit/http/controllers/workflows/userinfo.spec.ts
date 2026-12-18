@@ -12,7 +12,8 @@ import {
     it,
 } from 'vitest';
 import { REALM_MASTER_NAME, buildUserFakeEmail } from '@authup/core-kit';
-import { httpRequest } from '../../../../utils/index.ts';
+import { ErrorCode } from '@authup/errors';
+import { createFakeClient, createScopeRestrictedClient, httpRequest } from '../../../../utils/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 
 // The OIDC userinfo endpoint is a dedicated flat route: it must never adopt
@@ -28,33 +29,60 @@ describe('src/http/controllers/workflows/userinfo', () => {
         await suite.teardown();
     });
 
-    it('should serve the authenticated user as a flat document', async () => {
+    it('should serve the standard claims of the user as a flat document', async () => {
+        const { data: user } = await suite.client.user.getOne('@me');
+
+        await suite.client.user.update(user.id, { firstName: 'Ada', lastName: 'Lovelace' });
+
         const response = await suite.client.userInfo.get<Record<string, any>>();
 
-        expect(response.name).toEqual('admin');
-        expect(response.id).toBeDefined();
-        expect(response.data).toBeUndefined();
-        expect(response.meta).toBeUndefined();
+        expect(response).toEqual({
+            sub: user.id,
+            name: 'admin',
+            nickname: user.displayName,
+            preferred_username: user.displayName,
+            given_name: 'Ada',
+            family_name: 'Lovelace',
+            email: buildUserFakeEmail('admin'),
+            email_verified: user.emailVerified,
+            updated_at: expect.any(Number),
+        });
     });
 
-    // `email` is a standard OIDC claim, but the column is select:false, so it
-    // is absent from the default field set. Without it the account console
-    // renders an empty email box and submits a null over the user's address.
-    it('should carry the email claim', async () => {
-        const response = await suite.client.userInfo.get<Record<string, any>>();
+    it.each([
+        ['openid', true, true],
+        ['identity', true, false],
+        ['email', false, true],
+        ['roles', false, false],
+    ])('should narrow the claims to the scope %s', async (scope, profile, email) => {
+        const { client, payload } = await createScopeRestrictedClient(suite, scope);
 
-        // the seeded address, not merely a present key: `toBeDefined()` also
-        // passes for the null the form used to submit back over it
-        expect(response.email).toEqual(buildUserFakeEmail('admin'));
+        const response = await client.userInfo.get<Record<string, any>>();
+
+        expect(response.sub).toEqual(payload.sub);
+        expect('name' in response).toEqual(profile);
+        expect('email' in response).toEqual(email);
+        expect('email_verified' in response).toEqual(email);
     });
 
-    it('should leave an explicit projection untouched', async () => {
-        const response = await httpRequest(suite, 'GET', '/userinfo?fields=name', { headers: { Authorization: `Basic ${Buffer.from('admin:start123').toBase64()}` } });
+    it('should refuse a client', async () => {
+        const secret = 'userinfo-client-secret';
+        const { data: entity } = await suite.client.client.create({
+            ...createFakeClient(),
+            secret,
+            secretHashed: false,
+            secretEncrypted: false,
+        });
+        const token = await suite.client.token.createWithClientCredentials({
+            client_id: entity.id,
+            client_secret: secret,
+        });
+
+        const response = await httpRequest(suite, 'GET', '/userinfo', { headers: { Authorization: `Bearer ${token.access_token}` } });
         const body = await response.json();
 
-        expect(response.status).toEqual(200);
-        expect(body.name).toEqual('admin');
-        expect(body.email).toBeUndefined();
+        expect(response.status).toEqual(403);
+        expect(body.code).toEqual(ErrorCode.PERMISSION_DENIED);
     });
 
     it('should reject an unauthenticated request', async () => {

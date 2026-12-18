@@ -165,7 +165,7 @@ describe('src/http/controllers/token (mfa-pending login ticket)', () => {
 
         const me = await loggedIn.userInfo.get();
 
-        expect(me.id).toEqual(user.id);
+        expect(me.sub).toEqual(user.id);
 
         // ... whose claims advertise the completed factor
         const introspection = await httpRequest(suite, 'POST', '/token/introspect', {

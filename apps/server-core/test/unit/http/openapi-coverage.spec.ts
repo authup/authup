@@ -25,15 +25,13 @@ const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'
 /**
  * Marked reads that carry no `describeQuerySchema` call of their own, and so
  * cannot be cross-checked against one. The expanded policy read answers
- * through `getOne`, `/userinfo` answers a flat user whose vocabulary
- * `UserService.getOne` decodes, and the two bulk revokes answer a count
+ * through `getOne`, and the two bulk revokes answer a count
  * rather than rows, so they have no `meta` to describe into even though they
  * decode a filter. An entry that stops being needed fails, the way an unused
  * `SCHEMA_FIELD_EXCLUSIONS` entry does.
  */
 const MARKERS_WITHOUT_DESCRIBE = [
     'src/adapters/http/controllers/entities/policy/module.ts::POLICY',
-    'src/adapters/http/controllers/workflows/userinfo/module.ts::USER',
     'src/adapters/http/controllers/entities/session/module.ts::SESSION',
     'src/adapters/http/controllers/entities/session-token/module.ts::SESSION_TOKEN',
 ];

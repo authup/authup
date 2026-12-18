@@ -63,7 +63,7 @@ store already awaits. It is typed to what a consumer renders,
 query filters on, the account chip's and the authorize page's "continue as"
 label, and the address an avatar hash is derived from. The one surface that
 needs the whole record, the account console's profile form, loads it itself,
-from `/userinfo` rather than `/users/@me`, because `email` is `select: false`
+from `/users/@me` with `fields=+email`, because `email` is `select: false`
 and therefore absent from the entity endpoint's default projection.
 
 **`email` is in the pick because dropping a claim already on the wire fails
@@ -73,7 +73,7 @@ any other stable string still answers 200, since the default `d=` generates a
 fallback image from whatever hash it is given: the page looks right and shows
 the wrong person. Recovering it by re-introspecting per render repeats the
 round-trip this shape exists to remove. It is not the `user` COOKIE coming
-back. That was an unbounded record (`/userinfo` can carry the whole
+back. That was an unbounded record (the user row with its whole
 `attributes` map) riding the Cookie header on
 every request to the origin, static assets included. The address is not new to
 the browser either: the id_token spreads the SAME claims
@@ -142,8 +142,7 @@ staged before that save would otherwise revert the name it just wrote.
 Two things fall out of that. The subject identity cannot drift from the token,
 because it IS the token's subject on every commit, so there is no re-fetch.
 And a **client** subject yields `null`
-instead of a failed lookup: `/userinfo` resolves `@me` through the user service,
-which throws for a client actor, and the guards catch a rejected `resolve()`
+instead of a failed lookup: `/userinfo` refuses a client subject, and the guards catch a rejected `resolve()`
 into a logout. That rejection was load-bearing, though, because `status`
 requires a user: a settled client-subject session reads `RESTORING` forever, and
 the account console gates its shell, its realm chooser AND its sign-out control
@@ -152,8 +151,8 @@ on the status it never reaches. Its router guard therefore treats a settled
 account chooser is written for exactly this state (a settled non-user session
 renders the "use another account" escape hatch).
 
-**The user record is deliberately NOT persisted** either. It was the verbatim
-`/userinfo` body, which can carry the whole `attributes` map, so the value was
+**The user record is deliberately NOT persisted** either. A whole
+user row can carry the whole `attributes` map, so the value is
 bounded by nothing: one operator-defined attribute is enough to push the cookie past the 4096-byte
 limit, where the browser drops it silently. It also carried the email and both
 names into the header of every request on the origin, static assets included.

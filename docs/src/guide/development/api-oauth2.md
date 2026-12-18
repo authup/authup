@@ -309,16 +309,29 @@ hints cover the first page. Send both.
 
 The resulting `id_token` includes the OIDC `auth_time` (the real authentication time) and `sid` (session id) claims.
 
+#### The userinfo endpoint
+
+`GET /userinfo` answers the claims of the user a bearer token was issued for, as a
+flat document. Discovery advertises its address as `userinfo_endpoint`; it is the
+same for every realm. `sub` is always present, the rest follows the token's scopes:
+
+| Scope | Claims |
+|---|---|
+| `openid`, `global` | everything below |
+| `identity` | `name`, `nickname`, `preferred_username`, `given_name`, `family_name`, `locale`, `color_mode`, `updated_at` |
+| `email` | `email`, `email_verified` |
+
+A claim without a value is omitted. The endpoint describes users only: a client's
+own token is refused with `403`. A client reads itself from `GET /clients/@me`.
+
 #### The `locale` and `color_mode` claims
 
 A user's language and color mode are account-level preferences, stored as two
 user attributes named `locale` and `colorMode`, and served as claims: `locale`
 is the OIDC standard claim (Core 5.1), `color_mode` is Authup's own, `light`,
-`dark` or `system`. Both appear on the `id_token` and on both introspection
-routes. A user without the attribute gets no claim, not a `null`. The access
-token carries neither, and `/userinfo` serves the user record with its
-attributes flattened under their own names, so it answers `locale` and
-`colorMode` rather than the claim names.
+`dark` or `system`. Both appear on the `id_token`, on `/userinfo` and on both
+introspection routes. A user without the attribute gets no claim, not a `null`.
+The access token carries neither.
 
 Like every claim, the value in a token is the one at issuance. Introspection
 rebuilds the claims from the row on every call, so **`POST /token/introspect`

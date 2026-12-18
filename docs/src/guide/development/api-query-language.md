@@ -257,7 +257,7 @@ filter, no sort and no page, so its `meta.schema` advertises the two-parameter
 subset rather than the whole vocabulary.
 
 Record endpoints are still converging on this: one that does not decode the
-query yet answers with its default projection instead of failing, and
-`GET /userinfo` is a flat OIDC claims document rather than the record envelope.
+query yet answers with its default projection instead of failing.
+`GET /userinfo` is a flat OIDC claims document, not a record read: it accepts no query.
 Treat the subset as what a record read will accept, not as what every one of
 them honours today.

@@ -272,7 +272,7 @@ export class HTTPControllerModule {
                 this.createRegisterController(container),
                 this.createLogoutController(container),
                 this.createAuthenticatorChallengeController(container),
-                this.createUserInfoController(container),
+                this.createUserInfoController(),
                 this.createAuthorizationController(container),
                 this.createAuthZENController(container),
                 ...this.createForwardAuthControllers(container),
@@ -1376,8 +1376,8 @@ export class HTTPControllerModule {
         });
     }
 
-    createUserInfoController(container: IContainer) {
-        return new UserInfoController({ service: this.createUserService(container) });
+    createUserInfoController() {
+        return new UserInfoController();
     }
 
     createPermissionCheckerService(container: IContainer) {
