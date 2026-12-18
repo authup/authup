@@ -12,6 +12,7 @@ import APathForm from '../../../../src/components/entities/path/APathForm.vue';
 import { AFormPathPicker, APaths } from '../../../../src/components/entities/path/index.ts';
 import { AFormRealmPicker } from '../../../../src/components/entities/realm/index.ts';
 import { AFormSubmit } from '../../../../src/components/utility/index.ts';
+import { injectStore } from '@authup/client-web-kit';
 import { mountKitComponent } from '../../../utils/index.ts';
 
 const REALM_ID = '5cb2b3fa-6a3a-4f1e-9a4f-2d1f6a1b0c11';
@@ -149,6 +150,109 @@ describe('APathForm', () => {
         expect(findCreateRequest(httpClient)!.body).toMatchObject({ parentId: null, realmId: REALM_ID });
 
         wrapper.unmount();
+    });
+
+    describe('of a root actor managing a realm', () => {
+        const MANAGED = { id: REALM_ID, name: 'tenant' };
+        const OTHER = { id: '5cb2b3fa-6a3a-4f1e-9a4f-2d1f6a1b0c13', name: 'other' };
+
+        async function mountManaged(managed: typeof MANAGED | null = MANAGED) {
+            const mounted = mountForm({});
+            const store = injectStore(mounted.pinia, mounted.wrapper.vm.$.appContext.app);
+
+            store.realm = { id: '5cb2b3fa-6a3a-4f1e-9a4f-2d1f6a1b0c14', name: 'master' };
+            store.setRealmManagement(managed);
+            await flushPromises();
+
+            const { wrapper, httpClient } = mounted;
+
+            wrapper.findComponent({ name: 'ANameInput' }).vm.$emit('update:modelValue', 'forum');
+            await flushPromises();
+
+            return {
+                wrapper,
+                store,
+                parentRead: () => decodeURIComponent(findCollectionRequests(httpClient).at(-1)!.url),
+                async create() {
+                    wrapper.findComponent(AFormSubmit).vm.$emit('submit');
+                    await flushPromises();
+
+                    return findCreateRequest(httpClient)!.body;
+                },
+            };
+        }
+
+        it('should start from the managed realm, named above the picker', async () => {
+            const {
+                wrapper,
+                parentRead,
+                create,
+            } = await mountManaged();
+
+            expect(wrapper.findComponent(AFormRealmPicker).props('value')).toEqual(REALM_ID);
+            expect(wrapper.find('[data-realm-selected]').text()).toContain('tenant');
+            expect(parentRead()).toContain(`filter=in(realmId,'${REALM_ID}')`);
+
+            wrapper.findComponent(AFormPathPicker).vm.$emit('change', [PARENT_ID]);
+            await flushPromises();
+
+            expect(await create()).toMatchObject({ realmId: REALM_ID, parentId: PARENT_ID });
+
+            wrapper.unmount();
+        });
+
+        it('should create a global folder once the realm is removed', async () => {
+            const {
+                wrapper,
+                parentRead,
+                create,
+            } = await mountManaged();
+
+            await wrapper.find('[data-realm-selected] button').trigger('click');
+            await flushPromises();
+
+            expect(wrapper.find('[data-realm-selected]').exists()).toBe(false);
+            expect(wrapper.findComponent(AFormRealmPicker).exists()).toBe(true);
+            expect(parentRead()).toContain('filter=in(realmId,null)');
+            expect(await create()).toMatchObject({ realmId: null });
+
+            wrapper.unmount();
+        });
+
+        it('should follow another managed realm while the picker is untouched', async () => {
+            const {
+                wrapper,
+                store,
+                create,
+            } = await mountManaged();
+
+            store.setRealmManagement(OTHER);
+            await flushPromises();
+
+            expect(wrapper.find('[data-realm-selected]').text()).toContain('other');
+            expect(await create()).toMatchObject({ realmId: OTHER.id });
+
+            wrapper.unmount();
+        });
+
+        it.each([
+            ['a cleared realm', [], null],
+            ['a picked realm', [REALM_ID], REALM_ID],
+        ])('should keep %s when the managed realm changes', async (_name, input, expected) => {
+            const {
+                wrapper,
+                store,
+                create,
+            } = await mountManaged();
+
+            wrapper.findComponent(AFormRealmPicker).vm.$emit('change', input);
+            store.setRealmManagement(OTHER);
+            await flushPromises();
+
+            expect(await create()).toMatchObject({ realmId: expected });
+
+            wrapper.unmount();
+        });
     });
 
     it('should offer global parents to an existing global folder, whatever realm is given', async () => {

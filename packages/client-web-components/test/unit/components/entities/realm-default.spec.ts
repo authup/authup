@@ -53,6 +53,8 @@ type FormCase = {
     slots?: Record<string, string>,
     /** The name to enter, for a form that generates none. */
     nameInput?: string,
+    /** The realm a root actor's untouched picker starts from; none is a global row. */
+    pickerDefault?: string,
 };
 
 const cases: FormCase[] = [
@@ -76,6 +78,7 @@ const cases: FormCase[] = [
         component: APathForm,
         path: '/paths',
         nameInput: 'forum',
+        pickerDefault: MASTER_REALM.id,
     },
     {
         name: 'APolicyForm',
@@ -174,10 +177,10 @@ describe.each(cases)('$name realm on create', (entry) => {
         expect(request!.body).toHaveProperty('realmId', REALM.id);
     });
 
-    it('should send null for an untouched realm picker of a root actor', async () => {
+    it('should send the default of an untouched realm picker of a root actor', async () => {
         const request = await submit(entry, MASTER_REALM);
 
         expect(request).toBeDefined();
-        expect(request!.body).toHaveProperty('realmId', null);
+        expect(request!.body).toHaveProperty('realmId', entry.pickerDefault ?? null);
     });
 });

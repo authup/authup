@@ -9,6 +9,7 @@ import type { Path } from '@authup/core-kit';
 import { EntityType, PathValidator } from '@authup/core-kit';
 import { ValidatorGroup } from '@authup/kit';
 import {
+    TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
     TranslatorTranslationEntityKey,
     TranslatorTranslationFieldKey,
@@ -22,6 +23,9 @@ import {
 } from '@rapiq/core';
 import { useValidup } from '@validup/vue';
 import { IFieldValidation } from '@ilingo/validup-vue';
+import { VCButton } from '@vuecs/button';
+import { VCBadge } from '@vuecs/elements';
+import { VCIcon } from '@vuecs/icon';
 import {
     VCFormGroup,
     VCFormInput,
@@ -57,6 +61,9 @@ import { AFormPathPicker } from './AFormPathPicker.ts';
 
 export default defineComponent({
     components: {
+        VCBadge,
+        VCButton,
+        VCIcon,
         VCFormSection,
         AFormSubmit,
         ANameInput,
@@ -138,15 +145,34 @@ export default defineComponent({
             });
         });
 
+        // The realm a new folder starts in: the lock, else the managed realm.
+        // Only a root actor sees the picker, and clearing it there makes the
+        // folder global.
+        const defaultRealmId = computed(() => realmLock.value || storeRefs.realmManagementId.value || '');
+        const realmPicked = ref(false);
+
+        const setRealm = (input: string[]) => {
+            realmPicked.value = true;
+            v.fields.realmId.$model.value = input[0] ?? '';
+        };
+
+        // The picker marks a realm only on the page that lists it, so the
+        // preselected one is named above it.
+        const managedRealmName = computed(() => (
+            form.realmId && form.realmId === storeRefs.realmManagementId.value ?
+                storeRefs.realmManagementName.value :
+                undefined
+        ));
+
         const updatedAt = useUpdatedAt(() => props.entity);
 
         function initForm() {
             assignFormProperties(form, manager.data.value, { fields: v.fields });
 
-            // no value on create would mean a global folder, so the realm of a
-            // realm-bound actor is sent explicitly
-            if (!isEditing.value && realmLock.value) {
-                form.realmId = realmLock.value;
+            // no value on create would mean a global folder, so the realm is
+            // sent explicitly
+            if (!isEditing.value) {
+                form.realmId = defaultRealmId.value;
             }
         }
 
@@ -161,10 +187,11 @@ export default defineComponent({
 
         initForm();
 
-        // An open create form follows the realm it is given.
-        watch(() => props.realmId, () => {
-            if (!isEditing.value) {
-                form.realmId = realmLock.value ?? '';
+        // An open create form follows the realm it is given, and the managed
+        // one until the actor picked or cleared a realm.
+        watch(defaultRealmId, (value) => {
+            if (!isEditing.value && (realmLock.value || !realmPicked.value)) {
+                form.realmId = value;
             }
         });
 
@@ -175,21 +202,8 @@ export default defineComponent({
             }
         });
 
-        // A folder can not be its own parent, and the picker lists the whole
-        // tree, so the record itself is dropped here rather than
-        // filtered out of the query.
         const setParent = (input: string[]) => {
-            const next = input.length > 0 ? input[0] ?? null : null;
-
-            if (
-                next &&
-                manager.data.value &&
-                next === manager.data.value.id
-            ) {
-                return;
-            }
-
-            v.fields.parentId.$model.value = next;
+            v.fields.parentId.$model.value = input[0] ?? null;
         };
 
         const submit = async () => {
@@ -243,6 +257,10 @@ export default defineComponent({
                     key: TranslatorTranslationEntityKey.REALM,
                     count: 1,
                 },
+                {
+                    namespace: TranslatorTranslationNamespace.ACTION,
+                    key: TranslatorTranslationActionKey.REMOVE,
+                },
             ],
         );
 
@@ -265,6 +283,8 @@ export default defineComponent({
             translationsApp,
             translationsDefault,
             setParent,
+            setRealm,
+            managedRealmName,
             submit,
         };
     },
@@ -344,11 +364,34 @@ export default defineComponent({
                                 {{ translationsDefault.realm }}
                             </template>
                             <template #default>
+                                <div
+                                    v-if="managedRealmName"
+                                    class="mb-2 flex items-center gap-2"
+                                    data-realm-selected
+                                >
+                                    <VCBadge
+                                        color="neutral"
+                                        variant="soft"
+                                    >
+                                        {{ managedRealmName }}
+                                    </VCBadge>
+                                    <VCButton
+                                        type="button"
+                                        size="xs"
+                                        color="neutral"
+                                        variant="ghost"
+                                        :aria-label="translationsDefault.remove"
+                                        :title="translationsDefault.remove"
+                                        @click.prevent="setRealm([])"
+                                    >
+                                        <template #leading>
+                                            <VCIcon name="fa6-solid:xmark" />
+                                        </template>
+                                    </VCButton>
+                                </div>
                                 <AFormRealmPicker
                                     :value="v.fields.realmId.$model.value"
-                                    @change="(input: string[]) => {
-                                        v.fields.realmId.$model.value = input.length > 0 ? input[0] ?? '' : '';
-                                    }"
+                                    @change="setRealm"
                                 />
                             </template>
                             <template #hint>

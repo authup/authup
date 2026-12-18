@@ -14,11 +14,12 @@ import { defineComponent, h } from 'vue';
 import { RouterView } from 'vue-router';
 import { mountPage } from '../utils/index.ts';
 
+const REALM_ID = '5cb2b3fa-6a3a-4f1e-9a4f-2d1f6a1b0c11';
 const PATH_ID = '9a5c1d3e-2b4f-4a6c-8d7e-1f2a3b4c5d6e';
 
 const collection = () => ({ data: [], meta: { total: 0 } });
 
-async function createFolder(realmName: string) {
+async function createFolder(clearRealm = false) {
     const record = (request: FakeRequest) => ({ data: { id: PATH_ID, ...(request.body as Record<string, unknown>) }, meta: {} });
 
     const { wrapper, httpClient } = await mountPage('/paths/add', {
@@ -29,14 +30,22 @@ async function createFolder(realmName: string) {
     }, undefined, {
         root: defineComponent({
             setup() {
-                injectStore().realm = { id: `${realmName}-id`, name: realmName };
+                const store = injectStore();
+
+                store.realm = { id: 'master-id', name: 'master' };
+                store.setRealmManagement({ id: REALM_ID, name: 'tenant' });
 
                 return () => h(RouterView);
             },
         }),
     });
 
-    const picksRealm = wrapper.findComponent(AFormRealmPicker).exists();
+    const picker = wrapper.findComponent(AFormRealmPicker);
+
+    if (clearRealm) {
+        picker.vm.$emit('change', []);
+        await flushPromises();
+    }
 
     wrapper.findComponent({ name: 'ANameInput' }).vm.$emit('update:modelValue', 'forum');
     await flushPromises();
@@ -47,12 +56,13 @@ async function createFolder(realmName: string) {
 
     wrapper.unmount();
 
-    return { body, picksRealm };
+    return body;
 }
 
-it('should let a master admin create a global folder', async () => {
-    const { body, picksRealm } = await createFolder('master');
+it('should create in the managed realm by default', async () => {
+    expect(await createFolder()).toMatchObject({ name: 'forum', realmId: REALM_ID });
+});
 
-    expect(picksRealm).toBe(true);
-    expect(body).toMatchObject({ name: 'forum', realmId: null });
+it('should create a global folder once the realm is cleared', async () => {
+    expect(await createFolder(true)).toMatchObject({ name: 'forum', realmId: null });
 });
