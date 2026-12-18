@@ -17,7 +17,7 @@ export enum ScopeName {
     OPEN_ID = 'openid',
 
     /**
-     * /users/@me with email (userinfo & id-token)
+     * The email address (userinfo)
      */
     EMAIL = 'email',
 
@@ -27,7 +27,7 @@ export enum ScopeName {
     ROLES = 'roles',
 
     /**
-     * /users/@me without email (userinfo & id-token)
+     * The profile without the email address (userinfo)
      */
     IDENTITY = 'identity',
 }

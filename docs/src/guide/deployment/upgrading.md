@@ -29,6 +29,19 @@ which means `plain` (RFC 7636). Discovery lists the supported methods as
 `code_challenge_method=S256`, and for code that references the removed `PLAIN` member. The authup consoles, `@authup/client-web-kit` and confidential clients
 that use no PKCE are unaffected.
 
+### `GET /userinfo` answers OpenID Connect claims
+
+`GET /userinfo` answered the user record under its own field names and without the required `sub`,
+so a standards-compliant client discarded it. It now answers the standard claims (`sub`, `name`,
+`given_name`, `family_name`, `email`, `email_verified`, ...), limited to the scopes of the token: an
+`identity` token gets no `email`, an `email` token only the address. `fields` and `include` are ignored.
+A client's own token is refused with `403`.
+
+**Action required:** for code that reads record fields from `/userinfo`. Read `sub` instead of `id` and
+the claim names instead of `firstName`, `lastName` or `emailVerified`, or request the record from
+`GET /users/@me` (with `fields=+email` for the address). Upgrade a separately deployed account
+console together with server-core.
+
 ### The built-in policies have snake_case names
 
 | Old name | New name |

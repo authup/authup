@@ -218,6 +218,8 @@ describe('OIDC conformance smoke', () => {
 
         const me = await meClient.userInfo.get();
 
-        expect(me).toBeDefined();
+        // OIDC Core 5.3.2: a relying party discards a response whose `sub`
+        // is not the id_token's
+        expect(me.sub).toEqual(payload.sub);
     });
 });

@@ -36,7 +36,7 @@ describe('OAuth2ScopeAttributesResolver', () => {
         it('should resolve per-scope attributes', () => {
             expect(resolver.resolveForUser(ScopeName.IDENTITY))
                 .toEqual(expect.arrayContaining(['name', 'displayName', 'lastName', 'firstName']));
-            expect(resolver.resolveForUser(ScopeName.EMAIL)).toEqual(['email']);
+            expect(resolver.resolveForUser(ScopeName.EMAIL)).toEqual(['email', 'emailVerified']);
             expect(resolver.resolveForUser(ScopeName.OPEN_ID))
                 .toEqual(expect.arrayContaining(['name', 'updatedAt', 'firstName', 'lastName', 'displayName', 'active', 'email']));
         });

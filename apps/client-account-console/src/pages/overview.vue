@@ -32,17 +32,13 @@ export default defineComponent({
 
         // The store carries only the identity the token asserts (id, name,
         // display name, email), so the page loads the record whose every
-        // column this form writes. It is the one surface that needs the whole user, and it
-        // reads `/userinfo` rather than `/users/@me`: `email` is `select:false`,
-        // so it is absent from the entity endpoint's default projection, and
-        // the form would render an empty email box and submit a null over the
-        // user's address.
+        // column this form writes. `email` is `select: false` and must be
+        // requested: without it the form would render an empty email box and
+        // submit a null over the user's address.
         const entity = ref<User | null>(null);
 
-        // `/userinfo` is a flat claims document and carries no relation, so
-        // the folder is read separately. It is decoration on this page, not
-        // its content, so a read that fails renders no line at all rather
-        // than taking the profile form down with it.
+        // Kept apart from the record: the form's update response carries no
+        // relation, so reading it off `entity` would drop the line on save.
         const path = ref<Path | null>(null);
 
         const toasts = useAccountToasts();
@@ -74,29 +70,21 @@ export default defineComponent({
 
         const handleFailed = (e: Error) => toasts.error(e);
 
-        const loadPath = async () => {
-            try {
-                const response = await httpClient.user.getOne('@me', { relations: ['path'] });
-
-                path.value = response.data.path;
-            } catch {
-                path.value = null;
-            }
-        };
-
         // The load is the page's only content, so a failure renders the
         // error state rather than a toast over an empty surface.
         const load = async () => {
             try {
-                entity.value = await httpClient.userInfo.get<User>();
+                const { data } = await httpClient.user.getOne('@me', {
+                    fields: ['+email'],
+                    relations: ['path'],
+                });
+
+                entity.value = data;
+                path.value = data.path ?? null;
                 pageError.reset();
             } catch (e) {
                 await pageError.capture(e);
-
-                return;
             }
-
-            await loadPath();
         };
 
         onMounted(load);

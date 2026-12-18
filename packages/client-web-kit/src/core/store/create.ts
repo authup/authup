@@ -712,9 +712,8 @@ export function createStore(context: StoreCreateContext) {
      * Deriving it also settles the identity question the predecessor had to ask
      * separately: the held user cannot drift from the token, because it IS the
      * token's subject on every commit. A non-user subject yields null rather
-     * than a failed lookup — `/userinfo` resolves `@me` through the user
-     * service, which throws for a client actor and took the whole `resolve()`
-     * down with it.
+     * than a failed lookup: `/userinfo` refuses a client subject, which would
+     * take the whole `resolve()` down with it.
      */
     const buildUser = (
         introspection: OAuth2TokenIntrospectionResponse,

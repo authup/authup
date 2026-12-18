@@ -23,9 +23,20 @@ export class OAuth2ScopeAttributesResolver {
     };
 
     protected userAttributes : ScopeFields<User> = {
-        [ScopeName.IDENTITY]: ['name', 'displayName', 'lastName', 'firstName'],
-        [ScopeName.EMAIL]: ['email'],
-        [ScopeName.OPEN_ID]: ['name', 'updatedAt', 'firstName', 'lastName', 'displayName', 'active', 'email'],
+        [ScopeName.IDENTITY]: ['name', 'displayName', 'lastName', 'firstName', 'updatedAt', 'locale', 'colorMode'],
+        [ScopeName.EMAIL]: ['email', 'emailVerified'],
+        [ScopeName.OPEN_ID]: [
+            'name',
+            'updatedAt',
+            'firstName',
+            'lastName',
+            'displayName',
+            'active',
+            'email',
+            'emailVerified',
+            'locale',
+            'colorMode',
+        ],
     };
 
     /**
