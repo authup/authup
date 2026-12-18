@@ -83,7 +83,7 @@
         "winston": "^3.19.0"
     },
     "devDependencies": {
-        "ioredis": "^6.1.1",
+        "ioredis": "^6.2.0",
         "vitest": "^5.1.1"
     },
     "publishConfig": {
