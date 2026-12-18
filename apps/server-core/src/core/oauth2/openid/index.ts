@@ -6,5 +6,3 @@
  */
 
 export * from './claims.ts';
-export * from './types.ts';
-export * from './user-info.ts';
