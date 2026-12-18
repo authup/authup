@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { BuiltInPolicyType } from '@authup/access';
+import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
 import { PolicyValidator } from '@authup/core-kit';
 import { createValidator } from '@validup/zod';
 import type { ContainerInput, ContainerRunOptions } from 'validup';
@@ -16,12 +16,33 @@ import { ProvisioningStrategyValidator } from '../../strategy/index.ts';
 import { createProvisioningEntitiesValidator } from '../utils.ts';
 import type { PolicyProvisioningEntity } from './types.ts';
 
+// The names the built-in policies had up to v1.0.0-beta.80 (#3909).
+const RENAMED_POLICY_NAMES = new Map<string | undefined, string>([
+    ['system.permission-binding', SystemPolicyName.PERMISSION_BINDING],
+    ['system.client-owned', SystemPolicyName.CLIENT_OWNED],
+    ['system.client-names-self-manage', SystemPolicyName.CLIENT_NAMES_SELF_MANAGE],
+    ['system.user-names-self-manage', SystemPolicyName.USER_NAMES_SELF_MANAGE],
+]);
+
 export class PolicyProvisioningValidator extends Container<PolicyProvisioningEntity> {
     override async run(
         input?: ContainerInput<PolicyProvisioningEntity>,
         options?: ContainerRunOptions<PolicyProvisioningEntity>,
     ): Promise<PolicyProvisioningEntity> {
         const output = await super.run(input, options);
+
+        // An override under the old name would create an unused policy and leave
+        // the default one in force, so a tightened denylist would silently open.
+        const renamedTo = RENAMED_POLICY_NAMES.get(output.attributes?.name);
+
+        if (renamedTo) {
+            throw new ValidupError([
+                defineIssueItem({
+                    path: ['attributes', 'name'],
+                    message: `The built-in policy was renamed, use ${renamedTo}.`,
+                }),
+            ]);
+        }
 
         // A composite policy with no children can never be satisfied and makes
         // any permission bound to it permanently un-grantable (#3304). Reject

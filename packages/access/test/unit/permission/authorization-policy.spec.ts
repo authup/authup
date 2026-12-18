@@ -51,7 +51,7 @@ describe('permission/authorization/policy', () => {
     it('keeps a clientMatch node', async () => {
         expect(await projectAuthorizationPolicy({
             id: 'p1',
-            name: 'system.client-owned',
+            name: 'system.client_owned',
             type: 'clientMatch',
             invert: true,
         })).toEqual({ type: 'clientMatch', invert: true });
@@ -71,7 +71,7 @@ describe('permission/authorization/policy', () => {
                 {
                     id: 'p4',
                     type: 'permissionBinding',
-                    name: 'system.permission-binding',
+                    name: 'system.permission_binding',
                 },
             ],
         });

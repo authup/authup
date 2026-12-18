@@ -12,8 +12,8 @@ A permission check evaluates two layers, both of which must pass:
 
 1. **Permission-level policies**: the policies attached to the permission itself via the
    `auth_permission_policies` junction (for built-in permissions, usually the
-   `system.default` composite: `system.identity` + `system.permission-binding`).
-2. **Per-grant factors**: enforced inside `system.permission-binding` (the server-core
+   `system.default` composite: `system.identity` + `system.permission_binding`).
+2. **Per-grant factors**: enforced inside `system.permission_binding` (the server-core
    `PermissionBindingPolicyEvaluator`): each grant's coarse realm reach (`realmScope`)
    and its optional junction policy (`policyId`). An actor's multiple grants for one
    permission form a **disjunction**: access is granted iff some grant passes both of

@@ -218,7 +218,7 @@ describe('src/http/controllers/user', () => {
     });
 
     // Filing yourself into another folder is admin state, so `pathId` is on
-    // the `system.user-names-self-manage` denylist like `realmId`.
+    // the `system.user_names_self_manage` denylist like `realmId`.
     it('should reject a self-update of path_id', async () => {
         const knownPassword = 'self-manage-password-123';
         const { data: user } = await suite.client.user.create({

@@ -57,7 +57,7 @@ describe('core/provisioning/synchronizer/policy', () => {
                     },
                     {
                         attributes: {
-                            name: 'system.permission-binding',
+                            name: 'system.permission_binding',
                             type: BuiltInPolicyType.PERMISSION_BINDING,
                             builtIn: true,
                             realmId: null,
@@ -75,7 +75,7 @@ describe('core/provisioning/synchronizer/policy', () => {
 
             expect(byName('system.default')).toHaveLength(1);
             expect(byName('system.identity')).toHaveLength(1);
-            expect(byName('system.permission-binding')).toHaveLength(1);
+            expect(byName('system.permission_binding')).toHaveLength(1);
             expect(all).toHaveLength(3);
         });
 

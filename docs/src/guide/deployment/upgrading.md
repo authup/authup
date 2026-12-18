@@ -29,6 +29,22 @@ which means `plain` (RFC 7636). Discovery lists the supported methods as
 `code_challenge_method=S256`, and for code that references the removed `PLAIN` member. The authup consoles, `@authup/client-web-kit` and confidential clients
 that use no PKCE are unaffected.
 
+### The built-in policies have snake_case names
+
+| Old name | New name |
+|---|---|
+| `system.permission-binding` | `system.permission_binding` |
+| `system.client-owned` | `system.client_owned` |
+| `system.client-names-self-manage` | `system.client_names_self_manage` |
+| `system.user-names-self-manage` | `system.user_names_self_manage` |
+
+A migration renames the existing policies, so every permission and grant keeps its policy.
+`system.default` and `system.identity` are unchanged.
+
+**Action required:** only for a provisioning file that names one of the old names, for example to
+override `system.user-names-self-manage` as described under v1.0.0-beta.79. Use the new name. authup
+refuses to start on an old one and names the file and the entry.
+
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 
 ### A `remote` policy no longer sends withheld record fields

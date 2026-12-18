@@ -279,7 +279,7 @@ export interface IdentityPolicy {
 The PermissionBinding Policy verifies that the acting identity actually **holds** the
 permission being evaluated: the binding rides the `permissionBinding` key of the
 policy data. Authup's server attaches this policy to every managed permission through
-the built-in `system.permission-binding` policy, whose server-side evaluator also
+the built-in `system.permission_binding` policy, whose server-side evaluator also
 enforces each grant's realm reach (`realmScope`) and optional junction policy. The
 package-level evaluator is a structural placeholder for standalone (client-side) use,
 where the provider only yields permissions the identity already owns.
