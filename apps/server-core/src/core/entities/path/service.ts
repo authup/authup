@@ -133,7 +133,7 @@ export class PathService extends AbstractEntityService implements IPathService {
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.findOneByKey(id, options);
+        const entity = await this.findOneByKeyOrFail(id, options);
 
         await evaluateRecordOneOf(actor.permissionEvaluator, {
             name: PERMISSION_NAMES,
@@ -213,7 +213,7 @@ export class PathService extends AbstractEntityService implements IPathService {
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.PATH_UPDATE });
 
-        const entity = await this.findOneByKey(id, options);
+        const entity = await this.findOneByKeyOrFail(id, options);
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.UPDATE });
 
@@ -328,7 +328,7 @@ export class PathService extends AbstractEntityService implements IPathService {
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.PATH_DELETE });
 
-        const entity = await this.findOneByKey(id, options);
+        const entity = await this.findOneByKeyOrFail(id, options);
 
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.PATH_DELETE,
@@ -349,7 +349,7 @@ export class PathService extends AbstractEntityService implements IPathService {
      * of the given realm, or the global folder without one. The repository's
      * name lookup matches `path`, never the single segment `name`.
      */
-    protected async findOneByKey(key: string, options: RealmReadOptions = {}): Promise<Path> {
+    protected async findOneByKeyOrFail(key: string, options: RealmReadOptions = {}): Promise<Path> {
         const entity = await findOneByIdOrNameKey(key, this.repository, async (where) => {
             if (where.id) {
                 return this.repository.findOneBy(where);

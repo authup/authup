@@ -22,7 +22,7 @@ realm plus a global one.
   `findOneBy` drops an undefined key and then matches any realm, so callers
   pass `realmId ?? null`.
 - A full path as key addresses the global folder unless a realm key comes with
-  it (`PathService.findOneByKey`), for read, update and delete alike: searching
+  it (`PathService.findOneByKeyOrFail`), for read, update and delete alike: searching
   every realm would let `DELETE /paths/forum` hit an arbitrary one.
 - No `@Tree`, no closure table: descendants are a prefix on `path`, ancestors
   its prefixes, children `eq('parentId', x)`. A duplicate segment collides on
