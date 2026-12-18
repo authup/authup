@@ -9,6 +9,7 @@ export * from './APath.ts';
 export * from './AFormPathPicker.ts';
 export * from './APaths.ts';
 
+export { default as AFormPathField } from './AFormPathField.vue';
 export { default as APathForm } from './APathForm.vue';
 export { default as APathTree } from './APathTree.vue';
 export { default as APathsView } from './APathsView.vue';

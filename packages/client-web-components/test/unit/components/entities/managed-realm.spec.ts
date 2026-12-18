@@ -174,6 +174,11 @@ describe('picks bound to the realm', () => {
             picks: ['pathId'],
         },
         {
+            name: 'ARoleForm',
+            component: ARoleForm,
+            picks: ['pathId'],
+        },
+        {
             name: 'APathForm',
             component: APathForm,
             picks: ['parentId'],
@@ -236,6 +241,11 @@ describe('a realm changed while the form is open', () => {
             paths: ['/paths'],
         },
         {
+            name: 'ARoleForm',
+            component: ARoleForm,
+            paths: ['/paths'],
+        },
+        {
             name: 'APathForm',
             component: APathForm,
             paths: ['/paths'],
@@ -267,7 +277,11 @@ describe('a realm changed while the form is open', () => {
             props: { canManage: true },
             pick: 'pathId',
         },
-        { name: 'ARoleForm', component: ARoleForm },
+        {
+            name: 'ARoleForm',
+            component: ARoleForm,
+            pick: 'pathId',
+        },
         { name: 'AScopeForm', component: AScopeForm },
         { name: 'AKeyForm', component: AKeyForm },
         {

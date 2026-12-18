@@ -15,7 +15,7 @@ import {
 } from 'vitest';
 import { BuiltInPolicyType, PermissionEvaluator, RealmScope } from '@authup/access';
 import type { Identity } from '@authup/core-kit';
-import { IdentityType, ScopeName } from '@authup/core-kit';
+import { IdentityType, REALM_MASTER_NAME, ScopeName } from '@authup/core-kit';
 import { EntityNotFoundError } from '@authup/errors';
 import { createNanoID } from '@authup/kit';
 import { createAllowAllActor } from '@authup/server-test-kit';
@@ -82,7 +82,7 @@ describe('core/identity/permission/checker', () => {
 
         const userRepository = new UserRepository(suite.dataSource);
 
-        adminUser = await userRepository.findOneByOrFail({ name: 'admin' }) as unknown as UserEntity;
+        adminUser = await userRepository.findOneByOrFail({ name: 'admin', realm: { name: REALM_MASTER_NAME } }) as unknown as UserEntity;
 
         const realmEntityRepository = suite.dataSource.getRepository(RealmEntity);
         const realmRepository = new RealmRepositoryAdapter(realmEntityRepository, suite.container.resolve(DatabaseInjectionKey.QueryCache));

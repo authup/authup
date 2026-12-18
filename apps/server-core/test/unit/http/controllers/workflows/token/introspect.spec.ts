@@ -421,7 +421,7 @@ describe('token-introspect', () => {
     // identity read is query-cached, but that cache holds the user row alone
     // and the attribute store re-reads its rows on every read.
     it('should carry the current locale and color_mode preference for a live token', async () => {
-        const { data: admin } = await suite.client.user.getOne('admin');
+        const { data: admin } = await suite.client.user.getOne('@me');
 
         const grant = await suite.client
             .token

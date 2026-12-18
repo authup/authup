@@ -28,6 +28,8 @@ const POLICY_COLUMNS = new Set<string>([
     'client',
     'realmId',
     'realm',
+    'pathId',
+    'path',
     'createdAt',
     'updatedAt',
 ]);

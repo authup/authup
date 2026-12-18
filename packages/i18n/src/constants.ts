@@ -529,6 +529,7 @@ export enum TranslatorTranslationAppKey {
     IDENTITY_PROVIDER_LINK_FAILED = 'identityProviderLinkFailed',
 
     PATH_HINT = 'pathHint',
+    PATH_REALM_HINT = 'pathRealmHint',
     PATH_SCOPE = 'pathScope',
     PATH_SCOPE_ALL = 'pathScopeAll',
     PATH_SCOPE_TRUNCATED = 'pathScopeTruncated',
@@ -536,7 +537,11 @@ export enum TranslatorTranslationAppKey {
     PATH_SCOPE_FAILED = 'pathScopeFailed',
     PATH_SCOPE_MISSING = 'pathScopeMissing',
     PATH_DELETE_CONFIRM_DESCRIPTION = 'pathDeleteConfirmDescription',
+    PATH_DELETE_CONFIRM_SINGLE = 'pathDeleteConfirmSingle',
     PATH_DELETE_CONFIRM_UNKNOWN = 'pathDeleteConfirmUnknown',
+    PATH_DELETE_CONFIRM_UNFILED = 'pathDeleteConfirmUnfiled',
+    PATH_DELETE_CONFIRM_COUNTS = 'pathDeleteConfirmCounts',
+    PATH_DELETE_CONFIRM_GLOBAL = 'pathDeleteConfirmGlobal',
 
     FILTERS = 'filters',
     FILTER_RESET = 'filterReset',

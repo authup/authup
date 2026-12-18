@@ -39,7 +39,6 @@ import {
     ClientTokenBindingMethod,
     ClientValidator,
     EntityType,
-    type Path,
     type Policy,
     buildClientCertificateURI,
     getClientSecretMode,
@@ -59,7 +58,7 @@ import {
     generateName,
     generateSecret,
 } from '@authup/kit';
-import { AFormPathPicker } from '../path/index.ts';
+import { AFormPathField } from '../path/index.ts';
 import { AFormRealmPicker } from '../realm/index.ts';
 import AFormPolicyPicker from '../policy/AFormPolicyPicker.vue';
 import AClientSecretRotate from './AClientSecretRotate.vue';
@@ -82,7 +81,7 @@ export default defineComponent({
         VCFormSection,
         AFormSubmit,
         ANameInput,
-        AFormPathPicker,
+        AFormPathField,
         AFormPolicyPicker,
         ASecretInput,
         AFormRealmPicker,
@@ -384,17 +383,12 @@ export default defineComponent({
                     namespace: TranslatorTranslationNamespace.FIELD,
                     key: TranslatorTranslationFieldKey.ACCESS_POLICY,
                 },
-                {
-                    namespace: TranslatorTranslationNamespace.FIELD,
-                    key: TranslatorTranslationFieldKey.PATH,
-                },
             ],
         );
 
         const translationsApp = useTranslationsForNamespace(
             TranslatorTranslationNamespace.APP,
             [
-                { key: TranslatorTranslationAppKey.PATH_HINT },
                 { key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL },
                 { key: TranslatorTranslationAppKey.FORM_SECTION_GENERAL_HINT },
                 { key: TranslatorTranslationAppKey.FORM_SECTION_URLS },
@@ -444,17 +438,6 @@ export default defineComponent({
 
         const policyQuery = computed(() => defineQuery<Policy>({ filters: { realmId: [...(form.realmId ? [form.realmId] : []), null] } }));
 
-        // The realm the folder picker scopes to, '' while a create form has
-        // none yet. That empty value is what hides the picker: there are no
-        // global folders, so an unscoped query would ask for `realmId = ''`
-        // against a uuid column.
-        const resolvedRealmId = computed<string>(() => form.realmId || '');
-
-        // A folder is realm bound, so the picker lists the tree of that realm.
-        // Unlike the realm picker it renders on edit too: a client is movable
-        // between folders.
-        const pathQuery = computed(() => defineQuery<Path>({ filters: { realmId: [resolvedRealmId.value] } }));
-
         const authMethodOptions = computed<FormOption[]>(() => [
             { value: ClientAuthMethod.NONE, label: translationsClient.authMethodNone },
             { value: ClientAuthMethod.SECRET, label: translationsClient.authMethodSecret },
@@ -495,9 +478,7 @@ export default defineComponent({
             grantTypeOptions,
             grantTypeLabels,
             setGrantTypes,
-            pathQuery,
             policyQuery,
-            resolvedRealmId,
             submit,
         };
     },
@@ -623,31 +604,13 @@ export default defineComponent({
                             </VCFormGroup>
                         </IFieldValidation>
                     </template>
-                    <!-- folders are realm bound, so the picker waits for a realm -->
-                    <IFieldValidation
-                        v-if="resolvedRealmId"
-                        v-slot="{ value }"
+                    <!-- a client always has a realm, so the picker waits for one -->
+                    <AFormPathField
+                        v-if="v.fields.realmId.$model.value"
                         :field="v.fields.pathId"
-                    >
-                        <VCFormGroup :validation="value">
-                            <template #label>
-                                {{ translationsDefault.path }}
-                            </template>
-                            <template #default>
-                                <AFormPathPicker
-                                    :key="resolvedRealmId"
-                                    :value="v.fields.pathId.$model.value ?? ''"
-                                    :query="pathQuery"
-                                    @change="(input: string[]) => {
-                                        v.fields.pathId.$model.value = input.length > 0 ? input[0] ?? null : null;
-                                    }"
-                                />
-                            </template>
-                            <template #hint>
-                                {{ translationsApp.pathHint }}
-                            </template>
-                        </VCFormGroup>
-                    </IFieldValidation>
+                        :realm-id="v.fields.realmId.$model.value"
+                        @change="(pathId: string | null) => { v.fields.pathId.$model.value = pathId; }"
+                    />
                     <VCFormSwitchRow
                         v-model="v.fields.active.$model.value"
                         :label="translationsClient.isActive"
@@ -895,7 +858,7 @@ export default defineComponent({
                                 </template>
                                 <template #default>
                                     <AFormPolicyPicker
-                                        :key="resolvedRealmId"
+                                        :key="v.fields.realmId.$model.value"
                                         :value="v.fields.accessPolicyId.$model.value"
                                         :query="policyQuery"
                                         @change="(input: string[]) => {

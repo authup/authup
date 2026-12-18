@@ -39,6 +39,7 @@ import {
     buildFilterSearchCondition,
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
+import { readFiledPath } from '../../../composables/path-scope/index.ts';
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
 import APathScopeFilter from '../../data-view/APathScopeFilter.vue';
 import { useDateRangeFilter } from '../../data-view/date-range.ts';
@@ -168,6 +169,7 @@ export default defineComponent({
                 label: translations.path,
                 headerClass: 'text-left',
                 cellClass: 'text-left',
+                accessor: readFiledPath,
             },
             {
                 key: 'createdAt',
@@ -220,9 +222,6 @@ export default defineComponent({
     >
         <template #header>
             <slot name="header" />
-        </template>
-        <template #cell-path="{ row }">
-            {{ row.path?.path ?? '' }}
         </template>
         <template #cell-createdAt="{ row }">
             <VCTimeago :datetime="row.createdAt" />

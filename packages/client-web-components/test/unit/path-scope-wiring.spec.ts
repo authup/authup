@@ -337,4 +337,77 @@ describe('src/composables/path-scope -> usePathScope', () => {
 
         expect(scope!.options.value.map((entry) => entry.path)).toEqual(['ops']);
     });
+
+    describe('global folders', () => {
+        const MERGED = [
+            {
+                id: 'global-forum',
+                path: 'forum',
+                realmId: null,
+            },
+            {
+                id: 'realm-forum',
+                path: 'forum',
+                realmId: REALM_ID,
+            },
+            {
+                id: 'global-mods',
+                path: 'forum/mods',
+                realmId: null,
+            },
+            {
+                id: 'realm-staff',
+                path: 'forum/staff',
+                realmId: REALM_ID,
+            },
+        ];
+
+        async function mountMerged(data: typeof MERGED) {
+            const requests : string[] = [];
+
+            const httpClient = createFakeClient({
+                handlers: {
+                    'GET /paths': (request: { url: string }) => {
+                        requests.push(decodeURIComponent(request.url));
+
+                        return { data, meta: { total: data.length } };
+                    },
+                },
+            });
+
+            let scope : PathScope | undefined;
+
+            mount(defineComponent({
+                setup() {
+                    scope = usePathScope({ store: createMemoryFilterStore({ path: 'forum' }), realmId: REALM_ID });
+
+                    return () => h('div');
+                },
+            }), { global: { provide: { [HTTPClientSymbol]: httpClient } } });
+
+            await flushPromises();
+
+            return { scope: scope!, requests };
+        }
+
+        it('should read the tree and the scope in the realm and globally', async () => {
+            const { requests } = await mountMerged(MERGED);
+
+            expect(requests).toHaveLength(2);
+
+            for (const url of requests) {
+                expect(url).toContain(`in(realmId,'${REALM_ID}',null)`);
+                // `path` alone has ties between the trees, which would let a
+                // row fall between two pages
+                expect(url).toContain('sort=path,id');
+            }
+        });
+
+        it('should scope by the ids of both folders and their subtrees', async () => {
+            const { scope } = await mountMerged(MERGED);
+
+            expect(scope.filters.value).toEqual({ pathId: ['global-forum', 'realm-forum', 'global-mods', 'realm-staff'] });
+            expect(scope.missing.value).toBe(false);
+        });
+    });
 });

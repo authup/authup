@@ -16,7 +16,7 @@ import {
 } from 'vitest';
 import type { BasePolicy } from '@authup/access';
 import { BuiltInPolicyType } from '@authup/access';
-import { EntityType } from '@authup/core-kit';
+import { EntityType, REALM_MASTER_NAME } from '@authup/core-kit';
 import type { ITaggedCache } from '@rapiq/cache';
 import { PermissionDatabaseProvider } from '../../../../../src/app/modules/database/repositories/permission-provider/module.ts';
 import {
@@ -389,7 +389,7 @@ describe('app/modules/database/repositories/permission-provider (cache, #3599, #
         const permissions = suite.dataSource.getRepository(PermissionEntity);
         const junctions = suite.dataSource.getRepository(UserPermissionEntity);
         const permission = await permissions.save(permissions.create({ name: 'issue3599_user' }));
-        const admin = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin' });
+        const admin = await suite.dataSource.getRepository(UserEntity).findOneByOrFail({ name: 'admin', realm: { name: REALM_MASTER_NAME } });
         const { data: policy } = await suite.client.policy.create(createFakeTimePolicy());
 
         expect(await findGrantTree(policy.id)).toBeUndefined();

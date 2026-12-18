@@ -25,7 +25,7 @@ export type RealmProvisioningRelations = {
 
     scopes?: ScopeProvisioningEntity[],
 
-    // Folders the realm's users and clients are filed under
+    // Folders the rows of the realm are filed under
     paths?: PathProvisioningEntity[],
 
     // Create Policies for Realm

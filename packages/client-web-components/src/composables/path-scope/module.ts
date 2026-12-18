@@ -9,7 +9,11 @@ import { buildPathScopeCondition, injectHTTPClient } from '@authup/client-web-ki
 import type { Path } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import type { ICondition } from '@rapiq/core';
-import { and, defineQuery, eq } from '@rapiq/core';
+import {
+    and,
+    defineQuery,
+    inArray,
+} from '@rapiq/core';
 import { readStoreValue } from '@vuecs/core';
 import {
     computed,
@@ -108,6 +112,12 @@ export async function collectPathPages(
         truncated: true,
     };
 }
+
+/**
+ * The order of a paged folder walk. A path may exist globally and in the
+ * realm, so `path` alone has ties and a row could fall between two pages.
+ */
+const PATH_WALK_SORTS = ['path', 'id'] as const;
 
 /** How long to wait before looking at a busy collection again. */
 const RELOAD_POLL_INTERVAL = 50;
@@ -209,6 +219,15 @@ export function readPathScopeQuery(value: unknown) : string | null {
 }
 
 /**
+ * The folder a row is filed under, as its full path. A live update merges
+ * `pathId` into the row but carries no relation, so a relation of another
+ * folder is the previous one and names nothing.
+ */
+export function readFiledPath(row: { pathId: Path['id'] | null, path?: Path | null }) : string | undefined {
+    return row.path && row.path.id === row.pathId ? row.path.path : undefined;
+}
+
+/**
  * Map a resolved folder scope onto the filter a page adds to its query.
  *
  * Without a scope the key is absent, so the page's own filters are
@@ -235,23 +254,22 @@ export function buildPathScopeFilters(
 }
 
 /**
- * The filter the folder collection itself composes: the realm's folders,
- * narrowed to one subtree when the route names a folder.
+ * The filter the folder collection itself composes: the realm's folders and
+ * the global ones, narrowed to one subtree when the route names a folder.
  *
  * It is the other end of the crumbs {@see buildPathAncestors} builds, which
  * link an ancestor segment to `/paths?path=<prefix>`. The narrowing is a
  * condition over the derived `path` column, so it is one indexed lookup on
  * the folders table rather than a walk of the parent chain.
  *
- * The realm leg is always present, `null` included: a folder always belongs
- * to a realm, so binding `null` matches none of them, where dropping the
- * leg would list every realm's folders.
+ * The realm leg is always present: without a realm it names the global folders
+ * alone, where dropping it would list every realm's folders.
  */
 export function buildPathCollectionFilters(
     path: string | null,
     realmId: string | null,
 ) : ICondition {
-    const realm = eq('realmId', realmId);
+    const realm = inArray('realmId', [...(realmId ? [realmId] : []), null]);
 
     if (!path) {
         return realm;
@@ -265,7 +283,8 @@ export function buildPathCollectionFilters(
  * view's store (the route query in the admin console), so the selection
  * survives a reload and can be shared as a link.
  *
- * A scope is the folder AND everything below it, so it resolves through a
+ * A scope is the folder AND everything below it, in the realm and globally
+ * (the lists show global rows next to those of the realm), so it resolves through a
  * prefix lookup into the id list the page filters by. The lookup is one
  * request per folder change; the page reloads its collection when
  * {@see PathScope.filters} changes, since the collection reads its base
@@ -320,14 +339,14 @@ export function usePathScope(context: PathScopeContext) : PathScope {
         }
 
         try {
-            // The whole realm, not one page: a tree is read by walking it
+            // Every folder, not one page: a tree is read by walking it
             // down, so a folder missing from the pane is a folder the
             // visitor cannot reach at all, where a dropdown merely showed
             // fewer entries.
             const collected = await collectPathPages(
                 (offset) => httpClient.path.getMany(defineQuery<Path>({
-                    filters: { realmId },
-                    sorts: ['path'],
+                    filters: { realmId: [realmId, null] },
+                    sorts: [...PATH_WALK_SORTS],
                     pagination: {
                         limit: PATH_SCOPE_LIMIT,
                         offset,
@@ -395,8 +414,8 @@ export function usePathScope(context: PathScopeContext) : PathScope {
 
         try {
             const collected = await collectPathPages((offset) => httpClient.path.getMany(defineQuery<Path>({
-                filters: and(eq('realmId', realmId), buildPathScopeCondition(value)),
-                sorts: ['path'],
+                filters: and(inArray('realmId', [realmId, null]), buildPathScopeCondition(value)),
+                sorts: [...PATH_WALK_SORTS],
                 pagination: {
                     limit: PATH_SCOPE_LIMIT,
                     offset,

@@ -14,6 +14,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import type { App, Component } from 'vue';
+import APathForm from '../../../../src/components/entities/path/APathForm.vue';
 import APermissionForm from '../../../../src/components/entities/permission/APermissionForm.vue';
 import APolicyForm from '../../../../src/components/entities/policy/APolicyForm.vue';
 import ARoleForm from '../../../../src/components/entities/role/ARoleForm.vue';
@@ -50,6 +51,10 @@ type FormCase = {
     path: string,
     props?: Record<string, any>,
     slots?: Record<string, string>,
+    /** The name to enter, for a form that generates none. */
+    nameInput?: string,
+    /** The realm a root actor's untouched picker starts from; none is a global row. */
+    pickerDefault?: string,
 };
 
 const cases: FormCase[] = [
@@ -67,6 +72,13 @@ const cases: FormCase[] = [
         name: 'APermissionForm',
         component: APermissionForm,
         path: '/permissions',
+    },
+    {
+        name: 'APathForm',
+        component: APathForm,
+        path: '/paths',
+        nameInput: 'forum',
+        pickerDefault: MASTER_REALM.id,
     },
     {
         name: 'APolicyForm',
@@ -87,6 +99,7 @@ function mountForm(
         handlers: {
             'GET /realms': collectionHandler,
             'GET /clients': collectionHandler,
+            'GET /paths': collectionHandler,
             [`POST ${entry.path}`]: createHandler,
         },
     });
@@ -141,6 +154,11 @@ async function submit(entry: FormCase, realm: { id: string, name: string }) {
 
     await flushPromises();
 
+    if (entry.nameInput) {
+        wrapper.findComponent({ name: 'ANameInput' }).vm.$emit('update:modelValue', entry.nameInput);
+        await flushPromises();
+    }
+
     await wrapper.findComponent(AFormSubmit).emit('submit');
     await flushPromises();
 
@@ -159,10 +177,10 @@ describe.each(cases)('$name realm on create', (entry) => {
         expect(request!.body).toHaveProperty('realmId', REALM.id);
     });
 
-    it('should send null for an untouched realm picker of a root actor', async () => {
+    it('should send the default of an untouched realm picker of a root actor', async () => {
         const request = await submit(entry, MASTER_REALM);
 
         expect(request).toBeDefined();
-        expect(request!.body).toHaveProperty('realmId', null);
+        expect(request!.body).toHaveProperty('realmId', entry.pickerDefault ?? null);
     });
 });

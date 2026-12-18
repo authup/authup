@@ -8,23 +8,22 @@
 /**
  * What deleting a folder takes with it.
  *
- * A folder delete is never refused on occupancy: the `parentId` cascade
- * removes the subtree and the `pathId` SET NULL unfiles every occupant in the
- * same statement, so the console is the only place the operator learns how
- * much that is. `subtree` is the reading the confirmation is built from; when
- * a count could not be read the dialog says so rather than naming a number it
- * does not have.
+ * A folder delete is never refused on occupancy: it removes the subtree and
+ * unfiles every occupant, so the console is the only place the operator learns
+ * how much that is. A number that could not be read is null, and the dialog
+ * then leaves it out rather than naming one it does not have.
  */
 export type PathDeleteImpact = {
-    /** Folders below the one being deleted, the folder itself excluded. */
-    paths: number,
-    /** Users filed anywhere in the subtree, unfiled by the delete. */
-    users: number,
-    /** Clients filed anywhere in the subtree, unfiled by the delete. */
-    clients: number,
     /**
-     * False when the subtree outgrew the page ceiling or a count read was
-     * refused: the numbers above are then meaningless and must not be shown.
+     * Folders below the one being deleted, the folder itself excluded. Null
+     * when the subtree could not be read or outgrew the page ceiling; nothing
+     * is counted then.
      */
-    resolved: boolean
+    paths: number | null,
+    /** Rows filed anywhere in the subtree, unfiled by the delete. */
+    users: number | null,
+    clients: number | null,
+    roles: number | null,
+    permissions: number | null,
+    policies: number | null
 };

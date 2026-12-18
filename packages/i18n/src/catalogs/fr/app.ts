@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { definePlural } from 'ilingo';
 import { TranslatorTranslationAppKey } from '../../constants.ts';
 import type { NamespaceTranslations } from '../../types.ts';
 
@@ -34,7 +35,7 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.POLICY_DESCRIPTION]: 'Règles qui déterminent quand une permission s\'applique.',
     [TranslatorTranslationAppKey.EVENT_DESCRIPTION]: 'Journal d\'audit inaltérable des activités liées à la sécurité.',
     [TranslatorTranslationAppKey.SESSION_DESCRIPTION]: 'Connexions actives, avec les appareils et jetons associés.',
-    [TranslatorTranslationAppKey.PATH_DESCRIPTION]: 'Dossiers qui organisent les utilisateurs et les clients dans un domaine.',
+    [TranslatorTranslationAppKey.PATH_DESCRIPTION]: 'Dossiers qui organisent les utilisateurs, les clients, les rôles, les permissions et les politiques.',
     [TranslatorTranslationAppKey.DASHBOARD]: 'Tableau de bord',
     [TranslatorTranslationAppKey.DASHBOARD_DESCRIPTION]: 'Connexions, autorisations et événements de ce domaine en un coup d\'œil.',
     [TranslatorTranslationAppKey.DASHBOARD_WINDOW]: 'Période',
@@ -175,14 +176,22 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.KEY_DELETE_FORCE_CONFIRM_DESCRIPTION]: 'Cette clé est encore référencée par {{count}} secret(s) chiffré(s). Sa suppression les rendra définitivement irrécupérables.',
 
     [TranslatorTranslationAppKey.PATH_HINT]: 'Purement organisationnel. Un chemin n\'affecte ni permission, ni rôle, ni connexion.',
+    [TranslatorTranslationAppKey.PATH_REALM_HINT]: 'Sans domaine, le dossier est global.',
     [TranslatorTranslationAppKey.PATH_SCOPE]: 'Chemin',
     [TranslatorTranslationAppKey.PATH_SCOPE_ALL]: 'Tous les chemins',
     [TranslatorTranslationAppKey.PATH_SCOPE_TRUNCATED]: 'Ce dossier contient trop de sous-dossiers pour restreindre la liste, donc toutes les lignes sont affichées.',
-    [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'Ce royaume contient trop de dossiers pour tous les afficher, donc l\'arborescence est incomplète.',
+    [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'Il y a trop de dossiers pour tous les afficher, donc l\'arborescence est incomplète.',
     [TranslatorTranslationAppKey.PATH_SCOPE_FAILED]: 'Le dossier n\'a pas pu être chargé, donc rien n\'est affiché.',
     [TranslatorTranslationAppKey.PATH_SCOPE_MISSING]: 'Ce dossier n\'existe plus, donc rien n\'est affiché.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: 'Cette action supprime {{paths}} sous-dossiers et retire {{users}} utilisateurs et {{clients}} clients de leur dossier. Aucun utilisateur ni client n\'est supprimé. Cette action est irréversible.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Les sous-dossiers de ce dossier sont supprimés et tous les utilisateurs et clients qui y sont classés en sont retirés. Les nombres n\'ont pas pu être lus. Cette action est irréversible.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: definePlural({
+        one: 'Cette action supprime le dossier et {{count}} sous-dossier.',
+        other: 'Cette action supprime le dossier et {{count}} sous-dossiers.',
+    }),
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_SINGLE]: 'Cette action supprime le dossier.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Cette action supprime le dossier et tous ses sous-dossiers. Les nombres n\'ont pas pu être lus.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED]: 'Tout ce qui y est classé est conservé, mais perd son dossier.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_COUNTS]: 'Éléments concernés : {{items}}.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'Le dossier est global, donc des lignes d\'autres domaines peuvent aussi être concernées.',
 
     [TranslatorTranslationAppKey.FILTERS]: 'Filtres',
     [TranslatorTranslationAppKey.FILTER_RESET]: 'Réinitialiser',

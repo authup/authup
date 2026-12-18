@@ -6,6 +6,7 @@ import {
     useEntityNameSearch,
     useEntityNameTranslator,
     usePermissionCheck,
+    usePermissionCheckState,
     useTranslations,
 } from '@authup/client-web-kit';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
@@ -36,10 +37,10 @@ import { withSortableColumns } from '@vuecs/table';
 import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
+import { useClientOwner } from '../../../composables/client-owner/index.ts';
 import { useEntityDataView } from '../../../composables/data-view/index.ts';
 import {
     FILTER_NAME_SEARCH_FIELDS,
-    FILTER_OWNER_NONE,
     FILTER_REALM_CURRENT,
     FILTER_REALM_GLOBAL,
     buildFilterBooleanCondition,
@@ -48,8 +49,9 @@ import {
     buildFilterSearchCondition,
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
-import { useClientFilterOptions } from '../../../composables/filter-options/index.ts';
+import { readFiledPath } from '../../../composables/path-scope/index.ts';
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
+import APathScopeFilter from '../../data-view/APathScopeFilter.vue';
 
 const FILTER_KEYS = ['q', 'in', 'builtIn', 'owner', 'realm'] as const;
 
@@ -60,6 +62,7 @@ export default defineComponent({
     components: {
         AEntityDataView,
         AEntityDelete,
+        APathScopeFilter,
         VCButton,
         VCFilterChoice,
         VCFilterField,
@@ -94,9 +97,18 @@ export default defineComponent({
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
 
+        // Gates the folder tree and the request behind it. The folder column is
+        // ungated, like the `path` relation it reads.
+        const pathRead = usePermissionCheckState({ name: PermissionName.PATH_READ });
+
         const view = useEntityDataView({
             filters: FILTER_KEYS,
             sort: { allowed: SORT_KEYS, multiple: true },
+            pathScope: {
+                realmId: realmManagementId,
+                enabled: pathRead.allowed,
+                settled: pathRead.settled,
+            },
         });
 
         const searchEntityNames = useEntityNameSearch();
@@ -106,7 +118,10 @@ export default defineComponent({
             const realmId = realmManagementId.value ?? null;
 
             return defineQuery<Permission>({
-                filters: composeFilters({ realmId: [realmId, null] }, [
+                filters: composeFilters({
+                    realmId: [realmId, null],
+                    ...view.pathScope?.filters.value,
+                }, [
                     props.filter,
                     buildFilterSearchCondition({
                         type: EntityType.PERMISSION,
@@ -119,15 +134,12 @@ export default defineComponent({
                     buildFilterOwnerCondition(values.owner),
                     buildFilterRealmCondition(values.realm, realmId),
                 ]),
+                relations: ['path'],
                 sorts: view.sorts.value,
             });
         });
 
-        const canReadClients = usePermissionCheck({ name: PermissionName.CLIENT_READ });
-        const clientOptions = useClientFilterOptions({
-            realmId: realmManagementId,
-            enabled: canReadClients,
-        });
+        const owner = useClientOwner({ realmId: realmManagementId });
 
         const canUpdate = usePermissionCheck({ name: PermissionName.PERMISSION_UPDATE });
         const canDelete = usePermissionCheck({ name: PermissionName.PERMISSION_DELETE });
@@ -140,12 +152,12 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_OWNER },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_OWNER_NONE },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_REALM_CURRENT },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
             { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.GLOBAL },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
             { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
+            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.PATH },
             {
                 namespace: TranslatorTranslationNamespace.ENTITY,
                 key: TranslatorTranslationEntityKey.REALM,
@@ -163,22 +175,24 @@ export default defineComponent({
             { value: 'false', label: translations.filterCustom },
         ]);
 
-        const ownerOptions = computed<FormOption[]>(() => [
-            { value: FILTER_OWNER_NONE, label: translations.filterOwnerNone },
-            ...clientOptions.value,
-        ]);
-
         const realmOptions = computed<FormOption[]>(() => [
             { value: FILTER_REALM_GLOBAL, label: translations.global },
             { value: FILTER_REALM_CURRENT, label: translations.filterRealmCurrent },
         ]);
 
-        const columns : TableColumn<Permission>[] = withSortableColumns([
+        const columns = computed<TableColumn<Permission>[]>(() => withSortableColumns<Permission>([
             {
                 key: 'name',
                 label: 'Name',
                 headerClass: 'text-left',
                 cellClass: 'text-left',
+            },
+            {
+                key: 'path',
+                label: translations.path,
+                headerClass: 'text-left',
+                cellClass: 'text-left',
+                accessor: readFiledPath,
             },
             {
                 key: 'builtIn',
@@ -192,6 +206,7 @@ export default defineComponent({
                 headerClass: 'text-center',
                 cellClass: 'text-center',
             },
+            ...owner.columns.value,
             {
                 key: 'createdAt',
                 label: 'Created at',
@@ -209,7 +224,7 @@ export default defineComponent({
                 label: '',
                 cellClass: 'text-center',
             },
-        ], SORT_KEYS);
+        ], SORT_KEYS));
 
         return {
             APermissions,
@@ -220,7 +235,8 @@ export default defineComponent({
             displayName,
             handleDeleted: (entity: Permission) => emit('deleted', entity),
             originOptions,
-            ownerOptions,
+            ownerOptions: owner.options,
+            pathRead: pathRead.allowed,
             query,
             realmOptions,
             searchFields,
@@ -303,6 +319,10 @@ export default defineComponent({
                 :fields="searchFields"
                 @update:model-value="set({ q: $event })"
                 @update:field="set({ in: $event })"
+            />
+            <APathScopeFilter
+                v-if="pathRead && view.pathScope"
+                :scope="view.pathScope"
             />
             <VCFilterField :label="translations.filterOrigin">
                 <VCFilterChoice

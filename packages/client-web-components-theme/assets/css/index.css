@@ -54,6 +54,7 @@
  * Without this import a tree renders flat, with every level at the margin.
  */
 @import "@vuecs/tree/style.css" layer(components);
+@import "./styles/tree.css";
 
 /*
  * The data views' filter layout and drawer toggle position themselves

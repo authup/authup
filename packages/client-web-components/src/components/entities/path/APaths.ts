@@ -7,10 +7,16 @@
 
 import { EntityType } from '@authup/core-kit';
 import type { Path } from '@authup/core-kit';
-import { TranslatorTranslationEntityKey, TranslatorTranslationNamespace, TranslatorTranslationVuecsKey } from '@authup/i18n';
+import {
+    TranslatorTranslationCommonKey,
+    TranslatorTranslationEntityKey,
+    TranslatorTranslationNamespace,
+    TranslatorTranslationVuecsKey,
+} from '@authup/i18n';
 import { contains, or } from '@rapiq/core';
+import { VCBadge } from '@vuecs/elements';
 import type { SlotsType } from 'vue';
-import { defineComponent } from 'vue';
+import { defineComponent, h } from 'vue';
 import { useTranslation } from '@authup/client-web-kit';
 import type { EntityCollectionVSlots } from '../../utility/index.ts';
 import {
@@ -52,7 +58,31 @@ export const APaths = defineComponent({
             data: { name: translationName },
         });
 
-        return () => render({ noMore: { content: translation.value } });
+        const translationGlobal = useTranslation({
+            namespace: TranslatorTranslationNamespace.COMMON,
+            key: TranslatorTranslationCommonKey.GLOBAL,
+        });
+
+        // One path may exist globally and in a realm, so a row shows the full
+        // path and marks a global folder.
+        const renderItem = (item: Path) => h('span', [
+            item.path,
+            item.realmId === null ?
+                h(VCBadge, {
+                    class: 'ms-2',
+                    color: 'neutral',
+                    variant: 'soft',
+                }, { default: () => translationGlobal.value }) :
+                null,
+            item.displayName ?
+                h('small', { class: 'block text-fg-muted' }, item.displayName) :
+                null,
+        ]);
+
+        return () => render({
+            item: { content: renderItem },
+            noMore: { content: translation.value },
+        });
     },
 });
 

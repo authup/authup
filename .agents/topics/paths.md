@@ -130,7 +130,8 @@ a manual filing stays.
 
 - Always `inArray('pathId', ids)`, never `filter[path.path]` (a join per read).
   The console resolves the subtree on `GET /paths` (sibling-safe prefix plus
-  the folder itself), paged to `meta.total`.
+  the folder itself, over the realm's AND the global tree), paged to
+  `meta.total`. Sort the walk by `path,id`: the same path in both trees ties.
 - Two ceilings in `packages/client-web-components/src/composables/path-scope/module.ts`:
   `PATH_SCOPE_PAGE_LIMIT` (10 pages) and `PATH_SCOPE_ID_LIMIT` (300 ids; more
   outgrows node's 16 KB header budget). Past either, the console scopes NOTHING
@@ -161,14 +162,19 @@ needed for `?path=` to reach the server:
 
 A failed lookup, and one missing the named folder, stay fail-closed (list
 nothing) but report `failed` (with `retry`) / `missing` so the page shows a
-notice. The parent picker of an existing folder excludes the folder and its
-subtree.
+notice. The parent picker offers folders of the folder's own realm value only,
+an existing folder and its subtree excluded.
+
+The delete confirmation reads the subtree by the ROW's realm value (`null` =
+the global tree), never by the managed realm, or a global `forum` would count
+the realm's.
 
 **The tree pane (`APathTree`, kit).** Renders `<VCTree>` over
 `parseTreePaths`, whose node `id` is the full path, so a selection travels into
-`?path=` unchanged.
+`?path=` unchanged. A path present in the realm and globally is one node and
+scopes to both subtrees.
 
-- It walks the realm's folders to exhaustion, bounded by pages only
+- It walks the realm's and the global folders to exhaustion, bounded by pages only
   (`PATH_TREE_LIMIT`), never by the 300-id budget: a folder missing from a tree
   is unreachable.
 - It expands the selected folder's ancestors itself (`buildPathTreeExpansion`),

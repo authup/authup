@@ -147,7 +147,7 @@ describe('src/http/controllers/user-attribute', () => {
             { status: 400 },
         );
 
-        const { data: me } = await suite.client.user.getOne('admin');
+        const { data: me } = await suite.client.user.getOne('@me');
         const { data: updated } = await suite.client.user.update(me.id, { locale: 'de' });
 
         expect(updated.locale).toEqual('de');

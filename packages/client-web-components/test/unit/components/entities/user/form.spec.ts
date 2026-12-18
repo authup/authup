@@ -201,9 +201,8 @@ describe('AUserForm admin-only fields', () => {
     });
 });
 
-// There are no global folders, so a picker with no realm resolved would ask
-// for `realmId = ''` against a uuid column. An add form before the realm
-// picker was used is exactly that state, and it renders no folder picker.
+// A user always has a realm, so the folder picker waits for one: an add form
+// before the realm picker was used renders none.
 describe('AUserForm folder picker', () => {
     it('renders it for the realm of the user it edits', async () => {
         const { wrapper, httpClient } = mountForm(createEntity(), true);
@@ -215,7 +214,7 @@ describe('AUserForm folder picker', () => {
         const requests = findPathRequests(httpClient);
 
         expect(requests.length).toBeGreaterThan(0);
-        expect(decodeURIComponent(requests[0]!.url)).toContain('in(realmId,\'realm-1\')');
+        expect(decodeURIComponent(requests[0]!.url)).toContain('in(realmId,\'realm-1\',null)');
 
         wrapper.unmount();
     });

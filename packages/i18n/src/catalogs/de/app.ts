@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { definePlural } from 'ilingo';
 import { TranslatorTranslationAppKey } from '../../constants.ts';
 import type { NamespaceTranslations } from '../../types.ts';
 
@@ -34,7 +35,7 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.POLICY_DESCRIPTION]: 'Regeln, die bestimmen, wann eine Berechtigung gilt.',
     [TranslatorTranslationAppKey.EVENT_DESCRIPTION]: 'Fortlaufendes Protokoll sicherheitsrelevanter Aktivitäten.',
     [TranslatorTranslationAppKey.SESSION_DESCRIPTION]: 'Aktive Anmeldungen mit den zugehörigen Geräten und Tokens.',
-    [TranslatorTranslationAppKey.PATH_DESCRIPTION]: 'Ordner, die Benutzer und Clients innerhalb einer Organisation gliedern.',
+    [TranslatorTranslationAppKey.PATH_DESCRIPTION]: 'Ordner, die Benutzer, Clients, Rollen, Berechtigungen und Richtlinien gliedern.',
     [TranslatorTranslationAppKey.DASHBOARD]: 'Dashboard',
     [TranslatorTranslationAppKey.DASHBOARD_DESCRIPTION]: 'Anmeldungen, Autorisierungen und Ereignisse dieser Organisation auf einen Blick.',
     [TranslatorTranslationAppKey.DASHBOARD_WINDOW]: 'Zeitraum',
@@ -175,14 +176,22 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.KEY_DELETE_FORCE_CONFIRM_DESCRIPTION]: 'Dieser Schlüssel wird noch von {{count}} verschlüsselten Geheimnissen referenziert. Das Löschen macht sie dauerhaft unlesbar.',
 
     [TranslatorTranslationAppKey.PATH_HINT]: 'Rein organisatorisch. Ein Pfad beeinflusst weder Berechtigungen noch Rollen noch die Anmeldung.',
+    [TranslatorTranslationAppKey.PATH_REALM_HINT]: 'Ohne Organisation ist der Ordner global.',
     [TranslatorTranslationAppKey.PATH_SCOPE]: 'Pfad',
     [TranslatorTranslationAppKey.PATH_SCOPE_ALL]: 'Alle Pfade',
     [TranslatorTranslationAppKey.PATH_SCOPE_TRUNCATED]: 'Dieser Ordner enthält zu viele Unterordner, um die Liste einzugrenzen, daher werden alle Einträge angezeigt.',
-    [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'Dieser Realm enthält zu viele Ordner, um alle anzuzeigen, daher ist der Baum unvollständig.',
+    [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'Es gibt zu viele Ordner, um alle anzuzeigen, daher ist der Baum unvollständig.',
     [TranslatorTranslationAppKey.PATH_SCOPE_FAILED]: 'Der Ordner konnte nicht geladen werden, daher wird nichts angezeigt.',
     [TranslatorTranslationAppKey.PATH_SCOPE_MISSING]: 'Dieser Ordner existiert nicht mehr, daher wird nichts angezeigt.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: 'Dies löscht {{paths}} Unterordner und hebt die Zuordnung von {{users}} Benutzern und {{clients}} Clients auf. Kein Benutzer und kein Client wird gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Die Unterordner dieses Ordners werden gelöscht und die Zuordnung aller darin abgelegten Benutzer und Clients wird aufgehoben. Die Anzahl konnte nicht gelesen werden. Diese Aktion kann nicht rückgängig gemacht werden.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: definePlural({
+        one: 'Dies löscht den Ordner und {{count}} Unterordner.',
+        other: 'Dies löscht den Ordner und {{count}} Unterordner.',
+    }),
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_SINGLE]: 'Dies löscht den Ordner.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'Dies löscht den Ordner und alle seine Unterordner. Die Anzahl konnte nicht gelesen werden.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED]: 'Alles darin Abgelegte bleibt erhalten, verliert aber seinen Ordner.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_COUNTS]: 'Betroffen: {{items}}.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'Der Ordner ist global, daher können auch Einträge in anderen Organisationen betroffen sein.',
 
     [TranslatorTranslationAppKey.FILTERS]: 'Filter',
     [TranslatorTranslationAppKey.FILTER_RESET]: 'Zurücksetzen',

@@ -9,6 +9,7 @@ import type { Path } from '@authup/core-kit';
 import { EntityType, PathValidator } from '@authup/core-kit';
 import { ValidatorGroup } from '@authup/kit';
 import {
+    TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
     TranslatorTranslationEntityKey,
     TranslatorTranslationFieldKey,
@@ -22,6 +23,9 @@ import {
 } from '@rapiq/core';
 import { useValidup } from '@validup/vue';
 import { IFieldValidation } from '@ilingo/validup-vue';
+import { VCButton } from '@vuecs/button';
+import { VCBadge } from '@vuecs/elements';
+import { VCIcon } from '@vuecs/icon';
 import {
     VCFormGroup,
     VCFormInput,
@@ -57,6 +61,9 @@ import { AFormPathPicker } from './AFormPathPicker.ts';
 
 export default defineComponent({
     components: {
+        VCBadge,
+        VCButton,
+        VCIcon,
         VCFormSection,
         AFormSubmit,
         ANameInput,
@@ -119,20 +126,16 @@ export default defineComponent({
                 null;
         });
 
-        // The realm the parent picker scopes to, '' while a create form has
-        // none yet. That empty value is what hides the picker: there are no
-        // global folders, so an unscoped query would ask for `realmId = ''`
-        // against a uuid column.
-        const resolvedRealmId = computed<string>(() => (isEditing.value ? form.realmId : realmLock.value) ||
-            form.realmId ||
-            '');
+        // An existing folder keeps its realm, whatever the form carries.
+        const parentRealmId = computed(() => (isEditing.value ? manager.data.value?.realmId : form.realmId) || null);
 
-        // A folder lives in one realm, so the parent may only be picked from
-        // that realm's tree. An existing folder can hang under neither
-        // itself nor its own subtree, so neither is offered: a row the
-        // server would refuse must not be selectable at all (#3632).
+        // A folder and its parent share the realm value, so the parent may
+        // only be picked from that one tree: the realm's or the global one. An
+        // existing folder can hang under neither itself nor its own subtree,
+        // so neither is offered: a row the server would refuse must not be
+        // selectable at all (#3632).
         const parentQuery = computed(() => {
-            const realm = inArray('realmId', [resolvedRealmId.value]);
+            const realm = inArray('realmId', [parentRealmId.value]);
             const self = manager.data.value;
 
             return defineQuery<Path>({
@@ -142,13 +145,34 @@ export default defineComponent({
             });
         });
 
+        // The realm a new folder starts in: the lock, else the managed realm.
+        // Only a root actor sees the picker, and clearing it there makes the
+        // folder global.
+        const defaultRealmId = computed(() => realmLock.value || storeRefs.realmManagementId.value || '');
+        const realmPicked = ref(false);
+
+        const setRealm = (input: string[]) => {
+            realmPicked.value = true;
+            v.fields.realmId.$model.value = input[0] ?? '';
+        };
+
+        // The picker marks a realm only on the page that lists it, so the
+        // preselected one is named above it.
+        const managedRealmName = computed(() => (
+            form.realmId && form.realmId === storeRefs.realmManagementId.value ?
+                storeRefs.realmManagementName.value :
+                undefined
+        ));
+
         const updatedAt = useUpdatedAt(() => props.entity);
 
         function initForm() {
             assignFormProperties(form, manager.data.value, { fields: v.fields });
 
-            if (props.realmId) {
-                form.realmId = props.realmId;
+            // no value on create would mean a global folder, so the realm is
+            // sent explicitly
+            if (!isEditing.value) {
+                form.realmId = defaultRealmId.value;
             }
         }
 
@@ -163,35 +187,23 @@ export default defineComponent({
 
         initForm();
 
-        // An open create form follows the realm it is given.
-        watch(() => props.realmId, () => {
-            if (!isEditing.value) {
-                form.realmId = realmLock.value ?? '';
+        // An open create form follows the realm it is given, and the managed
+        // one until the actor picked or cleared a realm.
+        watch(defaultRealmId, (value) => {
+            if (!isEditing.value && (realmLock.value || !realmPicked.value)) {
+                form.realmId = value;
             }
         });
 
-        // A folder hangs under a parent of its own realm only.
+        // A parent does not outlive the realm it was picked in.
         watch(() => form.realmId, () => {
             if (!isEditing.value) {
                 form.parentId = null;
             }
         });
 
-        // A folder can not be its own parent, and the picker lists the whole
-        // realm tree, so the record itself is dropped here rather than
-        // filtered out of the query.
         const setParent = (input: string[]) => {
-            const next = input.length > 0 ? input[0] ?? null : null;
-
-            if (
-                next &&
-                manager.data.value &&
-                next === manager.data.value.id
-            ) {
-                return;
-            }
-
-            v.fields.parentId.$model.value = next;
+            v.fields.parentId.$model.value = input[0] ?? null;
         };
 
         const submit = async () => {
@@ -204,9 +216,7 @@ export default defineComponent({
             busy.value = true;
 
             try {
-                // the realm sentinel ('' = unset) widens realmId beyond the
-                // entity's own type, so narrow for the manager call.
-                await manager.createOrUpdate({ ...form } as Partial<Path>);
+                await manager.createOrUpdate({ ...form, realmId: form.realmId || null });
 
                 // the record keeps the realm it was created in, whatever the form
                 // followed meanwhile
@@ -247,6 +257,10 @@ export default defineComponent({
                     key: TranslatorTranslationEntityKey.REALM,
                     count: 1,
                 },
+                {
+                    namespace: TranslatorTranslationNamespace.ACTION,
+                    key: TranslatorTranslationActionKey.REMOVE,
+                },
             ],
         );
 
@@ -254,6 +268,7 @@ export default defineComponent({
             TranslatorTranslationNamespace.APP,
             [
                 { key: TranslatorTranslationAppKey.PATH_HINT },
+                { key: TranslatorTranslationAppKey.PATH_REALM_HINT },
             ],
         );
 
@@ -264,10 +279,12 @@ export default defineComponent({
             isEditing,
             realmLock,
             parentQuery,
-            resolvedRealmId,
+            parentRealmId,
             translationsApp,
             translationsDefault,
             setParent,
+            setRealm,
+            managedRealmName,
             submit,
         };
     },
@@ -301,30 +318,6 @@ export default defineComponent({
                         <ANameInput
                             v-model="v.fields.name.$model.value"
                         />
-                    </VCFormGroup>
-                </IFieldValidation>
-
-                <!-- folders are realm bound, so the picker waits for a realm -->
-                <IFieldValidation
-                    v-if="resolvedRealmId"
-                    v-slot="{ value }"
-                    :field="v.fields.parentId"
-                >
-                    <VCFormGroup :validation="value">
-                        <template #label>
-                            {{ translationsDefault.parent }}
-                        </template>
-                        <template #default>
-                            <AFormPathPicker
-                                :key="resolvedRealmId"
-                                :value="v.fields.parentId.$model.value ?? ''"
-                                :query="parentQuery"
-                                @change="setParent"
-                            />
-                        </template>
-                        <template #hint>
-                            {{ translationsApp.pathHint }}
-                        </template>
                     </VCFormGroup>
                 </IFieldValidation>
 
@@ -370,15 +363,66 @@ export default defineComponent({
                             <template #label>
                                 {{ translationsDefault.realm }}
                             </template>
-                            <AFormRealmPicker
-                                :value="v.fields.realmId.$model.value"
-                                @change="(input: string[]) => {
-                                    v.fields.realmId.$model.value = input.length > 0 ? input[0] ?? '' : '';
-                                }"
-                            />
+                            <template #default>
+                                <div
+                                    v-if="managedRealmName"
+                                    class="mb-2 flex items-center gap-2"
+                                    data-realm-selected
+                                >
+                                    <VCBadge
+                                        color="neutral"
+                                        variant="soft"
+                                    >
+                                        {{ managedRealmName }}
+                                    </VCBadge>
+                                    <VCButton
+                                        type="button"
+                                        size="xs"
+                                        color="neutral"
+                                        variant="ghost"
+                                        :aria-label="translationsDefault.remove"
+                                        :title="translationsDefault.remove"
+                                        @click.prevent="setRealm([])"
+                                    >
+                                        <template #leading>
+                                            <VCIcon name="fa6-solid:xmark" />
+                                        </template>
+                                    </VCButton>
+                                </div>
+                                <AFormRealmPicker
+                                    :value="v.fields.realmId.$model.value"
+                                    @change="setRealm"
+                                />
+                            </template>
+                            <template #hint>
+                                {{ translationsApp.pathRealmHint }}
+                            </template>
                         </VCFormGroup>
                     </IFieldValidation>
                 </template>
+
+                <IFieldValidation
+                    v-slot="{ value }"
+                    :field="v.fields.parentId"
+                >
+                    <VCFormGroup :validation="value">
+                        <template #label>
+                            {{ translationsDefault.parent }}
+                        </template>
+                        <template #default>
+                            <!-- a collection does not watch its query, so a new realm mounts a new picker -->
+                            <AFormPathPicker
+                                :key="parentRealmId || 'global'"
+                                :value="v.fields.parentId.$model.value ?? ''"
+                                :query="parentQuery"
+                                @change="setParent"
+                            />
+                        </template>
+                        <template #hint>
+                            {{ translationsApp.pathHint }}
+                        </template>
+                    </VCFormGroup>
+                </IFieldValidation>
             </VCFormSection>
             <AFormSubmit
                 :is-busy="busy"

@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { definePlural } from 'ilingo';
 import { TranslatorTranslationAppKey } from '../../constants.ts';
 import type { NamespaceTranslations } from '../../types.ts';
 
@@ -34,7 +35,7 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.POLICY_DESCRIPTION]: 'Rules that decide when a permission applies.',
     [TranslatorTranslationAppKey.EVENT_DESCRIPTION]: 'Append-only audit trail of security relevant activity.',
     [TranslatorTranslationAppKey.SESSION_DESCRIPTION]: 'Active sign-ins, with the devices and tokens behind them.',
-    [TranslatorTranslationAppKey.PATH_DESCRIPTION]: 'Folders that organize users and clients inside a realm.',
+    [TranslatorTranslationAppKey.PATH_DESCRIPTION]: 'Folders that organize users, clients, roles, permissions and policies.',
     [TranslatorTranslationAppKey.DASHBOARD]: 'Dashboard',
     [TranslatorTranslationAppKey.DASHBOARD_DESCRIPTION]: 'Sign-ins, authorizations and events in this realm at a glance.',
     [TranslatorTranslationAppKey.DASHBOARD_WINDOW]: 'Window',
@@ -175,14 +176,22 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.KEY_DELETE_FORCE_CONFIRM_DESCRIPTION]: 'This key is still referenced by {{count}} encrypted secret(s). Deleting it makes them permanently unrecoverable.',
 
     [TranslatorTranslationAppKey.PATH_HINT]: 'Purely organizational. A path affects no permission, role or login.',
+    [TranslatorTranslationAppKey.PATH_REALM_HINT]: 'Without a realm, the folder is global.',
     [TranslatorTranslationAppKey.PATH_SCOPE]: 'Path',
     [TranslatorTranslationAppKey.PATH_SCOPE_ALL]: 'All paths',
     [TranslatorTranslationAppKey.PATH_SCOPE_TRUNCATED]: 'This folder holds too many subfolders to scope the list, so every row is shown.',
-    [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'This realm holds too many folders to show them all, so the tree stops short.',
+    [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'There are too many folders to show them all, so the tree stops short.',
     [TranslatorTranslationAppKey.PATH_SCOPE_FAILED]: 'The folder could not be loaded, so nothing is listed.',
     [TranslatorTranslationAppKey.PATH_SCOPE_MISSING]: 'This folder no longer exists, so nothing is listed.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: 'This deletes {{paths}} subfolders and unfiles {{users}} users and {{clients}} clients. No user and no client is deleted. This action cannot be undone.',
-    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'The subfolders below this folder are deleted and every user and client filed under them is unfiled. The counts could not be read. This action cannot be undone.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: definePlural({
+        one: 'This deletes the folder and {{count}} subfolder.',
+        other: 'This deletes the folder and {{count}} subfolders.',
+    }),
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_SINGLE]: 'This deletes the folder.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNKNOWN]: 'This deletes the folder and all its subfolders. The counts could not be read.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_UNFILED]: 'Everything filed there is kept but loses its folder.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_COUNTS]: 'Affected: {{items}}.',
+    [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_GLOBAL]: 'The folder is global, so rows in other realms may be affected too.',
 
     [TranslatorTranslationAppKey.FILTERS]: 'Filters',
     [TranslatorTranslationAppKey.FILTER_RESET]: 'Reset',

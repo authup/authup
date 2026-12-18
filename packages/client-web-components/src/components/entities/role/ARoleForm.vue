@@ -47,6 +47,7 @@ import {
     useStoredAttributes,
 } from '../../utility/index.ts';
 import type { AttributesEditorChange } from '../../utility/index.ts';
+import { AFormPathField } from '../path/index.ts';
 import { AFormRealmPicker } from '../realm/index.ts';
 import { IFieldValidation } from '@ilingo/validup-vue';
 
@@ -55,6 +56,7 @@ export default defineComponent({
         AAttributesEditor,
         VCFormSection,
         ANameInput,
+        AFormPathField,
         AFormRealmPicker,
         AFormSubmit,
         VCFormGroup,
@@ -80,6 +82,7 @@ export default defineComponent({
             name: '',
             displayName: '',
             description: '',
+            pathId: null as string | null,
             realmId: '',
         });
 
@@ -130,6 +133,9 @@ export default defineComponent({
                 null;
         });
 
+        // An existing record keeps its realm, whatever the form carries.
+        const pathRealmId = computed(() => (isEditing.value ? manager.data.value?.realmId : form.realmId) || null);
+
         const updatedAt = useUpdatedAt(() => props.entity);
 
         function initForm() {
@@ -169,6 +175,13 @@ export default defineComponent({
             }
         });
 
+        // A folder does not outlive the realm it was picked in.
+        watch(() => form.realmId, () => {
+            if (!isEditing.value) {
+                form.pathId = null;
+            }
+        });
+
         const submit = async () => {
             if (isInvalid.value) {
                 return;
@@ -185,9 +198,12 @@ export default defineComponent({
 
             // the record keeps the realm it was created in, whatever the form
             // followed meanwhile
-            if (creating && manager.data.value) {
-                form.realmId = manager.data.value.realmId ?? '';
+            if (!creating || !manager.data.value) {
+                return;
             }
+
+            form.realmId = manager.data.value.realmId ?? '';
+            form.pathId = manager.data.value.pathId ?? null;
         };
 
         const translationsSection = useTranslations([
@@ -227,6 +243,7 @@ export default defineComponent({
             busy: manager.busy,
             v,
             isEditing,
+            pathRealmId,
             realmLock,
             translationsDefault,
             submit,
@@ -315,6 +332,12 @@ export default defineComponent({
                         </VCFormGroup>
                     </IFieldValidation>
                 </template>
+
+                <AFormPathField
+                    :field="v.fields.pathId"
+                    :realm-id="pathRealmId"
+                    @change="(pathId: string | null) => { v.fields.pathId.$model.value = pathId; }"
+                />
             </VCFormSection>
             <VCFormSection
                 title-tag="h2"
