@@ -6,6 +6,8 @@
  */
 
 /*
+ * Upstream: tada5hi/vuecs#1882 (until @vuecs/tree centres the chevron)
+ *
  * `@vuecs/tree` draws the chevron as two borders of a rotated square, so the
  * visible arrow sits beside the centre of its box: below it while open, to the
  * right of it while closed. Shift it back by a quarter of the diagonal.
