@@ -49,6 +49,7 @@ import {
     buildFilterValueCondition,
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
+import { readFiledPath } from '../../../composables/path-scope/index.ts';
 import AEntityDataView from '../../data-view/AEntityDataView.vue';
 import APathScopeFilter from '../../data-view/APathScopeFilter.vue';
 
@@ -188,7 +189,7 @@ export default defineComponent({
             { value: 'false', label: translations.filterCustom },
         ]);
 
-        const columns = computed<TableColumn<Policy>[]>(() => withSortableColumns([
+        const columns = computed<TableColumn<Policy>[]>(() => withSortableColumns<Policy>([
             {
                 key: 'name',
                 label: 'Name',
@@ -200,6 +201,7 @@ export default defineComponent({
                 label: translations.path,
                 headerClass: 'text-left',
                 cellClass: 'text-left',
+                accessor: readFiledPath,
             },
             {
                 key: 'type',
@@ -269,9 +271,6 @@ export default defineComponent({
                 v-if="displayName(row) !== row.name"
                 class="block text-fg-muted"
             >{{ row.name }}</small>
-        </template>
-        <template #cell-path="{ row }">
-            {{ row.path?.path ?? '' }}
         </template>
         <template #cell-createdAt="{ row }">
             <VCTimeago :datetime="row.createdAt" />

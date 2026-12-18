@@ -6,10 +6,11 @@
  */
 
 import { PermissionEvaluator } from '@authup/access';
-import { injectStore, install } from '@authup/client-web-kit';
+import { SocketClientSymbol, injectStore, install } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { FakeRequest } from '@authup/core-http-kit/testing';
-import { PermissionName } from '@authup/core-kit';
+import type { EntityType } from '@authup/core-kit';
+import { PermissionName, buildEntityChannelName } from '@authup/core-kit';
 import { flushPromises, mount } from '@vue/test-utils';
 import vuecs from '@vuecs/core';
 import { createMemoryFilterStore } from '@vuecs/filters';
@@ -54,12 +55,12 @@ const PATHS = [
     },
 ];
 
-const VIEWS : [string, Component][] = [
-    ['users', AUsersView],
-    ['clients', AClientsView],
-    ['roles', ARolesView],
-    ['permissions', APermissionsView],
-    ['policies', APoliciesView],
+const VIEWS : [string, Component, `${EntityType}`][] = [
+    ['users', AUsersView, 'user'],
+    ['clients', AClientsView, 'client'],
+    ['roles', ARolesView, 'role'],
+    ['permissions', APermissionsView, 'permission'],
+    ['policies', APoliciesView, 'policy'],
 ];
 
 const noop = () => undefined;
@@ -97,6 +98,14 @@ async function mountView(
     const pinia = createPinia();
     const store = createMemoryFilterStore(options.path ? { path: options.path } : {});
     const urls : string[] = [];
+    const listeners : Record<string, (event: unknown) => void> = {};
+    const socket = {
+        emit: noop,
+        off: noop,
+        on: (name: string, listener: (event: unknown) => void) => {
+            listeners[name] = listener;
+        },
+    };
 
     const httpClient = createFakeClient({
         handlers: {
@@ -112,11 +121,13 @@ async function mountView(
                     {
                         id: 'r1',
                         name: 'filed',
+                        pathId: PATHS[2]!.id,
                         path: PATHS[2],
                     },
                     {
                         id: 'r2',
                         name: 'unfiled',
+                        pathId: null,
                         path: null,
                     },
                 ].map((row) => ({
@@ -150,6 +161,7 @@ async function mountView(
                 }],
                 {
                     install: (app: App) => {
+                        app.provide(SocketClientSymbol, { connect: async () => socket });
                         provideDataViewStore(store, app);
                         injectStore(pinia, app).realm = { id: REALM_ID, name: 'tenant' };
                     },
@@ -165,11 +177,12 @@ async function mountView(
     return {
         wrapper,
         store,
+        listeners,
         reads: (name: string) => urls.filter((url) => url.replace(/^\//, '').startsWith(name)),
     };
 }
 
-describe.each(VIEWS)('folders of the %s list', (prefix, component) => {
+describe.each(VIEWS)('folders of the %s list', (prefix, component, type) => {
     it('should name the folder of each row', async () => {
         const { wrapper, reads } = await mountView(prefix, component, { canReadPaths: false });
 
@@ -178,6 +191,28 @@ describe.each(VIEWS)('folders of the %s list', (prefix, component) => {
         expect(index).toBeGreaterThan(-1);
         expect(wrapper.findAll('tbody tr').map((row) => row.findAll('td').at(index)!.text())).toEqual(['forum/mods', '']);
         expect(reads(prefix).at(-1)).toMatch(/include=path/);
+    });
+
+    it('should not keep the name of the previous folder once a live update refiled the row', async () => {
+        const { wrapper, listeners } = await mountView(prefix, component);
+
+        const index = wrapper.findAll('thead th').findIndex((cell) => cell.text() === 'Path');
+        const cells = () => wrapper.findAll('tbody tr').map((row) => row.findAll('td').at(index)!.text());
+
+        expect(cells()).toEqual(['forum/mods', '']);
+
+        listeners[`${type}Updated`]!({
+            data: {
+                id: 'r1',
+                name: 'renamed',
+                pathId: 'global-forum',
+            },
+            meta: { roomName: buildEntityChannelName(type) },
+        });
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('renamed');
+        expect(cells()).toEqual(['', '']);
     });
 
     it('should offer global and realm folders as one tree and list by both once one is selected', async () => {

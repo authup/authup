@@ -219,6 +219,15 @@ export function readPathScopeQuery(value: unknown) : string | null {
 }
 
 /**
+ * The folder a row is filed under, as its full path. A live update merges
+ * `pathId` into the row but carries no relation, so a relation of another
+ * folder is the previous one and names nothing.
+ */
+export function readFiledPath(row: { pathId: Path['id'] | null, path?: Path | null }) : string | undefined {
+    return row.path && row.path.id === row.pathId ? row.path.path : undefined;
+}
+
+/**
  * Map a resolved folder scope onto the filter a page adds to its query.
  *
  * Without a scope the key is absent, so the page's own filters are
