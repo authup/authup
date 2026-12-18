@@ -836,6 +836,37 @@ describe('core/identity/provider/account', () => {
         await mappings.remove(mapping);
     });
 
+    it('should accept a mapping naming a global folder', async () => {
+        const paths = suite.dataSource.getRepository(PathEntity);
+        const folder = await paths.save(paths.create({
+            name: 'mapped-global',
+            path: 'mapped-global',
+            realmId: null,
+        }));
+
+        const mappings = suite.dataSource.getRepository(IdentityProviderAttributeMappingEntity);
+        const mapping = await mappings.save(mappings.create({
+            synchronizationMode: 'always',
+            targetName: 'pathId',
+            targetValue: folder.id,
+            providerId: provider.id,
+            providerRealmId: provider.realmId,
+        }));
+
+        try {
+            const account = await accountManager.save({
+                data: claims,
+                id: 'mapped-global-folder',
+                attributeCandidates: { name: ['mapped-global-folder'] },
+                provider,
+            });
+
+            expect(account.user.pathId).toEqual(folder.id);
+        } finally {
+            await mappings.remove(mapping);
+        }
+    });
+
     it('should refuse a mapping naming a folder of another realm', async () => {
         const realms = suite.dataSource.getRepository(RealmEntity);
         const foreignRealm = await realms.save(realms.create({ name: `foreign-${createNanoID()}` }));
@@ -858,8 +889,7 @@ describe('core/identity/provider/account', () => {
 
         const users = suite.dataSource.getRepository(UserEntity);
 
-        // the folder is realm-bound and the `path` relation is ungated, so a
-        // foreign folder would travel on every list read of this realm
+        // the `path` relation is ungated, so a foreign folder would travel on every list read of this realm
         await expect(accountManager.save({
             data: claims,
             id: 'foreign-folder',

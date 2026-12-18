@@ -31,6 +31,8 @@ function buildPolicy(input: Partial<Policy>) : Policy {
         client: null,
         realmId: null,
         realm: null,
+        pathId: null,
+        path: null,
         createdAt: now,
         updatedAt: now,
         ...input,

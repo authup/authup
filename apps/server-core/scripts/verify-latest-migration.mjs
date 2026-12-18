@@ -35,7 +35,11 @@ import {
     DataSourceOptionsBuilder,
     IdentityProviderAccountEntity,
     IdentityProviderEntity,
+    PathEntity,
+    PermissionEntity,
+    PolicyEntity,
     RealmEntity,
+    RoleEntity,
     TrustAnchorEntity,
     UserAuthenticatorEntity,
     UserEntity,
@@ -258,6 +262,28 @@ await accountRepository.save(accountRepository.create({
     userRealmId: realm.id,
 }));
 
+const pathRepository = dataSource.getRepository(PathEntity);
+const folder = await pathRepository.save(pathRepository.create({
+    name: 'migration-probe',
+    path: 'migration-probe',
+    realmId: realm.id,
+}));
+
+for (const [entity, data] of [
+    [RoleEntity, {}],
+    [PermissionEntity, {}],
+    [PolicyEntity, { type: 'identity' }],
+]) {
+    const repository = dataSource.getRepository(entity);
+
+    await repository.save(repository.create({
+        ...data,
+        name: 'migration-probe-filed',
+        realmId: realm.id,
+        pathId: folder.id,
+    }));
+}
+
 const TABLES = [
     'auth_realms',
     'auth_identity_providers',
@@ -270,8 +296,10 @@ const TABLES = [
     'auth_consents',
     'auth_trust_anchors',
     'auth_user_authenticators',
+    'auth_paths',
     'auth_permissions',
     'auth_policies',
+    'auth_roles',
 ];
 
 const quote = (table) => (dialect === 'postgres' ? `"${table}"` : `\`${table}\``);

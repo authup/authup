@@ -17,6 +17,7 @@ const schemaMapping = {
     children: EntityType.POLICY,
     realm: EntityType.REALM,
     client: EntityType.CLIENT,
+    path: EntityType.PATH,
 };
 
 type PolicyRecord = Policy & Partial<Record<PolicyOptionName, string>>;
@@ -38,6 +39,7 @@ export const policySchema = defineSchema<PolicyRecord>({
         ['type'],
         ['parentId'],
         ['realmId'],
+        ['pathId'],
         ['clientId'],
         ['builtIn'],
         ['createdAt'],
@@ -55,6 +57,7 @@ export const policySchema = defineSchema<PolicyRecord>({
         name: 'string',
         parentId: { type: 'string', format: 'uuid' },
         realmId: { type: 'string', format: 'uuid' },
+        pathId: { type: 'string', format: 'uuid' },
         type: 'string',
     },
     fields: {
@@ -70,6 +73,7 @@ export const policySchema = defineSchema<PolicyRecord>({
             'parentId',
             'clientId',
             'realmId',
+            'pathId',
             'createdAt',
             'updatedAt',
         ],
@@ -77,11 +81,11 @@ export const policySchema = defineSchema<PolicyRecord>({
     },
     filters: {
         arrays: [],
-        allowed: ['id', 'name', 'displayName', 'type', 'parentId', 'clientId', 'realmId', 'builtIn', 'createdAt', 'updatedAt', ...FILTER_OPTIONS],
+        allowed: ['id', 'name', 'displayName', 'type', 'parentId', 'clientId', 'realmId', 'pathId', 'builtIn', 'createdAt', 'updatedAt', ...FILTER_OPTIONS],
         indexed: true,
         validate: createAttributeFiltersGate(FILTER_OPTIONS),
     },
-    relations: { allowed: ['children', 'realm', 'client'], validate: createRelationsReadGate(schemaMapping) },
+    relations: { allowed: ['children', 'realm', 'client', 'path'], validate: createRelationsReadGate(schemaMapping) },
     sorts: { allowed: ['id', 'name', 'createdAt', 'updatedAt'], indexed: false },
     groups: { functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },

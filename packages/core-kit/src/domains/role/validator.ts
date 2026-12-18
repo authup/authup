@@ -75,6 +75,14 @@ export class RoleValidator extends Container<
             createValidator(z.uuid().nullable()),
         );
 
+        // Unlike realmId above, a folder is not fixed at creation: a role
+        // moves between folders, so every group may write it.
+        this.mount(
+            'pathId',
+            { optional: true },
+            createValidator(z.uuid().nullable()),
+        );
+
         this.mount(
             'builtIn',
             {

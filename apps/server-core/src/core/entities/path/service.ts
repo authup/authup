@@ -30,6 +30,8 @@ import {
     assertRowUnchanged,
     retryOnStaleRow,
 } from '@authup/server-kit';
+import { findOneByIdOrNameKey } from '../id-or-name.ts';
+import { isSameRealm } from '../realm/helpers.ts';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import type { IPathRepository, IPathService, PathReadOptions } from './types.ts';
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
@@ -131,13 +133,7 @@ export class PathService extends AbstractEntityService implements IPathService {
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        // a folder is addressed by id or by its FULL path: the repository's
-        // name lookup matches `path`, never the single segment `name`
-        const entity = await this.repository.findOneByIdOrName(id, options);
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
+        const entity = await this.findOneByKeyOrFail(id, options);
 
         await evaluateRecordOneOf(actor.permissionEvaluator, {
             name: PERMISSION_NAMES,
@@ -156,28 +152,10 @@ export class PathService extends AbstractEntityService implements IPathService {
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
 
-        // A realm-bound row always has a realm, so null is "no value" like an
-        // absent key: the actor realm fills it below. Dropping it also keeps
-        // the join-column lookup off a null on a non-nullable column.
-        if (validated.realmId === null) {
-            const input: Partial<Path> = validated;
-
-            delete input.realmId;
-        }
-
         await this.repository.validateJoinColumns(validated);
 
-        if (!isPropertySet(validated, 'realmId') || !validated.realmId) {
-            const actorRealmId = this.getActorRealmId(actor);
-
-            if (!actorRealmId) {
-                throw new ValidationError('A path needs a realm.');
-            }
-
-            validated.realmId = actorRealmId;
-        }
-
-        const { realmId } = validated;
+        // no realm is a global folder
+        const realmId = validated.realmId ?? null;
         const parentId = validated.parentId ?? null;
 
         // The gate and the uniqueness check run OUTSIDE the transaction for
@@ -195,6 +173,7 @@ export class PathService extends AbstractEntityService implements IPathService {
             // must read like a later fetch of the same row
             const input = {
                 ...validated,
+                realmId,
                 parentId: parent ? parent.id : null,
                 path: buildPathForParent(parent, validated.name),
             };
@@ -234,11 +213,7 @@ export class PathService extends AbstractEntityService implements IPathService {
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.PATH_UPDATE });
 
-        const entity = await this.repository.findOneByIdOrName(id, options);
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
+        const entity = await this.findOneByKeyOrFail(id, options);
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.UPDATE });
 
@@ -327,7 +302,7 @@ export class PathService extends AbstractEntityService implements IPathService {
                     return { descendant, path };
                 });
 
-                // Users and clients follow their folder by id and are not
+                // The rows filed under a folder follow it by id and are not
                 // touched.
                 for (const item of rewritten) {
                     item.descendant.path = item.path;
@@ -353,11 +328,7 @@ export class PathService extends AbstractEntityService implements IPathService {
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.PATH_DELETE });
 
-        const entity = await this.repository.findOneByIdOrName(id, options);
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
+        const entity = await this.findOneByKeyOrFail(id, options);
 
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.PATH_DELETE,
@@ -369,6 +340,31 @@ export class PathService extends AbstractEntityService implements IPathService {
 
         await this.repository.remove(entity);
         entity.id = entityId;
+
+        return entity;
+    }
+
+    /**
+     * The folder a key addresses: an id names one row, a full path the folder
+     * of the given realm, or the global folder without one. The repository's
+     * name lookup matches `path`, never the single segment `name`.
+     */
+    protected async findOneByKeyOrFail(key: string, options: RealmReadOptions = {}): Promise<Path> {
+        const entity = await findOneByIdOrNameKey(key, this.repository, async (where) => {
+            if (where.id) {
+                return this.repository.findOneBy(where);
+            }
+
+            if (options.realmKey) {
+                return this.repository.findOneByName(key, options);
+            }
+
+            return this.repository.findOneBy({ path: key, realmId: null });
+        });
+
+        if (!entity) {
+            throw new EntityNotFoundError();
+        }
 
         return entity;
     }
@@ -415,7 +411,7 @@ export class PathService extends AbstractEntityService implements IPathService {
     protected async resolveParent(
         repository: IPathRepository,
         parentId: string | null,
-        realmId: string,
+        realmId: string | null,
     ): Promise<Path | null> {
         if (!parentId) {
             return null;
@@ -427,7 +423,7 @@ export class PathService extends AbstractEntityService implements IPathService {
             throw new ValidationError('The parent path does not exist.');
         }
 
-        if (parent.realmId !== realmId) {
+        if (!isSameRealm(parent.realmId, realmId)) {
             throw new ValidationError('The parent path belongs to another realm.');
         }
 

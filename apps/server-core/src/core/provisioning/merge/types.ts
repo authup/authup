@@ -33,9 +33,10 @@ export type MergeableProvisioningEntity = {
         name?: string,
         /**
          * A folder is declared by its full `path` and deliberately carries no
-         * `name`, so it identifies itself through this key instead.
+         * `name`, so it identifies itself through this key instead. On every
+         * other entity the key is the folder relation and identifies nothing.
          */
-        path?: string,
+        path?: unknown,
         /**
          * A token exchange capability is identified by its audience.
          */

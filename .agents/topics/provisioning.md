@@ -36,10 +36,13 @@ Core logic lives in `core/provisioning/`, wiring in `app/modules/provisioning/`.
   mounted file declaring the master realm to add one client must not displace
   the default source's admin user and `system` client relations. Later source
   wins per scalar;
-  relation lists union (entity lists recurse by key, scalar lists dedup);
+  relation lists union (entity lists recurse by key, scalar lists dedup); a
+  later `relations.path` or `globalPath` replaces whichever of the two the
+  earlier entry used, since a file declaring both is refused;
   policy `extraAttributes` merge per key with the later source winning (they
   are configuration, not a set); `strategy` is replaced only when the later
-  entry carries one.
+  entry carries one. `CompositeProvisioningSource.merge` lists the root keys by
+  hand: a root key missing there is dropped silently.
 
 ### File-Source Validation (`ValidatorGroup.PROVISIONING`)
 
@@ -69,8 +72,8 @@ Core logic lives in `core/provisioning/`, wiring in `app/modules/provisioning/`.
 `ProvisionerModule` runs `GraphProvisioningSynchronizer`, then the deprecated,
 config-gated `assignDefaultPolicy` backfill.
 
-- Graph: policies, permissions, roles, scopes, realms.
-- Per realm (`RealmProvisioningSynchronizer`): scopes, paths, policies,
+- Graph: paths (global folders), policies, permissions, roles, scopes, realms.
+- Per realm (`RealmProvisioningSynchronizer`): paths, scopes, policies,
   permissions, roles, trust anchors, clients (with their own policies, then
   permissions and roles), users, then every relation binding (#3854), then
   trust anchors declared `absent` (one still in use is refused). **Additions
@@ -89,8 +92,8 @@ config-gated `assignDefaultPolicy` backfill.
   `createOnly` never repaired. Every queued binding runs even when one fails
   and the first error fails the pass afterwards: an entity created on this
   pass is never bound by a later `createOnly` one. Called without a context
-  (the graph level), a synchronizer binds inline. Paths are entities,
-  resolved inline.
+  (the graph level), a synchronizer binds inline. A folder relation is always
+  resolved inline, so paths come first at both levels (topics/paths.md).
 
 ### Concurrent boots: the provisioning lock (issue #3356)
 
@@ -105,12 +108,12 @@ config-gated `assignDefaultPolicy` backfill.
   different mutex, so an outgoing and an incoming replica would not exclude
   each other.
 - **Why one mutex rather than catching duplicate-key errors per write site:**
-  global `auth_permissions` / `auth_roles` / `auth_scopes` / `auth_policies`
-  rows are unique over tuples with a nullable column, and all three dialects
-  treat NULLs as distinct, so two booting replicas both insert with no error
-  to catch at the unique key. The #3559 coalesced index now refuses that
-  duplicate on mysql/postgres, which turns it into a failed boot; the lock is
-  what keeps replicas from racing at all.
+  global `auth_permissions` / `auth_roles` / `auth_scopes` / `auth_policies` /
+  `auth_paths` rows are unique over tuples with a nullable column, and all
+  three dialects treat NULLs as distinct, so two booting replicas both insert
+  with no error to catch at the unique key. The #3559 coalesced index now
+  refuses that duplicate on mysql/postgres, which turns it into a failed boot;
+  the lock is what keeps replicas from racing at all.
 - The lock is SESSION-scoped, so each call site owns a dedicated query runner
   for its lifetime, released in a `finally`. Never use `dataSource.query()`
   for it (acquire and release land on different pooled connections).

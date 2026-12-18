@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { randomUUID } from 'node:crypto';
 import type { Path } from '@authup/core-kit';
 import { FakeEntityRepository } from '@authup/server-test-kit';
 import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
@@ -33,8 +32,8 @@ export class FakePathRepository extends FakeEntityRepository<Path> implements IP
     transactionRepository: FakePathRepository | undefined;
 
     constructor(options: FakePathRepositoryOptions = {}) {
-        // a loaded row carries every column: a realm-bound row always has a realm
-        super({ defaults: { realmId: randomUUID() } });
+        // a loaded row carries every column: an unset realm is null, not absent
+        super({ defaults: { realmId: null } });
         this.lockRows = options.lockRows ?? false;
     }
 
@@ -62,7 +61,7 @@ export class FakePathRepository extends FakeEntityRepository<Path> implements IP
     async findOneByName(name: string, options: EntityRepositoryLookupOptions = {}): Promise<Path | null> {
         return this.findOneBy(options.realmKey ? {
             path: name,
-            realmKey: options.realmKey,
+            realmId: options.realmKey,
         } : { path: name });
     }
 

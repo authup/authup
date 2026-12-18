@@ -6,9 +6,10 @@
  */
 import type { RealmScope } from '@authup/access';
 import type { Role } from '@authup/core-kit';
+import type { PathProvisioningRelations } from '../path/index.ts';
 import type { BaseProvisioningEntity } from '../types.ts';
 
-export type RoleProvisioningRelations = {
+export type RoleProvisioningRelations = PathProvisioningRelations & {
     /**
      * Assign role to global permissions
      */

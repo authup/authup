@@ -945,8 +945,8 @@ describe('core/entities/client/service', () => {
         });
     });
 
-    // A folder is realm-bound, and validateJoinColumns proves only that the
-    // referenced row exists, so the realm is checked here.
+    // validateJoinColumns proves only that the referenced row exists, so the
+    // realm of the folder is checked here.
     describe('path (folder)', () => {
         let pathRepository: FakePathRepository;
 
@@ -975,6 +975,50 @@ describe('core/entities/client/service', () => {
             }, createAllowAllActor());
 
             expect(result.pathId).toBe(folder.id);
+        });
+
+        it.each([
+            ['a global folder', () => null],
+            ['a folder whose realm id is spelled in another case', (realmId: string) => realmId.toUpperCase()],
+        ])('should file the row under %s', async (_name, folderRealm) => {
+            const realm = realmRepository.getMasterRealm();
+            const folder = pathRepository.seed(createFakePath({
+                realmId: folderRealm(realm.id),
+                path: 'services',
+            }));
+
+            const created = await service.create({
+                ...createFakeClient(),
+                realmId: realm.id,
+                pathId: folder.id,
+            }, createAllowAllActor());
+
+            expect(created.pathId).toBe(folder.id);
+
+            const entity = repository.seed(createFakeClient({ realmId: realm.id }));
+            const updated = await service.update(entity.id, { pathId: folder.id }, createAllowAllActor());
+
+            expect(updated.pathId).toBe(folder.id);
+        });
+
+        it('should answer the permission gate before the folder', async () => {
+            const realm = realmRepository.getMasterRealm();
+            const folder = pathRepository.seed(createFakePath({
+                realmId: randomUUID(),
+                path: 'services',
+            }));
+            const entity = repository.seed(createFakeClient({ realmId: realm.id }));
+            const actor = createAllowAllActor();
+
+            actor.permissionEvaluator.deny('evaluate');
+
+            await expect(service.create({
+                ...createFakeClient(),
+                realmId: realm.id,
+                pathId: folder.id,
+            }, actor)).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+            await expect(service.update(entity.id, { pathId: folder.id }, actor))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
         });
 
         it('should refuse a folder of another realm', async () => {

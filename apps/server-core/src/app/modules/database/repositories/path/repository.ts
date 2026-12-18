@@ -12,7 +12,7 @@ import { isRowLockSupported } from 'typeorm-extension';
 import { PathEntity, RealmEntity } from '../../../../../adapters/database/domains/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
-import { runPathTransaction, unwindPaths } from './unwind.ts';
+import { buildPathRealmCondition, runPathTransaction, unwindPaths } from './unwind.ts';
 
 export type PathRepositoryAdapterContext = {
     repository: Repository<Path>,
@@ -33,7 +33,7 @@ export class PathRepositoryAdapter extends EntityRepositoryAdapter<Path> impleme
             realmRepository: createRealmNameResolver(ctx.realmRepository),
             // a folder is addressed by its FULL path, never by the single
             // segment `name`: the name repeats across the tree while the
-            // path is unique per realm
+            // path is unique per realm and among the global folders
             nameColumn: 'path',
             lockRows: options.lockRows,
         });
@@ -50,7 +50,7 @@ export class PathRepositoryAdapter extends EntityRepositoryAdapter<Path> impleme
         const prefix = `${entity.path}/`;
 
         const qb = this.repository.createQueryBuilder('path')
-            .where('path.realmId = :realmId', { realmId: entity.realmId })
+            .where(...buildPathRealmCondition(entity.realmId))
             .andWhere('path.path LIKE :prefix', { prefix: `${prefix}%` });
 
         if (this.options.lockRows) {

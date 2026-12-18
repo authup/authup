@@ -134,10 +134,10 @@ describe('http/controllers/entities/realm-default', () => {
         expect(entity.realmId).toEqual(masterRealmId);
     });
 
-    it('should create a path in the actor realm when an admin sends realmId: null', async () => {
+    it('should create a global path when an admin sends realmId: null', async () => {
         const entity = await createAsAdmin('/paths', { name: 'realm-default-null', realmId: null });
 
-        expect(entity.realmId).toEqual(masterRealmId);
+        expect(entity.realmId).toBeNull();
     });
 
     it('should create an identity provider in the actor realm when an admin sends realmId: null', async () => {

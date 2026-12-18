@@ -33,7 +33,7 @@ import { ValidationError, isEntityConflictError } from '@authup/errors';
 import { isValidupError, stringifyPath } from 'validup';
 import type { Logger } from '@authup/server-kit';
 import { describeError } from '../../../../utils/index.ts';
-import { ensurePath } from '../../../entities/path/helpers.ts';
+import { assertPathAssignable, ensurePath } from '../../../entities/path/helpers.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
 import type { IOAuth2AccessPolicyEvaluator } from '../../../oauth2/access-policy/types.ts';
 import type { IUserIdentityRepository } from '../../entities/index.ts';
@@ -233,27 +233,6 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
     }
 
     /**
-     * The realm assert `UserService.save` runs, for the one write path that
-     * never reaches it: `validateJoinColumns` and the database FK both prove
-     * the folder exists and neither proves it belongs to the user's realm.
-     */
-    protected async assertPathRealm(pathId: string, realmId: string | null): Promise<void> {
-        const path = await this.pathRepository.findOneById(pathId);
-
-        if (!path) {
-            throw new ValidationError('The path does not exist.');
-        }
-
-        if (!realmId) {
-            throw new ValidationError('A path needs a realm.');
-        }
-
-        if (path.realmId !== realmId) {
-            throw new ValidationError('The path belongs to another realm.');
-        }
-    }
-
-    /**
      * The provider's enrollment gate (`enrollmentEnabled` /
      * `enrollmentPolicyId`) over the user row a FIRST login would create; a
      * linked account never reaches it. Runs over the FINAL row (the default
@@ -352,11 +331,12 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
 
         // A mapped `pathId` never passes through UserService.save, so the realm
         // assert every other write runs has to run here: the FK proves the
-        // folder exists, not that it sits in the user's realm, and a foreign
+        // folder exists, not that the user may be filed in it, and a foreign
         // folder would travel on every `GET /users?include=path` of this realm
         // (the relation is deliberately ungated).
         if (attributesSelf.pathId) {
-            await this.assertPathRealm(
+            await assertPathAssignable(
+                this.pathRepository,
                 attributesSelf.pathId,
                 user ? user.realmId : identity.provider.realmId,
             );

@@ -24,6 +24,8 @@ import {
 import type { Role } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
 import type { ClientOwnedReadOptions, IClientRepository } from '../client/types.ts';
+import { assertPathAssignable } from '../path/helpers.ts';
+import type { IPathRepository } from '../path/types.ts';
 import type { IRealmRepository } from '../realm/types.ts';
 import { AbstractEntityService } from '@authup/server-kit';
 import type { IRoleRepository, IRoleService } from './types.ts';
@@ -40,6 +42,12 @@ export type RoleServiceContext = {
     repository: IRoleRepository;
     realmRepository: IRealmRepository;
     clientRepository: IClientRepository;
+    /**
+     * Optional so a caller that never writes a `pathId` needs no folder
+     * repository. A supplied `pathId` without it is refused, never accepted
+     * unchecked.
+     */
+    pathRepository?: IPathRepository;
 };
 
 const PERMISSION_NAMES = [
@@ -55,6 +63,8 @@ export class RoleService extends AbstractEntityService implements IRoleService {
 
     protected clientRepository: IClientRepository;
 
+    protected pathRepository?: IPathRepository;
+
     protected validator: RoleValidator;
 
     constructor(ctx: RoleServiceContext) {
@@ -62,6 +72,7 @@ export class RoleService extends AbstractEntityService implements IRoleService {
         this.repository = ctx.repository;
         this.realmRepository = ctx.realmRepository;
         this.clientRepository = ctx.clientRepository;
+        this.pathRepository = ctx.pathRepository;
         this.validator = new RoleValidator();
     }
 
@@ -224,6 +235,10 @@ export class RoleService extends AbstractEntityService implements IRoleService {
                 },
             );
 
+            if (validated.pathId) {
+                await assertPathAssignable(this.pathRepository, validated.pathId, entity.realmId);
+            }
+
             entity = this.repository.merge(entity, validated);
             await this.repository.checkUniqueness(validated, entity);
             await this.repository.save(entity);
@@ -250,6 +265,10 @@ export class RoleService extends AbstractEntityService implements IRoleService {
 
         applyOwningClientRealm(validated);
         validated.realmId = validated.realmId ?? null;
+
+        if (validated.pathId) {
+            await assertPathAssignable(this.pathRepository, validated.pathId, validated.realmId);
+        }
 
         await this.repository.checkUniqueness(validated);
 

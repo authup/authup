@@ -14,24 +14,23 @@ A name of a permission, role or policy addresses the clientless row only, never 
 
 | Category | Entities | `realmId: null` allowed |
 |----------|----------|--------------------------|
-| **Global-capable** | permission, role, scope, policy | Yes: building blocks reusable across realms |
-| **Realm-bound** | client, path, user, identity-provider | No |
+| **Global-capable** | permission, role, scope, policy, path | Yes: building blocks reusable across realms |
+| **Realm-bound** | client, user, identity-provider | No |
 | **Junction** | role-permission, user-role, etc. | Inherit the owner's realm |
 
 **Global uniqueness needs an extra index (#3559).** The `@Unique` tuples of the
-four global-capable tables contain `realm_id` (and `client_id` on permission and
-role), and every dialect treats NULLs as distinct, so the constraint enforces
-nothing for global rows. Migration
-`1788782400000-WidenClientSecretAndGlobalUniqueness` adds a unique index per
-table over the same tuple with NULLs coalesced onto `''`, declared on the entity
-as an unsynced, hand-named `@Index` (conventions.md -> *Database Migrations*).
-sqlite keeps the nullable unique alone (one file per container, no replica to
-race). Pre-existing duplicates abort the migration; merging them is the
-operator's (upgrading.md).
+five global-capable tables contain `realm_id` (and `client_id` on permission,
+role and policy), and every dialect treats NULLs as distinct, so the constraint
+enforces nothing for global rows. A unique index per table covers the same tuple
+with NULLs coalesced onto `''` (migration
+`1788782400000-WidenClientSecretAndGlobalUniqueness`, for `auth_paths`
+`1797595504463-GlobalFolders`), declared on the entity as an unsynced,
+hand-named `@Index` (conventions.md -> *Database Migrations*). sqlite keeps the
+nullable unique alone (one file per container, no replica to race).
 
 ### Global-capable entity reads
 
-**Both read paths of role, scope, permission and policy are realm-gated
+**Both read paths of role, scope, permission, policy and path are realm-gated
 (#3574).** `getMany` compiles `[<E>_READ, <E>_UPDATE, <E>_DELETE]`: append the
 condition on `conditional`, a constant-false `inArray('id', [])` on `deny`, the
 per-row drop loop on `post`. `getOne` runs `evaluateRecordOneOf` with the row's
@@ -89,7 +88,7 @@ permission read other realms' junction rows.
 **Absent and `null` `realmId` are the same input on create**, because common
 serializers drop null fields. The entity type decides what it means.
 
-- **Global-capable** (permission, role, scope, policy): no value is a GLOBAL
+- **Global-capable** (permission, role, scope, policy, path): no value is a GLOBAL
   row. The service does not default the realm;
   `evaluateRecord(..., { realm: validated.realmId ?? null })` decides whether
   the actor may create a global row, so a `realm_admin` omitting it gets 403.
@@ -103,11 +102,11 @@ serializers drop null fields. The entity type decides what it means.
   next boot (provisioning resolves `globalPermissions: ['*']` minus
   `REALM_ADMIN_EXCLUDED_PERMISSIONS`); `assignToRealmAdminRoles` grants a
   realm-scoped one to that realm's `realm_admin` immediately.
-- **Realm-bound** (client, user, path, identity-provider): no value is the
-  ACTOR's realm. `UserService.save`, `ClientService.save`, `PathService.create`
-  and `IdentityProviderController.write()` delete a `null` right after
-  validation: `realm_id` is NOT NULL and typeorm-extension's join-column check
-  skips null only on nullable columns, so a null answered 500.
+- **Realm-bound** (client, user, identity-provider): no value is the ACTOR's
+  realm. `UserService.save`, `ClientService.save` and
+  `IdentityProviderController.write()` delete a `null` right after validation:
+  `realm_id` is NOT NULL and typeorm-extension's join-column check skips null
+  only on nullable columns, so a null answered 500.
 - Rejected: absent = actor realm, null = global (the distinction is the
   defect); default from the actor's reach (one request would mean different
   things per caller).
@@ -121,6 +120,9 @@ serializers drop null fields. The entity type decides what it means.
   body's or `null`), so it never addresses a client-owned row of the same name;
 - no value with a UUID key looks up by id alone.
 
+A path has no upsert; its full path follows the same no-value rule on read,
+update and delete (topics/paths.md).
+
 Permission, role and policy share `findClientOwnedRowForSave`, which runs a
 `preEvaluateOneOf` over CREATE and UPDATE before the client lookup (no client
 existence probe) and validates the client id like create does.
@@ -130,8 +132,9 @@ realm create would write, so `PUT /users/alice` from a master admin never
 reaches another realm's `alice`. A UUID key stays a by-id lookup.
 
 A policy with a `parentId` and no `realmId` is global; there is no parent/child
-realm check, but attaching, detaching or deleting a child needs `PERMISSION_UPDATE`
-on the parent (before its type), and attaching to a built-in parent is refused.
+realm check (a path does check it), but attaching, detaching or deleting a
+child needs `PERMISSION_UPDATE` on the parent (before its type), and attaching
+to a built-in parent is refused.
 
 ### Realm immutability (an entity never moves between realms)
 

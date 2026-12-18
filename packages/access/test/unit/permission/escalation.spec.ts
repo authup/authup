@@ -121,6 +121,31 @@ describe('escalation prevention', () => {
         expect(isSupersetPolicyAware(parent, child)).toBe(true);
     });
 
+    it('should allow: identical restrictions filed in different folders', () => {
+        const build = (id: string, folder: Record<string, unknown>): PermissionPolicyBinding[] => {
+            const policy = {
+                type: BuiltInPolicyType.COMPOSITE,
+                id,
+                ...folder,
+                children: [{
+                    ...policyDeptX,
+                    id: `${id}-child`,
+                    ...folder,
+                }],
+            };
+
+            return [{ permission: { name: 'user_read' }, policies: [policy] }];
+        };
+
+        const filed = build('policy-a', { pathId: 'folder-a', path: { id: 'folder-a', path: 'forum' } });
+
+        expect(isSupersetPolicyAware(filed, build('policy-b', {
+            pathId: 'folder-b',
+            path: { id: 'folder-b', path: 'billing' },
+        }))).toBe(true);
+        expect(isSupersetPolicyAware(filed, build('policy-c', { pathId: null }))).toBe(true);
+    });
+
     it('should allow: same policy by id even as distinct objects (identity, not reference)', () => {
         const parentPolicy = { type: BuiltInPolicyType.ATTRIBUTES, id: 'realm-bound-id' };
         const childPolicy = { type: BuiltInPolicyType.ATTRIBUTES, id: 'realm-bound-id' };

@@ -5,15 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 import type { User } from '@authup/core-kit';
+import type { PathProvisioningRelations } from '../path/index.ts';
 import type { BaseProvisioningEntity } from '../types.ts';
 
-export type UserProvisioningRelations = {
-    /**
-     * File the user under the folder with this full path. The folder and its
-     * missing parents are created when the path does not exist yet.
-     */
-    path?: string,
-
+export type UserProvisioningRelations = PathProvisioningRelations & {
     /**
      * Assign user to specific client permissions of the same realm.
      */

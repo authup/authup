@@ -29,6 +29,8 @@ import {
 } from '@authup/core-kit';
 import type { Policy } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
+import { assertPathAssignable } from '../path/helpers.ts';
+import type { IPathRepository } from '../path/types.ts';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IPolicyTypeRegistry } from '../../security/policy/types.ts';
 import {
@@ -86,6 +88,12 @@ export type PolicyServiceContext = {
     realmRepository: IRealmRepository;
     clientRepository: IClientRepository;
     /**
+     * Optional so a caller that never writes a `pathId` needs no folder
+     * repository. A supplied `pathId` without it is refused, never accepted
+     * unchecked.
+     */
+    pathRepository?: IPathRepository;
+    /**
      * The process's policy types: their validators decide which options a
      * policy stores (a type absent here accepts none), and their
      * descriptions are served to the UI.
@@ -106,6 +114,8 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
     protected clientRepository: IClientRepository;
 
+    protected pathRepository?: IPathRepository;
+
     protected validator: PolicyValidator;
 
     protected attributesValidator: PolicyAttributesValidator;
@@ -117,6 +127,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         this.repository = ctx.repository;
         this.realmRepository = ctx.realmRepository;
         this.clientRepository = ctx.clientRepository;
+        this.pathRepository = ctx.pathRepository;
         this.policyTypes = ctx.policyTypes;
         this.validator = new PolicyValidator();
         this.attributesValidator = new PolicyAttributesValidator(ctx.policyTypes.validators);
@@ -333,6 +344,10 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             data: { [BuiltInPolicyType.ATTRIBUTES]: validated },
         });
 
+        if (validated.pathId) {
+            await assertPathAssignable(this.pathRepository, validated.pathId, validated.realmId);
+        }
+
         await this.repository.checkUniqueness(validated);
 
         entity = this.repository.create(validated);
@@ -413,6 +428,10 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                     owner: (row) => row.clientId ?? null,
                 },
             );
+
+            if (validated.pathId) {
+                await assertPathAssignable(this.pathRepository, validated.pathId, stored.realmId);
+            }
 
             await this.repository.checkUniqueness(validated, stored);
 
@@ -514,6 +533,10 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 data: { [BuiltInPolicyType.ATTRIBUTES]: child },
             });
 
+            if (child.pathId) {
+                await assertPathAssignable(this.pathRepository, child.pathId, child.realmId);
+            }
+
             await this.evaluateChildren(actor, child.children, ownerClientId, realmId);
         }
     }
@@ -568,11 +591,12 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
         extendObject(validated, attributes);
 
-        // each child is a policy of its own: validated here, with its own type's validator
+        // each child is a new policy of its own, on an update too: validated here
+        // as a create, with its own type's validator
         if (Array.isArray(data.children)) {
             if (resolvedType === BuiltInPolicyType.COMPOSITE) {
                 const promises = data.children.map(
-                    (child) => this.validate(child, group),
+                    (child) => this.validate(child, ValidatorGroup.CREATE),
                 );
 
                 validated.children = await Promise.all(promises);

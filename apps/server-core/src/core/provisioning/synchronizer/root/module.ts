@@ -12,12 +12,15 @@ import type {
     RootProvisioningEntity,
     ScopeProvisioningEntity,
 } from '../../entities/index.ts';
+import type { PathProvisioningEntity } from '../../entities/path/index.ts';
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
 import type { IProvisioningSynchronizer } from '../../types.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { RootProvisioningSynchronizerContext } from './types.ts';
 
 export class GraphProvisioningSynchronizer extends BaseProvisioningSynchronizer<RootProvisioningEntity> {
+    protected pathSynchronizer: IProvisioningSynchronizer<PathProvisioningEntity>;
+
     protected policySynchronizer: IProvisioningSynchronizer<PolicyProvisioningEntity>;
 
     protected realmSynchronizer: IProvisioningSynchronizer<RealmProvisioningEntity>;
@@ -31,6 +34,7 @@ export class GraphProvisioningSynchronizer extends BaseProvisioningSynchronizer<
     constructor(ctx: RootProvisioningSynchronizerContext) {
         super();
 
+        this.pathSynchronizer = ctx.pathSynchronizer;
         this.policySynchronizer = ctx.policySynchronizer;
         this.permissionSynchronizer = ctx.permissionSynchronizer;
         this.realmSynchronizer = ctx.realmSynchronizer;
@@ -40,6 +44,12 @@ export class GraphProvisioningSynchronizer extends BaseProvisioningSynchronizer<
 
     async synchronize(input: RootProvisioningEntity): Promise<RootProvisioningEntity> {
         const output : RootProvisioningEntity = {};
+
+        // Folders first: every entity below may be filed under one, and an
+        // entry declared here gives such a folder its display name.
+        if (input.paths) {
+            output.paths = await this.pathSynchronizer.synchronizeMany(input.paths);
+        }
 
         if (input.policies) {
             output.policies = await this.policySynchronizer.synchronizeMany(input.policies);

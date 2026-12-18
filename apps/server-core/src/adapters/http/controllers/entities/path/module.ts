@@ -101,12 +101,10 @@ export class PathController {
      * reachable by name only percent-encoded (`sales%2Fberlin`): a raw
      * separator is more than one route segment and no route serves it.
      *
-     * On the FLAT mount the name lookup carries no realm predicate, so a full
-     * path is resolved across every realm and the post-fetch realm match then
-     * refuses a foreign row (the scope and key precedent). `sources` exists in
-     * every realm running federated logins, so a caller naming one without the
-     * nested `/realms/:realmId` mount can be answered 403 over a folder its own
-     * realm holds too.
+     * On the FLAT mount a full path addresses the GLOBAL folder, for the read
+     * and both writes alike: the same path may exist in every realm, so a
+     * realm's folder is named by id or through the nested `/realms/:realmId`
+     * mount.
      */
     @DQuerySchema(EntityType.PATH, 'record')
     @DGet('/:id', [ForceLoggedInMiddleware])

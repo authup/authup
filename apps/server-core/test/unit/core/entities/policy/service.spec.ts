@@ -29,22 +29,28 @@ import { z } from 'zod';
 import { PolicyService } from '../../../../../src/core/entities/policy/service.ts';
 import { PolicyTypeRegistry } from '../../../../../src/core/security/policy/registry.ts';
 import { FakeClientRepository } from '../client/fake-repository.ts';
+import { FakePathRepository } from '../path/fake-repository.ts';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { readEvaluatedRecordRealms } from '../../helpers/index.ts';
 import { FakePolicyRepository } from './fake-repository.ts';
+import { createFakePath } from '../../../../utils/domains/index.ts';
+import { createFakeTimePolicy } from '../../../../utils/domains/policy.ts';
 
 describe('core/entities/policy/service', () => {
     let repository: FakePolicyRepository;
     let realmRepository: FakeRealmRepository;
+    let pathRepository: FakePathRepository;
     let service: PolicyService;
 
     beforeEach(() => {
         repository = new FakePolicyRepository();
         realmRepository = new FakeRealmRepository();
+        pathRepository = new FakePathRepository();
         service = new PolicyService({
             repository,
             realmRepository,
             clientRepository: new FakeClientRepository(),
+            pathRepository,
             policyTypes: new PolicyTypeRegistry(),
         });
     });
@@ -1382,6 +1388,195 @@ describe('core/entities/policy/service', () => {
                     PermissionName.PERMISSION_DELETE,
                     PermissionName.PERMISSION_CREATE,
                 ],
+            });
+        });
+    });
+
+    // validateJoinColumns proves only that the referenced row exists, so the
+    // realm of the folder is checked here.
+    describe('path (folder)', () => {
+        const clientId = randomUUID();
+        const realmId = randomUUID();
+
+        beforeEach(() => {
+            repository.onValidateJoinColumns((input) => {
+                if (input.clientId === clientId) {
+                    input.client = { id: clientId, realmId } as Policy['client'];
+                }
+            });
+        });
+
+        const seedFolder = (folderRealmId: string | null) => pathRepository.seed(createFakePath({
+            realmId: folderRealmId,
+            path: 'forum',
+        })).id;
+
+        const seedTimePolicy = (rowRealmId: string | null) => repository.seed({
+            id: randomUUID(),
+            ...createFakeTimePolicy(),
+            builtIn: false,
+            realmId: rowRealmId,
+        } as Partial<Policy>);
+
+        it.each([
+            ['a folder of its own realm', realmId, realmId],
+            ['a folder whose realm id is spelled in another case', realmId, realmId.toUpperCase()],
+            ['a global folder', realmId, null],
+            ['a global folder when the row is global', null, null],
+        ])('should file the row under %s', async (_name, rowRealmId, folderRealmId) => {
+            const pathId = seedFolder(folderRealmId);
+
+            const created = await service.create({
+                ...createFakeTimePolicy(),
+                realmId: rowRealmId,
+                pathId,
+            }, createAllowAllActor());
+
+            expect(created.pathId).toBe(pathId);
+
+            const entity = seedTimePolicy(rowRealmId);
+            const updated = await service.update(entity.id, { pathId }, createAllowAllActor());
+
+            expect(updated.pathId).toBe(pathId);
+            expect((await service.update(entity.id, { pathId: null }, createAllowAllActor())).pathId).toBeNull();
+        });
+
+        it.each([
+            ['a folder of another realm', realmId, randomUUID()],
+            ['a folder of a realm when the row is global', null, realmId],
+        ])('should refuse %s', async (_name, rowRealmId, folderRealmId) => {
+            const pathId = seedFolder(folderRealmId);
+
+            await expect(service.create({
+                ...createFakeTimePolicy(),
+                realmId: rowRealmId,
+                pathId,
+            }, createAllowAllActor())).rejects.toThrow('The path belongs to another realm.');
+
+            const entity = seedTimePolicy(rowRealmId);
+
+            await expect(service.update(entity.id, { pathId }, createAllowAllActor()))
+                .rejects.toThrow('The path belongs to another realm.');
+            expect((await repository.findOneById(entity.id))!.pathId).toBeUndefined();
+        });
+
+        it('should check a client-owned row without a realm against the realm of its client', async () => {
+            const pathId = seedFolder(realmId);
+            const created = await service.create({
+                ...createFakeTimePolicy(),
+                clientId,
+                pathId,
+            }, createAllowAllActor());
+
+            expect(created.realmId).toBe(realmId);
+            expect(created.pathId).toBe(pathId);
+
+            await expect(service.create({
+                ...createFakeTimePolicy(),
+                clientId,
+                pathId: seedFolder(randomUUID()),
+            }, createAllowAllActor())).rejects.toThrow('The path belongs to another realm.');
+        });
+
+        it('should answer the permission gate before the folder', async () => {
+            const pathId = seedFolder(randomUUID());
+            const rowRealmId = realmId;
+            const entity = seedTimePolicy(rowRealmId);
+            const actor = createAllowAllActor();
+
+            actor.permissionEvaluator.deny('evaluate');
+
+            await expect(service.create({
+                ...createFakeTimePolicy(),
+                realmId,
+                pathId,
+            }, actor)).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+            await expect(service.update(entity.id, { pathId }, actor))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+        });
+
+        it('should keep the options of a policy when only the folder changes', async () => {
+            const pathId = seedFolder(realmId);
+            const entity = seedTimePolicy(realmId);
+
+            const updated = await service.update(entity.id, { pathId }, createAllowAllActor());
+
+            expect(updated).toMatchObject({
+                pathId,
+                start: '08:00:00',
+                end: '16:00:00',
+            });
+        });
+
+        it('should file a policy of a type without a validator', async () => {
+            const pathId = seedFolder(null);
+
+            const created = await service.create({
+                name: 'unregistered-type',
+                type: 'unregistered',
+                pathId,
+            }, createAllowAllActor());
+
+            expect(created.pathId).toBe(pathId);
+        });
+
+        describe('nested children', () => {
+            const tree = (child: Record<string, any>) => ({
+                name: 'filed-tree',
+                type: BuiltInPolicyType.COMPOSITE,
+                children: [{
+                    name: 'filed-branch',
+                    type: BuiltInPolicyType.COMPOSITE,
+                    children: [{ ...createFakeTimePolicy(), ...child }],
+                }],
+            });
+
+            it('should refuse a child naming a folder of another realm', async () => {
+                const input = tree({ realmId, pathId: seedFolder(randomUUID()) });
+
+                await expect(service.create(input, createAllowAllActor()))
+                    .rejects.toThrow('The path belongs to another realm.');
+
+                const entity = seed('filed-root');
+
+                await expect(service.update(entity.id, { children: input.children }, createAllowAllActor()))
+                    .rejects.toThrow('The path belongs to another realm.');
+            });
+
+            it('should file a child nested in an update under a global folder', async () => {
+                const pathId = seedFolder(null);
+                const entity = seed('filed-root');
+
+                const updated = await service.update(
+                    entity.id,
+                    { children: tree({ pathId }).children },
+                    createAllowAllActor(),
+                );
+
+                expect(updated.children[0]!.children[0]!.pathId).toBe(pathId);
+            });
+
+            it('should check each child against its own realm', async () => {
+                const pathId = seedFolder(realmId);
+
+                const created = await service.create(tree({ realmId, pathId }), createAllowAllActor());
+
+                expect(created.children[0]!.children[0]!.pathId).toBe(pathId);
+                expect(created.pathId).toBeUndefined();
+            });
+
+            it('should check the child of a client-owned policy against the realm of the client', async () => {
+                const created = await service.create({
+                    ...tree({ pathId: seedFolder(realmId) }),
+                    clientId,
+                }, createAllowAllActor());
+
+                expect(created.children[0]!.children[0]!.realmId).toBe(realmId);
+
+                await expect(service.create({
+                    ...tree({ pathId: seedFolder(randomUUID()) }),
+                    clientId,
+                }, createAllowAllActor())).rejects.toThrow('The path belongs to another realm.');
             });
         });
     });

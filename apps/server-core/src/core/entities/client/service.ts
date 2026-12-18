@@ -15,7 +15,7 @@ import {
     scopeReadQuery,
 } from '@authup/access';
 import { OAuth2TokenGrant } from '@authup/specs';
-import { ValidatorGroup, isPropertySet, isUUID } from '@authup/kit';
+import { ValidatorGroup, isUUID } from '@authup/kit';
 import { EntityNotFoundError, InternalError, ValidationError } from '@authup/errors';
 import {
     CLIENT_RESERVED_NAMES,
@@ -32,6 +32,7 @@ import {
 import type { Client } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
+import { assertPathAssignable } from '../path/helpers.ts';
 import type { IPathRepository } from '../path/types.ts';
 import type { IPermissionRepository } from '../permission/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';
@@ -344,7 +345,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                     // A UUID key names one specific row and needs no realm.
                     return await this.repository.findOneWithSecret(where);
                 }
- 
+
                 // Without a realm a name key addresses the row a create with
                 // the same body would write: the actor's realm. An actor
                 // without one cannot create here either, so it matches
@@ -427,13 +428,6 @@ export class ClientService extends AbstractEntityService implements IClientServi
 
         await this.repository.validateJoinColumns(validated);
         await this.repository.checkUniqueness(validated, entity || undefined);
-
-        // Outside the write transaction below: this read would take a second
-        // pooled connection while that one is pinned (#3526). The create
-        // branch runs it further down, after the realm defaulting.
-        if (entity && isPropertySet(validated, 'pathId') && validated.pathId) {
-            await this.assertPathRealm(validated.pathId, entity.realmId);
-        }
 
         // Only a changed reference is checked: an edit echoing a binding an
         // older release accepted must still save.
@@ -521,6 +515,12 @@ export class ClientService extends AbstractEntityService implements IClientServi
                     }
                 }
 
+                // Outside the write transaction below: this read would take a
+                // second pooled connection while that one is pinned (#3526).
+                if (validated.pathId) {
+                    await assertPathAssignable(this.pathRepository, validated.pathId, stored.realmId);
+                }
+
                 if (next.authMethod === ClientAuthMethod.SECRET) {
                     if (!input.secret && !next.secret) {
                         input.secret = credentialsService.generateSecret();
@@ -598,10 +598,6 @@ export class ClientService extends AbstractEntityService implements IClientServi
             }
         }
 
-        if (isPropertySet(validated, 'pathId') && validated.pathId) {
-            await this.assertPathRealm(validated.pathId, validated.realmId ?? null);
-        }
-
         this.assertAccessPolicyRealm(validated, validated.realmId ?? null, null);
 
         await evaluateRecord(actor.permissionEvaluator, {
@@ -609,6 +605,10 @@ export class ClientService extends AbstractEntityService implements IClientServi
             realm: validated.realmId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: validated },
         });
+
+        if (validated.pathId) {
+            await assertPathAssignable(this.pathRepository, validated.pathId, validated.realmId ?? null);
+        }
 
         entity = this.repository.create(validated);
 
@@ -650,31 +650,6 @@ export class ClientService extends AbstractEntityService implements IClientServi
             actor,
             await this.tokenExchangeCapabilityRepository.findManyBy({ clientId }),
         );
-    }
-
-    // validateJoinColumns proves the folder exists, not that it sits in the
-    // row's realm. A folder is realm-bound, so a cross-realm reference is
-    // refused here, like a cross-realm parent on the folder itself.
-    protected async assertPathRealm(pathId: string, realmId: string | null): Promise<void> {
-        if (!this.pathRepository) {
-            throw new ValidationError('Paths are not available.');
-        }
-
-        const path = await this.pathRepository.findOneById(pathId);
-
-        if (!path) {
-            throw new ValidationError('The path does not exist.');
-        }
-
-        // a realm-less row can reach no folder at all, which is a different
-        // refusal from naming a foreign one (PathService.create's wording)
-        if (!realmId) {
-            throw new ValidationError('A path needs a realm.');
-        }
-
-        if (path.realmId !== realmId) {
-            throw new ValidationError('The path belongs to another realm.');
-        }
     }
 
     // validateJoinColumns loads the referenced policy onto the input. It may

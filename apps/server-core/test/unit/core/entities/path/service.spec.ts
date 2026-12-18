@@ -101,7 +101,7 @@ describe('core/entities/path/service', () => {
                 path: 'sales/berlin',
             });
 
-            const result = await service.getOne('sales/berlin', createAllowAllActor());
+            const result = await service.getOne('sales/berlin', createAllowAllActor(), { realmKey: realmId });
 
             expect(result.id).toBe(entity.id);
         });
@@ -113,16 +113,84 @@ describe('core/entities/path/service', () => {
         });
     });
 
+    describe('key of a global and a realm folder with one path', () => {
+        let globalForum: Path;
+        let realmForum: Path;
+
+        // the realm folder is seeded first, so a lookup open to every realm finds it
+        beforeEach(() => {
+            realmForum = seedPath({ name: 'forum', path: 'forum' });
+            globalForum = seedPath({
+                name: 'forum',
+                path: 'forum',
+                realmId: null,
+            });
+        });
+
+        it('should address the global folder by path without a realm', async () => {
+            const actor = createAllowAllActor();
+
+            expect((await service.getOne('forum', actor)).id).toBe(globalForum.id);
+            expect((await service.update('forum', { displayName: 'Forum' }, actor)).id).toBe(globalForum.id);
+            expect((await service.delete('forum', actor)).id).toBe(globalForum.id);
+
+            expect(await repository.findOneById(realmForum.id)).not.toBeNull();
+        });
+
+        it('should address the realm folder by path with a realm', async () => {
+            const actor = createAllowAllActor();
+            const options = { realmKey: realmId };
+
+            expect((await service.getOne('forum', actor, options)).id).toBe(realmForum.id);
+            expect((await service.update('forum', { displayName: 'Forum' }, actor, options)).id).toBe(realmForum.id);
+            expect((await service.delete('forum', actor, options)).id).toBe(realmForum.id);
+
+            expect(await repository.findOneById(globalForum.id)).not.toBeNull();
+        });
+
+        it('should address either folder by id', async () => {
+            const actor = createAllowAllActor();
+
+            for (const { id } of [globalForum, realmForum]) {
+                expect((await service.getOne(id, actor)).id).toBe(id);
+                expect((await service.update(id, { displayName: 'Forum' }, actor)).id).toBe(id);
+                expect((await service.delete(id, actor)).id).toBe(id);
+            }
+        });
+
+        it('should not fall back to a realm folder', async () => {
+            await repository.remove(globalForum);
+
+            await expect(
+                service.getOne('forum', createAllowAllActor()),
+            ).rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+        });
+    });
+
     describe('create', () => {
         it('should create a root folder', async () => {
             const actor = createNonMasterRealmActor(realmId);
 
-            const result = await service.create({ name: 'sales' }, actor);
+            const result = await service.create({ name: 'sales', realmId }, actor);
 
             expect(result.name).toBe('sales');
             expect(result.path).toBe('sales');
             expect(result.parentId).toBeNull();
             expect(result.realmId).toBe(realmId);
+        });
+
+        it.each([
+            ['without a realm', {}],
+            ['with a null realm', { realmId: null }],
+        ])('should create a global folder %s', async (_label, input) => {
+            const actor = createNonMasterRealmActor(realmId);
+
+            const result = await service.create({ name: 'sales', ...input }, actor);
+
+            expect(result.realmId).toBeNull();
+            expect((await repository.findOneById(result.id))!.realmId).toBeNull();
+            expect(readEvaluatedRecordRealms(actor.permissionEvaluator, PermissionName.PATH_CREATE))
+                .toEqual([null]);
         });
 
         it('should derive the path from the parent', async () => {
@@ -135,6 +203,7 @@ describe('core/entities/path/service', () => {
                 {
                     name: 'berlin',
                     parentId: parent.id,
+                    realmId,
                 },
                 createNonMasterRealmActor(realmId),
             );
@@ -169,10 +238,51 @@ describe('core/entities/path/service', () => {
                     {
                         name: 'berlin',
                         parentId: parent.id,
+                        realmId,
                     },
                     createNonMasterRealmActor(realmId),
                 ),
             ).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+        });
+
+        it('should accept a parent whose realm id is spelled in another case', async () => {
+            const parent = seedPath({
+                name: 'sales',
+                path: 'sales',
+                realmId: realmId.toUpperCase(),
+            });
+
+            const result = await service.create({
+                name: 'berlin',
+                parentId: parent.id,
+                realmId,
+            }, createAllowAllActor());
+
+            expect(result.path).toBe('sales/berlin');
+        });
+
+        it('should refuse a global folder under a realm folder', async () => {
+            const parent = seedPath({ name: 'sales', path: 'sales' });
+
+            await expect(
+                service.create({ name: 'berlin', parentId: parent.id }, createAllowAllActor()),
+            ).rejects.toThrow('The parent path belongs to another realm.');
+        });
+
+        it('should refuse a realm folder under a global folder', async () => {
+            const parent = seedPath({
+                name: 'sales',
+                path: 'sales',
+                realmId: null,
+            });
+
+            await expect(
+                service.create({
+                    name: 'berlin',
+                    parentId: parent.id,
+                    realmId,
+                }, createAllowAllActor()),
+            ).rejects.toThrow('The parent path belongs to another realm.');
         });
 
         it('should refuse a parent that does not exist', async () => {
@@ -184,12 +294,6 @@ describe('core/entities/path/service', () => {
                     },
                     createNonMasterRealmActor(realmId),
                 ),
-            ).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
-        });
-
-        it('should refuse a missing realm for a realm-less actor', async () => {
-            await expect(
-                service.create({ name: 'sales' }, createAllowAllActor()),
             ).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
         });
     });
@@ -224,6 +328,31 @@ describe('core/entities/path/service', () => {
             expect((await repository.findOneById(east.id))!.parentId).toBe(berlin.id);
 
             expect(repository.transactionCalls).toBe(1);
+        });
+
+        it('should leave a realm folder untouched when a global folder of the same path is renamed', async () => {
+            const globalForum = seedPath({
+                name: 'forum',
+                path: 'forum',
+                realmId: null,
+            });
+            const globalChild = seedPath({
+                name: 'a',
+                path: 'forum/a',
+                parentId: globalForum.id,
+                realmId: null,
+            });
+            const realmForum = seedPath({ name: 'forum', path: 'forum' });
+            const realmChild = seedPath({
+                name: 'a',
+                path: 'forum/a',
+                parentId: realmForum.id,
+            });
+
+            await service.update(globalForum.id, { name: 'board' }, createAllowAllActor());
+
+            expect((await repository.findOneById(globalChild.id))!.path).toBe('board/a');
+            expect((await repository.findOneById(realmChild.id))!.path).toBe('forum/a');
         });
 
         it('should read the row, its parent and its descendants through the locked repository', async () => {
@@ -299,7 +428,7 @@ describe('core/entities/path/service', () => {
             sales.path = 'marketing';
             berlin.path = 'marketing/berlin';
 
-            vi.spyOn(repository, 'findOneByIdOrName').mockResolvedValueOnce(stale);
+            vi.spyOn(repository, 'findOneBy').mockResolvedValueOnce(stale);
 
             const result = await service.update(sales.id, { name: 'sales-eu' }, createAllowAllActor());
 
@@ -516,9 +645,9 @@ describe('core/entities/path/service', () => {
             const renameConcurrently = (folder: Path, child: Path | undefined, name: string) => {
                 repository.beforeTransaction = async () => {
                     await repository.save({
-                        ...folder, 
-                        name, 
-                        path: name, 
+                        ...folder,
+                        name,
+                        path: name,
                     });
 
                     if (child) {
@@ -573,9 +702,9 @@ describe('core/entities/path/service', () => {
 
                 repository.beforeTransaction = async () => {
                     await repository.save({
-                        ...target, 
-                        parentId: null, 
-                        path: 'target', 
+                        ...target,
+                        parentId: null,
+                        path: 'target',
                     });
                 };
 

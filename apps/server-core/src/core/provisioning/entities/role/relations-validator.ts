@@ -9,11 +9,14 @@ import { RealmScope } from '@authup/access';
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
+import { mountPathRelations } from '../path/utils.ts';
 import type { RoleProvisioningRelations } from './types.ts';
 
 export class RoleProvisioningRelationsValidator extends Container<RoleProvisioningRelations> {
     protected initialize() {
         super.initialize();
+
+        mountPathRelations(this);
 
         this.mount('realmPermissions', { optional: true }, createValidator(
             z.array(z.string()),

@@ -39,17 +39,19 @@ import {
 } from '@authup/server-test-kit';
 import { FakePolicyRepository } from '../policy/fake-repository.ts';
 import { FakeClientRepository } from '../client/fake-repository.ts';
+import { FakePathRepository } from '../path/fake-repository.ts';
 import { FakeRealmRepository } from '../realm/fake-repository.ts';
 import { createClientMatchActor, readEvaluatedRecordRealms } from '../../helpers/index.ts';
 import { FakeRoleRepository } from '../role/fake-repository.ts';
 import { FakePermissionRepository } from './fake-repository.ts';
-import { createFakePermission } from '../../../../utils/domains/index.ts';
+import { createFakePath, createFakePermission } from '../../../../utils/domains/index.ts';
 
 const defaultPolicyId = randomUUID();
 
 describe('core/entities/permission/service', () => {
     let repository: FakePermissionRepository;
     let realmRepository: FakeRealmRepository;
+    let pathRepository: FakePathRepository;
     let roleRepository: FakeRoleRepository;
     let rolePermissionRepository: FakeEntityRepository<RolePermission>;
     let policyRepository: FakePolicyRepository;
@@ -59,6 +61,7 @@ describe('core/entities/permission/service', () => {
     beforeEach(() => {
         repository = new FakePermissionRepository();
         realmRepository = new FakeRealmRepository();
+        pathRepository = new FakePathRepository();
         roleRepository = new FakeRoleRepository();
         roleRepository.seed([{
             id: randomUUID(),
@@ -81,6 +84,7 @@ describe('core/entities/permission/service', () => {
             repository,
             realmRepository,
             clientRepository: new FakeClientRepository(),
+            pathRepository,
             roleRepository,
             rolePermissionRepository,
             policyRepository,
@@ -938,6 +942,103 @@ describe('core/entities/permission/service', () => {
             expect(owners).toContain(clientId);
             expect(owners).toContain(null);
             expect(actor.permissionEvaluator.compileCalls[0]!.clientAttributeName).toEqual('clientId');
+        });
+    });
+
+    // validateJoinColumns proves only that the referenced row exists, so the
+    // realm of the folder is checked here.
+    describe('path (folder)', () => {
+        const clientId = randomUUID();
+        const realmId = randomUUID();
+
+        beforeEach(() => {
+            repository.onValidateJoinColumns((input) => {
+                if (input.clientId === clientId) {
+                    input.client = { id: clientId, realmId } as Permission['client'];
+                }
+            });
+        });
+
+        const seedFolder = (folderRealmId: string | null) => pathRepository.seed(createFakePath({
+            realmId: folderRealmId,
+            path: 'forum',
+        })).id;
+
+        it.each([
+            ['a folder of its own realm', realmId, realmId],
+            ['a folder whose realm id is spelled in another case', realmId, realmId.toUpperCase()],
+            ['a global folder', realmId, null],
+            ['a global folder when the row is global', null, null],
+        ])('should file the row under %s', async (_name, rowRealmId, folderRealmId) => {
+            const pathId = seedFolder(folderRealmId);
+
+            const created = await service.create({
+                ...createFakePermission(),
+                realmId: rowRealmId,
+                pathId,
+            }, createAllowAllActor());
+
+            expect(created.pathId).toBe(pathId);
+
+            const entity = repository.seed(createFakePermission({ realmId: rowRealmId }));
+            const updated = await service.update(entity.id, { pathId }, createAllowAllActor());
+
+            expect(updated.pathId).toBe(pathId);
+            expect((await service.update(entity.id, { pathId: null }, createAllowAllActor())).pathId).toBeNull();
+        });
+
+        it.each([
+            ['a folder of another realm', realmId, randomUUID()],
+            ['a folder of a realm when the row is global', null, realmId],
+        ])('should refuse %s', async (_name, rowRealmId, folderRealmId) => {
+            const pathId = seedFolder(folderRealmId);
+
+            await expect(service.create({
+                ...createFakePermission(),
+                realmId: rowRealmId,
+                pathId,
+            }, createAllowAllActor())).rejects.toThrow('The path belongs to another realm.');
+
+            const entity = repository.seed(createFakePermission({ realmId: rowRealmId }));
+
+            await expect(service.update(entity.id, { pathId }, createAllowAllActor()))
+                .rejects.toThrow('The path belongs to another realm.');
+            expect((await repository.findOneById(entity.id))!.pathId).toBeUndefined();
+        });
+
+        it('should check a client-owned row without a realm against the realm of its client', async () => {
+            const pathId = seedFolder(realmId);
+            const created = await service.create({
+                ...createFakePermission(),
+                clientId,
+                pathId,
+            }, createAllowAllActor());
+
+            expect(created.realmId).toBe(realmId);
+            expect(created.pathId).toBe(pathId);
+
+            await expect(service.create({
+                ...createFakePermission(),
+                clientId,
+                pathId: seedFolder(randomUUID()),
+            }, createAllowAllActor())).rejects.toThrow('The path belongs to another realm.');
+        });
+
+        it('should answer the permission gate before the folder', async () => {
+            const pathId = seedFolder(randomUUID());
+            const rowRealmId = realmId;
+            const entity = repository.seed(createFakePermission({ realmId: rowRealmId }));
+            const actor = createAllowAllActor();
+
+            actor.permissionEvaluator.deny('evaluate');
+
+            await expect(service.create({
+                ...createFakePermission(),
+                realmId,
+                pathId,
+            }, actor)).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+            await expect(service.update(entity.id, { pathId }, actor))
+                .rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
         });
     });
 });

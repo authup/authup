@@ -116,11 +116,12 @@ describe('src/http/controllers/path', () => {
 
     it('should list the subtree through the path prefix filter', async () => {
         // `sales/~` is the simple dialect's startsWith: the DESCENDANTS, never
-        // the folder itself, so the two queries together are the subtree.
+        // the folder itself, so the two queries together are the subtree. The
+        // realm filter keeps folders of other specs out of the answer.
         const descendants = await httpRequest(
             suite,
             'GET',
-            `/paths?filter[path]=${encodeURIComponent('sales/~')}`,
+            `/paths?filter[realmId]=${realm.id}&filter[path]=${encodeURIComponent('sales/~')}`,
             { headers: { Authorization: ADMIN_AUTHORIZATION } },
         );
 
@@ -133,7 +134,7 @@ describe('src/http/controllers/path', () => {
         const self = await httpRequest(
             suite,
             'GET',
-            '/paths?filter[path]=sales',
+            `/paths?filter[realmId]=${realm.id}&filter[path]=sales`,
             { headers: { Authorization: ADMIN_AUTHORIZATION } },
         );
 
@@ -182,17 +183,87 @@ describe('src/http/controllers/path', () => {
         );
     });
 
-    // The flat mount carries no realm, so the name resolves across realms:
-    // a name unique to this spec is what makes the answer unambiguous.
-    it('should resolve a folder by its full path on the flat mount', async () => {
+    it('should address the global folder by its full path on the flat mount', async () => {
         const { data: folder } = await suite.client.path.create({
             name: 'flat-read-3632',
             realmId: realm.id,
         });
 
-        const response = await suite.client.get('paths/flat-read-3632');
+        await expectClientError(
+            () => suite.client.get('paths/flat-read-3632'),
+            { status: 404 },
+        );
 
-        expect(response.data.data.id).toEqual(folder.id);
+        const { data: globalFolder } = await suite.client.path.create({ name: 'flat-read-3632' });
+
+        expect(globalFolder.realmId).toBeNull();
+
+        const flat = await suite.client.get('paths/flat-read-3632');
+
+        expect(flat.data.data.id).toEqual(globalFolder.id);
+
+        const nested = await suite.client.get(`realms/${realm.id}/paths/flat-read-3632`);
+
+        expect(nested.data.data.id).toEqual(folder.id);
+
+        await suite.client.path.delete('flat-read-3632');
+
+        expect((await suite.client.path.getOne(folder.id)).data.id).toEqual(folder.id);
+        await expectClientError(
+            () => suite.client.path.getOne(globalFolder.id),
+            { status: 404 },
+        );
+    });
+
+    it('should refuse a second global folder with the same path', async () => {
+        const { data: root } = await suite.client.path.create({ name: 'global-duplicate' });
+
+        await suite.client.path.create({ name: 'child', parentId: root.id });
+
+        await expectClientError(
+            () => suite.client.path.create({ name: 'global-duplicate' }),
+            { status: 409 },
+        );
+        await expectClientError(
+            () => suite.client.path.create({ name: 'child', parentId: root.id }),
+            { status: 409 },
+        );
+
+        const { data: other } = await suite.client.path.create({ name: 'global-other' });
+
+        await expectClientError(
+            () => suite.client.path.update(other.id, { name: 'global-duplicate' }),
+            { status: 409 },
+        );
+
+        await suite.client.path.delete(root.id);
+        await suite.client.path.delete(other.id);
+    });
+
+    it('should rename a global folder without touching a realm folder of the same path', async () => {
+        const create = async (realmId: string | null) => {
+            const { data: root } = await suite.client.path.create({ name: 'global-rename', realmId });
+            const { data: child } = await suite.client.path.create({
+                name: 'child',
+                parentId: root.id,
+                realmId,
+            });
+
+            return { root, child };
+        };
+
+        const globalTree = await create(null);
+        const realmTree = await create(realm.id);
+
+        expect(globalTree.root.realmId).toBeNull();
+        expect(globalTree.child.realmId).toBeNull();
+
+        await suite.client.path.update(globalTree.root.id, { name: 'global-renamed' });
+
+        expect((await suite.client.path.getOne(globalTree.child.id)).data.path).toEqual('global-renamed/child');
+        expect((await suite.client.path.getOne(realmTree.child.id)).data.path).toEqual('global-rename/child');
+
+        await suite.client.path.delete(globalTree.root.id);
     });
 
     // The shape the parent picker of an existing folder sends (#3632): the
@@ -291,22 +362,60 @@ describe('src/http/controllers/path', () => {
             { status: 403 },
         );
 
-        const { data: own } = await realmAdmin.path.create({ name: 'engineering' });
+        const { data: own } = await realmAdmin.path.create({
+            name: 'engineering',
+            realmId: otherRealm.id,
+        });
 
         expect(own.realmId).toEqual(otherRealm.id);
         expect(own.path).toEqual('engineering');
     });
 
-    it('should list a realm_admin only the folders of its own realm', async () => {
+    it('should let a realm_admin read a global folder and not write one', async () => {
+        const { data: folder } = await suite.client.path.create({ name: 'global-read-only' });
+
+        expect(folder.realmId).toBeNull();
+
+        expect((await realmAdmin.path.getOne(folder.id)).data.id).toEqual(folder.id);
+
+        const { data: listed } = await realmAdmin.path.getMany({ filters: { path: 'global-read-only' } });
+
+        expect(listed.map((entity) => entity.id)).toEqual([folder.id]);
+
+        await expectClientError(
+            () => realmAdmin.path.create({ name: 'global-intruder' }),
+            { status: 403 },
+        );
+        await expectClientError(
+            () => realmAdmin.path.update(folder.id, { name: 'global-renamed' }),
+            { status: 403 },
+        );
+        await expectClientError(
+            () => realmAdmin.path.delete(folder.id),
+            { status: 403 },
+        );
+
+        await suite.client.path.delete(folder.id);
+    });
+
+    it('should list a realm_admin the folders of its own realm and global ones, never a foreign one', async () => {
         const { data } = await realmAdmin.path.getMany();
 
         // the reach compiles into the WHERE, so the foreign rows are absent
         // from the page AND from the total
         expect(data.length).toBeGreaterThan(0);
-        expect(data.every((entity) => entity.realmId === otherRealm.id)).toBe(true);
-        expect(data.some((entity) => entity.path === 'engineering')).toBe(true);
+        expect(data.every((entity) => entity.realmId === null || entity.realmId === otherRealm.id)).toBe(true);
         expect(data.some((entity) => entity.id === berlin.id)).toBe(false);
         expect(data.some((entity) => entity.id === sales.id)).toBe(false);
+
+        const { data: own } = await realmAdmin.path.getMany({ filters: { realmId: otherRealm.id } });
+
+        expect(own.some((entity) => entity.path === 'engineering')).toBe(true);
+
+        const { data: foreign, meta } = await realmAdmin.path.getMany({ filters: { realmId: realm.id } });
+
+        expect(foreign).toEqual([]);
+        expect(meta.total).toEqual(0);
     });
 
     it('should refuse a realm_admin the single read of a foreign folder', async () => {

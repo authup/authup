@@ -6,6 +6,7 @@
  */
 
 import type { Client } from '../client/index.ts';
+import type { Path } from '../path/index.ts';
 import type { Realm } from '../realm/index.ts';
 
 export type PolicyWithType<
@@ -45,6 +46,10 @@ export interface Policy {
     realmId: Realm['id'] | null;
 
     realm: Realm | null;
+
+    pathId: Path['id'] | null;
+
+    path: Path | null;
 
     // ------------------------------------------------------------------
 

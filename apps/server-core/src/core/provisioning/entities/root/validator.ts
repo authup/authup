@@ -5,8 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
+import { z } from 'zod';
 import { ProvisioningStrategyValidator } from '../../strategy/index.ts';
+import { PathProvisioningValidator } from '../path/index.ts';
 import { PermissionProvisioningValidator } from '../permission/index.ts';
 import { PolicyProvisioningValidator } from '../policy/index.ts';
 import { RealmProvisioningValidator } from '../realm/index.ts';
@@ -23,6 +26,14 @@ export class RootProvisioningValidator extends Container<RootProvisioningEntity>
         const strategyValidator = new ProvisioningStrategyValidator();
 
         this.mount('strategy', { optional: true }, strategyValidator);
+
+        const pathValidator = new PathProvisioningValidator();
+
+        pathValidator.mount('attributes.realmId', { optional: true }, createValidator(
+            z.never({ error: 'A top-level folder is global and can not name a realm.' }),
+        ));
+
+        this.mount('paths', { optional: true }, createProvisioningEntitiesValidator(pathValidator));
 
         const policyValidator = new PolicyProvisioningValidator();
 

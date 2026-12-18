@@ -7,8 +7,16 @@
 
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPolicyRepository } from '../../../entities/index.ts';
+import type { IPathRepository } from '../../../entities/path/types.ts';
 
 export type PolicyProvisioningSynchronizerContext = {
     repository: IPolicyRepository,
     permissionPolicyRepository: IPermissionPolicyRepository,
+
+    /**
+     * Resolves the folder an entry names through `relations.path` or
+     * `relations.globalPath`, creating the missing chain; without it such a
+     * declaration fails the boot.
+     */
+    pathRepository?: IPathRepository,
 };

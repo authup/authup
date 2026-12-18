@@ -240,4 +240,77 @@ describe('app/modules/provisioning/sources/composite', () => {
 
         expect(output.scopes).toHaveLength(2);
     });
+
+    it('should keep the top-level folders of every source and merge one declared twice', async () => {
+        const output = await loadComposite(
+            { paths: [{ attributes: { path: 'forum', displayName: 'Forum' } }] },
+            {
+                paths: [
+                    { attributes: { path: 'forum', description: 'Boards and threads' } },
+                    { attributes: { path: 'billing' } },
+                ],
+            },
+        );
+
+        expect(output.paths!.map((entry) => entry.attributes)).toEqual([
+            {
+                path: 'forum',
+                displayName: 'Forum',
+                description: 'Boards and threads',
+            },
+            { path: 'billing' },
+        ]);
+    });
+
+    it.each([
+        ['path', 'globalPath'],
+        ['globalPath', 'path'],
+    ])('should drop an earlier %s once a later source declares %s, at every level', async (earlier, later) => {
+        const build = (key: string): RootProvisioningEntity => {
+            const relations = { [key]: key };
+
+            return {
+                roles: [{ attributes: { name: 'ops' }, relations }],
+                policies: [{
+                    attributes: { name: 'gate' },
+                    relations,
+                    children: [{ attributes: { name: 'part' }, relations }],
+                }],
+                realms: [{
+                    attributes: { name: 'acme' },
+                    relations: {
+                        clients: [{
+                            attributes: { name: 'app' },
+                            relations: { ...relations, permissions: [{ attributes: { name: 'ship' }, relations }] },
+                        }],
+                        users: [{ attributes: { name: 'alice' }, relations }],
+                    },
+                }],
+            };
+        };
+
+        expect(await loadComposite(build(earlier), build(later))).toMatchObject(build(later));
+        expect(JSON.stringify(await loadComposite(build(earlier), build(later)))).not.toContain(`"${earlier}":`);
+    });
+
+    it('should keep an earlier folder relation when a later source declares none', async () => {
+        const output = await loadComposite(
+            { roles: [{ attributes: { name: 'ops' }, relations: { globalPath: 'forum' } }] },
+            { roles: [{ attributes: { name: 'ops' }, relations: { globalPermissions: ['ship'] } }] },
+        );
+
+        expect(output.roles![0].relations).toEqual({ globalPath: 'forum', globalPermissions: ['ship'] });
+    });
+
+    it('should not read a client named path as a folder relation', async () => {
+        const output = await loadComposite(
+            { roles: [{ attributes: { name: 'ops' }, relations: { clientPermissions: { globalPath: ['a'] } } }] },
+            { roles: [{ attributes: { name: 'ops' }, relations: { clientPermissions: { path: ['b'] } } }] },
+        );
+
+        expect(output.roles![0].relations!.clientPermissions).toEqual({
+            globalPath: ['a'],
+            path: ['b'],
+        });
+    });
 });

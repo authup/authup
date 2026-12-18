@@ -15,7 +15,35 @@ import {
     joinPath,
     splitPath,
 } from '@authup/core-kit';
+import { isSameRealm } from '../realm/helpers.ts';
 import type { IPathRepository } from './types.ts';
+
+/**
+ * Whether a row of `realmId` may be filed in the folder: a folder of its own
+ * realm or a global one, so a global row accepts global folders only.
+ * `validateJoinColumns` proves only that the folder exists, and the `path`
+ * relation is ungated, so a foreign folder would show up in the reads of the
+ * row's realm.
+ */
+export async function assertPathAssignable(
+    repository: Pick<IPathRepository, 'findOneById'> | undefined,
+    pathId: string,
+    realmId: string | null,
+) : Promise<void> {
+    if (!repository) {
+        throw new ValidationError('Paths are not available.');
+    }
+
+    const path = await repository.findOneById(pathId);
+
+    if (!path) {
+        throw new ValidationError('The path does not exist.');
+    }
+
+    if (path.realmId !== null && !isSameRealm(path.realmId, realmId)) {
+        throw new ValidationError('The path belongs to another realm.');
+    }
+}
 
 export function buildPathForParent(parent: Path | null, name: string) : string {
     return joinPath(parent ? parent.path : '', name);
@@ -54,7 +82,7 @@ const ENSURE_PATH_ATTEMPTS = 3;
  */
 async function walkPath(
     repository: IPathRepository,
-    realmId: string,
+    realmId: string | null,
     path: string,
 ) : Promise<Path> {
     let parent: Path | null = null;
@@ -90,8 +118,8 @@ async function walkPath(
 }
 
 /**
- * Creates every missing folder of `input` in `realmId` (mkdir -p) and answers
- * the leaf.
+ * Creates every missing folder of `input` in `realmId`, or every missing
+ * global folder for `null` (mkdir -p), and answers the leaf.
  *
  * Two walkers can reach the same missing segment, and the loser's insert is
  * refused by the (realmId, path) unique key. That refusal cannot be recovered
@@ -101,7 +129,7 @@ async function walkPath(
  */
 export async function ensurePath(
     repository: IPathRepository,
-    realmId: string,
+    realmId: string | null,
     input: string,
 ) : Promise<Path> {
     const path = input.trim().toLowerCase();

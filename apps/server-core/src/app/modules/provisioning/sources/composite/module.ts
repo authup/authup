@@ -32,6 +32,7 @@ export class CompositeProvisioningSource implements IProvisioningSource {
     }
 
     merge(target: RootProvisioningEntity, source: RootProvisioningEntity) {
+        target.paths = mergeProvisioningEntities(target.paths, source.paths);
         target.policies = mergeProvisioningEntities(target.policies, source.policies);
         target.permissions = mergeProvisioningEntities(target.permissions, source.permissions);
         target.roles = mergeProvisioningEntities(target.roles, source.roles);

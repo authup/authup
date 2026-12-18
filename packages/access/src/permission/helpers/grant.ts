@@ -11,13 +11,14 @@ import { compareRealmScope } from '../realm-scope/index.ts';
 import type { PermissionGrant } from '../types.ts';
 
 /**
- * Policy fields that do NOT affect evaluation — persisted identity, audit and label columns plus
- * the loaded `parent` / `realm` relation objects. They are stripped before the structural compare
- * in isPolicyEquivalent so two DISTINCT rows with identical configuration still match. Verified
- * against every built-in evaluator, which read only `type`, `invert`, `decisionStrategy`,
- * `children` and the type-specific config (query / names / types / start / end / interval /
- * dayOf* / attributeName* / scope). `parent` is additionally a circular back-reference and
- * `realm` a nested object with its own id, so leaving either in would break the deep compare.
+ * Policy fields that do NOT affect evaluation — persisted identity, audit and label columns, the
+ * folder a policy is filed in (`pathId`, which grants nothing), plus the loaded `parent` / `realm` /
+ * `path` relation objects. They are stripped before the structural compare in isPolicyEquivalent so
+ * two DISTINCT rows with identical configuration still match. Verified against every built-in
+ * evaluator, which read only `type`, `invert`, `decisionStrategy`, `children` and the type-specific
+ * config (query / names / types / start / end / interval / dayOf* / attributeName* / scope).
+ * `parent` is additionally a circular back-reference and `realm` / `path` nested objects with their
+ * own id, so leaving any of them in would break the deep compare.
  *
  * SECURITY INVARIANT: every key here MUST stay non-evaluation-affecting. Adding an
  * evaluation-relevant field would silently widen equivalence into an over-permit. New *config*
@@ -33,6 +34,8 @@ const NON_SEMANTIC_POLICY_KEYS = new Set<string>([
     'parent',
     'realmId',
     'realm',
+    'pathId',
+    'path',
     'createdAt',
     'updatedAt',
 ]);

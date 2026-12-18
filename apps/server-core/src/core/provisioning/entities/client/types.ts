@@ -10,15 +10,10 @@ import type { ClientTokenExchangeCapabilityProvisioningEntity } from '../client-
 import type { PolicyProvisioningEntity } from '../policy/index.ts';
 import type { PermissionProvisioningEntity } from '../permission/index.ts';
 import type { RoleProvisioningEntity } from '../role/index.ts';
+import type { PathProvisioningRelations } from '../path/index.ts';
 import type { BaseProvisioningEntity } from '../types.ts';
 
-export type ClientProvisioningRelations = {
-    /**
-     * File the client under the folder with this full path. The folder and
-     * its missing parents are created when the path does not exist yet.
-     */
-    path?: string,
-
+export type ClientProvisioningRelations = PathProvisioningRelations & {
     /**
      * Create or update policies owned by the client.
      */

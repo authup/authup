@@ -20,8 +20,14 @@ import {
     UpdateDateColumn,
 } from 'typeorm';
 import { dateToISOStringTransformer } from '../../helpers/index.ts';
-import type { Client, Policy, Realm } from '@authup/core-kit';
+import type {
+    Client,
+    Path,
+    Policy,
+    Realm,
+} from '@authup/core-kit';
 import { ClientEntity } from '../client/entity.ts';
+import { PathEntity } from '../path/entity.ts';
 import { RealmEntity } from '../realm/index.ts';
 
 @Unique(['name', 'clientId', 'realmId'])
@@ -117,6 +123,21 @@ export class PolicyEntity implements Policy {
     })
     @JoinColumn({ name: 'realm_id' })
     realm: Realm | null;
+
+    @Index()
+    @Column({
+        name: 'path_id',
+        type: 'uuid',
+        nullable: true,
+    })
+    pathId: Path['id'] | null;
+
+    @ManyToOne(() => PathEntity, {
+        onDelete: 'SET NULL',
+        nullable: true,
+    })
+    @JoinColumn({ name: 'path_id' })
+    path: Path | null;
 
     @Index()
     @CreateDateColumn({ name: 'created_at', transformer: dateToISOStringTransformer })

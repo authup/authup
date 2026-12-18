@@ -27,12 +27,14 @@ import {
     LoggerModule,
 } from '../../../../src/index.ts';
 import {
+    PathEntity,
     PermissionEntity,
     PolicyEntity,
     RealmEntity,
     RoleEntity,
     ScopeEntity,
 } from '../../../../src/adapters/database/domains/index.ts';
+import { IsNull } from 'typeorm';
 import { isDatabaseUniqueViolationError } from 'typeorm-extension';
 import { DatabaseInjectionKey } from '../../../../src/app/modules/database/index.ts';
 import { createTestDatabaseModuleForSecondaryInstance } from '../../../app/index.ts';
@@ -109,6 +111,22 @@ async function loadMigration(): Promise<MigrationInterface> {
     );
 
     return new WidenClientSecretAndGlobalUniqueness1788782400000();
+}
+
+async function loadGlobalFoldersMigration(): Promise<MigrationInterface> {
+    if (dialect === 'mysql') {
+        const { GlobalFolders1797595504463 } = await import(
+            '../../../../src/adapters/database/migrations/mysql/1797595504463-GlobalFolders.ts',
+        );
+
+        return new GlobalFolders1797595504463();
+    }
+
+    const { GlobalFolders1797595504463 } = await import(
+        '../../../../src/adapters/database/migrations/postgres/1797595504463-GlobalFolders.ts',
+    );
+
+    return new GlobalFolders1797595504463();
 }
 
 describe.skipIf(!migrated)('adapters/database (global entity uniqueness)', () => {
@@ -235,5 +253,80 @@ describe.skipIf(!migrated)('adapters/database (global entity uniqueness)', () =>
 
         await expect(insert(permission, 'global-probe', null))
             .rejects.toSatisfy(isDatabaseUniqueViolationError);
+    });
+
+    describe('folders', () => {
+        const index = 'IDX_auth_paths_global_path';
+
+        let folders: MigrationInterface;
+
+        const insertFolder = (path: string, realmId: string | null) => {
+            const repository = dataSource.getRepository(PathEntity);
+
+            return repository.save(repository.create({
+                name: path,
+                path,
+                realmId,
+            }));
+        };
+
+        const hasIndex = async () => {
+            const table = await withRunner((runner) => runner.getTable('auth_paths'));
+
+            return !!table?.indices.some((candidate) => candidate.name === index);
+        };
+
+        beforeAll(async () => {
+            folders = await loadGlobalFoldersMigration();
+
+            // The synchronized schema already carries the generated half of the migration, so
+            // it is reverted first. The builder never creates the index down() drops, hence
+            // the stand-in.
+            await withRunner(async (runner) => {
+                await runner.query(dialect === 'mysql' ?
+                    `CREATE INDEX \`${index}\` ON \`auth_paths\` (\`name\`)` :
+                    `CREATE INDEX "${index}" ON "auth_paths" ("name")`);
+                await folders.down(runner);
+            });
+        }, HOOK_TIMEOUT);
+
+        it('creates the declared index without introducing schema drift', async () => {
+            const declared = dataSource.getMetadata(PathEntity).indices
+                .filter((candidate) => candidate.synchronize === false);
+
+            expect(declared.map((candidate) => candidate.name)).toEqual([index]);
+
+            await withRunner((runner) => folders.up(runner));
+
+            expect(await hasIndex()).toBe(true);
+            expect(await schemaDrift()).toEqual([]);
+        });
+
+        it('refuses a second global folder with one path and keeps the path free per realm', async () => {
+            const realms = dataSource.getRepository(RealmEntity);
+            const realm = await realms.save(realms.create({ name: 'folder-probe' }));
+
+            await insertFolder('forum', null);
+            await insertFolder('forum', realm.id);
+
+            await expect(insertFolder('forum', null)).rejects.toSatisfy(isDatabaseUniqueViolationError);
+            await expect(insertFolder('forum', realm.id)).rejects.toSatisfy(isDatabaseUniqueViolationError);
+        });
+
+        it('refuses to revert while a global folder exists, before any DDL', async () => {
+            await expect(withRunner((runner) => folders.down(runner)))
+                .rejects.toThrow('Global folders exist. Delete them before reverting this migration.');
+
+            expect(await hasIndex()).toBe(true);
+            expect(await schemaDrift()).toEqual([]);
+
+            await dataSource.getRepository(PathEntity).delete({ path: 'forum', realmId: IsNull() });
+            await withRunner((runner) => folders.down(runner));
+
+            expect(await hasIndex()).toBe(false);
+            expect(await dataSource.query('SELECT path FROM auth_paths')).toEqual([{ path: 'forum' }]);
+
+            await withRunner((runner) => folders.up(runner));
+        });
     });
 });

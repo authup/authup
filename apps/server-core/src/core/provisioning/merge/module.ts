@@ -30,7 +30,7 @@ export function buildProvisioningEntityKey(
     // a certificate identity is unique per trust anchor, type and value; neither
     // of the first two carries a slash, so the parts can not run into each other
     const identifier = attributes.name ||
-        attributes.path ||
+        (typeof attributes.path === 'string' ? attributes.path : undefined) ||
         attributes.audience ||
         buildCertificateIdentityKey(attributes);
 
@@ -110,7 +110,11 @@ export function mergeProvisioningEntity(
     }
 
     if (target.relations && source.relations) {
-        output.relations = mergeProvisioningRecord(target.relations, source.relations, options);
+        output.relations = mergeProvisioningRecord(
+            omitReplacedPathRelation(target.relations, source.relations),
+            source.relations,
+            options,
+        );
     } else if (target.relations && !source.relations) {
         output.relations = target.relations;
     }
@@ -125,6 +129,27 @@ export function mergeProvisioningEntity(
         output.children = mergeProvisioningEntities(target.children, source.children, options);
     } else if (target.children && !source.children) {
         output.children = target.children;
+    }
+
+    return output;
+}
+
+/**
+ * An entry is filed in one folder, so a folder the later side declares
+ * replaces the earlier one under whichever of the two keys that used.
+ */
+function omitReplacedPathRelation(
+    target: Record<string, unknown>,
+    source: Record<string, unknown>,
+): Record<string, unknown> {
+    const output = { ...target };
+
+    if (typeof source.path !== 'undefined') {
+        delete output.globalPath;
+    }
+
+    if (typeof source.globalPath !== 'undefined') {
+        delete output.path;
     }
 
     return output;

@@ -1,29 +1,30 @@
-# Paths (Folders for Users and Clients)
+# Paths (Folders)
 
-A **path** is a folder inside one realm that users and clients can be filed
-under, so that a large realm can be organized and navigated.
+A **path** is a folder that users, clients, roles, permissions and policies can
+be filed under, so that a large deployment can be organized and navigated.
 
 A path is therefore both:
 
-- a node in a folder tree owned by exactly one realm; and
-- a label on the users and clients filed under it.
+- a node in a folder tree, which belongs to one realm or is global; and
+- a label on the rows filed under it.
 
 A folder carries no authorization. Filing a user under `sales/berlin` grants
 nothing, withholds nothing, and moving a row between folders changes nothing
-about what it may do. Organization and authorization are deliberately kept
-apart: roles, permissions and policies decide access, folders decide where a
-row lives.
+about what it may do. The same holds for a role, a permission or a policy: its
+folder does not limit what it grants. Organization and authorization are
+deliberately kept apart: roles, permissions and policies decide access, folders
+decide where a row lives.
 
 ## What a path is not
 
-Filing a user or a client under a folder does not:
+Filing a row under a folder does not:
 
 - grant or withhold a permission, a role or a scope;
 - affect a login, a token, a consent or a session;
 - by itself restrict who may read, update or delete the row;
 - make the folder a tenant. The realm is the isolation boundary: it owns the
-  signing keys, the discovery document and the system clients. A folder is a
-  label inside one realm and never spans realms.
+  signing keys, the discovery document and the system clients. A folder is only
+  a label, and a global folder shared by several realms shares nothing else.
 
 Delegating administration by folder is possible, but only as an explicit policy
 an administrator writes. The folder never does it on its own. See
@@ -42,7 +43,7 @@ engineering    name: engineering  parent: (none)   path: engineering
 ```
 
 The full path is never accepted from a caller. It is recomputed whenever a
-folder is created, renamed or moved, and it is unique inside the realm: two
+folder is created, renamed or moved, and it is unique inside its tree: two
 folders under one parent cannot carry the same name, while two realms may both
 hold a `sales/berlin`.
 
@@ -53,30 +54,60 @@ hold a `sales/berlin`.
 - **Empty folders are allowed.** Build the structure first and file rows into
   it afterwards.
 - **Renaming or moving** a folder recomputes its own path and rewrites every
-  descendant path in one transaction. The users and clients filed under those
-  folders keep their reference and are not written at all: renaming `sales` to
-  `marketing` turns `sales/berlin` into `marketing/berlin` and everyone filed
-  there follows. A folder cannot be moved under itself or under one of its own
+  descendant path in one transaction. The rows filed under those folders keep
+  their reference and are not written at all: renaming `sales` to `marketing`
+  turns `sales/berlin` into `marketing/berlin` and everything filed there
+  follows. A folder cannot be moved under itself or under one of its own
   descendants.
 - **Deleting a folder deletes its descendants and unfiles their occupants** in
-  the same statement. No user and no client is ever deleted with a folder: the
-  folder reference is cleared and the rows become unfiled. This is never
-  refused and needs no force flag. Before it sends the request the admin
-  console reads the subtree and names three numbers in the confirmation: how
-  many subfolders are deleted, and how many users and how many clients are
-  unfiled. When one of those reads is refused, or the subtree is larger than
-  the console can resolve, the confirmation says the counts are unavailable
-  and describes the effect instead.
+  one transaction. No user, client, role, permission or policy is ever deleted
+  with a folder: the folder reference is cleared and the rows become unfiled.
+  Deleting a global folder unfiles its rows in every realm. A delete is never
+  refused because a folder is in use and needs no force flag. Before it sends
+  the request the admin console reads the subtree and names three numbers in the
+  confirmation: how many subfolders are deleted, and how many users and how many
+  clients are unfiled. It does not count roles, permissions and policies. When
+  one of those reads is refused, or the subtree is larger than the console can
+  resolve, the confirmation says the counts are unavailable and describes the
+  effect instead.
 
-## Filing a user or a client
+## Realm folders and global folders
 
-A user and a client each carry one optional folder reference. No reference
-means **unfiled**, and unfiled is the default: nothing is filed automatically,
-and an upgrade migrates no row into a folder.
+A folder belongs to one realm, or to no realm and is then **global**. Use a
+global folder to group rows of several realms, or rows that are global
+themselves, such as the roles and permissions of an application every realm
+uses.
+
+- A folder created without a `realmId`, or with `realmId: null`, is global. The
+  realm of a folder is fixed at creation.
+- A folder and its parent belong to the same realm, or are both global. The
+  trees never nest into each other.
+- The same path may exist globally and in any number of realms. `forum` as a
+  global folder and `forum` in a realm are two separate folders.
+- Deleting a realm deletes its folders and keeps the global ones.
+
+The admin console does not show global folders yet. Manage them through the API
+or a [provisioning file](#declaring-folders-in-a-provisioning-file).
+
+## Filing a row
+
+A user, a client, a role, a permission and a policy each carry one optional
+folder reference, `pathId`. No reference means **unfiled**, and unfiled is the
+default: apart from [federated users](#federated-users), nothing is filed
+automatically, and an upgrade migrates no row into a folder.
 
 Unlike the realm, which is fixed at creation, the folder is mutable: a row is
-refiled by pointing it at another folder. The folder must belong to the same
-realm as the row, otherwise the write is rejected.
+refiled by pointing it at another folder, and unfiled with `pathId: null`. The
+folder has to fit the row, otherwise the write is rejected with `400`:
+
+| Row | Folders it can be filed under |
+|---|---|
+| A row of a realm | Folders of the same realm and global folders |
+| A global role, permission or policy | Global folders only |
+
+A child of a composite policy has a folder of its own and inherits none from
+its parent. Built-in policies cannot be filed, because the API refuses every
+update of them. Built-in roles and permissions can.
 
 A user cannot refile itself. The folder reference is on the self-management
 denylist for both users and clients, so it is an administrative field even on
@@ -87,17 +118,31 @@ read-only value.
 
 Folders are administered through the `path_read`, `path_create`, `path_update`
 and `path_delete` permissions, over the routes `/paths` and
-`/realms/:realmId/paths`. The global `admin` role reaches every realm. A
-`realm_admin` reads the folders of its own realm and of no other, and creates,
-updates and deletes only inside its own realm.
+`/realms/:realmId/paths`. The global `admin` role reaches every realm and the
+global folders. A `realm_admin` reads the folders of its own realm and the
+global ones, and creates, updates and deletes only inside its own realm.
 
-Reading the folder of a user or a client is not gated on `path_read`. A folder
-row holds organizational metadata only (its name, its path, a display name and
-a description), so a reader who may see the row may see where it is filed: the
+A folder is addressed by its id or by its full path, percent-encoded. A path
+names a different folder on each route:
+
+| Route | Folder |
+|---|---|
+| `/paths/sales%2Fberlin` | the **global** folder `sales/berlin` |
+| `/realms/:realmId/paths/sales%2Fberlin` | the folder `sales/berlin` of that realm |
+| `/paths/:id` with an id | the folder with that id, in whichever realm |
+
+Creating works the same way: `POST /paths` without a `realmId` makes a global
+folder, `POST /realms/:realmId/paths` one in that realm. `GET /paths` lists the
+realm and global folders the caller may read, `GET /realms/:realmId/paths` the
+folders of that realm only.
+
+Reading the folder of a row is not gated on `path_read`. A folder row holds
+organizational metadata only (its name, its path, a display name and a
+description), so a reader who may see the row may see where it is filed: the
 folder column in the admin console's user list renders for every reader of that
 list, and the account console shows a user their own folder without granting
 them anything. The folder **collection** is gated: listing the realm's folders
-requires the read permission, which is why the folder tree that scopes the
+requires a permission on folders, which is why the folder tree that scopes the
 users and clients lists is shown only to a reader holding it.
 
 To manage folders in the admin console:
@@ -117,9 +162,9 @@ To manage folders in the admin console:
 ## Federated users
 
 A user created by an [identity provider](./identity-providers.md) is filed
-under `sources/<provider name>` on first login, and the folder chain is created
-if it does not exist yet. An attribute mapping that targets the folder wins
-over that default.
+under `sources/<provider name>` in its own realm on first login, and the folder
+chain is created if it does not exist yet. An attribute mapping that targets the
+folder wins over that default.
 
 That **default** applies at creation only. A later login never refiles an
 existing user, so an administrator who moves a federated user elsewhere keeps
@@ -129,17 +174,18 @@ rather than failing the login.
 An **attribute mapping** that targets the folder behaves like every other
 mapped attribute and is re-applied on **every** login, so it overwrites a
 manual refile. It must supply the folder's **UUID**: nothing resolves a path
-such as `sales/berlin` to a folder there. The folder must belong to the user's
-realm, and a mapping naming another realm's folder is refused, which fails that
-provider's logins until the mapping is corrected.
+such as `sales/berlin` to a folder there. The folder must be global or belong to the
+user's realm. A mapping naming another realm's folder is refused, which fails
+that provider's logins until the mapping is corrected.
 
 Nothing is reserved about the `sources` prefix: it is a convention, and an
 ordinary folder may live next to it.
 
 ## Declaring folders in a provisioning file
 
-A realm entry declares its folders by full path, and a user or client entry
-references one the same way. Nothing has to be declared before it is used:
+A realm entry declares its folders by full path, and the top level of the file
+declares the global ones. A user, client, role, permission or policy entry
+references a folder the same way. Nothing has to be declared before it is used:
 `sales/berlin` creates `sales` first when it is missing, and a user that
 references a folder no entry declares creates that folder too. Declaring a
 folder is how it gets a display name or a description.
@@ -169,9 +215,11 @@ realms:
             path: engineering
 ```
 
-Folders are synchronized before the realm's clients and users, so a folder
-declared in the same file is available to reference. See
-[Provisioning](../deployment/provisioning.md) for the file format, the sync
+`path` names a folder in the realm of the row, so a global folder for a global
+row. `globalPath` names a global folder for a row of a realm. Folders are
+synchronized before the entries that can be filed, so a folder declared in the
+same file is available to reference. See
+[Provisioning](../deployment/provisioning.md#path) for the file format, the sync
 strategies and the wildcard realm entry that seeds one folder set into every
 realm.
 
@@ -196,10 +244,11 @@ policies:
             - 7a2e9b64-5d30-4f8c-bf02-1c9d3e5a8042
 ```
 
-A user or a client carries its folder reference, not the folder's path, so a
-policy over those rows names folder ids. A subtree is expressed over the folder
-rows themselves: a policy on a `path_read` or `path_update` grant with
-`{ path: { $startsWith: 'sales/' } }` reaches every folder below `sales`.
+A row carries its folder reference, not the folder's path, so a policy over
+those rows names folder ids. A subtree is expressed over the folder rows
+themselves: a policy on a `path_read` or `path_update` grant with
+`{ path: { $startsWith: 'sales/' } }` reaches every folder below `sales`,
+within the realm reach of the grant.
 
 Two limits are worth knowing before relying on this:
 
@@ -216,7 +265,8 @@ Two limits are worth knowing before relying on this:
 
 Most deployments do not need folders. A realm already separates tenants, and
 the admin console searches users and clients by name and display name without
-one. Reach for folders when a single realm holds enough rows that browsing it
-needs structure, when the provenance of an account is worth recording, or when
-a set of rows should be addressable as a group for an administrator who wants
-to write the delegation policy above.
+one. Reach for folders when a realm holds enough rows that browsing it needs
+structure, when the roles and permissions of several application modules mix,
+when the provenance of an account is worth recording, or when a set of rows
+should be addressable as a group for an administrator who wants to write the
+delegation policy above.

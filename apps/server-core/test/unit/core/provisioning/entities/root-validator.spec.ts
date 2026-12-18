@@ -479,4 +479,65 @@ describe('core/provisioning/entities/root-validator collections', () => {
         expect(output.policies![0].attributes.builtIn).toBe(true);
         expect(output.policies![0].children![0].attributes).toMatchObject({ name: 'leaf', builtIn: true });
     });
+
+    it('should accept top-level folders in canonical form and refuse one naming a realm', async () => {
+        const output = await run({
+            paths: [{
+                strategy: { type: 'merge' },
+                attributes: { path: ' Forum/Mods ', displayName: 'Moderators' },
+            }],
+        });
+
+        expect(output.paths).toEqual([{
+            strategy: expect.objectContaining({ type: 'merge' }),
+            attributes: { path: 'forum/mods', displayName: 'Moderators' },
+        }]);
+
+        const issues = await readIssues(run({ paths: [{ attributes: { path: 'forum', realmId: '5e94bb43-cb1c-4324-a3fa-9a3f34595d5c' } }] }));
+
+        expect(issues).toEqual([expect.objectContaining({ path: ['paths', 0, 'attributes', 'realmId'] })]);
+    });
+
+    const policy = { name: 'gate', type: BuiltInPolicyType.IDENTITY };
+    const wrap = (key: string, entry: Record<string, any>) => ({
+        realms: [{
+            attributes: { name: 'acme' },
+            relations: { [key]: [entry] },
+        }],
+    });
+
+    describe.each<[string, (relations: Record<string, any>) => Record<string, any>]>([
+        ['global role', (relations) => ({ roles: [{ attributes: { name: 'ops' }, relations }] })],
+        ['realm role', (relations) => wrap('roles', { attributes: { name: 'ops' }, relations })],
+        ['permission', (relations) => ({ permissions: [{ attributes: { name: 'ship' }, relations }] })],
+        ['policy', (relations) => ({ policies: [{ attributes: policy, relations }] })],
+        ['child policy', (relations) => ({
+            policies: [{
+                attributes: { name: 'all', type: BuiltInPolicyType.COMPOSITE },
+                children: [{ attributes: policy, relations }],
+            }],
+        })],
+        ['user', (relations) => wrap('users', { attributes: { name: 'alice' }, relations })],
+        ['client', (relations) => wrap('clients', { attributes: { name: 'app' }, relations })],
+    ])('folder relation of a %s', (_label, build) => {
+        it.each(['path', 'globalPath'])('should keep %s in canonical form', async (key) => {
+            const output = await run(build({ [key]: ' Forum/Mods ' }));
+
+            expect(JSON.stringify(output)).toContain(`"relations":{"${key}":"forum/mods"}`);
+        });
+
+        it('should refuse a malformed globalPath', async () => {
+            const [issue] = await readIssues(run(build({ globalPath: '/bad' })));
+
+            expect(issue!.path.slice(-2)).toEqual(['relations', 'globalPath']);
+        });
+
+        it('should refuse both keys in one entry', async () => {
+            const issues = await readIssues(run(build({ path: 'forum', globalPath: 'forum' })));
+
+            expect(issues).toHaveLength(1);
+            expect(issues[0]!.path.slice(-2)).toEqual(['relations', 'globalPath']);
+            expect(issues[0]!.message).toMatch(/either path or globalPath/);
+        });
+    });
 });
