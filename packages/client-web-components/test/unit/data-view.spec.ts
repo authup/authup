@@ -46,10 +46,12 @@ function mountView(store?: FilterStore, total: () => number = () => 35) {
 
                 urls.push(url);
 
+                const count = total();
+
                 return {
-                    data: [user(url.includes('page[offset]=10') ? 'last' : 'alice')],
+                    data: count === 0 ? [] : [user(url.includes('page[offset]=10') ? 'last' : 'alice')],
                     meta: {
-                        total: total(),
+                        total: count,
                         limit: 10,
                         offset: 0,
                     },
@@ -89,6 +91,22 @@ function mountView(store?: FilterStore, total: () => number = () => 35) {
 }
 
 describe('AUsersView', () => {
+    it('shows no results for a stored search and the empty collection message after clearing it', async () => {
+        const store = createMemoryFilterStore({ q: 'needle' });
+        const { wrapper } = mountView(store, () => 0);
+
+        await flushPromises();
+
+        expect(wrapper.get('.vc-list-no-more').text()).toContain('No results');
+        expect(wrapper.get('.vc-list-no-more').text()).not.toContain('No more');
+
+        store.set({ q: '' });
+        await flushPromises();
+
+        expect(wrapper.get('.vc-list-no-more').text()).toContain('No more');
+        expect(wrapper.get('.vc-list-no-more').text()).not.toContain('No results');
+    });
+
     it('should list and filter without a router', async () => {
         const { wrapper, urls } = mountView();
 

@@ -338,7 +338,8 @@ describe('defineEntityCollectionManager (data source)', () => {
         await (wrapper.vm as any).load({ filters: { name: 'needle' } });
         await flushPromises();
 
-        expect(wrapper.find('.vc-list-no-more').text()).toContain('nothing here');
+        expect(wrapper.find('.vc-list-no-more').text()).not.toContain('nothing here');
+        expect(wrapper.find('.vc-list-no-more').text()).toContain('Try adjusting your search or filters.');
         expect(wrapper.find('.vc-list-no-more h3').exists()).toBe(true);
         expect(wrapper.find('.vc-list-no-more button').exists()).toBe(false);
     });
@@ -451,6 +452,82 @@ describe('defineEntityCollectionManager (data source)', () => {
         expect(manager?.data.value).toHaveLength(10);
         expect(manager?.data.value.some((row) => row.id === 'role-new')).toBe(false);
         expect(manager?.total.value).toEqual(11);
+    });
+
+    it('refreshes folder membership and totals only when an update can change them', async () => {
+        let manager : EntityCollectionManager<Role> | undefined;
+        let requests = 0;
+        const listeners : Record<string, SocketListener> = {};
+        const socket = {
+            emit: () => undefined,
+            on: (event: string, listener: SocketListener) => {
+                listeners[event] = listener;
+            },
+            off: () => undefined,
+        };
+
+        const Collection = createCollection((value) => {
+            manager = value;
+        });
+        const Host = defineComponent({
+            setup() {
+                provide(SocketClientSymbol, { connect: async () => socket });
+
+                return () => h(Collection, { query: { filters: { pathId: 'forum' } } });
+            },
+        });
+
+        let rows = [{
+            id: 'role-1',
+            pathId: 'forum',
+            name: 'admin',
+        }];
+
+        mountKitComponent(Host, {}, {
+            'GET /roles': () => {
+                requests += 1;
+
+                return respond(rows);
+            },
+        });
+        await flushPromises();
+
+        const update = async (pathId: string) => {
+            listeners[buildEventFullName('role', EntityDefaultEventName.UPDATED)]({
+                data: {
+                    id: 'role-1',
+                    pathId,
+                    name: 'edited',
+                },
+                meta: { roomName: buildEntityChannelName('role') },
+            });
+            await flushPromises();
+        };
+
+        await update('forum');
+        expect(manager?.data.value[0]?.name).toEqual('edited');
+        expect(requests).toEqual(1);
+
+        rows = [];
+        await update('other');
+        expect(manager?.data.value).toEqual([]);
+        expect(manager?.total.value).toEqual(0);
+
+        rows = [{
+            id: 'role-1',
+            pathId: 'forum',
+            name: 'edited',
+        }];
+        await update('forum');
+        expect(manager?.data.value).toEqual(rows);
+        expect(manager?.total.value).toEqual(1);
+        expect(requests).toEqual(3);
+
+        // A burst during a fetch needs just one follow-up request.
+        rows = [];
+        await Promise.all([update('other'), update('other'), update('other')]);
+        expect(requests).toEqual(5);
+        expect(manager?.total.value).toEqual(0);
     });
 
     // The event cannot say whether the row matches the list's filters, so a

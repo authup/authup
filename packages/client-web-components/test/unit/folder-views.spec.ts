@@ -132,6 +132,7 @@ async function mountView(
                     },
                 ].map((row) => ({
                     ...row,
+                    realmId: REALM_ID,
                     createdAt: '2026-01-01T00:00:00.000Z',
                     updatedAt: '2026-01-01T00:00:00.000Z',
                 })));
@@ -205,6 +206,7 @@ describe.each(VIEWS)('folders of the %s list', (prefix, component, type) => {
             data: {
                 id: 'r1',
                 name: 'renamed',
+                realmId: REALM_ID,
                 pathId: 'global-forum',
             },
             meta: { roomName: buildEntityChannelName(type) },

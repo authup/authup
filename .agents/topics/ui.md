@@ -383,7 +383,8 @@ there are no render-function builders (`buildForm*`, `buildList`) (#3139).
     sees the load it waited for): on top of a newest-first first page,
     dropping the tail; elsewhere appended only while the page has room. A
     row not held still counts toward `total`. Never gate a create by hand.
-    A socket create into a FILTERED list reloads instead (#3955): the event
+    Socket creates and updates into a FILTERED list reload (#3955, #4135)
+    unless a held row’s filter fields are known and unchanged. The event
     does not say whether the row matches the filters, unless the list's
     socket `processEvent` checks the event against its own scope.
   - **Records** (`defineEntityManager`) sit on `defineDataRecord`: the

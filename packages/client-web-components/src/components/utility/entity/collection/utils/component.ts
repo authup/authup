@@ -40,6 +40,10 @@ export function defineEntityCollectionVProps<T>() {
             type: String,
             default: undefined,
         },
+        filterActive: {
+            type: Boolean,
+            default: false,
+        },
         loadOnSetup: {
             type: Boolean,
             default: true,

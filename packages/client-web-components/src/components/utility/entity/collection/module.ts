@@ -24,6 +24,7 @@ import type {
 } from '@rapiq/core';
 import {
     Query,
+    collectConditionFields,
     defineFilters,
     definePagination,
     isQuery,
@@ -40,6 +41,7 @@ import {
     isRef,
     onServerPrefetch,
     unref,
+    watch,
 } from 'vue';
 import { EntityCollectionSlotName } from './constants.ts';
 import { isObject } from 'smob';
@@ -362,11 +364,15 @@ function create<
         };
     }
 
-    // The draft meta of this call carries the query it composed.
+    // Socket updates during a load must check its draft, not the last applied query.
+    let requestedQuery : Query | undefined;
+
     async function loadQuery(draft: SourceMeta) : Promise<DataCollectionLoadResult<RECORD, SourceMeta>> {
         if (!draft.query) {
             return { data: [] };
         }
+
+        requestedQuery = draft.query;
 
         return fetchAll(draft.query);
     }
@@ -867,18 +873,19 @@ function create<
                 !loading.value &&
                 total.value === 0
             ) {
+                const noResults = context.props.filterActive || hasInteractiveFilters();
                 const noMoreSlot = slots[EntityCollectionSlotName.NO_MORE];
                 const noMoreContent = noMoreSlot ? noMoreSlot(undefined) : noMoreOpt?.content;
 
-                if (noMoreContent) {
+                if (noResults || noMoreContent) {
                     // `actionLabel: ''` suppresses the noResults "Reset"
                     // button: the search input owns the term, not this list.
                     children.push(h(VCEmptyState, {
                         as: noMoreOpt?.tag ?? 'div',
                         class: 'vc-list-no-more',
-                        variant: hasInteractiveFilters() ? 'noResults' : 'empty',
+                        variant: noResults ? 'noResults' : 'empty',
                         actionLabel: '',
-                    }, { default: () => noMoreContent }));
+                    }, noResults && !noMoreSlot ? undefined : { default: () => noMoreContent }));
                 }
             }
 
@@ -943,7 +950,48 @@ function create<
         socketContext.onDeleted = (entity: RECORD) => {
             deleted(entity);
         };
+
+        // Coalesce updates arriving during a fetch into one follow-up.
+        // Superseding each request could starve a busy list of results.
+        let refreshPending = false;
+
+        watch(loading, (active) => {
+            if (active || !refreshPending) {
+                return;
+            }
+
+            refreshPending = false;
+            load();
+        });
+
         socketContext.onUpdated = (entity: RECORD) => {
+            const query = loading.value ? requestedQuery : source.meta.query;
+
+            if (!vouched && query && serializeFilters(query) !== serializeFilters(new Query())) {
+                if (loading.value) {
+                    refreshPending = true;
+
+                    return;
+                }
+
+                // An unseen row may have entered the result set. Only merge
+                // locally when every filter field is known and unchanged.
+                const previous = data.value[source.findIndex(entity)];
+                const fields = collectConditionFields(query.filters);
+
+                const needsRefresh = !previous || !fields.length || fields.some((field) => (
+                    !hasOwnProperty(previous, field) ||
+                    !hasOwnProperty(entity, field) ||
+                    previous[field] !== entity[field]
+                ));
+
+                if (needsRefresh) {
+                    load();
+
+                    return;
+                }
+            }
+
             updated(entity);
         };
         socketContext.realmId = realmId;

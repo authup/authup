@@ -106,6 +106,8 @@ export type EntityCollectionRenderOptions<T> = {
 export type EntityCollectionVProps<T> = {
     realmId?: string,
     query?: EntityListQueryInput<Entity<T>>,
+    /** The query includes filters chosen by the user in the surrounding view. */
+    filterActive?: boolean,
     loadOnSetup?: boolean,
     realtime?: boolean,
 } & EntityCollectionRenderOptions<T>;

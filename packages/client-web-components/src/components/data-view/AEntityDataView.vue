@@ -234,6 +234,7 @@ export default defineComponent({
             :is="component"
             ref="collection"
             :query="query"
+            :filter-active="filterActive"
             :body="{tag: 'div'}"
             :footer="true"
             :load-on-setup="loadOnSetup()"
