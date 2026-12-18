@@ -591,11 +591,12 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
         extendObject(validated, attributes);
 
-        // each child is a policy of its own: validated here, with its own type's validator
+        // each child is a new policy of its own, on an update too: validated here
+        // as a create, with its own type's validator
         if (Array.isArray(data.children)) {
             if (resolvedType === BuiltInPolicyType.COMPOSITE) {
                 const promises = data.children.map(
-                    (child) => this.validate(child, group),
+                    (child) => this.validate(child, ValidatorGroup.CREATE),
                 );
 
                 validated.children = await Promise.all(promises);

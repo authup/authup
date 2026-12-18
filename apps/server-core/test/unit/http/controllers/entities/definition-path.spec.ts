@@ -197,6 +197,32 @@ describe('roles, permissions and policies in folders', () => {
         expect(children.map((child) => child.pathId)).toEqual([realmFolder.id]);
     });
 
+    it('should keep the realm and the type of a child nested in an update', async () => {
+        const { data: composite } = await suite.client.policy.create({
+            ...createFakeTimePolicy(),
+            type: BuiltInPolicyType.COMPOSITE,
+            realmId: realm.id,
+        });
+        const child = createFakeTimePolicy();
+
+        await suite.client.policy.update(composite.id, {
+            children: [{
+                ...child,
+                realmId: realm.id,
+                pathId: realmFolder.id,
+            }],
+        } as Record<string, any>);
+
+        const { data: [stored] } = await suite.client.policy.getMany({ filters: eq('parentId', composite.id) });
+
+        expect(stored).toMatchObject({
+            name: child.name,
+            type: child.type,
+            realmId: realm.id,
+            pathId: realmFolder.id,
+        });
+    });
+
     it('should leave the folder out of the authorization catalog', async () => {
         const { data: permission } = await suite.client.permission.create({
             ...createFakePermission(),
