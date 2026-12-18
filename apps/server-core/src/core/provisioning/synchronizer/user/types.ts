@@ -25,8 +25,9 @@ export type UserProvisioningSynchronizerContext = {
     permissionRepository: IPermissionRepository,
 
     /**
-     * Resolves the folder an entry names through `relations.path`, creating
-     * the missing chain; without it such a declaration fails the boot.
+     * Resolves the folder an entry names through `relations.path` or
+     * `relations.globalPath`, creating the missing chain; without it such a
+     * declaration fails the boot.
      */
     pathRepository?: IPathRepository,
 };
