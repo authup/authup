@@ -40,7 +40,7 @@ export function defineEntityCollectionVProps<T>() {
             type: String,
             default: undefined,
         },
-        hasAppliedFilters: {
+        hasFilters: {
             type: Boolean,
             default: false,
         },

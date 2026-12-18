@@ -107,7 +107,7 @@ export type EntityCollectionVProps<T> = {
     realmId?: string,
     query?: EntityListQueryInput<Entity<T>>,
     /** The query includes filters chosen by the user in the surrounding view. */
-    hasAppliedFilters?: boolean,
+    hasFilters?: boolean,
     /** Delegate socket refreshes to the view that owns folder resolution and pagination. */
     requestReload?: () => Promise<void>,
     loadOnSetup?: boolean,

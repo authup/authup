@@ -214,7 +214,7 @@ export default defineComponent({
             handleFailed: (error: Error) => emit('failed', error),
             pathScope: props.view.pathScope,
             canResetFilters: props.view.filter.active,
-            hasAppliedFilters: props.view.hasAppliedFilters ?? props.view.filter.active,
+            hasFilters: props.view.hasFilters ?? props.view.filter.active,
             filterReset: props.view.filter.reset,
             pending: props.view.pending,
             indicatorsThemeClass,
@@ -234,7 +234,7 @@ export default defineComponent({
             :is="component"
             ref="collection"
             :query="query"
-            :has-applied-filters="hasAppliedFilters"
+            :has-filters="hasFilters"
             :body="{tag: 'div'}"
             :footer="true"
             :load-on-setup="loadOnSetup()"
