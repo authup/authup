@@ -76,9 +76,9 @@
         "@authup/access": "^1.0.0-beta.80",
         "@authup/core-http-kit": "^1.0.0-beta.80",
         "@authup/core-kit": "^1.0.0-beta.80",
-        "@authup/errors": "^1.0.0-beta.80",
+        "@authup/errors": "^1.0.1-beta.80",
         "@authup/i18n": "^1.0.0-beta.80",
-        "@authup/kit": "^1.0.0-beta.80",
+        "@authup/kit": "^1.0.1-beta.80",
         "@authup/server-config": "^1.0.0-beta.80",
         "@authup/server-config-kit": "^1.0.0-beta.80",
         "@authup/server-console-kit": "^1.0.0-beta.80",
@@ -138,7 +138,7 @@
         "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@authup/server-test-kit": "^1.0.0-beta.80",
+        "@authup/server-test-kit": "^1.0.1-beta.80",
         "@faker-js/faker": "^10.6.0",
         "@trapi/cli": "^2.3.1",
         "@trapi/core": "^2.3.1",

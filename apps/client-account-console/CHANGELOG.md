@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.80) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server-core:** GET /userinfo answers the standard claims (sub, given_name, email_verified, ...) limited to the token's scopes instead of the user record, and refuses a client's own token with 403.
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group across 1 directory with 16 updates ([#4130](https://github.com/authup/authup/issues/4130)) ([32cb038](https://github.com/authup/authup/commit/32cb0386ef8fa28fc1a85bcca659b39a8811412e))
+* **server-core:** answer OpenID Connect claims on /userinfo ([#4132](https://github.com/authup/authup/issues/4132)) ([2add74d](https://github.com/authup/authup/commit/2add74dab87d4b4978b6acd4b2d0db9b387c0098))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @authup/client-web-theme bumped from ^1.0.0-beta.80 to ^1.0.1-beta.80
+    * @authup/kit bumped from ^1.0.0-beta.80 to ^1.0.1-beta.80
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 

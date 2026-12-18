@@ -3,6 +3,39 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.80) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* show owners and browse definitions by folder in the admin console ([#4134](https://github.com/authup/authup/issues/4134))
+* Creating a folder without a realm (`realmId` absent or `null`) creates a global folder instead of one in the realm of the actor. Send `realmId`, or create it through `/realms/:realmId/paths`.
+* **server-core:** GET /userinfo answers the standard claims (sub, given_name, email_verified, ...) limited to the token's scopes instead of the user record, and refuses a client's own token with 403.
+* system.permission-binding, system.client-owned, system.client-names-self-manage and system.user-names-self-manage are now system.permission_binding, system.client_owned, system.client_names_self_manage and system.user_names_self_manage. Update a provisioning file that names one of them.
+* GET / no longer redirects an API client to the status document. Read /.well-known/authup-configuration instead. /authorize refuses the plain code_challenge_method and a code_challenge without a method. OAuth2AuthorizationCodeChallengeMethod.PLAIN is removed from the specs package.
+
+### Features
+
+* add a forward-auth endpoint for client certificates ([#4120](https://github.com/authup/authup/issues/4120)) ([4f028b7](https://github.com/authup/authup/commit/4f028b724f55324e2954e7027721cf906c960c95))
+* add global folders and file roles, permissions and policies ([#4133](https://github.com/authup/authup/issues/4133)) ([216b478](https://github.com/authup/authup/commit/216b47836556a53c56e68814032d51d63d6404f4))
+* recognise a client by certificate authority and subject, dns name or uri ([#4119](https://github.com/authup/authup/issues/4119)) ([ba16f47](https://github.com/authup/authup/commit/ba16f47a10273403f14d1e2d75c1bd5c6ca9da67))
+* redirect GET / to the landing page and require S256 for PKCE ([#4127](https://github.com/authup/authup/issues/4127)) ([4acc0c0](https://github.com/authup/authup/commit/4acc0c0f74614056b4acaf86e1eadd514763d777))
+* show owners and browse definitions by folder in the admin console ([#4134](https://github.com/authup/authup/issues/4134)) ([ea414a5](https://github.com/authup/authup/commit/ea414a5fb33e277ea57b7d16e530d048dbc62c86))
+
+
+### Bug Fixes
+
+* accept traefik's client certificate header and bind the default policy on creation ([#4121](https://github.com/authup/authup/issues/4121)) ([7d7b1d6](https://github.com/authup/authup/commit/7d7b1d607c90f268619f3dc955491a07b5b5e952))
+* **deps:** bump the minorandpatch group across 1 directory with 16 updates ([#4130](https://github.com/authup/authup/issues/4130)) ([32cb038](https://github.com/authup/authup/commit/32cb0386ef8fa28fc1a85bcca659b39a8811412e))
+* **deps:** bump the minorandpatch group with 2 updates ([#4137](https://github.com/authup/authup/issues/4137)) ([1ca561e](https://github.com/authup/authup/commit/1ca561e240347a68bd475a3cf7d2814bc6010a46))
+* **server-core:** answer OpenID Connect claims on /userinfo ([#4132](https://github.com/authup/authup/issues/4132)) ([2add74d](https://github.com/authup/authup/commit/2add74dab87d4b4978b6acd4b2d0db9b387c0098))
+* show the server's validation issues on the form fields ([#4131](https://github.com/authup/authup/issues/4131)) ([66010f5](https://github.com/authup/authup/commit/66010f5738b38ff83032bfb8a382fb1e00a9502c))
+
+
+### Code Refactoring
+
+* use snake_case names for the built-in policies ([#4129](https://github.com/authup/authup/issues/4129)) ([5c20cde](https://github.com/authup/authup/commit/5c20cdef0f2b4f07fc079a6fc34a1b8b00b702e4))
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 

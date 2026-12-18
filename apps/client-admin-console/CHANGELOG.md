@@ -1,5 +1,31 @@
 # Change Log
 
+## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.80) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* show owners and browse definitions by folder in the admin console ([#4134](https://github.com/authup/authup/issues/4134))
+
+### Features
+
+* recognise a client by certificate authority and subject, dns name or uri ([#4119](https://github.com/authup/authup/issues/4119)) ([ba16f47](https://github.com/authup/authup/commit/ba16f47a10273403f14d1e2d75c1bd5c6ca9da67))
+* show owners and browse definitions by folder in the admin console ([#4134](https://github.com/authup/authup/issues/4134)) ([ea414a5](https://github.com/authup/authup/commit/ea414a5fb33e277ea57b7d16e530d048dbc62c86))
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group across 1 directory with 16 updates ([#4130](https://github.com/authup/authup/issues/4130)) ([32cb038](https://github.com/authup/authup/commit/32cb0386ef8fa28fc1a85bcca659b39a8811412e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @authup/client-web-theme bumped from ^1.0.0-beta.80 to ^1.0.1-beta.80
+    * @authup/errors bumped from ^1.0.0-beta.80 to ^1.0.1-beta.80
+    * @authup/kit bumped from ^1.0.0-beta.80 to ^1.0.1-beta.80
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 
