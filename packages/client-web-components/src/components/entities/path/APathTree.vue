@@ -23,6 +23,9 @@ import {
 } from 'vue';
 import { buildPathTreeExpansion, useTranslation } from '@authup/client-web-kit';
 
+/** The id of the row that stands for no folder: a path is never empty. */
+const ALL_ID = '';
+
 export default defineComponent({
     props: {
         /**
@@ -38,6 +41,11 @@ export default defineComponent({
             type: String as PropType<string | null>,
             default: null,
         },
+        /** Label of a first row that clears the selection; none without it. */
+        allLabel: {
+            type: String,
+            default: undefined,
+        },
     },
     emits: ['update:modelValue', 'change'],
     setup(props, { emit }) {
@@ -45,10 +53,18 @@ export default defineComponent({
         // what makes the pane alphabetical whatever order the rows arrived
         // in. A path may exist globally and in the realm, and a duplicate would
         // otherwise mint a second node.
-        const items = computed(() => parseTreePaths(
-            [...new Set(props.paths.map((entry) => entry.path))].sort(),
-            PATH_SEPARATOR,
-        ));
+        const items = computed(() => {
+            const nodes = parseTreePaths(
+                [...new Set(props.paths.map((entry) => entry.path))].sort(),
+                PATH_SEPARATOR,
+            );
+
+            return props.allLabel && nodes.length > 0 ?
+                [{ id: ALL_ID, label: props.allLabel }, ...nodes] :
+                nodes;
+        });
+
+        const selection = computed(() => props.modelValue ?? (props.allLabel ? ALL_ID : null));
 
         const expanded = ref<string[]>(buildPathTreeExpansion(props.modelValue));
 
@@ -67,7 +83,7 @@ export default defineComponent({
         const select = (value: string | string[] | null) => {
             // The tree is single-select, so an array can only come from a
             // caller that turned `multiple` on, which this pane never does.
-            const next = Array.isArray(value) ? value[0] ?? null : value;
+            const next = (Array.isArray(value) ? value[0] : value) || null;
 
             emit('update:modelValue', next);
             emit('change', next);
@@ -89,6 +105,7 @@ export default defineComponent({
             items,
             expanded,
             select,
+            selection,
             translationEmpty,
         };
     },
@@ -97,9 +114,9 @@ export default defineComponent({
 <template>
     <VCTree
         :items="items"
-        :selection="modelValue"
+        :selection="selection"
         :expanded="expanded"
-        :item-theme-variant="{ size: 'sm' }"
+        guides
         @update:selection="select"
         @update:expanded="expanded = $event"
     >

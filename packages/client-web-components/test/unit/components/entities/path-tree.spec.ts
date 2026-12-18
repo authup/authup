@@ -112,6 +112,31 @@ describe('components/entities/path/APathTree', () => {
         expect(wrapper.emitted('change')).toEqual([['sales/berlin']]);
     });
 
+    it('should lead with a row that clears the selection when it is labelled', async () => {
+        const wrapper = await mountTree({ modelValue: 'sales', allLabel: 'All paths' });
+
+        expect(readRows(wrapper)[0]).toEqual({
+            label: 'All paths',
+            level: '1',
+            selected: 'false',
+        });
+
+        await wrapper.findAll('[role="treeitem"]')[0].trigger('click');
+        await flushPromises();
+
+        expect(wrapper.emitted('update:modelValue')).toEqual([[null]]);
+
+        await wrapper.setProps({ modelValue: null });
+
+        expect(readRows(wrapper).filter((row) => row.selected === 'true').map((row) => row.label)).toEqual(['All paths']);
+    });
+
+    it('should show no such row over an empty tree', async () => {
+        const wrapper = await mountTree({ paths: [], allLabel: 'All paths' });
+
+        expect(readRows(wrapper)).toEqual([]);
+    });
+
     it('should render folders that arrive after the first paint', async () => {
         // The realm's folders are walked page by page after mount, so the
         // pane has to grow with them rather than freeze on the empty list it

@@ -2,7 +2,6 @@
 import { useTranslations } from '@authup/client-web-kit';
 import { APathTree } from '../entities/path/index.ts';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import { VCButton } from '@vuecs/button';
 import { VCAlert } from '@vuecs/elements';
 import { VCFilterField } from '@vuecs/filters';
 import type { PropType } from 'vue';
@@ -14,7 +13,6 @@ export default defineComponent({
     components: {
         APathTree,
         VCAlert,
-        VCButton,
         VCFilterField,
     },
     props: {
@@ -46,22 +44,10 @@ export default defineComponent({
 </script>
 <template>
     <VCFilterField :label="translations.pathScope">
-        <div
-            v-if="value"
-            class="flex justify-end"
-        >
-            <VCButton
-                size="sm"
-                color="primary"
-                variant="outline"
-                @click="value = null"
-            >
-                {{ translations.pathScopeAll }}
-            </VCButton>
-        </div>
         <APathTree
             v-model="value"
             :paths="paths"
+            :all-label="translations.pathScopeAll"
         />
         <VCAlert
             v-if="incomplete"

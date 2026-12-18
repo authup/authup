@@ -223,9 +223,9 @@ describe.each(VIEWS)('folders of the %s list', (prefix, component, type) => {
         } = await mountView(prefix, component);
 
         expect(reads('paths').at(-1)).toContain(`in(realmId,'${REALM_ID}',null)`);
-        expect(wrapper.findAll('[role="treeitem"]').map((item) => item.text())).toEqual(['forum']);
+        expect(wrapper.findAll('[role="treeitem"]').map((item) => item.text())).toEqual(['All paths', 'forum']);
 
-        await wrapper.find('[role="treeitem"]').trigger('click');
+        await wrapper.findAll('[role="treeitem"]')[1].trigger('click');
         await vi.waitFor(() => expect(reads(prefix).at(-1)).toContain('in(pathId,\'global-forum\',\'realm-forum\',\'global-forum-mods\')'));
 
         expect(store.values.value.path).toEqual('forum');
