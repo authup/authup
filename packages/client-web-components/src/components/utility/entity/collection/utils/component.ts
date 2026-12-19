@@ -40,6 +40,11 @@ export function defineEntityCollectionVProps<T>() {
             type: String,
             default: undefined,
         },
+        hasAppliedFilters: {
+            type: Boolean,
+            default: false,
+        },
+        reload: Function as PropType<() => Promise<void>>,
         loadOnSetup: {
             type: Boolean,
             default: true,

@@ -9,6 +9,7 @@ import { EntityDefaultEventName, buildEntityChannelName } from '@authup/core-kit
 import type { Role } from '@authup/core-kit';
 import { buildEventFullName } from '@authup/core-realtime-kit';
 import type { FakeRequest } from '@authup/core-http-kit/testing';
+import { contains } from '@rapiq/core';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { defineComponent, h, provide } from 'vue';
@@ -18,6 +19,7 @@ import {
     defineEntityCollectionVEmitOptions,
     defineEntityCollectionVProps,
 } from '../../../../src/components/utility/index.ts';
+import type { EntityListQueryInput } from '@authup/client-web-kit';
 import { SocketClientSymbol } from '@authup/client-web-kit';
 import { mountKitComponent } from '../../../utils/index.ts';
 
@@ -338,7 +340,8 @@ describe('defineEntityCollectionManager (data source)', () => {
         await (wrapper.vm as any).load({ filters: { name: 'needle' } });
         await flushPromises();
 
-        expect(wrapper.find('.vc-list-no-more').text()).toContain('nothing here');
+        expect(wrapper.find('.vc-list-no-more').text()).not.toContain('nothing here');
+        expect(wrapper.find('.vc-list-no-more').text()).toContain('Try adjusting your search or filters.');
         expect(wrapper.find('.vc-list-no-more h3').exists()).toBe(true);
         expect(wrapper.find('.vc-list-no-more button').exists()).toBe(false);
     });
@@ -453,11 +456,11 @@ describe('defineEntityCollectionManager (data source)', () => {
         expect(manager?.total.value).toEqual(11);
     });
 
-    // The event cannot say whether the row matches the list's filters, so a
-    // filtered list asks the server again instead of inserting it.
-    it('a socket insert into a filtered list reloads instead of inserting', async () => {
+    async function mountSocketList(
+        getRoles: (req: FakeRequest) => Promise<ReturnType<typeof respond>>,
+        query: EntityListQueryInput<Role> = {},
+    ) {
         let manager : EntityCollectionManager<Role> | undefined;
-        let requests = 0;
         const listeners : Record<string, SocketListener> = {};
         const socket = {
             emit: () => undefined,
@@ -474,26 +477,244 @@ describe('defineEntityCollectionManager (data source)', () => {
             setup() {
                 provide(SocketClientSymbol, { connect: async () => socket });
 
-                return () => h(Collection, { query: { filters: { name: 'admin' } } });
+                return () => h(Collection, { query });
             },
         });
 
-        mountKitComponent(Host, {}, {
-            'GET /roles': () => {
-                requests += 1;
-
-                return respond([{ id: 'role-1', name: 'admin' }]);
-            },
-        });
+        mountKitComponent(Host, {}, { 'GET /roles': getRoles });
         await flushPromises();
 
-        listeners[buildEventFullName('role', EntityDefaultEventName.CREATED)]({
-            data: { id: 'role-2', name: 'member' },
-            meta: { roomName: buildEntityChannelName('role') },
+        const insert = async (data: Partial<Role>) => {
+            listeners[buildEventFullName('role', EntityDefaultEventName.CREATED)]({
+                data,
+                meta: { roomName: buildEntityChannelName('role') },
+            });
+            await flushPromises();
+        };
+
+        const update = async (data: Partial<Role>) => {
+            listeners[buildEventFullName('role', EntityDefaultEventName.UPDATED)]({
+                data,
+                meta: { roomName: buildEntityChannelName('role') },
+            });
+            await flushPromises();
+        };
+
+        return {
+            manager: manager!,
+            insert,
+            update,
+        };
+    }
+
+    async function mountFolder(getRoles: (req: FakeRequest) => Promise<ReturnType<typeof respond>>) {
+        const { manager, update } = await mountSocketList(getRoles, { filters: { pathId: ['forum', 'mods'] } });
+
+        return {
+            manager,
+            update: (pathId: string) => update({
+                id: 'role-1',
+                pathId,
+                name: 'edited',
+            }),
+        };
+    }
+
+    it('refreshes the committed page after an update during pagination', async () => {
+        const offsets : number[] = [];
+        const page = servePages((offset) => rangeOfRoles(offset, offset + 10), 30, offsets);
+        const { promise, resolve } = Promise.withResolvers<void>();
+        const { manager, update } = await mountFolder(async (req) => {
+            const response = page(req);
+
+            if (offsets.length === 2) {
+                await promise;
+            }
+
+            return response;
         });
+
+        const load = manager.load({ pagination: { offset: 10, limit: 10 } });
+
+        await update('other');
+        resolve();
+        await load;
         await flushPromises();
 
-        expect(requests).toEqual(2);
-        expect(manager?.data.value.map((row) => row.id)).toEqual(['role-1']);
+        expect(offsets).toEqual([0, 10, 10]);
+        expect(manager.data.value[0]?.id).toEqual('role-10');
+    });
+
+    it('refreshes the committed filters after a failed search', async () => {
+        const filters : (string | null)[] = [];
+        const { promise, resolve } = Promise.withResolvers<void>();
+        const { manager, update } = await mountFolder(async (req) => {
+            filters.push(new URL(req.url, 'http://fake.test').searchParams.get('filter'));
+
+            if (filters.length === 2) {
+                await promise;
+
+                throw new Error('Rejected search');
+            }
+
+            return respond([]);
+        });
+
+        const load = manager.load({ filters: { name: 'rejected' } });
+
+        await update('other');
+        resolve();
+        await load;
+        await flushPromises();
+
+        expect(filters[1]).toContain('rejected');
+        expect(filters).toHaveLength(3);
+        expect(filters[2]).toEqual(filters[0]);
+    });
+
+    it('refreshes folder membership and totals only when an update can change them', async () => {
+        let requests = 0;
+        let rows = [{
+            id: 'role-1',
+            pathId: 'forum',
+            name: 'admin',
+        }];
+
+        const { manager, update } = await mountFolder(async () => {
+            requests += 1;
+
+            return respond(rows);
+        });
+
+        await update('mods');
+        expect(manager.data.value[0]?.pathId).toBe('mods');
+        expect(manager.data.value[0]?.name).toEqual('edited');
+        expect(requests).toEqual(1);
+
+        rows = [];
+        await update('other');
+        expect(manager.data.value).toEqual([]);
+        expect(manager.total.value).toEqual(0);
+
+        rows = [{
+            id: 'role-1',
+            pathId: 'forum',
+            name: 'edited',
+        }];
+        await update('forum');
+        expect(manager.data.value).toEqual(rows);
+        expect(manager.total.value).toEqual(1);
+        expect(requests).toEqual(3);
+
+        // A burst during a fetch needs just one follow-up request.
+        rows = [];
+        await Promise.all([update('other'), update('other'), update('other')]);
+        expect(requests).toEqual(5);
+        expect(manager.total.value).toEqual(0);
+    });
+
+    it('skips an unseen nonmatch only when the entire result is held', async () => {
+        let requests = 0;
+        const { manager, update } = await mountFolder(async () => {
+            requests += 1;
+
+            const page = respond([]);
+
+            page.meta.total = requests === 2 ? 10 : 0;
+
+            return page;
+        });
+
+        await update('other');
+        expect(requests).toBe(1);
+
+        await manager.load({ pagination: { offset: 10, limit: 10 } });
+        await update('other');
+        expect(requests).toBe(3);
+        expect(manager.total.value).toBe(0);
+    });
+
+    it.each([true, false])('refreshes a sorted page when a held row changes position (filtered: %s)', async (filtered) => {
+        let requests = 0;
+        let first = { id: 'role-1', name: 'alpha' };
+        const { manager, update } = await mountSocketList(async () => {
+            requests += 1;
+
+            const page = respond([first]);
+
+            page.meta.limit = 1;
+            page.meta.total = 2;
+
+            return page;
+        });
+
+        await manager.load({
+            filters: filtered ? contains('name', 'a') : {},
+            sorts: { name: 'ASC' },
+            pagination: { limit: 1, offset: 0 },
+        });
+
+        await update({
+            id: 'role-1',
+            name: 'alpha',
+            displayName: 'Edited',
+        });
+        expect(requests).toBe(2);
+
+        first = { id: 'role-2', name: 'beta' };
+        await update({ id: 'role-1', name: 'zeta' });
+        expect(manager.data.value).toEqual([first]);
+        expect(manager.total.value).toBe(2);
+        expect(requests).toBe(3);
+    });
+
+    it('does not replay a create into a later search when a superseded load finishes', async () => {
+        const { promise, resolve } = Promise.withResolvers<void>();
+        let requests = 0;
+        const { manager, insert } = await mountSocketList(async () => {
+            requests += 1;
+
+            if (requests === 2) {
+                await promise;
+            }
+
+            return respond([]);
+        });
+
+        const slow = manager.load();
+
+        await flushPromises();
+        await manager.load({ filters: contains('name', 'member') });
+        await insert({ id: 'role-1', name: 'member' });
+        await manager.load({ filters: contains('name', 'owner') });
+        resolve();
+        await slow;
+
+        expect(manager.data.value).toEqual([]);
+        expect(manager.total.value).toBe(0);
+    });
+
+    it('matches socket inserts locally and reloads for incomplete or ambiguous data', async () => {
+        let requests = 0;
+        const { manager, insert } = await mountSocketList(async () => {
+            requests += 1;
+
+            return respond([{ id: 'role-1', name: 'admin' }]);
+        }, { filters: { name: 'admin' } });
+
+        await insert({ id: 'role-2', name: 'member' });
+        expect(manager.total.value).toBe(1);
+        expect(requests).toBe(1);
+
+        await insert({ id: 'role-3', name: 'admin' });
+        expect(manager.data.value.map((row) => row.id)).toEqual(['role-1', 'role-3']);
+        expect(manager.total.value).toBe(2);
+        expect(requests).toBe(1);
+
+        await insert({ id: 'role-4' });
+        expect(requests).toBe(2);
+
+        await insert({ id: 'role-5', name: 'ADMIN' });
+        expect(requests).toBe(3);
     });
 });

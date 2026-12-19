@@ -38,6 +38,7 @@ import {
     computed,
     h,
     isRef,
+    onScopeDispose,
     onServerPrefetch,
     unref,
 } from 'vue';
@@ -72,6 +73,7 @@ import {
     buildEntitySearchCondition,
     mergeEntityCollectionRenderOptions,
 } from './utils/index.ts';
+import { matchesQueryFilters } from './utils/matches-query-filters.ts';
 import { isError } from '@authup/errors';
 
 type Entity<A> = A extends Record<string, any> ? A : never;
@@ -362,11 +364,35 @@ function create<
         };
     }
 
-    // The draft meta of this call carries the query it composed.
+    // Socket updates during a load must check its draft, not the last applied query.
+    let inFlightQuery : Query | undefined;
+    let isReloadQueued = false;
+
+    onScopeDispose(() => {
+        isReloadQueued = false;
+    });
+
+    function scheduleReload() {
+        if (inFlightQuery) {
+            isReloadQueued = true;
+
+            return;
+        }
+
+        if (context.props.reload) {
+            void context.props.reload();
+        } else {
+            void load();
+        }
+    }
+
     async function loadQuery(draft: SourceMeta) : Promise<DataCollectionLoadResult<RECORD, SourceMeta>> {
         if (!draft.query) {
             return { data: [] };
         }
+
+        inFlightQuery = draft.query;
+        isReloadQueued = false;
 
         return fetchAll(draft.query);
     }
@@ -479,10 +505,14 @@ function create<
         busy: loading.value,
     }));
 
+    function isQueryFiltered(query: IQuery) : boolean {
+        return query.filters.value.length > 0;
+    }
+
     const hasInteractiveFilters = () => {
         const { interactive } = source.meta;
 
-        return !!interactive && serializeFilters(interactive) !== serializeFilters(new Query());
+        return !!interactive && isQueryFiltered(interactive);
     };
 
     // Composes the query against the source's draft (the state of the load
@@ -508,7 +538,19 @@ function create<
             return undefined;
         }
 
+        const requestedQuery = inFlightQuery;
         const result = await outcome;
+
+        // The loading flag clears before the controller discards its draft.
+        // Wait for the outcome so a follow-up uses committed filters and page.
+        if (requestedQuery === inFlightQuery && result.status !== 'superseded') {
+            inFlightQuery = undefined;
+
+            if (isReloadQueued) {
+                isReloadQueued = false;
+                scheduleReload();
+            }
+        }
 
         if (result.status === 'failed') {
             failed(isError(result.error) ? result.error : new Error('The entities could not be loaded.'));
@@ -867,18 +909,19 @@ function create<
                 !loading.value &&
                 total.value === 0
             ) {
+                const noResults = context.props.hasAppliedFilters || hasInteractiveFilters();
                 const noMoreSlot = slots[EntityCollectionSlotName.NO_MORE];
                 const noMoreContent = noMoreSlot ? noMoreSlot(undefined) : noMoreOpt?.content;
 
-                if (noMoreContent) {
+                if (noResults || noMoreContent) {
                     // `actionLabel: ''` suppresses the noResults "Reset"
                     // button: the search input owns the term, not this list.
                     children.push(h(VCEmptyState, {
                         as: noMoreOpt?.tag ?? 'div',
                         class: 'vc-list-no-more',
-                        variant: hasInteractiveFilters() ? 'noResults' : 'empty',
+                        variant: noResults ? 'noResults' : 'empty',
                         actionLabel: '',
-                    }, { default: () => noMoreContent }));
+                    }, noResults && !noMoreSlot ? undefined : { default: () => noMoreContent }));
                 }
             }
 
@@ -923,29 +966,94 @@ function create<
             ...(isObject(context.socket) ? context.socket : {}),
         };
 
-        // A socket event carries the row, not whether it matches the list's
-        // filters, so a filtered list asks the server again instead of
-        // inserting it unchecked (#3955). A list whose `processEvent` checks
-        // the event against its own scope has vouched for the row.
+        // A custom event guard already checks the collection's scope.
         const vouched = typeof socketContext.processEvent === 'function';
 
-        socketContext.onCreated = (entity) => {
-            const { query } = source.meta;
+        function handleSocketEvent(entity: RECORD, operation: 'created' | 'updated') {
+            const query = inFlightQuery ?? source.meta.query;
 
-            if (!vouched && query && serializeFilters(query) !== serializeFilters(new Query())) {
-                load();
+            // No completed load yet. A view may still be resolving its folder.
+            if (!query) {
+                if (context.props.reload) {
+                    scheduleReload();
+                }
 
                 return;
             }
 
-            created(entity);
-        };
-        socketContext.onDeleted = (entity: RECORD) => {
-            deleted(entity);
-        };
-        socketContext.onUpdated = (entity: RECORD) => {
-            updated(entity);
-        };
+            // The source buffers mutations until even superseded loads settle.
+            // A buffered match could then replay into a different search.
+            if (inFlightQuery || busy.value) {
+                scheduleReload();
+
+                return;
+            }
+
+            // A held row can still match but move across a page boundary.
+            // Let the server place it when a sort key changed or is unknown.
+            if (operation === 'updated' && query.sorts.value.length) {
+                const previous = data.value[source.findIndex(entity)];
+                const orderChanged = previous && query.sorts.value.some(({ name }) => (
+                    !hasOwnProperty(previous, name) ||
+                    !hasOwnProperty(entity, name) ||
+                    previous[name] !== entity[name]
+                ));
+
+                if (orderChanged) {
+                    scheduleReload();
+
+                    return;
+                }
+            }
+
+            if (vouched || !isQueryFiltered(query)) {
+                const apply = operation === 'created' ? created : updated;
+
+                apply(entity);
+
+                return;
+            }
+
+            const matches = matchesQueryFilters(entity, query.filters);
+
+            if (typeof matches === 'undefined') {
+                scheduleReload();
+
+                return;
+            }
+
+            if (operation === 'created') {
+                if (!matches) {
+                    return;
+                }
+
+                // A socket payload lacks joined data and its sorted position.
+                if (query.relations.value.length || query.sorts.value.length) {
+                    scheduleReload();
+                } else {
+                    created(entity);
+                }
+
+                return;
+            }
+
+            const held = source.findIndex(entity) !== -1;
+
+            if (held && matches) {
+                updated(entity);
+
+                return;
+            }
+
+            // An unseen row may have left another page, changing total.
+            if (held || matches || data.value.length !== total.value) {
+                scheduleReload();
+            }
+        }
+
+        socketContext.onCreated = (entity) => handleSocketEvent(entity, 'created');
+        socketContext.onDeleted = deleted;
+        socketContext.onUpdated = (entity: RECORD) => handleSocketEvent(entity, 'updated');
         socketContext.realmId = realmId;
 
         defineEntitySocketManager(socketContext);
