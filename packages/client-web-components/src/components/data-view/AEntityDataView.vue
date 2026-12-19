@@ -213,7 +213,8 @@ export default defineComponent({
             handleDeleted: (entity: ObjectLiteral) => emit('deleted', entity),
             handleFailed: (error: Error) => emit('failed', error),
             pathScope: props.view.pathScope,
-            canResetFilters: props.view.filter.active,
+            // Selecting a search field alone activates the panel without narrowing the query.
+            hasActiveFilters: props.view.filter.active,
             hasFilters: props.view.hasFilters ?? props.view.filter.active,
             filterReset: props.view.filter.reset,
             pending: props.view.pending,
@@ -342,7 +343,7 @@ export default defineComponent({
             #filters
         >
             <VCFilterPanel
-                :active="canResetFilters"
+                :active="hasActiveFilters"
                 @reset="filterReset"
             >
                 <slot name="filters" />
