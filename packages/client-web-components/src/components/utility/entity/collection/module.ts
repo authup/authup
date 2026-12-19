@@ -981,17 +981,35 @@ function create<
                 return;
             }
 
-            if (vouched || !isQueryFiltered(query)) {
-                const apply = operation === 'created' ? created : updated;
-
-                apply(entity);
+            // The source buffers mutations until even superseded loads settle.
+            // A buffered match could then replay into a different search.
+            if (inFlightQuery || busy.value) {
+                scheduleReload();
 
                 return;
             }
 
-            // During a load the held rows can belong to a different query.
-            if (inFlightQuery) {
-                scheduleReload();
+            // A held row can still match but move across a page boundary.
+            // Let the server place it when a sort key changed or is unknown.
+            if (operation === 'updated' && query.sorts.value.length) {
+                const previous = data.value[source.findIndex(entity)];
+                const orderChanged = previous && query.sorts.value.some(({ name }) => (
+                    !hasOwnProperty(previous, name) ||
+                    !hasOwnProperty(entity, name) ||
+                    previous[name] !== entity[name]
+                ));
+
+                if (orderChanged) {
+                    scheduleReload();
+
+                    return;
+                }
+            }
+
+            if (vouched || !isQueryFiltered(query)) {
+                const apply = operation === 'created' ? created : updated;
+
+                apply(entity);
 
                 return;
             }
