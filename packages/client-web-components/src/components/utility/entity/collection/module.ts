@@ -909,7 +909,7 @@ function create<
                 !loading.value &&
                 total.value === 0
             ) {
-                const noResults = context.props.hasFilters || hasInteractiveFilters();
+                const noResults = context.props.hasAppliedFilters || hasInteractiveFilters();
                 const noMoreSlot = slots[EntityCollectionSlotName.NO_MORE];
                 const noMoreContent = noMoreSlot ? noMoreSlot(undefined) : noMoreOpt?.content;
 

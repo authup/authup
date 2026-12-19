@@ -215,7 +215,7 @@ export default defineComponent({
             pathScope: props.view.pathScope,
             // Selecting a search field alone activates the panel without narrowing the query.
             hasActiveFilters: props.view.filter.active,
-            hasFilters: props.view.hasFilters ?? props.view.filter.active,
+            hasAppliedFilters: props.view.hasAppliedFilters ?? props.view.filter.active,
             filterReset: props.view.filter.reset,
             pending: props.view.pending,
             indicatorsThemeClass,
@@ -235,7 +235,7 @@ export default defineComponent({
             :is="component"
             ref="collection"
             :query="query"
-            :has-filters="hasFilters"
+            :has-applied-filters="hasAppliedFilters"
             :body="{tag: 'div'}"
             :footer="true"
             :load-on-setup="loadOnSetup()"
