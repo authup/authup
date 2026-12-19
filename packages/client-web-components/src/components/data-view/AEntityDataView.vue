@@ -40,7 +40,6 @@ export default defineComponent({
     },
     props: {
         view: {
-            // any view: the component reads no filter value itself
             type: Object as PropType<EntityDataView<string, Record<string, unknown>>>,
             required: true,
         },
@@ -214,7 +213,9 @@ export default defineComponent({
             handleDeleted: (entity: ObjectLiteral) => emit('deleted', entity),
             handleFailed: (error: Error) => emit('failed', error),
             pathScope: props.view.pathScope,
-            filterActive: props.view.filter.active,
+            // Selecting a search field alone activates the panel without narrowing the query.
+            hasActiveFilters: props.view.filter.active,
+            hasAppliedFilters: props.view.hasAppliedFilters ?? props.view.filter.active,
             filterReset: props.view.filter.reset,
             pending: props.view.pending,
             indicatorsThemeClass,
@@ -234,10 +235,12 @@ export default defineComponent({
             :is="component"
             ref="collection"
             :query="query"
+            :has-applied-filters="hasAppliedFilters"
             :body="{tag: 'div'}"
             :footer="true"
             :load-on-setup="loadOnSetup()"
             :realtime="realtime"
+            :reload="reload"
             @deleted="handleDeleted"
             @failed="handleFailed"
         >
@@ -340,7 +343,7 @@ export default defineComponent({
             #filters
         >
             <VCFilterPanel
-                :active="filterActive"
+                :active="hasActiveFilters"
                 @reset="filterReset"
             >
                 <slot name="filters" />

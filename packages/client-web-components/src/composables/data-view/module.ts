@@ -103,6 +103,13 @@ export function useEntityDataView(
         useFilterState(store, options.filters, filterOptions) :
         useFilterState(store, options.filters, filterOptions);
 
+    // A selected search field can be reset, but without a term it
+    // does not narrow the list. Keep the panel's reset state separate.
+    const keys = isFilterKeyList(options.filters) ? options.filters : Object.keys(options.filters);
+    const hasAppliedFilters = keys.includes('in') ?
+        useFilterState(store, keys.filter((key) => key !== 'in'), filterOptions).active :
+        filter.active;
+
     const { state } = useTableSortState(store, {
         allowed: options.sort.allowed,
         fallback: options.sort.fallback ?? [],
@@ -113,6 +120,7 @@ export function useEntityDataView(
         store,
         pagination,
         filter,
+        hasAppliedFilters,
         sort: state,
         sorts: computed(() => toQuerySorts(state.value)),
         multiSort: !!options.sort.multiple,
