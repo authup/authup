@@ -22,10 +22,15 @@ const identity = {
         email: 'john@example.com',
         emailVerified: true,
         updatedAt: '2025-01-01T00:00:00.000Z',
+        realmId: 'realm-a',
     } as User,
 } as Identity;
 
-const role = (name: string, clientId: string | null = null) => ({ name, clientId } as Role);
+const role = (name: string, clientId: string | null = null, realmId: string | null = null) => ({
+    name,
+    clientId,
+    realmId,
+} as Role);
 
 const resolver = new OAuth2OpenIDClaimsResolver({
     identityRoleProvider: {
@@ -34,6 +39,8 @@ const resolver = new OAuth2OpenIDClaimsResolver({
             role('editor', 'client-a'),
             role('viewer', 'client-a'),
             role('foreign', 'client-b'),
+            role('realm-member', null, 'realm-a'),
+            role('other-realm', null, 'realm-b'),
         ],
     },
 });
@@ -58,12 +65,12 @@ describe('OAuth2OpenIDClaimsResolver', () => {
     it('should name the global and realm roles and those of the own client', async () => {
         const output = await resolver.resolve(identity, { scope: ScopeName.ROLES, clientId: 'client-a' });
 
-        expect(output.roles).toEqual(['editor', 'viewer']);
+        expect(output.roles).toEqual(['editor', 'realm-member', 'viewer']);
     });
 
     it('should leave out every client-owned role of a token without a client', async () => {
         const output = await resolver.resolve(identity, { scope: ScopeName.ROLES });
 
-        expect(output.roles).toEqual(['viewer']);
+        expect(output.roles).toEqual(['realm-member', 'viewer']);
     });
 });

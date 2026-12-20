@@ -208,6 +208,12 @@ describe('core/provisioning/synchronizer/user', () => {
             expect(await credentialsService.verify('first-password', { password: stored } as User)).toBe(true);
         });
 
+        it('should hash a password that only starts like a bcrypt hash', async () => {
+            const stored = await synchronize('$2b$not-a-hash');
+
+            expect(await credentialsService.verify('$2b$not-a-hash', { password: stored } as User)).toBe(true);
+        });
+
         it('should store a bcrypt hash as it is', async () => {
             const hash = await credentialsService.protect('first-password');
 

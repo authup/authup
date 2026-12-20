@@ -38,11 +38,13 @@ export class OAuth2OpenIDClaimsResolver implements IOAuth2OpenIDClaimsResolver {
         // Not implied by `global`: the web kit keeps the id_token in a cookie,
         // which a long role list would push over the size limit.
         if (identity.type === OAuth2SubKind.USER && hasOAuth2Scopes(scope, ScopeName.ROLES)) {
+            const { realmId } = identity.data;
             const roles = await this.identityRoleProvider.getRolesFor({ type: identity.type, id: identity.data.id });
 
             claims.roles = [...new Set(
                 roles
-                    .filter((role) => !role.clientId || role.clientId === input.clientId)
+                    .filter((role) => (!role.realmId || role.realmId === realmId) &&
+                        (!role.clientId || role.clientId === input.clientId))
                     .map((role) => role.name),
             )].sort();
         }

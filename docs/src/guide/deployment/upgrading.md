@@ -60,7 +60,7 @@ the email address, whatever the application asked for.
   A user who approved `identity` is asked once more. An sqlite database is not migrated: bind `profile` to its clients by hand.
 - **A scope the client does not have is left out** instead of failing the login, and the token response
   names the granted `scope`. A request is still refused when nothing remains, or when it asks for
-  `openid` and the client does not have it. The device authorization endpoint follows the same rule.
+  `openid` and the client does not have it. One that contains `global` is granted as it is. The device authorization endpoint follows the same rule.
 
 **Action required:** for an application that requests `openid` alone and reads a name or an email
 address: assign it the `profile` or `email` scope and request it. An application that requests `identity`

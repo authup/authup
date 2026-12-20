@@ -124,9 +124,7 @@ export class TokenController {
         this.tokenGrants = {
             [OAuth2TokenGrant.AUTHORIZATION_CODE]: new HTTPOAuth2AuthorizeGrant({
                 codeVerifier: ctx.codeVerifier,
-                codeRepository: ctx.codeRepository,
-                tokenRevoker: ctx.tokenRevoker,
-                sessionTokenRepository: ctx.sessionTokenRepository,
+                codeRedemptionManager: ctx.codeRedemptionManager,
                 clientAuthenticator: ctx.oauth2ClientAuthenticator,
                 accessTokenIssuer: ctx.accessTokenIssuer,
                 refreshTokenIssuer: ctx.refreshTokenIssuer,

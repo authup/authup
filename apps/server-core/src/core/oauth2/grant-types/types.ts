@@ -19,6 +19,7 @@ import type {
 import type { OAuth2Capability } from '../capability/index.ts';
 import type { IAuthFlowMetrics } from '../../metrics/index.ts';
 import type { IKeyStore } from '../../key/index.ts';
+import type { IOAuth2AuthorizationCodeRedemptionManager } from '../authorization/code/redemption/index.ts';
 import type { IOAuth2MfaLoginService } from '../mfa-login/types.ts';
 import type { ISessionTokenRepository } from '../session-token/index.ts';
 import type {
@@ -49,6 +50,10 @@ export type OAuth2AuthorizeGrantContext = BaseGrantContext & {
      */
     keyStore: IKeyStore,
     identityResolver: IIdentityResolver,
+    /**
+     * Absent for the device grant, whose code is no authorization code.
+     */
+    codeRedemptionManager?: IOAuth2AuthorizationCodeRedemptionManager,
 };
 
 export type OAuth2IdentityGrantContext = BaseGrantContext & {

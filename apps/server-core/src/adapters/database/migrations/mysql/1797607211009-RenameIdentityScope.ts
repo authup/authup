@@ -8,7 +8,8 @@
 /**
  * The built-in `identity` scope becomes `profile`, its OpenID Connect name. The
  * row keeps its id, so a client bound to it stays bound. Where an operator
- * already created a global `profile` scope, the bindings move to that one.
+ * already created a global `profile` scope, the bindings move to that one; a
+ * revert then names the merged scope `identity` and does not split it again.
  * Data only, no DDL.
  */
 

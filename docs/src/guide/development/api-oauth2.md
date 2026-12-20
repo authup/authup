@@ -267,7 +267,8 @@ GET http://localhost:3000/authorize
 
 A scope the client does not have is left out, and the token response names the granted
 `scope`. The request is refused with `insufficient_scope` when nothing remains, or when it
-asks for `openid` and the client does not have it. The request may also be sent as a form
+asks for `openid` and the client does not have it. A request that contains `global` is
+granted as it is. The request may also be sent as a form
 `POST`. `request` and `request_uri` are not supported and answer `request_not_supported`
 and `request_uri_not_supported`.
 
@@ -562,7 +563,8 @@ curl -X POST 'http://localhost:3000/device_authorization' \
 `scope` is optional. Without it the code carries every scope bound to the
 client. A requested scope the client does not have is left out, the same rule
 `/authorize` applies, and the token response names the granted `scope`. Nothing left,
-or a requested `openid` the client lacks, answers `insufficient_scope`.
+or a requested `openid` the client lacks, answers `insufficient_scope`. A request that
+contains `global` is granted as it is.
 
 A client identified by name takes the same `realm_id` / `realm_name` hint as
 on `/token`: the name resolves within the hinted realm, and within the master

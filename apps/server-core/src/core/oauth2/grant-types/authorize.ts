@@ -16,6 +16,7 @@ import type { OAuth2AuthorizationCode, Session } from '@authup/core-kit';
 import { ScopeName } from '@authup/core-kit';
 import { buildOAuth2TokenHash, deriveAmrAcr } from '../authorization/helpers.ts';
 import type { IKeyStore } from '../../key/index.ts';
+import type { IOAuth2AuthorizationCodeRedemptionManager } from '../authorization/code/redemption/index.ts';
 import type { IOAuth2OpenIDTokenIssuer, IOAuth2TokenIssuer } from '../token/index.ts';
 import { isTokenSession, isTokenSubjectActive } from '../token/subject.ts';
 import type { IIdentityResolver } from '../../identity/resolver/types.ts';
@@ -33,6 +34,8 @@ export class OAuth2AuthorizeGrant extends OAuth2BaseGrant<OAuth2AuthorizationCod
 
     protected identityResolver : IIdentityResolver;
 
+    protected codeRedemptionManager? : IOAuth2AuthorizationCodeRedemptionManager;
+
     constructor(ctx: OAuth2AuthorizeGrantContext) {
         super({
             accessTokenIssuer: ctx.accessTokenIssuer,
@@ -44,6 +47,7 @@ export class OAuth2AuthorizeGrant extends OAuth2BaseGrant<OAuth2AuthorizationCod
         this.openIdTokenIssuer = ctx.openIdTokenIssuer;
         this.keyStore = ctx.keyStore;
         this.identityResolver = ctx.identityResolver;
+        this.codeRedemptionManager = ctx.codeRedemptionManager;
     }
 
     async runWith(
@@ -84,7 +88,7 @@ export class OAuth2AuthorizeGrant extends OAuth2BaseGrant<OAuth2AuthorizationCod
         const [accessToken, accessTokenPayload] = await this.accessTokenIssuer.issue(issuePayload);
         const [refreshToken, refreshTokenPayload] = await this.refreshTokenIssuer.issue(issuePayload);
 
-        await this.onTokensIssued(authorizationCode, accessTokenPayload, refreshTokenPayload);
+        await this.codeRedemptionManager?.record(authorizationCode, accessTokenPayload, refreshTokenPayload);
 
         const buildContext : OAuth2BearerResponseBuildContext = {
             accessToken,
@@ -126,17 +130,6 @@ export class OAuth2AuthorizeGrant extends OAuth2BaseGrant<OAuth2AuthorizationCod
         }
 
         return buildOAuth2BearerTokenResponse(buildContext);
-    }
-
-    /**
-     * Called with the tokens a code was redeemed for, before they are answered.
-     */
-    protected async onTokensIssued(
-        _authorizationCode: OAuth2AuthorizationCode,
-        _accessToken: OAuth2TokenPayload,
-        _refreshToken: OAuth2TokenPayload,
-    ) : Promise<void> {
-        // nothing by default
     }
 
     /**

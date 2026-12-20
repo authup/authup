@@ -165,6 +165,7 @@ import {
     KeyService,
     LoginThrottleService,
     OAuth2AccessPolicyEvaluator,
+    OAuth2AuthorizationCodeRedemptionManager,
     OAuth2AuthorizationGate,
     OAuth2ClientAuthenticator,
     OAuth2DeviceAuthorizationService,
@@ -415,7 +416,11 @@ export class HTTPControllerModule {
         });
 
         return new TokenController({
-            codeRepository: container.resolve(OAuth2InjectionToken.AuthorizationCodeRepository),
+            codeRedemptionManager: new OAuth2AuthorizationCodeRedemptionManager({
+                repository: container.resolve(OAuth2InjectionToken.AuthorizationCodeRepository),
+                sessionTokenRepository,
+                tokenRevoker,
+            }),
             codeVerifier,
             deviceCodeVerifier,
 
