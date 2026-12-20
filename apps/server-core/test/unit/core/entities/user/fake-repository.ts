@@ -39,6 +39,10 @@ export class FakeUserRepository extends FakeEntityRepository<User> implements IU
         return this.findOneBy(where);
     }
 
+    async findOneWithPassword(where: Record<string, any>): Promise<User | null> {
+        return this.findOneBy(where);
+    }
+
     async getBoundRoles(_entity: string | User): Promise<Role[]> {
         return [];
     }

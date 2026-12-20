@@ -9,9 +9,10 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { inspect } from 'node:util';
 import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
 import type { CompositePolicy } from '@authup/access';
-import { DecisionStrategy } from '@authup/kit';
+import { DecisionStrategy, isBCryptHash } from '@authup/kit';
 import type {
 
     Client,
@@ -36,7 +37,13 @@ import {
     buildClientCertificateURI,
 } from '@authup/core-kit';
 import type { DataSource, Repository } from 'typeorm';
-import { In, IsNull, Like } from 'typeorm';
+import {
+    In,
+    IsNull,
+    Like,
+    QueryFailedError,
+    UpdateQueryBuilder,
+} from 'typeorm';
 import {
     afterAll,
     beforeAll,
@@ -60,6 +67,9 @@ import {
     DefaultProvisioningSource,
     EventEntity,
     FileProvisioningSource,
+    IdentityInjectionKey,
+    IdentityModule,
+    LoggerInjectionKey,
     LoggerModule,
     PathEntity,
     PermissionEntity,
@@ -77,10 +87,17 @@ import { X509Certificate } from '@peculiar/x509';
 import { Container } from 'eldin';
 import type { IContainer } from 'eldin';
 import { ClientCertificateValidator } from '../../../src/core/client-certificate/index.ts';
-import { PermissionProvisioningSynchronizer, PolicyProvisioningSynchronizer, SYSTEM_CLIENT_SCOPE_NAMES } from '../../../src/core/index.ts';
+import {
+    PermissionProvisioningSynchronizer,
+    PolicyProvisioningSynchronizer,
+    SYSTEM_CLIENT_SCOPE_NAMES,
+    UserAuthenticator,
+    UserCredentialsService,
+} from '../../../src/core/index.ts';
 import type { ClientProvisioningEntity } from '../../../src/core/provisioning/entities/client/index.ts';
 import type { ClientCertificateIdentityProvisioningEntity } from '../../../src/core/provisioning/entities/client-certificate-identity/index.ts';
 import type { RealmProvisioningEntity, RealmProvisioningRelations } from '../../../src/core/provisioning/entities/realm/index.ts';
+import type { UserProvisioningEntity } from '../../../src/core/provisioning/entities/user/index.ts';
 import type { PolicyProvisioningEntity } from '../../../src/core/provisioning/entities/policy/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../src/core/provisioning/strategy/index.ts';
 import { PolicyRepository } from '../../../src/app/modules/database/repositories/policy/index.ts';
@@ -90,6 +107,7 @@ import {
     PolicyRepositoryAdapter,
     TrustAnchorRepositoryAdapter,
 } from '../../../src/app/modules/database/repositories/index.ts';
+import { hashPlaintextUserPasswords } from '../../../src/app/modules/database/repositories/user/index.ts';
 import { DatabaseInjectionKey } from '../../../src/app/modules/database/index.ts';
 import { ProvisioningInjectionKey } from '../../../src/app/modules/provisioning/index.ts';
 import { createTestDatabaseModuleForSuite } from '../../app/index.ts';
@@ -1728,6 +1746,196 @@ describe('app/modules/provisioning', () => {
                 `portal in ${realm.name}`,
             ).toBeNull();
         }
+    });
+
+    // ---------------------------------------------------------------
+    // User passwords
+    // ---------------------------------------------------------------
+
+    describe('user passwords', () => {
+        const credentialsService = new UserCredentialsService();
+
+        let authenticator: UserAuthenticator;
+
+        beforeAll(async () => {
+            await new IdentityModule().setup(di);
+
+            authenticator = new UserAuthenticator(di.resolve(IdentityInjectionKey.Resolver));
+        });
+
+        const boot = (
+            realmName: string,
+            password: string,
+            strategy?: UserProvisioningEntity['strategy'],
+        ) => new ProvisionerModule([{
+            load: async () => ({
+                realms: [{
+                    attributes: { name: realmName },
+                    relations: { users: [{ strategy, attributes: { name: 'alice', password } }] },
+                }],
+            }),
+        }]).setup(di);
+
+        const buildRealmName = () => `passwords-${randomUUID().slice(0, 8)}`;
+
+        const readUser = async (realmName: string) => {
+            const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
+
+            return dataSource.getRepository(UserEntity).createQueryBuilder('user')
+                .addSelect('user.password')
+                .where({ name: 'alice', realmId: realm.id })
+                .getOneOrFail();
+        };
+
+        const insertUser = async (password: string | null) => {
+            const realm = await dataSource.getRepository(RealmEntity).save({ name: buildRealmName() });
+
+            await dataSource.getRepository(UserEntity).save({
+                name: 'alice',
+                email: 'alice@example.com',
+                realmId: realm.id,
+                password,
+            });
+
+            return realm.name;
+        };
+
+        it('should let a user of a realm entry and of the wildcard entry sign in', async () => {
+            const realmName = buildRealmName();
+
+            await boot(realmName, 'first-password');
+            await expect(authenticator.authenticate('alice', 'first-password', realmName))
+                .resolves.toMatchObject({ name: 'alice' });
+
+            const other = await dataSource.getRepository(RealmEntity).save({ name: buildRealmName() });
+
+            await boot('*', 'wildcard-password');
+            await expect(authenticator.authenticate('alice', 'wildcard-password', other.name))
+                .resolves.toMatchObject({ name: 'alice' });
+
+            await dataSource.getRepository(UserEntity).delete({ name: 'alice' });
+        });
+
+        it.each([
+            { type: ProvisioningEntityStrategyType.MERGE },
+            { type: ProvisioningEntityStrategyType.MERGE, attributes: ['password' as const] },
+            { type: ProvisioningEntityStrategyType.REPLACE },
+        ])('should keep the hash under $type $attributes until the declared password changes', async (strategy) => {
+            const realmName = buildRealmName();
+
+            await boot(realmName, 'first-password', strategy);
+
+            const first = await readUser(realmName);
+
+            await boot(realmName, 'first-password', strategy);
+            expect((await readUser(realmName)).password).toEqual(first.password);
+
+            await boot(realmName, first.password!, strategy);
+            expect((await readUser(realmName)).password).toEqual(first.password);
+
+            await boot(realmName, 'second-password', strategy);
+            await expect(authenticator.authenticate('alice', 'second-password', realmName))
+                .resolves.toMatchObject({ id: first.id });
+            await expect(authenticator.authenticate('alice', 'first-password', realmName)).rejects.toThrow();
+        });
+
+        it('should write no user under merge while the file is unchanged', async () => {
+            const realmName = buildRealmName();
+
+            await boot(realmName, 'first-password', { type: ProvisioningEntityStrategyType.MERGE });
+
+            const { id } = await readUser(realmName);
+            const updated = vi.fn();
+            const subscriber = { listenTo: () => UserEntity, afterUpdate: updated };
+
+            dataSource.subscribers.push(subscriber);
+
+            try {
+                await boot(realmName, 'first-password', { type: ProvisioningEntityStrategyType.MERGE });
+                expect(updated).not.toHaveBeenCalled();
+
+                await boot(realmName, 'second-password', { type: ProvisioningEntityStrategyType.MERGE });
+                expect(updated).toHaveBeenCalledOnce();
+                expect(updated.mock.calls[0]![0].entity.id).toEqual(id);
+            } finally {
+                dataSource.subscribers.splice(dataSource.subscribers.indexOf(subscriber), 1);
+            }
+        });
+
+        it('should hash a plaintext password no file declares at boot and log neither name nor value', async () => {
+            const info = vi.spyOn(di.resolve(LoggerInjectionKey), 'info');
+            const realmName = await insertUser('legacy-password');
+
+            await new ProvisionerModule().setup(di);
+
+            const lines = info.mock.calls.map(([message]) => String(message));
+
+            info.mockRestore();
+
+            expect(isBCryptHash((await readUser(realmName)).password!)).toBe(true);
+            await expect(authenticator.authenticate('alice', 'legacy-password', realmName))
+                .resolves.toMatchObject({ name: 'alice' });
+
+            expect(lines.filter((line) => line.startsWith('Hashed '))).toEqual([
+                'Hashed 1 user password an older release stored in plaintext.',
+            ]);
+            expect(lines.join('\n')).not.toMatch(/alice|legacy-password/);
+        });
+
+        it('should hash only plaintext passwords and change nothing on a second pass', async () => {
+            const hash = await credentialsService.protect('hashed-password');
+            const plain = await insertUser('legacy-password');
+            const hashed = await insertUser(hash);
+            const empty = await insertUser('');
+            const none = await insertUser(null);
+
+            expect(await hashPlaintextUserPasswords(dataSource)).toEqual(1);
+
+            const converted = (await readUser(plain)).password;
+
+            expect(await hashPlaintextUserPasswords(dataSource)).toEqual(0);
+
+            expect((await readUser(plain)).password).toEqual(converted);
+            expect((await readUser(hashed)).password).toEqual(hash);
+            expect((await readUser(empty)).password).toEqual('');
+            expect((await readUser(none)).password).toBeNull();
+        });
+
+        it('should leave a password alone that changed after it was read', async () => {
+            const realmName = await insertUser('legacy-password');
+            const { id } = await readUser(realmName);
+            const changed = await credentialsService.protect('changed-password');
+            const protect = vi.spyOn(UserCredentialsService.prototype, 'protect')
+                .mockImplementationOnce(async () => {
+                    await dataSource.getRepository(UserEntity).update({ id }, { password: changed });
+
+                    return 'never-stored';
+                });
+
+            try {
+                expect(await hashPlaintextUserPasswords(dataSource)).toEqual(0);
+            } finally {
+                protect.mockRestore();
+            }
+
+            expect((await readUser(realmName)).password).toEqual(changed);
+        });
+
+        it('should not expose the password when the update fails', async () => {
+            const realmName = await insertUser('legacy-password');
+            const execute = vi.spyOn(UpdateQueryBuilder.prototype, 'execute')
+                .mockRejectedValueOnce(new QueryFailedError('UPDATE', ['legacy-password'], new Error('lock timeout')));
+
+            try {
+                const error = await hashPlaintextUserPasswords(dataSource).then(() => undefined, (e: Error) => e);
+
+                expect(error).toBeInstanceOf(Error);
+                expect(inspect(error, { depth: null })).not.toContain('legacy-password');
+            } finally {
+                execute.mockRestore();
+                await dataSource.getRepository(UserEntity).delete({ id: (await readUser(realmName)).id });
+            }
+        });
     });
 
     // ---------------------------------------------------------------

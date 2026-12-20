@@ -147,6 +147,16 @@ and existing rows come up unfiled.
 Reverting it refuses before it changes anything while a global folder exists. Delete the global
 folders first. The revert also drops the folder of every role, permission and policy.
 
+### The password of a provisioned user is hashed
+
+A user declared in a [provisioning file](./provisioning.md#user) with a plaintext `password` was stored
+with that password in readable form and could not log in. The password is now hashed before it is stored.
+Passwords an earlier release stored in plaintext are hashed on the next start, whether or not a file
+still declares the user, and these users can then log in. The default `admin` user was not affected.
+
+**Action required:** if backups of the database exist, change the passwords of these users, since the
+backups contain them in readable form.
+
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 
 ### A `remote` policy no longer sends withheld record fields
