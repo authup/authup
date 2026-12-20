@@ -261,6 +261,7 @@ export class OAuth2Module implements IModule {
                     },
                     identityRoleProvider,
                     sessionTokenRepository,
+                    c.resolve(IdentityInjectionKey.Resolver),
                 );
             },
         });
@@ -306,6 +307,7 @@ export class OAuth2Module implements IModule {
                         issuer: config.publicUrl,
                     },
                     sessionTokenRepository,
+                    c.resolve(IdentityInjectionKey.Resolver),
                 );
             },
         });

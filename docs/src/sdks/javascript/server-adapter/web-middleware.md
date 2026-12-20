@@ -83,6 +83,7 @@ export async function handle(request: Request): Promise<Response> {
             realmName: data.realm_name,
             // a user names no client, as in the authup server
             clientId: data.sub_kind === 'client' ? data.sub : null,
+            clientName: data.sub_kind === 'client' ? data.client_name : null,
         } :
         undefined;
 

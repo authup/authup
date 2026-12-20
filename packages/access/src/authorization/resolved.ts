@@ -1,0 +1,428 @@
+/*
+ * Copyright (c) 2024-2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import { type Issue, defineIssueItem, prefixIssuePath } from '@ebec/core';
+import { InternalError } from '@authup/errors';
+import { buildIssuesForZodError } from '@validup/zod';
+import { ValidupError } from 'validup';
+import { z } from 'zod';
+import type {
+    IPermissionEvaluator,
+    PermissionCompileContext,
+    PermissionCompileResult,
+    PermissionEvaluationContext,
+} from '../permission/evaluator/index.ts';
+import { PermissionEvaluator } from '../permission/evaluator/index.ts';
+import { buildPermissionKey } from '../permission/grant/index.ts';
+import type { BasePermission, PermissionPolicyBinding } from '../permission/grant/index.ts';
+import { PermissionMemoryProvider } from '../permission/provider/index.ts';
+import type { BasePolicy, IdentityPolicyData } from '../policy/index.ts';
+import {
+    AUTHORIZATION_POLICY_WITHHELD_TYPE,
+    BuiltInPolicyType,
+    IdentityPermissionBindingPolicyEvaluator,
+    LocalPolicyDecisionPoint,
+    PolicyData,
+    PolicyDefaultEvaluators,
+    PolicyEngine,
+} from '../policy/index.ts';
+import { normalizeRealmScope } from '../realm-scope/index.ts';
+import type { RealmScope } from '../realm-scope/index.ts';
+import { AuthorizationCatalogStaleError } from './error/index.ts';
+import { projectAuthorizationPolicy, projectAuthorizationPolicyPartially } from './policy.ts';
+import type {
+    AuthorizationCatalog,
+    AuthorizationEvaluatorOptions,
+    AuthorizationGrant,
+    AuthorizationPolicy,
+} from './types.ts';
+
+/**
+ * What an authorization evaluator is built from: the catalog and the
+ * identity's grants (or a snapshot of them), resolved into permissions with
+ * their policy trees. A definition and a grant share one shape, a permission
+ * with the trees bound to it; they differ in role.
+ */
+export type ResolvedAuthorization = {
+    /**
+     * Every permission of the catalog with the policies of its own
+     * definition: what the permission demands of whoever asks, the same for
+     * every identity. The evaluator looks a permission up here, and an
+     * unknown name denies.
+     */
+    definitions: PermissionPolicyBinding[],
+    /**
+     * The permissions the identity holds, each with the realm reach and the
+     * junction policies of that grant: what the identity was given. They are
+     * evaluated as the identity's grants (`permissionBinding`) inside a
+     * definition, so a permission passes only when its definition passes
+     * and, where it binds them, one of these grants does.
+     */
+    grants: PermissionPolicyBinding[],
+    /**
+     * The definitions that exist but could not be resolved into policy trees
+     * here: the server sent `policies: null`, or a tree does not project
+     * under this copy's validators. Each binds the withheld node alone, which
+     * no evaluator handles, so it fails closed: asked of a decision point
+     * when there is one, denied otherwise. Their grants are dropped.
+     */
+    definitionsUnresolved: PermissionPolicyBinding[],
+};
+
+export function toPolicy(tree: AuthorizationPolicy) : BasePolicy {
+    const {
+        invert,
+        children,
+        ...policy
+    } = tree;
+
+    return {
+        ...policy,
+        ...(typeof invert === 'boolean' ? { invert } : {}),
+        ...(children ? { children: children.map((child) => toPolicy(child)) } : {}),
+    };
+}
+
+/**
+ * The node a grant tree the snapshot cannot store is kept as: no evaluator
+ * answers its type (`createResolvedAuthorizationEvaluator` removes one a caller registers),
+ * so the grant stays a term that cannot be evaluated. Dropping the grant
+ * instead would let an inverted binding check pass where the server denies.
+ */
+export function withheldPolicy() : BasePolicy {
+    return { type: AUTHORIZATION_POLICY_WITHHELD_TYPE };
+}
+
+export function toPermission(input: BasePermission) : BasePermission {
+    return {
+        name: input.name,
+        realmId: input.realmId ?? null,
+        clientId: input.clientId ?? null,
+        ...(input.decisionStrategy ? { decisionStrategy: input.decisionStrategy } : {}),
+    };
+}
+
+export function toBinding(
+    permission: BasePermission,
+    policies: BasePolicy[],
+    realmScope?: `${RealmScope}`,
+) : PermissionPolicyBinding {
+    return {
+        permission,
+        ...(realmScope ? { realmScope } : {}),
+        ...(policies.length > 0 ? { policies } : {}),
+    };
+}
+
+/**
+ * Every refusal of the DOCUMENT is a `ValidupError` carrying the path of the
+ * member at fault, the shape `parseAuthorizationEvaluatorInput` raises and the
+ * one a consumer can render. A bare `Error` carries neither a code nor a path,
+ * so nothing downstream can normalize it.
+ */
+function refuseDocument(message: string, path: PropertyKey[]) : never {
+    throw new ValidupError([defineIssueItem({ message, path })]);
+}
+
+/**
+ * The catalog and the grants reduced to the definition and grant bindings,
+ * each tree as the validators produced it.
+ */
+export async function resolveAuthorization(
+    catalog: AuthorizationCatalog,
+    grants: AuthorizationGrant[],
+    validators: AuthorizationEvaluatorOptions['validators'],
+    catalogAbsent: ReadonlySet<string> = new Set(),
+) : Promise<ResolvedAuthorization> {
+    const trees = new Map<string, AuthorizationPolicy>();
+    const unevaluable = new Set<string>();
+
+    for (const [id, raw] of Object.entries(catalog.policies)) {
+        try {
+            trees.set(id, await projectAuthorizationPolicy(raw, validators));
+        } catch {
+            unevaluable.add(id);
+        }
+    }
+
+    // a tree that does not project in full is projected partially, once, and
+    // only for a grant: a definition naming it stays unresolved instead
+    const partialTrees = new Map<string, AuthorizationPolicy>();
+    const projectGrantTree = async (id: string) : Promise<AuthorizationPolicy> => {
+        let tree = partialTrees.get(id);
+
+        if (!tree) {
+            tree = await projectAuthorizationPolicyPartially(catalog.policies[id], validators);
+            partialTrees.set(id, tree);
+        }
+
+        return tree;
+    };
+
+    const definitions : PermissionPolicyBinding[] = [];
+    const definitionsUnresolved : PermissionPolicyBinding[] = [];
+    const permissions = new Map<string, BasePermission | null>();
+
+    for (const [index, entry] of catalog.permissions.entries()) {
+        const permission = toPermission(entry);
+        const key = buildPermissionKey(permission);
+
+        if (permissions.has(key)) {
+            refuseDocument(
+                `The catalog defines the permission ${key} more than once.`,
+                ['catalog', 'permissions', index],
+            );
+        }
+
+        const hasUnevaluablePolicies = entry.policies?.some((id) => unevaluable.has(id));
+
+        if (hasUnevaluablePolicies || entry.policies === null) {
+            permissions.set(key, null);
+            definitionsUnresolved.push(toBinding(permission, [withheldPolicy()]));
+
+            continue;
+        }
+
+        permissions.set(key, permission);
+
+        const policies : BasePolicy[] = [];
+
+        for (const [i, id] of entry.policies.entries()) {
+            const tree = trees.get(id);
+
+            if (!tree) {
+                refuseDocument(
+                    `The catalog does not declare the policy ${id}.`,
+                    ['catalog', 'permissions', index, 'policies', i],
+                );
+            }
+
+            policies.push(toPolicy(tree));
+        }
+
+        definitions.push(toBinding(permission, policies));
+    }
+
+    const bindings : PermissionPolicyBinding[] = [];
+
+    for (const grant of grants) {
+        const key = buildPermissionKey({
+            name: grant.name,
+            realmId: grant.realm_id ?? null,
+            clientId: grant.client_id ?? null,
+        });
+        const permission = permissions.get(key);
+
+        if (typeof permission === 'undefined') {
+            if (catalogAbsent.has(`permission:${key}`)) {
+                continue;
+            }
+
+            throw new AuthorizationCatalogStaleError(`The catalog does not define the permission ${key}.`, `permission:${key}`);
+        }
+
+        if (permission === null) {
+            continue;
+        }
+
+        const policies : BasePolicy[] = [];
+
+        for (const id of grant.policies ?? []) {
+            if (unevaluable.has(id)) {
+                policies.push(toPolicy(await projectGrantTree(id)));
+
+                continue;
+            }
+
+            const tree = trees.get(id);
+
+            if (!tree) {
+                if (catalogAbsent.has(`policy:${id}`)) {
+                    policies.push(withheldPolicy());
+
+                    continue;
+                }
+
+                throw new AuthorizationCatalogStaleError(`The catalog does not declare the policy ${id}.`, `policy:${id}`);
+            }
+
+            policies.push(toPolicy(tree));
+        }
+
+        bindings.push(toBinding(permission, policies, normalizeRealmScope(grant.realm_scope)));
+    }
+
+    return {
+        definitions,
+        grants: bindings,
+        definitionsUnresolved,
+    };
+}
+
+/**
+ * Every value `realmScopeMatches` decides, and nothing it would have to guess
+ * at (#3636): a realm key, `null` for a global row, or a list of either for a
+ * row spanning several realms. An empty key and an empty list are legal and
+ * DENY there (no identity's realm is the empty string, and the empty set is
+ * fail-closed), so refusing them here would make the consumer the one side
+ * that errors where the server answers. `undefined` stays refused: the server
+ * coerces it to `null`, which reads as a global row, and a caller passing an
+ * absent column should hear about it rather than reach the global rows.
+ */
+const realmMatchSchema = z.union([z.string(), z.array(z.string().nullable()), z.null()]);
+
+function refuseDocumentWithIssues(issues: Issue[]) : never {
+    throw new ValidupError(issues);
+}
+
+/**
+ * The evaluator over trusted definition and grant bindings: the engine with
+ * its own binding evaluator, the memory provider, identity injection and
+ * removal, the bypass-option refusal, the `realmMatch` data check and
+ * `compile`.
+ */
+export function createResolvedAuthorizationEvaluator(
+    resolved: ResolvedAuthorization,
+    identity: IdentityPolicyData | undefined,
+    options: AuthorizationEvaluatorOptions,
+) : IPermissionEvaluator {
+    const { grants } = resolved;
+
+    // With decision points, a definition that cannot be evaluated here stays one
+    // withheld node instead of disappearing, so it is forwarded like any
+    // other permission the local engine cannot settle.
+    const decisionPoints = options.decisionPoints ?? [];
+    const definitions = decisionPoints.length > 0 ?
+        [
+            ...resolved.definitions,
+            ...resolved.definitionsUnresolved,
+        ] :
+        resolved.definitions;
+
+    const local = new LocalPolicyDecisionPoint(Object.fromEntries(
+        Object.entries(options.evaluators ?? PolicyDefaultEvaluators)
+            .filter(([type]) => type !== AUTHORIZATION_POLICY_WITHHELD_TYPE),
+    ));
+
+    local.registerEvaluator(
+        BuiltInPolicyType.PERMISSION_BINDING,
+        new IdentityPermissionBindingPolicyEvaluator(),
+    );
+
+    const evaluator = new PermissionEvaluator({
+        provider: new PermissionMemoryProvider(definitions),
+        policyEngine: new PolicyEngine({ decisionPoints: [local, ...decisionPoints] }),
+    });
+
+    const withIdentity = (input?: PolicyData) : PolicyData => {
+        const data = input?.clone() ?? new PolicyData();
+
+        if (!identity) {
+            // symmetrical with the branch below, which overwrites the key:
+            // the document proved no identity, so the caller may not supply
+            // one either, nor grants to go with it
+            data.delete(BuiltInPolicyType.IDENTITY);
+
+            return data;
+        }
+
+        data.set(BuiltInPolicyType.IDENTITY, {
+            id: identity.id,
+            type: identity.type,
+            realmId: identity.realmId ?? undefined,
+            realmName: identity.realmName ?? undefined,
+            clientId: identity.clientId ?? null,
+            grants,
+        });
+
+        return data;
+    };
+
+    const forGate = (ctx: PermissionEvaluationContext) : PermissionEvaluationContext => {
+        if (
+            ctx.options?.policiesIncluded ||
+            ctx.options?.policiesExcluded ||
+            ctx.options?.pendingPolicies
+        ) {
+            throw new InternalError('The authorization evaluator does not accept policy bypass options.');
+        }
+
+        return {
+            name: ctx.name,
+            realmId: ctx.realmId,
+            clientId: ctx.clientId,
+            data: withIdentity(ctx.data),
+            ...(ctx.options?.decisionStrategy || ctx.options?.transitions ?
+                {
+                    options: {
+                        ...(ctx.options.decisionStrategy ? { decisionStrategy: ctx.options.decisionStrategy } : {}),
+                        ...(ctx.options.transitions ? { transitions: ctx.options.transitions } : {}),
+                    },
+                } :
+                {}),
+        };
+    };
+
+    const forResource = (ctx: PermissionEvaluationContext) : PermissionEvaluationContext => {
+        const next = forGate(ctx);
+
+        if (next.data!.has(BuiltInPolicyType.REALM_MATCH)) {
+            const value = next.data!.get(BuiltInPolicyType.REALM_MATCH);
+            const outcome = realmMatchSchema.safeParse(value);
+
+            if (!outcome.success) {
+                refuseDocumentWithIssues(
+                    buildIssuesForZodError(outcome.error, value)
+                        .map((issue) => prefixIssuePath(issue, ['data', BuiltInPolicyType.REALM_MATCH])),
+                );
+            }
+        }
+
+        return next;
+    };
+
+    return {
+        async evaluate(ctx: PermissionEvaluationContext) : Promise<void> {
+            return evaluator.evaluate(forResource(ctx));
+        },
+        async evaluateOneOf(ctx: PermissionEvaluationContext) : Promise<void> {
+            return evaluator.evaluateOneOf(forResource(ctx));
+        },
+        async preEvaluate(ctx: PermissionEvaluationContext) : Promise<void> {
+            return evaluator.preEvaluate(forGate(ctx));
+        },
+        async preEvaluateOneOf(ctx: PermissionEvaluationContext) : Promise<void> {
+            return evaluator.preEvaluateOneOf(forGate(ctx));
+        },
+        async compile(ctx: PermissionCompileContext) : Promise<PermissionCompileResult> {
+            if (ctx.data?.has(BuiltInPolicyType.REALM_MATCH) || ctx.data?.has(BuiltInPolicyType.ATTRIBUTES)) {
+                throw new InternalError('Compile authorization without resource realm or row attributes.');
+            }
+
+            if (typeof ctx.realm !== 'undefined' && ctx.realm !== false) {
+                const outcome = realmMatchSchema.safeParse(ctx.realm);
+
+                if (!outcome.success) {
+                    refuseDocumentWithIssues(
+                        buildIssuesForZodError(outcome.error, ctx.realm)
+                            .map((issue) => prefixIssuePath(issue, ['realm'])),
+                    );
+                }
+            }
+
+            return evaluator.compile({
+                name: ctx.name,
+                realmId: ctx.realmId,
+                clientId: ctx.clientId,
+                data: withIdentity(ctx.data),
+                realmAttributeName: ctx.realmAttributeName,
+                clientAttributeName: ctx.clientAttributeName,
+                ...(typeof ctx.realm !== 'undefined' ? { realm: ctx.realm } : {}),
+            });
+        },
+    };
+}

@@ -7,8 +7,8 @@
 
 import { flattenObject } from '@authup/kit';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
-import type { PolicyIssue } from '../../issue/index.ts';
-import { PolicyIssueCode, definePolicyIssueItem } from '../../issue/index.ts';
+import type { PolicyIssue } from '../../evaluation/issue/index.ts';
+import { PolicyIssueCode, definePolicyIssueItem } from '../../evaluation/issue/index.ts';
 import { AttributeNamesPolicyValidator } from './validator.ts';
 import { AttributesPolicyEvaluator } from '../attributes/index.ts';
 import { BuiltInPolicyType } from '../constants.ts';

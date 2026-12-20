@@ -23,7 +23,7 @@ import {
     definePolicyEvaluationContext,
     definePolicyWithType,
 } from '../../../src/index.ts';
-import { PolicyDefaultEvaluators } from '../../../src/policy/constants.ts';
+import { PolicyDefaultEvaluators } from '../../../src/policy/built-in/defaults.ts';
 
 type User = {
     id: string,

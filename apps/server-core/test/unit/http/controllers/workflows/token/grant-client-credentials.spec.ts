@@ -56,6 +56,22 @@ describe('refresh-token', () => {
         expect(response.refresh_token).toBeUndefined();
     });
 
+    it('should name the client in the access token and its introspection', async () => {
+        const response = await suite.client.token.createWithClientCredentials({
+            client_id: entity.id,
+            client_secret: entity.secret!,
+        });
+
+        expect(decodePayload(response.access_token).client_name).toEqual(entity.name);
+
+        const introspection = await suite.client.token.introspect(
+            { token: response.access_token },
+            { authorizationHeaderInherit: true },
+        );
+
+        expect(introspection.client_name).toEqual(entity.name);
+    });
+
     it('should not grant with client-credentials (inactive)', async () => {
         await suite.client.client.update(entity.id, { active: false });
 

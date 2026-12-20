@@ -11,7 +11,7 @@ import { RealmScope, isPermissionPolicyBinding } from '../../../src/index.ts';
 
 type Case = [string, unknown];
 
-describe('src/permission/helpers/check', () => {
+describe('permission/grant/check', () => {
     it.each<Case>([
         ['a minimal binding', { permission: { name: 'x' } }],
         ['null optional permission members', {
