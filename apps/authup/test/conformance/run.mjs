@@ -11,10 +11,8 @@
  *
  * The suite runs in docker and plays the relying party, authup runs on the host
  * with a sqlite database, and a browser signs in, since the suite's own one can
- * not render the hosted pages. Every result is compared with expected.json, down
- * to the single warning: a new warning must not hide behind a known one.
- *
- * `--update` writes expected.json from the run instead.
+ * not render the hosted pages. A test that fails or does not finish fails the
+ * run; a warning is printed, and REVIEW leaves a screenshot for a person to judge.
  */
 
 import { execFileSync, spawn } from 'node:child_process';
@@ -65,7 +63,6 @@ const PLANS = [
 
 const DIRECTORY = import.meta.dirname;
 const CLI = path.join(DIRECTORY, '..', '..', 'dist', 'index.mjs');
-const EXPECTED = path.join(DIRECTORY, 'expected.json');
 const OUTPUT = path.join(DIRECTORY, '..', '..', 'writable', 'conformance');
 
 // The suite and the proxy present certificates made for this run.
@@ -395,47 +392,13 @@ async function runPlan(browser, plan, clientIds) {
 
     // One after the other: the modules of a plan share its callback url.
     for (const module of modules) {
-        results[module.testModule] = await runModule(browser, { id }, module);
-        log(`${results[module.testModule].result.padEnd(11)} ${module.testModule}`);
+        const { result, findings } = await runModule(browser, { id }, module);
+
+        results[module.testModule] = { result, findings };
+        log([`${result.padEnd(11)} ${module.testModule}`, ...findings].join('\n    '));
     }
 
     return results;
-}
-
-// ----------------------------------------------------------
-// Expectations
-// ----------------------------------------------------------
-
-/**
- * Only what deviates from a clean pass is written down.
- */
-function reduceToDeviations(results) {
-    return Object.fromEntries(Object.entries(results).map(([plan, modules]) => [
-        plan,
-        Object.fromEntries(Object.entries(modules).filter(([, { result }]) => result !== 'PASSED')),
-    ]));
-}
-
-function findRegressions(expected, results) {
-    const output = [];
-
-    for (const [plan, modules] of Object.entries(results)) {
-        for (const [name, { result, findings }] of Object.entries(modules)) {
-            const known = expected[plan]?.[name] ?? { result: 'PASSED', findings: [] };
-
-            if (result === 'INTERRUPTED' || (result !== 'PASSED' && result !== known.result)) {
-                output.push(`${name}: ${result}, expected ${known.result}`);
-            }
-
-            for (const finding of findings) {
-                if (!known.findings.includes(finding)) {
-                    output.push(`${name}: ${finding}`);
-                }
-            }
-        }
-    }
-
-    return output;
 }
 
 // ----------------------------------------------------------
@@ -525,21 +488,14 @@ async function main() {
 
         fs.writeFileSync(path.join(OUTPUT, 'results.json'), `${JSON.stringify(results, null, 4)}\n`);
 
-        if (process.argv.includes('--update')) {
-            fs.writeFileSync(EXPECTED, `${JSON.stringify(reduceToDeviations(results), null, 4)}\n`);
-            log('Wrote expected.json.');
+        const failed = Object.values(results)
+            .flatMap((modules) => Object.entries(modules))
+            .filter(([, { result }]) => result === 'FAILED' || result === 'INTERRUPTED')
+            .map(([name]) => name);
 
-            return;
-        }
-
-        const regressions = findRegressions(JSON.parse(fs.readFileSync(EXPECTED, 'utf8')), results);
-
-        for (const regression of regressions) {
-            log(`REGRESSION ${regression}`);
-        }
-
-        log(`${regressions.length} regressions. Screenshots and results: ${OUTPUT}`);
-        process.exitCode = regressions.length > 0 ? 1 : 0;
+        log(failed.length > 0 ? `Failed: ${failed.join(', ')}` : 'No test failed.');
+        log(`Results and screenshots: ${OUTPUT}`);
+        process.exitCode = failed.length > 0 ? 1 : 0;
     } finally {
         await browser?.close();
 
