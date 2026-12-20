@@ -93,7 +93,10 @@ describe('src/http/controllers/workflows/userinfo', () => {
     it('should refuse an invalid form token and take it on no other route', async () => {
         const { access_token: token } = await suite.client.token.createWithPassword({ username: 'admin', password: 'start123' });
 
-        expect((await httpRequest(suite, 'POST', '/userinfo', { form: { access_token: 'foo' } })).status).toEqual(401);
+        const invalid = await httpRequest(suite, 'POST', '/userinfo', { form: { access_token: 'foo' } });
+
+        expect(invalid.status).toEqual(401);
+        expect(invalid.headers.get('www-authenticate')).toContain('error="invalid_token"');
         expect((await httpRequest(suite, 'POST', '/userinfo')).status).toEqual(401);
         expect((await httpRequest(suite, 'POST', '/roles', { form: { access_token: token, name: 'foo' } })).status).toEqual(401);
     });

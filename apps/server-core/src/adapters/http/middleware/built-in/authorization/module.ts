@@ -62,6 +62,7 @@ import {
     getRequestRealmId,
     isSameOriginRequest,
     readForwardAuthParameters,
+    setRequestBodyToken,
     setRequestForwardAuthClient,
     setRequestForwardAuthRefusal,
     setRequestGrantsResolver,
@@ -197,6 +198,7 @@ export class AuthorizationMiddleware {
             const token = await readUserInfoBodyToken(event);
 
             if (token) {
+                setRequestBodyToken(event);
                 await this.verifyBearerAuthorizationHeader(event, { type: AuthorizationHeaderType.BEARER, token });
 
                 return;

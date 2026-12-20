@@ -69,7 +69,7 @@ REALM_MASTER_NAME; // 'master'
 ROLE_ADMIN_NAME; // 'admin'
 ```
 
-`PermissionName` lists the built-in permissions the server provisions; `ScopeName` the built-in scopes (`global`, `openid`, `email`, `roles`, `identity`).
+`PermissionName` lists the built-in permissions the server provisions; `ScopeName` the built-in scopes (`global`, `openid`, `email`, `roles`, `profile`).
 
 ### Validators
 

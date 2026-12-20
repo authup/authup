@@ -109,6 +109,12 @@ export class AuthorizeController {
             throw new UnauthorizedError();
         }
 
+        const refusal = this.findUnsupportedParameter(await readFromLocations(event, ['body', 'query']));
+
+        if (refusal) {
+            throw refusal;
+        }
+
         try {
             const result = await this.authorizer.authorizeWithRequest(event);
 
@@ -254,14 +260,16 @@ export class AuthorizeController {
 
         try {
             const merged = await readFromLocations(event, ['body', 'query']);
-            const data = await this.codeRequestValidator.run(merged);
-
-            const result = await this.codeRequestVerifier.verify(data);
+            // first: such a request may carry nothing else the validator accepts
             const refusal = this.findUnsupportedParameter(merged);
 
             if (refusal) {
                 throw refusal;
             }
+
+            const data = await this.codeRequestValidator.run(merged);
+
+            const result = await this.codeRequestVerifier.verify(data);
 
             // Trim the client to a deliberate DTO before it reaches the
             // anonymous SSR hydration payload — never disclose redirect_uri

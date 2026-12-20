@@ -57,6 +57,7 @@ the email address, whatever the application asked for.
 
 - **The built-in scope `identity` is now `profile`**, its OpenID Connect name. A migration renames it, so
   a client bound to it stays bound. If a global `profile` scope already exists, the bindings move to it.
+  A user who approved `identity` is asked once more. An sqlite database is not migrated: bind `profile` to its clients by hand.
 - **A scope the client does not have is left out** instead of failing the login, and the token response
   names the granted `scope`. A request is still refused when nothing remains, or when it asks for
   `openid` and the client does not have it. The device authorization endpoint follows the same rule.

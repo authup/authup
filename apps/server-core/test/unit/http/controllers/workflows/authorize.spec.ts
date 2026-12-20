@@ -144,7 +144,15 @@ describe('src/http/controllers/token', () => {
 
         const info = await (await httpRequest(suite, 'GET', `/authorize/info?${query}`)).json();
 
-        expect(info.error.code).toEqual(ErrorCode.OAUTH_REDIRECT_URI_MISMATCH);
+        expect(info.error.code).toEqual(ErrorCode.OAUTH_REQUEST_NOT_SUPPORTED);
+        expect(info.redirectUriVerified).toBe(false);
+    });
+
+    it('should refuse a request object on a confirmation', async () => {
+        await expectClientError(
+            () => suite.client.authorize.confirm({ ...payload, request: 'foo' } as OAuth2AuthorizationCodeRequest),
+            { status: 400, code: ErrorCode.OAUTH_REQUEST_NOT_SUPPORTED },
+        );
     });
 
     // The two UI hints are cosmetic, so a value the server does not know must

@@ -12,7 +12,7 @@ import { ErrorCode, httpStatusFromCode, serializeError } from '@authup/errors';
 import { getStatusText } from '@ebec/http';
 import { isJWTErrorCode } from '@authup/specs';
 import { describeError, sanitizeError } from '../../../../utils/index.ts';
-import { setRequestErrorCode } from '../../request/index.ts';
+import { hasRequestBodyToken, setRequestErrorCode } from '../../request/index.ts';
 
 type ErrorMiddlewareOptions = {
     logger?: Logger
@@ -53,7 +53,10 @@ export function registerErrorMiddleware(router: IApp, options: ErrorMiddlewareOp
         if (status === 401) {
             const authorization = event.headers.get('authorization');
 
-            if (typeof authorization === 'string' && authorization.toLowerCase().startsWith('bearer ')) {
+            if (
+                hasRequestBodyToken(event) ||
+                (typeof authorization === 'string' && authorization.toLowerCase().startsWith('bearer '))
+            ) {
                 // RFC 6750 §3 defines the value as a quoted-string over
                 // `%x20-21 / %x23-5B / %x5D-7E`, so everything outside that set
                 // goes: a quote or a backslash would break out of the
