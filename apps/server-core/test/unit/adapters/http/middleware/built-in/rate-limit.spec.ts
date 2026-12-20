@@ -21,7 +21,7 @@ import {
     registerIdentityRateLimitMiddleware,
     registerRateLimitMiddleware,
 } from '../../../../../../src/adapters/http/middleware/built-in/rate-limit.ts';
-import { setRequestIdentity } from '../../../../../../src/adapters/http/request/index.ts';
+import { setRequestBodyToken, setRequestIdentity } from '../../../../../../src/adapters/http/request/index.ts';
 
 // `getRequestIP` reads the socket address off the request, which `App.fetch`
 // leaves unset — so the caller under test is spelled by attaching it.
@@ -200,6 +200,11 @@ describe('registerRateLimitMiddleware', () => {
                 case 'key-inactive': throw JWTError.keyNotActive();
                 case 'client': throw OAuth2ClientError.invalid();
                 case 'unauthorized': throw new UnauthorizedError();
+                case 'body-token': {
+                    setRequestBodyToken(event);
+
+                    throw JWTError.invalid();
+                }
                 default: return 'ok';
             }
         }));
@@ -247,6 +252,7 @@ describe('registerRateLimitMiddleware', () => {
     it.each([
         ['a wrong Basic credential', { authorization: 'Basic d3Jvbmc6d3Jvbmc=', 'x-fail': 'unauthorized' }],
         ['a wrong client secret in the body', { 'x-fail': 'client' }],
+        ['a forged token in the body', { 'x-fail': 'body-token' }],
     ])('should count %s', async (_label, headers) => {
         const app = createFirstStageApp();
 

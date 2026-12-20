@@ -24,8 +24,15 @@ describe('resolveGrantedScope', () => {
         expect(resolveGrantedScope(scopeNames, 'email openid')).toBe('email openid');
     });
 
-    it('should reject excess scope instead of clipping it', () => {
-        expect(() => resolveGrantedScope(scopeNames, 'openid profile'))
+    it('should leave out a scope the client does not have', () => {
+        expect(resolveGrantedScope(scopeNames, 'openid profile email phone')).toBe('openid email');
+    });
+
+    it.each([
+        [[ScopeName.OPEN_ID, ScopeName.EMAIL], 'profile phone'],
+        [[ScopeName.EMAIL], 'openid email'],
+    ])('should refuse when nothing remains or openid is not granted (%s, %s)', (bound, requested) => {
+        expect(() => resolveGrantedScope(bound, requested))
             .toThrow(expect.objectContaining({ code: ErrorCode.OAUTH_SCOPE_INSUFFICIENT }));
     });
 

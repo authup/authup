@@ -24,6 +24,8 @@ export interface IUserRepository extends IEntityRepository<User> {
 
     findOneByWithEmail(where: Record<string, any>): Promise<User | null>;
 
+    findOneWithPassword(where: Record<string, any>): Promise<User | null>;
+
     getBoundRoles(entity: string | User): Promise<Role[]>;
 
     getBoundPermissions(entity: string | User): Promise<PermissionPolicyBinding[]>;

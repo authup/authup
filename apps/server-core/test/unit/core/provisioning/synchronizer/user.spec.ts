@@ -10,9 +10,11 @@ import type {
     Client,
     Permission,
     Role,
+    User,
     UserPermission,
     UserRole,
 } from '@authup/core-kit';
+import { isBCryptHash } from '@authup/kit';
 import { FakeEntityRepository } from '@authup/server-test-kit';
 import {
     beforeEach,
@@ -27,6 +29,7 @@ import type {
     IUserPermissionRepository,
     IUserRoleRepository,
 } from '../../../../../src/core/entities/index.ts';
+import { UserCredentialsService } from '../../../../../src/core/authentication/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../../../src/core/provisioning/strategy/index.ts';
 import { UserProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/user/module.ts';
 import { FakePathRepository } from '../../entities/path/fake-repository.ts';
@@ -170,5 +173,92 @@ describe('core/provisioning/synchronizer/user', () => {
         expect(userRoleRepository.getAll()).toEqual([
             expect.objectContaining({ userId: existing.id, roleId: role.id }),
         ]);
+    });
+
+    describe('password', () => {
+        const credentialsService = new UserCredentialsService();
+        const strategies = [
+            { type: ProvisioningEntityStrategyType.MERGE },
+            { type: ProvisioningEntityStrategyType.MERGE, attributes: ['password' as const] },
+            { type: ProvisioningEntityStrategyType.REPLACE },
+        ];
+
+        const synchronize = async (
+            password: string,
+            strategy?: Parameters<typeof synchronizer.synchronize>[0]['strategy'],
+        ) => {
+            await synchronizer.synchronize({
+                strategy,
+                attributes: {
+                    name: 'alice',
+                    realmId,
+                    password,
+                },
+            });
+
+            const user = await userRepository.findOneBy({ name: 'alice', realmId });
+
+            return user!.password;
+        };
+
+        it('should store the hash of a plaintext password of a user it creates', async () => {
+            const stored = await synchronize('first-password');
+
+            expect(isBCryptHash(stored!)).toBe(true);
+            expect(await credentialsService.verify('first-password', { password: stored } as User)).toBe(true);
+        });
+
+        it('should hash a password that only starts like a bcrypt hash', async () => {
+            const stored = await synchronize('$2b$not-a-hash');
+
+            expect(await credentialsService.verify('$2b$not-a-hash', { password: stored } as User)).toBe(true);
+        });
+
+        it('should store a bcrypt hash as it is', async () => {
+            const hash = await credentialsService.protect('first-password');
+
+            expect(await synchronize(hash)).toEqual(hash);
+        });
+
+        it.each(strategies)('should hash a changed password under $type $attributes', async (strategy) => {
+            userRepository.seed({
+                name: 'alice',
+                realmId,
+                password: await credentialsService.protect('first-password'),
+            });
+
+            const stored = await synchronize('second-password', strategy);
+
+            expect(isBCryptHash(stored!)).toBe(true);
+            expect(await credentialsService.verify('second-password', { password: stored } as User)).toBe(true);
+        });
+
+        it.each(strategies)('should replace a stored plaintext password under $type $attributes', async (strategy) => {
+            userRepository.seed({
+                name: 'alice',
+                realmId,
+                password: 'first-password',
+            });
+
+            const stored = await synchronize('first-password', strategy);
+
+            expect(isBCryptHash(stored!)).toBe(true);
+            expect(await credentialsService.verify('first-password', { password: stored } as User)).toBe(true);
+        });
+
+        it('should leave the password alone under a selective merge that does not list it', async () => {
+            const hash = await credentialsService.protect('first-password');
+
+            userRepository.seed({
+                name: 'alice',
+                realmId,
+                password: hash,
+            });
+
+            expect(await synchronize('second-password', {
+                type: ProvisioningEntityStrategyType.MERGE,
+                attributes: ['displayName'],
+            })).toEqual(hash);
+        });
     });
 });

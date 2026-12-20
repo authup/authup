@@ -50,8 +50,8 @@ describe('src/http/controllers/workflows/userinfo', () => {
     });
 
     it.each([
-        ['openid', true, true],
-        ['identity', true, false],
+        ['openid', false, false],
+        ['profile', true, false],
         ['email', false, true],
         ['roles', false, false],
     ])('should narrow the claims to the scope %s', async (scope, profile, email) => {
@@ -63,6 +63,42 @@ describe('src/http/controllers/workflows/userinfo', () => {
         expect('name' in response).toEqual(profile);
         expect('email' in response).toEqual(email);
         expect('email_verified' in response).toEqual(email);
+    });
+
+    it('should answer only the subject for openid alone', async () => {
+        const { client, payload } = await createScopeRestrictedClient(suite, 'openid');
+
+        expect(await client.userInfo.get()).toEqual({ sub: payload.sub });
+    });
+
+    it('should name the roles of the user for the scope roles', async () => {
+        const { client } = await createScopeRestrictedClient(suite, 'roles');
+
+        const response = await client.userInfo.get<Record<string, any>>();
+
+        expect(response.roles).toEqual(['admin']);
+    });
+
+    it('should answer a POST with the token in the header or in the form body', async () => {
+        const { access_token: token } = await suite.client.token.createWithPassword({ username: 'admin', password: 'start123' });
+
+        const header = await httpRequest(suite, 'POST', '/userinfo', { headers: { Authorization: `Bearer ${token}` } });
+        const form = await httpRequest(suite, 'POST', '/userinfo', { form: { access_token: token } });
+
+        expect(header.status).toEqual(200);
+        expect(form.status).toEqual(200);
+        expect((await form.json()).sub).toEqual((await header.json()).sub);
+    });
+
+    it('should refuse an invalid form token and take it on no other route', async () => {
+        const { access_token: token } = await suite.client.token.createWithPassword({ username: 'admin', password: 'start123' });
+
+        const invalid = await httpRequest(suite, 'POST', '/userinfo', { form: { access_token: 'foo' } });
+
+        expect(invalid.status).toEqual(401);
+        expect(invalid.headers.get('www-authenticate')).toContain('error="invalid_token"');
+        expect((await httpRequest(suite, 'POST', '/userinfo')).status).toEqual(401);
+        expect((await httpRequest(suite, 'POST', '/roles', { form: { access_token: token, name: 'foo' } })).status).toEqual(401);
     });
 
     it('should refuse a client', async () => {

@@ -62,6 +62,7 @@ import {
     getRequestRealmId,
     isSameOriginRequest,
     readForwardAuthParameters,
+    setRequestBodyToken,
     setRequestForwardAuthClient,
     setRequestForwardAuthRefusal,
     setRequestGrantsResolver,
@@ -76,6 +77,7 @@ import {
 } from '../../../request/index.ts';
 import { describeCertificate, isForwardAuthPath } from './forward-auth.ts';
 import { isOAuth2IssuancePath } from './issuance.ts';
+import { readUserInfoBodyToken } from './userinfo.ts';
 import type {
     HTTPAuthorizationMiddlewareContext,
     HTTPAuthorizationMiddlewareOptions,
@@ -193,6 +195,15 @@ export class AuthorizationMiddleware {
         const headerValue = event.headers.get('authorization');
 
         if (!headerValue) {
+            const token = await readUserInfoBodyToken(event);
+
+            if (token) {
+                setRequestBodyToken(event);
+                await this.verifyBearerAuthorizationHeader(event, { type: AuthorizationHeaderType.BEARER, token });
+
+                return;
+            }
+
             // The bearer/Basic path is untouched, and the header keeps
             // winning: the cookie is only consulted when the request presents
             // no credential of its own.

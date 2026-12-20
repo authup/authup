@@ -13,7 +13,8 @@ import type {
     UserRole,
 } from '@authup/core-kit';
 import { buildUserFakeEmail } from '@authup/core-kit';
-import { pickRecord } from '@authup/kit';
+import { isBCryptHash, pickRecord } from '@authup/kit';
+import { UserCredentialsService } from '../../../authentication/credential/index.ts';
 import type {
     IClientRepository,
     IUserRepository,
@@ -43,6 +44,8 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
 
     protected roleJunction: ProvisioningJunctionSynchronizer<UserRole>;
 
+    protected credentialsService: UserCredentialsService;
+
     constructor(ctx: UserProvisioningSynchronizerContext) {
         super();
 
@@ -63,6 +66,8 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
             ownerKey: 'userId',
             ownerRealmKey: 'userRealmId',
         });
+
+        this.credentialsService = new UserCredentialsService();
     }
 
     async synchronize(
@@ -104,6 +109,10 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
         if (attributes) {
             switch (strategy.type) {
                 case ProvisioningEntityStrategyType.MERGE: {
+                    if (!strategy.attributes || strategy.attributes.includes('password')) {
+                        await this.protectPassword(input.attributes, attributes.id);
+                    }
+
                     if (
                         strategy.attributes &&
                         strategy.attributes.includes('email')
@@ -132,6 +141,8 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
                     break;
                 }
                 case ProvisioningEntityStrategyType.REPLACE:
+                    await this.protectPassword(input.attributes, attributes.id);
+
                     input.attributes.email = input.attributes.email ||
                         attributes.email ||
                         (input.attributes.name ? buildUserFakeEmail(input.attributes.name) : undefined);
@@ -143,6 +154,8 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
             }
         } else {
             created = true;
+
+            await this.protectPassword(input.attributes);
 
             if (!input.attributes.email && input.attributes.name) {
                 input.attributes.email = buildUserFakeEmail(input.attributes.name);
@@ -163,6 +176,38 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
             ...input,
             attributes,
         };
+    }
+
+    /**
+     * Hash a declared plaintext password. One the stored hash of the user
+     * `id` already stands for is dropped, which leaves the column unwritten.
+     */
+    protected async protectPassword(attributes: Partial<User>, id?: string): Promise<void> {
+        const { password } = attributes;
+
+        if (!password) {
+            return;
+        }
+
+        const hashed = isBCryptHash(password);
+        // read on its own: the column is `select: false`
+        const stored = id ? await this.userRepository.findOneWithPassword({ id }) : null;
+
+        if (stored?.password) {
+            const unchanged = hashed ?
+                stored.password === password :
+                await this.credentialsService.verify(password, stored);
+
+            if (unchanged) {
+                delete attributes.password;
+
+                return;
+            }
+        }
+
+        if (!hashed) {
+            attributes.password = await this.credentialsService.protect(password);
+        }
     }
 
     protected async synchronizeRelations(attributes: User, input: UserProvisioningEntity): Promise<void> {

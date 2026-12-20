@@ -45,6 +45,22 @@ export type OpenIDProviderMetadata = {
     code_challenge_methods_supported?: string[],
 
     /**
+     * OpenID Connect Discovery 1.0 §3: the scope values this server supports.
+     */
+    scopes_supported?: string[],
+
+    /**
+     * OpenID Connect Discovery 1.0 §3: the claims this server may supply.
+     */
+    claims_supported?: string[],
+
+    claims_parameter_supported?: boolean,
+
+    request_parameter_supported?: boolean,
+
+    request_uri_parameter_supported?: boolean,
+
+    /**
      * List of the supported subject (end-user) identifier types.
      */
     subject_types_supported: string[],

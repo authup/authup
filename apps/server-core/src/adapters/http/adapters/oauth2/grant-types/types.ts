@@ -16,6 +16,7 @@ import type {
     IIdentityResolver,
     ILoginThrottleService,
     IOAuth2AccessPolicyEvaluator,
+    IOAuth2AuthorizationCodeRedemptionManager,
     IOAuth2AuthorizationCodeVerifier,
     IOAuth2DeviceCodeVerifier,
     IRealmRepository,
@@ -30,6 +31,7 @@ import type { CertificateSource } from '../../../request/index.ts';
 
 export type HTTPOAuth2AuthorizeGrantContext = OAuth2AuthorizeGrantContext & {
     codeVerifier: IOAuth2AuthorizationCodeVerifier,
+    codeRedemptionManager: IOAuth2AuthorizationCodeRedemptionManager,
     clientAuthenticator: OAuth2ClientAuthenticator,
     realmRepository: IRealmRepository,
     accessPolicyEvaluator?: IOAuth2AccessPolicyEvaluator,

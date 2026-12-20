@@ -165,6 +165,7 @@ import {
     KeyService,
     LoginThrottleService,
     OAuth2AccessPolicyEvaluator,
+    OAuth2AuthorizationCodeRedemptionManager,
     OAuth2AuthorizationGate,
     OAuth2ClientAuthenticator,
     OAuth2DeviceAuthorizationService,
@@ -272,7 +273,7 @@ export class HTTPControllerModule {
                 this.createRegisterController(container),
                 this.createLogoutController(container),
                 this.createAuthenticatorChallengeController(container),
-                this.createUserInfoController(),
+                this.createUserInfoController(container),
                 this.createAuthorizationController(container),
                 this.createAuthZENController(container),
                 ...this.createForwardAuthControllers(container),
@@ -415,6 +416,11 @@ export class HTTPControllerModule {
         });
 
         return new TokenController({
+            codeRedemptionManager: new OAuth2AuthorizationCodeRedemptionManager({
+                repository: container.resolve(OAuth2InjectionToken.AuthorizationCodeRepository),
+                sessionTokenRepository,
+                tokenRevoker,
+            }),
             codeVerifier,
             deviceCodeVerifier,
 
@@ -1376,8 +1382,8 @@ export class HTTPControllerModule {
         });
     }
 
-    createUserInfoController() {
-        return new UserInfoController();
+    createUserInfoController(container: IContainer) {
+        return new UserInfoController({ claimsResolver: container.resolve(OAuth2InjectionToken.OpenIDClaimsResolver) });
     }
 
     createPermissionCheckerService(container: IContainer) {

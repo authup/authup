@@ -8,7 +8,7 @@
 import type { OAuth2TokenPayload } from '@authup/specs';
 import { JWTError, OAuth2TokenKind } from '@authup/specs';
 import type { Identity } from '@authup/core-kit';
-import { OAuth2OpenIDClaimsBuilder } from '../../../openid/index.ts';
+import type { IOAuth2OpenIDClaimsResolver } from '../../../openid/index.ts';
 import type { IOAuth2TokenSigner } from '../../signer/index.ts';
 import type { IOAuth2TokenRepository } from '../../repository/index.ts';
 import { OAuth2BaseTokenIssuer } from '../base.ts';
@@ -23,7 +23,7 @@ export class OAuth2OpenIDTokenIssuer extends OAuth2BaseTokenIssuer implements IO
 
     protected identityResolver : IIdentityResolver;
 
-    protected claimsBuilder: OAuth2OpenIDClaimsBuilder;
+    protected claimsResolver: IOAuth2OpenIDClaimsResolver;
 
     constructor(ctx: OAuth2OpenIDTokenIssuerContext) {
         super(ctx.options);
@@ -32,7 +32,7 @@ export class OAuth2OpenIDTokenIssuer extends OAuth2BaseTokenIssuer implements IO
         this.signer = ctx.signer;
 
         this.identityResolver = ctx.identityResolver;
-        this.claimsBuilder = new OAuth2OpenIDClaimsBuilder();
+        this.claimsResolver = ctx.claimsResolver;
     }
 
     async issue(input: OAuth2TokenPayload = {}) : Promise<OAuth2TokenIssuerResponse> {
@@ -60,7 +60,7 @@ export class OAuth2OpenIDTokenIssuer extends OAuth2BaseTokenIssuer implements IO
         input: OAuth2TokenPayload,
         identity: Identity,
     ): Promise<OAuth2TokenIssuerResponse> {
-        const claims = this.claimsBuilder.fromIdentity(identity);
+        const claims = await this.claimsResolver.resolve(identity, { scope: input.scope, clientId: input.client_id });
 
         const utc = Math.floor(new Date().getTime() / 1000);
 
@@ -75,7 +75,6 @@ export class OAuth2OpenIDTokenIssuer extends OAuth2BaseTokenIssuer implements IO
             // for session-less id_token issuance. `sid` rides via ...input.
             auth_time: typeof input.auth_time === 'number' ? input.auth_time : utc,
             exp: this.buildExp(input),
-            updated_at: utc,
             ...(iss ? { iss } : {}),
             ...(input.client_id ? { aud: input.client_id } : {}),
         });

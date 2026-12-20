@@ -124,6 +124,7 @@ export class TokenController {
         this.tokenGrants = {
             [OAuth2TokenGrant.AUTHORIZATION_CODE]: new HTTPOAuth2AuthorizeGrant({
                 codeVerifier: ctx.codeVerifier,
+                codeRedemptionManager: ctx.codeRedemptionManager,
                 clientAuthenticator: ctx.oauth2ClientAuthenticator,
                 accessTokenIssuer: ctx.accessTokenIssuer,
                 refreshTokenIssuer: ctx.refreshTokenIssuer,
@@ -561,6 +562,10 @@ export class TokenController {
 
     @DPost('', [])
     async createToken(@DContext() event: IAppEvent): Promise<OAuth2TokenGrantResponse> {
+        // RFC 6749 §5.1; set first, so a refusal carries it too
+        event.response.headers.set('cache-control', 'no-store');
+        event.response.headers.set('pragma', 'no-cache');
+
         await this.applyRouteRealm(event);
 
         const grantType = await guessOauth2GrantTypeByRequest(event);

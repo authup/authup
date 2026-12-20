@@ -13,6 +13,7 @@ import { CacheOAuth2Prefix } from '../../constants.ts';
 import type {
     IOAuth2AuthorizationCodeRepository,
     OAuth2AuthorizationCodeInput,
+    OAuth2AuthorizationCodeRedemption,
     OAuth2AuthorizationCodeRepositorySaveOptions,
 } from '../../../../../../core/index.ts';
 
@@ -59,6 +60,24 @@ export class OAuth2AuthorizationCodeRepository implements IOAuth2AuthorizationCo
         }), input, { ttl });
 
         return input as OAuth2AuthorizationCode;
+    }
+
+    async saveRedemption(
+        id: string,
+        input: OAuth2AuthorizationCodeRedemption,
+        options: Required<OAuth2AuthorizationCodeRepositorySaveOptions>,
+    ): Promise<void> {
+        await this.cache.set(buildCacheKey({
+            prefix: CacheOAuth2Prefix.AUTHORIZATION_CODE_REDEMPTION,
+            key: id,
+        }), input, { ttl: options.maxAge * 1_000 });
+    }
+
+    async findRedemption(id: string): Promise<OAuth2AuthorizationCodeRedemption | null> {
+        return await this.cache.get<OAuth2AuthorizationCodeRedemption>(buildCacheKey({
+            prefix: CacheOAuth2Prefix.AUTHORIZATION_CODE_REDEMPTION,
+            key: id,
+        })) ?? null;
     }
 
     async remove(entity: OAuth2AuthorizationCode): Promise<void> {

@@ -83,6 +83,8 @@ export class HTTPOAuth2AuthorizeGrant extends OAuth2AuthorizeGrant implements IH
 
         assertClientGrantAllowed(client, OAuth2TokenGrant.AUTHORIZATION_CODE);
 
+        await this.codeRedemptionManager?.revoke(code, client.id);
+
         const entity = await this.codeVerifier.verify(code, {
             redirectUri,
             codeVerifier,

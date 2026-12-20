@@ -33,14 +33,52 @@ that use no PKCE are unaffected.
 
 `GET /userinfo` answered the user record under its own field names and without the required `sub`,
 so a standards-compliant client discarded it. It now answers the standard claims (`sub`, `name`,
-`given_name`, `family_name`, `email`, `email_verified`, ...), limited to the scopes of the token: an
-`identity` token gets no `email`, an `email` token only the address. `fields` and `include` are ignored.
+`given_name`, `family_name`, `email`, `email_verified`, ...), limited to the scopes of the token (see
+the next section). `POST /userinfo` answers the same. `fields` and `include` are ignored.
 A client's own token is refused with `403`.
 
 **Action required:** for code that reads record fields from `/userinfo`. Read `sub` instead of `id` and
 the claim names instead of `firstName`, `lastName` or `emailVerified`, or request the record from
 `GET /users/@me` (with `fields=+email` for the address). Upgrade a separately deployed account
 console together with server-core.
+
+### An application receives only the claims of its scopes
+
+The ID token and `/userinfo` follow the granted scopes. Until now every ID token carried the name and
+the email address, whatever the application asked for.
+
+| Scope | Claims |
+|---|---|
+| `openid` | `sub` only, plus the technical claims of the ID token |
+| `profile` | the name claims, `locale`, `color_mode`, `updated_at` |
+| `email` | `email`, `email_verified` |
+| `roles` | `roles`: the names of the user's roles (the scope existed but answered nothing) |
+| `global` | the claims of `profile` and `email` |
+
+- **The built-in scope `identity` is now `profile`**, its OpenID Connect name. A migration renames it, so
+  a client bound to it stays bound. If a global `profile` scope already exists, the bindings move to it.
+  A user who approved `identity` is asked once more. An sqlite database is not migrated: bind `profile` to its clients by hand.
+- **A scope the client does not have is left out** instead of failing the login, and the token response
+  names the granted `scope`. A request is still refused when nothing remains, or when it asks for
+  `openid` and the client does not have it. One that contains `global` is granted as it is. The device authorization endpoint follows the same rule.
+
+**Action required:** for an application that requests `openid` alone and reads a name or an email
+address: assign it the `profile` or `email` scope and request it. An application that requests `identity`
+has to request `profile`. A provisioning file that lists `identity` under `globalScopes` is refused at
+startup: write `profile`. Applications that request `global` see no change.
+
+### The OAuth2 endpoints follow OpenID Connect more closely
+
+- **`request` and `request_uri` are refused** with `request_not_supported` / `request_uri_not_supported`.
+  They were ignored.
+- **A login code used twice revokes its tokens.** The second attempt was refused before too, but the tokens
+  of the first one stayed valid. The user's session is not affected.
+- **A form `POST /authorize` renders the login page** and no longer confirms a request. Only a JSON body does.
+- `/token` answers `Cache-Control: no-store`.
+- Discovery lists `scopes_supported` and `claims_supported`, and its ID token algorithms no longer name
+  `none` and the `HS*` algorithms, which authup never signed an ID token with.
+
+**Action required:** for a script that confirms an authorization request with a form body: send JSON.
 
 ### The built-in policies have snake_case names
 
@@ -109,6 +147,14 @@ and existing rows come up unfiled.
 
 Reverting it refuses before it changes anything while a global folder exists. Delete the global
 folders first. The revert also drops the folder of every role, permission and policy.
+
+### The password of a provisioned user is hashed
+
+A plaintext `password` of a user in a [provisioning file](./provisioning.md#user) is now hashed before it
+is stored. It was stored as written, so the user could not log in.
+
+**Action required:** only if you declared such a user. Set a new password for it, in the admin console or
+through the API: an entry without a strategy does not update an existing user.
 
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 

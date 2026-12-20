@@ -62,6 +62,14 @@ class FakeCodeRepository implements IOAuth2AuthorizationCodeRepository {
     has(id: string): boolean {
         return this.store.has(id);
     }
+
+    async saveRedemption(): Promise<void> {
+        // not read by these specs
+    }
+
+    async findRedemption(): Promise<null> {
+        return null;
+    }
 }
 
 describe('OAuth2AuthorizationCodeVerifier', () => {

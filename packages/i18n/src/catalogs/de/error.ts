@@ -52,6 +52,8 @@ export const TranslatorTranslationErrorGerman : NamespaceTranslations<`${ErrorCo
     [ErrorCode.OAUTH_GRANT_INVALID]: 'Die Autorisierungsfreigabe ist ungültig.',
     [ErrorCode.OAUTH_GRANT_TYPE_UNSUPPORTED]: 'Der Grant-Typ wird nicht unterstützt.',
     [ErrorCode.OAUTH_REQUEST_INVALID]: 'Die Anfrage ist ungültig.',
+    [ErrorCode.OAUTH_REQUEST_NOT_SUPPORTED]: 'Der Parameter request wird nicht unterstützt.',
+    [ErrorCode.OAUTH_REQUEST_URI_NOT_SUPPORTED]: 'Der Parameter request_uri wird nicht unterstützt.',
     [ErrorCode.OAUTH_LOGIN_REQUIRED]: 'Sie müssen sich anmelden, um fortzufahren.',
     [ErrorCode.OAUTH_MFA_REQUIRED]: 'Ein zweiter Faktor ist erforderlich, um fortzufahren.',
     [ErrorCode.OAUTH_ACCESS_DENIED]: 'Sie sind nicht berechtigt, auf diese Anwendung zuzugreifen.',

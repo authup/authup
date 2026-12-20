@@ -12,22 +12,22 @@ export enum ScopeName {
     GLOBAL = 'global',
 
     /**
-     * for Openid usage (id-token)
+     * An OpenID Connect login: the id_token and the subject, no claim about the person
      */
     OPEN_ID = 'openid',
 
     /**
-     * The email address (userinfo)
+     * The email address (id_token, userinfo)
      */
     EMAIL = 'email',
 
     /**
-     * Roles array (id-token)
+     * The names of the user's roles (id_token, userinfo)
      */
     ROLES = 'roles',
 
     /**
-     * The profile without the email address (userinfo)
+     * The profile without the email address (id_token, userinfo)
      */
-    IDENTITY = 'identity',
+    PROFILE = 'profile',
 }
