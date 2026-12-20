@@ -16,6 +16,7 @@ import type {
     PolicyTypeDefinitionInput,
     PolicyTypeRegistries,
 } from './types.ts';
+import { withPolicyInvert } from './invert.ts';
 import { POLICY_INVERT_KEY, buildPolicyOptionsSchema, readPolicyOptionsProperties } from './options.ts';
 
 const TYPE_PATTERN = /^[a-z][a-zA-Z0-9]{2,63}$/;
@@ -50,7 +51,8 @@ class PolicyOptionsContainer extends Container<Record<string, any>> {
  * validator's own description, so the two cannot disagree.
  *
  * A validator not mounting `invert` gets an optional one, and a null sent
- * for an optional option counts as no value.
+ * for an optional option counts as no value. `invert` is applied to the
+ * evaluator's outcome here, so the evaluator is handed a policy without it.
  */
 export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeDefinition {
     if (!TYPE_PATTERN.test(input.type)) {
@@ -64,7 +66,7 @@ export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeD
     return {
         type: input.type,
         validator: new PolicyOptionsContainer(input.validator),
-        evaluator: input.evaluator,
+        evaluator: withPolicyInvert(input.evaluator),
         descriptor: {
             options: buildPolicyOptionsSchema(input.validator),
             data: input.data ?? {},
