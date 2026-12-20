@@ -279,7 +279,7 @@ enum IdentityProviderMappingSyncMode {
 
 **Type**
 ```typescript
-import { PolicyConfig, Realm } from '@authup/core-kit';
+import { PolicyWithType, Realm } from '@authup/core-kit';
 
 interface Policy {
     id: string;
@@ -296,11 +296,11 @@ interface Policy {
 
     invert: boolean;
 
-    children: PolicyConfig<string, Policy>[];
+    children: PolicyWithType<Policy>[];
 
     parentId: Policy['id'] | null;
 
-    parent: PolicyConfig<string, Policy> | null;
+    parent: PolicyWithType<Policy> | null;
 
     // ------------------------------------------------------------------
 
