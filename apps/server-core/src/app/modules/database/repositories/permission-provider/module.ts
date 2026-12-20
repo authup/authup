@@ -8,9 +8,9 @@
 import type {
     BasePermission,
     BasePolicy,
+    GrantAggregate,
     IPermissionProvider,
     PermissionGetOptions,
-    PermissionGrants,
 } from '@authup/access';
 import {
     aggregateGrants,
@@ -86,7 +86,7 @@ export class PermissionDatabaseProvider implements IPermissionProvider, IAuthori
         this.policyRepository = new PolicyRepository(this.dataSource);
     }
 
-    async findOne(options: PermissionGetOptions) : Promise<PermissionGrants | null> {
+    async findOne(options: PermissionGetOptions) : Promise<GrantAggregate | null> {
         const where : FindOptionsWhere<PermissionEntity> = { name: options.name };
 
         if (typeof options.clientId !== 'undefined') {

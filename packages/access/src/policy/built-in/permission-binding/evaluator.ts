@@ -6,7 +6,7 @@
  */
 
 import type { Issue } from '@ebec/core';
-import type { Grant, PermissionGrants } from '../../../permission/grant/types.ts';
+import type { Grant, GrantAggregate } from '../../../permission/grant/types.ts';
 import { aggregateGrants } from '../../../permission/grant/index.ts';
 import { RealmScope, normalizeRealmScope } from '../../../realm-scope/index.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
@@ -72,7 +72,7 @@ export class PermissionBindingPolicyEvaluator implements IPolicyEvaluator {
         return [BuiltInPolicyType.PERMISSION_BINDING];
     }
 
-    async accessData(ctx: PolicyEvaluationContext) : Promise<PermissionGrants | null> {
+    async accessData(ctx: PolicyEvaluationContext) : Promise<GrantAggregate | null> {
         if (!ctx.data.has(BuiltInPolicyType.PERMISSION_BINDING)) {
             return null;
         }
@@ -81,7 +81,7 @@ export class PermissionBindingPolicyEvaluator implements IPolicyEvaluator {
             return ctx.data.get(BuiltInPolicyType.PERMISSION_BINDING);
         }
 
-        const data = ctx.data.get<PermissionGrants>(BuiltInPolicyType.PERMISSION_BINDING);
+        const data = ctx.data.get<GrantAggregate>(BuiltInPolicyType.PERMISSION_BINDING);
 
         ctx.data.set(BuiltInPolicyType.PERMISSION_BINDING, data);
         ctx.data.setValidated(BuiltInPolicyType.PERMISSION_BINDING);

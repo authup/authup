@@ -6,11 +6,11 @@
  */
 
 import { aggregateGrants, buildPermissionKey } from '../grant/index.ts';
-import type { Grant, PermissionGrants } from '../grant/types.ts';
+import type { Grant, GrantAggregate } from '../grant/types.ts';
 import type { IPermissionProvider, PermissionGetOptions } from './types.ts';
 
 export class PermissionMemoryProvider implements IPermissionProvider {
-    protected items : Record<string, PermissionGrants> = {};
+    protected items : Record<string, GrantAggregate> = {};
 
     constructor(items: Grant[] = []) {
         this.setMany(items);
@@ -18,7 +18,7 @@ export class PermissionMemoryProvider implements IPermissionProvider {
 
     async findOne(
         options: PermissionGetOptions,
-    ): Promise<PermissionGrants | null> {
+    ): Promise<GrantAggregate | null> {
         const key = buildPermissionKey({
             name: options.name,
             clientId: options.clientId,
@@ -42,6 +42,6 @@ export class PermissionMemoryProvider implements IPermissionProvider {
                 prev[key] = current;
 
                 return prev;
-            }, {} as Record<string, PermissionGrants>);
+            }, {} as Record<string, GrantAggregate>);
     }
 }

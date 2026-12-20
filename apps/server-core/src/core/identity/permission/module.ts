@@ -7,8 +7,8 @@
 
 import type {
     Grant,
+    GrantAggregate,
     PermissionGrant,
-    PermissionGrants,
 } from '@authup/access';
 import {
     BuiltInPolicyType,
@@ -102,7 +102,7 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
      * gate cannot see: the gate checks the row, not how far the role reaches.
      */
     protected async isManagedByActor(
-        item: PermissionGrants,
+        item: GrantAggregate,
         parent: Grant[],
         actor: SupersetActor,
     ): Promise<boolean> {

@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PermissionGrants } from '../grant/types.ts';
+import type { GrantAggregate } from '../grant/types.ts';
 
 export type PermissionGetOptions = {
     name: string,
@@ -14,5 +14,5 @@ export type PermissionGetOptions = {
 };
 
 export interface IPermissionProvider {
-    findOne(criteria: PermissionGetOptions) : Promise<PermissionGrants | null>;
+    findOne(criteria: PermissionGetOptions) : Promise<GrantAggregate | null>;
 }

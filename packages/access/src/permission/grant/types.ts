@@ -19,7 +19,7 @@ export type BasePermission = {
 /**
  * A grant in its raw form: it names its permission and carries that grant's policies and realm
  * reach, as loaded from a role/identity junction. `aggregateGrants` groups these per permission
- * into a `PermissionGrants` (the lossless disjunction of grants).
+ * into a `GrantAggregate` (the lossless disjunction of grants).
  */
 export type Grant = {
     permission: BasePermission,
@@ -33,7 +33,7 @@ export type Grant = {
 };
 
 /**
- * A grant in its grouped form, one entry of a `PermissionGrants`: the permission is named by the
+ * A grant in its grouped form, one entry of a `GrantAggregate`: the permission is named by the
  * group, the realm reach is normalized and the policies are folded into one. A disjunction-aware
  * consumer ORs `realmScopeMatches(realmScope) ∧ policy` across the grants of a permission.
  */
@@ -52,7 +52,7 @@ export type PermissionGrant = {
  * A permission together with every grant of it, the output of `aggregateGrants`. It carries no
  * top-level realm reach or policies: the access decision is the OR over `grants`.
  */
-export type PermissionGrants = {
+export type GrantAggregate = {
     permission: BasePermission,
     grants: PermissionGrant[],
 };

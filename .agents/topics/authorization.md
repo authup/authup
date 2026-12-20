@@ -438,7 +438,7 @@ Types in `packages/access/src/permission/grant/types.ts`:
   policy via `getBoundPermissions()`), `realmScope` (`none | own | ownOrNull | any`,
   default `own`).
 - `aggregateGrants` groups raw bindings into
-  `PermissionGrants` = `{ permission, grants: { realmScope, policy }[] }`.
+  `GrantAggregate` = `{ permission, grants: { realmScope, policy }[] }`.
   No lossy collapse: every consumer (binding evaluator, `isSuperset`, junction propagation,
   memory provider) evaluates the disjunction.
 - `realmScope` is a separate factor ANDed with the grant's policy, never folded into the

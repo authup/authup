@@ -10,8 +10,8 @@ import type { BasePolicy } from '../../policy/index.ts';
 import { normalizeRealmScope } from '../../realm-scope/index.ts';
 import type {
     Grant,
+    GrantAggregate,
     PermissionGrant,
-    PermissionGrants,
 } from './types.ts';
 import { buildPermissionKey } from './key.ts';
 
@@ -56,7 +56,7 @@ function buildGrant(binding: Grant): PermissionGrant {
  */
 export function aggregateGrants(
     input: Grant[],
-): PermissionGrants[] {
+): GrantAggregate[] {
     const grouped: Record<string, Grant[]> = input
         .reduce((previous, current) => {
             const key = buildPermissionKey(current.permission);
@@ -70,7 +70,7 @@ export function aggregateGrants(
             return previous;
         }, {} as Record<string, Grant[]>);
 
-    const output: PermissionGrants[] = [];
+    const output: GrantAggregate[] = [];
 
     for (const group of Object.values(grouped)) {
         output.push({

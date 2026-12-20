@@ -24,7 +24,7 @@ import {
 import { PermissionError } from '../error/index.ts';
 import type { IPermissionProvider } from '../provider/index.ts';
 
-import type { PermissionGrants } from '../grant/types.ts';
+import type { GrantAggregate } from '../grant/types.ts';
 import type {
     IPermissionEvaluator,
     PermissionCompileContext,
@@ -65,7 +65,7 @@ export class PermissionEvaluator implements IPermissionEvaluator {
             realmId?: string | null,
             clientId?: string | null
         } = {},
-    ) : Promise<PermissionGrants | null> {
+    ) : Promise<GrantAggregate | null> {
         return this.provider.findOne({
             name: input,
             clientId: overrides.clientId ?? this.clientId,

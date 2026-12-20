@@ -24,7 +24,7 @@ server or was internal.
 | `defineAttributesPolicy(options)` | `definePolicy(BuiltInPolicyType.ATTRIBUTES, options)` |
 | `IdentityPermissionBindingPolicyEvaluator` | renamed to `PermissionBindingPolicyEvaluator` |
 | `PermissionPolicyBinding` | renamed to `Grant` |
-| `PermissionPolicyBindingAggregated` | renamed to `PermissionGrants` |
+| `PermissionPolicyBindingAggregated` | renamed to `GrantAggregate` |
 | `aggregatePermissionPolicyBindings` | renamed to `aggregateGrants` |
 | `isPermissionPolicyBinding`, `isPermissionPolicyBindingEqual` | renamed to `isGrant`, `isGrantEqual` |
 | the `parseAuthorization*` functions, the `authorization*Schema` zod schemas, the input validators, `containsWithheldPolicy`, `containsBindingCheck` | removed (internal) |
