@@ -35,6 +35,10 @@
     <img src="./.github/assets/demo.gif" alt="Alice signs in to a sales app through Authup and sees the 13 active deals of her company, worth 1,306,200 euros. In the Authup admin console, an admin adds the rule that the region is Europe to a policy. Back in the app, her list shrinks to 4 deals and the total to 257,700 euros, without a change to the app." width="100%" />
 </p>
 
+<p align="center">
+    <b>Try it yourself:</b> the <a href="https://github.com/authup/demo">demo</a> starts Authup and the sales app from the clip with one Docker command.
+</p>
+
 ---
 
 > [!NOTE]
