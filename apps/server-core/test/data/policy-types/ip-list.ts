@@ -6,12 +6,12 @@
  */
 
 import type { PolicyEvaluationContext } from '@authup/access';
-import { definePolicyType } from '@authup/access';
+import { definePolicy } from '@authup/access';
 import { createValidator } from '@validup/zod';
 import { defineSchema } from 'validup';
 import { z } from 'zod';
 
-export default definePolicyType({
+export default definePolicy({
     type: 'ipList',
     validator: defineSchema()
         .mount('ips', createValidator(z.array(z.string()).min(1)))

@@ -13,19 +13,19 @@ import { eq, not } from '@rapiq/core';
 import type { IPolicyEvaluator } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
+    PolicyDefaultDefinitions,
     PolicyDefaultEvaluators,
-    PolicyDefaultTypes,
     PolicyDefaultValidators,
-    buildPolicyTypeRegistries,
+    buildPolicyRegistries,
+    definePolicy,
     definePolicyEvaluationContext,
-    definePolicyType,
     maybeInvertPolicyOutcome,
     projectAuthorizationPolicy,
 } from '../../../src/index.ts';
 
 const evaluator : IPolicyEvaluator = { evaluate: async () => ({ success: true }) };
 
-const defineIpRange = () => definePolicyType({
+const defineIpRange = () => definePolicy({
     type: 'ipRange',
     validator: defineSchema()
         .mount('cidrs', createValidator(z.array(z.string()).min(1)))
@@ -37,7 +37,7 @@ const defineIpRange = () => definePolicyType({
 
 describe('src/policy/type', () => {
     it('should build exactly the default registries from the built-in types', () => {
-        const registries = buildPolicyTypeRegistries([...PolicyDefaultTypes]);
+        const registries = buildPolicyRegistries([...PolicyDefaultDefinitions]);
 
         expect(registries.validators).toEqual({ ...PolicyDefaultValidators });
         expect(registries.evaluators).toEqual({ ...PolicyDefaultEvaluators });
@@ -49,7 +49,7 @@ describe('src/policy/type', () => {
     });
 
     it('should describe every data key a built-in evaluator requires', () => {
-        for (const definition of PolicyDefaultTypes) {
+        for (const definition of PolicyDefaultDefinitions) {
             for (const value of [{}, { scope: 'own' }]) {
                 const keys = definition.evaluator.requires ? definition.evaluator.requires(value) : [];
 
@@ -61,13 +61,13 @@ describe('src/policy/type', () => {
     });
 
     it('should refuse a type defined twice', () => {
-        expect(() => buildPolicyTypeRegistries([defineIpRange(), defineIpRange()])).toThrow(/more than once/);
+        expect(() => buildPolicyRegistries([defineIpRange(), defineIpRange()])).toThrow(/more than once/);
     });
 
     it('should refuse an invalid or reserved type name', () => {
         // 64 is the width of the stored column
         for (const type of ['ip', 'IpRange', 'ip-range', 'withheld', `a${'b'.repeat(64)}`]) {
-            expect(() => definePolicyType({
+            expect(() => definePolicy({
                 type,
                 validator: new Container(),
                 evaluator,
@@ -115,7 +115,7 @@ describe('src/policy/type', () => {
     });
 
     it('should read a null as no value also when the container mounts invert', async () => {
-        const definition = definePolicyType({
+        const definition = definePolicy({
             type: 'notes',
             validator: defineSchema()
                 .mount('note', { optional: true }, createValidator(z.string()))
@@ -134,7 +134,7 @@ describe('src/policy/type', () => {
     });
 
     it('should let a custom type travel through the catalog projection', async () => {
-        const { validators } = buildPolicyTypeRegistries([...PolicyDefaultTypes, defineIpRange()]);
+        const { validators } = buildPolicyRegistries([...PolicyDefaultDefinitions, defineIpRange()]);
 
         await expect(projectAuthorizationPolicy({
             type: 'ipRange',
@@ -151,12 +151,12 @@ describe('src/policy/type', () => {
     });
 
     it('should describe the options of a built-in type, invert excluded', () => {
-        for (const definition of PolicyDefaultTypes) {
+        for (const definition of PolicyDefaultDefinitions) {
             expect(definition.descriptor.options).toMatchObject({ type: 'object' });
             expect(definition.descriptor.options?.properties).not.toHaveProperty('invert');
         }
 
-        const required = Object.fromEntries(PolicyDefaultTypes
+        const required = Object.fromEntries(PolicyDefaultDefinitions
             .filter((definition) => definition.descriptor.options?.required)
             .map((definition) => [definition.type, definition.descriptor.options?.required]));
 
@@ -166,12 +166,12 @@ describe('src/policy/type', () => {
             [BuiltInPolicyType.ATTRIBUTES]: ['query'],
         });
 
-        expect(PolicyDefaultTypes.map((definition) => definition.type).sort())
+        expect(PolicyDefaultDefinitions.map((definition) => definition.type).sort())
             .toEqual(Object.values(BuiltInPolicyType).sort());
     });
 
     describe('invert', () => {
-        const define = (custom: IPolicyEvaluator) => definePolicyType({
+        const define = (custom: IPolicyEvaluator) => definePolicy({
             type: 'custom',
             validator: defineSchema().build(),
             evaluator: custom,

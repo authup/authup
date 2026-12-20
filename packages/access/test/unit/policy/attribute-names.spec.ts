@@ -15,10 +15,10 @@ import {
     PolicyData,
     PolicyEngine,
     PolicyIssueCode,
-    definePolicy,
     definePolicyEvaluationContext,
 } from '../../../src/index.ts';
 import { PolicyDefaultEvaluators } from '../../../src/policy/built-in/defaults.ts';
+import { typedPolicy } from '../../utils/policy.ts';
 
 const evaluator = new AttributeNamesPolicyEvaluator();
 
@@ -394,7 +394,7 @@ describe('src/policy/attribute-names', () => {
             const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
 
             it('should report pending when neither data key is present', async () => {
-                const policy = definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicy);
+                const policy = typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicy);
 
                 const outcome = await engine.evaluate(policy, definePolicyEvaluationContext());
 
@@ -403,7 +403,7 @@ describe('src/policy/attribute-names', () => {
             });
 
             it('should settle against the names key', async () => {
-                const policy = definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicy);
+                const policy = typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicy);
 
                 let outcome = await engine.evaluate(
                     policy,
@@ -422,7 +422,7 @@ describe('src/policy/attribute-names', () => {
             });
 
             it('should settle against the attributes key', async () => {
-                const policy = definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicy);
+                const policy = typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicy);
 
                 const outcome = await engine.evaluate(
                     policy,

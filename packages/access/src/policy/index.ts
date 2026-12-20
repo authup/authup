@@ -6,7 +6,7 @@
  */
 
 export * from './data/index.ts';
-export * from './type/index.ts';
+export * from './definition/index.ts';
 export * from './built-in/index.ts';
 export * from './evaluation/index.ts';
 export * from './types.ts';

@@ -12,16 +12,16 @@ trust.
 ## Writing a type
 
 A module's default export is one definition, or an array of them, built with
-`definePolicyType` from `@authup/access`:
+`definePolicy` from `@authup/access`:
 
 ```typescript
 // policy-types/ip-list.ts
-import { definePolicyType } from '@authup/access';
+import { definePolicy } from '@authup/access';
 import { createValidator } from '@validup/zod';
 import { defineSchema } from 'validup';
 import { z } from 'zod';
 
-export default definePolicyType({
+export default definePolicy({
     type: 'ipList',
     validator: defineSchema()
         .mount('ips', createValidator(z.array(z.string()).min(1)))
@@ -145,11 +145,11 @@ A resource server that evaluates the catalog itself registers the same type agai
 same PDP:
 
 ```typescript
-import { PolicyDefaultTypes, buildPolicyTypeRegistries, createRemotePolicyType } from '@authup/access';
+import { PolicyDefaultDefinitions, buildPolicyRegistries, createRemotePolicy } from '@authup/access';
 
-const registries = buildPolicyTypeRegistries([
-    ...PolicyDefaultTypes,
-    createRemotePolicyType({
+const registries = buildPolicyRegistries([
+    ...PolicyDefaultDefinitions,
+    createRemotePolicy({
         endpoints: { pdp: { url } },
         // the Authorization header per endpoint; invalidate is called after a 401
         authorization: { get: async () => `Bearer ${await mintToken()}`, invalidate: () => forgetToken() },
@@ -173,15 +173,15 @@ denies:
 
 ```typescript
 import {
-    PolicyDefaultTypes,
-    buildPolicyTypeRegistries,
+    PolicyDefaultDefinitions,
+    buildPolicyRegistries,
     createAuthorizationEvaluator,
 } from '@authup/access';
 import ipList from './policy-types/ip-list.ts';
 
 const evaluator = await createAuthorizationEvaluator(
     { catalog, grants, identity },
-    buildPolicyTypeRegistries([...PolicyDefaultTypes, ipList]),
+    buildPolicyRegistries([...PolicyDefaultDefinitions, ipList]),
 );
 ```
 

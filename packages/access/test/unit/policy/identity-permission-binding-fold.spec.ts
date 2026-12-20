@@ -25,9 +25,9 @@ import {
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
-    definePolicy,
     definePolicyEvaluationContext,
 } from '../../../src/index.ts';
+import { typedPolicy } from '../../utils/policy.ts';
 
 // The grants of a permission are a disjunction of `reach AND grant policy` terms
 // with the node's own `invert`. This spec checks the node against a reference
@@ -137,18 +137,18 @@ function buildGrantPolicy(policy: Policy, field: string) : BasePolicy | undefine
             return opaque;
         }
         case 'b': {
-            return definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {});
+            return typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, {});
         }
         case 'pass': {
             // (leaf or unknown): true or unknown
-            return definePolicy(BuiltInPolicyType.COMPOSITE, {
+            return typedPolicy(BuiltInPolicyType.COMPOSITE, {
                 decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                 children: [leaf, { type: 'u' }],
             });
         }
         case 'fail': {
             // (leaf and unknown): false or unknown
-            return definePolicy(BuiltInPolicyType.COMPOSITE, {
+            return typedPolicy(BuiltInPolicyType.COMPOSITE, {
                 decisionStrategy: DecisionStrategy.UNANIMOUS,
                 children: [leaf, { type: 'u' }],
             });
@@ -293,7 +293,7 @@ function readTruth(result: PolicyEvaluationResult) : Truth | undefined {
 
 async function checkNode(terms: Term[], invert: boolean, withConditions: boolean) : Promise<void> {
     const label = `${describeTerms(terms, invert)}${withConditions ? ' with conditions' : ''}`;
-    const node = definePolicy(BuiltInPolicyType.PERMISSION_BINDING, { invert });
+    const node = typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, { invert });
     const grants = buildGrants(terms);
     const data = (extra: Record<string, unknown> = {}) => new PolicyData({
         [BuiltInPolicyType.IDENTITY]: { ...identity, grants },

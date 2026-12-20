@@ -16,12 +16,12 @@ import {
     AuthorizationCatalogStaleError,
     BuiltInPolicyType,
     PolicyData,
+    PolicyDefaultDefinitions,
     PolicyDefaultEvaluators,
-    PolicyDefaultTypes,
     PolicyDefaultValidators,
-    buildPolicyTypeRegistries,
+    buildPolicyRegistries,
     createAuthorizationEvaluator,
-    definePolicyType,
+    definePolicy,
     isPermissionError,
     realmScopeMatches,
 } from '../../../src/index.ts';
@@ -965,9 +965,9 @@ describe('authorization catalog consumer', () => {
 
     // #3676: one definition serves the server and a resource server alike.
     it('evaluates a custom policy type from the definition the server registers', async () => {
-        const options = buildPolicyTypeRegistries([
-            ...PolicyDefaultTypes,
-            definePolicyType({
+        const options = buildPolicyRegistries([
+            ...PolicyDefaultDefinitions,
+            definePolicy({
                 type: 'weekday',
                 validator: defineSchema().mount('weekday', createValidator(z.number().int().min(0).max(6))).build(),
                 evaluator: weekdayEvaluator,

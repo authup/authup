@@ -18,5 +18,4 @@ export * from './time/index.ts';
 export * from './constants.ts';
 export * from './defaults.ts';
 export * from './definitions.ts';
-export * from './define.ts';
 export * from './types.ts';

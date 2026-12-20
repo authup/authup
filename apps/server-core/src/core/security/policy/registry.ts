@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyEvaluators, PolicyTypeDefinition, PolicyValidators } from '@authup/access';
-import { BuiltInPolicyType, PolicyDefaultTypes, buildPolicyTypeRegistries } from '@authup/access';
+import type { PolicyDefinition, PolicyEvaluators, PolicyValidators } from '@authup/access';
+import { BuiltInPolicyType, PolicyDefaultDefinitions, buildPolicyRegistries } from '@authup/access';
 import type { IPolicyTypeRegistry } from './types.ts';
 
 /**
@@ -20,25 +20,25 @@ export class PolicyTypeRegistry implements IPolicyTypeRegistry {
 
     readonly evaluators: Readonly<PolicyEvaluators>;
 
-    protected definitions: Map<string, PolicyTypeDefinition>;
+    protected definitions: Map<string, PolicyDefinition>;
 
     /**
      * @throws SyntaxError when a type is defined twice, a built-in one included.
      */
-    constructor(custom: PolicyTypeDefinition[] = []) {
-        const definitions = [...PolicyDefaultTypes, ...custom];
-        const { validators, evaluators } = buildPolicyTypeRegistries(definitions);
+    constructor(custom: PolicyDefinition[] = []) {
+        const definitions = [...PolicyDefaultDefinitions, ...custom];
+        const { validators, evaluators } = buildPolicyRegistries(definitions);
 
         this.validators = Object.freeze(validators);
         this.evaluators = Object.freeze(evaluators);
         this.definitions = new Map(definitions.map((definition) => [definition.type, definition]));
     }
 
-    get(type: string): PolicyTypeDefinition | undefined {
+    get(type: string): PolicyDefinition | undefined {
         return this.definitions.get(type);
     }
 
-    getAll(): PolicyTypeDefinition[] {
+    getAll(): PolicyDefinition[] {
         return this.definitions.values().toArray();
     }
 

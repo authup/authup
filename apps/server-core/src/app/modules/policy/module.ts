@@ -5,12 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyTypeDefinition } from '@authup/access';
+import type { PolicyDefinition } from '@authup/access';
 import {
     BuiltInPolicyType,
     REMOTE_POLICY_TYPE,
-    createRemotePolicyType,
-    isPolicyTypeDefinition,
+    createRemotePolicy,
+    isPolicyDefinition,
 } from '@authup/access';
 import { isObject } from '@authup/kit';
 import type { Logger } from '@authup/server-kit';
@@ -54,7 +54,7 @@ export class PolicyModule implements IModule {
 
             // the remote type exists only where a decision point is configured
             if (Object.keys(config.policyEndpoints).length > 0) {
-                definitions.push(createRemotePolicyType({
+                definitions.push(createRemotePolicy({
                     endpoints: config.policyEndpoints,
                     withheldProperties: collectWithheldProperties(),
                     authorization: createPolicyEndpointAuthorization(config.policyEndpoints),
@@ -84,14 +84,14 @@ function collectWithheldProperties() : string[] {
     ];
 }
 
-async function loadPolicyTypes(specifiers: string[]) : Promise<PolicyTypeDefinition[]> {
+async function loadPolicyTypes(specifiers: string[]) : Promise<PolicyDefinition[]> {
     const owners = new Map<string, string>(
         [
             ...Object.values(BuiltInPolicyType).map((type) : [string, string] => [type, 'the built-in types']),
             [REMOTE_POLICY_TYPE, 'the built-in AuthZEN type'],
         ],
     );
-    const output : PolicyTypeDefinition[] = [];
+    const output : PolicyDefinition[] = [];
 
     for (const specifier of specifiers) {
         let raw : unknown;
@@ -110,10 +110,10 @@ async function loadPolicyTypes(specifiers: string[]) : Promise<PolicyTypeDefinit
         }
 
         for (const item of items) {
-            if (!isPolicyTypeDefinition(item)) {
+            if (!isPolicyDefinition(item)) {
                 throw new Error(
                     `The policy type module "${specifier}" must export a policy type definition ` +
-                    '(definePolicyType of @authup/access) or an array of them.',
+                    '(definePolicy of @authup/access) or an array of them.',
                 );
             }
 

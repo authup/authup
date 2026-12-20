@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { BuiltInPolicyType, PolicyDefaultTypes } from '@authup/access';
+import { BuiltInPolicyType, PolicyDefaultDefinitions } from '@authup/access';
 import type { FakeHandlerMap, FakeRequest } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
 import {
@@ -27,13 +27,13 @@ const POLICY_ID = '3c2b1a09-8f7e-4d6c-9b5a-4f3e2d1c0b9a';
 
 const POLICY_HANDLERS : FakeHandlerMap = {
     'GET /policies/@types': () => ({
-        data: PolicyDefaultTypes.map((definition) => ({
+        data: PolicyDefaultDefinitions.map((definition) => ({
             type: definition.type,
             builtIn: true,
             options: null,
             data: definition.descriptor.data,
         })),
-        meta: { total: PolicyDefaultTypes.length },
+        meta: { total: PolicyDefaultDefinitions.length },
     }),
     'GET /permission-policies': () => ({
         data: [{ permissionId: GRANTED_ID, policyId: POLICY_ID }],

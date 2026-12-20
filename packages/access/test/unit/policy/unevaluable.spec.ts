@@ -28,10 +28,10 @@ import {
     PolicyDefaultEvaluators,
     PolicyEngine,
     PolicyIssueCode,
-    definePolicy,
     definePolicyEvaluationContext,
     definePolicyIssueItem,
 } from '../../../src/index.ts';
+import { typedPolicy } from '../../utils/policy.ts';
 
 // ---------------------------------------------------------------------
 // The truth table
@@ -186,7 +186,7 @@ function buildPolicy(tree: Tree, counter: { next: number } = { next: 0 }) : Base
         return { type: tree };
     }
 
-    return definePolicy(BuiltInPolicyType.COMPOSITE, {
+    return typedPolicy(BuiltInPolicyType.COMPOSITE, {
         decisionStrategy: tree.strategy,
         invert: tree.invert,
         children: tree.children.map((child) => buildPolicy(child, counter)),
@@ -525,7 +525,7 @@ const sourceEngine = new PolicyEngine({
     })],
 });
 
-const bindingPolicy = definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {});
+const bindingPolicy = typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, {});
 const bindingData = (grants: Grant[]) => new PolicyData({
     [BuiltInPolicyType.IDENTITY]: { ...identity, grants },
     [BuiltInPolicyType.PERMISSION_BINDING]: { permission, grants: [] },
@@ -554,34 +554,34 @@ const SOURCES : [string, Source][] = [
         data: () => new PolicyData(),
     }],
     ['engine: the validator refuses the policy', {
-        policy: definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: 'invalid' as unknown as Record<string, any> }),
+        policy: typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: 'invalid' as unknown as Record<string, any> }),
         data: () => new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'admin' } }),
     }],
     ['composite: no children', {
-        policy: definePolicy(BuiltInPolicyType.COMPOSITE, { children: [] }),
+        policy: typedPolicy(BuiltInPolicyType.COMPOSITE, { children: [] }),
         data: () => new PolicyData(),
     }],
     ['attributes: a query that does not parse', {
-        policy: definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $foo: 'admin' } } }),
+        policy: typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $foo: 'admin' } } }),
         data: () => new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'admin' } }),
     }],
     ['attributes: the attributes are empty', {
-        policy: definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } }),
+        policy: typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } }),
         data: () => new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: null as unknown as Record<string, any> }),
     }],
     ['identity: identity data the validator refuses', {
-        policy: definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
+        policy: typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
         data: () => new PolicyData({ [BuiltInPolicyType.IDENTITY]: undefined }),
     }],
     ['realm match: the attributes are empty', {
-        policy: definePolicy(BuiltInPolicyType.REALM_MATCH, {}),
+        policy: typedPolicy(BuiltInPolicyType.REALM_MATCH, {}),
         data: () => new PolicyData({
             [BuiltInPolicyType.IDENTITY]: identity,
             [BuiltInPolicyType.ATTRIBUTES]: null as unknown as Record<string, any>,
         }),
     }],
     ['attribute names: the names are not a list of strings', {
-        policy: definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name'] }),
+        policy: typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name'] }),
         data: () => new PolicyData({ [BuiltInPolicyType.ATTRIBUTE_NAMES]: [1] }),
     }],
     ['permission binding: no identity', {
@@ -607,7 +607,7 @@ const SOURCES : [string, Source][] = [
         data: () => bindingData([{
             permission,
             realmScope: 'any',
-            policies: [definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {})],
+            policies: [typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, {})],
         }]),
     }],
     ['permission binding: a grant policy that could not be evaluated', {
@@ -661,7 +661,7 @@ describe('src/policy (not evaluable): sources', () => {
     it('marks a directly invoked attributes evaluator without its data', async () => {
         const evaluator = PolicyDefaultEvaluators[BuiltInPolicyType.ATTRIBUTES]!;
         const result = await evaluator.evaluate(
-            definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } }),
+            typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } }),
             definePolicyEvaluationContext(),
         );
 
@@ -672,7 +672,7 @@ describe('src/policy (not evaluable): sources', () => {
     it('marks a directly invoked identity evaluator without its data', async () => {
         const evaluator = PolicyDefaultEvaluators[BuiltInPolicyType.IDENTITY]!;
         const result = await evaluator.evaluate(
-            definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
+            typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
             definePolicyEvaluationContext(),
         );
 
@@ -683,7 +683,7 @@ describe('src/policy (not evaluable): sources', () => {
     it('marks a directly invoked realm match evaluator without an identity', async () => {
         const evaluator = PolicyDefaultEvaluators[BuiltInPolicyType.REALM_MATCH]!;
         const result = await evaluator.evaluate(
-            definePolicy(BuiltInPolicyType.REALM_MATCH, {}),
+            typedPolicy(BuiltInPolicyType.REALM_MATCH, {}),
             definePolicyEvaluationContext(),
         );
 
@@ -833,7 +833,7 @@ describe('src/policy (not evaluable): what a custom evaluator states', () => {
         expect(result.failCondition).toBeUndefined();
 
         const negated = await engine.evaluate(
-            definePolicy(BuiltInPolicyType.COMPOSITE, { invert: true, children: [{ type: 'single' }] }),
+            typedPolicy(BuiltInPolicyType.COMPOSITE, { invert: true, children: [{ type: 'single' }] }),
             definePolicyEvaluationContext({ withConditions: true }),
         );
 
@@ -871,7 +871,7 @@ describe('src/policy (not evaluable): a verdict still inverts', () => {
     });
 
     it('passes an identity carrying an empty grants list under an inverted parent', async () => {
-        const parent = definePolicy(BuiltInPolicyType.COMPOSITE, {
+        const parent = typedPolicy(BuiltInPolicyType.COMPOSITE, {
             decisionStrategy: DecisionStrategy.UNANIMOUS,
             invert: true,
             children: [bindingPolicy],
@@ -883,7 +883,7 @@ describe('src/policy (not evaluable): a verdict still inverts', () => {
 
     it('passes an identity carrying an empty grants list on an inverted binding node', async () => {
         const result = await sourceEngine.evaluate(
-            definePolicy(BuiltInPolicyType.PERMISSION_BINDING, { invert: true }),
+            typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, { invert: true }),
             definePolicyEvaluationContext({ data: data() }),
         );
 
@@ -891,10 +891,10 @@ describe('src/policy (not evaluable): a verdict still inverts', () => {
     });
 
     it('passes a denied identity type under an inverted parent', async () => {
-        const parent = definePolicy(BuiltInPolicyType.COMPOSITE, {
+        const parent = typedPolicy(BuiltInPolicyType.COMPOSITE, {
             decisionStrategy: DecisionStrategy.UNANIMOUS,
             invert: true,
-            children: [definePolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] })],
+            children: [typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] })],
         });
         const result = await sourceEngine.evaluate(
             parent,

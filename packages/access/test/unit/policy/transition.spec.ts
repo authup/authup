@@ -26,9 +26,9 @@ import {
     PolicyEngine,
     TimePolicyEvaluator,
     createPolicyTransitionCollector,
-    definePolicy,
     definePolicyEvaluationContext,
 } from '../../../src/index.ts';
+import { typedPolicy } from '../../utils/policy.ts';
 
 // Wednesday, 2024-04-17, local time.
 const at = (hours: number, minutes = 0) => new Date(2024, 3, 17, hours, minutes);
@@ -214,11 +214,11 @@ describe('src/policy (clock transitions)', () => {
         const collector = createPolicyTransitionCollector();
 
         await new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }).evaluate(
-            definePolicy(BuiltInPolicyType.COMPOSITE, {
+            typedPolicy(BuiltInPolicyType.COMPOSITE, {
                 decisionStrategy: DecisionStrategy.UNANIMOUS,
                 children: [
-                    definePolicy(BuiltInPolicyType.DATE, { start: new Date(2024, 3, 1) }),
-                    definePolicy(BuiltInPolicyType.TIME, { start: '08:00:00' }),
+                    typedPolicy(BuiltInPolicyType.DATE, { start: new Date(2024, 3, 1) }),
+                    typedPolicy(BuiltInPolicyType.TIME, { start: '08:00:00' }),
                 ],
             }),
             definePolicyEvaluationContext({ transitions: collector }),
@@ -232,7 +232,7 @@ describe('src/policy (clock transitions)', () => {
             provider: new PermissionMemoryProvider([
                 {
                     permission: { name: 'sunday_only' },
-                    policies: [definePolicy(BuiltInPolicyType.TIME, {
+                    policies: [typedPolicy(BuiltInPolicyType.TIME, {
                         interval: 'weekly',
                         dayOfWeek: 0,
                         invert,
@@ -271,7 +271,7 @@ describe('src/policy (clock transitions)', () => {
                 {
                     permission: { name: 'office_hours' },
                     policies: [
-                        definePolicy(BuiltInPolicyType.TIME, { start: '08:00:00', end: '16:00:00' }),
+                        typedPolicy(BuiltInPolicyType.TIME, { start: '08:00:00', end: '16:00:00' }),
                     ],
                 },
             ]),

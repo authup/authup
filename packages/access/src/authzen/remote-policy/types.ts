@@ -70,7 +70,7 @@ export type RemotePolicyAuthorization = {
     invalidate?(endpoint: string): void,
 };
 
-export type RemotePolicyTypeOptions = {
+export type RemotePolicyOptions = {
     endpoints: Record<string, RemotePolicyEndpoint>,
     authorization?: RemotePolicyAuthorization,
     /**

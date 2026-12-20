@@ -42,14 +42,14 @@ export type PolicyTypeDescriptor = {
     data: Record<string, PolicyDataKeyDescriptor>,
 };
 
-export type PolicyTypeDefinition = {
+export type PolicyDefinition = {
     type: string,
     validator: Container<Record<string, any>>,
     evaluator: IPolicyEvaluator,
     descriptor: PolicyTypeDescriptor,
 };
 
-export type PolicyTypeDefinitionInput = {
+export type PolicyDefinitionInput = {
     type: string,
     /**
      * The options validator. Its description is the options schema.
@@ -59,7 +59,7 @@ export type PolicyTypeDefinitionInput = {
     data?: Record<string, PolicyDataKeyDescriptor>,
 };
 
-export type PolicyTypeRegistries = {
+export type PolicyRegistries = {
     validators: PolicyValidators,
     evaluators: PolicyEvaluators,
 };
