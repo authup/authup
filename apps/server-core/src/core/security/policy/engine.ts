@@ -7,25 +7,19 @@
 
 import {
     PolicyEngine as BasePolicyEngine,
-    BuiltInPolicyType,
-    IdentityPermissionBindingPolicyEvaluator,
     LocalPolicyDecisionPoint,
 } from '@authup/access';
 import type { IPolicyTypeRegistry } from './types.ts';
 
 /**
- * The server's decision point: the registry's evaluators, and the binding
- * evaluator, which reads the identity's grants from the policy data
+ * The server's decision point: the registry's evaluators. The binding
+ * evaluator among them reads the identity's grants from the policy data
  * (`identity.grants`), so whoever places an identity in the bag loads its
  * grants first: a failed load then surfaces as itself instead of being
  * flattened into a denial inside the engine.
  */
 export function createLocalPolicyDecisionPoint(registry: IPolicyTypeRegistry) : LocalPolicyDecisionPoint {
-    const decisionPoint = new LocalPolicyDecisionPoint(registry.evaluators);
-
-    decisionPoint.registerEvaluator(BuiltInPolicyType.PERMISSION_BINDING, new IdentityPermissionBindingPolicyEvaluator());
-
-    return decisionPoint;
+    return new LocalPolicyDecisionPoint(registry.evaluators);
 }
 
 /**

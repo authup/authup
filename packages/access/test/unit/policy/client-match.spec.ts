@@ -15,7 +15,6 @@ import {
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyDefaultValidators,
-    SystemPolicyName,
     definePolicyEvaluationContext,
 } from '../../../src/index.ts';
 
@@ -25,14 +24,14 @@ describe('src/policy/client-match', () => {
     const U1 = '245e3c5d-5747-4fbd-8554-c33d34780c58';
     const evaluator = new ClientMatchPolicyEvaluator();
     const clientIdentity = {
-        type: 'client', 
-        id: C1, 
-        clientId: C1, 
+        type: 'client',
+        id: C1,
+        clientId: C1,
     };
     const userIdentity = {
-        type: 'user', 
-        id: U1, 
-        clientId: null, 
+        type: 'user',
+        id: U1,
+        clientId: null,
     };
 
     const run = (
@@ -44,9 +43,8 @@ describe('src/policy/client-match', () => {
         definePolicyEvaluationContext({ ...ctx, data: new PolicyData(data) }),
     );
 
-    it('exposes the type and system policy name', () => {
+    it('exposes the type', () => {
         expect(BuiltInPolicyType.CLIENT_MATCH).toEqual('clientMatch');
-        expect(SystemPolicyName.CLIENT_OWNED).toEqual('system.client_owned');
         expect(PolicyDefaultEvaluators[BuiltInPolicyType.CLIENT_MATCH]).toBeInstanceOf(ClientMatchPolicyEvaluator);
         expect(PolicyDefaultValidators[BuiltInPolicyType.CLIENT_MATCH]).toBeInstanceOf(ClientMatchPolicyValidator);
     });

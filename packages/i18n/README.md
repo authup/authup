@@ -110,7 +110,7 @@ Entity nouns are ilingo plural nodes: `count: 1` selects the singular, any other
 | `MAIL` | `authupMail` | `TranslatorTranslationMailKey`, transactional mail copy |
 | `PERMISSION` | `authupPermission` | `PermissionName` from `@authup/core-kit` |
 | `SCOPE` | `authupScope` | `ScopeName` from `@authup/core-kit` |
-| `POLICY` | `authupPolicy` | `SystemPolicyName` from `@authup/access` |
+| `POLICY` | `authupPolicy` | `SystemPolicyName` from `@authup/core-kit` |
 | `VUECS` | `vuecs` | `TranslatorTranslationVuecsKey`, overrides for `@vuecs/*` components |
 
 ## API

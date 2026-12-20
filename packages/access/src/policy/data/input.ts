@@ -7,7 +7,6 @@
 
 import type { BuiltInPolicyType } from '../built-in/constants.ts';
 import type { IdentityPolicyData } from '../built-in/identity/types.ts';
-import { PolicyData } from './module.ts';
 
 /**
  * Typed seed for a permission evaluation's {@link PolicyData} bag.
@@ -17,21 +16,10 @@ import { PolicyData } from './module.ts';
  * a third-party evaluator may supply its own key without any change to this published type
  * (the `access` evaluator set is deliberately extensible).
  */
-export interface PolicyInput {
+export type PolicyInput = {
     [BuiltInPolicyType.IDENTITY]?: IdentityPolicyData;
     [BuiltInPolicyType.ATTRIBUTES]?: Record<string, any>;
-    [BuiltInPolicyType.REALM_MATCH]?: string | string[] | null;
+    [BuiltInPolicyType.REALM_MATCH]?: string | (string | null)[] | null;
     [BuiltInPolicyType.CLIENT_MATCH]?: string | null;
     [key: string]: any;
-}
-
-/**
- * Build a {@link PolicyData} bag from a typed {@link PolicyInput} seed. Well-known keys
- * (identity / attributes / realmMatch) are type-checked; unknown keys are accepted as-is.
- *
- * Prefer this over `new PolicyData({ ... })` at construction sites so the key vocabulary and
- * per-key value types live in one place.
- */
-export function definePolicyData(input: PolicyInput = {}): PolicyData {
-    return new PolicyData(input);
-}
+};

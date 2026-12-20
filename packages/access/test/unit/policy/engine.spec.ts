@@ -11,7 +11,7 @@ import {
     expect,
     it,
 } from 'vitest';
-import type { BasePolicy } from '../../../src/index.ts';
+import type { AttributesPolicy, BasePolicy } from '../../../src/index.ts';
 import { ErrorCode } from '@authup/errors';
 import { DecisionStrategy } from '@authup/kit';
 import {
@@ -19,9 +19,8 @@ import {
     LocalPolicyDecisionPoint,
     PolicyData,
     PolicyEngine,
-    defineAttributesPolicy,
+    definePolicy,
     definePolicyEvaluationContext,
-    definePolicyWithType,
 } from '../../../src/index.ts';
 import { PolicyDefaultEvaluators } from '../../../src/policy/built-in/defaults.ts';
 
@@ -38,17 +37,17 @@ describe('src/policy', () => {
     beforeAll(() => {
         enforcer = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
 
-        const attributePolicy = definePolicyWithType(
+        const attributePolicy = definePolicy(
             BuiltInPolicyType.ATTRIBUTES,
-            defineAttributesPolicy<User>({ query: { name: { $eq: 'admin' } } }),
+            { query: { name: { $eq: 'admin' } } } satisfies AttributesPolicy<User>,
         );
 
-        const attributeNamesPolicy = definePolicyWithType(
+        const attributeNamesPolicy = definePolicy(
             BuiltInPolicyType.ATTRIBUTE_NAMES,
             { names: ['name'] },
         );
 
-        compositePolicy = definePolicyWithType(
+        compositePolicy = definePolicy(
             BuiltInPolicyType.COMPOSITE,
             {
                 decisionStrategy: DecisionStrategy.UNANIMOUS,
@@ -181,7 +180,7 @@ describe('src/policy', () => {
         };
 
         it('should return pending when a required data key is absent', async () => {
-            const policy = definePolicyWithType(BuiltInPolicyType.IDENTITY, { types: ['user'] });
+            const policy = definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] });
 
             const outcome = await enforcer.evaluate(policy, definePolicyEvaluationContext());
 
@@ -191,7 +190,7 @@ describe('src/policy', () => {
         });
 
         it('should not apply invert to a pending result', async () => {
-            const policy = definePolicyWithType(BuiltInPolicyType.IDENTITY, {
+            const policy = definePolicy(BuiltInPolicyType.IDENTITY, {
                 types: ['user'],
                 invert: true,
             });
@@ -203,7 +202,7 @@ describe('src/policy', () => {
         });
 
         it('should settle when the required data key is present', async () => {
-            const policy = definePolicyWithType(BuiltInPolicyType.IDENTITY, { types: ['user'] });
+            const policy = definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] });
             const data = new PolicyData({ [BuiltInPolicyType.IDENTITY]: identityData });
 
             const outcome = await enforcer.evaluate(policy, definePolicyEvaluationContext({ data }));
@@ -216,15 +215,15 @@ describe('src/policy', () => {
         // identity and no attributes yet. Masking attributes to true would evaluate
         // NOT(identity) and produce a spurious settled deny — the tree must stay pending.
         it('should stay pending under inversion instead of settling a masked deny', async () => {
-            const policy = definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+            const policy = definePolicy(BuiltInPolicyType.COMPOSITE, {
                 invert: true,
                 decisionStrategy: DecisionStrategy.UNANIMOUS,
                 children: [
-                    definePolicyWithType(
+                    definePolicy(
                         BuiltInPolicyType.ATTRIBUTES,
-                        defineAttributesPolicy<User>({ query: { name: { $eq: 'admin' } } }),
+                        { query: { name: { $eq: 'admin' } } } satisfies AttributesPolicy<User>,
                     ),
-                    definePolicyWithType(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
+                    definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
                 ],
             });
 

@@ -14,11 +14,20 @@ import { RealmScope } from '../realm-scope/index.ts';
 import type {
     AuthorizationCatalog,
     AuthorizationEvaluatorInput,
-    AuthorizationEvaluatorInputParsed,
     AuthorizationGrant,
     AuthorizationSnapshotInput,
-    AuthorizationSnapshotInputParsed,
 } from './types.ts';
+
+export type AuthorizationEvaluatorInputParsed = {
+    catalog: AuthorizationCatalog,
+    grants: AuthorizationGrant[],
+    identity: AuthorizationEvaluatorInput['identity'],
+};
+
+export type AuthorizationSnapshotInputParsed = {
+    catalog: AuthorizationCatalog,
+    grants: AuthorizationGrant[],
+};
 
 const id = z.string().min(1);
 const namespaceId = id.nullable();

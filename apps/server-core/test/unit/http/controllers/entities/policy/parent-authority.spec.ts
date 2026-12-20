@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { ROLE_REALM_ADMIN_NAME, SystemPolicyName  } from '@authup/core-kit';
 import { randomUUID } from 'node:crypto';
-import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
-import { ROLE_REALM_ADMIN_NAME } from '@authup/core-kit';
+import { BuiltInPolicyType } from '@authup/access';
 import { Client as HTTPClient } from '@authup/core-http-kit';
 import {
     afterAll,

@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyTypeDescription } from '@authup/access';
+import type { PolicyTypeDescription } from '@authup/core-http-kit';
 import { BuiltInPolicyType, PolicyDefaultTypes } from '@authup/access';
 import { describe, expect, it } from 'vitest';
 import { buildPolicyDataFields, collectPolicyDataKeys, collectPolicyDataRecordReads } from '../../../../../src/components/entities/policy/data/helpers.ts';

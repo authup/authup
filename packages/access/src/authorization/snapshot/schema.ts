@@ -13,8 +13,12 @@ import { AuthorizationSnapshotValidator } from './validator.ts';
 import type {
     AuthorizationSnapshot,
     AuthorizationSnapshotEvaluatorInput,
-    AuthorizationSnapshotEvaluatorInputParsed,
 } from '../types.ts';
+
+export type AuthorizationSnapshotEvaluatorInputParsed = {
+    snapshot: AuthorizationSnapshot,
+    identity: AuthorizationSnapshotEvaluatorInput['identity'],
+};
 
 /**
  * The whole input `createAuthorizationSnapshotEvaluator` takes: a snapshot,

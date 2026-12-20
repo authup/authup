@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { SystemPolicyName } from '@authup/access';
+import { SystemPolicyName } from '@authup/core-kit';
 import { ValidationError } from '@authup/errors';
 import type { Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';

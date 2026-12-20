@@ -5,15 +5,6 @@
  *  view the LICENSE file that was distributed with this source code.
  */
 
-import { BuiltInPolicyType, RealmScope, SystemPolicyName } from '@authup/access';
-import { DecisionStrategy } from '@authup/kit';
-import type {
-    Client,
-    Permission,
-    Role,
-    Scope,
-    User,
-} from '@authup/core-kit';
 import {
     ClientAuthMethod,
     ClientTokenBindingMethod,
@@ -23,7 +14,17 @@ import {
     ROLE_CLIENT_ADMIN_NAME,
     ROLE_REALM_ADMIN_NAME,
     ScopeName,
+    SystemPolicyName,
     buildUserFakeEmail,
+} from '@authup/core-kit';
+import { BuiltInPolicyType, RealmScope } from '@authup/access';
+import { DecisionStrategy } from '@authup/kit';
+import type {
+    Client,
+    Permission,
+    Role,
+    Scope,
+    User,
 } from '@authup/core-kit';
 import type { IContainer } from 'eldin';
 import {

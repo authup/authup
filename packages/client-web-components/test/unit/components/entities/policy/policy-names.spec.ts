@@ -5,7 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
+import { SystemPolicyName } from '@authup/core-kit';
+import { BuiltInPolicyType } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';

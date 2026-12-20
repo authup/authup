@@ -13,10 +13,10 @@ import type { PolicyEvaluationContextInput, PolicyEvaluationResult, RealmScope }
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
+    PolicyData,
     PolicyEngine,
-    definePolicyData,
+    definePolicy,
     definePolicyEvaluationContext,
-    definePolicyWithType,
 } from '../../../src/index.ts';
 import { PolicyDefaultEvaluators } from '../../../src/policy/built-in/defaults.ts';
 
@@ -29,19 +29,19 @@ const identityData = {
     realmName: 'master',
 };
 
-const attributesPolicy = (invert?: boolean) => definePolicyWithType(BuiltInPolicyType.ATTRIBUTES, {
+const attributesPolicy = (invert?: boolean) => definePolicy(BuiltInPolicyType.ATTRIBUTES, {
     query: { name: { $eq: 'admin' } },
     ...(invert ? { invert } : {}),
 });
 
-const identityPolicy = definePolicyWithType(BuiltInPolicyType.IDENTITY, { types: ['user'] });
+const identityPolicy = definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] });
 
 const context = (input?: PolicyEvaluationContextInput) => definePolicyEvaluationContext({
     withConditions: true,
     ...(input || {}),
 });
 
-const withIdentity = () => definePolicyData({ [BuiltInPolicyType.IDENTITY]: identityData });
+const withIdentity = () => new PolicyData({ [BuiltInPolicyType.IDENTITY]: identityData });
 
 // compileFilters is typed over the concrete IFilter | IFilters union rather than
 // the ICondition interface both implement — narrowing cast at the boundary.
@@ -49,7 +49,7 @@ const test = (condition: ICondition) => compileFilters(condition as IFilter | IF
 
 async function evaluateOnRow(policy: Record<string, any>, row: Record<string, any>) : Promise<boolean> {
     const outcome = await engine.evaluate(policy, definePolicyEvaluationContext({
-        data: definePolicyData({
+        data: new PolicyData({
             [BuiltInPolicyType.IDENTITY]: identityData,
             [BuiltInPolicyType.ATTRIBUTES]: row,
         }),
@@ -94,7 +94,7 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
     });
 
     it('should drop settled children from the residual (AND)', async () => {
-        const policy = definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+        const policy = definePolicy(BuiltInPolicyType.COMPOSITE, {
             decisionStrategy: DecisionStrategy.UNANIMOUS,
             children: [attributesPolicy(), identityPolicy],
         });
@@ -105,8 +105,8 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
     });
 
     it('should compose an OR residual when every branch lowers', async () => {
-        const other = definePolicyWithType(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'guest' } } });
-        const policy = definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+        const other = definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'guest' } } });
+        const policy = definePolicy(BuiltInPolicyType.COMPOSITE, {
             decisionStrategy: DecisionStrategy.AFFIRMATIVE,
             children: [attributesPolicy(), other],
         });
@@ -121,7 +121,7 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
     });
 
     it('should not lower an OR with a non-lowerable pending branch', async () => {
-        const policy = definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+        const policy = definePolicy(BuiltInPolicyType.COMPOSITE, {
             decisionStrategy: DecisionStrategy.AFFIRMATIVE,
             children: [attributesPolicy(), identityPolicy],
         });
@@ -134,7 +134,7 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
     });
 
     it('should not partially lower an AND (exact-only)', async () => {
-        const policy = definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+        const policy = definePolicy(BuiltInPolicyType.COMPOSITE, {
             decisionStrategy: DecisionStrategy.UNANIMOUS,
             children: [attributesPolicy(), identityPolicy],
         });
@@ -147,7 +147,7 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
 
     it('should wrap an inverted composite residual symbolically', async () => {
         // NOT(attributes AND identity) with identity settled true => residual NOT(attributes)
-        const policy = definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+        const policy = definePolicy(BuiltInPolicyType.COMPOSITE, {
             invert: true,
             decisionStrategy: DecisionStrategy.UNANIMOUS,
             children: [attributesPolicy(), identityPolicy],
@@ -159,7 +159,7 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
     });
 
     it('should never lower a CONSENSUS residual', async () => {
-        const policy = definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+        const policy = definePolicy(BuiltInPolicyType.COMPOSITE, {
             decisionStrategy: DecisionStrategy.CONSENSUS,
             children: [attributesPolicy()],
         });
@@ -202,7 +202,7 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
             { realmId: null },
         ];
 
-        const scopePolicy = (scope: `${RealmScope}`) => definePolicyWithType(
+        const scopePolicy = (scope: `${RealmScope}`) => definePolicy(
             BuiltInPolicyType.REALM_MATCH,
             { scope },
         );
@@ -220,7 +220,7 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
 
                 // parity with the settled evaluation once the resource realm is known
                 const settled = await engine.evaluate(scopePolicy(scope), definePolicyEvaluationContext({
-                    data: definePolicyData({
+                    data: new PolicyData({
                         [BuiltInPolicyType.IDENTITY]: identityData,
                         [BuiltInPolicyType.REALM_MATCH]: row!.realmId,
                     }),
@@ -268,7 +268,7 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
 
     describe('realm-match attribute mode', () => {
         it('should lower a single explicit attribute key', async () => {
-            const policy = definePolicyWithType(BuiltInPolicyType.REALM_MATCH, {
+            const policy = definePolicy(BuiltInPolicyType.REALM_MATCH, {
                 attributeName: 'realmId',
                 attributeNullMatchAll: true,
             });
@@ -284,7 +284,7 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
         });
 
         it('should lower an inverted single-key config', async () => {
-            const policy = definePolicyWithType(BuiltInPolicyType.REALM_MATCH, {
+            const policy = definePolicy(BuiltInPolicyType.REALM_MATCH, {
                 attributeName: 'realmId',
                 invert: true,
             });
@@ -299,7 +299,7 @@ describe('src/policy (toCondition / WHERE pushdown)', () => {
         });
 
         it('should not lower the default multi-key config', async () => {
-            const policy = definePolicyWithType(BuiltInPolicyType.REALM_MATCH, {});
+            const policy = definePolicy(BuiltInPolicyType.REALM_MATCH, {});
 
             const outcome = await engine.evaluate(policy, context({ data: withIdentity() }));
 

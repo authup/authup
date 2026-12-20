@@ -63,11 +63,3 @@ export type PolicyTypeRegistries = {
     validators: PolicyValidators,
     evaluators: PolicyEvaluators,
 };
-
-/**
- * A policy type as a UI sees it: no code, only what it takes and reads.
- */
-export type PolicyTypeDescription = PolicyTypeDescriptor & {
-    type: string,
-    builtIn: boolean,
-};

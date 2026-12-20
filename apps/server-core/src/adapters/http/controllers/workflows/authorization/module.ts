@@ -182,7 +182,7 @@ export class AuthorizationController {
      * window, or no policy at all -- is one anybody may attempt, so the
      * question "may I" has an answer before anyone signs in, and a login gate
      * here would only withhold it. Everything identity-bound denies by itself:
-     * `IdentityPermissionBindingPolicyEvaluator` deliberately does not declare
+     * `PermissionBindingPolicyEvaluator` deliberately does not declare
      * IDENTITY among its `requires`, so a missing one is a settled
      * DATA_MISSING deny rather than a pending permit, and every built-in
      * definition is bound to the global `system.default`, whose identity child

@@ -15,9 +15,9 @@ import {
     BuiltInPolicyType,
     PermissionError,
     PermissionEvaluator,
+    PolicyData,
     buildPermissionKey,
     createPolicyTransitionCollector,
-    definePolicyData,
 } from '@authup/access';
 import type { Permission } from '@authup/core-kit';
 import type { Result } from '@authup/kit';
@@ -200,7 +200,7 @@ export class PermissionCheckerService implements IPermissionCheckerService {
             name: entity.name,
             realmId: entity.realmId,
             clientId: entity.clientId,
-            data: definePolicyData(input),
+            data: new PolicyData(input),
             ...(transitions ? { options: { transitions } } : {}),
         };
 

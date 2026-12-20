@@ -85,7 +85,6 @@ graph TD
     core-http-kit --> errors
     core-http-kit --> kit
     core-http-kit --> specs
-    i18n --> access
     i18n --> core-kit
     i18n --> errors
     server-config --> core-kit

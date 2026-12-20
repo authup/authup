@@ -10,15 +10,15 @@ import { DecisionStrategy } from '@authup/kit';
 import type { PermissionPolicyBinding, RealmScope } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
-    IdentityPermissionBindingPolicyEvaluator,
     LocalPolicyDecisionPoint,
+    PermissionBindingPolicyEvaluator,
     PermissionError,
     PermissionEvaluator,
     PermissionMemoryProvider,
+    PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
-    definePolicyData,
-    definePolicyWithType,
+    definePolicy,
 } from '../../../src/index.ts';
 
 const identityData = {
@@ -27,7 +27,7 @@ const identityData = {
     realmId: 'c641912c-21e5-4cb4-84b6-169e2b2bb023',
 };
 
-const attributesPolicy = definePolicyWithType(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
+const attributesPolicy = definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
 
 const abilities : PermissionPolicyBinding[] = [
     {
@@ -37,19 +37,19 @@ const abilities : PermissionPolicyBinding[] = [
     {
         permission: { name: 'user_view' },
         policies: [
-            definePolicyWithType(BuiltInPolicyType.IDENTITY, { types: ['client'] }),
+            definePolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] }),
         ],
     },
     {
         // NOT(attributes AND identity) — the issue #3286 inversion regression.
         permission: { name: 'user_remove' },
         policies: [
-            definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+            definePolicy(BuiltInPolicyType.COMPOSITE, {
                 invert: true,
                 decisionStrategy: DecisionStrategy.UNANIMOUS,
                 children: [
                     attributesPolicy,
-                    definePolicyWithType(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
+                    definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
                 ],
             }),
         ],
@@ -75,19 +75,19 @@ describe('src/permission/evaluator (derived pre-gate)', () => {
     it('should settle an attributes policy once the data is present', async () => {
         await expect(evaluator.evaluate({
             name: 'user_edit',
-            data: definePolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'admin' } }),
+            data: new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'admin' } }),
         })).resolves.toBeUndefined();
 
         await expect(evaluator.evaluate({
             name: 'user_edit',
-            data: definePolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'guest' } }),
+            data: new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'guest' } }),
         })).rejects.toBeInstanceOf(PermissionError);
     });
 
     it('should deny a settled-false identity policy at the pre-gate', async () => {
         await expect(evaluator.preEvaluate({
             name: 'user_view',
-            data: definePolicyData({ [BuiltInPolicyType.IDENTITY]: identityData }),
+            data: new PolicyData({ [BuiltInPolicyType.IDENTITY]: identityData }),
         })).rejects.toBeInstanceOf(PermissionError);
     });
 
@@ -102,7 +102,7 @@ describe('src/permission/evaluator (derived pre-gate)', () => {
     it('should not spuriously deny an inverted composite at the pre-gate', async () => {
         await expect(evaluator.preEvaluate({
             name: 'user_remove',
-            data: definePolicyData({ [BuiltInPolicyType.IDENTITY]: identityData }),
+            data: new PolicyData({ [BuiltInPolicyType.IDENTITY]: identityData }),
         })).resolves.toBeUndefined();
     });
 
@@ -110,7 +110,7 @@ describe('src/permission/evaluator (derived pre-gate)', () => {
         // NOT(false AND true) => allow
         await expect(evaluator.evaluate({
             name: 'user_remove',
-            data: definePolicyData({
+            data: new PolicyData({
                 [BuiltInPolicyType.IDENTITY]: identityData,
                 [BuiltInPolicyType.ATTRIBUTES]: { name: 'guest' },
             }),
@@ -119,7 +119,7 @@ describe('src/permission/evaluator (derived pre-gate)', () => {
         // NOT(true AND true) => deny
         await expect(evaluator.evaluate({
             name: 'user_remove',
-            data: definePolicyData({
+            data: new PolicyData({
                 [BuiltInPolicyType.IDENTITY]: identityData,
                 [BuiltInPolicyType.ATTRIBUTES]: { name: 'admin' },
             }),
@@ -143,11 +143,11 @@ describe('src/permission/evaluator (not evaluable)', () => {
             // the shape of `system.default`
             permission: { name: 'user_read' },
             policies: [
-                definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+                definePolicy(BuiltInPolicyType.COMPOSITE, {
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [
-                        definePolicyWithType(BuiltInPolicyType.IDENTITY, {}),
-                        definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {}),
+                        definePolicy(BuiltInPolicyType.IDENTITY, {}),
+                        definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {}),
                     ],
                 }),
             ],
@@ -159,7 +159,7 @@ describe('src/permission/evaluator (not evaluable)', () => {
         {
             permission: { name: 'user_delete' },
             policies: [
-                definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+                definePolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [unregistered],
@@ -169,7 +169,7 @@ describe('src/permission/evaluator (not evaluable)', () => {
         {
             permission: { name: 'user_update' },
             policies: [
-                definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+                definePolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                     children: [attributesPolicy, unregistered],
@@ -179,7 +179,7 @@ describe('src/permission/evaluator (not evaluable)', () => {
         {
             permission: { name: 'user_restore' },
             policies: [
-                definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+                definePolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [attributesPolicy, unregistered],
@@ -190,11 +190,11 @@ describe('src/permission/evaluator (not evaluable)', () => {
             // not(attributes or unknown): never a pass, whatever the row
             permission: { name: 'nested_affirmative' },
             policies: [
-                definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+                definePolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [
-                        definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+                        definePolicy(BuiltInPolicyType.COMPOSITE, {
                             decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                             children: [attributesPolicy, unregistered],
                         }),
@@ -206,11 +206,11 @@ describe('src/permission/evaluator (not evaluable)', () => {
             // not(attributes and unknown): a pass exactly where the attributes fail
             permission: { name: 'nested_unanimous' },
             policies: [
-                definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+                definePolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [
-                        definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+                        definePolicy(BuiltInPolicyType.COMPOSITE, {
                             decisionStrategy: DecisionStrategy.UNANIMOUS,
                             children: [attributesPolicy, unregistered],
                         }),
@@ -225,7 +225,7 @@ describe('src/permission/evaluator (not evaluable)', () => {
         policyEngine: new PolicyEngine({
             decisionPoints: [new LocalPolicyDecisionPoint({
                 ...PolicyDefaultEvaluators,
-                [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+                [BuiltInPolicyType.PERMISSION_BINDING]: new PermissionBindingPolicyEvaluator(),
             })],
         }),
     });
@@ -248,13 +248,13 @@ describe('src/permission/evaluator (not evaluable)', () => {
 
         await expect(bindingEvaluator.evaluate({
             name,
-            data: definePolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'guest' } }),
+            data: new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'guest' } }),
         })).rejects.toBeInstanceOf(PermissionError);
     });
 
     const allows = (name: string, row: Record<string, any>) => bindingEvaluator.evaluate({
         name,
-        data: definePolicyData({ [BuiltInPolicyType.ATTRIBUTES]: row }),
+        data: new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: row }),
     }).then(() => true, () => false);
 
     // The pre-gate must never deny what the full evaluation allows once the
@@ -292,29 +292,29 @@ describe('src/permission/evaluator (realm reach at the pre-gate)', () => {
     const reachDefinitions : PermissionPolicyBinding[] = [
         {
             permission: { name: 'not_held' },
-            policies: [definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, { invert: true })],
+            policies: [definePolicy(BuiltInPolicyType.PERMISSION_BINDING, { invert: true })],
         },
         {
             permission: { name: 'held' },
-            policies: [definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {})],
+            policies: [definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {})],
         },
         {
             permission: { name: 'out_of_reach' },
             policies: [
-                definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+                definePolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
-                    children: [definePolicyWithType(BuiltInPolicyType.REALM_MATCH, { scope: 'own' })],
+                    children: [definePolicy(BuiltInPolicyType.REALM_MATCH, { scope: 'own' })],
                 }),
             ],
         },
         {
             permission: { name: 'not_everywhere' },
             policies: [
-                definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+                definePolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
-                    children: [definePolicyWithType(BuiltInPolicyType.REALM_MATCH, { scope: 'any', invert: true })],
+                    children: [definePolicy(BuiltInPolicyType.REALM_MATCH, { scope: 'any', invert: true })],
                 }),
             ],
         },
@@ -324,7 +324,7 @@ describe('src/permission/evaluator (realm reach at the pre-gate)', () => {
 
     reachDecisionPoint.registerEvaluator(
         BuiltInPolicyType.PERMISSION_BINDING,
-        new IdentityPermissionBindingPolicyEvaluator(),
+        new PermissionBindingPolicyEvaluator(),
     );
 
     const reachEngine = new PolicyEngine({ decisionPoints: [reachDecisionPoint] });
@@ -334,7 +334,7 @@ describe('src/permission/evaluator (realm reach at the pre-gate)', () => {
         policyEngine: reachEngine,
     });
 
-    const dataFor = (realmScope: `${RealmScope}`, realm?: string | null) => definePolicyData({
+    const dataFor = (realmScope: `${RealmScope}`, realm?: string | null) => new PolicyData({
         [BuiltInPolicyType.IDENTITY]: {
             ...identityData,
             grants: ['not_held', 'held'].map((name) => ({ permission: { name }, realmScope })),

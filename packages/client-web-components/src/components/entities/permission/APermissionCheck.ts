@@ -6,7 +6,7 @@
  */
 
 import type { PermissionEvaluationOptions } from '@authup/access';
-import { definePolicyData } from '@authup/access';
+import { PolicyData } from '@authup/access';
 import { createPermissionCheckerReactiveFn } from '@authup/client-web-kit';
 import { SlotName, hasNormalizedSlot, normalizeSlot } from '../../../core/index.ts';
 import type { PropType } from 'vue';
@@ -35,7 +35,7 @@ export const APermissionCheck = defineComponent({
             name: props.name,
             realmId: props.realmId,
             clientId: props.clientId,
-            data: definePolicyData(props.input),
+            data: new PolicyData(props.input),
             options: props.options,
         }));
 

@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyTypeDescription } from '@authup/access';
+import type { PolicyTypeDescription } from '@authup/core-http-kit';
 import type { Policy } from '@authup/core-kit';
 import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
 import type { IReadScoper } from '../../query/scope.ts';

@@ -6,11 +6,12 @@
  */
 
 export * from './cache/index.ts';
-export * from './check/index.ts';
+export * from './check/evaluator.ts';
 export * from './constants.ts';
 export * from './error/index.ts';
 export * from './evaluator.ts';
-export * from './policy.ts';
-export * from './schema.ts';
-export * from './snapshot/index.ts';
+export { projectAuthorizationPolicy, projectAuthorizationPolicyPartially } from './policy.ts';
+export * from './snapshot/evaluator.ts';
+export * from './snapshot/module.ts';
+export { AuthorizationSnapshotValidator } from './snapshot/validator.ts';
 export * from './types.ts';

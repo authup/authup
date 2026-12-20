@@ -7,6 +7,38 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.80)
 
+### `@authup/access` exports fewer names
+
+`@authup/access` keeps what a policy or permission check needs and drops what belonged to the
+server or was internal.
+
+**Action required:** for code that imports one of these from `@authup/access`:
+
+| Name | Now |
+|---|---|
+| `SystemPolicyName` | import it from `@authup/core-kit` |
+| `PolicyTypeDescription` | import it from `@authup/core-http-kit` |
+| `POLICY_OPTION_NAMES`, `PolicyOptionName` | removed (server internal) |
+| `definePolicyData(input)` | `new PolicyData(input)` |
+| `definePolicyWithType(type, options)` | renamed to `definePolicy(type, options)` |
+| `defineAttributesPolicy(options)` | `definePolicy(BuiltInPolicyType.ATTRIBUTES, options)` |
+| `IdentityPermissionBindingPolicyEvaluator` | renamed to `PermissionBindingPolicyEvaluator` |
+| the `parseAuthorization*` functions, the `authorization*Schema` zod schemas, the input validators, `containsWithheldPolicy`, `containsBindingCheck` | removed (internal) |
+| the `REMOTE_POLICY_*` constants other than `REMOTE_POLICY_TYPE`, and `AUTHZEN_DECISION_POINT_*` | removed (internal defaults) |
+
+`AuthorizationSnapshotValidator` stays exported for a document that stores a snapshot.
+
+### The default `permissionBinding` evaluator checks the identity's grants
+
+`PolicyDefaultEvaluators` held a `permissionBinding` evaluator that passed every check. It now
+holds the one the server uses: it reads the grants from the identity in the policy data
+(`identity.grants`) and cannot be evaluated without them, which denies.
+
+**Action required:** only for code that builds its own `PolicyEngine` or `PermissionEvaluator` from
+`PolicyDefaultEvaluators` and evaluates `permissionBinding` policies without putting the identity and
+its grants into the policy data. The authup server, `createAuthorizationEvaluator` and
+`@authup/client-web-kit` already used this evaluator or carry no such policy.
+
 ### `GET /` redirects every client to the landing page
 
 `GET /` no longer looks at the `Accept` header: every request is redirected (`302`) to the auth

@@ -6,8 +6,8 @@
  */
 
 import { defineSchema } from '@rapiq/core';
-import { POLICY_OPTION_NAMES } from '@authup/access';
-import type { PolicyOptionName } from '@authup/access';
+import { POLICY_OPTION_NAMES } from './constants.ts';
+import type { PolicyOptionName } from './constants.ts';
 import type { Policy } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { createRelationsReadGate } from '../../query/relations.ts';

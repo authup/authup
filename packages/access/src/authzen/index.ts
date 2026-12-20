@@ -6,7 +6,13 @@
  */
 
 export * from './client.ts';
-export * from './constants.ts';
+export {
+    AUTHZEN_CONFIGURATION_PATH,
+    AUTHZEN_EVALUATIONS_MAX,
+    AUTHZEN_EVALUATIONS_PATH,
+    AUTHZEN_EVALUATION_PATH,
+    AuthZENEvaluationsSemantic,
+} from './constants.ts';
 export * from './decision-point.ts';
 export * from './remote-policy/index.ts';
 export * from './request.ts';

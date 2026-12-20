@@ -13,3 +13,16 @@
 export enum PolicyIssueCode {
     OPTION_UNSELECTED = 'policy_option_unselected',
 }
+
+/**
+ * The names of the policies authup provisions.
+ */
+export const SystemPolicyName = {
+    DEFAULT: 'system.default',
+    IDENTITY: 'system.identity',
+    PERMISSION_BINDING: 'system.permission_binding',
+    REALM_MATCH: 'system.realm_match',
+    CLIENT_OWNED: 'system.client_owned',
+    CLIENT_NAMES_SELF_MANAGE: 'system.client_names_self_manage',
+    USER_NAMES_SELF_MANAGE: 'system.user_names_self_manage',
+} as const;

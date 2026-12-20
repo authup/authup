@@ -22,9 +22,8 @@ Layer 2: per-grant junction (from role-permission.policyId + realmScope, etc.)
 ```
 
 - Both layers must pass. Layer 1 runs in `PermissionEvaluator` (`@authup/access`).
-- `system.permission_binding` is evaluated by `IdentityPermissionBindingPolicyEvaluator`
-  (`@authup/access`, registered for `PERMISSION_BINDING` by server-core's policy engine,
-  `core/security/policy/engine.ts`). It evaluates the per-grant disjunction: access iff some
+- `system.permission_binding` is evaluated by `PermissionBindingPolicyEvaluator`
+  (`@authup/access`, the default evaluator of `PERMISSION_BINDING`). It evaluates the per-grant disjunction: access iff some
   grant passes BOTH its `realmScope` match against the resource realm AND its own `policyId`
   policy (see realms.md -> *Realm reach is a coarse `realmScope` enum on the grant*).
 - There are no realm baseline policies (`system.realm-match` / `-bound` / `-or-global`); the
@@ -208,7 +207,7 @@ be shadowed by `POST /permissions/:id`, and `check` is a legal permission name.
 
 - **No permission gate and no login gate.** Anonymous is a caller class: identity-free
   definitions (`date`/`time`, or none) have an answer before sign-in. Identity-bound ones
-  deny on their own because `IdentityPermissionBindingPolicyEvaluator` does not declare
+  deny on their own because `PermissionBindingPolicyEvaluator` does not declare
   IDENTITY in `requires` (missing identity = not evaluable, not pending).
   `PermissionService.create` binds `system.default` unconditionally, so a default
   deployment answers anonymous callers an empty set. Cost is bounded by the body caps and
@@ -415,7 +414,7 @@ ask, so one slow request of its own must not deny everyone else.
 
 ### Grants are policy data
 
-- `IdentityPermissionBindingPolicyEvaluator` loads nothing: it reads
+- `PermissionBindingPolicyEvaluator` loads nothing: it reads
   `IdentityPolicyData.grants` from the `IDENTITY` key. No identity or no `grants` member =
   not evaluable, `grants: []` = a plain false. The identity data validator must mount
   `grants`, or it strips them on the first read. Neither case is pending (the pre-gate

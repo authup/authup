@@ -22,14 +22,14 @@ import type {
 } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
-    IdentityPermissionBindingPolicyEvaluator,
     LocalPolicyDecisionPoint,
+    PermissionBindingPolicyEvaluator,
+    PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
     RealmMatchPolicyValidator,
-    definePolicyData,
+    definePolicy,
     definePolicyEvaluationContext,
-    definePolicyWithType,
 } from '../../../src/index.ts';
 
 type Verdict = 'pass' | 'deny' | 'pending';
@@ -102,7 +102,7 @@ function toVerdict(result: PolicyEvaluationResult) : Verdict | 'unevaluable' {
 }
 
 function createAttributesPolicy() {
-    return definePolicyWithType(BuiltInPolicyType.ATTRIBUTES, {
+    return definePolicy(BuiltInPolicyType.ATTRIBUTES, {
         query: {
             $and: [
                 { name: { $regex: '/^adm/i' } },
@@ -127,7 +127,7 @@ const cases : ImmutabilityCase[] = [
     },
     {
         name: 'attributes with a RegExp and a Date operand',
-        policy: () => definePolicyWithType(BuiltInPolicyType.ATTRIBUTES, {
+        policy: () => definePolicy(BuiltInPolicyType.ATTRIBUTES, {
             query: {
                 name: { $regex: /^adm/i },
                 createdAt: { $lt: new Date('2030-01-01T00:00:00Z') },
@@ -140,34 +140,34 @@ const cases : ImmutabilityCase[] = [
     },
     {
         name: 'attributeNames',
-        policy: () => definePolicyWithType(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name', 'tags'] }),
+        policy: () => definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name', 'tags'] }),
         data: () => ({ [BuiltInPolicyType.ATTRIBUTE_NAMES]: ['name'] }),
         settled: 'pass',
         missing: 'pending',
     },
     {
         name: 'date',
-        policy: () => definePolicyWithType(BuiltInPolicyType.DATE, { start: '2000-01-01', end: '2999-12-31' }),
+        policy: () => definePolicy(BuiltInPolicyType.DATE, { start: '2000-01-01', end: '2999-12-31' }),
         data: () => ({ [BuiltInPolicyType.DATE]: '2026-06-01' }),
         settled: 'pass',
         missing: 'pass',
     },
     {
         name: 'time',
-        policy: () => definePolicyWithType(BuiltInPolicyType.TIME, { start: '08:00', end: '18:00' }),
+        policy: () => definePolicy(BuiltInPolicyType.TIME, { start: '08:00', end: '18:00' }),
         data: () => ({ [BuiltInPolicyType.TIME]: '2026-06-01T12:00:00' }),
         settled: 'pass',
     },
     {
         name: 'identity',
-        policy: () => definePolicyWithType(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
+        policy: () => definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
         data: () => ({ [BuiltInPolicyType.IDENTITY]: identity }),
         settled: 'pass',
         missing: 'pending',
     },
     {
         name: 'realmMatch in scope mode',
-        policy: () => definePolicyWithType(BuiltInPolicyType.REALM_MATCH, { scope: 'own' }),
+        policy: () => definePolicy(BuiltInPolicyType.REALM_MATCH, { scope: 'own' }),
         data: () => ({
             [BuiltInPolicyType.IDENTITY]: identity,
             [BuiltInPolicyType.REALM_MATCH]: realmId,
@@ -177,7 +177,7 @@ const cases : ImmutabilityCase[] = [
     },
     {
         name: 'realmMatch in attribute mode without attributeName',
-        policy: () => definePolicyWithType(BuiltInPolicyType.REALM_MATCH, { decisionStrategy: DecisionStrategy.UNANIMOUS }),
+        policy: () => definePolicy(BuiltInPolicyType.REALM_MATCH, { decisionStrategy: DecisionStrategy.UNANIMOUS }),
         data: () => ({
             [BuiltInPolicyType.IDENTITY]: identity,
             [BuiltInPolicyType.ATTRIBUTES]: {
@@ -192,7 +192,7 @@ const cases : ImmutabilityCase[] = [
     },
     {
         name: 'realmMatch in attribute mode with a non-strict attributeName list',
-        policy: () => definePolicyWithType(BuiltInPolicyType.REALM_MATCH, {
+        policy: () => definePolicy(BuiltInPolicyType.REALM_MATCH, {
             attributeName: ['realmId'],
             attributeNameStrict: false,
         }),
@@ -205,24 +205,27 @@ const cases : ImmutabilityCase[] = [
     },
     {
         name: 'permissionBinding',
-        policy: () => definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {}),
-        data: () => ({ [BuiltInPolicyType.PERMISSION_BINDING]: { permission, grants: [] } }),
+        policy: () => definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {}),
+        data: () => ({
+            [BuiltInPolicyType.IDENTITY]: { ...identity, grants: [{ permission }] },
+            [BuiltInPolicyType.PERMISSION_BINDING]: { permission, grants: [] },
+        }),
         settled: 'pass',
         missing: 'pending',
     },
     {
         name: 'composite of every built-in type',
-        policy: () => definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+        policy: () => definePolicy(BuiltInPolicyType.COMPOSITE, {
             decisionStrategy: DecisionStrategy.UNANIMOUS,
             children: [
                 createAttributesPolicy(),
-                definePolicyWithType(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name', 'tags', 'realmId'] }),
-                definePolicyWithType(BuiltInPolicyType.DATE, { start: '2000-01-01', end: '2999-12-31' }),
-                definePolicyWithType(BuiltInPolicyType.TIME, { start: '08:00', end: '18:00' }),
-                definePolicyWithType(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
-                definePolicyWithType(BuiltInPolicyType.REALM_MATCH, { scope: 'own' }),
-                definePolicyWithType(BuiltInPolicyType.REALM_MATCH, {}),
-                definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {}),
+                definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name', 'tags', 'realmId'] }),
+                definePolicy(BuiltInPolicyType.DATE, { start: '2000-01-01', end: '2999-12-31' }),
+                definePolicy(BuiltInPolicyType.TIME, { start: '08:00', end: '18:00' }),
+                definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
+                definePolicy(BuiltInPolicyType.REALM_MATCH, { scope: 'own' }),
+                definePolicy(BuiltInPolicyType.REALM_MATCH, {}),
+                definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {}),
             ],
         }),
         data: () => ({
@@ -234,7 +237,7 @@ const cases : ImmutabilityCase[] = [
             [BuiltInPolicyType.ATTRIBUTE_NAMES]: ['name'],
             [BuiltInPolicyType.DATE]: '2026-06-01',
             [BuiltInPolicyType.TIME]: '2026-06-01T12:00:00',
-            [BuiltInPolicyType.IDENTITY]: identity,
+            [BuiltInPolicyType.IDENTITY]: { ...identity, grants: [{ permission }] },
             [BuiltInPolicyType.REALM_MATCH]: realmId,
             [BuiltInPolicyType.PERMISSION_BINDING]: { permission, grants: [] },
         }),
@@ -248,10 +251,10 @@ async function evaluateThreeWays(
     policy: PolicyWithType,
     data: () => PolicyInput,
 ) {
-    const settled = await engine.evaluate(policy, definePolicyEvaluationContext({ data: definePolicyData(data()) }));
-    const missing = await engine.evaluate(policy, definePolicyEvaluationContext({ data: definePolicyData({}) }));
+    const settled = await engine.evaluate(policy, definePolicyEvaluationContext({ data: new PolicyData(data()) }));
+    const missing = await engine.evaluate(policy, definePolicyEvaluationContext({ data: new PolicyData({}) }));
     const conditions = await engine.evaluate(policy, definePolicyEvaluationContext({
-        data: definePolicyData({}),
+        data: new PolicyData({}),
         withConditions: true,
     }));
 
@@ -318,12 +321,12 @@ describe('src/policy/built-in (immutability)', () => {
 
         deepFreeze(grants);
 
-        const policy = deepFreeze(definePolicyWithType(BuiltInPolicyType.PERMISSION_BINDING, {}));
+        const policy = deepFreeze(definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {}));
 
         const engine = new PolicyEngine({
             decisionPoints: [new LocalPolicyDecisionPoint({
                 ...PolicyDefaultEvaluators,
-                [BuiltInPolicyType.PERMISSION_BINDING]: new IdentityPermissionBindingPolicyEvaluator(),
+                [BuiltInPolicyType.PERMISSION_BINDING]: new PermissionBindingPolicyEvaluator(),
             })],
         });
 
@@ -333,12 +336,12 @@ describe('src/policy/built-in (immutability)', () => {
             [BuiltInPolicyType.PERMISSION_BINDING]: { permission, grants: [] },
         });
 
-        const settled = await engine.evaluate(policy, definePolicyEvaluationContext({ data: definePolicyData(data()) }));
+        const settled = await engine.evaluate(policy, definePolicyEvaluationContext({ data: new PolicyData(data()) }));
 
         expect(toVerdict(settled), JSON.stringify(settled.issues)).toEqual('pass');
 
         const conditions = await engine.evaluate(policy, definePolicyEvaluationContext({
-            data: definePolicyData({
+            data: new PolicyData({
                 [BuiltInPolicyType.IDENTITY]: { ...identity, grants },
                 [BuiltInPolicyType.PERMISSION_BINDING]: { permission, grants: [] },
             }),

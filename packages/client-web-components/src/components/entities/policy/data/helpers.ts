@@ -5,7 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyDataKeyDescriptor, PolicyTypeDescription } from '@authup/access';
+import type { PolicyTypeDescription } from '@authup/core-http-kit';
+import type { PolicyDataKeyDescriptor } from '@authup/access';
 import { BuiltInPolicyType, collectAttributesPolicyQueryKeys } from '@authup/access';
 import type { FieldTypeNormalized } from '@rapiq/core';
 import { readGeneratedFieldKind } from '../generated/schema.ts';

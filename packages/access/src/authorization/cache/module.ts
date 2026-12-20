@@ -8,7 +8,7 @@
 import type { IPermissionEvaluator } from '../../permission/evaluator/index.ts';
 import { isAuthorizationCatalogStaleError } from '../error/index.ts';
 import { createAuthorizationEvaluator } from '../evaluator.ts';
-import { buildAuthorizationSnapshot } from '../snapshot/index.ts';
+import { buildAuthorizationSnapshot } from '../snapshot/module.ts';
 import type { AuthorizationEvaluatorInput, AuthorizationGrant } from '../types.ts';
 import type { AuthorizationCatalogCacheOptions, AuthorizationCatalogView, IAuthorizationCatalogCache } from './types.ts';
 

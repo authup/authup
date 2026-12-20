@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { PolicyTypeDescription } from '@authup/core-http-kit';
 import {
     BuiltInPolicyType,
     evaluateRecord,
@@ -12,7 +13,7 @@ import {
     reachesRecordOneOf,
     scopeReadQuery,
 } from '@authup/access';
-import type { PolicyTypeDescription, ReadScope } from '@authup/access';
+import type { ReadScope } from '@authup/access';
 import type { IQuery } from '@rapiq/core';
 import {
     ValidatorGroup,

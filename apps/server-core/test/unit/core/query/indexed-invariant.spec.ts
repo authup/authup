@@ -13,8 +13,8 @@ import {
     or,
 } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
-import { POLICY_OPTION_NAMES } from '@authup/access';
 import { IDENTITY_PROVIDER_PROPERTY_NAMES_ALL } from '@authup/core-kit';
+import { POLICY_OPTION_NAMES } from '../../../../src/core/entities/policy/constants.ts';
 import { queryCodec, schemas } from '../../../../src/core/query/module.ts';
 import { decodeQuery } from '../../../../src/core/query/index.ts';
 

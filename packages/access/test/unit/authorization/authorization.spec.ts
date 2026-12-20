@@ -342,7 +342,7 @@ describe('authorization catalog consumer', () => {
         // a present key is still validated
         await expect(evaluator.evaluate({
             name: 'event_read',
-            data: new PolicyData({ [BuiltInPolicyType.REALM_MATCH]: 5 }),
+            data: new PolicyData({ [BuiltInPolicyType.REALM_MATCH]: 5 as unknown as string }),
         })).rejects.toThrow();
 
         const data = resource(realmB);

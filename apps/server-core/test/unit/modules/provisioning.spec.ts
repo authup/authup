@@ -5,11 +5,23 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import {
+    CLIENT_ACCOUNT_CONSOLE_NAME,
+    CLIENT_ADMIN_CONSOLE_NAME,
+    ClientAuthMethod,
+    ClientTokenBindingMethod,
+    EntityType,
+    EventScope,
+    REALM_MASTER_NAME,
+    ROLE_CLIENT_ADMIN_NAME,
+    SystemPolicyName,
+    buildClientCertificateURI,
+} from '@authup/core-kit';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
+import { BuiltInPolicyType } from '@authup/access';
 import type { CompositePolicy } from '@authup/access';
 import { DecisionStrategy } from '@authup/kit';
 import type {
@@ -23,17 +35,6 @@ import type {
     Realm,
     Role,
     RolePermission,
-} from '@authup/core-kit';
-import {
-    CLIENT_ACCOUNT_CONSOLE_NAME,
-    CLIENT_ADMIN_CONSOLE_NAME,
-    ClientAuthMethod,
-    ClientTokenBindingMethod,
-    EntityType,
-    EventScope,
-    REALM_MASTER_NAME,
-    ROLE_CLIENT_ADMIN_NAME,
-    buildClientCertificateURI,
 } from '@authup/core-kit';
 import type { DataSource, Repository } from 'typeorm';
 import { In, IsNull, Like } from 'typeorm';

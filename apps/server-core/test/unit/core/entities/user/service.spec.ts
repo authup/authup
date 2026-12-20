@@ -23,7 +23,7 @@ import {
     PolicyDefaultEvaluators,
     PolicyEngine,
     RealmScope,
-    definePolicyWithType,
+    definePolicy,
 } from '@authup/access';
 import type { ActorContext } from '@authup/server-kit';
 import { eq } from '@rapiq/core';
@@ -386,7 +386,7 @@ describe('core/entities/user/service', () => {
                         permission: { name: PermissionName.USER_READ },
                         realmScope: RealmScope.ANY,
                         policies: [
-                            definePolicyWithType(BuiltInPolicyType.ATTRIBUTE_NAMES, {
+                            definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, {
                                 invert: true,
                                 names: ['lastName'],
                             }),

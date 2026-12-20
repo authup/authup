@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { PolicyInput } from './input.ts';
+
 export interface IPolicyData {
     set(key: string, value: unknown) : void;
     has(key: string): boolean;
@@ -24,7 +26,7 @@ export class PolicyData implements IPolicyData {
     protected validated : Set<string>;
 
     constructor(
-        data: Record<string, any> = {},
+        data: PolicyInput = {},
         validated: Set<string> = new Set(),
     ) {
         this.data = data;

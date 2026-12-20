@@ -17,7 +17,7 @@ import {
 import { hasOwnProperty, omitRecord } from '@authup/kit';
 import type { RouteLocationAsPathGeneric, RouteLocationNormalized } from 'vue-router';
 import type { Pinia } from 'pinia';
-import { BuiltInPolicyType, type IdentityPolicyData, definePolicyData } from '@authup/access';
+import { BuiltInPolicyType, type IdentityPolicyData, PolicyData } from '@authup/access';
 import type { NuxtApp } from '#app';
 import { RouteMetaKey } from '../constants';
 import type { RoutePermissionRequirement } from '../types';
@@ -391,7 +391,7 @@ export class RoutingInterceptor {
                         name: group.names,
                         realmId: group.realmId,
                         clientId: group.clientId,
-                        data: definePolicyData({ [BuiltInPolicyType.IDENTITY]: identity }),
+                        data: new PolicyData({ [BuiltInPolicyType.IDENTITY]: identity }),
                     });
                     permitted = true;
 
