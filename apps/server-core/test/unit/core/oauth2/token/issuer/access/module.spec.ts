@@ -6,7 +6,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Role } from '@authup/core-kit';
+import { IdentityType } from '@authup/core-kit';
+import type { Identity, Role } from '@authup/core-kit';
 import { OAuth2SubKind, OAuth2TokenKind } from '@authup/specs';
 import {
     beforeEach,
@@ -15,6 +16,7 @@ import {
     it,
 } from 'vitest';
 import { OAuth2AccessTokenIssuer } from '../../../../../../../src/core/oauth2/token/issuer/access/module.ts';
+import { FakeIdentityResolver } from '../../../../helpers/fake-identity-resolver.ts';
 import { FakeIdentityRoleProvider } from '../../../../helpers/fake-identity-role-provider.ts';
 import { FakeOAuth2TokenRepository } from '../../../../helpers/fake-oauth2-token-repository.ts';
 import { FakeOAuth2TokenSigner } from '../../../../helpers/fake-oauth2-token-signer.ts';
@@ -32,6 +34,42 @@ describe('OAuth2AccessTokenIssuer', () => {
     });
 
     describe('issue', () => {
+        it('should carry the name of the client the token is issued for', async () => {
+            const clientId = randomUUID();
+            const identityResolver = new FakeIdentityResolver();
+
+            identityResolver.setIdentity({
+                type: IdentityType.CLIENT,
+                data: { id: clientId, name: 'web-app' },
+            } as Identity);
+
+            const issuer = new OAuth2AccessTokenIssuer(repository, signer, {}, undefined, undefined, identityResolver);
+
+            const [, payload] = await issuer.issue({
+                sub: userId,
+                sub_kind: OAuth2SubKind.USER,
+                realm_id: realmId,
+                client_id: clientId,
+                client_name: 'renamed-since',
+            });
+
+            expect(payload.client_name).toBe('web-app');
+        });
+
+        it('should carry no client name for a token without a client', async () => {
+            const identityResolver = new FakeIdentityResolver();
+            const issuer = new OAuth2AccessTokenIssuer(repository, signer, {}, undefined, undefined, identityResolver);
+
+            const [, payload] = await issuer.issue({
+                sub: userId,
+                sub_kind: OAuth2SubKind.USER,
+                realm_id: realmId,
+            });
+
+            expect(payload.client_name).toBeUndefined();
+            expect(identityResolver.resolveCalls).toHaveLength(0);
+        });
+
         it('should insert with kind=ACCESS, sign, and persist', async () => {
             const issuer = new OAuth2AccessTokenIssuer(repository, signer);
 

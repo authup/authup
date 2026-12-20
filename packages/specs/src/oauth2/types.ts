@@ -93,6 +93,11 @@ export type OAuth2TokenPayload = JWTClaims & {
     client_id?: string,
 
     /**
+     * Self: the name of the client `client_id` names, at the time of issue
+     */
+    client_name?: string,
+
+    /**
      * Self: realm_id
      */
     realm_id?: string,
