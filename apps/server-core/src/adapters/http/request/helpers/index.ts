@@ -6,6 +6,7 @@
  */
 
 export * from './actor.ts';
+export * from './body-token.ts';
 export * from './client-id.ts';
 export * from './error-code.ts';
 export * from './forward-auth.ts';

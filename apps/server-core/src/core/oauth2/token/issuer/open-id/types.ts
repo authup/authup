@@ -11,6 +11,7 @@ import type { IOAuth2TokenRepository } from '../../repository/index.ts';
 import type { IOAuth2TokenSigner } from '../../signer/index.ts';
 import type { IOAuth2TokenIssuer, OAuth2TokenIssuerOptions, OAuth2TokenIssuerResponse } from '../types.ts';
 import type { IIdentityResolver } from '../../../../identity/index.ts';
+import type { IOAuth2OpenIDClaimsResolver } from '../../../openid/index.ts';
 
 export type OAuth2OpenIDTokenIssuerContext = {
     options?: OAuth2TokenIssuerOptions,
@@ -18,7 +19,8 @@ export type OAuth2OpenIDTokenIssuerContext = {
     repository: IOAuth2TokenRepository,
     signer: IOAuth2TokenSigner,
 
-    identityResolver: IIdentityResolver
+    identityResolver: IIdentityResolver,
+    claimsResolver: IOAuth2OpenIDClaimsResolver,
 };
 
 export interface IOAuth2OpenIDTokenIssuer extends IOAuth2TokenIssuer {

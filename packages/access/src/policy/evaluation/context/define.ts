@@ -6,7 +6,7 @@
  */
 
 import type { PolicyEvaluationContext, PolicyEvaluationContextInput } from './types.ts';
-import { PolicyData } from '../../data.ts';
+import { PolicyData } from '../../data/module.ts';
 
 export function definePolicyEvaluationContext(
     input: PolicyEvaluationContextInput = {},

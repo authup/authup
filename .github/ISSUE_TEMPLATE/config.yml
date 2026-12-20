@@ -1,5 +1,9 @@
 blank_issues_enabled: false
 contact_links:
+    - name: 🔒 Security vulnerability
+      url: https://github.com/authup/authup/security/policy
+      about: |
+          Please report a vulnerability privately, never in a public issue.
     - name: ❗️ All other issues
       url: https://github.com/authup/authup/discussions
       about: |

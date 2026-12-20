@@ -200,6 +200,14 @@ sign-in with an empty account bootstraps an explicit browser value upward.
   creation instant. `at_hash` digest is derived from the signing `alg`
   (`*256/384/512`), so a non-RS256 key cannot mint wrong hashes. `nonce` rides
   the code.
+- **The claims of the id_token and `/userinfo` come from one place**,
+  `OAuth2OpenIDClaimsResolver`, over the granted scope; `openid` alone carries no
+  claim about the person. `roles` needs its own scope and is not implied by
+  `global`: the web kit keeps the id_token in a cookie. Introspection stays
+  unfiltered.
+- **A code redeemed twice** revokes the tokens of its rotation chain, never the
+  session other applications share, and only for the client it was issued to.
+- A form `POST /authorize` only renders the page; a JSON body confirms.
 - **Discovery** advertises `prompt_values_supported` and
   `revocation_endpoint` as `.../token/revoke`.
 - **`prompt=none` and `prompt=login` are decided client-side** in the hosted

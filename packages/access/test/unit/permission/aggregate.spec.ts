@@ -10,7 +10,7 @@ import { DecisionStrategy } from '@authup/kit';
 import type { PermissionPolicyBinding } from '../../../src/index.ts';
 import { BuiltInPolicyType, RealmScope, aggregatePermissionPolicyBindings } from '../../../src/index.ts';
 
-describe('src/permission/helpers/aggregate', () => {
+describe('permission/grant/aggregate', () => {
     it('emits one grant for a single binding, coercing a missing scope to own', () => {
         const result = aggregatePermissionPolicyBindings([{ permission: { name: 'user_read' } }]);
 

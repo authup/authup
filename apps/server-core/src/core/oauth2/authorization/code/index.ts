@@ -6,5 +6,6 @@
  */
 
 export * from './issuer/index.ts';
+export * from './redemption/index.ts';
 export * from './repository/index.ts';
 export * from './verifier/index.ts';

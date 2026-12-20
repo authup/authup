@@ -64,7 +64,10 @@ export class ClientProvisioningRelationsValidator extends Container<ClientProvis
         ));
 
         this.mount('globalScopes', { optional: true }, createValidator(
-            z.array(z.string()),
+            z.array(z.string().refine(
+                (name) => name.trim().toLowerCase() !== 'identity',
+                'The built-in scope was renamed, use profile.',
+            )),
         ));
 
         this.mount('tokenExchangeCapabilities', { optional: true }, createProvisioningEntitiesValidator(tokenExchangeCapabilityValidator));

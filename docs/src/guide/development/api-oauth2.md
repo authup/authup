@@ -265,6 +265,13 @@ GET http://localhost:3000/authorize
   &code_challenge_method=S256
 ```
 
+A scope the client does not have is left out, and the token response names the granted
+`scope`. The request is refused with `insufficient_scope` when nothing remains, or when it
+asks for `openid` and the client does not have it. A request that contains `global` is
+granted as it is. The request may also be sent as a form
+`POST`. `request` and `request_uri` are not supported and answer `request_not_supported`
+and `request_uri_not_supported`.
+
 The following [OpenID Connect Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest) parameters are supported:
 
 | Parameter | Description |
@@ -311,15 +318,23 @@ The resulting `id_token` includes the OIDC `auth_time` (the real authentication 
 
 #### The userinfo endpoint
 
-`GET /userinfo` answers the claims of the user a bearer token was issued for, as a
+`GET /userinfo` (or `POST /userinfo`, which also takes the token as the form parameter
+`access_token`) answers the claims of the user a bearer token was issued for, as a
 flat document. Discovery advertises its address as `userinfo_endpoint`; it is the
 same for every realm. `sub` is always present, the rest follows the token's scopes:
 
 | Scope | Claims |
 |---|---|
-| `openid`, `global` | everything below |
-| `identity` | `name`, `nickname`, `preferred_username`, `given_name`, `family_name`, `locale`, `color_mode`, `updated_at` |
+| `openid` | none besides `sub` |
+| `profile` | `name`, `nickname`, `preferred_username`, `given_name`, `family_name`, `locale`, `color_mode`, `updated_at` |
 | `email` | `email`, `email_verified` |
+| `roles` | `roles`, the names of the user's roles |
+| `global` | the claims of `profile` and `email` |
+
+The `id_token` carries the same claims next to its technical ones. `roles` names the
+global roles, the roles of the user's realm and the roles owned by the requesting client,
+never a role owned by another client. Names are unique per owner only, so a realm role and a
+global role of the same name are one entry. `global` does not include it.
 
 A claim without a value is omitted. The endpoint describes users only: a client's
 own token is refused with `403`. A client reads itself from `GET /clients/@me`.
@@ -329,8 +344,8 @@ own token is refused with `403`. A client reads itself from `GET /clients/@me`.
 A user's language and color mode are account-level preferences, stored as two
 user attributes named `locale` and `colorMode`, and served as claims: `locale`
 is the OIDC standard claim (Core 5.1), `color_mode` is Authup's own, `light`,
-`dark` or `system`. Both appear on the `id_token`, on `/userinfo` and on both
-introspection routes. A user without the attribute gets no claim, not a `null`.
+`dark` or `system`. Both appear on the `id_token` and on `/userinfo` with the `profile`
+or `global` scope, and on both introspection routes. A user without the attribute gets no claim, not a `null`.
 The access token carries neither.
 
 Like every claim, the value in a token is the one at issuance. Introspection
@@ -546,9 +561,10 @@ curl -X POST 'http://localhost:3000/device_authorization' \
 ```
 
 `scope` is optional. Without it the code carries every scope bound to the
-client. A requested scope must be covered by the client's bound scopes or carry
-`global`; anything beyond that answers `insufficient_scope` rather than being
-trimmed, the same rule `/authorize` applies.
+client. A requested scope the client does not have is left out, the same rule
+`/authorize` applies, and the token response names the granted `scope`. Nothing left,
+or a requested `openid` the client lacks, answers `insufficient_scope`. A request that
+contains `global` is granted as it is.
 
 A client identified by name takes the same `realm_id` / `realm_name` hint as
 on `/token`: the name resolves within the hinted realm, and within the master

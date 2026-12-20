@@ -36,6 +36,22 @@ export class OAuth2RequestError extends OAuth2Error {
         });
     }
 
+    static requestObjectNotSupported() {
+        return new OAuth2RequestError({
+            code: ErrorCode.OAUTH_REQUEST_NOT_SUPPORTED,
+            message: 'The request parameter is not supported.',
+            data: { error: OAuth2ErrorCode.REQUEST_NOT_SUPPORTED },
+        });
+    }
+
+    static requestURINotSupported() {
+        return new OAuth2RequestError({
+            code: ErrorCode.OAUTH_REQUEST_URI_NOT_SUPPORTED,
+            message: 'The request_uri parameter is not supported.',
+            data: { error: OAuth2ErrorCode.REQUEST_URI_NOT_SUPPORTED },
+        });
+    }
+
     static stateInvalid() {
         return new OAuth2RequestError({ message: 'The request state is invalid, unknown or malformed.' });
     }

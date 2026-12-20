@@ -17,11 +17,10 @@ multi-replica deployment needs Redis.
   `unauthorized_client`, the one exception to null-allows-all. Enabling it on
   every existing client would put the §5.4 phishing surface on clients that
   never asked. So no feature flag exists.
-- **Scope is rejected on excess, never clipped.** `resolveGrantedScope`
-  (`core/oauth2/scope/helpers.ts`) is shared with the code-request verifier: a
-  requested scope must be bound or carry `global`, else `insufficient_scope`;
-  absent grants every bound scope. Clipping was rejected: one issuer would
-  answer the same `scope=` two ways by grant.
+- **An unbound scope is left out, never granted.** `resolveGrantedScope`
+  (`core/oauth2/scope/helpers.ts`) is shared with the `/authorize` verifier, so
+  one issuer never answers one `scope=` two ways: nothing left, or a requested
+  `openid` that is not bound, is `insufficient_scope`; `global` passes as it is.
 - **No PKCE** (no redirect to protect). Instead: 256-bit `device_code`, 34.6-bit
   `user_code` (8 of `BCDFGHJKLMNPQRSTVWXZ`, 600 s), bearer-gated per-actor
   throttled lookups, single-use redemption by `cache.pop`, client binding at

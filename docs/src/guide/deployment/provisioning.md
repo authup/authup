@@ -673,6 +673,10 @@ Users must be nested inside a realm.
 
 If `email` is omitted, a placeholder is generated automatically.
 
+`password` is the plaintext password or a bcrypt hash of it. A plaintext password is hashed before it
+is stored, a bcrypt hash is stored as it is. With `merge` or `replace`, the stored hash is kept as long
+as the declared password still matches it.
+
 **User relations:**
 
 | Field               | Type                       | Description                                                   |

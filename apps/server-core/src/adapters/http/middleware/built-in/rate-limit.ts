@@ -11,7 +11,7 @@ import { rateLimit } from '@routup/rate-limit';
 import type { IApp, IAppEvent } from 'routup';
 import { getRequestIP } from 'routup';
 import { merge } from 'smob';
-import { useRequestErrorCode, useRequestIdentity } from '../../request/index.ts';
+import { hasRequestBodyToken, useRequestErrorCode, useRequestIdentity } from '../../request/index.ts';
 
 // IPv4 127.0.0.0/8, `::1`, and the IPv4-mapped form a dual-stack socket
 // reports. Anchored and octet-checked rather than a `127.` prefix test: a
@@ -73,7 +73,7 @@ function isFailedAuthentication(event: IAppEvent, response: Response) : boolean 
         return false;
     }
 
-    return !!event.request.headers.get('authorization');
+    return !!event.request.headers.get('authorization') || hasRequestBodyToken(event);
 }
 
 function buildAddressKey(event: IAppEvent) : string {

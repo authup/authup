@@ -14,6 +14,7 @@ import {
 import { URL } from 'node:url';
 
 import type { IAppEvent } from 'routup';
+import { assertRequestContentType, sendRedirect } from 'routup';
 import { isUUID } from '@authup/kit';
 import { useRequestQuery } from '@routup/basic/query';
 import type {
@@ -32,15 +33,16 @@ import {
     OAuth2AccessDeniedError,
     OAuth2ErrorCode,
     OAuth2LoginRequiredError,
+    OAuth2RequestError,
     isOAuth2AccessDeniedError,
 } from '@authup/specs';
-import { ForceUserLoggedInMiddleware } from '../../../middleware/index.ts';
 import { HTTPOAuth2Authorizer } from '../../../adapters/index.ts';
 import { redirectToAuthConsole } from '../auth-console.ts';
-import { readFromLocations } from '../../../request/index.ts';
+import { readFromLocations, useRequestIdentity } from '../../../request/index.ts';
 import type { IOAuth2AuthorizationCodeRequestVerifier } from '../../../../../core/index.ts';
 import { OAuth2AuthorizationCodeRequestValidator, resolveRealmFeature } from '../../../../../core/index.ts';
 import type { AuthorizeControllerContext, AuthorizeControllerOptions } from './types.ts';
+import { UnauthorizedError } from '@authup/errors';
 import { sanitizeError } from '../../../../../utils/index.ts';
 
 @DController('/authorize')
@@ -85,8 +87,34 @@ export class AuthorizeController {
 
     // ---------------------------------------------------------
 
-    @DPost('', [ForceUserLoggedInMiddleware])
-    async confirm(@DContext() event: IAppEvent): Promise<{ url: string }> {
+    /**
+     * A JSON body is the hosted page confirming the request. A form body is an
+     * application sending the browser here by POST (OpenID Connect Core
+     * 3.1.2.1), whatever session the browser holds, so it only renders the page.
+     */
+    @DPost('', [])
+    async confirm(@DContext() event: IAppEvent): Promise<{ url: string } | Response> {
+        const mediaType = assertRequestContentType(event, [
+            'application/json',
+            'application/x-www-form-urlencoded',
+        ]);
+
+        if (mediaType !== 'application/json') {
+            return this.forward(event);
+        }
+
+        const identity = useRequestIdentity(event);
+
+        if (!identity || identity.type !== 'user') {
+            throw new UnauthorizedError();
+        }
+
+        const refusal = this.findUnsupportedParameter(await readFromLocations(event, ['body', 'query']));
+
+        if (refusal) {
+            throw refusal;
+        }
+
         try {
             const result = await this.authorizer.authorizeWithRequest(event);
 
@@ -146,7 +174,67 @@ export class AuthorizeController {
      */
     @DGet('', [])
     async serve(@DContext() event: IAppEvent): Promise<Response> {
-        return redirectToAuthConsole(event, this.options.authConsoleUrl, '/authorize');
+        return this.forward(event);
+    }
+
+    protected async forward(event: IAppEvent): Promise<Response> {
+        const input = await readFromLocations(event, ['body', 'query']);
+        const refusal = this.findUnsupportedParameter(input);
+
+        if (refusal) {
+            const redirect = await this.buildRefusalRedirect(input, refusal);
+
+            if (redirect) {
+                event.response.headers.set('cache-control', 'no-store');
+
+                return sendRedirect(event, redirect);
+            }
+        }
+
+        return redirectToAuthConsole(event, this.options.authConsoleUrl, '/authorize', input);
+    }
+
+    protected findUnsupportedParameter(input: Record<string, any>): OAuth2RequestError | undefined {
+        if (input.request) {
+            return OAuth2RequestError.requestObjectNotSupported();
+        }
+
+        if (input.request_uri) {
+            return OAuth2RequestError.requestURINotSupported();
+        }
+
+        return undefined;
+    }
+
+    /**
+     * The refusal goes back to the application only when the rest of the
+     * request proves the client and its redirect_uri; otherwise the page shows it.
+     */
+    protected async buildRefusalRedirect(
+        input: Record<string, any>,
+        error: OAuth2RequestError,
+    ): Promise<string | undefined> {
+        try {
+            const { data, redirectUriVerified } = await this.codeRequestVerifier.verify(
+                await this.codeRequestValidator.run(input),
+            );
+
+            if (!redirectUriVerified || !data.redirect_uri) {
+                return undefined;
+            }
+
+            const url = new URL(data.redirect_uri);
+
+            url.searchParams.set('error', error.code);
+
+            if (data.state) {
+                url.searchParams.set('state', data.state);
+            }
+
+            return url.href;
+        } catch {
+            return undefined;
+        }
     }
 
     // ---------------------------------------------------------
@@ -172,6 +260,13 @@ export class AuthorizeController {
 
         try {
             const merged = await readFromLocations(event, ['body', 'query']);
+            // first: such a request may carry nothing else the validator accepts
+            const refusal = this.findUnsupportedParameter(merged);
+
+            if (refusal) {
+                throw refusal;
+            }
+
             const data = await this.codeRequestValidator.run(merged);
 
             const result = await this.codeRequestVerifier.verify(data);

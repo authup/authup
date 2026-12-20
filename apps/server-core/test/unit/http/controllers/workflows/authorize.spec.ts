@@ -22,7 +22,12 @@ import { ErrorCode } from '@authup/errors';
 import { OAuth2AuthorizationCodeChallengeMethod, OAuth2AuthorizationResponseType, OAuth2UIColorMode } from '@authup/specs';
 import { LOCALE_CODES } from '@authup/i18n';
 import { generateOAuth2CodeVerifier } from '../../../../../src/core/index.ts';
-import { createFakeClient, createFakeRealm, expectClientError } from '../../../../utils/index.ts';
+import {
+    createFakeClient,
+    createFakeRealm,
+    expectClientError,
+    httpRequest,
+} from '../../../../utils/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 
 describe('src/http/controllers/token', () => {
@@ -68,6 +73,86 @@ describe('src/http/controllers/token', () => {
         expect(url.searchParams.get('access_token')).toBeFalsy();
         expect(url.searchParams.get('code')).toBeDefined();
         expect(url.searchParams.get('id_token')).toBeFalsy();
+    });
+
+    it('should render the page for an authorization request sent as a form', async () => {
+        const response = await httpRequest(suite, 'POST', '/authorize', {
+            form: { ...payload, state: 'some-state' } as Record<string, string>,
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(302);
+
+        const url = new URL(response.headers.get('location')!);
+
+        expect(url.pathname.endsWith('/console/auth/authorize')).toBe(true);
+        expect(url.searchParams.get('client_id')).toEqual(payload.client_id);
+        expect(url.searchParams.get('state')).toEqual('some-state');
+    });
+
+    it('should issue no code for a form, even with a signed-in user', async () => {
+        const { access_token: token } = await suite.client.token.createWithPassword({ username: 'admin', password: 'start123' });
+
+        const response = await httpRequest(suite, 'POST', '/authorize', {
+            headers: { Authorization: `Bearer ${token}` },
+            form: payload as Record<string, string>,
+            redirect: 'manual',
+        });
+
+        expect(response.status).toEqual(302);
+        expect(new URL(response.headers.get('location')!).searchParams.get('code')).toBeNull();
+    });
+
+    it('should refuse an anonymous confirmation', async () => {
+        const response = await httpRequest(suite, 'POST', '/authorize', {
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+
+        expect(response.status).toEqual(401);
+    });
+
+    it.each([
+        ['request', 'request_not_supported'],
+        ['request_uri', 'request_uri_not_supported'],
+    ])('should send the refusal of %s back to the application', async (parameter, error) => {
+        const query = new URLSearchParams({
+            ...payload,
+            state: 'some-state',
+            [parameter]: 'foo',
+        } as Record<string, string>);
+        const response = await httpRequest(suite, 'GET', `/authorize?${query}`, { redirect: 'manual' });
+
+        expect(response.status).toEqual(302);
+
+        const url = new URL(response.headers.get('location')!);
+
+        expect(url.origin + url.pathname).toEqual(payload.redirect_uri);
+        expect(url.searchParams.get('error')).toEqual(error);
+        expect(url.searchParams.get('state')).toEqual('some-state');
+    });
+
+    it('should never send a refusal to an unregistered redirect_uri', async () => {
+        const query = new URLSearchParams({
+            ...payload,
+            redirect_uri: 'https://evil.example/cb',
+            request: 'foo',
+        } as Record<string, string>);
+        const response = await httpRequest(suite, 'GET', `/authorize?${query}`, { redirect: 'manual' });
+
+        expect(new URL(response.headers.get('location')!).pathname.endsWith('/console/auth/authorize')).toBe(true);
+
+        const info = await (await httpRequest(suite, 'GET', `/authorize/info?${query}`)).json();
+
+        expect(info.error.code).toEqual(ErrorCode.OAUTH_REQUEST_NOT_SUPPORTED);
+        expect(info.redirectUriVerified).toBe(false);
+    });
+
+    it('should refuse a request object on a confirmation', async () => {
+        await expectClientError(
+            () => suite.client.authorize.confirm({ ...payload, request: 'foo' } as OAuth2AuthorizationCodeRequest),
+            { status: 400, code: ErrorCode.OAUTH_REQUEST_NOT_SUPPORTED },
+        );
     });
 
     // The two UI hints are cosmetic, so a value the server does not know must

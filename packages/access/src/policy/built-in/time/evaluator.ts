@@ -6,7 +6,7 @@
  */
 
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
-import { maybeInvertPolicyOutcome } from '../../helpers/index.ts';
+import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
 import { BuiltInPolicyType } from '../constants.ts';
 import { isIntervalForDayOfMonth, isIntervalForDayOfWeek, isIntervalForDayOfYear } from './helpers.ts';
 import type { TimePolicy } from './types.ts';

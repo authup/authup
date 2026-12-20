@@ -319,7 +319,7 @@ describe('src/http/controllers/workflows/device-authorization', () => {
     it('should refuse a scope the client does not hold', async () => {
         const client = await createPublicClient({}, [ScopeName.OPEN_ID]);
 
-        const response = await request({ client_id: client.id, scope: 'openid email' });
+        const response = await request({ client_id: client.id, scope: 'email phone' });
 
         expect(response.status).toEqual(400);
 

@@ -117,6 +117,9 @@ describe('createHandler', () => {
 
         // the shell was rendered, not merely served
         expect(body).toContain('<div id="app">');
+
+        // one file per weight and alphabet: the browser picks, nothing is preloaded
+        expect(body).not.toContain('as="font"');
         expect(body).not.toContain('<!--app-html-->');
 
         // the payload names the API, not this service, because the console

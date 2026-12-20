@@ -92,14 +92,8 @@ function renderPreloadLink(file: string) {
         return `<link rel="stylesheet" href="${file}">`;
     }
 
-    if (file.endsWith('.woff')) {
-        return ` <link rel="preload" href="${file}" as="font" type="font/woff" crossorigin>`;
-    }
-
-    if (file.endsWith('.woff2')) {
-        return ` <link rel="preload" href="${file}" as="font" type="font/woff2" crossorigin>`;
-    }
-
+    // No font is preloaded: the css lists one file per weight and alphabet, and
+    // the browser fetches only those the page's text needs.
     if (file.endsWith('.gif')) {
         return ` <link rel="preload" href="${file}" as="image" type="image/gif">`;
     }

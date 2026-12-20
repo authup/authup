@@ -14,10 +14,10 @@ import {
     or,
 } from '@rapiq/core';
 import { DecisionStrategy, hasOwnProperty  } from '@authup/kit';
-import { RealmScope, normalizeRealmScope, realmScopeMatches } from '../../../permission/realm-scope/index.ts';
+import { RealmScope, normalizeRealmScope, realmScopeMatches } from '../../../realm-scope/index.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
-import { maybeInvertPolicyOutcome } from '../../helpers/index.ts';
-import { PolicyIssueCode, definePolicyIssueItem } from '../../issue/index.ts';
+import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
+import { PolicyIssueCode, definePolicyIssueItem } from '../../evaluation/issue/index.ts';
 import { AttributesPolicyEvaluator } from '../attributes/index.ts';
 import { BuiltInPolicyType } from '../constants.ts';
 import { IdentityPolicyEvaluator } from '../identity/index.ts';

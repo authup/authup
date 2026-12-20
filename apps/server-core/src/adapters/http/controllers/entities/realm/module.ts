@@ -22,6 +22,7 @@ import {
 import { LOCALE_CODES } from '@authup/i18n';
 import type { OAuth2JsonWebKey, OpenIDProviderMetadata } from '@authup/specs';
 import {
+    JWTAlgorithm,
     OAuth2AuthenticationContextClass,
     OAuth2AuthorizationCodeChallengeMethod,
     OAuth2AuthorizationPrompt,
@@ -42,9 +43,10 @@ import type {
     RealmUpdatePayload,
 } from '@authup/core-http-kit';
 import type { Realm, RealmFeatures } from '@authup/core-kit';
-import { EntityType } from '@authup/core-kit';
+import { EntityType, ScopeName } from '@authup/core-kit';
 import type { IEntityStatsService, IRealmService  } from '../../../../../core/index.ts';
 import {
+    OPENID_CLAIMS_SUPPORTED,
     RECORD_QUERY_PARAMETERS,
     STATS_QUERY_PARAMETERS,
     describeQuerySchema,
@@ -225,15 +227,21 @@ export class RealmController {
                 'public',
             ],
 
+            // what the key store can sign with; the realm's own keys are in its JWKS
             id_token_signing_alg_values_supported: [
-                'HS256',
-                'HS384',
-                'HS512',
-                'RS256',
-                'RS384',
-                'RS512',
-                'none',
+                JWTAlgorithm.RS256,
+                JWTAlgorithm.RS384,
+                JWTAlgorithm.RS512,
+                JWTAlgorithm.ES256,
+                JWTAlgorithm.ES384,
             ],
+
+            scopes_supported: Object.values(ScopeName),
+            claims_supported: [...OPENID_CLAIMS_SUPPORTED],
+            claims_parameter_supported: false,
+            request_parameter_supported: false,
+            // absent means true (OpenID Connect Discovery 3)
+            request_uri_parameter_supported: false,
 
             token_endpoint: resolveURL(baseURL, 'token'),
 

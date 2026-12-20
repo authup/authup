@@ -14,7 +14,29 @@ export type OAuth2AuthorizationCodeRepositorySaveOptions = {
 
 export type OAuth2AuthorizationCodeInput = ObjectOptional<OAuth2AuthorizationCode, 'id'>;
 
+export type OAuth2AuthorizationCodeRedemption = {
+    client_id: string,
+    session_id: string,
+    /**
+     * The refresh token the redemption issued: the root of the rotation chain
+     * every later token of this code descends from.
+     */
+    refresh_token_id: string,
+    access_token_id: string,
+};
+
 export interface IOAuth2AuthorizationCodeRepository {
+    /**
+     * Remember what a code was redeemed for, so a second redemption can revoke it.
+     */
+    saveRedemption(
+        id: string,
+        input: OAuth2AuthorizationCodeRedemption,
+        options: Required<OAuth2AuthorizationCodeRepositorySaveOptions>,
+    ): Promise<void>;
+
+    findRedemption(id: string): Promise<OAuth2AuthorizationCodeRedemption | null>;
+
     removeById(id: string): Promise<void>;
 
     remove(entity: OAuth2AuthorizationCode): Promise<void>;

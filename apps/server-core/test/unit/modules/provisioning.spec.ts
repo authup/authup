@@ -60,6 +60,8 @@ import {
     DefaultProvisioningSource,
     EventEntity,
     FileProvisioningSource,
+    IdentityInjectionKey,
+    IdentityModule,
     LoggerModule,
     PathEntity,
     PermissionEntity,
@@ -77,10 +79,16 @@ import { X509Certificate } from '@peculiar/x509';
 import { Container } from 'eldin';
 import type { IContainer } from 'eldin';
 import { ClientCertificateValidator } from '../../../src/core/client-certificate/index.ts';
-import { PermissionProvisioningSynchronizer, PolicyProvisioningSynchronizer, SYSTEM_CLIENT_SCOPE_NAMES } from '../../../src/core/index.ts';
+import {
+    PermissionProvisioningSynchronizer,
+    PolicyProvisioningSynchronizer,
+    SYSTEM_CLIENT_SCOPE_NAMES,
+    UserAuthenticator,
+} from '../../../src/core/index.ts';
 import type { ClientProvisioningEntity } from '../../../src/core/provisioning/entities/client/index.ts';
 import type { ClientCertificateIdentityProvisioningEntity } from '../../../src/core/provisioning/entities/client-certificate-identity/index.ts';
 import type { RealmProvisioningEntity, RealmProvisioningRelations } from '../../../src/core/provisioning/entities/realm/index.ts';
+import type { UserProvisioningEntity } from '../../../src/core/provisioning/entities/user/index.ts';
 import type { PolicyProvisioningEntity } from '../../../src/core/provisioning/entities/policy/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../src/core/provisioning/strategy/index.ts';
 import { PolicyRepository } from '../../../src/app/modules/database/repositories/policy/index.ts';
@@ -1728,6 +1736,106 @@ describe('app/modules/provisioning', () => {
                 `portal in ${realm.name}`,
             ).toBeNull();
         }
+    });
+
+    // ---------------------------------------------------------------
+    // User passwords
+    // ---------------------------------------------------------------
+
+    describe('user passwords', () => {
+        let authenticator: UserAuthenticator;
+
+        beforeAll(async () => {
+            await new IdentityModule().setup(di);
+
+            authenticator = new UserAuthenticator(di.resolve(IdentityInjectionKey.Resolver));
+        });
+
+        const boot = (
+            realmName: string,
+            password: string,
+            strategy?: UserProvisioningEntity['strategy'],
+        ) => new ProvisionerModule([{
+            load: async () => ({
+                realms: [{
+                    attributes: { name: realmName },
+                    relations: { users: [{ strategy, attributes: { name: 'alice', password } }] },
+                }],
+            }),
+        }]).setup(di);
+
+        const buildRealmName = () => `passwords-${randomUUID().slice(0, 8)}`;
+
+        const readUser = async (realmName: string) => {
+            const realm = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: realmName });
+
+            return dataSource.getRepository(UserEntity).createQueryBuilder('user')
+                .addSelect('user.password')
+                .where({ name: 'alice', realmId: realm.id })
+                .getOneOrFail();
+        };
+
+        it('should let a user of a realm entry and of the wildcard entry sign in', async () => {
+            const realmName = buildRealmName();
+
+            await boot(realmName, 'first-password');
+            await expect(authenticator.authenticate('alice', 'first-password', realmName))
+                .resolves.toMatchObject({ name: 'alice' });
+
+            const other = await dataSource.getRepository(RealmEntity).save({ name: buildRealmName() });
+
+            await boot('*', 'wildcard-password');
+            await expect(authenticator.authenticate('alice', 'wildcard-password', other.name))
+                .resolves.toMatchObject({ name: 'alice' });
+
+            await dataSource.getRepository(UserEntity).delete({ name: 'alice' });
+        });
+
+        it.each([
+            { type: ProvisioningEntityStrategyType.MERGE },
+            { type: ProvisioningEntityStrategyType.MERGE, attributes: ['password' as const] },
+            { type: ProvisioningEntityStrategyType.REPLACE },
+        ])('should keep the hash under $type $attributes until the declared password changes', async (strategy) => {
+            const realmName = buildRealmName();
+
+            await boot(realmName, 'first-password', strategy);
+
+            const first = await readUser(realmName);
+
+            await boot(realmName, 'first-password', strategy);
+            expect((await readUser(realmName)).password).toEqual(first.password);
+
+            await boot(realmName, first.password!, strategy);
+            expect((await readUser(realmName)).password).toEqual(first.password);
+
+            await boot(realmName, 'second-password', strategy);
+            await expect(authenticator.authenticate('alice', 'second-password', realmName))
+                .resolves.toMatchObject({ id: first.id });
+            await expect(authenticator.authenticate('alice', 'first-password', realmName)).rejects.toThrow();
+        });
+
+        it('should write no user under merge while the file is unchanged', async () => {
+            const realmName = buildRealmName();
+
+            await boot(realmName, 'first-password', { type: ProvisioningEntityStrategyType.MERGE });
+
+            const { id } = await readUser(realmName);
+            const updated = vi.fn();
+            const subscriber = { listenTo: () => UserEntity, afterUpdate: updated };
+
+            dataSource.subscribers.push(subscriber);
+
+            try {
+                await boot(realmName, 'first-password', { type: ProvisioningEntityStrategyType.MERGE });
+                expect(updated).not.toHaveBeenCalled();
+
+                await boot(realmName, 'second-password', { type: ProvisioningEntityStrategyType.MERGE });
+                expect(updated).toHaveBeenCalledOnce();
+                expect(updated.mock.calls[0]![0].entity.id).toEqual(id);
+            } finally {
+                dataSource.subscribers.splice(dataSource.subscribers.indexOf(subscriber), 1);
+            }
+        });
     });
 
     // ---------------------------------------------------------------

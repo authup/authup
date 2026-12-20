@@ -80,6 +80,13 @@ export class UserRepositoryAdapter extends EntityRepositoryAdapter<User, UserRep
         return qb.getOne();
     }
 
+    async findOneWithPassword(where: Record<string, any>): Promise<User | null> {
+        return this.repository.createQueryBuilder('user')
+            .addSelect('user.password')
+            .where(translateWhereConditions(where))
+            .getOne();
+    }
+
     async transaction<R>(fn: (repository: IUserRepository) => Promise<R>): Promise<R> {
         const dataSource = this.repository.manager.connection;
 

@@ -34,6 +34,7 @@ import {
     OAuth2AuthorizationStateManager,
     OAuth2CapabilityTokenIssuer,
     OAuth2MfaTokenIssuer,
+    OAuth2OpenIDClaimsResolver,
     OAuth2OpenIDTokenIssuer,
     OAuth2RefreshTokenIssuer,
     OAuth2TokenRevoker,
@@ -260,6 +261,7 @@ export class OAuth2Module implements IModule {
                     },
                     identityRoleProvider,
                     sessionTokenRepository,
+                    c.resolve(IdentityInjectionKey.Resolver),
                 );
             },
         });
@@ -305,7 +307,16 @@ export class OAuth2Module implements IModule {
                         issuer: config.publicUrl,
                     },
                     sessionTokenRepository,
+                    c.resolve(IdentityInjectionKey.Resolver),
                 );
+            },
+        });
+
+        container.register(OAuth2InjectionToken.OpenIDClaimsResolver, {
+            useFactory: (c) => {
+                const identityRoleProvider = c.resolve(IdentityInjectionKey.RoleProvider);
+
+                return new OAuth2OpenIDClaimsResolver({ identityRoleProvider });
             },
         });
 
@@ -321,6 +332,7 @@ export class OAuth2Module implements IModule {
                     signer,
 
                     identityResolver,
+                    claimsResolver: c.resolve(OAuth2InjectionToken.OpenIDClaimsResolver),
 
                     options: {
                         // todo: own constant here

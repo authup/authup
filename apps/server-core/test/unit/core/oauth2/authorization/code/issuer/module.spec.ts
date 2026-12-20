@@ -36,6 +36,14 @@ class FakeAuthorizationCodeRepository implements IOAuth2AuthorizationCodeReposit
 
         return { ...input, id: input.id ?? randomUUID() };
     }
+
+    async saveRedemption(): Promise<void> {
+        // not read by these specs
+    }
+
+    async findRedemption(): Promise<null> {
+        return null;
+    }
 }
 
 describe('OAuth2AuthorizationCodeIssuer', () => {

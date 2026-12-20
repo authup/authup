@@ -52,6 +52,8 @@ export const TranslatorTranslationErrorEnglish : NamespaceTranslations<`${ErrorC
     [ErrorCode.OAUTH_GRANT_INVALID]: 'The authorization grant is invalid.',
     [ErrorCode.OAUTH_GRANT_TYPE_UNSUPPORTED]: 'The grant type is not supported.',
     [ErrorCode.OAUTH_REQUEST_INVALID]: 'The request is invalid.',
+    [ErrorCode.OAUTH_REQUEST_NOT_SUPPORTED]: 'The request parameter is not supported.',
+    [ErrorCode.OAUTH_REQUEST_URI_NOT_SUPPORTED]: 'The request_uri parameter is not supported.',
     [ErrorCode.OAUTH_LOGIN_REQUIRED]: 'You must sign in to continue.',
     [ErrorCode.OAUTH_MFA_REQUIRED]: 'A second factor is required to continue.',
     [ErrorCode.OAUTH_ACCESS_DENIED]: 'You are not permitted to access this application.',

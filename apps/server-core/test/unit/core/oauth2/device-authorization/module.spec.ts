@@ -382,7 +382,7 @@ describe('OAuth2DeviceAuthorizationService', () => {
         it('should refuse a scope the client does not hold', async () => {
             scopeRepository.scopes = [buildScope(ScopeName.OPEN_ID)];
 
-            await expect(buildService().issue(buildClient(), buildRealm(), { scope: 'openid email' }))
+            await expect(buildService().issue(buildClient(), buildRealm(), { scope: 'email phone' }))
                 .rejects.toThrow(expect.objectContaining({
                     code: ErrorCode.OAUTH_SCOPE_INSUFFICIENT,
                     data: expect.objectContaining({ error: OAuth2ErrorCode.INSUFFICIENT_SCOPE }),

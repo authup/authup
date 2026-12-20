@@ -8,8 +8,8 @@
 import type { ICondition } from '@rapiq/core';
 import { eq, inArray, not } from '@rapiq/core';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
-import { maybeInvertPolicyOutcome } from '../../helpers/index.ts';
-import { PolicyIssueCode, definePolicyIssueItem } from '../../issue/index.ts';
+import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
+import { PolicyIssueCode, definePolicyIssueItem } from '../../evaluation/issue/index.ts';
 import { BuiltInPolicyType } from '../constants.ts';
 import { IdentityPolicyEvaluator } from '../identity/index.ts';
 import { ClientMatchPolicyValidator } from './validator.ts';

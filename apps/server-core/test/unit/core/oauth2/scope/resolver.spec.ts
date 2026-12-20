@@ -15,8 +15,8 @@ describe('OAuth2ScopeAttributesResolver', () => {
 
     describe('resolveFor', () => {
         it('should dispatch to correct resolver per sub kind', () => {
-            expect(resolver.resolveFor(OAuth2SubKind.CLIENT, ScopeName.IDENTITY)).toEqual(['name']);
-            expect(resolver.resolveFor(OAuth2SubKind.USER, ScopeName.IDENTITY))
+            expect(resolver.resolveFor(OAuth2SubKind.CLIENT, ScopeName.PROFILE)).toEqual(['name']);
+            expect(resolver.resolveFor(OAuth2SubKind.USER, ScopeName.PROFILE))
                 .toEqual(expect.arrayContaining(['name', 'displayName', 'lastName', 'firstName']));
         });
     });
@@ -25,7 +25,7 @@ describe('OAuth2ScopeAttributesResolver', () => {
         it.each([
             ['resolveForClient', (s: string | string[]) => resolver.resolveForClient(s)],
         ] as const)('%s should resolve scope attributes', (_, resolve) => {
-            expect(resolve(ScopeName.IDENTITY)).toEqual(['name']);
+            expect(resolve(ScopeName.PROFILE)).toEqual(['name']);
             expect(resolve(ScopeName.OPEN_ID)).toEqual(expect.arrayContaining(['name', 'displayName', 'updatedAt', 'active']));
             expect(resolve(ScopeName.GLOBAL)).toEqual(expect.arrayContaining(['name', 'displayName', 'updatedAt', 'active']));
             expect(resolve('unknown-scope')).toEqual([]);
@@ -34,18 +34,17 @@ describe('OAuth2ScopeAttributesResolver', () => {
 
     describe('resolveForUser', () => {
         it('should resolve per-scope attributes', () => {
-            expect(resolver.resolveForUser(ScopeName.IDENTITY))
+            expect(resolver.resolveForUser(ScopeName.PROFILE))
                 .toEqual(expect.arrayContaining(['name', 'displayName', 'lastName', 'firstName']));
             expect(resolver.resolveForUser(ScopeName.EMAIL)).toEqual(['email', 'emailVerified']);
-            expect(resolver.resolveForUser(ScopeName.OPEN_ID))
-                .toEqual(expect.arrayContaining(['name', 'updatedAt', 'firstName', 'lastName', 'displayName', 'active', 'email']));
+            expect(resolver.resolveForUser(ScopeName.OPEN_ID)).toEqual([]);
         });
 
         it('should resolve global scope to all attributes', () => {
             const result = resolver.resolveForUser(ScopeName.GLOBAL);
 
             expect(result).toEqual(expect.arrayContaining(
-                ['name', 'displayName', 'lastName', 'firstName', 'email', 'updatedAt', 'active'],
+                ['name', 'displayName', 'lastName', 'firstName', 'email', 'updatedAt'],
             ));
         });
 
@@ -56,17 +55,17 @@ describe('OAuth2ScopeAttributesResolver', () => {
 
     describe('input handling', () => {
         it('should deduplicate attributes across multiple scopes', () => {
-            const result = resolver.resolveForUser([ScopeName.IDENTITY, ScopeName.EMAIL, ScopeName.OPEN_ID]);
+            const result = resolver.resolveForUser([ScopeName.PROFILE, ScopeName.EMAIL, ScopeName.OPEN_ID]);
 
             expect(result).toEqual([...new Set(result)]);
         });
 
         it('should accept space-separated string input', () => {
-            expect(resolver.resolveForClient('identity openid')).toEqual(expect.arrayContaining(['name']));
+            expect(resolver.resolveForClient('profile openid')).toEqual(expect.arrayContaining(['name']));
         });
 
         it('should accept array input', () => {
-            expect(resolver.resolveForClient([ScopeName.IDENTITY])).toEqual(['name']);
+            expect(resolver.resolveForClient([ScopeName.PROFILE])).toEqual(['name']);
         });
     });
 });

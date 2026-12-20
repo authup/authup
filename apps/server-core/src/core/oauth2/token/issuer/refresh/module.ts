@@ -7,6 +7,7 @@
 
 import type { OAuth2TokenPayload } from '@authup/specs';
 import { OAuth2TokenKind } from '@authup/specs';
+import type { IIdentityResolver } from '../../../../identity/index.ts';
 import type { IOAuth2TokenSigner } from '../../signer/index.ts';
 import type { IOAuth2TokenRepository } from '../../repository/index.ts';
 import type { ISessionTokenRepository } from '../../../session-token/index.ts';
@@ -29,8 +30,9 @@ export class OAuth2RefreshTokenIssuer extends OAuth2BaseTokenIssuer implements I
         signer: IOAuth2TokenSigner,
         options: OAuth2TokenIssuerOptions = {},
         sessionTokenRepository?: ISessionTokenRepository,
+        identityResolver?: IIdentityResolver,
     ) {
-        super(options);
+        super(options, identityResolver);
 
         this.repository = repository;
         this.signer = signer;
@@ -41,12 +43,14 @@ export class OAuth2RefreshTokenIssuer extends OAuth2BaseTokenIssuer implements I
         input: OAuth2TokenPayload = {},
     ) : Promise<OAuth2TokenIssuerResponse> {
         const iss = this.buildIss(input);
+        const clientClaims = await this.buildClientClaims(input);
 
         const data = await this.repository.insert({
             ...input,
             kind: OAuth2TokenKind.REFRESH,
             exp: this.buildExp(input),
             ...(iss ? { iss } : {}),
+            ...clientClaims,
         });
 
         const token = await this.signer.sign(data);

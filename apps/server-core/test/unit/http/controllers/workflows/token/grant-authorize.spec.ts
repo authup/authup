@@ -290,6 +290,85 @@ describe('grant-authorize', () => {
         expect(tokenResponse.access_token).toBeDefined();
     });
 
+    describe('code redeemed twice', () => {
+        async function issueCode() {
+            const response = await suite.client.authorize.confirm({
+                response_type: OAuth2AuthorizationResponseType.CODE,
+                client_id: confidentialClient.id,
+                redirect_uri: 'https://example.com/redirect',
+                scope: `${ScopeName.GLOBAL}`,
+                state: generateOAuth2CodeVerifier(),
+            });
+
+            return new URL(response.url).searchParams.get('code')!;
+        }
+
+        const redeem = (code: string, client = { client_id: confidentialClient.id, client_secret: confidentialSecret }) => suite
+            .client.token.createWithAuthorizationCode({
+                ...client,
+                redirect_uri: 'https://example.com/redirect',
+                code,
+            });
+
+        const isActive = async (token: string) => (await suite.client.token.introspect(
+            { token },
+            { authorizationHeaderInherit: true },
+        )).active;
+
+        it('should revoke the tokens of the code, the rotated ones included, and nothing else', async () => {
+            const code = await issueCode();
+            const first = await redeem(code);
+            const rotated = await suite.client.token.createWithRefreshToken({
+                client_id: confidentialClient.id,
+                client_secret: confidentialSecret,
+                refresh_token: first.refresh_token!,
+            });
+            const other = await redeem(await issueCode());
+
+            await expectClientError(() => redeem(code), { status: 400, code: ErrorCode.OAUTH_GRANT_INVALID });
+
+            expect(await isActive(first.access_token)).toBe(false);
+            expect(await isActive(rotated.access_token)).toBe(false);
+            expect(await isActive(rotated.refresh_token!)).toBe(false);
+            expect(await isActive(other.access_token)).toBe(true);
+        });
+
+        it('should revoke nothing when another client presents the code', async () => {
+            const secret = generateOAuth2CodeVerifier();
+            const { data: client } = await suite.client.client.create(createFakeClient({
+                secret,
+                secretHashed: false,
+                secretEncrypted: false,
+                authMethod: 'secret',
+            }));
+            const code = await issueCode();
+            const tokens = await redeem(code);
+
+            await expectClientError(() => redeem(code, { client_id: client.id, client_secret: secret }), { status: 400 });
+
+            expect(await isActive(tokens.access_token)).toBe(true);
+        });
+    });
+
+    it.each([
+        [{
+            grant_type: 'password',
+            username: 'admin',
+            password: 'start123',
+        }, 200],
+        [{
+            grant_type: 'password',
+            username: 'admin',
+            password: 'wrong',
+        }, 400],
+    ])('should forbid caching the token response (%o)', async (form, status) => {
+        const response = await httpRequest(suite, 'POST', '/token', { form });
+
+        expect(response.status).toEqual(status);
+        expect(response.headers.get('cache-control')).toEqual('no-store');
+        expect(response.headers.get('pragma')).toEqual('no-cache');
+    });
+
     it('should not work with authorize grant and invalid PKCE', async () => {
         const state = generateOAuth2CodeVerifier();
         const codeVerifier = generateOAuth2CodeVerifier();
