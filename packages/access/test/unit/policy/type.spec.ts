@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createValidator } from '@validup/zod';
 import { Container, defineSchema } from 'validup';
 import { z } from 'zod';
+import { eq, not } from '@rapiq/core';
 import type { IPolicyEvaluator } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
@@ -16,7 +17,9 @@ import {
     PolicyDefaultTypes,
     PolicyDefaultValidators,
     buildPolicyTypeRegistries,
+    definePolicyEvaluationContext,
     definePolicyType,
+    maybeInvertPolicyOutcome,
     projectAuthorizationPolicy,
 } from '../../../src/index.ts';
 
@@ -165,5 +168,97 @@ describe('src/policy/type', () => {
 
         expect(PolicyDefaultTypes.map((definition) => definition.type).sort())
             .toEqual(Object.values(BuiltInPolicyType).sort());
+    });
+
+    describe('invert', () => {
+        const define = (custom: IPolicyEvaluator) => definePolicyType({
+            type: 'custom',
+            validator: defineSchema().build(),
+            evaluator: custom,
+        }).evaluator;
+
+        const ctx = () => definePolicyEvaluationContext();
+
+        it('should invert the outcome of an evaluator that ignores invert', async () => {
+            const custom = define({ evaluate: async () => ({ success: true }) });
+
+            await expect(custom.evaluate({ type: 'custom' }, ctx())).resolves.toEqual({ success: true });
+            await expect(custom.evaluate({ type: 'custom', invert: false }, ctx())).resolves.toEqual({ success: true });
+            await expect(custom.evaluate({ type: 'custom', invert: true }, ctx())).resolves.toEqual({ success: false });
+        });
+
+        it('should not invert twice when the evaluator applies invert itself', async () => {
+            const custom = define({ evaluate: async (value) => ({ success: maybeInvertPolicyOutcome(true, value.invert) }) });
+
+            await expect(custom.evaluate({ type: 'custom', invert: true }, ctx())).resolves.toEqual({ success: false });
+        });
+
+        it('should hand the evaluator the policy without invert', async () => {
+            const seen : Record<string, any>[] = [];
+            const custom = define({
+                evaluate: async (value) => {
+                    seen.push(value);
+
+                    return { success: true };
+                },
+            });
+
+            await custom.evaluate({
+                type: 'custom',
+                invert: true,
+                note: 'a',
+            }, ctx());
+
+            expect(seen).toEqual([{ type: 'custom', note: 'a' }]);
+        });
+
+        it('should never invert a result that could not be evaluated', async () => {
+            const custom = define({ evaluate: async () => ({ success: false, unevaluable: true }) });
+
+            await expect(custom.evaluate({ type: 'custom', invert: true }, ctx()))
+                .resolves.toEqual({ success: false, unevaluable: true });
+        });
+
+        it('should keep a pending result pending and swap what it can still reach', async () => {
+            const pass = eq('visible', true);
+            const fail = eq('visible', false);
+            const custom = define({
+                evaluate: async () => ({
+                    success: false,
+                    pending: true,
+                    reachable: 'pass',
+                    condition: pass,
+                    failCondition: fail,
+                }),
+            });
+
+            await expect(custom.evaluate({ type: 'custom', invert: true }, ctx())).resolves.toEqual({
+                success: false,
+                pending: true,
+                reachable: 'fail',
+                condition: fail,
+                failCondition: pass,
+            });
+        });
+
+        it('should negate the condition an evaluator lowers to', async () => {
+            const condition = eq('visible', true);
+            const custom = define({
+                evaluate: async () => ({ success: true }),
+                toCondition: async () => condition,
+            });
+
+            await expect(custom.toCondition!({ type: 'custom' }, ctx())).resolves.toEqual(condition);
+            await expect(custom.toCondition!({ type: 'custom', invert: true }, ctx())).resolves.toEqual(not(condition));
+        });
+
+        it('should leave a condition that can not be expressed as none', async () => {
+            const custom = define({
+                evaluate: async () => ({ success: true }),
+                toCondition: async () => null,
+            });
+
+            await expect(custom.toCondition!({ type: 'custom', invert: true }, ctx())).resolves.toBeNull();
+        });
     });
 });

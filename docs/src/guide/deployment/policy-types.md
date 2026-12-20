@@ -49,7 +49,8 @@ export default definePolicyType({
   `invert` is added for you unless the container mounts it.
 - `evaluator`: decides a policy. `requires()` names the data keys it needs; when one
   is missing the policy is pending instead of failing. A policy that cannot be decided
-  answers `{ success: false, unevaluable: true }`.
+  answers `{ success: false, unevaluable: true }`. `invert` is applied to the outcome
+  for you: the evaluator is handed the policy without it.
 - `data`: the data keys the evaluator reads, so a UI can ask for them.
 
 ## Registering a type

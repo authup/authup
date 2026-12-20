@@ -34,6 +34,17 @@ server or was internal.
 
 `AuthorizationSnapshotValidator` stays exported for a document that stores a snapshot.
 
+### `invert` takes effect on custom policy types
+
+A policy type defined with `definePolicyType` had to apply `invert` in its own evaluator. One that
+did not, as in the guide's example, accepted and stored `invert` and then ignored it.
+`definePolicyType` now applies it to the evaluator's outcome and hands the evaluator the policy
+without it.
+
+**Action required:** check stored policies of a custom type that have `invert` set. If the type's
+evaluator ignored it, those policies now decide the opposite of what they did. An evaluator that
+already applied `invert` itself keeps working unchanged.
+
 ### The default `permissionBinding` evaluator checks the identity's grants
 
 `PolicyDefaultEvaluators` held a `permissionBinding` evaluator that passed every check. It now
