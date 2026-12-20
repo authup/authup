@@ -6,7 +6,7 @@
  */
 
 import type { IPermissionEvaluator } from '../permission/evaluator/index.ts';
-import type { PermissionPolicyBinding } from '../permission/types.ts';
+import type { PermissionPolicyBinding } from '../permission/grant/types.ts';
 
 /**
  * The identity a resource server holds for a caller: what an introspected

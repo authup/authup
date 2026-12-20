@@ -6,8 +6,8 @@
  */
 
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
-import { PolicyIssueCode, definePolicyIssueItem } from '../../issue/index.ts';
-import { maybeInvertPolicyOutcome } from '../../helpers/index.ts';
+import { PolicyIssueCode, definePolicyIssueItem } from '../../evaluation/issue/index.ts';
+import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
 import { BuiltInPolicyType } from '../constants.ts';
 import { PolicyIdentityDataValidator } from './data/index.ts';
 import type { IdentityPolicyData } from './types.ts';

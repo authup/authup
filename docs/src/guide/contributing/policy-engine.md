@@ -137,14 +137,14 @@ rows).
 
 | Concern | Location |
 |---|---|
-| Engine, tri-state gate | `packages/access/src/policy/engine/module.ts` |
+| Engine, tri-state gate | `packages/access/src/policy/evaluation/engine/module.ts` |
 | Built-in evaluators | `packages/access/src/policy/built-in/*/evaluator.ts` |
 | Composite algebra | `packages/access/src/policy/built-in/composite/evaluator.ts` |
 | Permission evaluator (`evaluate`/`preEvaluate`) | `packages/access/src/permission/evaluator/module.ts` |
-| Grant aggregation & dominance | `packages/access/src/permission/helpers/` |
-| Realm reach (`realmScope`) | `packages/access/src/permission/realm-scope/` |
+| Grant aggregation & dominance | `packages/access/src/permission/grant/` |
+| Realm reach (`realmScope`) | `packages/access/src/realm-scope/` |
 | Server-core binding evaluator (Layer 2) | `apps/server-core/src/core/security/policy/evaluator.ts` |
-| Catalog and batch check consumers | `packages/access/src/permission/authorization/` |
+| Catalog and batch check consumers | `packages/access/src/authorization/` |
 | Batch check (`POST /authorization/check`) | `apps/server-core/src/core/authorization/check.ts` |
 
 The authoritative, always-current deep-dive is the repository's agent documentation:

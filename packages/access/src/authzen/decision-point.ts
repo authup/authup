@@ -8,7 +8,7 @@
 import { serialize } from '@rapiq/core';
 import { LRUCache } from 'lru-cache';
 import { BuiltInPolicyType } from '../policy/built-in/constants.ts';
-import type { IPolicyDecisionPoint } from '../policy/engine/types.ts';
+import type { IPolicyDecisionPoint } from '../policy/evaluation/engine/types.ts';
 import type { PolicyEvaluationContext, PolicyEvaluationResult } from '../policy/evaluation/index.ts';
 import type { BasePolicy } from '../policy/types.ts';
 import {

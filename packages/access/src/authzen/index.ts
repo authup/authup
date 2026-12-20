@@ -8,5 +8,6 @@
 export * from './client.ts';
 export * from './constants.ts';
 export * from './decision-point.ts';
+export * from './remote-policy/index.ts';
 export * from './request.ts';
 export * from './types.ts';

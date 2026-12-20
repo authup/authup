@@ -6,20 +6,20 @@
  */
 
 import type { Issue } from '@ebec/core';
-import type { PermissionPolicyBinding, PermissionPolicyBindingAggregated } from '../../../permission/types.ts';
-import { aggregatePermissionPolicyBindings } from '../../../permission/helpers/index.ts';
-import { RealmScope, normalizeRealmScope } from '../../../permission/realm-scope/index.ts';
+import type { PermissionPolicyBinding, PermissionPolicyBindingAggregated } from '../../../permission/grant/types.ts';
+import { aggregatePermissionPolicyBindings } from '../../../permission/grant/index.ts';
+import { RealmScope, normalizeRealmScope } from '../../../realm-scope/index.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
-import { LocalPolicyDecisionPoint } from '../../engine/index.ts';
+import { LocalPolicyDecisionPoint } from '../../evaluation/engine/index.ts';
 import type { PolicyWithType } from '../../types.ts';
-import { maybeInvertPolicyOutcome } from '../../helpers/index.ts';
-import { PolicyError, isPolicyError } from '../../error/index.ts';
-import { PolicyIssueCode, definePolicyIssueItem } from '../../issue/index.ts';
+import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
+import { PolicyError, isPolicyError } from '../../evaluation/error/index.ts';
+import { PolicyIssueCode, definePolicyIssueItem } from '../../evaluation/issue/index.ts';
 import { BuiltInPolicyType } from '../constants.ts';
 import { IdentityPolicyEvaluator } from '../identity/index.ts';
 import type { IdentityPolicyData } from '../identity/index.ts';
 import { RealmMatchPolicyEvaluator } from '../realm-match/index.ts';
-import type { PolicySide, PolicySides } from '../../side/index.ts';
+import type { PolicySide, PolicySides } from '../../evaluation/side/index.ts';
 import {
     POLICY_SIDE_ALWAYS,
     POLICY_SIDE_NEVER,
@@ -29,7 +29,7 @@ import {
     invertPolicySides,
     readPolicySides,
     writePolicySides,
-} from '../../side/index.ts';
+} from '../../evaluation/side/index.ts';
 import { PermissionBindingPolicyValidator } from './validator.ts';
 
 function containsPermissionBinding(policy: PolicyWithType) : boolean {

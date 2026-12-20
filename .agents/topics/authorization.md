@@ -391,7 +391,7 @@ apply through every token.
 ### Policy evaluators are per decision point
 
 `LocalPolicyDecisionPoint`'s constructor COPIES the evaluator map (`{ ...evaluators }`,
-`packages/access/src/policy/engine/local.ts`). Never hold the caller's object: every
+`packages/access/src/policy/evaluation/engine/local.ts`). Never hold the caller's object: every
 one starts from the shared `PolicyDefaultEvaluators`, so `registerEvaluator` would leak
 into every decision point in the process, and an evaluator with per-application state would
 evaluate against another application's data. Only visible with two applications in one
@@ -431,7 +431,7 @@ ask, so one slow request of its own must not deny everyone else.
 
 ### PermissionBinding & aggregated grants
 
-Types in `packages/access/src/permission/types.ts`:
+Types in `packages/access/src/permission/grant/types.ts`:
 
 - `PermissionPolicyBinding`: one raw grant: `permission` (`name`, `clientId`, `realmId`,
   `decisionStrategy`; identity = `name + clientId + realmId`), `policies` (Layer 1 from
@@ -479,7 +479,7 @@ through ANY client's token: #3597 narrows which HELD client-owned grants apply, 
 definitions an actor manages. Consequence: `realm_admin` (policy-free `permission_update` at
 realm reach) can directly bind any permission of its realm without holding it.
 
-`grantDominates(parent, child)` (`packages/access/src/permission/helpers/grant.ts`):
+`grantDominates(parent, child)` (`packages/access/src/permission/grant/dominance.ts`):
 
 - **Reach:** `compareRealmScope(parent, child) >= 0` (`none < own < ownOrNull < any`).
 - **Policy (`policyDominates`):** unrestricted parent covers anything; a restricted parent

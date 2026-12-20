@@ -24,7 +24,7 @@ import {
 import { PermissionError } from '../error/index.ts';
 import type { IPermissionProvider } from '../provider/index.ts';
 
-import type { PermissionPolicyBindingAggregated } from '../types.ts';
+import type { PermissionPolicyBindingAggregated } from '../grant/types.ts';
 import type {
     IPermissionEvaluator,
     PermissionCompileContext,

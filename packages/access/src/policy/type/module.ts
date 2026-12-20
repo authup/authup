@@ -10,7 +10,7 @@ import type { ContainerRunOptions } from 'validup';
 import { Container } from 'validup';
 import { z } from 'zod';
 import { isObject } from '@authup/kit';
-import { AUTHORIZATION_POLICY_WITHHELD_TYPE } from '../../permission/authorization/constants.ts';
+import { AUTHORIZATION_POLICY_WITHHELD_TYPE } from './constants.ts';
 import type {
     PolicyTypeDefinition,
     PolicyTypeDefinitionInput,

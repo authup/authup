@@ -7,12 +7,12 @@
 
 import { defineIssueGroup } from '@ebec/core';
 import { DecisionStrategy } from '@authup/kit';
-import { LocalPolicyDecisionPoint } from '../../engine/index.ts';
+import { LocalPolicyDecisionPoint } from '../../evaluation/engine/index.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
-import { maybeInvertPolicyOutcome } from '../../helpers/index.ts';
-import type { PolicyIssue } from '../../issue/index.ts';
-import { PolicyIssueCode, definePolicyIssueItem } from '../../issue/index.ts';
-import type { PolicySide, PolicySides } from '../../side/index.ts';
+import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
+import type { PolicyIssue } from '../../evaluation/issue/index.ts';
+import { PolicyIssueCode, definePolicyIssueItem } from '../../evaluation/issue/index.ts';
+import type { PolicySide, PolicySides } from '../../evaluation/side/index.ts';
 import {
     POLICY_SIDE_ALWAYS,
     POLICY_SIDE_NEVER,
@@ -22,7 +22,7 @@ import {
     invertPolicySides,
     readPolicySides,
     writePolicySides,
-} from '../../side/index.ts';
+} from '../../evaluation/side/index.ts';
 import { CompositePolicyValidator } from './validator.ts';
 
 export class CompositePolicyEvaluator implements IPolicyEvaluator {

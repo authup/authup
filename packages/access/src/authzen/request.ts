@@ -6,10 +6,10 @@
  */
 
 import { isObject } from '@authup/kit';
-import type { PermissionPolicyBinding } from '../permission/types.ts';
+import type { PermissionPolicyBinding } from '../permission/grant/types.ts';
 import { BuiltInPolicyType } from '../policy/built-in/constants.ts';
 import type { IdentityPolicyData } from '../policy/built-in/identity/types.ts';
-import type { PolicyData } from '../policy/data.ts';
+import type { PolicyData } from '../policy/data/module.ts';
 import type { AuthZENEvaluationRequest } from './types.ts';
 
 // the keys the request is built from; every other key travels as context
