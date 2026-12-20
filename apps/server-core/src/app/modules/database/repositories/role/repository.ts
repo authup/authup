@@ -7,7 +7,7 @@
 
 import type { Realm, Role } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
-import type { PermissionPolicyBinding } from '@authup/access';
+import type { Grant } from '@authup/access';
 import type { Repository } from 'typeorm';
 import type { IRoleRepository } from '../../../../../core/index.ts';
 import {
@@ -41,7 +41,7 @@ export class RoleRepositoryAdapter extends EntityRepositoryAdapter<Role> impleme
         this.cache = cache;
     }
 
-    async getBoundPermissions(entity: string | Role): Promise<PermissionPolicyBinding[]> {
+    async getBoundPermissions(entity: string | Role): Promise<Grant[]> {
         const id = typeof entity === 'string' ? entity : entity.id;
 
         return loadBoundPermissions({
@@ -54,7 +54,7 @@ export class RoleRepositoryAdapter extends EntityRepositoryAdapter<Role> impleme
         });
     }
 
-    async getBoundPermissionsForMany(entities: (string | Role)[]): Promise<PermissionPolicyBinding[]> {
+    async getBoundPermissionsForMany(entities: (string | Role)[]): Promise<Grant[]> {
         const results = await Promise.all(entities.map((entity) => this.getBoundPermissions(entity)));
 
         return results.flat();

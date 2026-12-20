@@ -13,7 +13,7 @@ import type {
     PolicyValidators,
 } from '../policy/index.ts';
 import type { RealmScope } from '../realm-scope/index.ts';
-import type { PermissionPolicyBinding } from '../permission/grant/index.ts';
+import type { Grant } from '../permission/grant/index.ts';
 import type { AUTHORIZATION_CHECK_GRANTED } from './constants.ts';
 
 /**
@@ -121,12 +121,12 @@ export type AuthorizationSnapshot = {
      * One binding per definition: the definition-layer trees. A definition
      * applies no realm reach, so a `realmScope` here is refused.
      */
-    definitions: PermissionPolicyBinding[],
+    definitions: Grant[],
     /**
      * One binding per introspected grant: its realm reach and junction trees.
      * Each is evaluated under the `permission` of the definition it names.
      */
-    grants?: PermissionPolicyBinding[],
+    grants?: Grant[],
 };
 
 export type AuthorizationSnapshotInput = {

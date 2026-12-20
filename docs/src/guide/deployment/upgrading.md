@@ -23,6 +23,10 @@ server or was internal.
 | `definePolicyWithType(type, options)` | renamed to `definePolicy(type, options)` |
 | `defineAttributesPolicy(options)` | `definePolicy(BuiltInPolicyType.ATTRIBUTES, options)` |
 | `IdentityPermissionBindingPolicyEvaluator` | renamed to `PermissionBindingPolicyEvaluator` |
+| `PermissionPolicyBinding` | renamed to `Grant` |
+| `PermissionPolicyBindingAggregated` | renamed to `PermissionGrants` |
+| `aggregatePermissionPolicyBindings` | renamed to `aggregateGrants` |
+| `isPermissionPolicyBinding`, `isPermissionPolicyBindingEqual` | renamed to `isGrant`, `isGrantEqual` |
 | the `parseAuthorization*` functions, the `authorization*Schema` zod schemas, the input validators, `containsWithheldPolicy`, `containsBindingCheck` | removed (internal) |
 | the `REMOTE_POLICY_*` constants other than `REMOTE_POLICY_TYPE`, and `AUTHZEN_DECISION_POINT_*` | removed (internal defaults) |
 

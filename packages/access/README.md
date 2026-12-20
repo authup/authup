@@ -234,7 +234,7 @@ Every policy accepts `invert`. Policy data is a `PolicyData` bag keyed by the ty
 | `PermissionBindingPolicyEvaluator` | class | Decides `permissionBinding` from the grants carried on the identity data |
 | `PolicyData`, `PolicyInput`, `IdentityPolicyData` | class, type | The evaluation data bag |
 | `RealmScope`, `realmScopeMatches`, `normalizeRealmScope`, `compareRealmScope`, `minRealmScope`, `maxRealmScope` | enum, function | Realm reach |
-| `aggregatePermissionPolicyBindings`, `grantDominates`, `buildPermissionKey` | function | Grant aggregation and comparison |
+| `aggregateGrants`, `grantDominates`, `buildPermissionKey` | function | Grant aggregation and comparison |
 | `PermissionError`, `PolicyError`, `isPermissionError`, `isPolicyError` | class, function | Errors (both extend `AuthupError` from `@authup/errors`) |
 | `createPolicyTransitionCollector`, `PolicyTransitionSink` | function, type | Collect the instant at which a `date` or `time` verdict could change |
 

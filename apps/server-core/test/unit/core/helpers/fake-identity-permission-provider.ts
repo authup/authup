@@ -6,7 +6,7 @@
  */
 
 import type { Policy } from '@authup/core-kit';
-import type { PermissionPolicyBinding } from '@authup/access';
+import type { Grant } from '@authup/access';
 import { RealmScope } from '@authup/access';
 import type {
     IIdentityPermissionProvider,
@@ -22,7 +22,7 @@ import type {
 export class FakeIdentityPermissionProvider implements IIdentityPermissionProvider {
     private supersetResult = true;
 
-    private bindings: PermissionPolicyBinding[] = [];
+    private bindings: Grant[] = [];
 
     private junctionPolicy: Policy | undefined;
 
@@ -34,7 +34,7 @@ export class FakeIdentityPermissionProvider implements IIdentityPermissionProvid
         this.supersetResult = value;
     }
 
-    setBindings(bindings: PermissionPolicyBinding[]) {
+    setBindings(bindings: Grant[]) {
         this.bindings = bindings;
     }
 
@@ -49,19 +49,19 @@ export class FakeIdentityPermissionProvider implements IIdentityPermissionProvid
     /**
      * The actor grants each delegation call was handed, in call order.
      */
-    public delegatedGrants: PermissionPolicyBinding[][] = [];
+    public delegatedGrants: Grant[][] = [];
 
     public getForCalls: IdentityPermissionSubject[] = [];
 
     public getForTokenCalls: IdentityToken[] = [];
 
-    async getFor(identity: IdentityPermissionSubject): Promise<PermissionPolicyBinding[]> {
+    async getFor(identity: IdentityPermissionSubject): Promise<Grant[]> {
         this.getForCalls.push(identity);
 
         return this.bindings;
     }
 
-    async getForToken(token: IdentityToken): Promise<PermissionPolicyBinding[]> {
+    async getForToken(token: IdentityToken): Promise<Grant[]> {
         this.getForTokenCalls.push(token);
 
         return this.bindings;
@@ -73,8 +73,8 @@ export class FakeIdentityPermissionProvider implements IIdentityPermissionProvid
     public supersetActors: SupersetActor[] = [];
 
     async isSuperset(
-        parent: PermissionPolicyBinding[],
-        _child: PermissionPolicyBinding[],
+        parent: Grant[],
+        _child: Grant[],
         actor: SupersetActor,
     ): Promise<boolean> {
         this.delegatedGrants.push(parent);
@@ -87,7 +87,7 @@ export class FakeIdentityPermissionProvider implements IIdentityPermissionProvid
      * Manages nothing, so a junction write runs the hold rule.
      */
     async resolveManagerGrant(
-        _parent: PermissionPolicyBinding[],
+        _parent: Grant[],
         _permission: ManagedPermission,
         _actor: SupersetActor,
     ): Promise<ResolveManagerGrantResult | null> {
@@ -95,7 +95,7 @@ export class FakeIdentityPermissionProvider implements IIdentityPermissionProvid
     }
 
     async resolveJunctionGrant(
-        bindings: PermissionPolicyBinding[],
+        bindings: Grant[],
         _options: ResolveJunctionPolicyOptions,
     ): Promise<ResolveJunctionGrantResult> {
         this.delegatedGrants.push(bindings);

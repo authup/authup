@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
-import { RealmScope, isPermissionPolicyBinding } from '../../../src/index.ts';
+import { RealmScope, isGrant } from '../../../src/index.ts';
 
 type Case = [string, unknown];
 
@@ -43,7 +43,7 @@ describe('permission/grant/check', () => {
             { permission: { name: 'x', decisionStrategy } },
         ]),
     ])('accepts %s', (_name, value) => {
-        expect(isPermissionPolicyBinding(value)).toBe(true);
+        expect(isGrant(value)).toBe(true);
     });
 
     it.each<Case>([
@@ -69,6 +69,6 @@ describe('permission/grant/check', () => {
         ['an unknown realmScope', { permission: { name: 'x' }, realmScope: 'all' }],
         ['a null realmScope', { permission: { name: 'x' }, realmScope: null }],
     ])('refuses %s', (_name, value) => {
-        expect(isPermissionPolicyBinding(value)).toBe(false);
+        expect(isGrant(value)).toBe(false);
     });
 });

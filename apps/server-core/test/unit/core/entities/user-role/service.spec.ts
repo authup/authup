@@ -26,7 +26,7 @@ import {
     createNonMasterRealmActor,
 } from '@authup/server-test-kit';
 import type { EvaluatorBehavior } from '@authup/server-test-kit';
-import type { PermissionPolicyBinding, PolicyData } from '@authup/access';
+import type { Grant, PolicyData } from '@authup/access';
 import {
     BuiltInPolicyType,
     PermissionError,
@@ -54,9 +54,9 @@ describe('core/entities/user-role/service', () => {
         });
         identityPermissionProvider = new FakeIdentityPermissionProvider();
         service = new UserRoleService({
-            repository, 
-            roleRepository: new FakeEntityRepository<Role>(), 
-            identityPermissionProvider, 
+            repository,
+            roleRepository: new FakeEntityRepository<Role>(),
+            identityPermissionProvider,
         });
     });
 
@@ -175,9 +175,9 @@ describe('core/entities/user-role/service', () => {
             identityPermissionProviderDeny.setSuperset(false);
 
             const svc = new UserRoleService({
-                repository, 
-                roleRepository: new FakeEntityRepository<Role>(), 
-                identityPermissionProvider: identityPermissionProviderDeny, 
+                repository,
+                roleRepository: new FakeEntityRepository<Role>(),
+                identityPermissionProvider: identityPermissionProviderDeny,
             });
 
             repository.onValidateJoinColumns((data: any) => {
@@ -233,7 +233,7 @@ describe('core/entities/user-role/service', () => {
         const realmB = randomUUID();
         const roleId = randomUUID();
 
-        function createService(roleBindings: PermissionPolicyBinding[]) {
+        function createService(roleBindings: Grant[]) {
             return new UserRoleService({
                 repository,
                 roleRepository: new FakeEntityRepository<Role>(),
@@ -249,7 +249,7 @@ describe('core/entities/user-role/service', () => {
             });
         }
 
-        function ownedBy(realmId: string): PermissionPolicyBinding[] {
+        function ownedBy(realmId: string): Grant[] {
             return [
                 {
                     permission: {
@@ -270,7 +270,7 @@ describe('core/entities/user-role/service', () => {
 
         // The request evaluator's permission_update gate, as system.default
         // decides it: some grant of the actor reaches the permission's realm.
-        function createGate(realmId: string, held: PermissionPolicyBinding[]): EvaluatorBehavior {
+        function createGate(realmId: string, held: Grant[]): EvaluatorBehavior {
             return ({ method, ctx }) => {
                 if (method !== 'evaluate' || ctx.name !== PermissionName.PERMISSION_UPDATE) {
                     return;
@@ -286,7 +286,7 @@ describe('core/entities/user-role/service', () => {
             };
         }
 
-        function createActor(realmId: string, grants: PermissionPolicyBinding[]) {
+        function createActor(realmId: string, grants: Grant[]) {
             const actor = createNonMasterRealmActor(realmId);
 
             actor.grants = async () => grants;
@@ -299,7 +299,7 @@ describe('core/entities/user-role/service', () => {
             return actor;
         }
 
-        function managing(realmScope: `${RealmScope}`): PermissionPolicyBinding {
+        function managing(realmScope: `${RealmScope}`): Grant {
             return {
                 permission: {
                     name: PermissionName.PERMISSION_UPDATE,
@@ -408,19 +408,19 @@ describe('core/entities/user-role/service: owning client (clientMatch)', () => {
 
         [owned, foreign, global] = roleRepository.seed([
             {
-                name: 'owned', 
-                realmId, 
-                clientId, 
+                name: 'owned',
+                realmId,
+                clientId,
             },
             {
-                name: 'foreign', 
-                realmId, 
-                clientId: otherClientId, 
+                name: 'foreign',
+                realmId,
+                clientId: otherClientId,
             },
             {
-                name: 'global', 
-                realmId: null, 
-                clientId: null, 
+                name: 'global',
+                realmId: null,
+                clientId: null,
             },
         ]);
 
@@ -431,9 +431,9 @@ describe('core/entities/user-role/service: owning client (clientMatch)', () => {
     });
 
     const createActor = () => createClientMatchActor({
-        clientId, 
-        realmId, 
-        names, 
+        clientId,
+        realmId,
+        names,
     });
 
     const bind = (role: Role) => repository.seed({

@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PermissionPolicyBinding } from '@authup/access';
+import type { Grant } from '@authup/access';
 import { BuiltInPolicyType, evaluateRecordUpdate } from '@authup/access';
 import type { Identity } from '@authup/core-kit';
 import { isObject } from '@authup/kit';
@@ -17,7 +17,7 @@ export abstract class AbstractEntityService {
      * The actor's grants, or none: an actor whose grants were not resolved can
      * delegate nothing, so a missing resolver denies rather than widens.
      */
-    protected async getActorGrants(actor: ActorContext<unknown>): Promise<PermissionPolicyBinding[]> {
+    protected async getActorGrants(actor: ActorContext<unknown>): Promise<Grant[]> {
         return actor.grants ? actor.grants() : [];
     }
 

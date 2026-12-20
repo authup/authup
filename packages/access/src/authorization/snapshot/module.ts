@@ -6,7 +6,7 @@
  */
 
 import { buildPermissionKey } from '../../permission/grant/index.ts';
-import type { PermissionPolicyBinding } from '../../permission/grant/index.ts';
+import type { Grant } from '../../permission/grant/index.ts';
 import type { BasePolicy } from '../../policy/index.ts';
 import {
     resolveAuthorization,
@@ -64,7 +64,7 @@ export async function buildAuthorizationSnapshot(
     const { catalog, grants } = await parseAuthorizationSnapshotInput(input);
     const resolved = await resolveAuthorization(catalog, grants, options.validators, options.catalogAbsent);
 
-    const definitions : PermissionPolicyBinding[] = [];
+    const definitions : Grant[] = [];
     const permissions = new Set<string>();
 
     for (const binding of resolved.definitions) {
@@ -90,7 +90,7 @@ export async function buildAuthorizationSnapshot(
         definitions.push(toBinding(permission, policies));
     }
 
-    const stored : PermissionPolicyBinding[] = [];
+    const stored : Grant[] = [];
 
     for (const binding of resolved.grants) {
         const permission = toPermission(binding.permission);

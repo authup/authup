@@ -14,10 +14,10 @@ import {
 } from 'vitest';
 import type {
     AuthorizationCheckRealms,
+    Grant,
     IPermissionEvaluator,
     IdentityPolicyData,
     PermissionEvaluationContext,
-    PermissionPolicyBinding,
 } from '@authup/access';
 import {
     BuiltInPolicyType,
@@ -133,7 +133,7 @@ function grant(
     name: string,
     realmScope: `${RealmScope}`,
     overrides: Record<string, any> = {},
-) : PermissionPolicyBinding {
+) : Grant {
     return {
         permission: {
             name,
@@ -145,7 +145,7 @@ function grant(
     };
 }
 
-function setup(definitions: PermissionPolicies[], grants: PermissionPolicyBinding[]) {
+function setup(definitions: PermissionPolicies[], grants: Grant[]) {
     const catalogRepository = new FakeAuthorizationCatalogRepository();
 
     catalogRepository.setDefinitions(definitions);

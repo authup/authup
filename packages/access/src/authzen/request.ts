@@ -6,7 +6,7 @@
  */
 
 import { isObject } from '@authup/kit';
-import type { PermissionPolicyBinding } from '../permission/grant/types.ts';
+import type { Grant } from '../permission/grant/types.ts';
 import { BuiltInPolicyType } from '../policy/built-in/constants.ts';
 import type { IdentityPolicyData } from '../policy/built-in/identity/types.ts';
 import type { PolicyData } from '../policy/data/module.ts';
@@ -47,7 +47,7 @@ export function buildAuthZENEvaluationRequest(
         data.get<IdentityPolicyData | null>(BuiltInPolicyType.IDENTITY) :
         null;
     const binding = data.has(BuiltInPolicyType.PERMISSION_BINDING) ?
-        data.get<PermissionPolicyBinding | null>(BuiltInPolicyType.PERMISSION_BINDING) :
+        data.get<Grant | null>(BuiltInPolicyType.PERMISSION_BINDING) :
         null;
 
     if (!isObject(identity) || !isObject(binding) || typeof binding.permission?.name !== 'string') {

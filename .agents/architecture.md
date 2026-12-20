@@ -180,7 +180,7 @@ Services receive an `ActorContext` instead of a raw HTTP request:
 export type ActorContext<TIdentity = ActorIdentity> = {
     permissionEvaluator: INarrowablePermissionEvaluator;
     identity?: TIdentity;
-    grants?: () => Promise<PermissionPolicyBinding[]>;
+    grants?: () => Promise<Grant[]>;
 };
 ```
 

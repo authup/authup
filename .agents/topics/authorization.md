@@ -143,7 +143,7 @@ the endpoints cannot drift.
 - No foreign-subject form exists; an admin lens over another identity needs its own gate.
 
 **`createAuthorizationEvaluator({ catalog, grants?, identity? }, { validators?, evaluators? })`**
-rebuilds the server's raw `PermissionPolicyBinding` model and runs the same aggregation and
+rebuilds the server's raw `Grant` model and runs the same aggregation and
 evaluators, so parity holds by construction. It shares one internal resolver (catalog to
 bindings) and one evaluator factory with `buildAuthorizationSnapshot` /
 `createAuthorizationSnapshotEvaluator` (#3817), but never goes through a snapshot: its
@@ -432,13 +432,13 @@ ask, so one slow request of its own must not deny everyone else.
 
 Types in `packages/access/src/permission/grant/types.ts`:
 
-- `PermissionPolicyBinding`: one raw grant: `permission` (`name`, `clientId`, `realmId`,
+- `Grant`: one raw grant: `permission` (`name`, `clientId`, `realmId`,
   `decisionStrategy`; identity = `name + clientId + realmId`), `policies` (Layer 1 from
   `auth_permission_policies` via `PermissionDatabaseProvider`, plus the Layer 2 junction
   policy via `getBoundPermissions()`), `realmScope` (`none | own | ownOrNull | any`,
   default `own`).
-- `aggregatePermissionPolicyBindings` groups raw bindings into
-  `PermissionPolicyBindingAggregated` = `{ permission, grants: { realmScope, policy }[] }`.
+- `aggregateGrants` groups raw bindings into
+  `PermissionGrants` = `{ permission, grants: { realmScope, policy }[] }`.
   No lossy collapse: every consumer (binding evaluator, `isSuperset`, junction propagation,
   memory provider) evaluates the disjunction.
 - `realmScope` is a separate factor ANDed with the grant's policy, never folded into the

@@ -15,7 +15,7 @@ import {
 } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
 import type {
-    PermissionPolicyBinding,
+    Grant,
     PolicyEvaluationResult,
     PolicyInput,
     PolicyWithType,
@@ -310,7 +310,7 @@ describe('src/policy/built-in (immutability)', () => {
     });
 
     it('does not write into the frozen policies of an identity grant', async () => {
-        const grants : PermissionPolicyBinding[] = [
+        const grants : Grant[] = [
             {
                 permission,
                 realmScope: 'any',

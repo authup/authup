@@ -6,9 +6,9 @@
  */
 
 import type {
+    Grant,
     IPermissionEvaluator,
     IdentityPolicyData,
-    PermissionPolicyBinding,
     PolicyData,
 } from '@authup/access';
 import {
@@ -38,7 +38,7 @@ import { createClientMatchActor, toNarrowable } from '../../helpers/index.ts';
  * (the service specs use a fake provider that substitutes this logic). Uses `role`
  * identities so only roleRepository.getBoundPermissions is exercised.
  */
-function createProvider(bindingsById: Record<string, PermissionPolicyBinding[]>) {
+function createProvider(bindingsById: Record<string, Grant[]>) {
     const roleRepository = {
         getBoundPermissions: async (id: string) => bindingsById[id] ?? [],
         getBoundPermissionsForMany: async () => [],
@@ -246,7 +246,7 @@ describe('core/identity/permission — IdentityPermissionProvider disjunction (#
     describe('isSuperset over realm- and client-owned permissions (#3855)', () => {
         const realmA = 'realm-a';
         const realmB = 'realm-b';
-        const manager = (realmScope: `${RealmScope}`, policies?: PermissionPolicyBinding['policies']) : PermissionPolicyBinding => ({
+        const manager = (realmScope: `${RealmScope}`, policies?: Grant['policies']) : Grant => ({
             permission: {
                 name: PermissionName.PERMISSION_UPDATE,
                 realmId: null,
@@ -258,7 +258,7 @@ describe('core/identity/permission — IdentityPermissionProvider disjunction (#
         const ownedBy = (
             realmId: string,
             clientOwnedReach: `${RealmScope}` = RealmScope.ANY,
-        ) : PermissionPolicyBinding[] => [
+        ) : Grant[] => [
             {
                 permission: {
                     name: 'p1',
@@ -410,7 +410,7 @@ describe('core/identity/permission — IdentityPermissionProvider disjunction (#
         const clientId = randomUUID();
         const otherClientId = randomUUID();
 
-        const manager = (policy?: Record<string, any>) : PermissionPolicyBinding => ({
+        const manager = (policy?: Record<string, any>) : Grant => ({
             permission: {
                 name: PermissionName.PERMISSION_UPDATE,
                 realmId: null,
@@ -419,7 +419,7 @@ describe('core/identity/permission — IdentityPermissionProvider disjunction (#
             realmScope: RealmScope.OWN,
             ...(policy ? { policies: [policy as any] } : {}),
         });
-        const owned = (owner: string) : PermissionPolicyBinding => ({
+        const owned = (owner: string) : Grant => ({
             permission: {
                 name: 'p2',
                 realmId,
@@ -822,8 +822,8 @@ describe('core/identity/permission — the grants a token carries (#3597)', () =
     // A user holding a global permission, one owned by X and one owned by Z
     // directly; a GLOBAL role carrying the same spread; a role owned by Z
     // carrying a global permission.
-    function createUserProvider(childBindings: PermissionPolicyBinding[] = []) {
-        const roleBindings: Record<string, PermissionPolicyBinding[]> = {
+    function createUserProvider(childBindings: Grant[] = []) {
+        const roleBindings: Record<string, Grant[]> = {
             'r-global': [
                 { permission: { name: 'q', clientId: null } },
                 { permission: { name: 'q_x', clientId: X } },
@@ -858,7 +858,7 @@ describe('core/identity/permission — the grants a token carries (#3597)', () =
         });
     }
 
-    const names = (bindings: PermissionPolicyBinding[]) => bindings.map((b) => b.permission.name).sort();
+    const names = (bindings: Grant[]) => bindings.map((b) => b.permission.name).sort();
 
     it('loads all assignments even when the identity object carries client metadata', async () => {
         const identity: IdentityPolicyData = {

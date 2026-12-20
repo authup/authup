@@ -12,12 +12,12 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type {
     AuthorizationSnapshot,
+    Grant,
     IPermissionEvaluator,
     IPolicyEvaluator,
     IdentityPolicyData,
     PermissionCompileContext,
     PermissionEvaluationContext,
-    PermissionPolicyBinding,
 } from '../../../src/index.ts';
 import {
     AUTHORIZATION_POLICY_WITHHELD_TYPE,
@@ -89,7 +89,7 @@ function grant(name: string, realmScope: string, policies: string[] = []) {
     };
 }
 
-function binding(name: string, policies?: Policy[], extra: Partial<PermissionPolicyBinding> = {}) : PermissionPolicyBinding {
+function binding(name: string, policies?: Policy[], extra: Partial<Grant> = {}) : Grant {
     return {
         permission: {
             name,

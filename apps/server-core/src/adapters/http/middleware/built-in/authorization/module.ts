@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IPermissionProvider, PermissionPolicyBinding } from '@authup/access';
+import type { Grant, IPermissionProvider } from '@authup/access';
 import { PermissionEvaluator } from '@authup/access';
 import type { Client, Session, User } from '@authup/core-kit';
 import {
@@ -308,8 +308,8 @@ export class AuthorizationMiddleware {
      * since every permission evaluation of the request reads it.
      */
     protected createGrantsResolver(event: IAppEvent): RequestGrantsResolver {
-        let tokenGrants : Promise<PermissionPolicyBinding[]> | undefined;
-        const identityGrants = new Map<string, Promise<PermissionPolicyBinding[]>>();
+        let tokenGrants : Promise<Grant[]> | undefined;
+        const identityGrants = new Map<string, Promise<Grant[]>>();
 
         return (identity) => {
             const token = useRequestTokenPayload(event);

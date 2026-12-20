@@ -7,7 +7,7 @@
 
 import type { Role, User } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
-import type { PermissionPolicyBinding } from '@authup/access';
+import type { Grant } from '@authup/access';
 import type {
     ActorContext,
     EntityRepositoryFindManyResult,
@@ -28,7 +28,7 @@ export interface IUserRepository extends IEntityRepository<User> {
 
     getBoundRoles(entity: string | User): Promise<Role[]>;
 
-    getBoundPermissions(entity: string | User): Promise<PermissionPolicyBinding[]>;
+    getBoundPermissions(entity: string | User): Promise<Grant[]>;
 
     /**
      * Runs `fn` inside one database transaction. Single-row reads on the

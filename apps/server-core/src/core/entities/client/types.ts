@@ -8,7 +8,7 @@
 import type { Client, Realm, Role } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
-import type { PermissionPolicyBinding } from '@authup/access';
+import type { Grant } from '@authup/access';
 import type {
     ActorContext,
     EntityRepositoryFindManyResult,
@@ -52,7 +52,7 @@ export interface IClientRepository extends IEntityRepository<Client> {
 
     getBoundRoles(entity: string | Client): Promise<Role[]>;
 
-    getBoundPermissions(entity: string | Client): Promise<PermissionPolicyBinding[]>;
+    getBoundPermissions(entity: string | Client): Promise<Grant[]>;
 
     /**
      * Runs `fn` inside one database transaction. Single-row reads on the

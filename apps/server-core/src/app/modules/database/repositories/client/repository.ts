@@ -9,7 +9,7 @@ import type { Client, Realm, Role } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
 import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
-import type { PermissionPolicyBinding } from '@authup/access';
+import type { Grant } from '@authup/access';
 import type { Repository } from 'typeorm';
 import type { IClientRepository } from '../../../../../core/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
@@ -109,7 +109,7 @@ export class ClientRepositoryAdapter extends EntityRepositoryAdapter<Client> imp
         });
     }
 
-    async getBoundPermissions(entity: string | Client): Promise<PermissionPolicyBinding[]> {
+    async getBoundPermissions(entity: string | Client): Promise<Grant[]> {
         const id = typeof entity === 'string' ? entity : entity.id;
 
         return loadBoundPermissions({

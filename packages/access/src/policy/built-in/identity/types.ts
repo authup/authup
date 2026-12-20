@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PermissionPolicyBinding } from '../../../permission/grant/types.ts';
+import type { Grant } from '../../../permission/grant/types.ts';
 import type { BasePolicy } from '../../types.ts';
 
 export interface IdentityPolicy extends BasePolicy {
@@ -43,5 +43,5 @@ export type IdentityPolicyData = {
      * its grants with it, and an identity without them holds none we could
      * prove.
      */
-    grants?: PermissionPolicyBinding[]
+    grants?: Grant[]
 };

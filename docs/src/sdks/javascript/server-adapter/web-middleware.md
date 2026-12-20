@@ -103,7 +103,7 @@ export async function handle(request: Request): Promise<Response> {
 
 Without a `catalogCache` every evaluation is denied. `grants` are the token's own `permissions`
 (wire form), passed to the evaluator as they are. `actor.grants()` resolves them against the catalog
-to `PermissionPolicyBinding`s, lazily and once; `narrowGrants` keeps only the grants those bindings name.
+to `Grant`s, lazily and once; `narrowGrants` keeps only the grants those bindings name.
 
 When the catalog cannot be read, an evaluation and `actor.grants()` reject with `UpstreamError`
 (`upstream_error`, HTTP 502), or with `UpstreamTimeoutError` (`upstream_timeout`, HTTP 504) when the

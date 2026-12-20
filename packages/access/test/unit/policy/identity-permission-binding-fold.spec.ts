@@ -12,8 +12,8 @@ import { describe, expect, it } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
 import type {
     BasePolicy,
+    Grant,
     IPolicyEvaluator,
-    PermissionPolicyBinding,
     PolicyEvaluationContext,
     PolicyEvaluationResult,
     PolicyWithType,
@@ -160,7 +160,7 @@ function buildGrantPolicy(policy: Policy, field: string) : BasePolicy | undefine
 }
 
 // the n-th pending term, in list order, reads the row field `f<n>`
-function buildGrants(terms: Term[]) : PermissionPolicyBinding[] {
+function buildGrants(terms: Term[]) : Grant[] {
     let next = 0;
 
     return terms.map((term) => {

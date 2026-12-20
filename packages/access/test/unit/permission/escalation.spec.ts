@@ -6,27 +6,27 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { PermissionGrant, PermissionPolicyBinding } from '../../../src/index.ts';
+import type { Grant, PermissionGrant } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     RealmScope,
-    aggregatePermissionPolicyBindings,
+    aggregateGrants,
     grantDominates,
-    isPermissionPolicyBindingEqual,
+    isGrantEqual,
 } from '../../../src/index.ts';
 
 // Mirrors IdentityPermissionProvider.isSuperset over the aggregated disjunction: every child
 // grant must be dominated by some parent grant (reach >= AND policy provably covered). Uses the
 // shared `grantDominates` so the test cannot drift from production domination semantics.
 function isSupersetPolicyAware(
-    parentBindings: PermissionPolicyBinding[],
-    childBindings: PermissionPolicyBinding[],
+    parentBindings: Grant[],
+    childBindings: Grant[],
 ): boolean {
-    const parentAggregated = aggregatePermissionPolicyBindings(parentBindings);
-    const childAggregated = aggregatePermissionPolicyBindings(childBindings);
+    const parentAggregated = aggregateGrants(parentBindings);
+    const childAggregated = aggregateGrants(childBindings);
 
     for (const childItem of childAggregated) {
-        const parentItem = parentAggregated.find((p) => isPermissionPolicyBindingEqual(p, childItem));
+        const parentItem = parentAggregated.find((p) => isGrantEqual(p, childItem));
 
         if (!parentItem) {
             return false;
@@ -66,10 +66,10 @@ describe('escalation prevention', () => {
     };
 
     it('should allow: unrestricted actor assigning unrestricted role', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             { permission: { name: 'user_read' } },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             { permission: { name: 'user_read' } },
         ];
 
@@ -77,10 +77,10 @@ describe('escalation prevention', () => {
     });
 
     it('should allow: unrestricted actor assigning restricted role', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             { permission: { name: 'user_read' } },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             {
                 permission: { name: 'user_read' },
                 policies: [realmBoundPolicy],
@@ -91,13 +91,13 @@ describe('escalation prevention', () => {
     });
 
     it('should block: restricted actor assigning unrestricted role', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             {
                 permission: { name: 'user_read' },
                 policies: [realmBoundPolicy],
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             { permission: { name: 'user_read' } },
         ];
 
@@ -105,13 +105,13 @@ describe('escalation prevention', () => {
     });
 
     it('should allow: restricted actor assigning equally restricted role', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             {
                 permission: { name: 'user_read' },
                 policies: [realmBoundPolicy],
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             {
                 permission: { name: 'user_read' },
                 policies: [realmBoundPolicy],
@@ -122,7 +122,7 @@ describe('escalation prevention', () => {
     });
 
     it('should allow: identical restrictions filed in different folders', () => {
-        const build = (id: string, folder: Record<string, unknown>): PermissionPolicyBinding[] => {
+        const build = (id: string, folder: Record<string, unknown>): Grant[] => {
             const policy = {
                 type: BuiltInPolicyType.COMPOSITE,
                 id,
@@ -150,13 +150,13 @@ describe('escalation prevention', () => {
         const parentPolicy = { type: BuiltInPolicyType.ATTRIBUTES, id: 'realm-bound-id' };
         const childPolicy = { type: BuiltInPolicyType.ATTRIBUTES, id: 'realm-bound-id' };
 
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             {
                 permission: { name: 'user_read' },
                 policies: [parentPolicy],
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             {
                 permission: { name: 'user_read' },
                 policies: [childPolicy],
@@ -171,13 +171,13 @@ describe('escalation prevention', () => {
     it('should block: restricted actor assigning a role restricted by a DIFFERENT policy', () => {
         // Actor reaches only `department=X`; target confers `department=Y`. Both are policy-bound,
         // but on disjoint scopes — the actor must NOT be able to confer reach it does not hold.
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             {
                 permission: { name: 'user_update' },
                 policies: [policyDeptX],
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             {
                 permission: { name: 'user_update' },
                 policies: [policyDeptY],
@@ -189,14 +189,14 @@ describe('escalation prevention', () => {
 
     it('should block: differing policies even when the actor reaches further (any vs own)', () => {
         // Wider realm reach does not excuse a non-matching policy — domination needs BOTH.
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             {
                 permission: { name: 'user_update' },
                 policies: [policyDeptX],
                 realmScope: RealmScope.ANY,
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             {
                 permission: { name: 'user_update' },
                 policies: [policyDeptY],
@@ -221,13 +221,13 @@ describe('escalation prevention', () => {
             query: { department: 'x' },
         };
 
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             {
                 permission: { name: 'user_update' },
                 policies: [policyRow1],
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             {
                 permission: { name: 'user_update' },
                 policies: [policyRow2],
@@ -240,7 +240,7 @@ describe('escalation prevention', () => {
     it('should allow: a matching policy grant dominates even when another actor grant differs', () => {
         // Disjunction: the actor holds department=X AND department=Y on user_update; assigning a
         // department=Y role is fine because the department=Y grant dominates it (X need not).
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             {
                 permission: { name: 'user_update' },
                 policies: [policyDeptX],
@@ -250,7 +250,7 @@ describe('escalation prevention', () => {
                 policies: [policyDeptY],
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             {
                 permission: { name: 'user_update' },
                 policies: [policyDeptY],
@@ -261,10 +261,10 @@ describe('escalation prevention', () => {
     });
 
     it('should block: actor missing a permission the role has', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             { permission: { name: 'user_read' } },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             { permission: { name: 'user_read' } },
             { permission: { name: 'user_write' } },
         ];
@@ -273,14 +273,14 @@ describe('escalation prevention', () => {
     });
 
     it('should allow: actor with both restricted and unrestricted bindings (merge = unrestricted)', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             {
                 permission: { name: 'user_read' },
                 policies: [realmBoundPolicy],
             },
             { permission: { name: 'user_read' } }, // unrestricted via another role
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             { permission: { name: 'user_read' } },
         ];
 
@@ -288,7 +288,7 @@ describe('escalation prevention', () => {
     });
 
     it('should block: actor has restricted binding, target has unrestricted (even with multiple actor bindings)', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             {
                 permission: { name: 'user_read' },
                 policies: [realmBoundPolicy],
@@ -301,7 +301,7 @@ describe('escalation prevention', () => {
                 }],
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             { permission: { name: 'user_read' } },
         ];
 
@@ -309,7 +309,7 @@ describe('escalation prevention', () => {
     });
 
     it('should handle multiple permissions correctly', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             { permission: { name: 'user_read' } },
             {
                 permission: { name: 'user_write' },
@@ -317,7 +317,7 @@ describe('escalation prevention', () => {
             },
             { permission: { name: 'role_read' } },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             { permission: { name: 'user_read' } },
             {
                 permission: { name: 'user_write' },
@@ -329,14 +329,14 @@ describe('escalation prevention', () => {
     });
 
     it('should block: one permission restricted in parent but unrestricted in child', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             { permission: { name: 'user_read' } },
             {
                 permission: { name: 'user_write' },
                 policies: [realmBoundPolicy],
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             { permission: { name: 'user_read' } },
             { permission: { name: 'user_write' } }, // unrestricted in target
         ];
@@ -350,7 +350,7 @@ describe('escalation prevention', () => {
         // The actor's `any` reach is gated by a policy; it does NOT hold unconditional `any`,
         // so it must not assign a role granting unconditional (any, no-policy). (No collapsed
         // fold can confer this — the child `any` grant is dominated by no parent grant.)
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             { permission: { name: 'user_read' }, realmScope: RealmScope.OWN },
             {
                 permission: { name: 'user_read' },
@@ -358,7 +358,7 @@ describe('escalation prevention', () => {
                 realmScope: RealmScope.ANY,
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             { permission: { name: 'user_read' }, realmScope: RealmScope.ANY },
         ];
 
@@ -366,7 +366,7 @@ describe('escalation prevention', () => {
     });
 
     it('should allow: mixed-grant actor assigning an own no-policy role (own grant dominates)', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             { permission: { name: 'user_read' }, realmScope: RealmScope.OWN },
             {
                 permission: { name: 'user_read' },
@@ -374,7 +374,7 @@ describe('escalation prevention', () => {
                 realmScope: RealmScope.ANY,
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             { permission: { name: 'user_read' }, realmScope: RealmScope.OWN },
         ];
 
@@ -382,7 +382,7 @@ describe('escalation prevention', () => {
     });
 
     it('should allow: mixed-grant actor assigning an any policy-bound role (any+policy grant dominates)', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             { permission: { name: 'user_read' }, realmScope: RealmScope.OWN },
             {
                 permission: { name: 'user_read' },
@@ -390,7 +390,7 @@ describe('escalation prevention', () => {
                 realmScope: RealmScope.ANY,
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             {
                 permission: { name: 'user_read' },
                 policies: [realmBoundPolicy],
@@ -402,10 +402,10 @@ describe('escalation prevention', () => {
     });
 
     it('should block: own-scoped actor assigning an any-scoped role (insufficient reach)', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             { permission: { name: 'user_read' }, realmScope: RealmScope.OWN },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             { permission: { name: 'user_read' }, realmScope: RealmScope.ANY },
         ];
 
@@ -413,7 +413,7 @@ describe('escalation prevention', () => {
     });
 
     it('should respect permission identity: same name, different realmId', () => {
-        const parent: PermissionPolicyBinding[] = [
+        const parent: Grant[] = [
             {
                 permission: {
                     name: 'user_read',
@@ -421,7 +421,7 @@ describe('escalation prevention', () => {
                 },
             },
         ];
-        const child: PermissionPolicyBinding[] = [
+        const child: Grant[] = [
             {
                 permission: {
                     name: 'user_read',

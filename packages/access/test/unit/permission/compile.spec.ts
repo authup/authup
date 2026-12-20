@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { ICondition, IFilter, IFilters } from '@rapiq/core';
 import { compileFilters } from '@rapiq/adapter-memory';
 import { DecisionStrategy } from '@authup/kit';
-import type { PermissionPolicyBinding } from '../../../src/index.ts';
+import type { Grant } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
@@ -28,7 +28,7 @@ const identityData = {
     realmId: 'c641912c-21e5-4cb4-84b6-169e2b2bb023',
 };
 
-const abilities : PermissionPolicyBinding[] = [
+const abilities : Grant[] = [
     { permission: { name: 'user_create' } },
     {
         permission: { name: 'user_edit' },
@@ -129,7 +129,7 @@ describe('src/permission/evaluator (compile, not evaluable)', () => {
     const attributes = definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
     const unregistered = { type: 'unregistered' };
 
-    const bindings : PermissionPolicyBinding[] = [
+    const bindings : Grant[] = [
         {
             permission: { name: 'affirmative' },
             policies: [
@@ -288,12 +288,12 @@ describe('src/permission/evaluator (compile, a not evaluable grant with an open 
         }),
     });
 
-    const unevaluableGrant = (name: string) : PermissionPolicyBinding => ({
+    const unevaluableGrant = (name: string) : Grant => ({
         permission: { name },
         realmScope: 'own',
         policies: [{ type: 'unregistered' }],
     });
-    const plainGrant = (name: string) : PermissionPolicyBinding => ({
+    const plainGrant = (name: string) : Grant => ({
         permission: { name },
         realmScope: 'own',
     });
@@ -348,7 +348,7 @@ describe('src/permission/evaluator (compile, a not evaluable grant with an open 
 // still decides where the permission passes, so the read stays one filtered query.
 describe('src/permission/evaluator (compile, a not evaluable grant next to a working one)', () => {
     const visible = definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { visible: true } });
-    const grants : PermissionPolicyBinding[] = ['plain', 'negatedParent'].flatMap((name) => [
+    const grants : Grant[] = ['plain', 'negatedParent'].flatMap((name) => [
         {
             permission: { name },
             realmScope: 'any',

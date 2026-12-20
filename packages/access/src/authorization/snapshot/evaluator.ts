@@ -7,7 +7,7 @@
 
 import type { IPermissionEvaluator } from '../../permission/evaluator/index.ts';
 import { buildPermissionKey } from '../../permission/grant/index.ts';
-import type { BasePermission, PermissionPolicyBinding } from '../../permission/grant/index.ts';
+import type { BasePermission, Grant } from '../../permission/grant/index.ts';
 import type { BasePolicy } from '../../policy/index.ts';
 import {
     createResolvedAuthorizationEvaluator,
@@ -25,7 +25,7 @@ import { parseAuthorizationSnapshotEvaluatorInput } from './schema.ts';
  * registry. Null when one does not project: the definition then denies.
  */
 async function reprojectDefinitionPolicies(
-    binding: PermissionPolicyBinding,
+    binding: Grant,
     validators: AuthorizationEvaluatorOptions['validators'],
 ) : Promise<BasePolicy[] | null> {
     const policies : BasePolicy[] = [];
@@ -48,7 +48,7 @@ async function reprojectDefinitionPolicies(
  * read as "holds no such grant".
  */
 async function reprojectGrantPolicies(
-    binding: PermissionPolicyBinding,
+    binding: Grant,
     validators: AuthorizationEvaluatorOptions['validators'],
 ) : Promise<BasePolicy[]> {
     const policies : BasePolicy[] = [];
@@ -87,8 +87,8 @@ export async function createAuthorizationSnapshotEvaluator(
     const parsed = await parseAuthorizationSnapshotEvaluatorInput(input);
     const { identity } = parsed;
 
-    const definitions : PermissionPolicyBinding[] = [];
-    const definitionsUnresolved : PermissionPolicyBinding[] = [];
+    const definitions : Grant[] = [];
+    const definitionsUnresolved : Grant[] = [];
     const permissions = new Map<string, BasePermission>();
 
     for (const entry of parsed.snapshot.definitions) {
@@ -110,7 +110,7 @@ export async function createAuthorizationSnapshotEvaluator(
         definitions.push(toBinding(permission, policies));
     }
 
-    const grants : PermissionPolicyBinding[] = [];
+    const grants : Grant[] = [];
 
     for (const entry of parsed.snapshot.grants ?? []) {
         const permission = permissions.get(buildPermissionKey(toPermission(entry.permission)));

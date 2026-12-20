@@ -8,9 +8,9 @@
 import type {
     AuthorizationPolicy,
     BasePolicy,
+    Grant,
     IPermissionEvaluator,
     PermissionEvaluationContext,
-    PermissionPolicyBinding,
 } from '@authup/access';
 import { BuiltInPolicyType, RealmScope, createAuthorizationEvaluator } from '@authup/access';
 import type { Client } from '@authup/core-kit';
@@ -70,7 +70,7 @@ export async function createClientMatchActor(options: ClientMatchActorOptions): 
         ...(options.grants ?? []),
     ];
 
-    const bindings: PermissionPolicyBinding[] = grants.map((grant) => ({
+    const bindings: Grant[] = grants.map((grant) => ({
         permission: {
             name: grant.name,
             realmId: null,

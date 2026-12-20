@@ -7,12 +7,12 @@
 
 import { ScopeName } from '@authup/core-kit';
 import type {
+    Grant,
     IPermissionEvaluator,
     IdentityPolicyData,
     PermissionCompileContext,
     PermissionCompileResult,
     PermissionEvaluationContext,
-    PermissionPolicyBinding,
 } from '@authup/access';
 import {
     BuiltInPolicyType,
@@ -29,12 +29,12 @@ export class RequestPermissionEvaluator implements INarrowablePermissionEvaluato
 
     protected evaluator: IPermissionEvaluator;
 
-    protected keepGrant: (grant: PermissionPolicyBinding) => boolean;
+    protected keepGrant: (grant: Grant) => boolean;
 
     constructor(
         event: IAppEvent,
         evaluator: IPermissionEvaluator,
-        keepGrant: (grant: PermissionPolicyBinding) => boolean = () => true,
+        keepGrant: (grant: Grant) => boolean = () => true,
     ) {
         this.event = event;
         this.evaluator = evaluator;
@@ -46,7 +46,7 @@ export class RequestPermissionEvaluator implements INarrowablePermissionEvaluato
      * `grants` names: a filter over what the request resolved, so it can
      * only narrow.
      */
-    narrowGrants(grants: PermissionPolicyBinding[]) : RequestPermissionEvaluator {
+    narrowGrants(grants: Grant[]) : RequestPermissionEvaluator {
         return new RequestPermissionEvaluator(
             this.event,
             this.evaluator,
@@ -150,7 +150,7 @@ export function useRequestPolicyIdentity(event: IAppEvent) : RequestIdentity | u
 export async function useRequestPolicyGrants(
     event: IAppEvent,
     identity: Pick<IdentityPolicyData, 'type' | 'id'>,
-) : Promise<PermissionPolicyBinding[]> {
+) : Promise<Grant[]> {
     if (!useRequestScopes(event).includes(ScopeName.GLOBAL)) {
         return [];
     }

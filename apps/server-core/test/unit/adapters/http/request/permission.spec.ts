@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IdentityPolicyData, PermissionPolicyBinding } from '@authup/access';
+import type { Grant, IdentityPolicyData } from '@authup/access';
 import {
     BuiltInPolicyType,
     PolicyData,
@@ -25,7 +25,7 @@ import {
     useRequestPolicyGrants,
 } from '../../../../../src/adapters/http/request/index.ts';
 
-const grants : PermissionPolicyBinding[] = [{ permission: { name: 'test' }, realmScope: 'any' }];
+const grants : Grant[] = [{ permission: { name: 'test' }, realmScope: 'any' }];
 
 // The request helpers under test only read/write `event.store`.
 function createEvent(): IAppEvent {
@@ -97,7 +97,7 @@ describe('RequestPermissionEvaluator', () => {
     });
 
     it('should narrow the grants to those named, and never beyond the request\'s own', async () => {
-        const held : PermissionPolicyBinding[] = [
+        const held : Grant[] = [
             { permission: { name: 'test' }, realmScope: 'own' },
             {
                 permission: { name: 'test' },

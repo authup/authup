@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PermissionError, PermissionPolicyBinding } from '@authup/access';
+import type { Grant, PermissionError } from '@authup/access';
 import { evaluateRecord, isPermissionError } from '@authup/access';
 import { flattenIssueItems } from '@ebec/core';
 import { IdentityType } from '@authup/core-kit';
@@ -34,7 +34,7 @@ export type ForwardAuthControllerContext = {
     logger?: Logger,
 };
 
-function isGlobalPermission(binding: PermissionPolicyBinding, name: string) : boolean {
+function isGlobalPermission(binding: Grant, name: string) : boolean {
     return binding.permission.name === name &&
         !binding.permission.realmId &&
         !binding.permission.clientId;

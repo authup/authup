@@ -17,25 +17,25 @@ export type BasePermission = {
 };
 
 /**
- * A raw permission grant: one permission with its policies and realm reach, as loaded from a
- * role/identity junction. `aggregatePermissionPolicyBindings` groups these per permission into
- * a `PermissionPolicyBindingAggregated` (the lossless disjunction of grants).
+ * A grant in its raw form: it names its permission and carries that grant's policies and realm
+ * reach, as loaded from a role/identity junction. `aggregateGrants` groups these per permission
+ * into a `PermissionGrants` (the lossless disjunction of grants).
  */
-export type PermissionPolicyBinding = {
+export type Grant = {
     permission: BasePermission,
     policies?: BasePolicy[],
     /**
      * Relative realm reach of this grant (none/own/ownOrNull/any). Absent coerces to the
-     * most restrictive `own` (fail-closed). NOT part of the binding identity key
-     * (see isPermissionPolicyBindingEqual).
+     * most restrictive `own` (fail-closed). NOT part of the grant identity key
+     * (see isGrantEqual).
      */
     realmScope?: `${RealmScope}`,
 };
 
 /**
- * One disjunction term of an aggregated binding: a single grant's realm reach paired with its
- * own (single) policy. A disjunction-aware consumer ORs `realmScopeMatches(realmScope) ∧ policy`
- * across the grants of a permission.
+ * A grant in its grouped form, one entry of a `PermissionGrants`: the permission is named by the
+ * group, the realm reach is normalized and the policies are folded into one. A disjunction-aware
+ * consumer ORs `realmScopeMatches(realmScope) ∧ policy` across the grants of a permission.
  */
 export type PermissionGrant = {
     /** Relative realm reach (none/own/ownOrNull/any), normalized — fail-closed default `own`. */
@@ -49,12 +49,10 @@ export type PermissionGrant = {
 };
 
 /**
- * A permission together with the actor's disjunction of grants for it. Output of
- * `aggregatePermissionPolicyBindings` — the honest, lossless replacement for the collapsed
- * `PermissionPolicyBinding` (no top-level realmScope/policies; the access decision is the
- * OR over `grants`).
+ * A permission together with every grant of it, the output of `aggregateGrants`. It carries no
+ * top-level realm reach or policies: the access decision is the OR over `grants`.
  */
-export type PermissionPolicyBindingAggregated = {
+export type PermissionGrants = {
     permission: BasePermission,
     grants: PermissionGrant[],
 };

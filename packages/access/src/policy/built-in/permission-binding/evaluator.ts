@@ -6,8 +6,8 @@
  */
 
 import type { Issue } from '@ebec/core';
-import type { PermissionPolicyBinding, PermissionPolicyBindingAggregated } from '../../../permission/grant/types.ts';
-import { aggregatePermissionPolicyBindings } from '../../../permission/grant/index.ts';
+import type { Grant, PermissionGrants } from '../../../permission/grant/types.ts';
+import { aggregateGrants } from '../../../permission/grant/index.ts';
 import { RealmScope, normalizeRealmScope } from '../../../realm-scope/index.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
 import { LocalPolicyDecisionPoint } from '../../evaluation/engine/index.ts';
@@ -72,7 +72,7 @@ export class PermissionBindingPolicyEvaluator implements IPolicyEvaluator {
         return [BuiltInPolicyType.PERMISSION_BINDING];
     }
 
-    async accessData(ctx: PolicyEvaluationContext) : Promise<PermissionPolicyBindingAggregated | null> {
+    async accessData(ctx: PolicyEvaluationContext) : Promise<PermissionGrants | null> {
         if (!ctx.data.has(BuiltInPolicyType.PERMISSION_BINDING)) {
             return null;
         }
@@ -81,7 +81,7 @@ export class PermissionBindingPolicyEvaluator implements IPolicyEvaluator {
             return ctx.data.get(BuiltInPolicyType.PERMISSION_BINDING);
         }
 
-        const data = ctx.data.get<PermissionPolicyBindingAggregated>(BuiltInPolicyType.PERMISSION_BINDING);
+        const data = ctx.data.get<PermissionGrants>(BuiltInPolicyType.PERMISSION_BINDING);
 
         ctx.data.set(BuiltInPolicyType.PERMISSION_BINDING, data);
         ctx.data.setValidated(BuiltInPolicyType.PERMISSION_BINDING);
@@ -96,7 +96,7 @@ export class PermissionBindingPolicyEvaluator implements IPolicyEvaluator {
     accessGrants(
         ctx: PolicyEvaluationContext,
         identity: IdentityPolicyData,
-    ) : PermissionPolicyBinding[] {
+    ) : Grant[] {
         if (!identity.grants) {
             throw new PolicyError('The identity grants are missing', undefined, [
                 definePolicyIssueItem({
@@ -145,7 +145,7 @@ export class PermissionBindingPolicyEvaluator implements IPolicyEvaluator {
             };
         }
 
-        let grants : PermissionPolicyBinding[];
+        let grants : Grant[];
 
         try {
             grants = this.accessGrants(ctx, identity);
@@ -174,7 +174,7 @@ export class PermissionBindingPolicyEvaluator implements IPolicyEvaluator {
             return { success: maybeInvertPolicyOutcome(false, policy.invert) };
         }
 
-        const [aggr] = aggregatePermissionPolicyBindings(identityBindings);
+        const [aggr] = aggregateGrants(identityBindings);
 
         if (!aggr) {
             return { success: maybeInvertPolicyOutcome(false, policy.invert) };
