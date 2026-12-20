@@ -84,6 +84,8 @@ export class OAuth2AuthorizeGrant extends OAuth2BaseGrant<OAuth2AuthorizationCod
         const [accessToken, accessTokenPayload] = await this.accessTokenIssuer.issue(issuePayload);
         const [refreshToken, refreshTokenPayload] = await this.refreshTokenIssuer.issue(issuePayload);
 
+        await this.onTokensIssued(authorizationCode, accessTokenPayload, refreshTokenPayload);
+
         const buildContext : OAuth2BearerResponseBuildContext = {
             accessToken,
             accessTokenPayload,
@@ -124,6 +126,17 @@ export class OAuth2AuthorizeGrant extends OAuth2BaseGrant<OAuth2AuthorizationCod
         }
 
         return buildOAuth2BearerTokenResponse(buildContext);
+    }
+
+    /**
+     * Called with the tokens a code was redeemed for, before they are answered.
+     */
+    protected async onTokensIssued(
+        _authorizationCode: OAuth2AuthorizationCode,
+        _accessToken: OAuth2TokenPayload,
+        _refreshToken: OAuth2TokenPayload,
+    ) : Promise<void> {
+        // nothing by default
     }
 
     /**

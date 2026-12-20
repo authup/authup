@@ -13,5 +13,5 @@ export const TranslatorTranslationScopeFrench : NamespaceTranslations<`${ScopeNa
     [ScopeName.OPEN_ID]: 'Connexion OpenID',
     [ScopeName.EMAIL]: 'Adresse e-mail',
     [ScopeName.ROLES]: 'Rôles',
-    [ScopeName.IDENTITY]: 'Profil',
+    [ScopeName.PROFILE]: 'Profil',
 };

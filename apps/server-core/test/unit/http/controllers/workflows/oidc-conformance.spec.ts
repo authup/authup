@@ -85,6 +85,12 @@ describe('OIDC conformance smoke', () => {
         expect(discovery.response_types_supported).toContain('code');
         expect(discovery.subject_types_supported).toContain('public');
         expect(discovery.code_challenge_methods_supported).toEqual(['S256']);
+        expect(discovery.scopes_supported).toEqual(expect.arrayContaining(['openid', 'profile', 'email', 'roles']));
+        expect(discovery.claims_supported).toEqual(expect.arrayContaining(['sub', 'email', 'given_name', 'roles']));
+        expect(discovery.id_token_signing_alg_values_supported).toContain('RS256');
+        expect(discovery.id_token_signing_alg_values_supported).not.toContain('none');
+        expect(discovery.request_parameter_supported).toBe(false);
+        expect(discovery.request_uri_parameter_supported).toBe(false);
 
         // authup extensions (RP-initiated logout, RFC 7009 revocation, RFC 7662)
         expect(discovery.end_session_endpoint.endsWith('/logout')).toBe(true);

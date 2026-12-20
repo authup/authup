@@ -9,17 +9,17 @@ import {
     DContext,
     DController,
     DGet,
+    DPost,
     DTags,
 } from '@routup/decorators';
 import { PermissionError } from '@authup/access';
-import type { User } from '@authup/core-kit';
-import { pickRecord } from '@authup/kit';
 import type { OpenIDClaims } from '@authup/specs';
 import { OAuth2SubKind } from '@authup/specs';
 import type { IAppEvent } from 'routup';
-import { OAuth2OpenIDClaimsBuilder, OAuth2ScopeAttributesResolver } from '../../../../../core/index.ts';
+import type { IOAuth2OpenIDClaimsResolver } from '../../../../../core/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
-import { useRequestIdentityOrFail, useRequestScopes } from '../../../request/index.ts';
+import { useRequestIdentityOrFail, useRequestScopes, useRequestTokenPayload } from '../../../request/index.ts';
+import type { UserInfoControllerContext } from './types.ts';
 
 /**
  * The OIDC userinfo endpoint (advertised via discovery). It serves a FLAT
@@ -34,20 +34,37 @@ import { useRequestIdentityOrFail, useRequestScopes } from '../../../request/ind
 @DTags('auth')
 @DController('/userinfo')
 export class UserInfoController {
+    protected claimsResolver: IOAuth2OpenIDClaimsResolver;
+
+    constructor(ctx: UserInfoControllerContext) {
+        this.claimsResolver = ctx.claimsResolver;
+    }
+
     @DGet('', [ForceLoggedInMiddleware])
-    async get(
-        @DContext() event: IAppEvent,
-    ): Promise<OpenIDClaims & { sub: string }> {
+    async get(@DContext() event: IAppEvent): Promise<OpenIDClaims & { sub: string }> {
+        return this.resolve(event);
+    }
+
+    /**
+     * OpenID Connect Core 5.3: POST is as good as GET, and may carry the token
+     * as the `access_token` form parameter (read by the authorization middleware).
+     */
+    @DPost('', [ForceLoggedInMiddleware])
+    async post(@DContext() event: IAppEvent): Promise<OpenIDClaims & { sub: string }> {
+        return this.resolve(event);
+    }
+
+    protected async resolve(event: IAppEvent): Promise<OpenIDClaims & { sub: string }> {
         const { raw: identity } = useRequestIdentityOrFail(event);
 
         if (identity.type !== OAuth2SubKind.USER) {
             throw new PermissionError({ message: 'The userinfo endpoint serves user tokens only.' });
         }
 
-        const attributes = new OAuth2ScopeAttributesResolver().resolveForUser(useRequestScopes(event));
-        const claims = new OAuth2OpenIDClaimsBuilder().fromUser(
-            pickRecord(identity.data, attributes as (keyof User)[]) as User,
-        );
+        const claims = await this.claimsResolver.resolve(identity, {
+            scope: useRequestScopes(event),
+            clientId: useRequestTokenPayload(event)?.client_id,
+        });
 
         return { ...claims, sub: identity.data.id };
     }

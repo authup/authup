@@ -73,6 +73,8 @@ export enum ErrorCode {
     OAUTH_GRANT_INVALID = 'invalid_grant',
     OAUTH_GRANT_TYPE_UNSUPPORTED = 'unsupported_token_grant_type',
     OAUTH_REQUEST_INVALID = 'invalid_request',
+    OAUTH_REQUEST_NOT_SUPPORTED = 'request_not_supported',
+    OAUTH_REQUEST_URI_NOT_SUPPORTED = 'request_uri_not_supported',
     OAUTH_LOGIN_REQUIRED = 'login_required',
     OAUTH_MFA_REQUIRED = 'mfa_required',
     OAUTH_ACCESS_DENIED = 'access_denied',

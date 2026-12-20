@@ -8,6 +8,7 @@
 export enum CacheOAuth2Prefix {
     AUTHORIZATION_STATE = 'oauth2_authorization_state',
     AUTHORIZATION_CODE = 'oauth2_authorization_code',
+    AUTHORIZATION_CODE_REDEMPTION = 'oauth2_authorization_code_redemption',
     CONSOLE_LOGIN = 'oauth2_console_login',
     DEVICE_CODE = 'oauth2_device_code',
     DEVICE_USER_CODE = 'oauth2_device_user_code',

@@ -18,25 +18,17 @@ type ScopeFields<T extends ObjectLiteral = ObjectLiteral> = {
 
 export class OAuth2ScopeAttributesResolver {
     protected clientAttributes : ScopeFields<Client> = {
-        [ScopeName.IDENTITY]: ['name'],
+        [ScopeName.PROFILE]: ['name'],
         [ScopeName.OPEN_ID]: ['name', 'displayName', 'updatedAt', 'active'],
     };
 
+    /**
+     * `openid` alone names the subject and nothing about the person (OpenID
+     * Connect Core 5.4), so it has no entry.
+     */
     protected userAttributes : ScopeFields<User> = {
-        [ScopeName.IDENTITY]: ['name', 'displayName', 'lastName', 'firstName', 'updatedAt', 'locale', 'colorMode'],
+        [ScopeName.PROFILE]: ['name', 'displayName', 'lastName', 'firstName', 'updatedAt', 'locale', 'colorMode'],
         [ScopeName.EMAIL]: ['email', 'emailVerified'],
-        [ScopeName.OPEN_ID]: [
-            'name',
-            'updatedAt',
-            'firstName',
-            'lastName',
-            'displayName',
-            'active',
-            'email',
-            'emailVerified',
-            'locale',
-            'colorMode',
-        ],
     };
 
     /**

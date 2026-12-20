@@ -52,6 +52,8 @@ export const TranslatorTranslationErrorFrench : NamespaceTranslations<`${ErrorCo
     [ErrorCode.OAUTH_GRANT_INVALID]: 'L\'autorisation d\'accès est invalide.',
     [ErrorCode.OAUTH_GRANT_TYPE_UNSUPPORTED]: 'Le type d\'autorisation n\'est pas pris en charge.',
     [ErrorCode.OAUTH_REQUEST_INVALID]: 'La requête est invalide.',
+    [ErrorCode.OAUTH_REQUEST_NOT_SUPPORTED]: 'Le paramètre request n\'est pas pris en charge.',
+    [ErrorCode.OAUTH_REQUEST_URI_NOT_SUPPORTED]: 'Le paramètre request_uri n\'est pas pris en charge.',
     [ErrorCode.OAUTH_LOGIN_REQUIRED]: 'Vous devez vous connecter pour continuer.',
     [ErrorCode.OAUTH_MFA_REQUIRED]: 'Un second facteur est requis pour continuer.',
     [ErrorCode.OAUTH_ACCESS_DENIED]: 'Vous n\'êtes pas autorisé à accéder à cette application.',

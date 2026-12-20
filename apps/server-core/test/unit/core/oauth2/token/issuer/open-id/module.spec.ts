@@ -17,6 +17,7 @@ import {
 import { OAuth2OpenIDTokenIssuer } from '../../../../../../../src/core/oauth2/token/issuer/open-id/module.ts';
 import type { OAuth2OpenIDTokenIssuerContext } from '../../../../../../../src/core/oauth2/token/issuer/open-id/types.ts';
 import { FakeIdentityResolver } from '../../../../helpers/fake-identity-resolver.ts';
+import { OAuth2OpenIDClaimsResolver } from '../../../../../../../src/core/oauth2/openid/resolver.ts';
 import { FakeOAuth2TokenRepository } from '../../../../helpers/fake-oauth2-token-repository.ts';
 import { FakeOAuth2TokenSigner } from '../../../../helpers/fake-oauth2-token-signer.ts';
 
@@ -75,6 +76,7 @@ describe('OAuth2OpenIDTokenIssuer', () => {
             repository,
             signer,
             identityResolver: new FakeIdentityResolver(),
+            claimsResolver: new OAuth2OpenIDClaimsResolver({ identityRoleProvider: { getRolesFor: async () => [] } }),
             ...overrides,
         });
     }
@@ -131,6 +133,7 @@ describe('OAuth2OpenIDTokenIssuer', () => {
                 {
                     sub: userId,
                     realm_id: realmId,
+                    scope: 'openid profile email',
                 },
                 identity,
             );
@@ -144,6 +147,22 @@ describe('OAuth2OpenIDTokenIssuer', () => {
             expect(insertCall.email).toBe('john@example.com');
             expect(insertCall.auth_time).toBeGreaterThanOrEqual(before);
             expect(insertCall.auth_time).toBeLessThanOrEqual(Math.floor(Date.now() / 1000));
+        });
+
+        it('should carry no claim about the person for openid alone', async () => {
+            await createIssuer().issueWithIdentity({
+                sub: userId,
+                realm_id: realmId,
+                scope: 'openid',
+            }, identity);
+
+            const [payload] = repository.insertCalls;
+
+            expect(payload.sub).toBe(userId);
+
+            for (const claim of ['name', 'given_name', 'family_name', 'nickname', 'preferred_username', 'email', 'email_verified', 'updated_at']) {
+                expect(payload, claim).not.toHaveProperty(claim);
+            }
         });
 
         it('should preserve an explicit auth_time verbatim (not overwrite with issuance time)', async () => {

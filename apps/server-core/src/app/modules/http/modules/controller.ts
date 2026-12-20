@@ -272,7 +272,7 @@ export class HTTPControllerModule {
                 this.createRegisterController(container),
                 this.createLogoutController(container),
                 this.createAuthenticatorChallengeController(container),
-                this.createUserInfoController(),
+                this.createUserInfoController(container),
                 this.createAuthorizationController(container),
                 this.createAuthZENController(container),
                 ...this.createForwardAuthControllers(container),
@@ -415,6 +415,7 @@ export class HTTPControllerModule {
         });
 
         return new TokenController({
+            codeRepository: container.resolve(OAuth2InjectionToken.AuthorizationCodeRepository),
             codeVerifier,
             deviceCodeVerifier,
 
@@ -1376,8 +1377,8 @@ export class HTTPControllerModule {
         });
     }
 
-    createUserInfoController() {
-        return new UserInfoController();
+    createUserInfoController(container: IContainer) {
+        return new UserInfoController({ claimsResolver: container.resolve(OAuth2InjectionToken.OpenIDClaimsResolver) });
     }
 
     createPermissionCheckerService(container: IContainer) {

@@ -6,3 +6,6 @@
  */
 
 export * from './claims.ts';
+export * from './constants.ts';
+export * from './resolver.ts';
+export * from './types.ts';

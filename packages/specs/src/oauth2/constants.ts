@@ -141,6 +141,16 @@ export enum OAuth2ErrorCode {
     CONSENT_REQUIRED = 'consent_required',
 
     /**
+     * OIDC Core 1.0 §3.1.2.6: the `request` parameter is not supported.
+     */
+    REQUEST_NOT_SUPPORTED = 'request_not_supported',
+
+    /**
+     * OIDC Core 1.0 §3.1.2.6: the `request_uri` parameter is not supported.
+     */
+    REQUEST_URI_NOT_SUPPORTED = 'request_uri_not_supported',
+
+    /**
      * Authup extension (Auth0 precedent) — the subject must present a
      * second factor to continue. Distinct from login_required so RPs can
      * tell "log in again" from "complete the MFA challenge".

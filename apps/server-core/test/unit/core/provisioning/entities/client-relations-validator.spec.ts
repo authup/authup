@@ -305,3 +305,21 @@ describe('core/provisioning/entities client-owned relations', () => {
         expect(output.roles![0]!.relations).toEqual({ globalPermissions: ['*'] });
     });
 });
+
+describe('core/provisioning/entities/client globalScopes', () => {
+    const run = (globalScopes: string[]) => new ClientProvisioningRelationsValidator().run(
+        { globalScopes } as ClientProvisioningRelations,
+        { group: ValidatorGroup.PROVISIONING },
+    );
+
+    it('should refuse the old name of the profile scope and name the new one', async () => {
+        const error = await run(['openid', 'identity']).then(() => undefined, (e: unknown) => e);
+
+        expect(isValidupError(error)).toBe(true);
+        expect(flattenIssueItems((error as any).issues).map((issue) => issue.message).join()).toContain('use profile');
+    });
+
+    it('should accept the profile scope', async () => {
+        expect((await run(['openid', 'profile'])).globalScopes).toEqual(['openid', 'profile']);
+    });
+});

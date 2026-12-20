@@ -52,6 +52,8 @@ export const TranslatorTranslationErrorSpanish : NamespaceTranslations<`${ErrorC
     [ErrorCode.OAUTH_GRANT_INVALID]: 'La concesión de autorización no es válida.',
     [ErrorCode.OAUTH_GRANT_TYPE_UNSUPPORTED]: 'El tipo de concesión no es compatible.',
     [ErrorCode.OAUTH_REQUEST_INVALID]: 'La solicitud no es válida.',
+    [ErrorCode.OAUTH_REQUEST_NOT_SUPPORTED]: 'El parámetro request no es compatible.',
+    [ErrorCode.OAUTH_REQUEST_URI_NOT_SUPPORTED]: 'El parámetro request_uri no es compatible.',
     [ErrorCode.OAUTH_LOGIN_REQUIRED]: 'Debes iniciar sesión para continuar.',
     [ErrorCode.OAUTH_MFA_REQUIRED]: 'Se requiere un segundo factor para continuar.',
     [ErrorCode.OAUTH_ACCESS_DENIED]: 'No tienes permiso para acceder a esta aplicación.',

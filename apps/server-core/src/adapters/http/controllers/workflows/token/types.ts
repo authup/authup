@@ -17,6 +17,7 @@ import type {
     IKeyStore,
     ILoginThrottleService,
     IOAuth2AccessPolicyEvaluator,
+    IOAuth2AuthorizationCodeRepository,
     IOAuth2AuthorizationCodeVerifier,
     IOAuth2DeviceCodeVerifier,
     IOAuth2MfaLoginService,
@@ -35,6 +36,7 @@ import type { CertificateSource } from '../../../request/index.ts';
 
 export type TokenControllerContext = {
     codeVerifier: IOAuth2AuthorizationCodeVerifier,
+    codeRepository: IOAuth2AuthorizationCodeRepository,
     deviceCodeVerifier: IOAuth2DeviceCodeVerifier,
 
     accessTokenIssuer: IOAuth2TokenIssuer,
