@@ -87,7 +87,7 @@ async function waitUntil(label, seconds, probe) {
         await sleep(500);
     }
 
-    throw new Error(`${label} did not become ready within ${seconds}s.`);
+    throw new Error(`Timed out after ${seconds}s waiting for ${label}.`);
 }
 
 function answers(url) {
@@ -157,19 +157,21 @@ function buildProvisioning() {
     };
 }
 
-async function startAuthup(directory) {
+function spawnAuthup(directory) {
     const provisioning = path.join(directory, 'provisioning');
 
     fs.mkdirSync(provisioning);
     fs.writeFileSync(path.join(provisioning, 'conformance.json'), JSON.stringify(buildProvisioning()));
 
     const output = fs.openSync(path.join(OUTPUT, 'authup.log'), 'w');
-    const child = spawn(process.execPath, [CLI, 'start'], {
+
+    return spawn(process.execPath, [CLI, 'start'], {
         cwd: directory,
         stdio: ['ignore', output, output],
         env: {
             ...process.env,
             NODE_ENV: 'development',
+            HOST: '0.0.0.0',
             PORT: String(AUTHUP_PORT),
             PUBLIC_URL: AUTHUP_URL,
             INTERNAL_URL: AUTHUP_INTERNAL_URL,
@@ -184,16 +186,10 @@ async function startAuthup(directory) {
             RATE_LIMIT_CLIENT_MAX: '100000',
         },
     });
+}
 
-    await waitUntil('authup', 60, () => {
-        if (child.exitCode !== null) {
-            throw new Error(`authup exited with ${child.exitCode}, see ${path.join(OUTPUT, 'authup.log')}.`);
-        }
-
-        return answers(`${AUTHUP_INTERNAL_URL}readyz`);
-    });
-
-    return child;
+function isRunning(child) {
+    return child.exitCode === null && child.signalCode === null;
 }
 
 async function readClientIds() {
@@ -258,7 +254,10 @@ async function visit(page, item) {
     const password = page.locator('input[type=password]');
     const confirm = page.getByRole('button', { name: CONFIRM }).first();
 
-    for (let idle = 0; idle < 12 && !isBack(); idle++) {
+    // A refused step leaves its button in place, so acting is no progress by itself.
+    const end = Date.now() + 60_000;
+
+    for (let idle = 0; idle < 12 && Date.now() < end && !isBack(); idle++) {
         // A page replaced mid-step (the redirect back) is the ordinary way out.
         const acted = await (async () => {
             if (await password.isVisible()) {
@@ -313,14 +312,21 @@ async function runModule(browser, plan, module) {
     const page = await context.newPage();
     const visited = new Set();
     let screenshot;
-    let info;
+    // Until the suite has finished, its result is an interim one and proves nothing.
+    let result = 'INTERRUPTED';
 
     try {
         await waitUntil(module.testModule, 120, async () => {
-            info = await suite('GET', `info/${id}`);
+            const info = await suite('GET', `info/${id}`);
+
+            if (info.status === 'FINISHED') {
+                result = info.result;
+
+                return true;
+            }
 
             if (info.status !== 'WAITING') {
-                return info.status === 'FINISHED' || info.status === 'INTERRUPTED';
+                return info.status === 'INTERRUPTED';
             }
 
             const { browser: state } = await suite('GET', `runner/${id}`);
@@ -361,7 +367,7 @@ async function runModule(browser, plan, module) {
         .filter((entry) => entry.result === 'WARNING' || entry.result === 'FAILURE')
         .map((entry) => `${entry.src}: ${entry.msg}`.slice(0, 200));
 
-    return { result: info?.result ?? 'INTERRUPTED', findings: [...new Set(findings)].sort() };
+    return { result, findings: [...new Set(findings)].sort() };
 }
 
 async function runPlan(browser, plan, clientIds) {
@@ -417,7 +423,7 @@ function findRegressions(expected, results) {
         for (const [name, { result, findings }] of Object.entries(modules)) {
             const known = expected[plan]?.[name] ?? { result: 'PASSED', findings: [] };
 
-            if (result !== 'PASSED' && result !== known.result) {
+            if (result === 'INTERRUPTED' || (result !== 'PASSED' && result !== known.result)) {
                 output.push(`${name}: ${result}, expected ${known.result}`);
             }
 
@@ -433,6 +439,22 @@ function findRegressions(expected, results) {
 }
 
 // ----------------------------------------------------------
+
+/**
+ * Rejects on a signal, so the cleanup of `main` runs for an aborted run too.
+ * The listeners stay: npm passes Ctrl+C on a second time.
+ */
+function waitForSignal() {
+    const promise = new Promise((_resolve, reject) => {
+        for (const signal of ['SIGINT', 'SIGTERM']) {
+            process.on(signal, () => reject(new Error(`Aborted by ${signal}.`)));
+        }
+    });
+
+    promise.catch(() => undefined);
+
+    return promise;
+}
 
 async function main() {
     if (!fs.existsSync(CLI)) {
@@ -451,11 +473,14 @@ async function main() {
         },
     });
 
+    const aborted = waitForSignal();
+
     let authup;
     let browser;
 
     try {
-        browser = await chromium.launch();
+        // its own handlers would exit before the cleanup
+        browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false });
 
         execFileSync('openssl', [
             'req',
@@ -477,14 +502,26 @@ async function main() {
 
         log(`Starting the suite ${SUITE_VERSION} and authup.`);
         compose('up', '--detach', '--quiet-pull');
-        authup = await startAuthup(directory);
-        await waitUntil('the suite', 180, () => answers(`${SUITE_URL}api/runner/available`));
+        authup = spawnAuthup(directory);
 
-        const clientIds = await readClientIds();
-        const results = Object.fromEntries(await Promise.all(PLANS.map(async (plan) => [
-            plan.name,
-            await runPlan(browser, plan, clientIds),
-        ])));
+        const run = async () => {
+            await waitUntil('authup', 60, () => {
+                if (!isRunning(authup)) {
+                    throw new Error(`authup exited, see ${path.join(OUTPUT, 'authup.log')}.`);
+                }
+
+                return answers(`${AUTHUP_INTERNAL_URL}readyz`);
+            });
+            await waitUntil('the suite', 180, () => answers(`${SUITE_URL}api/runner/available`));
+
+            const clientIds = await readClientIds();
+
+            return Object.fromEntries(await Promise.all(PLANS.map(async (plan) => [
+                plan.name,
+                await runPlan(browser, plan, clientIds),
+            ])));
+        };
+        const results = await Promise.race([run(), aborted]);
 
         fs.writeFileSync(path.join(OUTPUT, 'results.json'), `${JSON.stringify(results, null, 4)}\n`);
 
@@ -506,7 +543,7 @@ async function main() {
     } finally {
         await browser?.close();
 
-        if (authup && authup.exitCode === null) {
+        if (authup && isRunning(authup)) {
             const exited = new Promise((resolve) => {
                 authup.once('exit', resolve);
             });
