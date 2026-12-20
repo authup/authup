@@ -31,7 +31,7 @@ import type { ReadScope, ReadScopeOptions } from './types.ts';
  * no later composition step can drop a conjunct and the appended scope
  * needs no marker to survive.
  */
-export function appendQueryConditions(query: IQuery, ...conditions: ICondition[]) : Query {
+export function appendQueryConditions(query: IQuery, ...conditions: ICondition[]) : IQuery {
     return new Query({
         fields: query.fields,
         filters: query.filters.and(...conditions),

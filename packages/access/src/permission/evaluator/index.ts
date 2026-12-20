@@ -6,4 +6,5 @@
  */
 
 export * from './module.ts';
+export * from './reach.ts';
 export * from './types.ts';
