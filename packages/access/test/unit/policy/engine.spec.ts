@@ -11,7 +11,7 @@ import {
     expect,
     it,
 } from 'vitest';
-import type { AttributesPolicy, BasePolicy } from '../../../src/index.ts';
+import type { AttributesPolicyValue, PolicyConfig } from '../../../src/index.ts';
 import { ErrorCode } from '@authup/errors';
 import { DecisionStrategy } from '@authup/kit';
 import {
@@ -32,14 +32,14 @@ type User = {
 describe('src/policy', () => {
     let enforcer : PolicyEngine;
 
-    let compositePolicy : BasePolicy;
+    let compositePolicy : PolicyConfig;
 
     beforeAll(() => {
         enforcer = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
 
         const attributePolicy = typedPolicy(
             BuiltInPolicyType.ATTRIBUTES,
-            { query: { name: { $eq: 'admin' } } } satisfies AttributesPolicy<User>,
+            { query: { name: { $eq: 'admin' } } } satisfies AttributesPolicyValue<User>,
         );
 
         const attributeNamesPolicy = typedPolicy(
@@ -94,7 +94,7 @@ describe('src/policy', () => {
             },
         };
 
-        const probePolicy = { type: CUSTOM_TYPE } as BasePolicy;
+        const probePolicy = { type: CUSTOM_TYPE } as PolicyConfig;
 
         it('should not write a registration back onto the supplied evaluators', () => {
             const decisionPoint = new LocalPolicyDecisionPoint(PolicyDefaultEvaluators);
@@ -124,15 +124,15 @@ describe('src/policy', () => {
     });
 
     describe('decision points', () => {
-        const unknown = { type: 'unknown-type' } as BasePolicy;
+        const unknown = { type: 'unknown-type' } as PolicyConfig;
         const ctx = () => definePolicyEvaluationContext({ data: new PolicyData({}) });
 
         const recording = (answer: boolean | undefined) => {
-            const calls : BasePolicy[] = [];
+            const calls : PolicyConfig[] = [];
 
             return {
                 calls,
-                async decide(policy: BasePolicy) {
+                async decide(policy: PolicyConfig) {
                     calls.push(policy);
 
                     return typeof answer === 'boolean' ? { success: answer } : undefined;
@@ -145,7 +145,7 @@ describe('src/policy', () => {
             const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators), next] });
 
             const settled = await engine.evaluate(
-                { type: BuiltInPolicyType.IDENTITY, types: ['client'] } as BasePolicy,
+                { type: BuiltInPolicyType.IDENTITY, types: ['client'] } as PolicyConfig,
                 definePolicyEvaluationContext({ data: new PolicyData({ [BuiltInPolicyType.IDENTITY]: { type: 'user', id: 'u1' } }) }),
             );
 
@@ -221,7 +221,7 @@ describe('src/policy', () => {
                 children: [
                     typedPolicy(
                         BuiltInPolicyType.ATTRIBUTES,
-                        { query: { name: { $eq: 'admin' } } } satisfies AttributesPolicy<User>,
+                        { query: { name: { $eq: 'admin' } } } satisfies AttributesPolicyValue<User>,
                     ),
                     typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
                 ],

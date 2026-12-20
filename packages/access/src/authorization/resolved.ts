@@ -20,7 +20,7 @@ import { PermissionEvaluator } from '../permission/evaluator/index.ts';
 import { buildPermissionKey } from '../permission/grant/index.ts';
 import type { BasePermission, Grant } from '../permission/grant/index.ts';
 import { PermissionMemoryProvider } from '../permission/provider/index.ts';
-import type { BasePolicy, IdentityPolicyData } from '../policy/index.ts';
+import type { IdentityPolicyData, PolicyConfig } from '../policy/index.ts';
 import {
     AUTHORIZATION_POLICY_WITHHELD_TYPE,
     BuiltInPolicyType,
@@ -73,7 +73,7 @@ export type ResolvedAuthorization = {
     definitionsUnresolved: Grant[],
 };
 
-export function toPolicy(tree: AuthorizationPolicy) : BasePolicy {
+export function toPolicy(tree: AuthorizationPolicy) : PolicyConfig {
     const {
         invert,
         children,
@@ -93,7 +93,7 @@ export function toPolicy(tree: AuthorizationPolicy) : BasePolicy {
  * so the grant stays a term that cannot be evaluated. Dropping the grant
  * instead would let an inverted binding check pass where the server denies.
  */
-export function withheldPolicy() : BasePolicy {
+export function withheldPolicy() : PolicyConfig {
     return { type: AUTHORIZATION_POLICY_WITHHELD_TYPE };
 }
 
@@ -108,7 +108,7 @@ export function toPermission(input: BasePermission) : BasePermission {
 
 export function toBinding(
     permission: BasePermission,
-    policies: BasePolicy[],
+    policies: PolicyConfig[],
     realmScope?: `${RealmScope}`,
 ) : Grant {
     return {
@@ -189,7 +189,7 @@ export async function resolveAuthorization(
 
         permissions.set(key, permission);
 
-        const policies : BasePolicy[] = [];
+        const policies : PolicyConfig[] = [];
 
         for (const [i, id] of entry.policies.entries()) {
             const tree = trees.get(id);
@@ -229,7 +229,7 @@ export async function resolveAuthorization(
             continue;
         }
 
-        const policies : BasePolicy[] = [];
+        const policies : PolicyConfig[] = [];
 
         for (const id of grant.policies ?? []) {
             if (unevaluable.has(id)) {

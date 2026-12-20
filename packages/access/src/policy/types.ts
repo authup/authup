@@ -12,9 +12,19 @@ import type { Container } from 'validup';
  */
 export type PolicyValidators = Record<string, Container<Record<string, any>>>;
 
-export type BasePolicy<T extends string = string> = {
+/**
+ * One configured policy: the type of the policy it configures, and the
+ * value for that type. The value is everything besides `type`, `invert`
+ * included.
+ *
+ * Open by default, so any policy can be held: name the value to check it.
+ */
+export type PolicyConfig<
+    T extends string = string,
+    V extends Record<string, any> = Record<string, any>,
+> = V & {
     /**
-     * Type describing the policy.
+     * The type of the policy this configures.
      */
     type?: T,
 
@@ -24,7 +34,7 @@ export type BasePolicy<T extends string = string> = {
     invert?: boolean,
 };
 
-export type PolicyWithType<
-    R extends Record<string, any> = Record<string, any>,
-    T extends string = string,
-> = R & BasePolicy<T>;
+/**
+ * What every policy value holds, whatever its type.
+ */
+export type PolicyValue = PolicyConfig<string, Record<never, never>>;

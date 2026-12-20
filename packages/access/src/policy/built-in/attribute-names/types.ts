@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { BasePolicy } from '../../types.ts';
+import type { PolicyValue } from '../../types.ts';
 
-export interface AttributeNamesPolicy extends BasePolicy {
+export interface AttributeNamesPolicyValue extends PolicyValue {
     names: string[],
     /**
      * The resource the names belong to, e.g. an entity type. When the

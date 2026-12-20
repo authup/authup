@@ -10,9 +10,9 @@ import { Container } from 'validup';
 import { z } from 'zod';
 import { DecisionStrategy } from '@authup/kit';
 import { RealmScope } from '../../../realm-scope/index.ts';
-import type { RealmMatchPolicy } from './types.ts';
+import type { RealmMatchPolicyValue } from './types.ts';
 
-export class RealmMatchPolicyValidator extends Container<RealmMatchPolicy> {
+export class RealmMatchPolicyValidator extends Container<RealmMatchPolicyValue> {
     override initialize() {
         super.initialize();
 

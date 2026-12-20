@@ -5,6 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { BasePolicy } from '../../types.ts';
+import type { PolicyValue } from '../../types.ts';
 
-export type ClientMatchPolicy = BasePolicy;
+export type ClientMatchPolicyValue = PolicyValue;

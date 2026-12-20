@@ -11,7 +11,7 @@ import { onChange, useTranslationsForNamespace, useUpdatedAt  } from '@authup/cl
 import { assignFormProperties } from '../../../../core/index.ts';
 import type { Policy } from '@authup/core-kit';
 import { VCFormGroup, VCFormSwitchRow } from '@vuecs/forms';
-import type { RealmMatchPolicy } from '@authup/access';
+import type { RealmMatchPolicyValue } from '@authup/access';
 import AFormInputList from '../../../utility/form-input-list/AFormInputList.vue';
 import { IFieldValidation } from '@ilingo/validup-vue';
 
@@ -35,7 +35,7 @@ export default defineComponent({
 
         const v = useValidup(new Container<typeof form>(), form, { name: 'type' });
 
-        function assign(input: Partial<RealmMatchPolicy> = {}) {
+        function assign(input: Partial<RealmMatchPolicyValue> = {}) {
             const { attributeName, ...data } = input;
             let names : string[] = [];
 

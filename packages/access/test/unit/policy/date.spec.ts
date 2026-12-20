@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { DatePolicy } from '../../../src/index.ts';
+import type { DatePolicyValue } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     DatePolicyEvaluator,
@@ -17,7 +17,7 @@ import {
 
 describe('src/policy/date', () => {
     it('should restrict', async () => {
-        const policy : DatePolicy = {
+        const policy : DatePolicyValue = {
             start: '2024-04-01',
             end: '2024-05-01',
         };
@@ -47,7 +47,7 @@ describe('src/policy/date', () => {
         const output = await validator.run({
             start: '2024-01-01',
             end: '2024-05-01',
-        } satisfies DatePolicy);
+        } satisfies DatePolicyValue);
 
         expect(output.start).toEqual('2024-01-01');
         expect(output.end).toEqual('2024-05-01');
@@ -55,12 +55,12 @@ describe('src/policy/date', () => {
 
     it('should parse options with unknown', async () => {
         const validator = new DatePolicyValidator();
-        const input : DatePolicy & { foo?: string } = {
+        const input : DatePolicyValue & { foo?: string } = {
             start: '2024-01-01',
             end: '2024-05-01',
             foo: 'bar',
         };
-        const output = await validator.run(input) as Partial<DatePolicy> & { foo?: string };
+        const output = await validator.run(input) as Partial<DatePolicyValue> & { foo?: string };
 
         expect(output.start).toEqual('2024-01-01');
         expect(output.end).toEqual('2024-05-01');

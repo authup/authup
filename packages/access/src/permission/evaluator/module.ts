@@ -11,7 +11,7 @@ import { ErrorCode } from '@authup/errors';
 import type { Issue } from '@ebec/core';
 import { defineIssueItem } from '@ebec/core';
 import { DecisionStrategy } from '@authup/kit';
-import type { BasePolicy, CompositePolicy, IPolicyEngine } from '../../policy/index.ts';
+import type { CompositePolicyValue, IPolicyEngine, PolicyConfig } from '../../policy/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
@@ -122,7 +122,7 @@ export class PermissionEvaluator implements IPermissionEvaluator {
             // (a composite for multi-policy Layer-1 bindings, the raw policy for single).
             const grantPolicies = binding.grants
                 .map((grant) => grant.policy)
-                .filter((grantPolicy): grantPolicy is BasePolicy => !!grantPolicy);
+                .filter((grantPolicy): grantPolicy is PolicyConfig => !!grantPolicy);
 
             if (grantPolicies.length < binding.grants.length) {
                 // some grant is policy-free => unrestricted
@@ -139,7 +139,7 @@ export class PermissionEvaluator implements IPermissionEvaluator {
 
             data.set(BuiltInPolicyType.PERMISSION_BINDING, binding);
 
-            const compositePolicy : CompositePolicy = {
+            const compositePolicy : CompositePolicyValue = {
                 type: BuiltInPolicyType.COMPOSITE,
                 decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                 children: grantPolicies,
@@ -279,7 +279,7 @@ export class PermissionEvaluator implements IPermissionEvaluator {
 
             const grantPolicies = binding.grants
                 .map((grant) => grant.policy)
-                .filter((grantPolicy): grantPolicy is BasePolicy => !!grantPolicy);
+                .filter((grantPolicy): grantPolicy is PolicyConfig => !!grantPolicy);
 
             if (grantPolicies.length < binding.grants.length) {
                 // some grant is policy-free => unrestricted
@@ -290,7 +290,7 @@ export class PermissionEvaluator implements IPermissionEvaluator {
 
             data.set(BuiltInPolicyType.PERMISSION_BINDING, binding);
 
-            const compositePolicy : CompositePolicy = {
+            const compositePolicy : CompositePolicyValue = {
                 type: BuiltInPolicyType.COMPOSITE,
                 decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                 children: grantPolicies,

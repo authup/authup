@@ -10,7 +10,7 @@ import { defineIssueItem } from '@ebec/core';
 import type { PolicyEvaluationContext, PolicyEvaluationResult } from '../index.ts';
 import type { PolicyIssue } from '../issue/index.ts';
 import { PolicyError, isPolicyError } from '../error/index.ts';
-import type { BasePolicy } from '../../types.ts';
+import type { PolicyConfig } from '../../types.ts';
 import { isPolicyResultUndecided, readPolicyErrorMessage } from './helpers.ts';
 import { LocalPolicyDecisionPoint } from './local.ts';
 import type { IPolicyDecisionPoint, IPolicyEngine, PolicyEngineOptions } from './types.ts';
@@ -29,7 +29,7 @@ export class PolicyEngine implements IPolicyEngine {
             [new LocalPolicyDecisionPoint()];
     }
 
-    async evaluate(policy: BasePolicy, ctx: PolicyEvaluationContext) : Promise<PolicyEvaluationResult> {
+    async evaluate(policy: PolicyConfig, ctx: PolicyEvaluationContext) : Promise<PolicyEvaluationResult> {
         let output : PolicyEvaluationResult | undefined;
 
         for (const decisionPoint of this.decisionPoints) {
@@ -63,7 +63,7 @@ export class PolicyEngine implements IPolicyEngine {
         };
     }
 
-    async evaluateOrFail(policy: BasePolicy, ctx: PolicyEvaluationContext) : Promise<void> {
+    async evaluateOrFail(policy: PolicyConfig, ctx: PolicyEvaluationContext) : Promise<void> {
         const issues : PolicyIssue[] = [];
 
         try {

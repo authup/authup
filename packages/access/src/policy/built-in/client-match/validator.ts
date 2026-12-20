@@ -8,9 +8,9 @@
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
-import type { ClientMatchPolicy } from './types.ts';
+import type { ClientMatchPolicyValue } from './types.ts';
 
-export class ClientMatchPolicyValidator extends Container<ClientMatchPolicy> {
+export class ClientMatchPolicyValidator extends Container<ClientMatchPolicyValue> {
     override initialize() {
         super.initialize();
 

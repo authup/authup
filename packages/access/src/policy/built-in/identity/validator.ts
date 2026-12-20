@@ -8,9 +8,9 @@
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
-import type { IdentityPolicy } from './types.ts';
+import type { IdentityPolicyValue } from './types.ts';
 
-export class IdentityPolicyValidator extends Container<IdentityPolicy> {
+export class IdentityPolicyValidator extends Container<IdentityPolicyValue> {
     override initialize() {
         this.mount(
             'types',

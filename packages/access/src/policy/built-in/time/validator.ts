@@ -8,10 +8,10 @@
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
-import type { TimePolicy } from './types.ts';
+import type { TimePolicyValue } from './types.ts';
 import { TimePolicyInterval } from './constants.ts';
 
-export class TimePolicyValidator extends Container<TimePolicy> {
+export class TimePolicyValidator extends Container<TimePolicyValue> {
     override initialize() {
         super.initialize();
 

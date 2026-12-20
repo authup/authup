@@ -6,15 +6,15 @@
  */
 
 import type { MongoFiltersParserInput } from '@rapiq/parser-mongo';
-import type { BasePolicy } from '../../types.ts';
+import type { PolicyValue } from '../../types.ts';
 
 export type AttributesPolicyQuery<
     T extends Record<string, any> = Record<string, any>,
 > = MongoFiltersParserInput<T>;
 
-export interface AttributesPolicy<
+export interface AttributesPolicyValue<
     T extends Record<string, any> = Record<string, any>,
-> extends BasePolicy {
+> extends PolicyValue {
     query: AttributesPolicyQuery<T>,
     /**
      * The resource the query reads, e.g. an entity type. When the server

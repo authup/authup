@@ -7,10 +7,10 @@
 
 import type {
     BasePermission,
-    BasePolicy,
     GrantAggregate,
     IPermissionProvider,
     PermissionGetOptions,
+    PolicyConfig,
 } from '@authup/access';
 import {
     aggregateGrants,
@@ -64,7 +64,7 @@ function spellOwner(value: string | null | undefined) : string {
 
 type DefinitionRows = {
     permissions: [BasePermission, string[]][],
-    trees: Record<string, BasePolicy>,
+    trees: Record<string, PolicyConfig>,
 };
 
 export class PermissionDatabaseProvider implements IPermissionProvider, IAuthorizationCatalogRepository {
@@ -109,7 +109,7 @@ export class PermissionDatabaseProvider implements IPermissionProvider, IAuthori
                 relations: { policy: true },
             });
 
-            const policies : BasePolicy[] = [];
+            const policies : PolicyConfig[] = [];
 
             for (const junction of junctions) {
                 if (junction.policy) {
@@ -159,7 +159,7 @@ export class PermissionDatabaseProvider implements IPermissionProvider, IAuthori
         ]);
     }
 
-    async findGrantPolicies() : Promise<BasePolicy[]> {
+    async findGrantPolicies() : Promise<PolicyConfig[]> {
         return this.cache.remember(
             'authorization/grant-policies',
             () => [...CATALOG_TAGS],
@@ -201,7 +201,7 @@ export class PermissionDatabaseProvider implements IPermissionProvider, IAuthori
         };
     }
 
-    protected async readGrantPolicies() : Promise<BasePolicy[]> {
+    protected async readGrantPolicies() : Promise<PolicyConfig[]> {
         const ids = new Set<string>();
 
         for (const target of [RolePermissionEntity, UserPermissionEntity, ClientPermissionEntity]) {

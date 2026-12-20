@@ -6,7 +6,7 @@
 -->
 
 <script lang="ts">
-import type { AttributeNamesPolicy } from '@authup/access';
+import type { AttributeNamesPolicyValue } from '@authup/access';
 import { onChange, useTranslations, useUpdatedAt } from '@authup/client-web-kit';
 import type { Policy } from '@authup/core-kit';
 import { TranslatorTranslationClientKey, TranslatorTranslationNamespace } from '@authup/i18n';
@@ -68,7 +68,7 @@ export default defineComponent({
 
         const v = useValidup(new AttributeNamesPolicyFormValidator(), form, { name: 'type' });
 
-        function assign(data: Partial<AttributeNamesPolicy> = {}) {
+        function assign(data: Partial<AttributeNamesPolicyValue> = {}) {
             v.fields.resource.$model.value = typeof data.resource === 'string' ? data.resource : null;
             v.fields.names.$model.value = Array.isArray(data.names) ? [...data.names] : [];
         }

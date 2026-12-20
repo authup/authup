@@ -7,7 +7,7 @@
 
 import { buildPermissionKey } from '../../permission/grant/index.ts';
 import type { Grant } from '../../permission/grant/index.ts';
-import type { BasePolicy } from '../../policy/index.ts';
+import type { PolicyConfig } from '../../policy/index.ts';
 import {
     resolveAuthorization,
     toBinding,
@@ -68,7 +68,7 @@ export async function buildAuthorizationSnapshot(
     const permissions = new Set<string>();
 
     for (const binding of resolved.definitions) {
-        const policies : BasePolicy[] = [];
+        const policies : PolicyConfig[] = [];
 
         for (const policy of binding.policies ?? []) {
             const next = toSerializablePolicy(policy);

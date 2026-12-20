@@ -12,14 +12,14 @@ import {
     PolicyData,
     definePolicyEvaluationContext,
 } from '../../../src/index.ts';
-import type { AttributesPolicy } from '../../../src/index.ts';
+import type { AttributesPolicyValue } from '../../../src/index.ts';
 
 type User = {
     name: string,
     age: number
 };
 
-const policy : AttributesPolicy<User> = {
+const policy : AttributesPolicyValue<User> = {
     invert: false,
     query: {
         name: { $regex: /t/ },
@@ -48,18 +48,18 @@ describe('src/policy/attributes', () => {
 
     it('should parse options', async () => {
         const validator = new AttributesPolicyValidator();
-        const output = await validator.run({ query: { name: { $eq: 'admin' } } } satisfies AttributesPolicy);
+        const output = await validator.run({ query: { name: { $eq: 'admin' } } } satisfies AttributesPolicyValue);
 
         expect(output.query).toBeDefined();
     });
 
     it('should parse options with unknown', async () => {
         const validator = new AttributesPolicyValidator();
-        const input : AttributesPolicy & { foo?: string } = {
+        const input : AttributesPolicyValue & { foo?: string } = {
             query: { name: { $eq: 'admin' } },
             foo: 'bar',
         };
-        const output = await validator.run(input) as Partial<AttributesPolicy> & { foo?: string };
+        const output = await validator.run(input) as Partial<AttributesPolicyValue> & { foo?: string };
 
         expect(output.query).toBeDefined();
         expect(output.foo).toBeUndefined();
@@ -88,7 +88,7 @@ describe('src/policy/attributes', () => {
     });
 
     it('should compare equality case-sensitively', async () => {
-        const casePolicy : AttributesPolicy<User> = { query: { name: { $eq: 'admin' } } };
+        const casePolicy : AttributesPolicyValue<User> = { query: { name: { $eq: 'admin' } } };
 
         const evaluate = (name: string) => evaluator.evaluate(
             casePolicy,
@@ -101,7 +101,7 @@ describe('src/policy/attributes', () => {
     });
 
     it('should compare $in membership case-sensitively', async () => {
-        const inPolicy : AttributesPolicy<User> = { query: { name: { $in: ['admin', 'root'] } } };
+        const inPolicy : AttributesPolicyValue<User> = { query: { name: { $in: ['admin', 'root'] } } };
 
         const evaluate = (name: string) => evaluator.evaluate(
             inPolicy,
@@ -113,7 +113,7 @@ describe('src/policy/attributes', () => {
     });
 
     it('should support $regex as slash-literal string', async () => {
-        const regexPolicy : AttributesPolicy<User> = { query: { name: { $regex: '/^pet/i' } } };
+        const regexPolicy : AttributesPolicyValue<User> = { query: { name: { $regex: '/^pet/i' } } };
 
         const outcome = await evaluator.evaluate(
             regexPolicy,
@@ -126,7 +126,7 @@ describe('src/policy/attributes', () => {
     it('should keep a $regex string that is not a slash literal as the pattern it is', async () => {
         // two slashes inside a plain pattern are not a literal's delimiters:
         // read as one, the pattern lost everything before the first slash
-        const regexPolicy : AttributesPolicy<User> = { query: { name: { $regex: '^https://trusted.example/' } } };
+        const regexPolicy : AttributesPolicyValue<User> = { query: { name: { $regex: '^https://trusted.example/' } } };
         const evaluate = (name: string) => evaluator.evaluate(
             regexPolicy,
             definePolicyEvaluationContext({ data: new PolicyData({ attributes: { name, age: 30 } }) }),
@@ -152,7 +152,7 @@ describe('src/policy/attributes', () => {
     });
 
     it('should fail with issue for a malformed query', async () => {
-        const malformedPolicy = { query: { name: { $unknownOperator: 'foo' } } } as unknown as AttributesPolicy<User>;
+        const malformedPolicy = { query: { name: { $unknownOperator: 'foo' } } } as unknown as AttributesPolicyValue<User>;
 
         const outcome = await evaluator.evaluate(
             malformedPolicy,

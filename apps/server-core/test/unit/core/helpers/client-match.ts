@@ -7,10 +7,10 @@
 
 import type {
     AuthorizationPolicy,
-    BasePolicy,
     Grant,
     IPermissionEvaluator,
     PermissionEvaluationContext,
+    PolicyConfig,
 } from '@authup/access';
 import { BuiltInPolicyType, RealmScope, createAuthorizationEvaluator } from '@authup/access';
 import type { Client } from '@authup/core-kit';
@@ -77,7 +77,7 @@ export async function createClientMatchActor(options: ClientMatchActorOptions): 
             clientId: null,
         },
         realmScope: grant.realmScope,
-        ...(grant.policy ? { policies: [grant.policy as BasePolicy] } : {}),
+        ...(grant.policy ? { policies: [grant.policy as PolicyConfig] } : {}),
     }));
 
     const names = [...new Set(grants.map((grant) => grant.name))];

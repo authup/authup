@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { BasePolicy } from '../../policy/index.ts';
+import type { PolicyConfig } from '../../policy/index.ts';
 
 const UNSTORABLE = Symbol('unstorable');
 
@@ -81,7 +81,7 @@ function toStorableValue(
     }
 }
 
-export function toSerializablePolicy(input: BasePolicy) : BasePolicy | null {
+export function toSerializablePolicy(input: PolicyConfig) : PolicyConfig | null {
     const output : Record<string, unknown> = {};
 
     for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
@@ -96,9 +96,9 @@ export function toSerializablePolicy(input: BasePolicy) : BasePolicy | null {
         }
 
         if (key === 'children' && Array.isArray(value)) {
-            const children : BasePolicy[] = [];
+            const children : PolicyConfig[] = [];
 
-            for (const child of value as BasePolicy[]) {
+            for (const child of value as PolicyConfig[]) {
                 const next = toSerializablePolicy(child);
 
                 if (!next) {

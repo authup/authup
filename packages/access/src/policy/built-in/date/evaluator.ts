@@ -8,7 +8,7 @@
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
 import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
 import { BuiltInPolicyType } from '../constants.ts';
-import type { DatePolicy } from './types.ts';
+import type { DatePolicyValue } from './types.ts';
 import { DatePolicyValidator } from './validator.ts';
 
 function isBound(value: Date | string | number | null | undefined) : value is Date | string | number {
@@ -37,7 +37,7 @@ function toDate(input: Date | string | number) : Date {
  * midnight after the end day while that day has not passed. Nothing once the
  * end day is behind, since the verdict is final from then on.
  */
-function nextDateTransition(policy: DatePolicy, now: Date) : Date | undefined {
+function nextDateTransition(policy: DatePolicyValue, now: Date) : Date | undefined {
     if (isBound(policy.start)) {
         const start = normalizeDate(toDate(policy.start));
 

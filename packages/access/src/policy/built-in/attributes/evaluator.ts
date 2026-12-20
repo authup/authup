@@ -15,7 +15,7 @@ import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult 
 import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
 import { PolicyIssueCode, definePolicyIssueItem } from '../../evaluation/issue/index.ts';
 import { BuiltInPolicyType } from '../constants.ts';
-import type { AttributesPolicy } from './types.ts';
+import type { AttributesPolicyValue } from './types.ts';
 import { AttributesPolicyValidator } from './validator.ts';
 
 export class AttributesPolicyEvaluator<
@@ -35,7 +35,7 @@ export class AttributesPolicyEvaluator<
     }
 
     async toCondition(value: Record<string, any>) : Promise<ICondition | null> {
-        let policy : AttributesPolicy<T>;
+        let policy : AttributesPolicyValue<T>;
         let condition : ICondition;
 
         try {

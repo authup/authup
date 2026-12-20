@@ -5,27 +5,27 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AttributeNamesPolicy } from './attribute-names/index.ts';
-import type { AttributesPolicy } from './attributes/index.ts';
-import type { ClientMatchPolicy } from './client-match/index.ts';
+import type { AttributeNamesPolicyValue } from './attribute-names/index.ts';
+import type { AttributesPolicyValue } from './attributes/index.ts';
+import type { ClientMatchPolicyValue } from './client-match/index.ts';
 import type { BuiltInPolicyType } from './constants.ts';
-import type { DatePolicy } from './date/index.ts';
-import type { CompositePolicy } from './composite/index.ts';
-import type { IdentityPolicy } from './identity/index.ts';
-import type { PermissionBindingPolicy } from './permission-binding/index.ts';
-import type { RealmMatchPolicy } from './realm-match/index.ts';
-import type { TimePolicy } from './time/index.ts';
+import type { DatePolicyValue } from './date/index.ts';
+import type { CompositePolicyValue } from './composite/index.ts';
+import type { IdentityPolicyValue } from './identity/index.ts';
+import type { PermissionBindingPolicyValue } from './permission-binding/index.ts';
+import type { RealmMatchPolicyValue } from './realm-match/index.ts';
+import type { TimePolicyValue } from './time/index.ts';
 
 type BuiltInPolicyTypeMapRaw<T extends Record<string, any> = Record<string, any>> = {
-    [BuiltInPolicyType.ATTRIBUTES]: AttributesPolicy<T>,
-    [BuiltInPolicyType.ATTRIBUTE_NAMES]: AttributeNamesPolicy,
-    [BuiltInPolicyType.DATE]: DatePolicy,
-    [BuiltInPolicyType.COMPOSITE]: CompositePolicy,
-    [BuiltInPolicyType.TIME]: TimePolicy,
-    [BuiltInPolicyType.IDENTITY]: IdentityPolicy,
-    [BuiltInPolicyType.PERMISSION_BINDING]: PermissionBindingPolicy,
-    [BuiltInPolicyType.REALM_MATCH]: RealmMatchPolicy,
-    [BuiltInPolicyType.CLIENT_MATCH]: ClientMatchPolicy
+    [BuiltInPolicyType.ATTRIBUTES]: AttributesPolicyValue<T>,
+    [BuiltInPolicyType.ATTRIBUTE_NAMES]: AttributeNamesPolicyValue,
+    [BuiltInPolicyType.DATE]: DatePolicyValue,
+    [BuiltInPolicyType.COMPOSITE]: CompositePolicyValue,
+    [BuiltInPolicyType.TIME]: TimePolicyValue,
+    [BuiltInPolicyType.IDENTITY]: IdentityPolicyValue,
+    [BuiltInPolicyType.PERMISSION_BINDING]: PermissionBindingPolicyValue,
+    [BuiltInPolicyType.REALM_MATCH]: RealmMatchPolicyValue,
+    [BuiltInPolicyType.CLIENT_MATCH]: ClientMatchPolicyValue
 };
 
 export type BuiltInPolicyTypeMap<T extends Record<string, any> = Record<string, any>> = {

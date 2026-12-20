@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { RealmMatchPolicy } from '../../../src/index.ts';
+import type { RealmMatchPolicyValue } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     PolicyData,
@@ -16,7 +16,7 @@ import {
 
 describe('src/policy/attribute-realm', () => {
     it('should permit by matching realm', async () => {
-        const config : RealmMatchPolicy = {};
+        const config : RealmMatchPolicyValue = {};
 
         const evaluator = new RealmMatchPolicyEvaluator();
 
@@ -35,7 +35,7 @@ describe('src/policy/attribute-realm', () => {
     });
 
     it('should permit by lazy attribute name matching', async () => {
-        const config : RealmMatchPolicy = { attributeNameStrict: true };
+        const config : RealmMatchPolicyValue = { attributeNameStrict: true };
 
         const evaluator = new RealmMatchPolicyEvaluator();
 
@@ -58,7 +58,7 @@ describe('src/policy/attribute-realm', () => {
     });
 
     it('should restrict due non matching realm', async () => {
-        const config : RealmMatchPolicy = { };
+        const config : RealmMatchPolicyValue = { };
 
         const evaluator = new RealmMatchPolicyEvaluator();
 
@@ -77,7 +77,7 @@ describe('src/policy/attribute-realm', () => {
     });
 
     it('should restrict a master-realm actor on a non-matching realm (no master privilege)', async () => {
-        const policy : RealmMatchPolicy = { };
+        const policy : RealmMatchPolicyValue = { };
 
         const evaluator = new RealmMatchPolicyEvaluator();
 
@@ -106,7 +106,7 @@ describe('src/policy/realm-match scope mode', () => {
         realmId: REALM_A,
     };
 
-    const run = (policy: RealmMatchPolicy, data: Record<string, any>) => evaluator.evaluate(
+    const run = (policy: RealmMatchPolicyValue, data: Record<string, any>) => evaluator.evaluate(
         policy,
         definePolicyEvaluationContext({ data: new PolicyData(data) }),
     );

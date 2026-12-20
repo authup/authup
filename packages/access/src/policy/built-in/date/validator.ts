@@ -8,9 +8,9 @@
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
-import type { DatePolicy } from './types.ts';
+import type { DatePolicyValue } from './types.ts';
 
-export class DatePolicyValidator extends Container<DatePolicy> {
+export class DatePolicyValidator extends Container<DatePolicyValue> {
     override initialize() {
         super.initialize();
 

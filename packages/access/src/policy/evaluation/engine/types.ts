@@ -6,7 +6,7 @@
  */
 
 import type { PolicyEvaluationContext, PolicyEvaluationResult } from '../index.ts';
-import type { BasePolicy } from '../../types.ts';
+import type { PolicyConfig } from '../../types.ts';
 
 /**
  * Decides a policy tree: in this process over the evaluators of each policy
@@ -19,7 +19,7 @@ export interface IPolicyDecisionPoint {
      * The result, or undefined to leave the decision to the next decision
      * point (e.g. the service gave no answer).
      */
-    decide(policy: BasePolicy, ctx: PolicyEvaluationContext) : Promise<PolicyEvaluationResult | undefined>;
+    decide(policy: PolicyConfig, ctx: PolicyEvaluationContext) : Promise<PolicyEvaluationResult | undefined>;
 }
 
 export type PolicyEngineOptions = {
@@ -32,7 +32,7 @@ export type PolicyEngineOptions = {
 };
 
 export interface IPolicyEngine {
-    evaluate(policy: BasePolicy, options: PolicyEvaluationContext) : Promise<PolicyEvaluationResult>;
+    evaluate(policy: PolicyConfig, options: PolicyEvaluationContext) : Promise<PolicyEvaluationResult>;
 
-    evaluateOrFail(policy: BasePolicy, options: PolicyEvaluationContext) : Promise<void>;
+    evaluateOrFail(policy: PolicyConfig, options: PolicyEvaluationContext) : Promise<void>;
 }

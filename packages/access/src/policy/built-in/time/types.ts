@@ -5,10 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { BasePolicy } from '../../types.ts';
+import type { PolicyValue } from '../../types.ts';
 import type { TimePolicyInterval } from './constants.ts';
 
-export interface TimePolicy extends BasePolicy {
+export interface TimePolicyValue extends PolicyValue {
     /**
      * Format: HH:MM
      */

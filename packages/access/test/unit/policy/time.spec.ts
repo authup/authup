@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { TimePolicy } from '../../../src/index.ts';
+import type { TimePolicyValue } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     PolicyData,
@@ -17,7 +17,7 @@ import {
 
 describe('src/policy/time', () => {
     it('should restrict', async () => {
-        const config: TimePolicy = {
+        const config: TimePolicyValue = {
             start: '08:00:00',
             end: '16:00:00',
         };
@@ -91,7 +91,7 @@ describe('src/policy/time', () => {
             dayOfWeek: 0,
             dayOfMonth: 1,
             dayOfYear: 1,
-        } satisfies TimePolicy);
+        } satisfies TimePolicyValue);
 
         expect(output.start)
             .toEqual('08:00:00');
@@ -109,11 +109,11 @@ describe('src/policy/time', () => {
 
     it('should parse options with unknown', async () => {
         const validator = new TimePolicyValidator();
-        const input: TimePolicy & { foo?: string } = {
+        const input: TimePolicyValue & { foo?: string } = {
             start: '08:00:00',
             foo: 'bar',
         };
-        const output = await validator.run(input) as Partial<TimePolicy> & { foo?: string };
+        const output = await validator.run(input) as Partial<TimePolicyValue> & { foo?: string };
 
         expect(output.start)
             .toEqual('08:00:00');

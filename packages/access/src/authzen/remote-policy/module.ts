@@ -27,9 +27,9 @@ import {
     REMOTE_POLICY_TYPE,
 } from './constants.ts';
 import type {
-    RemotePolicy,
     RemotePolicyEndpoint,
     RemotePolicyOptions,
+    RemotePolicyValue,
 } from './types.ts';
 import { RemotePolicyValidator } from './validator.ts';
 
@@ -107,7 +107,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
     }
 
     async evaluate(value: Record<string, any>, ctx: PolicyEvaluationContext): Promise<PolicyEvaluationResult> {
-        const policy = value as RemotePolicy;
+        const policy = value as RemotePolicyValue;
         const endpoint = Object.hasOwn(this.options.endpoints, policy.endpoint) ?
             this.options.endpoints[policy.endpoint] :
             undefined;
@@ -218,7 +218,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
         ctx.transitions?.report(new Date(until));
     }
 
-    protected undecided(ctx: PolicyEvaluationContext, policy: RemotePolicy, now: number) : PolicyEvaluationResult {
+    protected undecided(ctx: PolicyEvaluationContext, policy: RemotePolicyValue, now: number) : PolicyEvaluationResult {
         this.reportLifetime(ctx, now + REMOTE_POLICY_DECISION_LIFETIME_MIN);
 
         return this.unevaluable(ctx, `The policy endpoint ${policy.endpoint} gave no decision.`);

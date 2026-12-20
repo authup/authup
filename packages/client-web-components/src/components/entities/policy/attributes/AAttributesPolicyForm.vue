@@ -6,7 +6,7 @@
 -->
 
 <script lang="ts">
-import type { AttributesPolicy } from '@authup/access';
+import type { AttributesPolicyValue } from '@authup/access';
 import {
     onChange,
     useTranslations,
@@ -227,7 +227,7 @@ export default defineComponent({
         };
 
         const assign = (entity: Partial<Policy> = {}) => {
-            const options = entity as Partial<AttributesPolicy>;
+            const options = entity as Partial<AttributesPolicyValue>;
 
             setResource(typeof options.resource === 'string' ? options.resource : null);
 

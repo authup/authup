@@ -52,16 +52,13 @@ import {
     PermissionMemoryProvider,
     PolicyData,
 } from '@authup/access';
-import type { AttributesPolicy } from '@authup/access';
-
-const ownReports: AttributesPolicy = { type: BuiltInPolicyType.ATTRIBUTES, query: { ownerId: 'u1' } };
 
 const evaluator = new PermissionEvaluator({
     provider: new PermissionMemoryProvider([
         { permission: { name: 'report_read' } },
         {
             permission: { name: 'report_update' },
-            policies: [ownReports],
+            policies: [{ type: BuiltInPolicyType.ATTRIBUTES, query: { ownerId: 'u1' } }],
         },
     ]),
 });

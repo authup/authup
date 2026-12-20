@@ -7,9 +7,9 @@
 
 import type { DecisionStrategy } from '@authup/kit';
 import type { RealmScope } from '../../../realm-scope/index.ts';
-import type { BasePolicy } from '../../types.ts';
+import type { PolicyValue } from '../../types.ts';
 
-export interface RealmMatchPolicy extends BasePolicy {
+export interface RealmMatchPolicyValue extends PolicyValue {
     /**
      * Determines how realm-id/name matches are handled.
      */

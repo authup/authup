@@ -14,7 +14,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import type { BasePolicy } from '@authup/access';
+import type { PolicyConfig } from '@authup/access';
 import { BuiltInPolicyType } from '@authup/access';
 import { EntityType, REALM_MASTER_NAME } from '@authup/core-kit';
 import type { ITaggedCache } from '@rapiq/cache';
@@ -36,7 +36,7 @@ import { createFakeTimePolicy } from '../../../../utils/domains/policy.ts';
 
 const DEFINITIONS_KEY = 'authorization/definitions';
 
-function readId(policy: BasePolicy) : string {
+function readId(policy: PolicyConfig) : string {
     return (policy as { id: string }).id;
 }
 
@@ -231,7 +231,7 @@ describe('app/modules/database/repositories/permission-provider (cache, #3599, #
 
         await junctions.save(junctions.create({ permissionId: permission.id, policyId: parent.id }));
 
-        const children = async () => ((await findDefinition(permission.name))?.[1][0] as { children?: BasePolicy[] })
+        const children = async () => ((await findDefinition(permission.name))?.[1][0] as { children?: PolicyConfig[] })
             .children ?? [];
 
         expect(await children()).toHaveLength(1);

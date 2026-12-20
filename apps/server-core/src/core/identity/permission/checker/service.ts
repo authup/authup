@@ -6,9 +6,9 @@
  */
 
 import type {
-    BasePolicy,
     IdentityPolicyData,
     PermissionEvaluationContext,
+    PolicyConfig,
     PolicyTransitionSink,
 } from '@authup/access';
 import {
@@ -146,7 +146,7 @@ export class PermissionCheckerService implements IPermissionCheckerService {
             return true;
         }
 
-        return binding.grants.some((grant) => !grant.policy || !deniesWithoutGrant(grant.policy as BasePolicy & Record<string, any>));
+        return binding.grants.some((grant) => !grant.policy || !deniesWithoutGrant(grant.policy as PolicyConfig & Record<string, any>));
     }
 
     protected async evaluate(

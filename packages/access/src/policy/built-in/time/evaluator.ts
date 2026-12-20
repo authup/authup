@@ -9,7 +9,7 @@ import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult 
 import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
 import { BuiltInPolicyType } from '../constants.ts';
 import { isIntervalForDayOfMonth, isIntervalForDayOfWeek, isIntervalForDayOfYear } from './helpers.ts';
-import type { TimePolicy } from './types.ts';
+import type { TimePolicyValue } from './types.ts';
 import { TimePolicyValidator } from './validator.ts';
 
 const timeRegex = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
@@ -75,7 +75,7 @@ function toDate(
  * candidates off `normalizeDate` instead would report the seconds of this
  * evaluation, up to a minute after the verdict already flipped.
  */
-function nextTimeTransition(policy: TimePolicy, now: Date) : Date | undefined {
+function nextTimeTransition(policy: TimePolicyValue, now: Date) : Date | undefined {
     const candidates : Date[] = [];
     const atMinute = (input: Date) => new Date(
         now.getFullYear(),
