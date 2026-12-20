@@ -140,6 +140,7 @@ describe('http/controllers/path (delete)', () => {
         expect(userReread.pathId).toBeNull();
     });
 
+    // Provisioning three realms plus their occupants and Redis-backed reads can exceed the default 5s in CI.
     it('should delete a global folder, unfile its occupants in every realm and keep a realm folder of the same path', async () => {
         const { data: globalRoot } = await suite.client.path.create({ name: 'global-delete' });
         const { data: globalChild } = await suite.client.path.create({
@@ -189,7 +190,7 @@ describe('http/controllers/path (delete)', () => {
 
         expect((await suite.client.path.getOne(realmChild.id)).data.path).toEqual('global-delete/child');
         expect((await readPathIds(realmOccupants)).every((pathId) => pathId === realmChild.id)).toBe(true);
-    });
+    }, 30_000);
 
     it('should keep global folders when a realm is deleted', async () => {
         const { data: realm } = await suite.client.realm.create(createFakeRealm());
