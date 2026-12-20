@@ -15,8 +15,8 @@ import { BuiltInPolicyType } from '../../policy/built-in/constants.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../policy/evaluation/index.ts';
 import { maybeInvertPolicyOutcome } from '../../policy/evaluation/invert.ts';
 import { PolicyIssueCode, definePolicyIssueItem } from '../../policy/evaluation/issue/index.ts';
-import { definePolicyType } from '../../policy/type/index.ts';
-import type { PolicyTypeDefinition } from '../../policy/type/index.ts';
+import { definePolicy } from '../../policy/definition/index.ts';
+import type { PolicyDefinition } from '../../policy/definition/index.ts';
 import {
     REMOTE_POLICY_CACHE_SIZE,
     REMOTE_POLICY_CLIENT_CACHE_SIZE,
@@ -29,7 +29,7 @@ import {
 import type {
     RemotePolicy,
     RemotePolicyEndpoint,
-    RemotePolicyTypeOptions,
+    RemotePolicyOptions,
 } from './types.ts';
 import { RemotePolicyValidator } from './validator.ts';
 
@@ -45,7 +45,7 @@ function isOutage(error: unknown) : boolean {
         (!error.response || GATEWAY_FAILURES.includes(error.response.status));
 }
 
-function buildWithheldProperties(options: RemotePolicyTypeOptions) : string[] {
+function buildWithheldProperties(options: RemotePolicyOptions) : string[] {
     return [...REMOTE_POLICY_PROPERTIES_WITHHELD, ...options.withheldProperties ?? []];
 }
 
@@ -55,7 +55,7 @@ function buildWithheldProperties(options: RemotePolicyTypeOptions) : string[] {
  * `decision` is not evaluable (a deny), never thrown.
  */
 export class RemotePolicyEvaluator implements IPolicyEvaluator {
-    protected options: RemotePolicyTypeOptions;
+    protected options: RemotePolicyOptions;
 
     protected cache : LRUCache<string, boolean>;
 
@@ -69,7 +69,7 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
 
     protected withheld: Set<string>;
 
-    constructor(options: RemotePolicyTypeOptions) {
+    constructor(options: RemotePolicyOptions) {
         this.options = options;
 
         const cacheOptions = {
@@ -243,8 +243,8 @@ export class RemotePolicyEvaluator implements IPolicyEvaluator {
  * The `remote` policy type over the given endpoints. A policy names an
  * endpoint by key, so only the keys configured here can be written.
  */
-export function createRemotePolicyType(options: RemotePolicyTypeOptions) : PolicyTypeDefinition {
-    return definePolicyType({
+export function createRemotePolicy(options: RemotePolicyOptions) : PolicyDefinition {
+    return definePolicy({
         type: REMOTE_POLICY_TYPE,
         validator: new RemotePolicyValidator(Object.keys(options.endpoints), buildWithheldProperties(options)),
         evaluator: new RemotePolicyEvaluator(options),

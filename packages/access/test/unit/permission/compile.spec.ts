@@ -19,8 +19,8 @@ import {
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
-    definePolicy,
 } from '../../../src/index.ts';
+import { typedPolicy } from '../../utils/policy.ts';
 
 const identityData = {
     type: 'user',
@@ -33,19 +33,19 @@ const abilities : Grant[] = [
     {
         permission: { name: 'user_edit' },
         policies: [
-            definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } }),
+            typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } }),
         ],
     },
     {
         permission: { name: 'user_update' },
         policies: [
-            definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name'] }),
+            typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name'] }),
         ],
     },
     {
         permission: { name: 'user_view' },
         policies: [
-            definePolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] }),
+            typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] }),
         ],
     },
 ];
@@ -126,14 +126,14 @@ describe('src/permission/evaluator (compile)', () => {
 // A subtree that could not be evaluated never passes, so a condition must not
 // admit a row through it and `invert` must not turn it into an allow.
 describe('src/permission/evaluator (compile, not evaluable)', () => {
-    const attributes = definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
+    const attributes = typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
     const unregistered = { type: 'unregistered' };
 
     const bindings : Grant[] = [
         {
             permission: { name: 'affirmative' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                     children: [attributes, unregistered],
@@ -143,7 +143,7 @@ describe('src/permission/evaluator (compile, not evaluable)', () => {
         {
             permission: { name: 'unanimous' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [attributes, unregistered],
@@ -158,11 +158,11 @@ describe('src/permission/evaluator (compile, not evaluable)', () => {
             // not(attributes or unknown): never a pass, whatever the row
             permission: { name: 'nestedAffirmative' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [
-                        definePolicy(BuiltInPolicyType.COMPOSITE, {
+                        typedPolicy(BuiltInPolicyType.COMPOSITE, {
                             decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                             children: [attributes, unregistered],
                         }),
@@ -174,11 +174,11 @@ describe('src/permission/evaluator (compile, not evaluable)', () => {
             // not(attributes and unknown): a pass exactly where the attributes fail
             permission: { name: 'nestedUnanimous' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [
-                        definePolicy(BuiltInPolicyType.COMPOSITE, {
+                        typedPolicy(BuiltInPolicyType.COMPOSITE, {
                             decisionStrategy: DecisionStrategy.UNANIMOUS,
                             children: [attributes, unregistered],
                         }),
@@ -262,18 +262,18 @@ describe('src/permission/evaluator (compile, not evaluable)', () => {
 // the term is no reason to deny.
 describe('src/permission/evaluator (compile, a not evaluable grant with an open reach)', () => {
     const foreignRealmId = '11111111-2222-4333-8444-555555555555';
-    const binding = definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {});
+    const binding = typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, {});
 
     const reachEvaluator = new PermissionEvaluator({
         provider: new PermissionMemoryProvider([
             {
                 permission: { name: 'negated' },
-                policies: [definePolicy(BuiltInPolicyType.PERMISSION_BINDING, { invert: true })],
+                policies: [typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, { invert: true })],
             },
             {
                 permission: { name: 'negatedParent' },
                 policies: [
-                    definePolicy(BuiltInPolicyType.COMPOSITE, {
+                    typedPolicy(BuiltInPolicyType.COMPOSITE, {
                         invert: true,
                         children: [binding],
                     }),
@@ -347,7 +347,7 @@ describe('src/permission/evaluator (compile, a not evaluable grant with an open 
 // A grant that could not be evaluated next to one that lowers: the working grant
 // still decides where the permission passes, so the read stays one filtered query.
 describe('src/permission/evaluator (compile, a not evaluable grant next to a working one)', () => {
-    const visible = definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { visible: true } });
+    const visible = typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: { visible: true } });
     const grants : Grant[] = ['plain', 'negatedParent'].flatMap((name) => [
         {
             permission: { name },
@@ -365,14 +365,14 @@ describe('src/permission/evaluator (compile, a not evaluable grant next to a wor
         provider: new PermissionMemoryProvider([
             {
                 permission: { name: 'plain' },
-                policies: [definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {})],
+                policies: [typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, {})],
             },
             {
                 permission: { name: 'negatedParent' },
                 policies: [
-                    definePolicy(BuiltInPolicyType.COMPOSITE, {
+                    typedPolicy(BuiltInPolicyType.COMPOSITE, {
                         invert: true,
-                        children: [definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {})],
+                        children: [typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, {})],
                     }),
                 ],
             },

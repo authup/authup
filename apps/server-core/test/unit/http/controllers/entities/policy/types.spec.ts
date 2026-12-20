@@ -16,14 +16,14 @@ import { createValidator } from '@validup/zod';
 import { defineSchema } from 'validup';
 import { z } from 'zod';
 import type { PolicyEvaluationContext } from '@authup/access';
-import { BuiltInPolicyType, definePolicyType } from '@authup/access';
+import { BuiltInPolicyType, definePolicy } from '@authup/access';
 import { createNanoID } from '@authup/kit';
 import { PolicyTypeRegistry } from '../../../../../../src/core/index.ts';
 import { PolicyTypeRegistryInjectionKey } from '../../../../../../src/index.ts';
 import { createTestApplication } from '../../../../../app/index.ts';
 import { httpRequest } from '../../../../../utils/index.ts';
 
-const ipList = definePolicyType({
+const ipList = definePolicy({
     type: 'ipList',
     validator: defineSchema().mount('ips', createValidator(z.array(z.string()).min(1))).build(),
     evaluator: {

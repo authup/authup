@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyEvaluators, PolicyTypeDefinition, PolicyValidators } from '@authup/access';
+import type { PolicyDefinition, PolicyEvaluators, PolicyValidators } from '@authup/access';
 
 export interface IPolicyTypeRegistry {
     /**
@@ -18,9 +18,9 @@ export interface IPolicyTypeRegistry {
      */
     readonly evaluators: Readonly<PolicyEvaluators>;
 
-    get(type: string): PolicyTypeDefinition | undefined;
+    get(type: string): PolicyDefinition | undefined;
 
-    getAll(): PolicyTypeDefinition[];
+    getAll(): PolicyDefinition[];
 
     isBuiltIn(type: string): boolean;
 }

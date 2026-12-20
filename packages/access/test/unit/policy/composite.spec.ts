@@ -13,21 +13,21 @@ import {
     LocalPolicyDecisionPoint,
     PolicyData,
     PolicyEngine,
-    definePolicy,
     definePolicyEvaluationContext,
 } from '../../../src/index.ts';
 import { PolicyDefaultEvaluators } from '../../../src/policy/built-in/defaults.ts';
+import { typedPolicy } from '../../utils/policy.ts';
 
 const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
 
 // settles true: the identity data below is of type `user`.
-const truthy = definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] });
+const truthy = typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] });
 
 // settles false: the identity data below is not of type `client`.
-const falsy = definePolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] });
+const falsy = typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] });
 
 // stays pending: no ATTRIBUTES key in the data bag.
-const pending = definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
+const pending = typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
 
 const context = () => definePolicyEvaluationContext({
     data: new PolicyData({
@@ -44,7 +44,7 @@ function composite(
     children: BasePolicy[],
     invert?: boolean,
 ) {
-    return definePolicy(BuiltInPolicyType.COMPOSITE, {
+    return typedPolicy(BuiltInPolicyType.COMPOSITE, {
         decisionStrategy,
         children,
         ...(invert ? { invert } : {}),

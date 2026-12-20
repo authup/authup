@@ -12,9 +12,9 @@ import { z } from 'zod';
 import { isObject } from '@authup/kit';
 import { AUTHORIZATION_POLICY_WITHHELD_TYPE } from './constants.ts';
 import type {
-    PolicyTypeDefinition,
-    PolicyTypeDefinitionInput,
-    PolicyTypeRegistries,
+    PolicyDefinition,
+    PolicyDefinitionInput,
+    PolicyRegistries,
 } from './types.ts';
 import { withPolicyInvert } from './invert.ts';
 import { POLICY_INVERT_KEY, buildPolicyOptionsSchema, readPolicyOptionsProperties } from './options.ts';
@@ -54,7 +54,7 @@ class PolicyOptionsContainer extends Container<Record<string, any>> {
  * for an optional option counts as no value. `invert` is applied to the
  * evaluator's outcome here, so the evaluator is handed a policy without it.
  */
-export function definePolicyType(input: PolicyTypeDefinitionInput) : PolicyTypeDefinition {
+export function definePolicy(input: PolicyDefinitionInput) : PolicyDefinition {
     if (!TYPE_PATTERN.test(input.type)) {
         throw new SyntaxError(`The policy type "${input.type}" must start with a lowercase letter and hold 3 to 64 letters and digits.`);
     }
@@ -84,7 +84,7 @@ function isValidTypeName(input: unknown) : input is string {
  * Whether a value is a policy type definition, duck-typed so a definition
  * built against another copy of this package is recognized too.
  */
-export function isPolicyTypeDefinition(input: unknown) : input is PolicyTypeDefinition {
+export function isPolicyDefinition(input: unknown) : input is PolicyDefinition {
     if (!isObject(input) || !isValidTypeName(input.type)) {
         return false;
     }
@@ -107,8 +107,8 @@ export function isPolicyTypeDefinition(input: unknown) : input is PolicyTypeDefi
  * type. A type defined twice throws: the second would silently replace the
  * first.
  */
-export function buildPolicyTypeRegistries(definitions: PolicyTypeDefinition[]) : PolicyTypeRegistries {
-    const output : PolicyTypeRegistries = { validators: {}, evaluators: {} };
+export function buildPolicyRegistries(definitions: PolicyDefinition[]) : PolicyRegistries {
+    const output : PolicyRegistries = { validators: {}, evaluators: {} };
 
     for (const definition of definitions) {
         if (Object.prototype.hasOwnProperty.call(output.evaluators, definition.type)) {

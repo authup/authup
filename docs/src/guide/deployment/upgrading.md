@@ -20,8 +20,12 @@ server or was internal.
 | `PolicyTypeDescription` | import it from `@authup/core-http-kit` |
 | `POLICY_OPTION_NAMES`, `PolicyOptionName` | removed (server internal) |
 | `definePolicyData(input)` | `new PolicyData(input)` |
-| `definePolicyWithType(type, options)` | renamed to `definePolicy(type, options)` |
-| `defineAttributesPolicy(options)` | `definePolicy(BuiltInPolicyType.ATTRIBUTES, options)` |
+| `definePolicyWithType(type, options)` | removed: write the policy as an object, `{ type, ...options }` |
+| `defineAttributesPolicy(options)` | removed: `{ type: BuiltInPolicyType.ATTRIBUTES, ...options }` |
+| `definePolicyType` | renamed to `definePolicy` |
+| `PolicyTypeDefinition`, `PolicyTypeDefinitionInput`, `isPolicyTypeDefinition` | renamed to `PolicyDefinition`, `PolicyDefinitionInput`, `isPolicyDefinition` |
+| `PolicyDefaultTypes`, `buildPolicyTypeRegistries`, `PolicyTypeRegistries` | renamed to `PolicyDefaultDefinitions`, `buildPolicyRegistries`, `PolicyRegistries` |
+| `createRemotePolicyType`, `RemotePolicyTypeOptions` | renamed to `createRemotePolicy`, `RemotePolicyOptions` |
 | `IdentityPermissionBindingPolicyEvaluator` | renamed to `PermissionBindingPolicyEvaluator` |
 | `PermissionPolicyBinding` | renamed to `Grant` |
 | `PermissionPolicyBindingAggregated` | renamed to `GrantAggregate` |

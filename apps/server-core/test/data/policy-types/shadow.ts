@@ -5,11 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { BuiltInPolicyType, definePolicyType } from '@authup/access';
+import { BuiltInPolicyType, definePolicy } from '@authup/access';
 import { Container } from 'validup';
 
 export default [
-    definePolicyType({
+    definePolicy({
         type: BuiltInPolicyType.ATTRIBUTES,
         validator: new Container(),
         evaluator: { evaluate: async () => ({ success: true }) },

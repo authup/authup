@@ -6,12 +6,12 @@
  */
 
 import type { PolicyTypeDescription } from '@authup/core-http-kit';
-import { BuiltInPolicyType, PolicyDefaultTypes } from '@authup/access';
+import { BuiltInPolicyType, PolicyDefaultDefinitions } from '@authup/access';
 import { describe, expect, it } from 'vitest';
 import { buildPolicyDataFields, collectPolicyDataKeys, collectPolicyDataRecordReads } from '../../../../../src/components/entities/policy/data/helpers.ts';
 
 const TYPES : PolicyTypeDescription[] = [
-    ...PolicyDefaultTypes.map((definition) => ({
+    ...PolicyDefaultDefinitions.map((definition) => ({
         type: definition.type,
         builtIn: true,
         options: null,

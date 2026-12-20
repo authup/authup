@@ -23,8 +23,8 @@ import {
     PolicyDefaultEvaluators,
     PolicyEngine,
     RealmScope,
-    definePolicy,
 } from '@authup/access';
+import type { AttributeNamesPolicy } from '@authup/access';
 import type { ActorContext } from '@authup/server-kit';
 import { eq } from '@rapiq/core';
 import { applyQuery } from '@rapiq/adapter-memory';
@@ -386,10 +386,11 @@ describe('core/entities/user/service', () => {
                         permission: { name: PermissionName.USER_READ },
                         realmScope: RealmScope.ANY,
                         policies: [
-                            definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, {
+                            {
+                                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
                                 invert: true,
                                 names: ['lastName'],
-                            }),
+                            } as AttributeNamesPolicy,
                         ],
                     }]),
                     policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),

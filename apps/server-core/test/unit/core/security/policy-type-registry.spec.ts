@@ -12,12 +12,12 @@ import {
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyDefaultValidators,
+    definePolicy,
     definePolicyEvaluationContext,
-    definePolicyType,
 } from '@authup/access';
 import { PolicyEngine, PolicyTypeRegistry, createLocalPolicyDecisionPoint } from '../../../../src/core/index.ts';
 
-const defineAlways = (type: string) => definePolicyType({
+const defineAlways = (type: string) => definePolicy({
     type,
     validator: new Container(),
     evaluator: { evaluate: async () => ({ success: true }) },

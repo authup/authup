@@ -6,7 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { BuiltInPolicyType, PermissionError, definePolicyType } from '@authup/access';
+import { BuiltInPolicyType, PermissionError, definePolicy } from '@authup/access';
 import { ErrorCode, ValidationError } from '@authup/errors';
 import { PermissionName } from '@authup/core-kit';
 import type { Policy } from '@authup/core-kit';
@@ -768,7 +768,7 @@ describe('core/entities/policy/service', () => {
                 realmRepository: new FakeRealmRepository(),
                 clientRepository: new FakeClientRepository(),
                 policyTypes: new PolicyTypeRegistry([
-                    definePolicyType({
+                    definePolicy({
                         type: 'custom',
                         validator: new CustomPolicyValidator(),
                         evaluator: { evaluate: async () => ({ success: true }) },
@@ -1349,7 +1349,7 @@ describe('core/entities/policy/service', () => {
                 realmRepository,
                 clientRepository: new FakeClientRepository(),
                 policyTypes: new PolicyTypeRegistry([
-                    definePolicyType({
+                    definePolicy({
                         type: 'ipRange',
                         validator: defineSchema().mount('cidrs', createValidator(z.array(z.string()))).build(),
                         evaluator: { evaluate: async () => ({ success: true }) },

@@ -17,7 +17,6 @@ import {
     PolicyEngine,
     createAuthorizationCheckEvaluator,
     createAuthorizationEvaluator,
-    definePolicy,
     evaluateRecord,
     evaluateRecordOneOf,
     evaluateRecordUpdate,
@@ -26,6 +25,7 @@ import {
     reachesRecord,
     reachesRecordOneOf,
 } from '../../../src/index.ts';
+import { typedPolicy } from '../../utils/policy.ts';
 
 const realmA = 'c641912c-21e5-4cb4-84b6-169e2b2bb023';
 const realmB = 'c641912c-21e5-4cb4-84b6-169e2b2bb024';
@@ -281,7 +281,7 @@ describe('src/permission/record', () => {
         const evaluator = new PermissionEvaluator({
             provider: new PermissionMemoryProvider([{
                 permission: { name: 'event_read' },
-                policies: [definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { visible: { $ne: true } } })],
+                policies: [typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: { visible: { $ne: true } } })],
             }]),
             policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
         });

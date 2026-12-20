@@ -8,7 +8,7 @@
 import { MemoryTransport, isClientErrorDueTimeout } from 'hapic';
 import type { TransportRequest } from 'hapic';
 import { describe, expect, it } from 'vitest';
-import type { RemotePolicy, RemotePolicyTypeOptions } from '../../../src/index.ts';
+import type { RemotePolicy, RemotePolicyOptions } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
@@ -16,7 +16,7 @@ import {
     PolicyDefaultEvaluators,
     PolicyEngine,
     createPolicyTransitionCollector,
-    createRemotePolicyType,
+    createRemotePolicy,
     definePolicyEvaluationContext,
 } from '../../../src/index.ts';
 
@@ -55,8 +55,8 @@ const IDENTITY = {
 
 const BINDING = { permission: { name: 'project_update', realmId: null } };
 
-function setup(transport: MemoryTransport, extra: Partial<RemotePolicyTypeOptions> = {}) {
-    const definition = createRemotePolicyType({
+function setup(transport: MemoryTransport, extra: Partial<RemotePolicyOptions> = {}) {
+    const definition = createRemotePolicy({
         endpoints: {
             pdp: {
                 url: 'https://pdp.example/access/v1/evaluation',

@@ -5,11 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { definePolicyType } from '@authup/access';
+import { definePolicy } from '@authup/access';
 import { Container } from 'validup';
 
 export default [
-    definePolicyType({
+    definePolicy({
         type: 'remote',
         validator: new Container(),
         evaluator: { evaluate: async () => ({ success: true }) },

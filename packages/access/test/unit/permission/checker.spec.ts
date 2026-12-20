@@ -18,14 +18,14 @@ import {
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
-    definePolicy,
 } from '../../../src/index.ts';
+import { typedPolicy } from '../../utils/policy.ts';
 
 const abilities : Grant[] = [
     {
         permission: { name: 'user_edit' },
         policies: [
-            definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name'] }),
+            typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name'] }),
         ],
     },
     { permission: { name: 'user_add' } },

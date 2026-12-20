@@ -18,8 +18,8 @@ import {
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
-    definePolicy,
 } from '../../../src/index.ts';
+import { typedPolicy } from '../../utils/policy.ts';
 
 const identityData = {
     type: 'user',
@@ -27,7 +27,7 @@ const identityData = {
     realmId: 'c641912c-21e5-4cb4-84b6-169e2b2bb023',
 };
 
-const attributesPolicy = definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
+const attributesPolicy = typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
 
 const abilities : Grant[] = [
     {
@@ -37,19 +37,19 @@ const abilities : Grant[] = [
     {
         permission: { name: 'user_view' },
         policies: [
-            definePolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] }),
+            typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] }),
         ],
     },
     {
         // NOT(attributes AND identity) — the issue #3286 inversion regression.
         permission: { name: 'user_remove' },
         policies: [
-            definePolicy(BuiltInPolicyType.COMPOSITE, {
+            typedPolicy(BuiltInPolicyType.COMPOSITE, {
                 invert: true,
                 decisionStrategy: DecisionStrategy.UNANIMOUS,
                 children: [
                     attributesPolicy,
-                    definePolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
+                    typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
                 ],
             }),
         ],
@@ -143,11 +143,11 @@ describe('src/permission/evaluator (not evaluable)', () => {
             // the shape of `system.default`
             permission: { name: 'user_read' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [
-                        definePolicy(BuiltInPolicyType.IDENTITY, {}),
-                        definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {}),
+                        typedPolicy(BuiltInPolicyType.IDENTITY, {}),
+                        typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, {}),
                     ],
                 }),
             ],
@@ -159,7 +159,7 @@ describe('src/permission/evaluator (not evaluable)', () => {
         {
             permission: { name: 'user_delete' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [unregistered],
@@ -169,7 +169,7 @@ describe('src/permission/evaluator (not evaluable)', () => {
         {
             permission: { name: 'user_update' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                     children: [attributesPolicy, unregistered],
@@ -179,7 +179,7 @@ describe('src/permission/evaluator (not evaluable)', () => {
         {
             permission: { name: 'user_restore' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [attributesPolicy, unregistered],
@@ -190,11 +190,11 @@ describe('src/permission/evaluator (not evaluable)', () => {
             // not(attributes or unknown): never a pass, whatever the row
             permission: { name: 'nested_affirmative' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [
-                        definePolicy(BuiltInPolicyType.COMPOSITE, {
+                        typedPolicy(BuiltInPolicyType.COMPOSITE, {
                             decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                             children: [attributesPolicy, unregistered],
                         }),
@@ -206,11 +206,11 @@ describe('src/permission/evaluator (not evaluable)', () => {
             // not(attributes and unknown): a pass exactly where the attributes fail
             permission: { name: 'nested_unanimous' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
                     children: [
-                        definePolicy(BuiltInPolicyType.COMPOSITE, {
+                        typedPolicy(BuiltInPolicyType.COMPOSITE, {
                             decisionStrategy: DecisionStrategy.UNANIMOUS,
                             children: [attributesPolicy, unregistered],
                         }),
@@ -292,29 +292,29 @@ describe('src/permission/evaluator (realm reach at the pre-gate)', () => {
     const reachDefinitions : Grant[] = [
         {
             permission: { name: 'not_held' },
-            policies: [definePolicy(BuiltInPolicyType.PERMISSION_BINDING, { invert: true })],
+            policies: [typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, { invert: true })],
         },
         {
             permission: { name: 'held' },
-            policies: [definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {})],
+            policies: [typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, {})],
         },
         {
             permission: { name: 'out_of_reach' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
-                    children: [definePolicy(BuiltInPolicyType.REALM_MATCH, { scope: 'own' })],
+                    children: [typedPolicy(BuiltInPolicyType.REALM_MATCH, { scope: 'own' })],
                 }),
             ],
         },
         {
             permission: { name: 'not_everywhere' },
             policies: [
-                definePolicy(BuiltInPolicyType.COMPOSITE, {
+                typedPolicy(BuiltInPolicyType.COMPOSITE, {
                     invert: true,
                     decisionStrategy: DecisionStrategy.UNANIMOUS,
-                    children: [definePolicy(BuiltInPolicyType.REALM_MATCH, { scope: 'any', invert: true })],
+                    children: [typedPolicy(BuiltInPolicyType.REALM_MATCH, { scope: 'any', invert: true })],
                 }),
             ],
         },
