@@ -150,13 +150,11 @@ folders first. The revert also drops the folder of every role, permission and po
 
 ### The password of a provisioned user is hashed
 
-A user declared in a [provisioning file](./provisioning.md#user) with a plaintext `password` was stored
-with that password in readable form and could not log in. The password is now hashed before it is stored.
-Passwords an earlier release stored in plaintext are hashed on the next start, whether or not a file
-still declares the user, and these users can then log in. The default `admin` user was not affected.
+A plaintext `password` of a user in a [provisioning file](./provisioning.md#user) is now hashed before it
+is stored. It was stored as written, so the user could not log in.
 
-**Action required:** if backups of the database exist, change the passwords of these users, since the
-backups contain them in readable form.
+**Action required:** only if you declared such a user. Set a new password for it, in the admin console or
+through the API: an entry without a strategy does not update an existing user.
 
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 

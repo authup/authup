@@ -45,7 +45,6 @@ import {
 } from '../../../adapters/database/domains/index.ts';
 import { PolicyRepository } from '../database/repositories/policy/index.ts';
 import { convertLegacyAttributes } from '../database/repositories/attribute/index.ts';
-import { hashPlaintextUserPasswords } from '../database/repositories/user/index.ts';
 import type { IContainer } from 'eldin';
 import {
     ClientCertificateIdentityProvisioningSynchronizer,
@@ -137,12 +136,6 @@ export class ProvisionerModule implements IModule {
 
         if (converted > 0) {
             container.resolve(LoggerInjectionKey).info(`Typed ${converted} attribute row${converted === 1 ? '' : 's'} an older release wrote.`);
-        }
-
-        const hashed = await hashPlaintextUserPasswords(dataSource);
-
-        if (hashed > 0) {
-            container.resolve(LoggerInjectionKey).info(`Hashed ${hashed} user password${hashed === 1 ? '' : 's'} an older release stored in plaintext.`);
         }
 
         await withDatabaseLock(
