@@ -154,7 +154,7 @@ export function widenSparseRootProjection(
 }
 
 /**
- * The `widen` of a `scopeReadQuery` over rows of the schema: a `post`
+ * The `widen` of a `scopeQuery` over rows of the schema: a `post`
  * verdict then answers a query widened by {@link widenSparseRootProjection},
  * and the caller trims the rows it returns ({@link trimReachCheckFields}).
  */

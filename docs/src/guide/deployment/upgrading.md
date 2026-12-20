@@ -27,6 +27,8 @@ server or was internal.
 | `PermissionPolicyBindingAggregated` | renamed to `GrantAggregate` |
 | `aggregatePermissionPolicyBindings` | renamed to `aggregateGrants` |
 | `isPermissionPolicyBinding`, `isPermissionPolicyBindingEqual` | renamed to `isGrant`, `isGrantEqual` |
+| `scopeReadQuery`, `narrowReadScope` | renamed to `scopeQuery`, `narrowScopedQuery` |
+| `ReadScope`, `ReadScopeOptions` | renamed to `ScopedQuery`, `ScopeQueryOptions` |
 | the `parseAuthorization*` functions, the `authorization*Schema` zod schemas, the input validators, `containsWithheldPolicy`, `containsBindingCheck` | removed (internal) |
 | the `REMOTE_POLICY_*` constants other than `REMOTE_POLICY_TYPE`, and `AUTHZEN_DECISION_POINT_*` | removed (internal defaults) |
 

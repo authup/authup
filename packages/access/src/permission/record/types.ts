@@ -71,7 +71,7 @@ export type RecordUpdateEvaluationContext = RecordPermission & {
     next: RecordTarget;
 };
 
-export type ReadScopeOptions = {
+export type ScopeQueryOptions = {
     /**
      * The read permissions, pre-gated as a disjunction and compiled into
      * the row condition.
@@ -134,9 +134,9 @@ export type ReadScopeOptions = {
  * A read query with the actor's reach applied. `post` means the reach did
  * not lower: the query is returned unscoped and the caller decides, a list
  * by evaluating each row, a grouped count by narrowing to the ownership term
- * (`narrowReadScope`).
+ * (`narrowScopedQuery`).
  */
-export type ReadScope = {
+export type ScopedQuery = {
     query: IQuery,
     post: boolean,
     ownership: ICondition | null,

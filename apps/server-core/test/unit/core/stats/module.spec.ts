@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { scopeReadQuery } from '@authup/access';
+import { scopeQuery } from '@authup/access';
 import { randomUUID } from 'node:crypto';
 import type {
     Event,
@@ -672,19 +672,19 @@ describe('EntityStatsService', () => {
         const policyFrom = '2026-09-20T00:00:00.000Z';
 
         roles.seed({
-            id: randomUUID(), 
-            realmId, 
-            createdAt: new Date(Date.now() - 60_000).toISOString(), 
+            id: randomUUID(),
+            realmId,
+            createdAt: new Date(Date.now() - 60_000).toISOString(),
         });
         roles.seed({
-            id: randomUUID(), 
-            realmId, 
-            createdAt: '2026-09-21T12:00:00.000Z', 
+            id: randomUUID(),
+            realmId,
+            createdAt: '2026-09-21T12:00:00.000Z',
         });
         roles.seed({
-            id: randomUUID(), 
-            realmId, 
-            createdAt: '2026-09-18T12:00:00.000Z', 
+            id: randomUUID(),
+            realmId,
+            createdAt: '2026-09-18T12:00:00.000Z',
         });
 
         const roleStats = new EntityStatsService({
@@ -692,7 +692,7 @@ describe('EntityStatsService', () => {
                 type: 'role',
                 schema: eventSchema,
                 repository: roles,
-                scope: (query, actor) => scopeReadQuery(query, actor.permissionEvaluator, { names: [PermissionName.ROLE_READ] }),
+                scope: (query, actor) => scopeQuery(query, actor.permissionEvaluator, { names: [PermissionName.ROLE_READ] }),
             },
             cache,
         });

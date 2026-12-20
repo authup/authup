@@ -5,14 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ReadScope } from '@authup/access';
+import type { ScopedQuery } from '@authup/access';
 import type { ActorContext } from '@authup/server-kit';
 import type { IQuery } from '@rapiq/core';
 
 /**
- * A service whose collection read is gated by `scopeReadQuery`, exposing
+ * A service whose collection read is gated by `scopeQuery`, exposing
  * the gate so a statistic over the same entity applies it verbatim.
  */
 export interface IReadScoper {
-    scopeRead(query: IQuery, actor: ActorContext): Promise<ReadScope>;
+    scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery>;
 }

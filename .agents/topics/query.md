@@ -56,7 +56,7 @@ and decoding, adapters only execute.
   the target's default columns (`ReachCheckField`, `core/query/projection.ts`,
   trimmed after the check): an unprojected column reads as null to a policy.
   The ROOT row gets the same wherever it is evaluated per row:
-  `widenSparseRootProjection` (via `scopeReadQuery`'s `widen: widenToSchema(schema)` on a `post`
+  `widenSparseRootProjection` (via `scopeQuery`'s `widen: widenToSchema(schema)` on a `post`
   verdict, or called by the service) loads the schema's default columns, never
   an allowed-only one (`secret`, key material), and never on a grouped query. A
   column outside the default row a policy may be written against is declared in

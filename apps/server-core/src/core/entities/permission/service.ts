@@ -12,14 +12,14 @@ import {
     ROLE_REALM_ADMIN_NAME,
     SystemPolicyName,
 } from '@authup/core-kit';
-import type { ReadScope } from '@authup/access';
+import type { ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     RealmScope,
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
-    scopeReadQuery,
+    scopeQuery,
 } from '@authup/access';
 import type { IQuery } from '@rapiq/core';
 import { ValidatorGroup, isPropertySet, isUUID } from '@authup/kit';
@@ -101,8 +101,8 @@ export class PermissionService extends AbstractEntityService implements IPermiss
         this.validator = new PermissionValidator();
     }
 
-    async scopeRead(query: IQuery, actor: ActorContext): Promise<ReadScope> {
-        return scopeReadQuery(query, actor.permissionEvaluator, {
+    async scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery> {
+        return scopeQuery(query, actor.permissionEvaluator, {
             names: PERMISSION_NAMES,
             widen: widenToSchema(permissionSchema),
             clientAttributeName: 'clientId',

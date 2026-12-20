@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ReadScope } from '@authup/access';
+import type { ScopedQuery } from '@authup/access';
 import { randomUUID } from 'node:crypto';
 import {
     BuiltInPolicyType,
@@ -13,7 +13,7 @@ import {
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
-    scopeReadQuery,
+    scopeQuery,
 } from '@authup/access';
 import { eq } from '@rapiq/core';
 import type { IQuery } from '@rapiq/core';
@@ -94,8 +94,8 @@ export class KeyService extends AbstractEntityService implements IKeyService {
         this.requestContext = ctx.requestContext;
     }
 
-    async scopeRead(query: IQuery, actor: ActorContext): Promise<ReadScope> {
-        return scopeReadQuery(query, actor.permissionEvaluator, { names: PERMISSION_NAMES, widen: widenToSchema(keySchema) });
+    async scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery> {
+        return scopeQuery(query, actor.permissionEvaluator, { names: PERMISSION_NAMES, widen: widenToSchema(keySchema) });
     }
 
     async getMany(

@@ -29,8 +29,8 @@ import {
     PermissionError,
     appendQueryConditions,
     createAuthorizationEvaluator,
-    narrowReadScope,
-    scopeReadQuery,
+    narrowScopedQuery,
+    scopeQuery,
 } from '../../../src/index.ts';
 
 class RecordingEvaluator implements IPermissionEvaluator {
@@ -102,12 +102,12 @@ describe('appendQueryConditions', () => {
     });
 });
 
-describe('scopeReadQuery', () => {
+describe('scopeQuery', () => {
     it('passes the query through on allow', async () => {
         const evaluator = new RecordingEvaluator({ verdict: 'allow' });
         const query = new Query({});
 
-        expect(await scopeReadQuery(query, evaluator, { names: NAMES, ownership })).toEqual({
+        expect(await scopeQuery(query, evaluator, { names: NAMES, ownership })).toEqual({
             query,
             post: false,
             ownership,
@@ -121,7 +121,7 @@ describe('scopeReadQuery', () => {
         const evaluator = new RecordingEvaluator({ verdict: 'conditional', condition });
         const query = new Query({});
 
-        const scope = await scopeReadQuery(query, evaluator, { names: NAMES, ownership });
+        const scope = await scopeQuery(query, evaluator, { names: NAMES, ownership });
 
         expect(scope.post).toBe(false);
         expect(scope.reach).toBe(condition);
@@ -133,7 +133,7 @@ describe('scopeReadQuery', () => {
         const evaluator = new RecordingEvaluator({ verdict: 'conditional', condition });
         const query = new Query({});
 
-        expect((await scopeReadQuery(query, evaluator, { names: NAMES })).query)
+        expect((await scopeQuery(query, evaluator, { names: NAMES })).query)
             .toEqual(appendQueryConditions(query, condition));
     });
 
@@ -141,9 +141,9 @@ describe('scopeReadQuery', () => {
         const evaluator = new RecordingEvaluator({ verdict: 'deny' });
         const query = new Query({});
 
-        expect((await scopeReadQuery(query, evaluator, { names: NAMES, ownership })).query)
+        expect((await scopeQuery(query, evaluator, { names: NAMES, ownership })).query)
             .toEqual(appendQueryConditions(query, ownership));
-        expect((await scopeReadQuery(query, evaluator, { names: NAMES })).query)
+        expect((await scopeQuery(query, evaluator, { names: NAMES })).query)
             .toEqual(appendQueryConditions(query, inArray('id', [])));
     });
 
@@ -151,7 +151,7 @@ describe('scopeReadQuery', () => {
         const evaluator = new RecordingEvaluator({ verdict: 'post' });
         const query = new Query({});
 
-        expect(await scopeReadQuery(query, evaluator, { names: NAMES, ownership })).toEqual({
+        expect(await scopeQuery(query, evaluator, { names: NAMES, ownership })).toEqual({
             query,
             post: true,
             ownership,
@@ -168,7 +168,7 @@ describe('scopeReadQuery', () => {
             return new Query({ fields: new Fields([new Field('name')]), filters: input.filters });
         };
 
-        const scope = await scopeReadQuery(query, evaluator, {
+        const scope = await scopeQuery(query, evaluator, {
             names: NAMES,
             widen,
             retain: ['id'],
@@ -179,11 +179,11 @@ describe('scopeReadQuery', () => {
         expect(scope.query).not.toBe(query);
         expect(calls).toEqual([['userRealmId', 'id']]);
 
-        await scopeReadQuery(query, evaluator, { names: NAMES, widen });
-        await scopeReadQuery(query, evaluator, {
-            names: NAMES, 
-            widen, 
-            realm: 'r1', 
+        await scopeQuery(query, evaluator, { names: NAMES, widen });
+        await scopeQuery(query, evaluator, {
+            names: NAMES,
+            widen,
+            realm: 'r1',
         });
 
         expect(calls.slice(1)).toEqual([['realmId'], []]);
@@ -192,7 +192,7 @@ describe('scopeReadQuery', () => {
     it('rethrows a failed pre-gate', async () => {
         const evaluator = new RecordingEvaluator({ verdict: 'allow' }, false);
 
-        await expect(scopeReadQuery(new Query({}), evaluator, { names: NAMES, ownership })).rejects.toBeDefined();
+        await expect(scopeQuery(new Query({}), evaluator, { names: NAMES, ownership })).rejects.toBeDefined();
         expect(evaluator.compileCalls).toHaveLength(0);
     });
 
@@ -200,7 +200,7 @@ describe('scopeReadQuery', () => {
         const evaluator = new RecordingEvaluator({ verdict: 'allow' }, false);
         const query = new Query({});
 
-        expect(await scopeReadQuery(query, evaluator, {
+        expect(await scopeQuery(query, evaluator, {
             names: NAMES,
             ownership,
             selfService: true,
@@ -215,7 +215,7 @@ describe('scopeReadQuery', () => {
     it('rethrows a failed pre-gate in self-service mode without an ownership term', async () => {
         const evaluator = new RecordingEvaluator({ verdict: 'allow' }, false);
 
-        await expect(scopeReadQuery(new Query({}), evaluator, { names: NAMES, selfService: true }))
+        await expect(scopeQuery(new Query({}), evaluator, { names: NAMES, selfService: true }))
             .rejects.toBeDefined();
     });
 
@@ -223,7 +223,7 @@ describe('scopeReadQuery', () => {
         const evaluator = new RecordingEvaluator({ verdict: 'deny' });
         const query = new Query({});
 
-        expect(await scopeReadQuery(query, evaluator, { names: NAMES, compile: false })).toEqual({
+        expect(await scopeQuery(query, evaluator, { names: NAMES, compile: false })).toEqual({
             query,
             post: false,
             ownership: null,
@@ -234,9 +234,9 @@ describe('scopeReadQuery', () => {
     it('passes the realm column and a fixed realm on to the compile', async () => {
         const evaluator = new RecordingEvaluator({ verdict: 'allow' });
 
-        await scopeReadQuery(new Query({}), evaluator, { names: NAMES, realmAttributeName: 'userRealmId' });
-        await scopeReadQuery(new Query({}), evaluator, { names: NAMES, realm: false });
-        await scopeReadQuery(new Query({}), evaluator, { names: NAMES });
+        await scopeQuery(new Query({}), evaluator, { names: NAMES, realmAttributeName: 'userRealmId' });
+        await scopeQuery(new Query({}), evaluator, { names: NAMES, realm: false });
+        await scopeQuery(new Query({}), evaluator, { names: NAMES });
 
         expect(evaluator.compileCalls[0]!.realmAttributeName).toEqual('userRealmId');
         expect(evaluator.compileCalls[1]!.realm).toBe(false);
@@ -275,7 +275,7 @@ describe('scopeReadQuery', () => {
         });
 
         const query = new Query({});
-        const scope = await scopeReadQuery(query, evaluator, { names: ['post_read'], realm: false });
+        const scope = await scopeQuery(query, evaluator, { names: ['post_read'], realm: false });
 
         expect(scope.post).toBe(false);
         expect(collect(scope.query.filters)).toEqual([['published', true]]);
@@ -316,7 +316,7 @@ describe('scopeReadQuery', () => {
         });
 
         const query = new Query({});
-        const scope = await scopeReadQuery(query, evaluator, {
+        const scope = await scopeQuery(query, evaluator, {
             names: ['post_read'],
             realmId,
             clientId,
@@ -327,7 +327,7 @@ describe('scopeReadQuery', () => {
         expect(collect(scope.query.filters)).toEqual([['published', true]]);
 
         // without the owner the gate looks up a global definition there is none of
-        await expect(scopeReadQuery(query, evaluator, { names: ['post_read'], realm: false }))
+        await expect(scopeQuery(query, evaluator, { names: ['post_read'], realm: false }))
             .rejects.toThrow();
     });
 
@@ -368,7 +368,7 @@ describe('scopeReadQuery', () => {
         it('lowers onto the named owner column', async () => {
             const evaluator = await create();
 
-            const scope = await scopeReadQuery(new Query({}), evaluator, {
+            const scope = await scopeQuery(new Query({}), evaluator, {
                 names: ['permission_read'],
                 realm: false,
                 clientAttributeName: 'clientId',
@@ -382,7 +382,7 @@ describe('scopeReadQuery', () => {
             const evaluator = await create();
             const calls: string[][] = [];
 
-            const scope = await scopeReadQuery(new Query({}), evaluator, {
+            const scope = await scopeQuery(new Query({}), evaluator, {
                 names: ['permission_read'],
                 realm: false,
                 retain: ['id'],
@@ -402,7 +402,7 @@ describe('scopeReadQuery', () => {
         const evaluator = new RecordingEvaluator({ verdict: 'post' });
         const calls: string[][] = [];
 
-        await scopeReadQuery(new Query({}), evaluator, {
+        await scopeQuery(new Query({}), evaluator, {
             names: NAMES,
             realm: false,
             clientAttributeName: 'clientId',
@@ -418,14 +418,14 @@ describe('scopeReadQuery', () => {
     });
 });
 
-describe('narrowReadScope', () => {
+describe('narrowScopedQuery', () => {
     it('returns a lowered scope unchanged', () => {
         const query = new Query({});
 
-        expect(narrowReadScope({
-            query, 
-            post: false, 
-            ownership: null, 
+        expect(narrowScopedQuery({
+            query,
+            post: false,
+            ownership: null,
         })).toBe(query);
     });
 
@@ -433,16 +433,16 @@ describe('narrowReadScope', () => {
         const query = new Query({});
         const owner = and(eq('sub', 'u1'), eq('subKind', 'user'));
 
-        expect(narrowReadScope({
-            query, 
-            post: true, 
-            ownership: owner, 
+        expect(narrowScopedQuery({
+            query,
+            post: true,
+            ownership: owner,
         }))
             .toEqual(appendQueryConditions(query, owner));
-        expect(narrowReadScope({
-            query, 
-            post: true, 
-            ownership: null, 
+        expect(narrowScopedQuery({
+            query,
+            post: true,
+            ownership: null,
         }))
             .toEqual(appendQueryConditions(query, inArray('id', [])));
     });
