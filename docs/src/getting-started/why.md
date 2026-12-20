@@ -85,7 +85,7 @@ For a user who may read the active projects of their own tenant, that yields:
 -- ['<tenant id>', 'active']
 ```
 
-Use it for the rows and for the count. Change the policy in the admin console, and the list follows without a change to your code. [Authorize resources with the authorization catalog](/sdks/javascript/access/authorization) shows how to build the evaluator from a token.
+Use it for the rows and for the count. Change the policy in the admin console, and the list follows without a change to your code. [Authorize resources with the authorization catalog](/sdks/javascript/access/authorization) shows how to build the evaluator from a token, and the [demo](https://github.com/authup/demo) is a small app that does all of it.
 
 ## How is it different?
 
@@ -99,8 +99,18 @@ Keycloak, authentik and Zitadel all handle login well, and each has its own way 
 
 ## Try it
 
+The [demo](https://github.com/authup/demo) starts Authup together with Kontor, a small sales app. Sign in as Alice, add a rule in the admin console, and watch her list of deals shrink from 13 to 4. You need [Docker](https://docs.docker.com/get-docker/):
+
+```shell
+git clone https://github.com/authup/demo.git
+cd demo
+docker compose up --wait
+```
+
+To start Authup alone, you need only [Node.js](https://nodejs.org/en/) 26 or newer:
+
 ```shell
 npx authup@latest start
 ```
 
-This starts the API, the login pages and the consoles with SQLite, without further setup. The [deployment guide](/guide/deployment/) covers production.
+This runs the API, the login pages and the consoles with SQLite, without further setup. The [deployment guide](/guide/deployment/) covers production.
