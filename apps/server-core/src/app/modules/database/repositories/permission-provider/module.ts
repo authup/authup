@@ -8,12 +8,12 @@
 import type {
     BasePermission,
     BasePolicy,
+    GrantAggregate,
     IPermissionProvider,
     PermissionGetOptions,
-    PermissionPolicyBindingAggregated,
 } from '@authup/access';
 import {
-    aggregatePermissionPolicyBindings,
+    aggregateGrants,
     buildPermissionKey,
 } from '@authup/access';
 import { EntityType } from '@authup/core-kit';
@@ -86,7 +86,7 @@ export class PermissionDatabaseProvider implements IPermissionProvider, IAuthori
         this.policyRepository = new PolicyRepository(this.dataSource);
     }
 
-    async findOne(options: PermissionGetOptions) : Promise<PermissionPolicyBindingAggregated | null> {
+    async findOne(options: PermissionGetOptions) : Promise<GrantAggregate | null> {
         const where : FindOptionsWhere<PermissionEntity> = { name: options.name };
 
         if (typeof options.clientId !== 'undefined') {
@@ -121,7 +121,7 @@ export class PermissionDatabaseProvider implements IPermissionProvider, IAuthori
                 }
             }
 
-            const [aggregated] = aggregatePermissionPolicyBindings([
+            const [aggregated] = aggregateGrants([
                 {
                     permission: entity,
                     policies: policies.length > 0 ? policies : undefined,

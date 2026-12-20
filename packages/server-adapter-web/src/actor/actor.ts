@@ -10,13 +10,13 @@ import type {
     ActorIdentity,
     AuthorizationCatalogView,
     AuthorizationGrant,
+    Grant,
     IAuthorizationCatalogCache,
     INarrowablePermissionEvaluator,
     IPermissionEvaluator,
     PermissionCompileContext,
     PermissionCompileResult,
     PermissionEvaluationContext,
-    PermissionPolicyBinding,
 } from '@authup/access';
 import {
     AUTHORIZATION_POLICY_WITHHELD_TYPE,
@@ -27,7 +27,7 @@ import {
 import { toUpstreamError } from '@authup/server-adapter-kit';
 import type { BuildActorOptions } from './types.ts';
 
-type GrantPair = { grant: AuthorizationGrant, binding: PermissionPolicyBinding };
+type GrantPair = { grant: AuthorizationGrant, binding: Grant };
 
 type Snapshot = { view: AuthorizationCatalogView, pairs: GrantPair[] };
 type SnapshotSource = () => Promise<Snapshot>;
@@ -185,7 +185,7 @@ class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
         return (await this.resolve(ctx)).compile(ctx);
     }
 
-    narrowGrants(named: PermissionPolicyBinding[]) : IPermissionEvaluator {
+    narrowGrants(named: Grant[]) : IPermissionEvaluator {
         return new ActorPermissionEvaluator(this.options, this.snapshot, (snapshot) => {
             const own = this.grants(snapshot);
 

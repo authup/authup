@@ -8,7 +8,7 @@
 import { compileFilters } from '@rapiq/adapter-memory';
 import type { IFilter, IFilters } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
-import type { PermissionPolicyBinding, PolicyWithType } from '../../../src/index.ts';
+import type { Grant, PolicyWithType } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
@@ -30,7 +30,7 @@ const permission = { name: 'user_read' };
 
 describe('identity permission binding compilation', () => {
     it.each([false, true])('matches concrete evaluation for nested grants (invert: %s)', async (invert) => {
-        const bindings: PermissionPolicyBinding[] = [
+        const bindings: Grant[] = [
             { permission, realmScope: 'own' },
             {
                 permission,
@@ -129,7 +129,7 @@ describe('identity permission binding compilation', () => {
         // entities it links (`roleRealmId`, `clientRealmId`, …), so the reach has to
         // bind that column or the emitted WHERE names a column the table does not
         // have (issue #3594)
-        const bindings: PermissionPolicyBinding[] = [{ permission, realmScope: 'ownOrNull' }];
+        const bindings: Grant[] = [{ permission, realmScope: 'ownOrNull' }];
         const engine = new PolicyEngine({
             decisionPoints: [new LocalPolicyDecisionPoint({
                 ...PolicyDefaultEvaluators,
@@ -184,7 +184,7 @@ describe('identity permission binding compilation', () => {
         ['scope-mode realm-match', definePolicy(BuiltInPolicyType.REALM_MATCH, { scope: 'own' })],
         ['attributes', definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { realmId: { $eq: identity.realmId } } })],
     ])('refuses to lower a grant-borne %s policy onto a foreign row model', async (_label, grantPolicy) => {
-        const bindings: PermissionPolicyBinding[] = [{
+        const bindings: Grant[] = [{
             permission,
             realmScope: 'ownOrNull',
             policies: [grantPolicy],
@@ -246,7 +246,7 @@ describe('identity permission binding compilation', () => {
 // blur where a sibling grant passes.
 describe('identity permission binding on a named realm column: a grant policy that can only still fail', () => {
     const foreignRealmId = '11111111-2222-4333-8444-555555555555';
-    const failing : PermissionPolicyBinding = {
+    const failing : Grant = {
         permission,
         realmScope: 'ownOrNull',
         policies: [definePolicy(BuiltInPolicyType.COMPOSITE, {
@@ -256,7 +256,7 @@ describe('identity permission binding on a named realm column: a grant policy th
             ],
         })],
     };
-    const evaluate = (bindings: PermissionPolicyBinding[]) => new PolicyEngine({
+    const evaluate = (bindings: Grant[]) => new PolicyEngine({
         decisionPoints: [new LocalPolicyDecisionPoint({
             ...PolicyDefaultEvaluators,
             [BuiltInPolicyType.PERMISSION_BINDING]: new PermissionBindingPolicyEvaluator(),
@@ -304,7 +304,7 @@ describe('identity permission binding on a named realm column: a grant policy th
 // evaluated and moves on, never recursing; the consumer side keeps the grant
 // and reaches the same branch.
 describe('identity permission binding recursion (#3633)', () => {
-    const run = (bindings: PermissionPolicyBinding[]) => {
+    const run = (bindings: Grant[]) => {
         const engine = new PolicyEngine({
             decisionPoints: [new LocalPolicyDecisionPoint({
                 ...PolicyDefaultEvaluators,
@@ -401,13 +401,13 @@ describe('identity permission binding grants data', () => {
         })],
     });
     const policy = definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {});
-    const bindings : PermissionPolicyBinding[] = [{ permission, realmScope: 'any' }];
+    const bindings : Grant[] = [{ permission, realmScope: 'any' }];
 
     const evaluate = (grants?: unknown) => engine.evaluate(policy, definePolicyEvaluationContext({
         data: new PolicyData({
             [BuiltInPolicyType.IDENTITY]: typeof grants === 'undefined' ?
                 identity :
-                { ...identity, grants: grants as PermissionPolicyBinding[] },
+                { ...identity, grants: grants as Grant[] },
             [BuiltInPolicyType.PERMISSION_BINDING]: { permission, grants: [] },
         }),
     }));
@@ -454,18 +454,18 @@ describe('identity permission binding grant disjunction (not evaluable)', () => 
         })],
     });
 
-    const passing : PermissionPolicyBinding = { permission, realmScope: 'any' };
-    const failing : PermissionPolicyBinding = {
+    const passing : Grant = { permission, realmScope: 'any' };
+    const failing : Grant = {
         permission,
         realmScope: 'any',
         policies: [definePolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] })],
     };
-    const pending : PermissionPolicyBinding = {
+    const pending : Grant = {
         permission,
         realmScope: 'any',
         policies: [definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: 'public' } })],
     };
-    const UNEVALUABLE : [string, PermissionPolicyBinding][] = [
+    const UNEVALUABLE : [string, Grant][] = [
         ['a grant policy of an unregistered type', {
             permission,
             realmScope: 'any',
@@ -479,7 +479,7 @@ describe('identity permission binding grant disjunction (not evaluable)', () => 
     ];
 
     const run = (
-        bindings: PermissionPolicyBinding[],
+        bindings: Grant[],
         invert: boolean,
         attributes?: Record<string, any>,
     ) => engine.evaluate(
@@ -588,7 +588,7 @@ describe('identity permission binding grant disjunction (not evaluable)', () => 
     // outcome it can still reach, and the binding node passes that on.
     describe('a grant policy that can only still pass or fail', () => {
         const attributes = definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: 'public' } });
-        const grant = (decisionStrategy: 'affirmative' | 'unanimous') : PermissionPolicyBinding => ({
+        const grant = (decisionStrategy: 'affirmative' | 'unanimous') : Grant => ({
             permission,
             realmScope: 'any',
             policies: [definePolicy(BuiltInPolicyType.COMPOSITE, {

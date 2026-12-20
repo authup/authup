@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IdentityPolicyData, PermissionPolicyBinding } from '@authup/access';
+import type { Grant, IdentityPolicyData } from '@authup/access';
 import {
     BuiltInPolicyType,
     PermissionBindingPolicyEvaluator,
@@ -48,7 +48,7 @@ describe('core/security/policy — PermissionBindingPolicyEvaluator disjunction 
     const failingPolicy = { type: BuiltInPolicyType.IDENTITY, types: ['client'] };
 
     type RunOptions = {
-        bindings: PermissionPolicyBinding[],
+        bindings: Grant[],
         resourceRealm?: string | null,
         withResourceRealm?: boolean,
         withConditions?: boolean,
@@ -83,8 +83,8 @@ describe('core/security/policy — PermissionBindingPolicyEvaluator disjunction 
 
     const grant = (
         realmScope: `${RealmScope}`,
-        policies?: PermissionPolicyBinding['policies'],
-    ): PermissionPolicyBinding => ({
+        policies?: Grant['policies'],
+    ): Grant => ({
         permission: { name: PERMISSION_NAME },
         realmScope,
         policies,

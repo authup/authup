@@ -49,17 +49,17 @@ The actor context an entity service receives instead of a raw HTTP request. It c
 
 **Type**
 ```ts
-import type { IPermissionEvaluator, PermissionPolicyBinding } from '@authup/access';
+import type { IPermissionEvaluator, Grant } from '@authup/access';
 import type { Identity } from '@authup/core-kit';
 
 export interface INarrowablePermissionEvaluator extends IPermissionEvaluator {
-    narrowGrants(grants: PermissionPolicyBinding[]): IPermissionEvaluator;
+    narrowGrants(grants: Grant[]): IPermissionEvaluator;
 }
 
 export type ActorContext = {
     permissionEvaluator: INarrowablePermissionEvaluator;
     identity?: Identity;
-    grants?: () => Promise<PermissionPolicyBinding[]>;
+    grants?: () => Promise<Grant[]>;
 };
 ```
 

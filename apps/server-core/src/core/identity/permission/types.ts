@@ -8,8 +8,8 @@
 import type { Policy } from '@authup/core-kit';
 import type {
     BasePermission,
+    Grant,
     IdentityPolicyData,
-    PermissionPolicyBinding,
     RealmScope,
 } from '@authup/access';
 import type { ActorContext } from '@authup/server-kit';
@@ -67,7 +67,7 @@ export type ManagedPermission = Pick<BasePermission, 'name' | 'realmId' | 'clien
 export type PermissionJunctionContext = {
     provider: IIdentityPermissionProvider;
     actor: ActorContext;
-    grants: PermissionPolicyBinding[];
+    grants: Grant[];
     permission: ManagedPermission;
 };
 
@@ -94,8 +94,8 @@ export type IdentityPermissionSubject = Pick<IdentityPolicyData, 'type' | 'id'>;
 export type SupersetActor = Pick<ActorContext, 'permissionEvaluator'>;
 
 export interface IIdentityPermissionProvider {
-    getFor(identity: IdentityPermissionSubject): Promise<PermissionPolicyBinding[]>;
-    getForToken(token: IdentityToken): Promise<PermissionPolicyBinding[]>;
+    getFor(identity: IdentityPermissionSubject): Promise<Grant[]>;
+    getForToken(token: IdentityToken): Promise<Grant[]>;
     /**
      * Whether `parent` covers every grant in `child`. A caller passes the
      * actor's own grants as its request resolved them, so an assignment is
@@ -104,8 +104,8 @@ export interface IIdentityPermissionProvider {
      * (`resolveManagerGrant`) at least as wide as each of its grants (#3855).
      */
     isSuperset(
-        parent: PermissionPolicyBinding[],
-        child: PermissionPolicyBinding[],
+        parent: Grant[],
+        child: Grant[],
         actor: SupersetActor,
     ): Promise<boolean>;
     /**
@@ -118,11 +118,11 @@ export interface IIdentityPermissionProvider {
      * an actor that cannot narrow its grants).
      */
     resolveManagerGrant(
-        parent: PermissionPolicyBinding[],
+        parent: Grant[],
         permission: ManagedPermission,
         actor: SupersetActor,
     ): Promise<ResolveManagerGrantResult | null>;
-    resolveJunctionGrant(bindings: PermissionPolicyBinding[], options: ResolveJunctionPolicyOptions): Promise<ResolveJunctionGrantResult>;
+    resolveJunctionGrant(bindings: Grant[], options: ResolveJunctionPolicyOptions): Promise<ResolveJunctionGrantResult>;
 }
 
 export type IdentityPermissionProviderContext = {

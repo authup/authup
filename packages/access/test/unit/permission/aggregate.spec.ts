@@ -7,12 +7,12 @@
 
 import { describe, expect, it } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
-import type { PermissionPolicyBinding } from '../../../src/index.ts';
-import { BuiltInPolicyType, RealmScope, aggregatePermissionPolicyBindings } from '../../../src/index.ts';
+import type { Grant } from '../../../src/index.ts';
+import { BuiltInPolicyType, RealmScope, aggregateGrants } from '../../../src/index.ts';
 
 describe('permission/grant/aggregate', () => {
     it('emits one grant for a single binding, coercing a missing scope to own', () => {
-        const result = aggregatePermissionPolicyBindings([{ permission: { name: 'user_read' } }]);
+        const result = aggregateGrants([{ permission: { name: 'user_read' } }]);
 
         expect(result).toHaveLength(1);
         expect(result[0].grants).toHaveLength(1);
@@ -22,7 +22,7 @@ describe('permission/grant/aggregate', () => {
 
     it('preserves a single policy raw (id intact for propagation)', () => {
         const policy = { id: 'p1', type: BuiltInPolicyType.IDENTITY } as any;
-        const result = aggregatePermissionPolicyBindings([
+        const result = aggregateGrants([
             {
                 permission: { name: 'user_read' },
                 policies: [policy],
@@ -36,7 +36,7 @@ describe('permission/grant/aggregate', () => {
     });
 
     it('wraps multiple policies in a composite under the permission decisionStrategy', () => {
-        const result = aggregatePermissionPolicyBindings([
+        const result = aggregateGrants([
             {
                 permission: { name: 'user_read', decisionStrategy: DecisionStrategy.AFFIRMATIVE },
                 policies: [{ type: BuiltInPolicyType.IDENTITY }, { type: BuiltInPolicyType.REALM_MATCH }],
@@ -50,7 +50,7 @@ describe('permission/grant/aggregate', () => {
     });
 
     it('keeps each grant of a permission as a distinct disjunction term', () => {
-        const items: PermissionPolicyBinding[] = [
+        const items: Grant[] = [
             { permission: { name: 'user_read' }, realmScope: RealmScope.OWN },
             {
                 permission: { name: 'user_read' },
@@ -59,7 +59,7 @@ describe('permission/grant/aggregate', () => {
             },
         ];
 
-        const result = aggregatePermissionPolicyBindings(items);
+        const result = aggregateGrants(items);
 
         expect(result).toHaveLength(1);
         expect(result[0].grants).toHaveLength(2);
@@ -72,7 +72,7 @@ describe('permission/grant/aggregate', () => {
     });
 
     it('does not merge different permission keys', () => {
-        const result = aggregatePermissionPolicyBindings([
+        const result = aggregateGrants([
             { permission: { name: 'user_read', realmId: 'a' } },
             { permission: { name: 'user_read', realmId: 'b' } },
             { permission: { name: 'user_write' } },

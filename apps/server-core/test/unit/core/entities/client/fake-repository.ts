@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Client, Role } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
-import type { PermissionPolicyBinding } from '@authup/access';
+import type { Grant } from '@authup/access';
 import { FakeEntityRepository } from '@authup/server-test-kit';
 import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { IClientRepository } from '../../../../../src/core/entities/client/types.ts';
@@ -43,7 +43,7 @@ export class FakeClientRepository extends FakeEntityRepository<Client> implement
         return [];
     }
 
-    async getBoundPermissions(_entity: string | Client): Promise<PermissionPolicyBinding[]> {
+    async getBoundPermissions(_entity: string | Client): Promise<Grant[]> {
         return [];
     }
 

@@ -11,9 +11,9 @@ import {
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
-    scopeReadQuery,
+    scopeQuery,
 } from '@authup/access';
-import type { ReadScope } from '@authup/access';
+import type { ScopedQuery } from '@authup/access';
 import type { IQuery } from '@rapiq/core';
 import {
     ValidatorGroup,
@@ -146,8 +146,8 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         }));
     }
 
-    async scopeRead(query: IQuery, actor: ActorContext): Promise<ReadScope> {
-        return scopeReadQuery(query, actor.permissionEvaluator, {
+    async scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery> {
+        return scopeQuery(query, actor.permissionEvaluator, {
             names: PERMISSION_NAMES,
             widen: widenToSchema(policySchema),
             clientAttributeName: 'clientId',

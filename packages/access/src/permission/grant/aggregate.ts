@@ -9,9 +9,9 @@ import { DecisionStrategy } from '@authup/kit';
 import type { BasePolicy } from '../../policy/index.ts';
 import { normalizeRealmScope } from '../../realm-scope/index.ts';
 import type {
+    Grant,
+    GrantAggregate,
     PermissionGrant,
-    PermissionPolicyBinding,
-    PermissionPolicyBindingAggregated,
 } from './types.ts';
 import { buildPermissionKey } from './key.ts';
 
@@ -26,7 +26,7 @@ type CompositePolicy = BasePolicy & {
  * a composite over multiple policies (Layer-1 permission policies, combined under the
  * permission's decisionStrategy), or `undefined` when the grant is unrestricted.
  */
-function buildGrant(binding: PermissionPolicyBinding): PermissionGrant {
+function buildGrant(binding: Grant): PermissionGrant {
     let policy: BasePolicy | undefined;
 
     if (binding.policies && binding.policies.length === 1) {
@@ -54,10 +54,10 @@ function buildGrant(binding: PermissionPolicyBinding): PermissionGrant {
  * grant disjunction directly, so each grant's realm reach stays paired with the policy that
  * gates it.
  */
-export function aggregatePermissionPolicyBindings(
-    input: PermissionPolicyBinding[],
-): PermissionPolicyBindingAggregated[] {
-    const grouped: Record<string, PermissionPolicyBinding[]> = input
+export function aggregateGrants(
+    input: Grant[],
+): GrantAggregate[] {
+    const grouped: Record<string, Grant[]> = input
         .reduce((previous, current) => {
             const key = buildPermissionKey(current.permission);
 
@@ -68,9 +68,9 @@ export function aggregatePermissionPolicyBindings(
             previous[key].push(current);
 
             return previous;
-        }, {} as Record<string, PermissionPolicyBinding[]>);
+        }, {} as Record<string, Grant[]>);
 
-    const output: PermissionPolicyBindingAggregated[] = [];
+    const output: GrantAggregate[] = [];
 
     for (const group of Object.values(grouped)) {
         output.push({

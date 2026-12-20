@@ -180,7 +180,7 @@ defaulting fail-closed to `own`:
 - A realm-less or anonymous actor satisfies only `any`. The factor neutral-passes
   when no `realmMatch` key is present (pre-evaluate, realm-less resources).
 - **Reach and policy are paired PER GRANT, never folded (#3155).**
-  `aggregatePermissionPolicyBindings` keeps the disjunction
+  `aggregateGrants` keeps the disjunction
   `{ realmScope, policy }[]`; access is granted iff some grant matches the
   realm AND its own policy passes. Folding over-grants or under-grants in both
   directions.

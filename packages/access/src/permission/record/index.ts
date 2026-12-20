@@ -6,5 +6,5 @@
  */
 
 export * from './module.ts';
-export * from './read-scope.ts';
+export * from './scoped-query.ts';
 export * from './types.ts';

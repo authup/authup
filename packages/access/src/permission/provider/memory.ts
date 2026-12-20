@@ -5,20 +5,20 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { aggregatePermissionPolicyBindings, buildPermissionKey } from '../grant/index.ts';
-import type { PermissionPolicyBinding, PermissionPolicyBindingAggregated } from '../grant/types.ts';
+import { aggregateGrants, buildPermissionKey } from '../grant/index.ts';
+import type { Grant, GrantAggregate } from '../grant/types.ts';
 import type { IPermissionProvider, PermissionGetOptions } from './types.ts';
 
 export class PermissionMemoryProvider implements IPermissionProvider {
-    protected items : Record<string, PermissionPolicyBindingAggregated> = {};
+    protected items : Record<string, GrantAggregate> = {};
 
-    constructor(items: PermissionPolicyBinding[] = []) {
+    constructor(items: Grant[] = []) {
         this.setMany(items);
     }
 
     async findOne(
         options: PermissionGetOptions,
-    ): Promise<PermissionPolicyBindingAggregated | null> {
+    ): Promise<GrantAggregate | null> {
         const key = buildPermissionKey({
             name: options.name,
             clientId: options.clientId,
@@ -34,14 +34,14 @@ export class PermissionMemoryProvider implements IPermissionProvider {
         return null;
     }
 
-    setMany(input: PermissionPolicyBinding[]) {
-        this.items = aggregatePermissionPolicyBindings(input)
+    setMany(input: Grant[]) {
+        this.items = aggregateGrants(input)
             .reduce((prev, current) => {
                 const key = buildPermissionKey(current.permission);
 
                 prev[key] = current;
 
                 return prev;
-            }, {} as Record<string, PermissionPolicyBindingAggregated>);
+            }, {} as Record<string, GrantAggregate>);
     }
 }

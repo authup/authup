@@ -9,15 +9,15 @@ import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
 
-import type { PermissionPolicyBinding } from '../../../../permission/grant/types.ts';
+import type { Grant } from '../../../../permission/grant/types.ts';
 import type { IdentityPolicyData } from '../types.ts';
 
-function isPermissionPolicyBinding(input: unknown) : boolean {
+function isGrant(input: unknown) : boolean {
     if (!input || typeof input !== 'object') {
         return false;
     }
 
-    const { permission } = input as Partial<PermissionPolicyBinding>;
+    const { permission } = input as Partial<Grant>;
 
     return !!permission &&
         typeof permission === 'object' &&
@@ -65,7 +65,7 @@ export class PolicyIdentityDataValidator extends Container<IdentityPolicyData> {
         this.mount(
             'grants',
             createValidator(
-                z.array(z.custom<PermissionPolicyBinding>((input) => isPermissionPolicyBinding(input)))
+                z.array(z.custom<Grant>((input) => isGrant(input)))
                     .optional(),
             ),
         );

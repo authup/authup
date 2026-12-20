@@ -46,13 +46,13 @@ data key is absent from the bag; see
   so the pre-flight gate only denies on policies that settle false with the data
   available at that point.
 
-## `PermissionPolicyBinding`
+## `Grant`
 
 **Type**
 ```typescript
 import type { BasePolicy } from '@authup/access';
 
-export type PermissionPolicyBinding = {
+export type Grant = {
     permission: {
         name: string,
         clientId?: string | null,
@@ -68,7 +68,7 @@ export type PermissionPolicyBinding = {
 };
 ```
 
-`isPermissionPolicyBinding(value)` narrows an unknown value (a stored or received
+`isGrant(value)` narrows an unknown value (a stored or received
 binding) to this type. It checks the shape only: `permission.name` a non-empty string,
 `realmId` / `clientId` absent, `null` or a string, `decisionStrategy` and `realmScope`
 absent or a known value, `policies` absent or a list of objects carrying a string `type`.
@@ -100,7 +100,7 @@ Each built-in policy type uses a specific key to look up its data:
 | `time`              | `Date \| string \| number`                            | Time               |
 | `identity`          | [IdentityPolicyData](#identitypolicydata)             | Identity           |
 | `realmMatch`        | `Record<string, any>`                                 | RealmMatch         |
-| `permissionBinding` | [PermissionPolicyBinding](#permissionpolicybinding)   | PermissionBinding  |
+| `permissionBinding` | [Grant](#grant)                     | PermissionBinding  |
 
 ## `IdentityPolicyData`
 

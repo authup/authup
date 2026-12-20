@@ -6,11 +6,11 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { PermissionPolicyBinding } from '../../../src/index.ts';
+import type { Grant } from '../../../src/index.ts';
 import { BuiltInPolicyType, RealmScope, isSameGrant } from '../../../src/index.ts';
 
 describe('permission/grant/same-grant', () => {
-    const base: PermissionPolicyBinding = { permission: { name: 'user_read' }, realmScope: RealmScope.OWN };
+    const base: Grant = { permission: { name: 'user_read' }, realmScope: RealmScope.OWN };
 
     it('is true for equal bindings', () => {
         expect(isSameGrant(base, { ...base })).toBe(true);
@@ -25,7 +25,7 @@ describe('permission/grant/same-grant', () => {
     });
 
     it('is false for a different policy', () => {
-        const withPolicy: PermissionPolicyBinding = {
+        const withPolicy: Grant = {
             ...base,
             policies: [{ type: BuiltInPolicyType.IDENTITY }],
         };
@@ -34,7 +34,7 @@ describe('permission/grant/same-grant', () => {
     });
 
     it('is true for a binding and its aggregated equivalent', () => {
-        const equivalent: PermissionPolicyBinding = { permission: { name: 'user_read' } };
+        const equivalent: Grant = { permission: { name: 'user_read' } };
 
         expect(isSameGrant(base, equivalent)).toBe(true);
     });

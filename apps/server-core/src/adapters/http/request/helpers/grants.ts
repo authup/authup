@@ -5,19 +5,19 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IdentityPolicyData, PermissionPolicyBinding } from '@authup/access';
+import type { Grant, IdentityPolicyData } from '@authup/access';
 import type { IAppEvent } from 'routup';
 
 const sym = Symbol('RGrants');
 
-export type RequestGrantsResolver = (identity: IdentityPolicyData) => Promise<PermissionPolicyBinding[]>;
+export type RequestGrantsResolver = (identity: IdentityPolicyData) => Promise<Grant[]>;
 
 /**
  * The grants `identity` holds for this request. For the request's own subject
  * that is what its token carries (#3597), resolved once; any other subject
  * resolves as itself.
  */
-export function useRequestGrants(event: IAppEvent, identity: IdentityPolicyData): Promise<PermissionPolicyBinding[]> {
+export function useRequestGrants(event: IAppEvent, identity: IdentityPolicyData): Promise<Grant[]> {
     const resolve = event.store[sym] as RequestGrantsResolver | undefined;
 
     if (!resolve) {

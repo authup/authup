@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ErrorCode } from '@authup/errors';
-import type { PermissionPolicyBinding } from '../../../src/index.ts';
+import type { Grant } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
@@ -21,7 +21,7 @@ import {
     definePolicy,
 } from '../../../src/index.ts';
 
-const abilities : PermissionPolicyBinding[] = [
+const abilities : Grant[] = [
     {
         permission: { name: 'user_edit' },
         policies: [

@@ -5,13 +5,13 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ReadScope } from '@authup/access';
+import type { ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
-    scopeReadQuery,
+    scopeQuery,
 } from '@authup/access';
 import type { IQuery } from '@rapiq/core';
 import { ValidatorGroup, isUUID } from '@authup/kit';
@@ -59,8 +59,8 @@ export class ScopeService extends AbstractEntityService implements IScopeService
         this.validator = new ScopeValidator();
     }
 
-    async scopeRead(query: IQuery, actor: ActorContext): Promise<ReadScope> {
-        return scopeReadQuery(query, actor.permissionEvaluator, { names: PERMISSION_NAMES, widen: widenToSchema(scopeSchema) });
+    async scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery> {
+        return scopeQuery(query, actor.permissionEvaluator, { names: PERMISSION_NAMES, widen: widenToSchema(scopeSchema) });
     }
 
     async getMany(
@@ -178,7 +178,7 @@ export class ScopeService extends AbstractEntityService implements IScopeService
                 if (realm) {
                     return await this.repository.findOneBy({ ...where, realmId: realm.id });
                 }
- 
+
                 // No realm value means global on create, so a name key
                 // without one addresses the global row. A UUID key names
                 // one specific row and needs no realm.

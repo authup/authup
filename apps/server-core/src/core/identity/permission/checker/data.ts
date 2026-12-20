@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IdentityPolicyData, PermissionPolicyBinding } from '@authup/access';
+import type { Grant, IdentityPolicyData } from '@authup/access';
 import type { Identity } from '@authup/core-kit';
 import { BuiltInPolicyType, evaluateRecord } from '@authup/access';
 import { IdentityType, PermissionName } from '@authup/core-kit';
@@ -169,7 +169,7 @@ function loadCheckerGrants(
     own: IdentityPolicyData | undefined,
     actor: ActorContext,
     ctx: PermissionCheckerDataContext,
-) : Promise<PermissionPolicyBinding[]> {
+) : Promise<Grant[]> {
     if (actor.grants && isOwnIdentity(identity, own)) {
         return actor.grants();
     }

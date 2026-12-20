@@ -12,8 +12,8 @@ import { describe, expect, it } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
 import type {
     BasePolicy,
+    Grant,
     IPolicyEvaluator,
-    PermissionPolicyBinding,
     PolicyEvaluationContext,
     PolicyEvaluationResult,
     PolicyWithType,
@@ -526,7 +526,7 @@ const sourceEngine = new PolicyEngine({
 });
 
 const bindingPolicy = definePolicy(BuiltInPolicyType.PERMISSION_BINDING, {});
-const bindingData = (grants: PermissionPolicyBinding[]) => new PolicyData({
+const bindingData = (grants: Grant[]) => new PolicyData({
     [BuiltInPolicyType.IDENTITY]: { ...identity, grants },
     [BuiltInPolicyType.PERMISSION_BINDING]: { permission, grants: [] },
 });

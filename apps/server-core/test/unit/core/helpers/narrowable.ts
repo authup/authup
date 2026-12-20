@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IPermissionEvaluator, PermissionPolicyBinding } from '@authup/access';
+import type { Grant, IPermissionEvaluator } from '@authup/access';
 import type { INarrowablePermissionEvaluator } from '@authup/server-kit';
 import { FakePermissionEvaluator } from '@authup/server-test-kit';
 
@@ -15,7 +15,7 @@ import { FakePermissionEvaluator } from '@authup/server-test-kit';
  */
 export function toNarrowable(
     evaluator: IPermissionEvaluator,
-    narrowing?: (grants: PermissionPolicyBinding[]) => IPermissionEvaluator,
+    narrowing?: (grants: Grant[]) => IPermissionEvaluator,
 ): INarrowablePermissionEvaluator {
     return {
         evaluate: (ctx) => evaluator.evaluate(ctx),

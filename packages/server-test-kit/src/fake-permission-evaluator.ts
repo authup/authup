@@ -6,11 +6,11 @@
  */
 
 import type {
+    Grant,
     IPermissionEvaluator,
     PermissionCompileContext,
     PermissionCompileResult,
     PermissionEvaluationContext,
-    PermissionPolicyBinding,
 } from '@authup/access';
 import { PermissionError } from '@authup/access';
 import type { INarrowablePermissionEvaluator } from '@authup/server-kit';
@@ -24,7 +24,7 @@ export type EvaluatorCall = {
 
 export type EvaluatorBehavior = (call: EvaluatorCall) => void | Promise<void>;
 
-export type EvaluatorNarrowing = (grants: PermissionPolicyBinding[]) => IPermissionEvaluator;
+export type EvaluatorNarrowing = (grants: Grant[]) => IPermissionEvaluator;
 
 export class FakePermissionEvaluator implements INarrowablePermissionEvaluator {
     public evaluateCalls: PermissionEvaluationContext[] = [];
@@ -89,7 +89,7 @@ export class FakePermissionEvaluator implements INarrowablePermissionEvaluator {
      * so none of them passes a gate on its own. Override per test via
      * {@link setNarrowing}.
      */
-    narrowGrants(grants: PermissionPolicyBinding[]): IPermissionEvaluator {
+    narrowGrants(grants: Grant[]): IPermissionEvaluator {
         return this.narrowing(grants);
     }
 

@@ -7,7 +7,7 @@
 
 import { DecisionStrategy, isObject } from '@authup/kit';
 import { RealmScope } from '../../realm-scope/index.ts';
-import type { PermissionPolicyBinding } from './types.ts';
+import type { Grant } from './types.ts';
 
 const DECISION_STRATEGIES : unknown[] = Object.values(DecisionStrategy);
 const REALM_SCOPES : unknown[] = Object.values(RealmScope);
@@ -20,7 +20,7 @@ function isOptionalString(value: unknown) : boolean {
  * Policies are checked shallowly: the policy type set is open, so a
  * policy's configuration is its validator's business, not the guard's.
  */
-export function isPermissionPolicyBinding(value: unknown) : value is PermissionPolicyBinding {
+export function isGrant(value: unknown) : value is Grant {
     if (!isObject(value)) {
         return false;
     }

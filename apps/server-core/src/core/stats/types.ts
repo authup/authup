@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ReadScope } from '@authup/access';
+import type { ScopedQuery } from '@authup/access';
 import type { EntityStatsMeta, EntityStatsRow, StatsBucketUnit } from '@authup/core-http-kit';
 import type { ActorContext } from '@authup/server-kit';
 import type { IQuery, Schema } from '@rapiq/core';
@@ -85,7 +85,7 @@ export type EntityStatsDefinition = {
     /**
      * The entity list's own gate. Absent for an anonymous list.
      */
-    scope?: (query: IQuery, actor: ActorContext) => Promise<ReadScope>,
+    scope?: (query: IQuery, actor: ActorContext) => Promise<ScopedQuery>,
     /**
      * Extra response meta, cached with the read (events: `enabled`, the raw
      * retentions and the rollup coverage). `routable` says whether the

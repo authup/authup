@@ -18,7 +18,7 @@ import type {
 } from '../permission/evaluator/index.ts';
 import { PermissionEvaluator } from '../permission/evaluator/index.ts';
 import { buildPermissionKey } from '../permission/grant/index.ts';
-import type { BasePermission, PermissionPolicyBinding } from '../permission/grant/index.ts';
+import type { BasePermission, Grant } from '../permission/grant/index.ts';
 import { PermissionMemoryProvider } from '../permission/provider/index.ts';
 import type { BasePolicy, IdentityPolicyData } from '../policy/index.ts';
 import {
@@ -54,7 +54,7 @@ export type ResolvedAuthorization = {
      * every identity. The evaluator looks a permission up here, and an
      * unknown name denies.
      */
-    definitions: PermissionPolicyBinding[],
+    definitions: Grant[],
     /**
      * The permissions the identity holds, each with the realm reach and the
      * junction policies of that grant: what the identity was given. They are
@@ -62,7 +62,7 @@ export type ResolvedAuthorization = {
      * definition, so a permission passes only when its definition passes
      * and, where it binds them, one of these grants does.
      */
-    grants: PermissionPolicyBinding[],
+    grants: Grant[],
     /**
      * The definitions that exist but could not be resolved into policy trees
      * here: the server sent `policies: null`, or a tree does not project
@@ -70,7 +70,7 @@ export type ResolvedAuthorization = {
      * no evaluator handles, so it fails closed: asked of a decision point
      * when there is one, denied otherwise. Their grants are dropped.
      */
-    definitionsUnresolved: PermissionPolicyBinding[],
+    definitionsUnresolved: Grant[],
 };
 
 export function toPolicy(tree: AuthorizationPolicy) : BasePolicy {
@@ -110,7 +110,7 @@ export function toBinding(
     permission: BasePermission,
     policies: BasePolicy[],
     realmScope?: `${RealmScope}`,
-) : PermissionPolicyBinding {
+) : Grant {
     return {
         permission,
         ...(realmScope ? { realmScope } : {}),
@@ -163,8 +163,8 @@ export async function resolveAuthorization(
         return tree;
     };
 
-    const definitions : PermissionPolicyBinding[] = [];
-    const definitionsUnresolved : PermissionPolicyBinding[] = [];
+    const definitions : Grant[] = [];
+    const definitionsUnresolved : Grant[] = [];
     const permissions = new Map<string, BasePermission | null>();
 
     for (const [index, entry] of catalog.permissions.entries()) {
@@ -207,7 +207,7 @@ export async function resolveAuthorization(
         definitions.push(toBinding(permission, policies));
     }
 
-    const bindings : PermissionPolicyBinding[] = [];
+    const bindings : Grant[] = [];
 
     for (const grant of grants) {
         const key = buildPermissionKey({

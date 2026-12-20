@@ -25,9 +25,9 @@ Cross-entity statistics would get a root `GET /stats/<name>`; none exists.
   blocks, a definition and a `@stats` method on its controller.
 - **The gate is the list's, by construction.** Lists and statistics both call
   the service's `scopeRead(query, actor)` (`IReadScoper`, over
-  `scopeReadQuery` from `@authup/access`), so they cannot disagree about
+  `scopeQuery` from `@authup/access`), so they cannot disagree about
   reach. A `post` verdict narrows the statistic to the ownership term or to
-  nothing (`narrowReadScope`): a grouped count has no row to evaluate, and
+  nothing (`narrowScopedQuery`): a grouped count has no row to evaluate, and
   failing closed cannot over-disclose. Consequence: a reader whose grant has a
   non-lowering policy sees a full list next to a statistic of 0 on the eight
   entities without an ownership term. Realms and identity providers are
@@ -108,7 +108,7 @@ other tables are small and their rows live until deleted.
   other actors' counts.
 - **A realm-bounded reader is answered in two parts.** An `ownOrNull` reach
   lowers to `or(ownership, reach)`, which references `actorId`. When
-  `ReadScope.reach` references stored columns only, the statistic answers
+  `ScopedQuery.reach` references stored columns only, the statistic answers
   `and(filter, reach)` from rollups plus `and(filter, ownership, not(reach))`
   from raw events (rapiq's `not()` is null-inclusive, the exact complement)
   and sums per group. `meta.total` stays the raw count of the whole OR. Own

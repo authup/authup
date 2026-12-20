@@ -49,7 +49,7 @@ A login alone gives your application a user and perhaps a list of roles. Authup 
 In TypeScript, once you have the evaluator of the signed-in user, the filter for your own list is one call:
 
 ```typescript
-const scope = await scopeReadQuery(query, authorization, { names: ['project_read'] });
+const scope = await scopeQuery(query, authorization, { names: ['project_read'] });
 // a user limited to the active projects of their own tenant:
 // WHERE realmId = <tenant> AND status = 'active'
 ```

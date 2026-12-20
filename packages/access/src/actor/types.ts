@@ -6,7 +6,7 @@
  */
 
 import type { IPermissionEvaluator } from '../permission/evaluator/index.ts';
-import type { PermissionPolicyBinding } from '../permission/grant/types.ts';
+import type { Grant } from '../permission/grant/types.ts';
 
 /**
  * The identity a resource server holds for a caller: what an introspected
@@ -31,7 +31,7 @@ export type ActorIdentity = {
  * grant passes a gate.
  */
 export interface INarrowablePermissionEvaluator extends IPermissionEvaluator {
-    narrowGrants(grants: PermissionPolicyBinding[]): IPermissionEvaluator;
+    narrowGrants(grants: Grant[]): IPermissionEvaluator;
 }
 
 /**
@@ -46,5 +46,5 @@ export type ActorContext<TIdentity = ActorIdentity> = {
      * grants that token carries). A service delegating the actor's grants reads
      * these, so it checks exactly what the actor's gates evaluated.
      */
-    grants?: () => Promise<PermissionPolicyBinding[]>;
+    grants?: () => Promise<Grant[]>;
 };

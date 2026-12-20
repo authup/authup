@@ -59,12 +59,12 @@ The endpoint follows the [AuthZEN](https://openid.net/specs/authorization-api-1_
 This is the filter Authup uses for its own lists, applied to your tables:
 
 ```typescript
-import { scopeReadQuery } from '@authup/access';
+import { scopeQuery } from '@authup/access';
 import { Pagination, Query } from '@rapiq/core';
 import { Adapter, pg } from '@rapiq/adapter-sql';
 
 // `authorization` is the evaluator of the signed-in user
-const scope = await scopeReadQuery(
+const scope = await scopeQuery(
     new Query({ pagination: new Pagination(20, 0) }),
     authorization,
     { names: ['project_read'] },

@@ -6,7 +6,7 @@
  */
 
 import type { Role } from '@authup/core-kit';
-import type { PermissionPolicyBinding } from '@authup/access';
+import type { Grant } from '@authup/access';
 import type { IRoleRepository } from '../../../../../src/core/entities/role/types.ts';
 import { FakeEntityRepository } from '@authup/server-test-kit';
 
@@ -20,11 +20,11 @@ export class FakeRoleRepository extends FakeEntityRepository<Role> implements IR
         // no-op
     }
 
-    async getBoundPermissions(_entity: string | Role): Promise<PermissionPolicyBinding[]> {
+    async getBoundPermissions(_entity: string | Role): Promise<Grant[]> {
         return [];
     }
 
-    async getBoundPermissionsForMany(_entities: (string | Role)[]): Promise<PermissionPolicyBinding[]> {
+    async getBoundPermissionsForMany(_entities: (string | Role)[]): Promise<Grant[]> {
         return [];
     }
 }

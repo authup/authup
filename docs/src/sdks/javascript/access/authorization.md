@@ -219,7 +219,7 @@ const authorization = await createAuthorizationSnapshotEvaluator({
 ```
 
 `AuthorizationSnapshot` is `{ definitions, grants? }`: one
-`PermissionPolicyBinding` per definition and one per grant, plain data that
+`Grant` per definition and one per grant, plain data that
 shares no object with the catalog and survives a JSON round trip. The builder
 applies the catalog rules above (a stale grant throws, a definition carried
 with `policies: null` is left out and denies, a duplicate permission namespace
@@ -234,7 +234,7 @@ A stored snapshot is untrusted input, and the evaluator treats it that way:
 - A malformed envelope throws a validation error, grouped under `snapshot`
   with the member at fault nested. The check is `AuthorizationSnapshotValidator`,
   a validup container you can mount into the validator of the document that
-  stores the snapshot; `isPermissionPolicyBinding` checks a single binding.
+  stores the snapshot; `isGrant` checks a single binding.
 - Every policy tree is projected again under your validators. A definition
   whose tree does not project denies. A grant's tree is projected partially:
   only the part that does not project becomes a withheld node, and a composite

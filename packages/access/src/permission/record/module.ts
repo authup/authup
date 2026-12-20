@@ -8,7 +8,7 @@
 import { isObject } from '@authup/kit';
 import { BuiltInPolicyType, PolicyData } from '../../policy/index.ts';
 import { isPermissionError } from '../error/index.ts';
-import type { IPermissionEvaluator, PermissionCompileContext, PermissionEvaluationContext } from '../evaluator/index.ts';
+import type { IPermissionEvaluator, PermissionEvaluationContext } from '../evaluator/index.ts';
 import type {
     RecordEvaluationContext,
     RecordTarget,
@@ -164,27 +164,4 @@ export async function evaluateRecordUpdate(
         clientId: ctx.clientId,
         options: ctx.options,
     });
-}
-
-/**
- * Whether a grant of `name` (any of, for an array) reaches every realm with
- * no narrowing policy, i.e. `realm_scope: any`. Reads the `compile()`
- * verdict, so it relies on the binding policy (`system.default`) being bound
- * to the permission: without it a grant's reach is never evaluated and any
- * grant compiles to `allow`. Fail-closed: a policy-bearing `any` grant
- * compiles to `conditional` and reads as `false`. `owner` names the realm and
- * client owning the definition; absent, the global definition is compiled.
- */
-export async function hasUnboundedReach(
-    evaluator: IPermissionEvaluator,
-    name: string | string[],
-    owner: Pick<PermissionCompileContext, 'realmId' | 'clientId'> = {},
-): Promise<boolean> {
-    const result = await evaluator.compile({
-        name,
-        realmId: owner.realmId,
-        clientId: owner.clientId,
-    });
-
-    return result.verdict === 'allow';
 }

@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PermissionPolicyBinding } from '@authup/access';
+import type { Grant } from '@authup/access';
 import { BuiltInPolicyType } from '@authup/access';
 import type { Identity } from '@authup/core-kit';
 import { IdentityType } from '@authup/core-kit';
@@ -18,8 +18,8 @@ import type { PermissionCheckerDataContext } from '../../../../../src/core/ident
 const USER_ID = '245e3c5d-5747-4fbd-8554-c33d34780c58';
 const REALM_ID = 'c641912c-21e5-4cb4-84b6-169e2b2bb023';
 
-const held : PermissionPolicyBinding[] = [{ permission: { name: 'user_read' }, realmScope: 'own' }];
-const forged : PermissionPolicyBinding[] = [{ permission: { name: 'realm_delete' }, realmScope: 'any' }];
+const held : Grant[] = [{ permission: { name: 'user_read' }, realmScope: 'own' }];
+const forged : Grant[] = [{ permission: { name: 'realm_delete' }, realmScope: 'any' }];
 
 function actor() : ActorContext {
     return {

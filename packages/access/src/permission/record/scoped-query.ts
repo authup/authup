@@ -8,7 +8,7 @@
 import { Query, inArray, or } from '@rapiq/core';
 import type { ICondition, IQuery } from '@rapiq/core';
 import type { IPermissionEvaluator } from '../evaluator/index.ts';
-import type { ReadScope, ReadScopeOptions } from './types.ts';
+import type { ScopeQueryOptions, ScopedQuery } from './types.ts';
 
 /**
  * Append server-derived conditions (a route realm, an owner scope, ...)
@@ -31,7 +31,7 @@ import type { ReadScope, ReadScopeOptions } from './types.ts';
  * no later composition step can drop a conjunct and the appended scope
  * needs no marker to survive.
  */
-export function appendQueryConditions(query: IQuery, ...conditions: ICondition[]) : Query {
+export function appendQueryConditions(query: IQuery, ...conditions: ICondition[]) : IQuery {
     return new Query({
         fields: query.fields,
         filters: query.filters.and(...conditions),
@@ -49,11 +49,11 @@ export function appendQueryConditions(query: IQuery, ...conditions: ICondition[]
  * resource call it with the same options, so the two cannot disagree about
  * which rows the actor reaches.
  */
-export async function scopeReadQuery(
+export async function scopeQuery(
     query: IQuery,
     evaluator: IPermissionEvaluator,
-    options: ReadScopeOptions,
-): Promise<ReadScope> {
+    options: ScopeQueryOptions,
+): Promise<ScopedQuery> {
     const ownership = options.ownership ?? null;
     // The definition owner goes to both calls: a pre-gate looking up the
     // global definition would refuse a grant of an owned one.
@@ -136,7 +136,7 @@ export async function scopeReadQuery(
  * narrows to the ownership term, or to nothing, the direction that cannot
  * over-disclose.
  */
-export function narrowReadScope(scope: ReadScope): IQuery {
+export function narrowScopedQuery(scope: ScopedQuery): IQuery {
     if (!scope.post) {
         return scope.query;
     }

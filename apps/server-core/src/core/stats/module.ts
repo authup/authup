@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { appendQueryConditions, narrowReadScope } from '@authup/access';
+import { appendQueryConditions, narrowScopedQuery } from '@authup/access';
 import { ValidationError } from '@authup/errors';
 import type { ActorContext, ICache } from '@authup/server-kit';
 import {
@@ -107,7 +107,7 @@ export class EntityStatsService<
             undefined;
 
         let base = parsed;
-        let unwindowed = gate ? narrowReadScope(gate) : split.query;
+        let unwindowed = gate ? narrowScopedQuery(gate) : split.query;
         const realmColumn = this.definition.realmColumn === undefined ?
             'realmId' :
             this.definition.realmColumn;

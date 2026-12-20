@@ -13,9 +13,9 @@ import type {
     AuthorizationCheckTargetRealms,
     BasePermission,
     BasePolicy,
+    Grant,
     IPermissionEvaluator,
     IdentityPolicyData,
-    PermissionPolicyBinding,
 } from '@authup/access';
 import {
     AUTHORIZATION_CHECK_GRANTED,
@@ -211,7 +211,7 @@ export async function buildAuthorizationCheck(
 
     const definitions = await ctx.catalogRepository.findDefinitions();
 
-    const bindings : PermissionPolicyBinding[] = [];
+    const bindings : Grant[] = [];
     const selected : BasePermission[] = [];
     const grantGated = new Set<string>();
 

@@ -6,17 +6,17 @@
  */
 
 import type {
+    Grant,
+    GrantAggregate,
     PermissionGrant,
-    PermissionPolicyBinding,
-    PermissionPolicyBindingAggregated,
 } from '@authup/access';
 import {
     BuiltInPolicyType,
     RealmScope,
-    aggregatePermissionPolicyBindings,
+    aggregateGrants,
     compareRealmScope,
     grantDominates,
-    isPermissionPolicyBindingEqual,
+    isGrantEqual,
     minRealmScope,
     reachesRecord,
 } from '@authup/access';
@@ -55,12 +55,12 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
     }
 
     async isSuperset(
-        parent: PermissionPolicyBinding[],
-        child: PermissionPolicyBinding[],
+        parent: Grant[],
+        child: Grant[],
         actor: SupersetActor,
     ) : Promise<boolean> {
-        const parentAggregated = aggregatePermissionPolicyBindings(parent);
-        const childAggregated = aggregatePermissionPolicyBindings(child);
+        const parentAggregated = aggregateGrants(parent);
+        const childAggregated = aggregateGrants(child);
 
         for (const childItem of childAggregated) {
             const managed = await this.isManagedByActor(childItem, parent, actor);
@@ -70,7 +70,7 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
             }
 
             const parentItem = parentAggregated.find(
-                (p) => isPermissionPolicyBindingEqual(p, childItem),
+                (p) => isGrantEqual(p, childItem),
             );
 
             if (!parentItem) {
@@ -102,8 +102,8 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
      * gate cannot see: the gate checks the row, not how far the role reaches.
      */
     protected async isManagedByActor(
-        item: PermissionPolicyBindingAggregated,
-        parent: PermissionPolicyBinding[],
+        item: GrantAggregate,
+        parent: Grant[],
         actor: SupersetActor,
     ): Promise<boolean> {
         const manager = await this.resolveManagerGrant(parent, item.permission, actor);
@@ -118,7 +118,7 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
     }
 
     async resolveManagerGrant(
-        parent: PermissionPolicyBinding[],
+        parent: Grant[],
         permission: ManagedPermission,
         actor: SupersetActor,
     ): Promise<ResolveManagerGrantResult | null> {
@@ -131,8 +131,8 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
         // not vouch for another's wider reach, nor a non-manager grant for a
         // manager grant that does not reach the row.
         const managers = parent
-            .map((binding) => ({ binding, grant: aggregatePermissionPolicyBindings([binding])[0]?.grants[0] }))
-            .filter((item): item is { binding: PermissionPolicyBinding, grant: PermissionGrant } => !!item.grant &&
+            .map((binding) => ({ binding, grant: aggregateGrants([binding])[0]?.grants[0] }))
+            .filter((item): item is { binding: Grant, grant: PermissionGrant } => !!item.grant &&
                 item.binding.permission.name === PermissionName.PERMISSION_UPDATE &&
                 !item.binding.permission.realmId &&
                 !item.binding.permission.clientId &&
@@ -156,7 +156,7 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
     }
 
     async resolveJunctionGrant(
-        bindings: PermissionPolicyBinding[],
+        bindings: Grant[],
         options: ResolveJunctionPolicyOptions,
     ): Promise<ResolveJunctionGrantResult> {
         const matching = bindings.filter((b) => {
@@ -186,7 +186,7 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
         // Consider EVERY matching grant (a caller omitting realmId/clientId may leave more
         // than one permission-key group); combined with the total ordering in
         // selectGrantForRequest, the selection never depends on grant/repository order.
-        const grants = aggregatePermissionPolicyBindings(matching)
+        const grants = aggregateGrants(matching)
             .flatMap((item) => item.grants);
 
         if (grants.length === 0) {
@@ -220,7 +220,7 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
         return { policy, realmScope: selected.realmScope };
     }
 
-    async getFor(identity: IdentityPermissionSubject) : Promise<PermissionPolicyBinding[]> {
+    async getFor(identity: IdentityPermissionSubject) : Promise<Grant[]> {
         switch (identity.type) {
             case 'client': {
                 return this.getForClient(identity);
@@ -244,7 +244,7 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
      * grants always apply, since an equality here dropped the whole global
      * catalogue once. A token issued to no client narrows nothing.
      */
-    async getForToken(token: IdentityToken) : Promise<PermissionPolicyBinding[]> {
+    async getForToken(token: IdentityToken) : Promise<Grant[]> {
         if (!token.sub || !token.sub_kind) {
             return [];
         }
@@ -266,14 +266,14 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
         return bindings.filter((binding) => applies(binding.permission.clientId));
     }
 
-    async getForClient(identity: IdentityPermissionSubject) : Promise<PermissionPolicyBinding[]> {
+    async getForClient(identity: IdentityPermissionSubject) : Promise<Grant[]> {
         return this.combineWithRoleBindings(
             this.clientRepository.getBoundPermissions(identity.id),
             identity,
         );
     }
 
-    async getForUser(identity: IdentityPermissionSubject) : Promise<PermissionPolicyBinding[]> {
+    async getForUser(identity: IdentityPermissionSubject) : Promise<Grant[]> {
         // No client narrowing here: a user owns no client, and the grants a user
         // holds through a token are `getForToken`'s.
         return this.combineWithRoleBindings(
@@ -282,15 +282,15 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
         );
     }
 
-    async getForRole(identity: IdentityPermissionSubject) : Promise<PermissionPolicyBinding[]> {
+    async getForRole(identity: IdentityPermissionSubject) : Promise<Grant[]> {
         return this.roleRepository.getBoundPermissions(identity.id);
     }
 
     private async combineWithRoleBindings(
-        bindingsPromise: Promise<PermissionPolicyBinding[]>,
+        bindingsPromise: Promise<Grant[]>,
         identity: IdentityPermissionSubject,
         keepRole: (role: Role) => boolean = () => true,
-    ): Promise<PermissionPolicyBinding[]> {
+    ): Promise<Grant[]> {
         const [bindings, roles] = await Promise.all([
             bindingsPromise,
             this.roleProvider.getRolesFor({ type: identity.type, id: identity.id }),

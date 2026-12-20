@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
-import type { PermissionPolicyBinding, RealmScope } from '../../../src/index.ts';
+import type { Grant, RealmScope } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
@@ -29,7 +29,7 @@ const identityData = {
 
 const attributesPolicy = definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
 
-const abilities : PermissionPolicyBinding[] = [
+const abilities : Grant[] = [
     {
         permission: { name: 'user_edit' },
         policies: [attributesPolicy],
@@ -138,7 +138,7 @@ describe('src/permission/evaluator (derived pre-gate)', () => {
 // permits pending only, and `invert` never turns the failure into a pass.
 describe('src/permission/evaluator (not evaluable)', () => {
     const unregistered = { type: 'unregistered' };
-    const bindings : PermissionPolicyBinding[] = [
+    const bindings : Grant[] = [
         {
             // the shape of `system.default`
             permission: { name: 'user_read' },
@@ -289,7 +289,7 @@ describe('src/permission/evaluator (not evaluable)', () => {
 describe('src/permission/evaluator (realm reach at the pre-gate)', () => {
     const foreignRealmId = 'f1a0c3a4-3c0a-4a43-9f5b-6c1f6b0d6a11';
 
-    const reachDefinitions : PermissionPolicyBinding[] = [
+    const reachDefinitions : Grant[] = [
         {
             permission: { name: 'not_held' },
             policies: [definePolicy(BuiltInPolicyType.PERMISSION_BINDING, { invert: true })],

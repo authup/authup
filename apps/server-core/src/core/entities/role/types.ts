@@ -6,7 +6,7 @@
  */
 
 import type { Role } from '@authup/core-kit';
-import type { PermissionPolicyBinding } from '@authup/access';
+import type { Grant } from '@authup/access';
 import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
 import type { IReadScoper } from '../../query/scope.ts';
 import type { ClientOwnedReadOptions } from '../client/types.ts';
@@ -14,9 +14,9 @@ import type { ClientOwnedReadOptions } from '../client/types.ts';
 export interface IRoleRepository extends IEntityRepository<Role> {
     checkUniqueness(data: Partial<Role>, existing?: Role): Promise<void>;
 
-    getBoundPermissions(entity: string | Role): Promise<PermissionPolicyBinding[]>;
+    getBoundPermissions(entity: string | Role): Promise<Grant[]>;
 
-    getBoundPermissionsForMany(entities: (string | Role)[]): Promise<PermissionPolicyBinding[]>;
+    getBoundPermissionsForMany(entities: (string | Role)[]): Promise<Grant[]>;
 }
 
 export interface IRoleService extends IReadScoper {

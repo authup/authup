@@ -7,7 +7,7 @@
 
 import type { BasePermission } from './types.ts';
 
-export function isPermissionPolicyBindingEqual(
+export function isGrantEqual(
     a: { permission: BasePermission },
     b: { permission: BasePermission },
 ): boolean {

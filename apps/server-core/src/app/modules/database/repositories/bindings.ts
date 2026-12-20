@@ -12,7 +12,7 @@ import type {
     FindOptionsWhere,
     ObjectLiteral,
 } from 'typeorm';
-import type { BasePolicy, PermissionPolicyBinding } from '@authup/access';
+import type { BasePolicy, Grant } from '@authup/access';
 import { RealmScope } from '@authup/access';
 import type { EntityType, Permission, Role } from '@authup/core-kit';
 import { defineQuery } from '@rapiq/core';
@@ -77,7 +77,7 @@ export async function loadBoundRoles<E extends RoleJunction & ObjectLiteral>(
 
 export async function loadBoundPermissions<E extends PermissionJunction & ObjectLiteral>(
     options: LoadBoundPermissionsOptions<E>,
-): Promise<PermissionPolicyBinding[]> {
+): Promise<Grant[]> {
     const entries = await loadJunctions(options, 'permission');
 
     const policyIds = new Set<string>();
