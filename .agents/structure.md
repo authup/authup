@@ -98,7 +98,7 @@ It follows hexagonal architecture principles, separating core business logic, ad
 
 - `TranslatorTranslationNamespace` values are `authup`-prefixed (`authupEntity`, ...) so a host app cannot collide; `validup` takes only codes no vocabulary code shares (authup's store answers first). Catalog modules are one file per namespace per locale (`catalogs/{en,de,fr,es}/*.ts`); the parity test enforces key parity, and adding a locale to `LOCALES` surfaces it in the switcher.
 - Entity nouns are ilingo plural nodes (`definePlural`); call sites pass `count` instead of using a separate plural key. `authupMail` holds transactional mail copy consumed server-side by server-core's mail renderer.
-- `authupPermission`, `authupScope`, `authupPolicy` and `authupEvent` are keyed by the identifier enums (`PermissionName`, `ScopeName`, `SystemPolicyName`, `EventName`), which is why `access` and `core-kit` are runtime dependencies; the parity test reads its key set from the enums. Policy names are dotted, so lookups escape the dots (`useEntityNameTranslator()`, `core/translator/entity-name.ts`). Label precedence: `displayName`, then the catalog label (built-in rows only; an event, which has no `builtIn`, whenever `EventName` holds its name), then the raw `name`. `useEntityNameSearch()` ORs catalog-label matches into the search as `in(name, ...)`.
+- `authupPermission`, `authupScope`, `authupPolicy` and `authupEvent` are keyed by the identifier enums (`PermissionName`, `ScopeName`, `SystemPolicyName`, `EventName`), which is why `core-kit` is a runtime dependency; the parity test reads its key set from the enums. Policy names are dotted, so lookups escape the dots (`useEntityNameTranslator()`, `core/translator/entity-name.ts`). Label precedence: `displayName`, then the catalog label (built-in rows only; an event, which has no `builtIn`, whenever `EventName` holds its name), then the raw `name`. `useEntityNameSearch()` ORs catalog-label matches into the search as `in(name, ...)`.
 
 ### server-config-kit rules
 
@@ -151,8 +151,8 @@ Layer 2:
 
 Layer 3:
   core-http-kit     → access, kit, core-kit, specs (errors devDep-only)
-  i18n              → access, core-kit, errors (+ ilingo; validup optional peer for its
-                      re-exposed `declare module`; access/core-kit key the identifier catalogs)
+  i18n              → core-kit, errors (+ ilingo; validup optional peer for its
+                      re-exposed `declare module`; core-kit keys the identifier catalogs)
   server-adapter-kit → kit, errors, specs, core-http-kit (+ vouchly;
                       server-kit and jose devDep-only: adapters must not inherit server-kit's tail)
   server-test-kit   → access, core-kit, kit, server-kit, @rapiq/core (types re-exposed by the fakes)

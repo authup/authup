@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import { Container } from 'validup';
 import {
     BuiltInPolicyType,
-    IdentityPermissionBindingPolicyEvaluator,
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyDefaultValidators,
@@ -54,8 +53,6 @@ describe('core/security/policy/registry', () => {
         decisionPoint.registerEvaluator('always', { evaluate: async () => ({ success: true }) });
 
         expect(registry.evaluators).not.toHaveProperty('always');
-        expect(registry.evaluators[BuiltInPolicyType.PERMISSION_BINDING])
-            .not.toBeInstanceOf(IdentityPermissionBindingPolicyEvaluator);
     });
 
     it('should evaluate a custom type through the server engine', async () => {

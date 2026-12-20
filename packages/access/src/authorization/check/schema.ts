@@ -12,9 +12,13 @@ import { buildPermissionKey } from '../../permission/grant/index.ts';
 import { authorizationCheckPermissionsSchema, authorizationIdentitySchema } from '../schema.ts';
 import type {
     AuthorizationCheckEvaluatorInput,
-    AuthorizationCheckEvaluatorInputParsed,
     AuthorizationCheckPermissions,
 } from '../types.ts';
+
+export type AuthorizationCheckEvaluatorInputParsed = {
+    permissions: AuthorizationCheckPermissions,
+    identity: AuthorizationCheckEvaluatorInput['identity'],
+};
 
 /**
  * The whole input `createAuthorizationCheckEvaluator` takes: the answer

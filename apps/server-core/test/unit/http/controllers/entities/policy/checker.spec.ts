@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { PermissionName, SystemPolicyName  } from '@authup/core-kit';
 import {
     afterAll,
     beforeAll,
@@ -12,9 +13,8 @@ import {
     expect,
     it,
 } from 'vitest';
-import { BuiltInPolicyType, SystemPolicyName } from '@authup/access';
+import { BuiltInPolicyType } from '@authup/access';
 import { Client } from '@authup/core-http-kit';
-import { PermissionName } from '@authup/core-kit';
 import { createNanoID } from '@authup/kit';
 import { PolicyRepository } from '../../../../../../src/index.ts';
 import { createTestApplication } from '../../../../../app/index.ts';

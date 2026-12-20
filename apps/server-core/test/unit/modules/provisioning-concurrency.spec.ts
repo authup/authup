@@ -11,6 +11,7 @@ import {
     REALM_MASTER_NAME,
     ROLE_ADMIN_NAME,
     ScopeName,
+    SystemPolicyName,
 } from '@authup/core-kit';
 import type {
     Client,
@@ -21,7 +22,6 @@ import type {
     Scope,
     User,
 } from '@authup/core-kit';
-import { SystemPolicyName } from '@authup/access';
 import { Container } from 'eldin';
 import type { IContainer } from 'eldin';
 import type { Repository } from 'typeorm';

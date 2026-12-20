@@ -15,17 +15,17 @@ import {
     PermissionError,
     PermissionEvaluator,
     PermissionMemoryProvider,
+    PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
-    definePolicyData,
-    definePolicyWithType,
+    definePolicy,
 } from '../../../src/index.ts';
 
 const abilities : PermissionPolicyBinding[] = [
     {
         permission: { name: 'user_edit' },
         policies: [
-            definePolicyWithType(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name'] }),
+            definePolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['name'] }),
         ],
     },
     { permission: { name: 'user_add' } },
@@ -42,7 +42,7 @@ describe('src/ability/manager.ts', () => {
     it('should work with policy', async () => {
         await evaluator.evaluate({
             name: 'user_edit',
-            data: definePolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'admin' } }),
+            data: new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'admin' } }),
         });
     });
 
@@ -52,7 +52,7 @@ describe('src/ability/manager.ts', () => {
         try {
             await evaluator.evaluate({
                 name: 'user_edit',
-                data: definePolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { id: '123' } }),
+                data: new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { id: '123' } }),
             });
         } catch (e) {
             expect(e).toBeInstanceOf(PermissionError);

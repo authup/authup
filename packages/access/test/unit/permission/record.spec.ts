@@ -17,7 +17,7 @@ import {
     PolicyEngine,
     createAuthorizationCheckEvaluator,
     createAuthorizationEvaluator,
-    definePolicyWithType,
+    definePolicy,
     evaluateRecord,
     evaluateRecordOneOf,
     evaluateRecordUpdate,
@@ -281,7 +281,7 @@ describe('src/permission/record', () => {
         const evaluator = new PermissionEvaluator({
             provider: new PermissionMemoryProvider([{
                 permission: { name: 'event_read' },
-                policies: [definePolicyWithType(BuiltInPolicyType.ATTRIBUTES, { query: { visible: { $ne: true } } })],
+                policies: [definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { visible: { $ne: true } } })],
             }]),
             policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
         });

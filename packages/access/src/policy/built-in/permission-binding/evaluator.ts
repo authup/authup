@@ -49,7 +49,7 @@ function containsPermissionBinding(policy: PolicyWithType) : boolean {
         children.some((child) => !!child && typeof child === 'object' && containsPermissionBinding(child));
 }
 
-export class IdentityPermissionBindingPolicyEvaluator implements IPolicyEvaluator {
+export class PermissionBindingPolicyEvaluator implements IPolicyEvaluator {
     protected validator : PermissionBindingPolicyValidator;
 
     protected identityEvaluator: IdentityPolicyEvaluator;

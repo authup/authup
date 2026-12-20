@@ -22,10 +22,10 @@ import {
     BuiltInPolicyType,
     PermissionEvaluator,
     PermissionMemoryProvider,
+    PolicyData,
     RealmScope,
     buildPermissionKey,
     createPolicyTransitionCollector,
-    definePolicyData,
     isPermissionError,
     isPolicyError,
 } from '@authup/access';
@@ -304,7 +304,7 @@ export async function buildAuthorizationCheck(
                     // The identity, with its grants, is placed by `decorate`,
                     // which asserts the one the request was resolved as, or
                     // none when the caller's scopes withhold it.
-                    data: definePolicyData({ [BuiltInPolicyType.REALM_MATCH]: targetRealm }),
+                    data: new PolicyData({ [BuiltInPolicyType.REALM_MATCH]: targetRealm }),
                     options: { transitions: pairTransitions },
                 });
 

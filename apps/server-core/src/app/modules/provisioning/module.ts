@@ -4,6 +4,7 @@
  * For the full copyright and license information,
  * view the LICENSE file that was distributed with this source code.
  */
+import { SystemPolicyName } from '@authup/core-kit';
 import type {
     Client,
     ClientCertificateIdentity,
@@ -38,7 +39,6 @@ import {
     UserPermissionEntity,
     UserRoleEntity,
 } from '../../../adapters/database/index.ts';
-import { SystemPolicyName } from '@authup/access';
 import {
     PermissionPolicyEntity,
     UserRepository,

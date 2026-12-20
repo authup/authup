@@ -66,7 +66,7 @@ permission read other realms' junction rows.
   `realmAttributeName` to `compile`, which lowers the reach onto that column.
   It never changes an `evaluate()` outcome.
 - **A declared `realmAttributeName` refuses to lower the grant's own policy**
-  (`IdentityPermissionBindingPolicyEvaluator`, `lowerable = false`). A grant
+  (`PermissionBindingPolicyEvaluator`, `lowerable = false`). A grant
   policy is written against the entity's columns; pushed down onto a junction
   it emits SQL over a column the table lacks (500). The verdict becomes `post`
   and the per-row branch evaluates the same policy on real attributes. The
@@ -172,8 +172,8 @@ defaulting fail-closed to `own`:
 | `ownOrNull` | `R === A` or `R === null` | `realm_admin` reads |
 | `any` | always | `admin` |
 
-- Enforced in `IdentityPermissionBindingPolicyEvaluator` (`@authup/access`,
-  registered by server-core's engine), which calls `RealmMatchPolicyEvaluator`
+- Enforced in `PermissionBindingPolicyEvaluator` (`@authup/access`), which
+  calls `RealmMatchPolicyEvaluator`
   in SCOPE MODE against the `realmMatch` policy data key. It is called directly
   and outside the `policies[]` merge, so include/exclude filters and the
   fail-open policy drop can never skip it.

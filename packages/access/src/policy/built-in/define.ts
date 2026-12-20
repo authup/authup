@@ -8,7 +8,7 @@
 import type { PolicyWithType } from '../types.ts';
 import type { BuiltInPolicyTypeMap } from './types.ts';
 
-export function definePolicyWithType<
+export function definePolicy<
     K extends keyof BuiltInPolicyTypeMap,
     D extends BuiltInPolicyTypeMap<any>[K],
 >(

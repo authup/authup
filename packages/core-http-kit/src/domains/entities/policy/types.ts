@@ -14,7 +14,7 @@ import type {
 } from '../../types-base.ts';
 import type { EntityQueryInput } from '../../../helpers/index.ts';
 
-import type { BuiltInPolicies, PolicyTypeDescription } from '@authup/access';
+import type { BuiltInPolicies, PolicyTypeDescriptor } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 
 export type PolicyAPICheckResponse = {
@@ -23,6 +23,14 @@ export type PolicyAPICheckResponse = {
 };
 
 export type PolicyResponse = Policy & Record<string, any>;
+
+/**
+ * A policy type as a UI sees it: no code, only what it takes and reads.
+ */
+export type PolicyTypeDescription = PolicyTypeDescriptor & {
+    type: string,
+    builtIn: boolean,
+};
 
 /**
  * Every policy type the deployment can evaluate, built-in and registered.

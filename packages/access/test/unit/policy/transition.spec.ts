@@ -21,13 +21,13 @@ import {
     LocalPolicyDecisionPoint,
     PermissionEvaluator,
     PermissionMemoryProvider,
+    PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
     TimePolicyEvaluator,
     createPolicyTransitionCollector,
-    definePolicyData,
+    definePolicy,
     definePolicyEvaluationContext,
-    definePolicyWithType,
 } from '../../../src/index.ts';
 
 // Wednesday, 2024-04-17, local time.
@@ -177,7 +177,7 @@ describe('src/policy (clock transitions)', () => {
             await new TimePolicyEvaluator().evaluate(
                 window,
                 definePolicyEvaluationContext({
-                    data: definePolicyData({ [BuiltInPolicyType.TIME]: at(12) }),
+                    data: new PolicyData({ [BuiltInPolicyType.TIME]: at(12) }),
                     transitions: collector,
                 }),
             );
@@ -214,11 +214,11 @@ describe('src/policy (clock transitions)', () => {
         const collector = createPolicyTransitionCollector();
 
         await new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }).evaluate(
-            definePolicyWithType(BuiltInPolicyType.COMPOSITE, {
+            definePolicy(BuiltInPolicyType.COMPOSITE, {
                 decisionStrategy: DecisionStrategy.UNANIMOUS,
                 children: [
-                    definePolicyWithType(BuiltInPolicyType.DATE, { start: new Date(2024, 3, 1) }),
-                    definePolicyWithType(BuiltInPolicyType.TIME, { start: '08:00:00' }),
+                    definePolicy(BuiltInPolicyType.DATE, { start: new Date(2024, 3, 1) }),
+                    definePolicy(BuiltInPolicyType.TIME, { start: '08:00:00' }),
                 ],
             }),
             definePolicyEvaluationContext({ transitions: collector }),
@@ -232,7 +232,7 @@ describe('src/policy (clock transitions)', () => {
             provider: new PermissionMemoryProvider([
                 {
                     permission: { name: 'sunday_only' },
-                    policies: [definePolicyWithType(BuiltInPolicyType.TIME, {
+                    policies: [definePolicy(BuiltInPolicyType.TIME, {
                         interval: 'weekly',
                         dayOfWeek: 0,
                         invert,
@@ -271,7 +271,7 @@ describe('src/policy (clock transitions)', () => {
                 {
                     permission: { name: 'office_hours' },
                     policies: [
-                        definePolicyWithType(BuiltInPolicyType.TIME, { start: '08:00:00', end: '16:00:00' }),
+                        definePolicy(BuiltInPolicyType.TIME, { start: '08:00:00', end: '16:00:00' }),
                     ],
                 },
             ]),

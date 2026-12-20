@@ -5,12 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { SystemPolicyName } from '@authup/access';
 import {
     EntityType,
     EventName,
     PermissionName,
     ScopeName,
+    SystemPolicyName,
 } from '@authup/core-kit';
 import { TranslatorTranslationNamespace } from '@authup/i18n';
 import { injectIlingo, injectLocale } from '@ilingo/vue';

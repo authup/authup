@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { BuiltInPolicyType, definePolicyData } from '@authup/access';
+import { BuiltInPolicyType, PolicyData } from '@authup/access';
 import type { IdentityPolicyData } from '@authup/access';
 import type { Store } from '@authup/client-web-kit';
 import {
@@ -120,7 +120,7 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
             try {
                 await store.permissionEvaluator.preEvaluateOneOf({
                     name: permissions,
-                    data: definePolicyData({ [BuiltInPolicyType.IDENTITY]: identity }),
+                    data: new PolicyData({ [BuiltInPolicyType.IDENTITY]: identity }),
                 });
             } catch {
                 return false;

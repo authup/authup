@@ -5,12 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { SystemPolicyName } from '@authup/access';
 import {
     EntityType,
     EventName,
     PermissionName,
     ScopeName,
+    SystemPolicyName,
 } from '@authup/core-kit';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';

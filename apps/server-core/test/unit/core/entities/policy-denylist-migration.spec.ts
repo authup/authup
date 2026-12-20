@@ -4,11 +4,11 @@
  * For the full copyright and license information,
  * view the LICENSE file that was distributed with this source code.
  */
+import { SystemPolicyName } from '@authup/core-kit';
 import type { AttributeNamesPolicy } from '@authup/access';
 import {
     AttributeNamesPolicyEvaluator,
     PolicyData,
-    SystemPolicyName,
     definePolicyEvaluationContext,
 } from '@authup/access';
 import { describe, expect, it } from 'vitest';

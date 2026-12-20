@@ -24,8 +24,8 @@ import type { BasePolicy, IdentityPolicyData } from '../policy/index.ts';
 import {
     AUTHORIZATION_POLICY_WITHHELD_TYPE,
     BuiltInPolicyType,
-    IdentityPermissionBindingPolicyEvaluator,
     LocalPolicyDecisionPoint,
+    PermissionBindingPolicyEvaluator,
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyEngine,
@@ -310,7 +310,7 @@ export function createResolvedAuthorizationEvaluator(
 
     local.registerEvaluator(
         BuiltInPolicyType.PERMISSION_BINDING,
-        new IdentityPermissionBindingPolicyEvaluator(),
+        new PermissionBindingPolicyEvaluator(),
     );
 
     const evaluator = new PermissionEvaluator({

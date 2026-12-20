@@ -8,7 +8,7 @@
 import type { IdentityPolicyData, PermissionPolicyBinding } from '@authup/access';
 import {
     BuiltInPolicyType,
-    IdentityPermissionBindingPolicyEvaluator,
+    PermissionBindingPolicyEvaluator,
     PolicyData,
     PolicyDefaultEvaluators,
     RealmScope,
@@ -30,7 +30,7 @@ import { describe, expect, it } from 'vitest';
  *  - OVER-grant: an `own`-scoped grant's passing policy must not ride an `any`-scoped
  *    grant's wider reach when the `any` grant's own policy fails.
  */
-describe('core/security/policy — IdentityPermissionBindingPolicyEvaluator disjunction (#3155)', () => {
+describe('core/security/policy — PermissionBindingPolicyEvaluator disjunction (#3155)', () => {
     const REALM_A = '11111111-1111-4111-8111-111111111111';
     const REALM_B = '22222222-2222-4222-8222-222222222222';
 
@@ -69,7 +69,7 @@ describe('core/security/policy — IdentityPermissionBindingPolicyEvaluator disj
             data[BuiltInPolicyType.REALM_MATCH] = resourceRealm ?? null;
         }
 
-        const evaluator = new IdentityPermissionBindingPolicyEvaluator();
+        const evaluator = new PermissionBindingPolicyEvaluator();
 
         return evaluator.evaluate(
             { type: BuiltInPolicyType.PERMISSION_BINDING },

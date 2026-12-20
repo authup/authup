@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { SystemPolicyName } from '@authup/access';
+import { SystemPolicyName } from '@authup/core-kit';
 import type { NamespaceTranslations, SystemPolicyNameValue } from '../../types.ts';
 
 export const TranslatorTranslationPolicySpanish : NamespaceTranslations<SystemPolicyNameValue> = {

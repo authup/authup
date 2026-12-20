@@ -120,9 +120,9 @@ rows).
      change through `ctx.transitions?.report(at)` inside `evaluate()`, as the `date` and
      `time` evaluators do; that is how `POST /authorization/check` derives its `max-age`.
 3. Register the type in `BuiltInPolicyType`, `BuiltInPolicyTypeMap`
-   (`built-in/types.ts`; without this `definePolicyWithType` cannot author it) and
-   `PolicyDefaultEvaluators` (`policy/constants.ts`), and declare the data keys it reads in
-   `policy/type/built-in.ts`. A deployment adds a type without any of this, through
+   (`built-in/types.ts`; without this `definePolicy` cannot author it) and
+   `PolicyDefaultEvaluators` (`policy/built-in/defaults.ts`), and declare the data keys it reads in
+   `policy/built-in/definitions.ts`. A deployment adds a type without any of this, through
    `definePolicyType` and the `policyTypes` config key (see the deployment guide
    *Custom Policy Types*).
 4. Server-side persistence: add the config's attribute validators in

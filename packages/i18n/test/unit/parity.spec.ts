@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { SystemPolicyName } from '@authup/access';
 import {
     ClientIssueCode,
     EventName,
@@ -13,6 +12,7 @@ import {
     PermissionName,
     PolicyIssueCode,
     ScopeName,
+    SystemPolicyName,
 } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
 import type { Translations } from 'ilingo';

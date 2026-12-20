@@ -6,9 +6,10 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { POLICY_OPTION_NAMES, PolicyDefaultValidators } from '../../../src/index.ts';
+import { PolicyDefaultValidators } from '@authup/access';
+import { POLICY_OPTION_NAMES } from '../../../../../src/core/entities/policy/constants.ts';
 
-describe('src/policy/constants', () => {
+describe('core/entities/policy/constants', () => {
     it('should name every option a built-in policy type declares', () => {
         const names = new Set<string>();
 

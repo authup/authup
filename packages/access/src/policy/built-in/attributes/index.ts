@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-export * from './define.ts';
 export * from './evaluator.ts';
 export * from './keys.ts';
 export * from './validator.ts';

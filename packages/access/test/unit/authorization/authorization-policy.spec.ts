@@ -12,10 +12,10 @@ import { z } from 'zod';
 import {
     AUTHORIZATION_POLICY_WITHHELD_TYPE,
     PolicyDefaultValidators,
-    containsWithheldPolicy,
     projectAuthorizationPolicy,
     projectAuthorizationPolicyPartially,
 } from '../../../src/index.ts';
+import { containsWithheldPolicy } from '../../../src/authorization/policy.ts';
 
 class WeekdayPolicyValidator extends Container<{ weekday: number }> {
     override initialize() {

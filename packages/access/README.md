@@ -50,8 +50,8 @@ import {
     BuiltInPolicyType,
     PermissionEvaluator,
     PermissionMemoryProvider,
-    defineAttributesPolicy,
-    definePolicyData,
+    PolicyData,
+    definePolicy,
 } from '@authup/access';
 
 const evaluator = new PermissionEvaluator({
@@ -59,7 +59,7 @@ const evaluator = new PermissionEvaluator({
         { permission: { name: 'report_read' } },
         {
             permission: { name: 'report_update' },
-            policies: [defineAttributesPolicy({ type: BuiltInPolicyType.ATTRIBUTES, query: { ownerId: 'u1' } })],
+            policies: [definePolicy(BuiltInPolicyType.ATTRIBUTES, { query: { ownerId: 'u1' } })],
         },
     ]),
 });
@@ -68,7 +68,7 @@ await evaluator.evaluate({ name: 'report_read' });
 
 await evaluator.evaluate({
     name: 'report_update',
-    data: definePolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { ownerId: 'u1' } }),
+    data: new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { ownerId: 'u1' } }),
 });
 
 await evaluator.preEvaluate({ name: 'report_update' }); // passes: the row is not known yet
@@ -207,7 +207,7 @@ A grant without a `realmScope` is `own`. An identity without a realm reaches not
 | `COMPOSITE` | `composite` | Its `children`, combined `unanimous`, `affirmative` or `consensus` |
 | `PERMISSION_BINDING` | `permissionBinding` | Whether the identity holds a grant that reaches the record |
 
-Every policy accepts `invert`. Policy data is a `PolicyData` bag keyed by the type names (`attributes`, `identity`, `realmMatch`, ...); `definePolicyData` builds one with the well-known keys type-checked.
+Every policy accepts `invert`. Policy data is a `PolicyData` bag keyed by the type names (`attributes`, `identity`, `realmMatch`, ...); its constructor takes a `PolicyInput`, which type-checks the well-known keys.
 
 ## API
 
@@ -224,15 +224,15 @@ Every policy accepts `invert`. Policy data is a `PolicyData` bag keyed by the ty
 | `isSameGrant` | function | Whether two grants name the same permission, reach and policy |
 | `AuthorizationCatalogStaleError`, `isAuthorizationCatalogStaleError` | class, function | The refetch signal |
 | `projectAuthorizationPolicy`, `AUTHORIZATION_POLICY_WITHHELD_TYPE` | function, const | The wire projection of a policy tree, and the node type the server sends in place of a tree the caller may not read |
-| `AuthorizationCatalog`, `AuthorizationGrant`, `AuthorizationCheckPermissions`, `authorizationCatalogSchema`, ... | type, schema | Wire types and their zod schemas |
+| `AuthorizationCatalog`, `AuthorizationGrant`, `AuthorizationCheckPermissions`, ... | type | Wire types |
 | `PolicyEngine`, `IPolicyEngine` | class, interface | Evaluate a policy tree by asking its decision points in order |
 | `LocalPolicyDecisionPoint`, `IPolicyDecisionPoint`, `IPolicyEvaluator` | class, interface | Decide a policy tree in process; `registerEvaluator(type, evaluator)` adds a type |
 | `AuthZENPolicyDecisionPoint` | class | Decide what cannot be evaluated here by asking an AuthZEN endpoint |
 | `PolicyDefaultEvaluators`, `PolicyDefaultValidators` | const | The built-in registries |
-| `BuiltInPolicyType`, `SystemPolicyName` | enum, const | Policy type names; the names of the provisioned system policies (`system.default`, ...) |
+| `BuiltInPolicyType` | enum | Policy type names |
 | `<Type>Policy`, `<Type>PolicyEvaluator`, `<Type>PolicyValidator` | type, class | One trio per built-in policy type |
-| `IdentityPermissionBindingPolicyEvaluator` | class | Decides `permissionBinding` from the grants carried on the identity data |
-| `PolicyData`, `definePolicyData`, `PolicyInput`, `IdentityPolicyData` | class, function, type | The evaluation data bag |
+| `PermissionBindingPolicyEvaluator` | class | Decides `permissionBinding` from the grants carried on the identity data |
+| `PolicyData`, `PolicyInput`, `IdentityPolicyData` | class, type | The evaluation data bag |
 | `RealmScope`, `realmScopeMatches`, `normalizeRealmScope`, `compareRealmScope`, `minRealmScope`, `maxRealmScope` | enum, function | Realm reach |
 | `aggregatePermissionPolicyBindings`, `grantDominates`, `buildPermissionKey` | function | Grant aggregation and comparison |
 | `PermissionError`, `PolicyError`, `isPermissionError`, `isPolicyError` | class, function | Errors (both extend `AuthupError` from `@authup/errors`) |
@@ -240,7 +240,7 @@ Every policy accepts `invert`. Policy data is a `PolicyData` bag keyed by the ty
 
 ## Notes
 
-- **Realm reach is enforced by the `permissionBinding` policy.** A `PermissionEvaluator` over `PermissionMemoryProvider` ignores a binding's `realmScope`, and its default `permissionBinding` evaluator always passes. `createAuthorizationEvaluator` wires `IdentityPermissionBindingPolicyEvaluator`, and Authup binds `system.default` (which contains a `permissionBinding` policy) to every permission it creates, so that is where reach is checked. Build from the catalog when reach matters.
+- **Realm reach is enforced by the `permissionBinding` policy.** A `PermissionEvaluator` over `PermissionMemoryProvider` ignores a binding's `realmScope`. `PermissionBindingPolicyEvaluator`, the default for `permissionBinding`, reads the grants from the identity in the policy data and denies without them, and Authup binds `system.default` (which contains a `permissionBinding` policy) to every permission it creates, so that is where reach is checked. Build from the catalog when reach matters.
 - **Identity data uses UUIDs.** The identity data validator checks `id`, `clientId` and `realmId` as UUIDs; any other value makes every `identity` policy fail.
 - **`compile` can answer `post`.** That means the decision cannot be expressed as a query condition; evaluate every candidate row before you page, or the page and its total are wrong.
 - **Each `LocalPolicyDecisionPoint` owns its evaluator map.** The constructor copies the map, so `registerEvaluator` on one never reaches another.

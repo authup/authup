@@ -5,8 +5,13 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import {
+    PermissionName,
+    ROLE_ADMIN_NAME,
+    ROLE_REALM_ADMIN_NAME,
+    SystemPolicyName,
+} from '@authup/core-kit';
 import { randomUUID } from 'node:crypto';
-import { PermissionName, ROLE_ADMIN_NAME, ROLE_REALM_ADMIN_NAME } from '@authup/core-kit';
 import type {
     Permission,
     PermissionPolicy,
@@ -23,7 +28,6 @@ import {
     BuiltInPolicyType,
     PermissionError,
     RealmScope,
-    SystemPolicyName,
 } from '@authup/access';
 import { ErrorCode } from '@authup/errors';
 import { applyQuery } from '@rapiq/adapter-memory';

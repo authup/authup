@@ -31,10 +31,10 @@ import {
     UserAttributeName,
     decodeAttributeValue,
 } from '@authup/core-kit';
-import { POLICY_OPTION_NAMES } from '@authup/access';
 import { hasOwnProperty, isObject } from '@authup/kit';
 import type { AttributeColumns } from '../../../../../adapters/database/helpers/index.ts';
 import { encodeAttributeColumns, hashAttributeValue } from '../../../../../adapters/database/helpers/index.ts';
+import { POLICY_OPTION_NAMES } from '../../../../../core/entities/policy/constants.ts';
 import { IDENTITY_PROVIDER_SECRET_ATTRIBUTES } from '../../../../../core/identity/provider/constants.ts';
 import {
     IdentityProviderAttributeEntity,
