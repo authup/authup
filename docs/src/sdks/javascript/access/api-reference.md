@@ -100,7 +100,7 @@ Each built-in policy type uses a specific key to look up its data:
 | `time`              | `Date \| string \| number`                            | Time               |
 | `identity`          | [IdentityPolicyData](#identitypolicydata)             | Identity           |
 | `realmMatch`        | `Record<string, any>`                                 | RealmMatch         |
-| `permissionBinding` | [Grant](#permissionpolicybinding)   | PermissionBinding  |
+| `permissionBinding` | [Grant](#grant)                     | PermissionBinding  |
 
 ## `IdentityPolicyData`
 
