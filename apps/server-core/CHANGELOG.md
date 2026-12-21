@@ -1,5 +1,30 @@
 # Change Log
 
+## [1.0.0-beta.82](https://github.com/authup/authup/compare/v1.0.0-beta.81...v1.0.0-beta.82) (2026-12-21)
+
+
+### Bug Fixes
+
+* **server-core:** send the user id as a deprecated id claim on /userinfo ([cdc4181](https://github.com/authup/authup/commit/cdc4181061ab8abcd84590c324fbf4995214827d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/access bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/core-http-kit bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/core-kit bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/errors bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/i18n bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/kit bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/server-config bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/server-console-kit bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/server-kit bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/specs bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+  * devDependencies
+    * @authup/server-test-kit bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+
 ## [1.0.0-beta.81](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.81) (2026-12-21)
 
 
