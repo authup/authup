@@ -23,6 +23,7 @@ import {
 import type { Policy, Role } from '@authup/core-kit';
 import { PermissionName, isPolicy } from '@authup/core-kit';
 import type { IClientRepository } from '../../entities/client/types.ts';
+import { POLICY_NON_SEMANTIC_FIELDS } from '../../entities/policy/constants.ts';
 import type { IRoleRepository } from '../../entities/role/types.ts';
 import type { IUserRepository } from '../../entities/user/types.ts';
 import type { IIdentityRoleProvider } from '../role/types.ts';
@@ -84,7 +85,7 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
             // (#3159) — fails the check; the actor cannot assign more than it holds.
             for (const childGrant of childItem.grants) {
                 const dominated = parentItem.grants.some(
-                    (parentGrant) => grantDominates(parentGrant, childGrant),
+                    (parentGrant) => grantDominates(parentGrant, childGrant, { ignore: POLICY_NON_SEMANTIC_FIELDS }),
                 );
 
                 if (!dominated) {

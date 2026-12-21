@@ -484,10 +484,11 @@ realm reach) can directly bind any permission of its realm without holding it.
 - **Policy (`policyDominates`):** unrestricted parent covers anything; a restricted parent
   never covers an unrestricted child; two restricted grants cover each other only when
   provably the same (`isPolicyEquivalent`): equal `id`, or equal configuration after
-  `normalizePolicyForEquality` strips `NON_SEMANTIC_POLICY_KEYS` recursively. Same `type`
+  `normalizePolicyForEquality` strips the `id` and the caller's `ignore` keys recursively.
+  server-core passes `POLICY_NON_SEMANTIC_FIELDS` (`core/entities/policy/constants.ts`). Same `type`
   is not equivalence (#3159: `department=X` must not confer `department=Y`). Containment of
   different trees is undecidable, so anything else is distinct (fail-closed).
-- **Invariant:** every key in `NON_SEMANTIC_POLICY_KEYS` must stay non-evaluation-affecting;
+- **Invariant:** every key in `POLICY_NON_SEMANTIC_FIELDS` must stay non-evaluation-affecting;
   adding an evaluation-relevant key widens equivalence into an over-permit.
 
 ### Junction Policy Propagation
