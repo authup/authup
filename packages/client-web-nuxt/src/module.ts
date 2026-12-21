@@ -76,14 +76,6 @@ export default defineNuxtModule<ModuleOptions>({
             ].join('\n'),
         });
 
-        // What the kit stores where follows from whether a server renders the
-        // app. Not runtime config: it is the app's own `ssr` and must not
-        // differ between the build and the environment.
-        addTemplate({
-            filename: 'authup-options.mjs',
-            getContents: () => `export const ssr = ${nuxt.options.ssr !== false};\n`,
-        });
-
         nuxt.hook('prepare:types', async (options) => {
             options.references.push({ path: template.dst });
         });

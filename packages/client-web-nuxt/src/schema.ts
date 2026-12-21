@@ -27,6 +27,7 @@ export const PUBLIC_RUNTIME_OPTIONS_SCHEMAS: RuntimeOptionsSchemas<PublicRuntime
     cookiePrefix: z.string().regex(COOKIE_PREFIX_PATTERN, 'Expected letters, digits, "_", "-" and "." only.'),
     timeout: z.number().int().min(0),
     retry: z.enum(['all', 'safe', 'none']),
+    ssr: z.boolean(),
     homeRoute: z.string(),
     loginRoute: z.string(),
 };

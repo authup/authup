@@ -106,6 +106,13 @@ export type RuntimeOptions = {
     retry?: 'all' | 'safe' | 'none',
 
     /**
+     * Whether a server renders the application, which decides where the
+     * session is kept (see below).
+     * Default: read off the response
+     */
+    ssr?: boolean,
+
+    /**
      * Path of the home route
      * Default: /
      */
@@ -121,9 +128,12 @@ export type RuntimeOptions = {
 
 ## Where the session is stored
 
-The module follows the `ssr` setting of your `nuxt.config`; there is no option of its own.
+The `ssr` option (`NUXT_PUBLIC_AUTHUP_SSR`) decides it. Without it the module reads it off the response:
+a render on the server, a page the browser hydrates, or a token cookie that is present all count as
+server-rendered. Set the option for an application that renders only some of its pages on the server, so
+every page keeps the session in the same place.
 
-| Value | `ssr: true` (default) | `ssr: false` |
+| Value | `ssr: true` | `ssr: false` |
 |---|---|---|
 | access token, its expire date, refresh token | cookie | `localStorage` |
 | management realm (`realm_management`) | cookie | `localStorage` |

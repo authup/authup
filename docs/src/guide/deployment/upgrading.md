@@ -284,8 +284,8 @@ holds no id token, so a logout shows the confirmation page of the end session en
 access token, its expire date, the refresh token and `realm_management` stay cookies.
 
 The new `ssr: false` option moves those to `localStorage` as well, for an application no server
-renders: the kit then reads and writes no cookie. `@authup/client-web-nuxt` passes the `ssr` setting
-of the Nuxt app. See [Session](../../sdks/javascript/client-web-kit/session.md#where-the-session-is-stored).
+renders: the kit then reads and writes no cookie. `@authup/client-web-nuxt` has an `ssr`
+option for it and otherwise reads it off the response. See [Session](../../sdks/javascript/client-web-kit/session.md#where-the-session-is-stored).
 
 **Action required:** only if your own code reads the `id_token` cookie, for example to build an
 `id_token_hint`. Read `store.idToken` instead. It is empty during a server render.

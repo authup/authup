@@ -25,8 +25,8 @@ import {
     useRequestURL,
     useRuntimeConfig,
 } from '#imports';
-import { ssr } from '#build/authup-options.mjs';
 import { buildHTTPClientOptions } from '../helpers/http-client';
+import { resolveStorageSSR } from '../helpers/storage';
 
 /**
  * The cookie attributes `@vuecs/nuxt` writes its two preference cookies
@@ -131,7 +131,13 @@ export default defineNuxtPlugin({
             // A server render reads cookies only. Without one, the kit keeps
             // the session in the local storage and the cookie functions
             // below stay unused.
-            ssr,
+            ssr: resolveStorageSSR({
+                configured: options.ssr,
+                server: import.meta.server,
+                serverRendered: !!ctx.payload.serverRendered,
+                hydrating: !!ctx.isHydrating,
+                readCookie: (name) => useCookie<string | null | undefined>(`${options.cookiePrefix || ''}${name}`).value,
+            }),
             // The root suspends, so its mount is not the end of hydration.
             onHydrated: (callback) => {
                 ctx.hooks.hookOnce('app:suspense:resolve', callback);

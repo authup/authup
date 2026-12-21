@@ -19,14 +19,8 @@ const state = vi.hoisted(() => ({
     publicOptions: {} as Record<string, unknown>,
     cookieNames: [] as string[],
     httpClient: () => ({}) as never,
-    ssr: true,
+    payload: {} as Record<string, unknown>,
     hydrationHooks: [] as (() => void)[],
-}));
-
-vi.mock('#build/authup-options.mjs', () => ({
-    get ssr() {
-        return state.ssr;
-    },
 }));
 
 vi.mock('../../src/runtime/helpers/http-client', () => ({
@@ -65,7 +59,7 @@ async function runPlugin(requestURL: string) {
     plugin.setup({
         vueApp: {},
         $pinia: {},
-        payload: { data: {} },
+        payload: { data: {}, ...state.payload },
         hooks: {
             hookOnce: (name: string, callback: () => void) => {
                 if (name === 'app:suspense:resolve') {
@@ -83,12 +77,12 @@ describe('runtime/plugins/kit', () => {
         state.installOptions = undefined;
         state.publicOptions = {};
         state.cookieNames = [];
-        state.ssr = true;
+        state.payload = {};
         state.hydrationHooks = [];
     });
 
     it('leaves the cookie prefix to the kit instead of applying it a second time', async () => {
-        state.publicOptions = { cookiePrefix: 'flame_' };
+        state.publicOptions = { cookiePrefix: 'flame_', ssr: true };
 
         const options = await runPlugin('https://app.example.com/users');
         const cookieGet = options?.cookieGet as (key: string) => unknown;
@@ -114,12 +108,21 @@ describe('runtime/plugins/kit', () => {
         });
     });
 
-    it.each([true, false])('hands the kit the ssr setting of the app (%s)', async (ssr) => {
-        state.ssr = ssr;
+    it.each([true, false])('hands the kit the configured ssr setting (%s)', async (ssr) => {
+        state.publicOptions = { ssr };
+        state.payload = { serverRendered: !ssr };
 
         const options = await runPlugin('https://app.example.com/users');
 
         expect(options?.ssr).toBe(ssr);
+    });
+
+    it.each([true, false])('reads the ssr setting off the response without a configured one (%s)', async (serverRendered) => {
+        state.payload = { serverRendered };
+
+        const options = await runPlugin('https://app.example.com/users');
+
+        expect(options?.ssr).toBe(serverRendered);
     });
 
     it('reports the hydration once the root suspense resolved', async () => {

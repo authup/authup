@@ -21,7 +21,8 @@ tokens at all (cookie mode).
 
 Persisted, through one layer (`core/store/storage/`, `createStoreStorage`)
 that picks the medium per value from the `ssr` install option (default `true`;
-the Nuxt plugin passes the app's own `ssr`): the access token, its expire date,
+the Nuxt plugin passes its `ssr` option, else `resolveStorageSSR`, which must
+count a token cookie: the deferred render is client-only): the access token, its expire date,
 the refresh token and `realm_management` are cookies with `ssr` and
 `localStorage` entries without; the id token and the last known user are always
 `localStorage`, because no render reads them and cookies ride every request.
