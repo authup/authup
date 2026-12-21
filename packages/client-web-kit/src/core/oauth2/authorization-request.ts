@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { OAuth2AuthorizationPrompt } from '@authup/specs';
 import type { OAuth2UIColorMode } from '@authup/specs';
 import {
     COLOR_MODE_COOKIE,
@@ -13,7 +12,7 @@ import {
     LOCALE_COOKIE,
     LOCALE_UNSET,
     readPreferenceCookie,
-} from '../cookie.ts';
+} from '../cookie-read.ts';
 
 const STORAGE_KEY = 'authup.authorization-request';
 
@@ -83,9 +82,9 @@ export type BuildAuthorizeURLContext = {
     codeChallenge: string,
     codeChallengeMethod: string,
     /**
-     * OIDC `prompt`. Defaults to `select_account` so a lingering session offers
-     * "continue as / use another account" instead of silently continuing. Pass
-     * `''` to opt out, or `none`/`login` for silent-auth / forced re-auth.
+     * OIDC `prompt`. Not sent unless given: `select_account` makes a lingering
+     * session offer "continue as / use another account" instead of silently
+     * continuing, `none`/`login` ask for silent-auth / forced re-auth.
      */
     prompt?: string,
     maxAge?: number,
@@ -98,7 +97,7 @@ export type BuildAuthorizeURLContext = {
      *
      * Defaults to the `vc-locale` cookie this app's own locale manager
      * writes, so a consumer gets the behaviour without wiring anything. Pass
-     * `''` to opt out, the `prompt` convention above.
+     * `''` to opt out.
      */
     uiLocales?: string,
     /**
@@ -127,10 +126,8 @@ export function buildAuthorizeURL(ctx: BuildAuthorizeURLContext): string {
     params.set('code_challenge', ctx.codeChallenge);
     params.set('code_challenge_method', ctx.codeChallengeMethod);
 
-    const prompt = ctx.prompt ?? OAuth2AuthorizationPrompt.SELECT_ACCOUNT;
-
-    if (prompt) {
-        params.set('prompt', prompt);
+    if (ctx.prompt) {
+        params.set('prompt', ctx.prompt);
     }
 
     if (typeof ctx.maxAge !== 'undefined') {

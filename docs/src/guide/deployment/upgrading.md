@@ -226,6 +226,14 @@ is stored. It was stored as written, so the user could not log in.
 **Action required:** only if you declared such a user. Set a new password for it, in the admin console or
 through the API: an entry without a strategy does not update an existing user.
 
+### `buildAuthorizeURL` sends no `prompt` by default
+
+`buildAuthorizeURL` of `@authup/client-web-kit` sent `prompt=select_account` unless it was given a
+`prompt`. It now sends the parameter only when given one.
+
+**Action required:** only if your application relies on the account chooser for a lingering session.
+Pass `prompt: 'select_account'`.
+
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 
 ### A `remote` policy no longer sends withheld record fields

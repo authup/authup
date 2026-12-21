@@ -173,7 +173,7 @@ sign-in with an empty account bootstraps an explicit browser value upward.
 - **The hosted ladder (`Authorize.vue`) renders prompts for every RP**:
   `select_account` shows `AAccountPrompt`; `login_hint` prefills;
   `prompt=consent` suppresses `builtIn` auto-consent. `buildAuthorizeURL`
-  defaults `prompt=select_account`.
+  sends a `prompt` only when given one.
 - The chooser targets a lingering session only: a fresh login on the page
   (store `lastAuthOrigin` turning `login`, stamped at the end of a settled
   `login()`) goes straight to consent. It waits for `user` while resolution is

@@ -306,6 +306,7 @@ visitor picked in your application is what the hosted pages open in. It sends
 nothing while they have picked nothing, since `auto` and `system` resolve to
 the same browser on both sides. Pass `uiLocales` / `uiColorMode` to override
 either, or `''` to opt out.
+It sends a `prompt` only when given one.
 
 ::: tip Hints reach the anonymous pages; the claims below do not
 The pages these hints are for (`/authorize`, register, password recovery,

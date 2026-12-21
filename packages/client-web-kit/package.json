@@ -11,6 +11,10 @@
         ".": {
             "types": "./dist/index.d.ts",
             "import": "./dist/index.mjs"
+        },
+        "./oauth2": {
+            "types": "./dist/core/oauth2/index.d.ts",
+            "import": "./dist/oauth2.mjs"
         }
     },
     "files": [
