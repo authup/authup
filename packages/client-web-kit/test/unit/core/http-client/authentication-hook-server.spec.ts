@@ -6,7 +6,7 @@
  */
 
 import { Client } from '@authup/core-http-kit';
-import type { ClientOptions } from '@authup/core-http-kit';
+import type { ClientAuthenticationHookRetry, ClientOptions } from '@authup/core-http-kit';
 import type { TransportRequest } from 'hapic';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
@@ -26,7 +26,7 @@ function isTokenRequest(request: TransportRequest) {
  * A real client over a transport: the fake client answers every request with
  * 200 and never reaches the response-error hook the refresh rides on.
  */
-function buildApp(isServer: boolean) {
+function buildApp(isServer: boolean, retry?: ClientAuthenticationHookRetry) {
     const requests : TransportRequest[] = [];
 
     const transport : Transport = {
@@ -68,6 +68,7 @@ function buildApp(isServer: boolean) {
         httpClient: createClient,
         pinia,
         isServer,
+        retry,
     });
 
     const store = injectStore(pinia, app);
@@ -123,5 +124,26 @@ describe('core/http-client/authentication-hook (server render)', () => {
 
         expect(requests.filter(isTokenRequest).length).toBeGreaterThan(0);
         expect(store.refreshToken).toEqual('rt-2');
+    });
+
+    it('should refresh without sending a write again when only safe requests are retried', async () => {
+        const {
+            client,
+            requests,
+            store,
+        } = buildApp(false, 'safe');
+
+        await expect(client.realm.create({ name: 'foo' })).rejects.toMatchObject({ response: { status: 401 } });
+
+        expect(store.refreshToken).toEqual('rt-2');
+        expect(requests.filter((request) => !isTokenRequest(request))).toHaveLength(1);
+    });
+
+    it('should not refresh during a server render whatever the retry option', async () => {
+        const { client, requests } = buildApp(true, 'all');
+
+        await expect(client.realm.getMany()).rejects.toMatchObject({ response: { status: 401 } });
+
+        expect(requests.filter(isTokenRequest)).toHaveLength(0);
     });
 });

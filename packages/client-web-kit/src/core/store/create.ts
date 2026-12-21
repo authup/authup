@@ -31,7 +31,7 @@ import { StoreAuthOrigin, StoreAuthStatus } from './constants.ts';
 import { StoreDispatcherEventName } from './dispatcher/index.ts';
 import { StorePermissionEvaluator, createDenyAllPermissionEvaluator } from './permission-evaluator.ts';
 import { createStorePreferenceSync } from './preferences.ts';
-import { runWithRefreshLock } from './refresh-lock.ts';
+import { buildRefreshLockName, runWithRefreshLock } from './refresh-lock.ts';
 import type {
     RealmMinimal,
     StoreCreateContext,
@@ -90,6 +90,7 @@ function createPromiseShareWrapperFn<F extends InputFn>(
 
 export function createStore(context: StoreCreateContext) {
     const client = buildHTTPClient(context);
+    const refreshLockName = buildRefreshLockName(context.cookiePrefix);
 
     // State rather than a local flag, so a server-side cookie read is carried
     // to the client in the pinia payload and not repeated there.
@@ -170,7 +171,13 @@ export function createStore(context: StoreCreateContext) {
     // Narrowed at the sink like `setRealmManagement`: callers hand over whole
     // entity rows (the account console re-seeds it from the profile form's
     // response), and the ref is what the SSR payload carries.
+    // A user seeded from the browser's storage: shown until the session
+    // resolves, then replaced by the token's subject whatever its id.
+    let userProvisional = false;
+
     const setUser = (input: (UserMinimal & StorePreferenceRecord) | null, options: StoreSetUserOptions = {}) => {
+        userProvisional = false;
+
         user.value = input ? {
             id: input.id,
             name: input.name,
@@ -183,6 +190,22 @@ export function createStore(context: StoreCreateContext) {
         }
 
         context.dispatcher.emit(StoreDispatcherEventName.USER_UPDATED, user.value);
+    };
+
+    /**
+     * Show the user the last session of this browser held (the `userStorage`
+     * install option) while the session resolves. Nothing is emitted and no
+     * preference applied: the record is as old as that session.
+     */
+    const seedUser = (input: UserMinimal) => {
+        user.value = {
+            id: input.id,
+            name: input.name,
+            displayName: input.displayName,
+            email: input.email,
+        };
+
+        userProvisional = true;
     };
 
     // --------------------------------------------------------------------
@@ -972,10 +995,11 @@ export function createStore(context: StoreCreateContext) {
         // re-seeds it from its own profile-form response — and a commit staged
         // before such a save would otherwise revert the name it just wrote. The
         // predecessor kept it for the same reason: `isTokenSubject` skipped the
-        // fetch on an id match.
+        // fetch on an id match. A user seeded from storage is the exception:
+        // it is as old as the session that wrote it.
         const subject = buildUser(ctx.introspection);
 
-        if (!user.value || user.value.id !== subject?.id) {
+        if (userProvisional || !user.value || user.value.id !== subject?.id) {
             setUser(subject);
         }
 
@@ -1222,7 +1246,7 @@ export function createStore(context: StoreCreateContext) {
         // must stop this one from presenting a token it already revoked.
         const generation = tokenGeneration.value;
 
-        return runWithRefreshLock(async () => {
+        return runWithRefreshLock(refreshLockName, async () => {
             if (generation !== tokenGeneration.value) {
                 throw new OAuth2Error('The session was torn down before the token could be refreshed.');
             }
@@ -1711,6 +1735,7 @@ export function createStore(context: StoreCreateContext) {
         user,
         userId,
         setUser,
+        seedUser,
 
         sessionId,
         acr,

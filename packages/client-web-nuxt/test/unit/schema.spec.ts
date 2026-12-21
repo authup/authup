@@ -48,10 +48,20 @@ describe('runtime option schemas', () => {
     it.each([
         { a: 1 },
         ['https://auth.example.com'],
-        123,
-    ])('refuses the non-string value %j', (value) => {
+    ])('refuses the object or array %j', (value) => {
         for (const schema of Object.values(PUBLIC_RUNTIME_OPTIONS_SCHEMAS)) {
             expect(schema.safeParse(value).success).toBe(false);
+        }
+    });
+
+    it('accepts a number for the timeout alone', () => {
+        const { timeout, ...schemas } = PUBLIC_RUNTIME_OPTIONS_SCHEMAS;
+
+        expect(timeout.safeParse(123).success).toBe(true);
+        expect(timeout.safeParse(-1).success).toBe(false);
+
+        for (const schema of Object.values(schemas)) {
+            expect(schema.safeParse(123).success).toBe(false);
         }
     });
 });

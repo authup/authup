@@ -21,6 +21,7 @@ import { createStore } from './create.ts';
 import { StoreDispatcherEventName, createStoreDispatcher, provideStoreDispatcher } from './dispatcher/index.ts';
 import { hasStoreFactory, provideStoreFactory } from './singleton.ts';
 import type { StoreInstallOptions } from './types.ts';
+import { buildUserStorageKey, readStoredUser, writeStoredUser } from './user-storage.ts';
 
 export function installStore(app: App, options: StoreInstallOptions = {}) {
     if (hasStoreFactory(app)) {
@@ -39,6 +40,8 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
             dispatcher: storeDispatcher,
             cookieSession: options.cookieSession,
             preferences: options.preferences,
+            cookiePrefix: options.cookiePrefix,
+            timeout: options.timeout,
             // Cookie mode holds no token pair to adopt.
             readCookie: options.cookieSession ? undefined : (key) => cookieGet(key),
         }),
@@ -78,6 +81,20 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
         const cookies = useCookies();
 
         cookieUnset = cookies.remove;
+    }
+
+    // Applied here once, so no reader or writer below can leave it out: a
+    // prefix on the write but not on the read is a session never hydrated.
+    const cookiePrefix = options.cookiePrefix ?? '';
+
+    if (cookiePrefix) {
+        const get = cookieGet;
+        const set = cookieSet;
+        const unset = cookieUnset;
+
+        cookieGet = (key) => get(`${cookiePrefix}${key}`);
+        cookieSet = (key, value, opts) => set(`${cookiePrefix}${key}`, value, opts);
+        cookieUnset = (key, opts) => unset(`${cookiePrefix}${key}`, opts);
     }
 
     // Written explicitly, because a cookie stored without a `Path` takes the
@@ -332,6 +349,25 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
     dropShadowingCookies();
 
     readCookies();
+
+    if (typeof window !== 'undefined' && options.userStorage && !options.cookieSession) {
+        const userStorageKey = buildUserStorageKey(cookiePrefix);
+
+        storeDispatcher.on(
+            StoreDispatcherEventName.USER_UPDATED,
+            (input) => writeStoredUser(userStorageKey, input),
+        );
+
+        if (!store.accessToken && !store.refreshToken) {
+            writeStoredUser(userStorageKey, null);
+        } else if (!store.user) {
+            const stored = readStoredUser(userStorageKey);
+
+            if (stored) {
+                store.seedUser(stored);
+            }
+        }
+    }
 
     // Another tab may have signed out while this one was in the background:
     // the store compares what it holds against the cookies when it resolves.

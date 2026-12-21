@@ -257,15 +257,19 @@ The second argument of `install(app, options)`:
 |---|---|---|---|
 | `baseURL` | `string` | (required) | URL of the Authup API. |
 | `httpClient` | `IClient \| (() => IClient)` | `new Client({ baseURL })` | The client for each kit consumer: the store, the provided client and the renewal hook's refresh and revoke. A function is called once per consumer; an instance is shared by all of them. The renewal hook never refreshes on the client it is attached to: it calls a function again, and for an instance it builds a second client with the same configuration (`toOptions()`: defaults, headers and transport, no hooks). A server render uses a function to keep the base url public while dialing an internal address (`createRebasedTransport`). |
+| `timeout` | `number` | `30000` | How long a request of the kit's own client waits for an answer, in milliseconds (`HTTP_CLIENT_TIMEOUT_DEFAULT`). `0` disables it. A client passed as `httpClient` keeps its own timeout. A timed-out refresh keeps the session, like any outage. |
+| `retry` | `boolean \| 'all' \| 'safe'` | `true` | What happens to a request the API refused as unauthenticated. `true` or `'all'`: refresh the token and send the request again. `'safe'`: refresh, but send only a GET, HEAD or OPTIONS request again; a write rejects with its 401 and is never sent twice. `false`: neither. A request sent with an `Authorization` header of its own is never refreshed for. |
 | `pinia` | `Pinia` | the active Pinia | Pinia instance the store is registered on. |
 | `isServer` | `boolean` | `false` | Set during a server render; disables the background refresh timer. |
 | `components` | `boolean \| string[]` | not registered | Register every entity component globally, or the named ones. |
 | `translatorLocale` | `string` | `en` | Initial locale of the built-in translations (`en`, `de`, `fr`, `es`). |
 | `cookieGet` / `cookieSet` / `cookieUnset` | functions | `universal-cookie` | Cookie access for the persisted tokens and `realm_management`; pass your framework's when it owns cookies (Nuxt `useCookie`). |
+| `cookiePrefix` | `string` | none | Prepended verbatim to every store cookie name (`flame_` writes `flame_access_token`), to the cross-tab refresh lock and to the `userStorage` key. For two apps whose cookies reach each other but that keep separate sessions. `cookieGet` / `cookieSet` / `cookieUnset` receive the prefixed name. |
 | `cookiePath` | `string` | `/` | Path the store cookies are written with. Every Authup surface on one origin must pass the same value. |
 | `cookieSecure` | `boolean` | whether the document is https | Mark the store cookies `Secure`. A server render cannot tell, so pass the request's scheme there. |
 | `cookieSession` | `boolean` | `false` | Authenticate on the server's `HttpOnly` session cookie instead of a token pair. Only works on the API's own origin. |
 | `preferences` | `{ locale?: Ref<string>, colorMode?: Ref<string> }` | none | Refs synced with the account's UI preferences. |
+| `userStorage` | `boolean` | `false` | Keep the signed-in user (`id`, `name`, `displayName`, `email`) in `localStorage` and show it at once on the next page load. Browser only, ignored with `cookieSession`. |
 | `hydrationStore` | `HydrationStore` | none | Bucket for the server-to-client handoff. |
 | `realtime` / `realtimeURL` | `boolean` / `string` | off / `baseURL` | Install the socket manager. |
 
@@ -292,6 +296,7 @@ The full component reference is at [authup.org](https://authup.org).
 
 - **Cookie mode is for the API's own origin only.** The session cookie is `SameSite=Strict` and the server also demands `Sec-Fetch-Site: same-origin`, so `cookieSession: true` against an API on another origin signs nobody in. In that mode the store neither reads nor writes the token cookies.
 - **The persisted cookies are the tokens and `realm_management`.** The user record is derived from the introspection on every `resolve()`, never stored in a cookie.
+- **`userStorage` shows the last known user, not a session.** With it, `store.user` is set from `localStorage` at install when a token cookie is present, while `store.status` still reads `restoring`. The record is replaced by the token's subject once the session resolved and removed when it ends. It outlives the tab, so leave it off on a shared device.
 - **A session is committed only for a token the server reports `active`.** A revoked or expired access token falls through to a refresh instead of being committed as a live session.
 
 ## License

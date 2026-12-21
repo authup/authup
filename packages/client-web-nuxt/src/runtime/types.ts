@@ -55,6 +55,36 @@ export type RuntimeOptions = {
     cookiePrefix?: string,
 
     /**
+     * How long a request to the Authup API waits for an answer, in
+     * milliseconds
+     * (client-side & server-side)
+     *
+     * Default: 30000. `0` disables the timeout.
+     */
+    timeout?: number,
+
+    /**
+     * What happens to a request the API refused as unauthenticated
+     * (client-side; a server render never refreshes)
+     *
+     * `all` refreshes the token and sends the request again, `safe`
+     * refreshes but sends only a GET, HEAD or OPTIONS request again, so a
+     * write is never sent twice, `none` does neither.
+     *
+     * Default: all
+     */
+    retry?: 'all' | 'safe' | 'none',
+
+    /**
+     * Keep the signed-in user (id, name, display name, email) in
+     * `localStorage` and show it at once on the next page load
+     * (client-side)
+     *
+     * Default: false
+     */
+    userStorage?: boolean,
+
+    /**
      * Path of the home route
      * Default: /
      */

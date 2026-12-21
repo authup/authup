@@ -14,5 +14,7 @@ export type ModuleOptions = RuntimeOptions;
  * One schema per option: the `-?` makes an option without one a compile error.
  */
 export type RuntimeOptionsSchemas<T> = {
-    [K in keyof T]-?: z.ZodType<string>
+    [K in keyof T]-?: z.ZodType<NonNullable<T[K]>>
 };
+
+export type RuntimeOptionValue = string | number | boolean;

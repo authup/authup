@@ -71,6 +71,7 @@ type CookieUnsetCall = {
 type BuildAppOptions = {
     seed?: Record<string, unknown>,
     cookiePath?: string,
+    cookiePrefix?: string,
     cookieSecure?: boolean,
     cookieShadowCleanup?: boolean,
 };
@@ -79,6 +80,7 @@ function buildApp(options: BuildAppOptions = {}) {
     const {
         seed = {},
         cookiePath,
+        cookiePrefix,
         cookieSecure,
         cookieShadowCleanup,
     } = options;
@@ -103,6 +105,7 @@ function buildApp(options: BuildAppOptions = {}) {
 
     installStore(app, {
         cookiePath,
+        cookiePrefix,
         cookieSecure,
         cookieShadowCleanup,
         httpClient,
@@ -133,6 +136,32 @@ function buildApp(options: BuildAppOptions = {}) {
 }
 
 describe('core/store/install-cookies', () => {
+    it('reads, writes and clears every cookie under the prefix', async () => {
+        const {
+            store,
+            setCalls,
+            unsetCalls,
+        } = buildApp({
+            cookiePrefix: 'app_',
+            cookieShadowCleanup: true,
+            seed: {
+                [`app_${CookieName.ACCESS_TOKEN}`]: 'prefixed-at',
+                [CookieName.REFRESH_TOKEN]: 'bare-rt',
+            },
+        });
+
+        expect(store.accessToken).toEqual('prefixed-at');
+        expect(store.refreshToken).toBeNull();
+
+        await store.login({ name: 'admin', password: 'start123' });
+        await store.logout();
+
+        expect(setCalls.map((call) => call.key)).toContain(`app_${CookieName.REFRESH_TOKEN}`);
+        expect(setCalls.every((call) => call.key.startsWith('app_'))).toBe(true);
+        expect(unsetCalls.map((call) => call.key)).toContain(`app_${CookieName.REFRESH_TOKEN}`);
+        expect(unsetCalls.every((call) => call.key.startsWith('app_'))).toBe(true);
+    });
+
     it('hydrates the store from cookies synchronously at install time', () => {
         const expireDate = '2099-01-01T00:00:00.000Z';
         const {

@@ -105,6 +105,25 @@ export default defineComponent({
 })
 ```
 
+## The last known user
+
+The store derives the user from the session, so after a page load `store.user` is `null` until
+`resolve()` settled. To show the name at once, let the kit keep the user in `localStorage`:
+
+```typescript
+app.use(install, {
+    baseURL: 'http://localhost:3000',
+    userStorage: true
+});
+```
+
+The store then holds the stored `id`, `name`, `displayName` and `email` from the first render on,
+if a token cookie is present. It is the last known user, not a session: `store.status` reads
+`restoring` until the session resolved, and the record is then replaced by the token's subject. It
+is removed when the session ends. The record outlives the tab, so leave the option off for an
+application used on shared devices. It has no effect during a server render or with
+`cookieSession`.
+
 ## Meta
 
 To retrieve meta information about the session, import the pinia store with the function `injectStore`.

@@ -65,7 +65,7 @@ export function installHTTPClientAuthenticationHook(
         // token the browser holds (#3924). The browser refreshes after
         // hydration; the awaited resolve() before the render is the one
         // server-side refresh.
-        retry: !options.isServer,
+        retry: options.isServer ? false : options.retry ?? true,
     });
 
     const storeDispatcher = injectStoreDispatcher(app);

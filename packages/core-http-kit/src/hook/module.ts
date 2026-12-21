@@ -14,7 +14,7 @@ import {
 } from '@authup/specs';
 import type { OAuth2TokenGrantResponse } from '@authup/specs';
 import { EventEmitter } from '@posva/event-emitter';
-import type { AuthorizationHeader, IClient as IBaseClient } from 'hapic';
+import type { AuthorizationHeader, HeaderContainer, IClient as IBaseClient } from 'hapic';
 import {
     HeaderName,
     HookName,
@@ -29,9 +29,13 @@ import { getClientErrorCode, getClientOAuth2ErrorCode } from '../helpers/index.t
 import type { TokenCreator } from '../token-creator/index.ts';
 import { ClientAuthenticationHookEventName } from './constants.ts';
 import type { ClientAuthenticationHookEvents, ClientAuthenticationHookOptions } from './types.ts';
-import { getClientRequestRetryState } from './utils.ts';
+import { getClientRequestRetryState, isSafeRequestMethod } from './utils.ts';
 
 const HOOK_SYMBOL = Symbol.for('ClientResponseHook');
+
+// A request sent before a refresh carries the header before last at most;
+// the rest is slack for refreshes that overlap.
+const APPLIED_HEADERS_MAX = 5;
 
 export class ClientAuthenticationHook extends EventEmitter<{
     [K in keyof ClientAuthenticationHookEvents as `${K}`]: ClientAuthenticationHookEvents[K]
@@ -39,6 +43,12 @@ export class ClientAuthenticationHook extends EventEmitter<{
     protected isActive : boolean;
 
     protected authorizationHeader : AuthorizationHeader | undefined;
+
+    /**
+     * The header values this hook applied, newest last. A refused request
+     * carrying any other Authorization value brought its own.
+     */
+    protected appliedHeaders : string[];
 
     protected clients : IBaseClient[];
 
@@ -57,6 +67,7 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
         this.isActive = true;
         this.authorizationHeader = undefined;
+        this.appliedHeaders = [];
 
         this.clients = [];
 
@@ -81,6 +92,7 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
     setAuthorizationHeader(value: AuthorizationHeader) {
         this.authorizationHeader = value;
+        this.rememberAppliedHeader(stringifyAuthorizationHeader(value));
 
         for (let i = 0; i < this.clients.length; i++) {
             this.clients[i]!.setAuthorizationHeader(value);
@@ -91,12 +103,45 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
     unsetAuthorizationHeader() {
         this.authorizationHeader = undefined;
+        // The session those headers belonged to is over: a request still
+        // carrying one is not replayed under the next session.
+        this.appliedHeaders = [];
 
         for (let i = 0; i < this.clients.length; i++) {
             this.clients[i]!.unsetAuthorizationHeader();
         }
 
         this.emit(ClientAuthenticationHookEventName.HEADER_UNSET);
+    }
+
+    // ------------------------------------------------
+
+    protected rememberAppliedHeader(value: string) {
+        const index = this.appliedHeaders.indexOf(value);
+
+        if (index !== -1) {
+            this.appliedHeaders.splice(index, 1);
+        }
+
+        this.appliedHeaders.push(value);
+
+        if (this.appliedHeaders.length > APPLIED_HEADERS_MAX) {
+            this.appliedHeaders.shift();
+        }
+    }
+
+    /**
+     * Whether the request carried an Authorization header this hook did
+     * not apply, e.g. one passed for a single call.
+     */
+    protected hasOwnAuthorization(headers?: HeaderContainer) : boolean {
+        if (!headers) {
+            return false;
+        }
+
+        const value = getHeader(headers, HeaderName.AUTHORIZATION);
+
+        return !!value && !this.appliedHeaders.includes(value);
     }
 
     // ------------------------------------------------
@@ -141,6 +186,12 @@ export class ClientAuthenticationHook extends EventEmitter<{
                             return Promise.reject(err);
                         }
 
+                        // Refreshing the session cannot help a request that
+                        // did not ride on it.
+                        if (this.hasOwnAuthorization(request.headers)) {
+                            return Promise.reject(err);
+                        }
+
                         currentState.retryCount += 1;
 
                         const code = getClientErrorCode(err);
@@ -158,8 +209,15 @@ export class ClientAuthenticationHook extends EventEmitter<{
                             return Promise.reject(err);
                         }
 
+                        const replay = this.options.retry !== 'safe' ||
+                            isSafeRequestMethod(request.method);
+
                         const refresh = () => this.refresh()
                             .then((response) => {
+                                if (!replay) {
+                                    throw err;
+                                }
+
                                 if (request.headers) {
                                     setHeader(
                                         request.headers,
@@ -173,7 +231,7 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
                                 return client.request(request);
                             })
-                            .catch((err) => {
+                            .catch((e) => {
                                 if (request.headers) {
                                     unsetHeader(
                                         request.headers,
@@ -181,7 +239,7 @@ export class ClientAuthenticationHook extends EventEmitter<{
                                     );
                                 }
 
-                                return Promise.reject(err);
+                                return Promise.reject(e);
                             });
 
                         if (isJWTErrorCode(code)) {

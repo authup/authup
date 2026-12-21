@@ -138,7 +138,10 @@ Set under the `authup` key of `nuxt.config`:
 | `apiURLRuntimeKey` | `string` | none | Path into the runtime config to read the API URL from: the whole runtime config on the server, the public one in the browser. `serverApiURL` still wins on the server. |
 | `cookieDomain` | `string` | host only | `Domain` attribute of the session cookies. `127.0.0.1` is written as `localhost`. |
 | `cookieDomainRuntimeKey` | `string` | none | Path into the public runtime config to read the cookie domain from. |
-| `cookiePrefix` | `string` | none | Prepended verbatim to every session cookie name (`flame_` writes `flame_access_token`). Use letters, digits, `_`, `-` and `.` only. |
+| `cookiePrefix` | `string` | none | Prepended verbatim to every session cookie name (`flame_` writes `flame_access_token`), to the cross-tab refresh lock and to the `userStorage` key. Use letters, digits, `_`, `-` and `.` only. |
+| `timeout` | `number` | `30000` | How long a request to the API waits for an answer, in milliseconds, in the browser and during a server render. `0` disables it. |
+| `retry` | `'all' \| 'safe' \| 'none'` | `all` | What happens to a request the API refused as unauthenticated: `all` refreshes the token and sends the request again, `safe` sends only a GET, HEAD or OPTIONS request again, `none` neither refreshes nor retries. Browser only: a server render never refreshes. |
+| `userStorage` | `boolean` | `false` | Keep the signed-in user in `localStorage` and show it at once on the next page load, before the session resolved. Browser only. |
 | `homeRoute` | `string` | `/` | Where a user lands after a fresh login whose target they may not open. |
 | `loginRoute` | `string` | `/login` | Where the middleware sends signed-out and expired users. |
 

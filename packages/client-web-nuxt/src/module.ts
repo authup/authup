@@ -44,7 +44,8 @@ export default defineNuxtModule<ModuleOptions>({
         // namespace: the public one is serialized into every rendered page.
         // Every key carries a schema (Nuxt >= 4.7), so an environment override
         // reaches it even when unset (NUXT_AUTHUP_SERVER_API_URL included) and
-        // is never parsed into an object, array or number. A value or schema
+        // keeps the type of its option: a string is never parsed into an
+        // object, array or number. A value or schema
         // the host set at the same path wins over the module option.
         const { serverApiURL, ...publicOptions } = options;
 

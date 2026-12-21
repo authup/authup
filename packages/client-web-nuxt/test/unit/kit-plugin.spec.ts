@@ -16,6 +16,8 @@ import {
 const state = vi.hoisted(() => ({
     installOptions: undefined as Record<string, unknown> | undefined,
     requestURL: 'http://localhost:3000/',
+    publicOptions: {} as Record<string, unknown>,
+    cookieNames: [] as string[],
     httpClient: () => ({}) as never,
 }));
 
@@ -35,10 +37,14 @@ vi.mock('@authup/client-web-kit', async (importOriginal) => ({
 
 vi.mock('#imports', () => ({
     defineNuxtPlugin: (definition: unknown) => definition,
-    tryUseNuxtApp: () => undefined,
-    useCookie: () => ({ value: undefined }),
+    tryUseNuxtApp: () => ({}),
+    useCookie: (name: string) => {
+        state.cookieNames.push(name);
+
+        return { value: undefined };
+    },
     useRequestURL: () => new URL(state.requestURL),
-    useRuntimeConfig: () => ({ public: { authup: {} } }),
+    useRuntimeConfig: () => ({ public: { authup: state.publicOptions } }),
 }));
 
 async function runPlugin(requestURL: string) {
@@ -60,6 +66,37 @@ async function runPlugin(requestURL: string) {
 describe('runtime/plugins/kit', () => {
     beforeEach(() => {
         state.installOptions = undefined;
+        state.publicOptions = {};
+        state.cookieNames = [];
+    });
+
+    it('leaves the cookie prefix to the kit instead of applying it a second time', async () => {
+        state.publicOptions = { cookiePrefix: 'flame_' };
+
+        const options = await runPlugin('https://app.example.com/users');
+        const cookieGet = options?.cookieGet as (key: string) => unknown;
+
+        // the kit calls with the name it already prefixed
+        cookieGet('flame_access_token');
+
+        expect(options?.cookiePrefix).toEqual('flame_');
+        expect(state.cookieNames).toEqual(['flame_access_token']);
+    });
+
+    it('forwards the timeout, the retry mode and the user storage', async () => {
+        state.publicOptions = {
+            timeout: 5000,
+            retry: 'none',
+            userStorage: true,
+        };
+
+        const options = await runPlugin('https://app.example.com/users');
+
+        expect(options).toMatchObject({
+            timeout: 5000,
+            retry: false,
+            userStorage: true,
+        });
     });
 
     it('marks the store cookies secure for an https request', async () => {

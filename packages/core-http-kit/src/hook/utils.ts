@@ -21,3 +21,13 @@ export function getClientRequestRetryState(
 
     return currentState as RetryState;
 }
+
+/**
+ * Whether sending the request a second time cannot repeat a write
+ * (RFC 9110 section 9.2.1).
+ */
+export function isSafeRequestMethod(method?: string) : boolean {
+    const normalized = (method || 'GET').toUpperCase();
+
+    return normalized === 'GET' || normalized === 'HEAD' || normalized === 'OPTIONS';
+}

@@ -8,7 +8,7 @@
 import type { RuntimeConfigSchema } from '@nuxt/schema';
 import { z } from 'zod';
 import type { PublicRuntimeOptions, ServerRuntimeOptions } from './runtime/types';
-import type { RuntimeOptionsSchemas } from './types';
+import type { RuntimeOptionValue, RuntimeOptionsSchemas } from './types';
 
 export const COOKIE_PREFIX_PATTERN = /^[A-Za-z0-9_.-]*$/;
 
@@ -25,6 +25,9 @@ export const PUBLIC_RUNTIME_OPTIONS_SCHEMAS: RuntimeOptionsSchemas<PublicRuntime
     cookieDomain: z.string(),
     cookieDomainRuntimeKey: z.string(),
     cookiePrefix: z.string().regex(COOKIE_PREFIX_PATTERN, 'Expected letters, digits, "_", "-" and "." only.'),
+    timeout: z.number().int().min(0),
+    retry: z.enum(['all', 'safe', 'none']),
+    userStorage: z.boolean(),
     homeRoute: z.string(),
     loginRoute: z.string(),
 };
@@ -36,13 +39,13 @@ export const SERVER_RUNTIME_OPTIONS_SCHEMAS: RuntimeOptionsSchemas<ServerRuntime
  * option. A value the host already set wins over that default, and a schema
  * the host declared at the same path wins over this one (`updateRuntimeConfig`).
  */
-export function buildRuntimeConfigSchemas<T extends Record<string, string | undefined>>(
+export function buildRuntimeConfigSchemas<T extends Record<string, RuntimeOptionValue | undefined>>(
     schemas: RuntimeOptionsSchemas<T>,
     values: T,
-) : Record<string, RuntimeConfigSchema<string | undefined>> {
-    const output : Record<string, RuntimeConfigSchema<string | undefined>> = {};
+) : Record<string, RuntimeConfigSchema<RuntimeOptionValue | undefined>> {
+    const output : Record<string, RuntimeConfigSchema<RuntimeOptionValue | undefined>> = {};
 
-    const entries = Object.entries(schemas) as [string, z.ZodType<string>][];
+    const entries = Object.entries(schemas) as [string, z.ZodType<RuntimeOptionValue>][];
 
     for (const [key, schema] of entries) {
         const value = values[key];
@@ -60,7 +63,7 @@ export function buildRuntimeConfigSchemas<T extends Record<string, string | unde
  * refinement such as a pattern, so the values known at build time are checked
  * against the whole schema here.
  */
-export function assertRuntimeOptions<T extends Record<string, string | undefined>>(
+export function assertRuntimeOptions<T extends Record<string, RuntimeOptionValue | undefined>>(
     path: string,
     schemas: RuntimeOptionsSchemas<T>,
     value: unknown,

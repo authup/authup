@@ -17,7 +17,7 @@ The module can be configured with different [options](#options).
 In the following code snippet, the URL for the Authup API is provided via runtimeConfig.
 The one server-only option, `serverApiURL`, is written to the private `runtimeConfig.authup` rather than the public block, so the internal API address is never serialized into the rendered page; override it at runtime with `NUXT_AUTHUP_SERVER_API_URL` (not `NUXT_PUBLIC_AUTHUP_SERVER_API_URL`). It only changes where the server render sends its requests: every URL the kit's client derives from the API URL (identity provider links, the OAuth2 endpoints) keeps the public one. A `buildAuthorizeURL` call takes its base from you, so pass it the public `apiURL`.
 
-The module validates its options when Nuxt builds the app: `apiURL` and `serverApiURL` must be empty or an `http(s)` URL, and `cookiePrefix` may only contain letters, digits, `_`, `-` and `.`. On Nuxt >= 4.7 it also registers a schema for each option, so an environment override applies even to an option the config does not set, and it always stays a string. Nuxt checks only that type at startup, not the URL or prefix format.
+The module validates its options when Nuxt builds the app: `apiURL` and `serverApiURL` must be empty or an `http(s)` URL, and `cookiePrefix` may only contain letters, digits, `_`, `-` and `.`. On Nuxt >= 4.7 it also registers a schema for each option, so an environment override applies even to an option the config does not set, and it always keeps the option's type: a string, except `timeout` (a number) and `userStorage` (a boolean). Nuxt checks only that type at startup, not the URL or prefix format.
 
 ```typescript
 import { defineNuxtConfig } from 'nuxt';
@@ -88,6 +88,29 @@ export type RuntimeOptions = {
      * See "Namespacing the session cookies" below.
      */
     cookiePrefix?: string,
+
+    /**
+     * How long a request to the Authup API waits for an answer,
+     * in milliseconds (client-side & server-side)
+     * Default: 30000, 0 disables the timeout
+     */
+    timeout?: number,
+
+    /**
+     * What happens to a request the API refused as unauthenticated
+     * (client-side): `all` refreshes the token and sends the request
+     * again, `safe` sends only a GET, HEAD or OPTIONS request again,
+     * `none` neither refreshes nor retries
+     * Default: all
+     */
+    retry?: 'all' | 'safe' | 'none',
+
+    /**
+     * Keep the signed-in user in localStorage and show it at once
+     * on the next page load (client-side)
+     * Default: false
+     */
+    userStorage?: boolean,
 
     /**
      * Path of the home route

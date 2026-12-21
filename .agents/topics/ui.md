@@ -33,6 +33,9 @@ which h3 reads from `X-Forwarded-Proto` behind a proxy. Its `cookieSet`
 spreads the host's own cookie options last, so they win over the kit's. HSTS
 is the proxy's job and documented as such.
 
+With `userStorage` the user is also kept in `localStorage` and seeded at install (`seedUser`) as PROVISIONAL:
+the next `commitSession` replaces it even on an id match, and it never makes `status` `authenticated`.
+
 **A session is only committed for a token the endpoint reports as
 `active`.** The introspection answers 200 with the full payload for a token it
 will not honour - revoked, or past its expiry - so reading the claims alone
@@ -192,7 +195,7 @@ presented twice, so a refresh must be the only one using its token.
   anonymously, can land on Nuxt's error page and hydrates anonymous verdicts.
 - **Every browser refresh goes through `acquireTokenGrant`** (store
   `refreshSession()` and the hook's `tokenCreator`): it holds the Web Lock
-  `authup:refresh_token`, adopts a pair another tab already wrote to the
+  `authup:<cookiePrefix>refresh_token`, adopts a pair another tab already wrote to the
   cookies (through the host's `cookieGet`), and applies its grant BEFORE the
   lock is released. Applying after lets the next tab read the consumed token.
   With no pair to adopt it presents the COOKIE's refresh token when that

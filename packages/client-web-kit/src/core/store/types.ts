@@ -95,6 +95,16 @@ export type StoreCreateContext = {
     cookieSession?: boolean,
     preferences?: StorePreferences,
     /**
+     * The prefix of the store cookies: the refresh lock is named after the
+     * refresh-token cookie it guards. See the install option of the same name.
+     */
+    cookiePrefix?: string,
+    /**
+     * The timeout of the client the store builds. See the install option of
+     * the same name.
+     */
+    timeout?: number,
+    /**
      * Reads a store cookie as it is now. A refresh reads the token pair
      * another tab may have rotated meanwhile and adopts it instead of
      * presenting a consumed refresh token (#3925).
@@ -140,6 +150,17 @@ export type StoreInstallOptions = {
     cookieSet?: CookieSetFn,
     cookieUnset?: CookieUnsetFn,
     cookieGet?: CookieGetFn,
+    /**
+     * Prepended verbatim to the name of every store cookie, on every read,
+     * write and unset (`flame_` writes `flame_access_token`), to the name of
+     * the cross-tab refresh lock and to the `userStorage` key. Two apps
+     * whose cookies reach each other (one origin, or a shared cookie
+     * domain) but that keep separate sessions each pass their own.
+     *
+     * `cookieGet`, `cookieSet` and `cookieUnset` receive the prefixed name.
+     * Use cookie name characters only. Defaults to none.
+     */
+    cookiePrefix?: string,
     /**
      * Path the store cookies are written (and cleared) with, defaulting to
      * the root. It is the app's own mount point, not the API's: the cookies
@@ -193,6 +214,23 @@ export type StoreInstallOptions = {
      * The account-level UI preferences, see {@link StorePreferences}.
      */
     preferences?: StorePreferences,
+    /**
+     * Keep the signed-in user (`id`, `name`, `displayName`, `email`) in
+     * `localStorage` and show it at once on the next page load, while the
+     * session still resolves. The stored record is replaced by the token's
+     * subject as soon as the session resolved, and removed with the session.
+     * `status` is not affected: it reads `restoring` until then.
+     *
+     * Off by default, since the record outlives the tab. Browser only, and
+     * ignored with `cookieSession`.
+     */
+    userStorage?: boolean,
+    /**
+     * How long a request of the client the store builds waits for an
+     * answer, in milliseconds (default 30 seconds, `0` disables it). A
+     * client passed as `httpClient` keeps its own.
+     */
+    timeout?: number,
     pinia?: Pinia
 };
 

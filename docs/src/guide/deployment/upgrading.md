@@ -264,6 +264,17 @@ try {
 
 The routing of `@authup/client-web-nuxt` does this already.
 
+### The client of `@authup/client-web-kit` times out after 30 seconds
+
+The client the kit builds from `baseURL` had no timeout: a request the API never answered stayed
+pending. It now rejects as a timeout after 30 seconds, which the store treats like any outage (the
+session stays). A client you pass as `httpClient` is not affected. `@authup/client-web-nuxt` applies
+the same timeout, to its server-side client too.
+
+**Action required:** only if a request of yours through the kit's client takes longer, a large
+export for example. Pass `timeout` in milliseconds to `install`, or `0` for none (in Nuxt, the
+`timeout` module option).
+
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 
 ### A `remote` policy no longer sends withheld record fields
