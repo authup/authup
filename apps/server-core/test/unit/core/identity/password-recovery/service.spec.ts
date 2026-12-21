@@ -279,7 +279,7 @@ describe('core/identity/password-recovery/service', () => {
             expect(expires).toBeLessThanOrEqual(after + thirtyMinutes + 1000);
         });
 
-        it('should rollback reset fields on mail failure', async () => {
+        it('should store nothing when the mail cannot be sent', async () => {
             const email = faker.internet.email().toLowerCase();
             const masterRealm = realmRepository.getMasterRealm();
             const entity = repository.seed(createFakeUser({
@@ -305,8 +305,9 @@ describe('core/identity/password-recovery/service', () => {
 
             const user = await repository.findOneById(entity.id);
 
-            expect(user!.resetHash).toBeNull();
-            expect(user!.resetExpires).toBeNull();
+            expect(user!.resetHash ?? null).toBeNull();
+            expect(user!.resetExpires ?? null).toBeNull();
+            expect(user!.updatedAt).toEqual(entity.updatedAt);
         });
     });
 
