@@ -217,7 +217,7 @@ describe('core/store/install-cookies', () => {
         expect(keys).toContain(CookieName.REALM_MANAGEMENT);
         // the id token is no cookie: no server render reads it
         expect(keys).not.toContain(CookieName.ID_TOKEN);
-        expect(window.localStorage.getItem('authup.id_token')).toEqual('idt-1');
+        expect(window.localStorage.getItem('authup.id_token')).toEqual('"idt-1"');
 
         // neither reaches the jar, but the store holds both
         expect(store.user).toMatchObject({ id: 'user-1' });

@@ -164,7 +164,7 @@ describe('core/store (storage)', () => {
                 CookieName.REFRESH_TOKEN,
             ]);
             expect(localKeys()).toEqual(['authup.id_token', 'authup.user']);
-            expect(window.localStorage.getItem('authup.id_token')).toEqual('idt-1');
+            expect(window.localStorage.getItem('authup.id_token')).toEqual('"idt-1"');
         });
 
         it('hydrates the id token from the local storage', () => {
@@ -198,7 +198,7 @@ describe('core/store (storage)', () => {
             const first = buildApp({ seed: { ...TOKEN_SEED, [CookieName.ID_TOKEN]: 'cookie-idt' } });
 
             expect(first.store.idToken).toEqual('cookie-idt');
-            expect(window.localStorage.getItem('authup.id_token')).toEqual('cookie-idt');
+            expect(window.localStorage.getItem('authup.id_token')).toEqual('"cookie-idt"');
             expect(first.jar.has(CookieName.ID_TOKEN)).toBe(false);
 
             // a cookie that turns up later never replaces the stored one

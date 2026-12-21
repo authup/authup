@@ -7,6 +7,7 @@
 
 import { CookieName } from '@authup/core-http-kit';
 import { isObject } from '@authup/kit';
+import { deserialize, serialize } from '@rapiq/core';
 import type {
     StoreStorage,
     StoreStorageContext,
@@ -53,12 +54,6 @@ const TOKEN_NAMES : StoreStorageName[] = [
     CookieName.ACCESS_TOKEN_EXPIRE_DATE,
     CookieName.REFRESH_TOKEN,
     CookieName.ID_TOKEN,
-];
-
-// Stored as JSON; every other value is a plain string.
-const JSON_NAMES : StoreStorageName[] = [
-    CookieName.REALM_MANAGEMENT,
-    STORE_STORAGE_USER_NAME,
 ];
 
 /**
@@ -117,18 +112,6 @@ export function toStoredUser(input: unknown) : UserMinimal | undefined {
         displayName: typeof input.displayName === 'string' ? input.displayName : null,
         email: typeof input.email === 'string' ? input.email : '',
     };
-}
-
-function serialize(value: unknown) : string {
-    if (typeof value === 'string') {
-        return value;
-    }
-
-    if (value instanceof Date) {
-        return value.toISOString();
-    }
-
-    return JSON.stringify(value);
 }
 
 /**
@@ -193,7 +176,10 @@ export function createStoreStorage(context: StoreStorageContext) : StoreStorage 
             return false;
         }
 
-        const time = new Date(raw).getTime();
+        const value : unknown = deserialize(raw);
+        const time = typeof value === 'string' || typeof value === 'number' ?
+            new Date(value).getTime() :
+            NaN;
 
         return Number.isNaN(time) || time <= Date.now();
     };
@@ -221,17 +207,7 @@ export function createStoreStorage(context: StoreStorageContext) : StoreStorage 
 
         const raw = readLocal(name);
 
-        if (!raw || !JSON_NAMES.includes(name)) {
-            return raw;
-        }
-
-        try {
-            const data : unknown = JSON.parse(raw);
-
-            return isObject(data) ? data : undefined;
-        } catch {
-            return undefined;
-        }
+        return raw ? deserialize<unknown>(raw) : undefined;
     };
 
     const set = (name: StoreStorageName, value: unknown, options?: StoreStorageSetOptions) => {
