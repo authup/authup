@@ -594,26 +594,31 @@ export function createStore(context: StoreCreateContext) {
     // The answers for resource realms the session's verdicts do not cover,
     // one request per realm, keyed like the session's own memo: an answer
     // belongs to the identity and grants it was computed for, so a memo whose
-    // key moved is dropped whole. An entry expires on its own `max-age`: a
-    // timer then asks again and bumps `permissionRevision` when the answer
-    // changed, since a mounted check re-evaluates on nothing else.
+    // key moved is dropped whole. A mounted check re-evaluates on nothing but
+    // `permissionRevision`, so every completed request compares its answer
+    // with the realm's last one and bumps it when they differ, whoever asked.
+    // An answer with a `max-age` is asked again by a timer at its deadline,
+    // and a failed request retries with backoff, since the answer a mounted
+    // check settled on (a denial, for a failure) is otherwise never revisited.
     type RealmCheck = {
         promise: Promise<AuthorizationCheckPermissions | null>,
-        deadline?: number,
-        timer?: ReturnType<typeof setTimeout>
+        deadline?: number
     };
 
+    // the last answer per realm in canonical form, '' after a failure
     let realmChecks = new Map<string, RealmCheck>();
+    let realmAnswers = new Map<string, string>();
+    let realmTimers = new Map<string, ReturnType<typeof setTimeout>>();
+    let realmRetryDelays = new Map<string, number>();
     let realmChecksKey : string | undefined;
 
     const dropRealmChecks = () => {
-        realmChecks.forEach((entry) => {
-            if (typeof entry.timer !== 'undefined') {
-                clearTimeout(entry.timer);
-            }
-        });
+        realmTimers.forEach((timer) => clearTimeout(timer));
 
         realmChecks = new Map();
+        realmAnswers = new Map();
+        realmTimers = new Map();
+        realmRetryDelays = new Map();
     };
 
     const resetRealmChecks = () => {
@@ -621,26 +626,37 @@ export function createStore(context: StoreCreateContext) {
         realmChecksKey = undefined;
     };
 
-    const armRealmCheckTimer = (key: string, realm: string, entry: RealmCheck, previous: string) => {
-        if (isServerRuntime() || typeof entry.deadline === 'undefined') {
+    const armRealmCheckTimer = (key: string, realm: string, delay: number) => {
+        if (isServerRuntime()) {
             return;
         }
 
-        entry.timer = setTimeout(() => {
-            entry.timer = undefined;
+        const existing = realmTimers.get(realm);
 
-            if (realmChecksKey !== key || realmChecks.get(realm) !== entry) {
+        if (typeof existing !== 'undefined') {
+            clearTimeout(existing);
+        }
+
+        const timers = realmTimers;
+
+        timers.set(realm, setTimeout(() => {
+            timers.delete(realm);
+
+            if (realmChecksKey !== key || realmTimers !== timers) {
                 return;
             }
 
-            loadRealmCheck(key, realm)
-                .then((permissions) => {
-                    if (realmChecksKey === key && JSON.stringify(permissions) !== previous) {
-                        permissionRevision.value += 1;
-                    }
-                })
-                .catch(() => { /* the next check asking about the realm retries */ });
-        }, Math.min(Math.max(0, entry.deadline - Date.now()), 2 ** 31 - 1));
+            // A delay past what a timer holds was capped: wait out the rest.
+            const entry = realmChecks.get(realm);
+
+            if (entry && typeof entry.deadline === 'number' && Date.now() < entry.deadline) {
+                armRealmCheckTimer(key, realm, entry.deadline - Date.now());
+
+                return;
+            }
+
+            loadRealmCheck(key, realm).catch(() => { /* retried by the failure path */ });
+        }, Math.min(Math.max(0, delay), 2 ** 31 - 1)));
     };
 
     const loadRealmCheck = (
@@ -672,20 +688,39 @@ export function createStore(context: StoreCreateContext) {
         }
 
         const memo = realmChecks;
+        const isCurrent = () => realmChecks === memo && memo.get(realm) === entry;
+
         const entry : RealmCheck = {
             promise: fetchCheck(token, [realm]).then((result) => {
+                if (!isCurrent()) {
+                    return result.permissions;
+                }
+
+                const answer = JSON.stringify(result.permissions);
+                const previous = realmAnswers.get(realm);
+
+                realmAnswers.set(realm, answer);
+                realmRetryDelays.delete(realm);
+
+                if (typeof previous !== 'undefined' && previous !== answer) {
+                    permissionRevision.value += 1;
+                }
+
                 if (typeof result.maxAge === 'number') {
                     entry.deadline = Date.now() + (result.maxAge * 1000);
-
-                    if (memo.get(realm) === entry) {
-                        armRealmCheckTimer(key, realm, entry, JSON.stringify(result.permissions));
-                    }
+                    armRealmCheckTimer(key, realm, result.maxAge * 1000);
                 }
 
                 return result.permissions;
             }).catch((e) => {
-                if (memo.get(realm) === entry) {
+                if (isCurrent()) {
                     memo.delete(realm);
+                    realmAnswers.set(realm, '');
+
+                    const delay = realmRetryDelays.get(realm) ?? CHECK_RETRY_DELAY;
+
+                    realmRetryDelays.set(realm, Math.min(delay * 2, CHECK_RETRY_MAX_DELAY));
+                    armRealmCheckTimer(key, realm, delay);
                 }
 
                 throw e;
@@ -1450,8 +1485,25 @@ export function createStore(context: StoreCreateContext) {
             // and permissions. Its tokens belong to the other tab's live
             // session, so a failed staging revokes nothing.
             if (isForeignGrant(response)) {
-                const introspection = await fetchTokenIntrospection(response.access_token);
-                const authorization = await buildAuthorization(introspection, response.access_token);
+                let introspection : OAuth2TokenIntrospectionResponse;
+                let authorization : StagedAuthorization;
+
+                try {
+                    introspection = await fetchTokenIntrospection(response.access_token);
+                    authorization = await buildAuthorization(introspection, response.access_token);
+                } catch (e) {
+                    // A grant exchanged here rotated the stored refresh token,
+                    // and this response holds its only replacement. It is kept
+                    // unvalidated, under no identity, so the next resolve
+                    // validates it rather than present the consumed token.
+                    // An adopted grant is still stored and needs nothing.
+                    if (!adopted && generation === tokenGeneration.value) {
+                        await cleanup({ revokeTokens: false });
+                        applyTokenGrantResponse(response);
+                    }
+
+                    throw e;
+                }
 
                 // The held id token is the previous subject's: the stored one
                 // belongs to the adopted session, and with none there is none.

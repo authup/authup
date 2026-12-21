@@ -398,6 +398,97 @@ describe('core/store (record realm)', () => {
             })).rejects.toThrow();
         });
 
+        it('tells mounted checks when a direct check refreshed an expired answer', async () => {
+            let granted = true;
+
+            const { store } = buildStore((targetRealms) => {
+                if (!Array.isArray(targetRealms)) {
+                    return answerFor(targetRealms);
+                }
+
+                return {
+                    permissions: granted ? [{ name: 'user_read', targetRealms: [...targetRealms] }] : [],
+                    maxAge: 60,
+                };
+            });
+
+            await store.login({ name: 'admin', password: 'start123' });
+            await store.permissionEvaluator.preEvaluateOneOf({ name: 'user_read', data: realm('realm-2') });
+
+            const revision = store.permissionRevision.value;
+
+            granted = false;
+            // the clock passes the deadline before the timer runs
+            vi.setSystemTime(new Date('2026-12-21T10:01:00Z'));
+
+            await expect(store.permissionEvaluator.preEvaluateOneOf({
+                name: 'user_read',
+                data: realm('realm-2'),
+            })).rejects.toThrow();
+            expect(store.permissionRevision.value).toEqual(revision + 1);
+        });
+
+        it('retries a failed deadline request until it recovers', async () => {
+            let down = false;
+            let granted = true;
+
+            const { store, foreignCalls } = buildStore((targetRealms) => {
+                if (!Array.isArray(targetRealms)) {
+                    return answerFor(targetRealms);
+                }
+
+                if (down) {
+                    throw Object.assign(new Error('Service Unavailable'), { response: { status: 503, data: {} } });
+                }
+
+                return {
+                    permissions: granted ? [{ name: 'user_read', targetRealms: [...targetRealms] }] : [],
+                    maxAge: 60,
+                };
+            });
+
+            await store.login({ name: 'admin', password: 'start123' });
+            await store.permissionEvaluator.preEvaluateOneOf({ name: 'user_read', data: realm('realm-2') });
+
+            const revision = store.permissionRevision.value;
+
+            down = true;
+            granted = false;
+            await vi.advanceTimersByTimeAsync(60_000);
+
+            expect(foreignCalls()).toHaveLength(2);
+
+            down = false;
+            await vi.advanceTimersByTimeAsync(30_000);
+
+            expect(foreignCalls()).toHaveLength(3);
+            expect(store.permissionRevision.value).toBeGreaterThan(revision);
+            await expect(store.permissionEvaluator.preEvaluateOneOf({
+                name: 'user_read',
+                data: realm('realm-2'),
+            })).rejects.toThrow();
+        });
+
+        it('waits out a max-age longer than a timer can hold', async () => {
+            const days = 30;
+
+            const { store, foreignCalls } = buildStore((targetRealms) => ({
+                ...answerFor(targetRealms),
+                ...(Array.isArray(targetRealms) ? { maxAge: days * 24 * 60 * 60 } : {}),
+            }));
+
+            await store.login({ name: 'admin', password: 'start123' });
+            await store.permissionEvaluator.preEvaluateOneOf({ name: 'user_read', data: realm('realm-2') });
+
+            await vi.advanceTimersByTimeAsync(2 ** 31);
+
+            expect(foreignCalls()).toHaveLength(1);
+
+            await vi.advanceTimersByTimeAsync((days * 24 * 60 * 60 * 1000) - (2 ** 31));
+
+            expect(foreignCalls()).toHaveLength(2);
+        });
+
         it('stops asking once the session ended', async () => {
             const { store, foreignCalls } = buildStore((targetRealms) => ({
                 ...answerFor(targetRealms),
