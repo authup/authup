@@ -7,7 +7,7 @@
  * Released together with the other @authup packages, at one version.
  */
 
-import { isClientErrorDueOutage } from '@authup/core-http-kit';
+import { isClientErrorEndingSession } from '@authup/core-http-kit';
 import {
     COLOR_MODE_COOKIE,
     COLOR_MODE_UNSET,
@@ -219,8 +219,9 @@ router.beforeEach(async (to) => {
         // error into a destroyed session and a forced /authorize round-trip,
         // where the bearer-mode behaviour was a local teardown a reload
         // recovered from. A session that is genuinely gone needs no revoke.
-        // An outage tears nothing down: the tokens are good for the next load.
-        if (!isClientErrorDueOutage(e)) {
+        // An outage, or an answer refusing nothing (a 403, a 404), tears
+        // nothing down: the tokens are good for the next load.
+        if (isClientErrorEndingSession(e)) {
             await store.logout({ revoke: false });
         }
     }

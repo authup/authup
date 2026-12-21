@@ -24,7 +24,7 @@ import {
     stringifyAuthorizationHeader,
     unsetHeader,
 } from 'hapic';
-import { isClientErrorDueOutage } from '../client/helper.ts';
+import { isClientErrorEndingSession } from '../client/helper.ts';
 import { getClientErrorCode, getClientOAuth2ErrorCode } from '../helpers/index.ts';
 import type { TokenCreator } from '../token-creator/index.ts';
 import { ClientAuthenticationHookEventName } from './constants.ts';
@@ -353,9 +353,12 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
                 this.refreshPromise = undefined;
 
-                // An outage says nothing about the session: the header
-                // stays, and the next refused request refreshes again.
-                if (!isClientErrorDueOutage(e)) {
+                // Only a refusal of the grant ends the session. An outage,
+                // or an answer refusing nothing (a 403 from a WAF, a 404
+                // from an ingress without a route), says nothing about it:
+                // the header stays, and the next refused request refreshes
+                // again.
+                if (isClientErrorEndingSession(e)) {
                     this.unsetAuthorizationHeader();
                 }
 

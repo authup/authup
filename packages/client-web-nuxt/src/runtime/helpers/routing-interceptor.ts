@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isClientErrorDueOutage } from '@authup/core-http-kit';
+import { isClientErrorEndingSession } from '@authup/core-http-kit';
 import {
     type Store,
     StoreAuthStatus,
@@ -146,10 +146,11 @@ export class RoutingInterceptor {
         try {
             await this.store.resolve();
         } catch (e) {
-            // An outage tears nothing down and sends nobody to the login
+            // An outage, or an answer refusing nothing (a 403, a 404),
+            // tears nothing down and sends nobody to the login
             // route, whose logged-out condition would end a session the
             // store still holds: the conditions below decide by that state.
-            if (!isClientErrorDueOutage(e)) {
+            if (isClientErrorEndingSession(e)) {
                 await this.store.logout();
 
                 if (to.fullPath.startsWith(this.loginRoute)) {

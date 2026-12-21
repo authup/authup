@@ -14,6 +14,11 @@ import { createPermissionCheckerReactiveFn, createPermissionCheckerReactiveState
  * client owns is checked by passing the owner's `realmId` / `clientId`
  * (ids, not names).
  *
+ * To check against one record, pass its realm as `realm` (`null` for a
+ * realm-less record): the verdict then holds only where the grant reaches
+ * that realm, as the server decides a write to the record. A realm other
+ * than the session's own is asked of the server and memoized per session.
+ *
  * Pass a getter for a reactive context (a `realmId` read from the store or
  * a prop): the check re-evaluates when the getter's dependencies change.
  */

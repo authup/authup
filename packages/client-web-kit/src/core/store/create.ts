@@ -7,6 +7,7 @@
 
 import type {
     AuthorizationCheckPermissions,
+    AuthorizationCheckTargetRealms,
     IPermissionEvaluator,
     IdentityPolicyData,
 } from '@authup/access';
@@ -22,7 +23,7 @@ import type {
     OAuth2TokenIntrospectionResponse,
 } from '@authup/specs';
 import { REALM_MASTER_NAME } from '@authup/core-kit';
-import { CookieName, isClientErrorDueOutage } from '@authup/core-http-kit';
+import { CookieName, isClientErrorDueOutage, isClientErrorEndingSession } from '@authup/core-http-kit';
 import { base64URLDecode } from '@authup/kit';
 import { extractErrorContext } from '../error/index.ts';
 import { buildHTTPClient } from '../http-client/build.ts';
@@ -49,10 +50,16 @@ type OutputFn<F extends InputFn> = (...args: Parameters<F>) => Promise<Awaited<R
 type StagedAuthorization = {
     // the check-backed evaluator, or null for the name-only view
     evaluator: IPermissionEvaluator | null,
+    // the verdicts it was built from, unless it denies everything
+    permissions?: AuthorizationCheckPermissions,
     // the memoized answer it was built from
     source: Promise<AuthorizationCheckPermissions | null>,
     // the canonical form of what it decides with
     verdicts: string,
+    // the identity the verdicts belong to and the memo key they were loaded
+    // under, which keys the answers for other realms too
+    identity: IdentityPolicyData,
+    key: string,
 };
 
 function createPromiseShareWrapperFn<F extends InputFn>(
@@ -436,6 +443,7 @@ export function createStore(context: StoreCreateContext) {
 
         permissionEvaluator.reset();
         resetCheck();
+        resetRealmChecks();
         clearCheckTimer();
         checkRetryDelay = CHECK_RETRY_DELAY;
         committedIntrospection = undefined;
@@ -525,7 +533,10 @@ export function createStore(context: StoreCreateContext) {
      * name-only view, so a console newer than its server keeps working. Any
      * other failure rejects and clears the memo, so the next resolve retries.
      */
-    const fetchCheck = async (token?: string) : Promise<{
+    const fetchCheck = async (
+        token?: string,
+        targetRealms: AuthorizationCheckTargetRealms = RealmScope.OWN_OR_NULL,
+    ) : Promise<{
         permissions: AuthorizationCheckPermissions | null,
         maxAge?: number
     }> => {
@@ -534,7 +545,7 @@ export function createStore(context: StoreCreateContext) {
                 {
                     realms: AUTHORIZATION_CHECK_GRANTED,
                     clients: AUTHORIZATION_CHECK_GRANTED,
-                    targetRealms: RealmScope.OWN_OR_NULL,
+                    targetRealms,
                 },
                 token ? { authorizationHeader: { type: 'Bearer', token } } : undefined,
             );
@@ -578,6 +589,72 @@ export function createStore(context: StoreCreateContext) {
         }
 
         return checkPromise;
+    };
+
+    // The answers for resource realms the session's verdicts do not cover,
+    // one request per realm, keyed like the session's own memo: an answer
+    // belongs to the identity and grants it was computed for, so a memo whose
+    // key moved is dropped whole. Each entry expires on its own `max-age`,
+    // noticed by the next check asking about that realm.
+    let realmChecks = new Map<string, {
+        promise: Promise<AuthorizationCheckPermissions | null>,
+        deadline?: number
+    }>();
+    let realmChecksKey : string | undefined;
+
+    const resetRealmChecks = () => {
+        realmChecks = new Map();
+        realmChecksKey = undefined;
+    };
+
+    const loadRealmCheck = (
+        key: string,
+        realm: string,
+    ) : Promise<AuthorizationCheckPermissions | null> => {
+        if (realmChecksKey !== key) {
+            realmChecks = new Map();
+            realmChecksKey = key;
+        }
+
+        const cached = realmChecks.get(realm);
+
+        if (
+            cached &&
+            (typeof cached.deadline === 'undefined' || Date.now() < cached.deadline)
+        ) {
+            return cached.promise;
+        }
+
+        let token : string | undefined;
+
+        if (!context.cookieSession) {
+            if (!accessToken.value) {
+                return Promise.resolve(null);
+            }
+
+            token = accessToken.value;
+        }
+
+        const memo = realmChecks;
+        const entry : { promise: Promise<AuthorizationCheckPermissions | null>, deadline?: number } = {
+            promise: fetchCheck(token, [realm]).then((result) => {
+                if (typeof result.maxAge === 'number') {
+                    entry.deadline = Date.now() + (result.maxAge * 1000);
+                }
+
+                return result.permissions;
+            }).catch((e) => {
+                if (memo.get(realm) === entry) {
+                    memo.delete(realm);
+                }
+
+                throw e;
+            }),
+        };
+
+        memo.set(realm, entry);
+
+        return entry.promise;
     };
 
     /**
@@ -701,8 +778,9 @@ export function createStore(context: StoreCreateContext) {
         token?: string,
     ) : Promise<StagedAuthorization> => {
         const identity = buildIdentity(introspection);
+        const key = buildCheckKey(introspection, identity);
 
-        const source = loadCheck(buildCheckKey(introspection, identity), token);
+        const source = loadCheck(key, token);
         const permissions = await source;
         const verdicts = buildVerdictsKey(identity, permissions, introspection);
 
@@ -711,20 +789,27 @@ export function createStore(context: StoreCreateContext) {
                 evaluator: null,
                 source,
                 verdicts,
+                identity,
+                key,
             };
         }
 
         try {
             return {
                 evaluator: await createAuthorizationCheckEvaluator({ permissions, identity }),
+                permissions,
                 source,
                 verdicts,
+                identity,
+                key,
             };
         } catch {
             return {
                 evaluator: createDenyAllPermissionEvaluator(),
                 source,
                 verdicts,
+                identity,
+                key,
             };
         }
     };
@@ -822,7 +907,22 @@ export function createStore(context: StoreCreateContext) {
         introspection: OAuth2TokenIntrospectionResponse,
     ) => {
         if (authorization.evaluator) {
-            permissionEvaluator.setEvaluator(authorization.evaluator);
+            const {
+                permissions,
+                identity,
+                key,
+            } = authorization;
+
+            permissionEvaluator.setEvaluator(
+                authorization.evaluator,
+                permissions ?
+                    {
+                        identity,
+                        permissions,
+                        load: (realm) => loadRealmCheck(key, realm),
+                    } :
+                    undefined,
+            );
         } else {
             permissionEvaluator.setPermissions(introspection.permissions ?? []);
         }
@@ -1161,7 +1261,7 @@ export function createStore(context: StoreCreateContext) {
         return grant;
     };
 
-    const readAdoptableGrant = (presented: string) : OAuth2TokenGrantResponse | undefined => {
+    const readAdoptableGrant = (presented?: string) : OAuth2TokenGrantResponse | undefined => {
         if (!context.readStored) {
             return undefined;
         }
@@ -1198,7 +1298,10 @@ export function createStore(context: StoreCreateContext) {
             new Date(storedExpireDate).getTime() :
             NaN;
 
-        if (Number.isNaN(expireTime)) {
+        // A lapsed access token is not adopted: its introspection answers
+        // inactive, which would end the session. The stored refresh token is
+        // exchanged instead.
+        if (Number.isNaN(expireTime) || expireTime <= Date.now()) {
             return undefined;
         }
 
@@ -1346,11 +1449,13 @@ export function createStore(context: StoreCreateContext) {
                     (token) => client.token.createWithRefreshToken({ refresh_token: token }),
                 );
             } catch (e) {
-                // An outage (no answer, a 429, a 5xx) says nothing about the
-                // session: the tokens stay and a later resolve tries again.
+                // Only a refusal of the grant ends the session. An outage, or
+                // an answer refusing nothing (a 403 from a WAF, a 404 from an
+                // ingress without a route), keeps the tokens for a later
+                // resolve and rejects with the failure.
                 // A cleanup() that interleaved with the round-trip already
                 // tore the state down — don't tear it down a second time.
-                if (!isClientErrorDueOutage(e) && generation === tokenGeneration.value) {
+                if (isClientErrorEndingSession(e) && generation === tokenGeneration.value) {
                     await cleanup();
                 }
 
@@ -1442,6 +1547,69 @@ export function createStore(context: StoreCreateContext) {
         });
     };
 
+    /**
+     * Take over a session another tab signed in to, the counterpart of
+     * `isStoredSessionGone()`. An instance holding no session reads the stored
+     * one through the emitting setters, so the authentication hook carries its
+     * bearer, and the resolve that follows validates it (or refreshes it,
+     * when its access token lapsed). An instance holding another subject's
+     * session adopts the stored grant through the refresh path, which commits
+     * a foreign grant as a session of its own instead of a bare token update.
+     * A readable stored rotation of this instance's own session is left to
+     * the refresh that adopts it anyway.
+     *
+     * Returns a promise only when it refreshes, so a resolve with nothing to
+     * adopt runs on in the same tick.
+     */
+    const adoptStoredSession = () : Promise<void> | undefined => {
+        if (!context.readStored || isServerRuntime()) {
+            return undefined;
+        }
+
+        const stored = readStoredRefreshToken();
+
+        if (!stored || stored === refreshToken.value) {
+            return undefined;
+        }
+
+        if (!refreshToken.value && !accessToken.value) {
+            const grant = readAdoptableGrant();
+
+            if (grant) {
+                applyTokenGrantResponse(grant);
+            } else {
+                setRefreshToken(stored);
+            }
+
+            const storedIdToken = context.readStored(CookieName.ID_TOKEN);
+
+            if (typeof storedIdToken === 'string' && storedIdToken) {
+                setIdToken(storedIdToken);
+            }
+
+            validated.value = false;
+
+            return undefined;
+        }
+
+        if (!refreshToken.value) {
+            return undefined;
+        }
+
+        // A stored access token names the stored session's subject: adopted
+        // only when that is another one. With none readable (it lapsed), the
+        // refresh exchanges the stored refresh token and commits the subject
+        // it names; adopting a lapsed token would answer inactive and end both
+        // sessions.
+        const grant = readAdoptableGrant(refreshToken.value);
+
+        if (!grant || isForeignGrant(grant)) {
+            return refreshSession();
+        }
+
+        return undefined;
+    };
+
     // todo: rename to reload() ?
     const resolveInternal = async () : Promise<void> => {
         if (context.cookieSession) {
@@ -1469,6 +1637,12 @@ export function createStore(context: StoreCreateContext) {
         // committed never reaches the browser. The store stays RESTORING and
         // the browser refreshes after hydration.
         const isServer = isServerRuntime();
+
+        const adopting = adoptStoredSession();
+
+        if (adopting) {
+            await adopting;
+        }
 
         if (isStoredSessionGone()) {
             await endSessionWithoutStored();

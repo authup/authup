@@ -286,8 +286,9 @@ be shadowed by `POST /permissions/:id`, and `check` is a legal permission name.
   form has no defensible default.
 
 **The kit store** reads this route only, with `realms: 'granted'`, `clients: 'granted'`,
-`targetRealms: 'ownOrNull'`. `usePermissionCheck({ name, realmId?, clientId? })` names an
-owned definition by real ids (no `own` shorthand). A bare name is the union of target
+`targetRealms: 'ownOrNull'`; a `realmMatch` naming another realm (`usePermissionCheck`'s
+`realm`) asks `targetRealms: [realm]`, memoized per realm under the same key (#4161).
+`realmId` / `clientId` name an owned definition by id. A bare name is the union of target
 realms, so a `realmScope: none` grant does not enable a control.
 
 - **Memo key = the introspection's authorization inputs** (subject, `scope`, grant list,

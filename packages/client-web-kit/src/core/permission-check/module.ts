@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IdentityPolicyData, PermissionEvaluationContext } from '@authup/access';
+import type { IdentityPolicyData } from '@authup/access';
 import { BuiltInPolicyType, PolicyData } from '@authup/access';
 import {
     onMounted,
@@ -17,6 +17,7 @@ import { useHydratedValue } from '../hydration/index.ts';
 import type { Store } from '../store/index.ts';
 import { injectStore, storeToRefs } from '../store/index.ts';
 import type {
+    PermissionCheckContext,
     PermissionCheckState,
     PermissionCheckerReactiveFn,
     PermissionCheckerReactiveFnContext,
@@ -34,7 +35,7 @@ import type {
  * out and keep evaluating from their fail-closed default.
  */
 function buildPermissionHydrationKey(
-    ctx: PermissionEvaluationContext,
+    ctx: PermissionCheckContext,
     identity: { userId?: string | null, realmId?: string | null },
 ) : string | undefined {
     if (ctx.data) {
@@ -52,6 +53,7 @@ function buildPermissionHydrationKey(
         name,
         ctx.realmId || '',
         ctx.clientId || '',
+        ...(typeof ctx.realm === 'undefined' ? [] : [ctx.realm]),
     ]);
 }
 
@@ -86,7 +88,7 @@ export function createPermissionCheckerReactiveStateFn(
     // re-evaluates whenever the getter's dependencies (e.g. component props)
     // change, in addition to the login-state changes it always tracks.
     return (ctx: PermissionCheckerReactiveFnContext) : PermissionCheckState => {
-        const resolveContext : () => PermissionEvaluationContext = typeof ctx === 'function' ?
+        const resolveContext : () => PermissionCheckContext = typeof ctx === 'function' ?
             ctx :
             () => ctx;
 
@@ -116,9 +118,22 @@ export function createPermissionCheckerReactiveStateFn(
                 }
             }
 
-            const evaluationContext = resolveContext();
+            const { realm, ...evaluationContext } : PermissionCheckContext = resolveContext();
 
-            const input = evaluationContext.data || new PolicyData();
+            let input = evaluationContext.data || new PolicyData();
+
+            if (typeof realm !== 'undefined') {
+                // the caller's bag is never written the record realm into
+                if (evaluationContext.data) {
+                    if (evaluationContext.data.has(BuiltInPolicyType.REALM_MATCH)) {
+                        return false;
+                    }
+
+                    input = evaluationContext.data.clone();
+                }
+
+                input.set(BuiltInPolicyType.REALM_MATCH, realm);
+            }
 
             input.set(BuiltInPolicyType.IDENTITY, identity);
 

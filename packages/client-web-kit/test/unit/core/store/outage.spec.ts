@@ -94,6 +94,67 @@ describe('core/store (outage)', () => {
         expect(requestsTo(httpClient, '/token/revoke')).toHaveLength(0);
     });
 
+    it.each([
+        [403, {}],
+        [404, {}],
+        [400, { code: 'bad_request' }],
+        [400, { error: 'invalid_request' }],
+    ])('keeps the session when the refresh is answered %i %j', async (status, data) => {
+        const { store, httpClient } = buildStore({
+            'POST /token': () => {
+                throw answer(status, data);
+            },
+        });
+
+        store.refreshToken.value = 'rt-0';
+
+        await expect(store.resolve()).rejects.toMatchObject({ response: { status } });
+
+        expect(store.refreshToken.value).toEqual('rt-0');
+        expect(store.status.value).toEqual(StoreAuthStatus.RESTORING);
+        expect(requestsTo(httpClient, '/token/revoke')).toHaveLength(0);
+    });
+
+    it('keeps both tokens when every request of a page load is answered 404', async () => {
+        const { store, httpClient } = buildStore({
+            'POST /token/introspect': () => {
+                throw answer(404);
+            },
+            'POST /token': () => {
+                throw answer(404);
+            },
+        });
+
+        store.accessToken.value = 'at-0';
+        store.refreshToken.value = 'rt-0';
+
+        await expect(store.resolve()).rejects.toMatchObject({ response: { status: 404 } });
+
+        expect(store.accessToken.value).toEqual('at-0');
+        expect(store.refreshToken.value).toEqual('rt-0');
+        expect(requestsTo(httpClient, '/token/revoke')).toHaveLength(0);
+    });
+
+    it.each([
+        [401, {}],
+        [400, { error: 'invalid_client' }],
+        [400, { error: 'unauthorized_client' }],
+    ])('ends the session when the refresh is answered %i %j', async (status, data) => {
+        const { store, httpClient } = buildStore({
+            'POST /token': () => {
+                throw answer(status, data);
+            },
+        });
+
+        store.refreshToken.value = 'rt-0';
+
+        await expect(store.resolve()).rejects.toMatchObject({ response: { status } });
+
+        expect(store.refreshToken.value).toBeNull();
+        expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);
+        expect(requestsTo(httpClient, '/token/revoke')).toHaveLength(1);
+    });
+
     it('ends the session when the refresh is refused', async () => {
         const { store, httpClient } = buildStore({
             'POST /token': () => {
@@ -108,6 +169,25 @@ describe('core/store (outage)', () => {
         expect(store.refreshToken.value).toBeNull();
         expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);
         expect(requestsTo(httpClient, '/token/revoke')).toHaveLength(1);
+    });
+
+    it('exchanges a stored refresh token instead of adopting a lapsed stored access token', async () => {
+        const cookies = new Map<string, string>([
+            [CookieName.REFRESH_TOKEN, 'rt-9'],
+            [CookieName.ACCESS_TOKEN, 'at-9'],
+            [CookieName.ACCESS_TOKEN_EXPIRE_DATE, new Date(Date.now() - 1000).toISOString()],
+        ]);
+        const { store, httpClient } = buildStore({}, cookies);
+
+        store.refreshToken.value = 'rt-0';
+
+        await store.resolve();
+
+        expect(requestsTo(httpClient, '/token').map((request) => (request.body as Record<string, string>).refresh_token))
+            .toEqual(['rt-9']);
+        expect(requestsTo(httpClient, '/token/introspect').map((request) => (request.body as Record<string, string>).token))
+            .not.toContain('at-9');
+        expect(store.status.value).toEqual(StoreAuthStatus.AUTHENTICATED);
     });
 
     it('keeps both tokens when the introspection of a page load gets a 503', async () => {
