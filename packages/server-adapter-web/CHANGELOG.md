@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.0.0-beta.82](https://github.com/authup/authup/compare/v1.0.0-beta.81...v1.0.0-beta.82) (2026-12-21)
+
+
+### Bug Fixes
+
+* ensure consistent version for release ([c8ee10a](https://github.com/authup/authup/commit/c8ee10a65aa8fd71243482841aaec320312b8102))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/access bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/errors bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/server-adapter-kit bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+  * devDependencies
+    * @authup/core-http-kit bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/server-kit bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+    * @authup/specs bumped from ^1.0.0-beta.81 to ^1.0.0-beta.82
+
 ## [1.0.0-beta.81](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.81) (2026-12-21)
 
 

@@ -1,6 +1,6 @@
 {
     "name": "@authup/client-auth-console",
-    "version": "1.0.0-beta.81",
+    "version": "1.0.0-beta.82",
     "type": "module",
     "license": "AGPL-3.0-only",
     "description": "Authup's hosted login, consent, registration, password recovery and device pages, as a server-rendered Vue bundle.",
@@ -25,16 +25,16 @@
         "node": ">=26.0.0"
     },
     "dependencies": {
-        "@authup/core-http-kit": "^1.0.0-beta.81"
+        "@authup/core-http-kit": "^1.0.0-beta.82"
     },
     "devDependencies": {
-        "@authup/client-web-components": "^1.0.0-beta.81",
-        "@authup/client-web-components-theme": "^1.0.0-beta.81",
-        "@authup/client-web-kit": "^1.0.0-beta.81",
-        "@authup/client-web-theme": "^1.0.0-beta.81",
-        "@authup/core-kit": "^1.0.0-beta.81",
-        "@authup/i18n": "^1.0.0-beta.81",
-        "@authup/kit": "^1.0.0-beta.81",
+        "@authup/client-web-components": "^1.0.0-beta.82",
+        "@authup/client-web-components-theme": "^1.0.0-beta.82",
+        "@authup/client-web-kit": "^1.0.0-beta.82",
+        "@authup/client-web-theme": "^1.0.0-beta.82",
+        "@authup/core-kit": "^1.0.0-beta.82",
+        "@authup/i18n": "^1.0.0-beta.82",
+        "@authup/kit": "^1.0.0-beta.82",
         "@fontsource/asap": "^5.3.1",
         "@fontsource/nunito": "^5.3.1",
         "@iconify-json/fa6-brands": "^1.2.6",
