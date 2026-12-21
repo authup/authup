@@ -100,13 +100,9 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
         // the code is mailed, only its digest is stored, so reading the table
         // yields nothing that resets a password.
         const resetCode = randomBytes(32).toHex();
-        const merged = this.repository.merge(entity, {
-            resetExpires,
-            resetHash: digestSHA256(resetCode),
-        });
 
-        await this.repository.save(merged);
-
+        // the mail goes out before the code is stored: a send that fails
+        // leaves the account as it was, with nothing to take back.
         try {
             // realmId MUST ride the link: resetPassword resolves the realm
             // from the request and filters the lookup by it, so a realm-less
@@ -133,14 +129,15 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
                 ...mail,
             });
         } catch {
-            this.repository.merge(merged, {
-                resetHash: null,
-                resetExpires: null,
-            });
-            await this.repository.save(merged);
-
             throw new ValidationError('Password recovery failed. Could not send reset email.');
         }
+
+        const merged = this.repository.merge(entity, {
+            resetExpires,
+            resetHash: digestSHA256(resetCode),
+        });
+
+        await this.repository.save(merged);
 
         await this.eventService?.record({
             scope: EventScope.IDENTITY,

@@ -66,6 +66,35 @@ describe('http/controller/password-reset', () => {
             EventName.PASSWORD_RESET_COMPLETED,
         ]));
     });
+    it('should keep the password when the mail cannot be sent', async () => {
+        const password = 'kept-password-123';
+        const { data: user } = await suite.client.user.create({ ...createFakeUser(), password });
+
+        mailClient.failNext();
+
+        await expectClientError(
+            () => suite.client.user.passwordForgot({ name: user.name }),
+            { status: 400 },
+        );
+
+        const grant = await suite.client.token.createWithPassword({
+            username: user.name,
+            password,
+        });
+
+        expect(grant.access_token).toBeDefined();
+
+        await suite.client.user.passwordForgot({ name: user.name });
+
+        const token = /([0-9a-f]{64})/.exec(mailClient.sent.at(-1)!.text ?? '')![1];
+
+        await suite.client.user.passwordReset({
+            name: user.name,
+            token,
+            password: 'reset-password-123',
+        });
+    });
+
     it('should refuse a mailed code once the password changed', async () => {
         const { data: user } = await suite.client.user.create(createFakeUser());
 
