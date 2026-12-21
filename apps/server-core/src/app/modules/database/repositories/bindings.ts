@@ -12,7 +12,7 @@ import type {
     FindOptionsWhere,
     ObjectLiteral,
 } from 'typeorm';
-import type { BasePolicy, Grant } from '@authup/access';
+import type { AnyPolicy, Grant } from '@authup/access';
 import { RealmScope } from '@authup/access';
 import type { EntityType, Permission, Role } from '@authup/core-kit';
 import { defineQuery } from '@rapiq/core';
@@ -91,7 +91,7 @@ export async function loadBoundPermissions<E extends PermissionJunction & Object
     const policyTrees = await loadPolicyTrees(options.manager, [...policyIds]);
 
     return entries.map((entry) => {
-        const policies: BasePolicy[] = [];
+        const policies: AnyPolicy[] = [];
 
         if (entry.policyId && policyTrees[entry.policyId]) {
             policies.push(policyTrees[entry.policyId]);
@@ -110,7 +110,7 @@ export async function loadBoundPermissions<E extends PermissionJunction & Object
 export async function loadPolicyTrees(
     manager: EntityManager,
     policyIds: string[],
-): Promise<Record<string, BasePolicy>> {
+): Promise<Record<string, AnyPolicy>> {
     if (policyIds.length === 0) {
         return {};
     }
@@ -121,7 +121,7 @@ export async function loadPolicyTrees(
             .then((tree) => [id, tree] as const)),
     );
 
-    const result: Record<string, BasePolicy> = {};
+    const result: Record<string, AnyPolicy> = {};
 
     for (const [id, tree] of trees) {
         if (tree) {

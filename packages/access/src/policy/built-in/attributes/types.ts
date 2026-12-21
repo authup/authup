@@ -14,7 +14,7 @@ export type AttributesPolicyQuery<
 
 export interface AttributesPolicy<
     T extends Record<string, any> = Record<string, any>,
-> extends BasePolicy<Record<never, never>> {
+> extends BasePolicy {
     query: AttributesPolicyQuery<T>,
     /**
      * The resource the query reads, e.g. an entity type. When the server

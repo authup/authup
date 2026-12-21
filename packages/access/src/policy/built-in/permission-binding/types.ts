@@ -7,6 +7,6 @@
 
 import type { BasePolicy } from '../../types.ts';
 
-export interface PermissionBindingPolicy extends BasePolicy<Record<never, never>> {
+export interface PermissionBindingPolicy extends BasePolicy {
 
 }

@@ -6,7 +6,7 @@
  */
 
 import type {
-    BasePolicy,
+    AnyPolicy,
     IdentityPolicyData,
     PermissionEvaluationContext,
     PolicyTransitionSink,
@@ -146,7 +146,7 @@ export class PermissionCheckerService implements IPermissionCheckerService {
             return true;
         }
 
-        return binding.grants.some((grant) => !grant.policy || !deniesWithoutGrant(grant.policy as BasePolicy & Record<string, any>));
+        return binding.grants.some((grant) => !grant.policy || !deniesWithoutGrant(grant.policy as AnyPolicy & Record<string, any>));
     }
 
     protected async evaluate(

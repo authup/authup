@@ -8,7 +8,7 @@
 import type { Grant } from '../../../permission/grant/types.ts';
 import type { BasePolicy } from '../../types.ts';
 
-export interface IdentityPolicy extends BasePolicy<Record<never, never>> {
+export interface IdentityPolicy extends BasePolicy {
     /**
      * Set of allowed identity types.
      */

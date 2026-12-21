@@ -11,7 +11,7 @@ import { eq } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
 import type {
-    BasePolicy,
+    AnyPolicy,
     Grant,
     IPolicyEvaluator,
     PolicyEvaluationContext,
@@ -172,10 +172,10 @@ function hasOpaqueLeaf(tree: Tree) : boolean {
 }
 
 // the n-th pending leaf, in tree order, reads the row field `f<n>`
-function buildPolicy(tree: Tree, counter: { next: number } = { next: 0 }) : BasePolicy {
+function buildPolicy(tree: Tree, counter: { next: number } = { next: 0 }) : AnyPolicy {
     if (isLeaf(tree)) {
         if (isPendingLeaf(tree)) {
-            const policy : BasePolicy = { type: tree, field: `f${counter.next}` };
+            const policy : AnyPolicy = { type: tree, field: `f${counter.next}` };
 
             counter.next++;
 
@@ -531,7 +531,7 @@ const bindingData = (grants: Grant[]) => new PolicyData({
 });
 
 type Source = {
-    policy: BasePolicy,
+    policy: AnyPolicy,
     data: () => PolicyData,
 };
 
@@ -642,7 +642,7 @@ describe('src/policy (not evaluable): sources', () => {
         });
 
         it('does not pass under an inverted parent', async () => {
-            const parent : BasePolicy = {
+            const parent : AnyPolicy = {
                 type: BuiltInPolicyType.COMPOSITE,
                 decisionStrategy: DecisionStrategy.UNANIMOUS,
                 invert: true,
@@ -842,7 +842,7 @@ describe('src/policy (not evaluable): what a custom evaluator states', () => {
     });
 
     it('derives the fail condition of a leaf it lowers itself', async () => {
-        const leaf : BasePolicy = { type: 'p', field: 'flag' };
+        const leaf : AnyPolicy = { type: 'p', field: 'flag' };
         const result = await tableEngine.evaluate(leaf, definePolicyEvaluationContext({ withConditions: true }));
 
         expect(result.pending).toBe(true);

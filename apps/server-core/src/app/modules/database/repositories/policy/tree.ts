@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { BasePolicy } from '@authup/access';
+import type { AnyPolicy } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 import type {
     DataSource,
@@ -177,7 +177,7 @@ export class PolicyRepository extends TreeRepository<Policy> {
         return entity;
     }
 
-    async findDescendantsTreeById(id: string): Promise<BasePolicy | null> {
+    async findDescendantsTreeById(id: string): Promise<AnyPolicy | null> {
         // The root must be a fully-loaded row: findDescendantsTree() mutates
         // the passed entity (children + options) but never populates its base
         // columns: an id-only stub would yield a `type`-less tree that every

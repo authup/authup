@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
-import type { BasePolicy } from '../../../src/index.ts';
+import type { AnyPolicy } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
@@ -41,7 +41,7 @@ const context = () => definePolicyEvaluationContext({
 
 function composite(
     decisionStrategy: `${DecisionStrategy}`,
-    children: BasePolicy[],
+    children: AnyPolicy[],
     invert?: boolean,
 ) {
     return typedPolicy(BuiltInPolicyType.COMPOSITE, {
@@ -209,7 +209,7 @@ describe('src/policy/composite (tri-state algebra)', () => {
     // An unevaluable child is an unknown that never resolves: it neither counts
     // nor early-returns, and `invert` is never applied to it.
     describe('unevaluable', () => {
-        const unevaluable : BasePolicy = { type: 'unregistered' };
+        const unevaluable : AnyPolicy = { type: 'unregistered' };
 
         it('should still settle false on a failing child seen after an unevaluable one', async () => {
             const outcome = await engine.evaluate(

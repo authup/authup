@@ -8,7 +8,7 @@
 import type { BasePolicy } from '../../types.ts';
 import type { TimePolicyInterval } from './constants.ts';
 
-export interface TimePolicy extends BasePolicy<Record<never, never>> {
+export interface TimePolicy extends BasePolicy {
     /**
      * Format: HH:MM
      */

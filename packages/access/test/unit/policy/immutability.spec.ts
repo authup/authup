@@ -15,7 +15,7 @@ import {
 } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
 import type {
-    BasePolicy,
+    AnyPolicy,
     Grant,
     PolicyEvaluationResult,
     PolicyInput,
@@ -36,7 +36,7 @@ type Verdict = 'pass' | 'deny' | 'pending';
 
 type ImmutabilityCase = {
     name: string,
-    policy: () => BasePolicy,
+    policy: () => AnyPolicy,
     data: () => PolicyInput,
     settled: Verdict,
     missing?: Verdict,
@@ -248,7 +248,7 @@ const cases : ImmutabilityCase[] = [
 
 async function evaluateThreeWays(
     engine: PolicyEngine,
-    policy: BasePolicy,
+    policy: AnyPolicy,
     data: () => PolicyInput,
 ) {
     const settled = await engine.evaluate(policy, definePolicyEvaluationContext({ data: new PolicyData(data()) }));
