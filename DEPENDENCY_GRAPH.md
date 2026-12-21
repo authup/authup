@@ -8,7 +8,6 @@ graph TD
         create-authup
         errors
         kit
-        server-config-kit
     end
 
     subgraph Layer 1
@@ -63,7 +62,6 @@ graph TD
     %% Foundation has no internal deps at runtime.
     %% create-authup: devDependencies only, for the schema drift spec
     create-authup --> server-config
-    create-authup --> server-config-kit
 
     %% Layer 1
     access --> errors
@@ -89,7 +87,6 @@ graph TD
     i18n --> errors
     server-config --> core-kit
     server-config --> kit
-    server-config --> server-config-kit
     server-kit --> access
     server-kit --> core-kit
     server-kit --> core-realtime-kit
@@ -146,7 +143,6 @@ graph TD
     authup --> server-account-console
     authup --> server-admin-console
     authup --> server-auth-console
-    authup --> server-config-kit
     authup --> server-console-kit
     authup --> server-core
     client-account-console --> client-web-components
@@ -179,19 +175,16 @@ graph TD
     server-account-console --> client-account-console
     server-account-console --> kit
     server-account-console --> server-config
-    server-account-console --> server-config-kit
     server-account-console --> server-console-kit
     server-admin-console --> client-admin-console
     server-admin-console --> kit
     server-admin-console --> server-config
-    server-admin-console --> server-config-kit
     server-admin-console --> server-console-kit
     server-auth-console --> client-auth-console
     server-auth-console --> core-http-kit
     server-auth-console --> errors
     server-auth-console --> kit
     server-auth-console --> server-config
-    server-auth-console --> server-config-kit
     server-auth-console --> server-console-kit
     server-core --> access
     server-core --> core-http-kit
@@ -200,7 +193,6 @@ graph TD
     server-core --> i18n
     server-core --> kit
     server-core --> server-config
-    server-core --> server-config-kit
     server-core --> server-console-kit
     server-core --> server-kit
     server-core --> server-test-kit

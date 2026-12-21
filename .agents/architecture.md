@@ -70,7 +70,7 @@ Modules wire together adapters, ports, and core logic. Configure app startup, re
 
 | Folder                       | Responsibility                                                                                             |
 |------------------------------|------------------------------------------------------------------------------------------------------------|
-| app/modules/config           | Reads environment variables and configuration files. `constants.ts` SELECTS this service's keys out of `@authup/server-config` (which declares every key of the document once) and `@authup/server-config-kit` is the generic mechanism over such a registry; the env reader, the file reader, the validator and the static defaults all derive from the selection |
+| app/modules/config           | Reads environment variables and configuration files. `constants.ts` SELECTS this service's keys out of `@authup/server-config` (which declares every key of the document once) and `confinity` is the generic mechanism over such a registry; the env reader, the file reader, the validator and the static defaults all derive from the selection |
 | app/modules/database         | Implement repositories based on adapters/database typeorm (entities & repositories), bootstrap connections |
 | app/modules/http             | Configure and initialize controllers with concrete implementations                                         |
 | app/modules/authentication   | Authentication feature wiring                                                                              |

@@ -47,7 +47,6 @@ It follows hexagonal architecture principles, separating core business logic, ad
 | [server-adapter-node](../packages/server-adapter-node) | Library | Node `IncomingMessage` middleware adapter for token verification. |
 | [server-adapter-socket-io](../packages/server-adapter-socket-io) | Library | socket.io middleware adapter for token verification. |
 | [server-adapter-web](../packages/server-adapter-web) | Library | Transport-neutral Web `Request` adapter for token verification. |
-| [server-config-kit](../packages/server-config-kit) | Library | The declarative configuration schema MECHANISM. Rules below. |
 | [server-config](../packages/server-config) | Library | **Every key of `authup.yml`, declared exactly once.** Rules below. |
 | [server-console-kit](../packages/server-console-kit) | Library | The page-serving mechanism every console service shares. Rules below. Apache-2.0 by the blanket `packages/` rule, accepted deliberately. |
 | [server-kit](../packages/server-kit) | Library | Crypto, shared server primitives (`IEntityRepository`, `ActorContext`, `AbstractEntityService`) and service abstractions. One folder per concern (`cache/`, `core/`, `crypto/`, `domain-event/`, `logger/`, `redis/`, `utils/`), each `module.ts` + `types.ts` + `index.ts`. `@authup/server-kit/core` is a light entry: it imports none of the redis, socket.io, native or winston tail (#3872). **No singletons**: no `useLogger` / service locator and no vault module; factories (`createLogger`, `createNoopLogger`, `createRedisClient`) passed down by constructor (DIP). `Logger` is a winston-shaped structural type. `DomainEventPublisher.publish` runs every handler even when one throws, then rejects with the first error; `safePublish` catches and logs, so an event-bus failure never fails the originating DB transaction. |
@@ -100,12 +99,11 @@ It follows hexagonal architecture principles, separating core business logic, ad
 - Entity nouns are ilingo plural nodes (`definePlural`); call sites pass `count` instead of using a separate plural key. `authupMail` holds transactional mail copy consumed server-side by server-core's mail renderer.
 - `authupPermission`, `authupScope`, `authupPolicy` and `authupEvent` are keyed by the identifier enums (`PermissionName`, `ScopeName`, `SystemPolicyName`, `EventName`), which is why `core-kit` is a runtime dependency; the parity test reads its key set from the enums. Policy names are dotted, so lookups escape the dots (`useEntityNameTranslator()`, `core/translator/entity-name.ts`). Label precedence: `displayName`, then the catalog label (built-in rows only; an event, which has no `builtIn`, whenever `EventName` holds its name), then the raw `name`. `useEntityNameSearch()` ORs catalog-label matches into the search as `in(name, ...)`.
 
-### server-config-kit rules
+### confinity (the config mechanism)
 
-- A REGISTRY maps every config key onto its zod type, description, default and optional env name plus reader. The mapped `-?` `Schema` type is the compile-time exhaustiveness guard. Passes: `readSchemaFromEnv`, `readSchemaFromFileTree`, `buildSchemaDefaults`, `mountSchema`, `mergeSchemaData`, `resolveSchemaData`, `assertSchemaRequired` (presence in the source reads, not the merge), `buildSchemaJSONSchema`. Folders: `schema/`, `entry/`, `source/` (defaults, file, env, merge, resolve), `json-schema/`, `validation/`.
-- A registry is SHAPED like its config (a section is a nested registry); document-space passes (file read, unknown-path scan, JSON Schema) flatten it, since every entry carries an absolute path. **Compose with `mergeSchemaData`, never a spread**: a later pass carrying one key of a section would replace the whole section.
-- An entry's `resolve` derives a key from the merged document via `get(path)` (lazy, memoized, cycle throws). Reference is by PATH, never by entry object, because `defineSchema` clones an entry when it stamps a prefix.
-- One internal dependency, `@authup/kit`. The rule is its reason: nothing carrying server-core's or server-kit's TAIL (native `@node-rs/bcrypt` / jsonwebtoken, winston, redis, the socket.io emitter, `@rapiq/core`), so consoles can read config. See conventions.md -> *Dependency Classification*.
+- The schema mechanism is the external `confinity` package (v3): a REGISTRY maps every key onto a validup `validator` (zod through `@validup/zod`'s `createValidator`), description, default and optional env name plus reader. The mapped `-?` `Schema` type is the exhaustiveness guard. authup layers the exported passes itself (`readSchemaFromEnv`, `readSchemaFromFileTree`, `buildSchemaDefaults`, `mountSchema`, `mergeSchemaData`, `resolveSchemaData`, `buildSchemaJSONSchema` with `envKey: JSON_SCHEMA_ENV_KEY`).
+- A registry is SHAPED like its config (a section is a nested registry); document-space passes flatten it, since every entry carries an absolute path. **Compose with `mergeSchemaData`, never a spread**: a later pass carrying one key of a section would replace the whole section.
+- An entry's `resolve` derives a key from the merged document via `get(path)`. Reference is by PATH, never by entry object, because `defineSchema` clones an entry when it stamps a prefix.
 
 ### server-config rules
 
@@ -131,13 +129,11 @@ Internal `@authup/*` dependencies are declared in each package's `package.json` 
 ```
 Foundation (no internal @authup deps):
   kit, errors
-  create-authup     (no runtime @authup deps; devDeps server-config, server-config-kit for
+  create-authup     (no runtime @authup deps; devDeps server-config, confinity for
                       the drift spec. Not @authup-scoped: npm resolves `npm create authup`)
 
 Layer 1:
-  server-config-kit → kit (+ envix, validup, @validup/zod, zod). The rule is "nothing
-                      carrying server-core's/server-kit's tail", not "no @authup dep"
-  server-config     → core-kit, kit, server-config-kit (no native bindings)
+  server-config     → core-kit, kit (+ confinity, validup, @validup/zod, zod; no native bindings)
   specs             → kit, errors
   core-realtime-kit → kit
   server-console-kit → errors, kit (+ locter, validup, @validup/zod, zod, @routup/basic;
@@ -176,22 +172,22 @@ Apps:
   client-admin-console → access, client-web-components, client-web-kit, errors, kit, core-kit, core-http-kit, i18n, specs (build-time;
                       NOT client-web-nuxt, which stays the integration for downstream apps)
   server-core       → access, i18n, kit, core-kit, core-http-kit, errors, server-config,
-                      server-config-kit, server-console-kit, server-kit, specs (+ ilingo)
+                      confinity, server-console-kit, server-kit, specs (+ ilingo)
                       (NO console package: a server-core-only install pulls no console dist.
                        server-console-kit is kept for the shared vc-locale cookie name)
   server-account-console → client-account-console (RUNTIME: the dist it serves), kit, server-config,
-                      server-config-kit, server-console-kit (+ routup, @routup/assets, @routup/basic,
+                      confinity, server-console-kit (+ routup, @routup/assets, @routup/basic,
                       @ebec/http, zod)
-  server-admin-console → client-admin-console (RUNTIME), kit, server-config, server-config-kit,
+  server-admin-console → client-admin-console (RUNTIME), kit, server-config, confinity,
                       server-console-kit (+ the same routup set)
   server-auth-console → client-auth-console (RUNTIME: the SSR bundle), core-http-kit (calls the API
-                      without a credential of its own), errors, kit, server-config, server-config-kit,
+                      without a credential of its own), errors, kit, server-config, confinity,
                       server-console-kit, specs (OAuth2UIColorMode) (+ locter, routup, @routup/assets,
                       @routup/basic, zod)
                       (NOT server-core, in any of the three, and server-core never depends on a console:
                        either direction would drag the other's tree in)
   authup (CLI)      → server-core, server-account-console, server-admin-console, server-auth-console,
-                      server-config, server-config-kit, server-console-kit, core-http-kit, core-kit,
+                      server-config, confinity, server-console-kit, core-http-kit, core-kit,
                       errors, kit, specs (it imports and runs every service, so all are runtime deps;
                       the only workspace depending on all of them)
 ```
