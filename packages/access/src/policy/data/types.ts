@@ -23,3 +23,21 @@ export type PolicyInput = {
     [BuiltInPolicyType.CLIENT_MATCH]?: string | null;
     [key: string]: any;
 };
+
+export interface IPolicyData {
+    set(key: string, value: unknown): void;
+
+    has(key: string): boolean;
+
+    keys(): string[];
+
+    get<T = unknown>(key: string): T;
+
+    delete(key: string): void;
+
+    isValidated(key: string): boolean;
+
+    setValidated(key: string): void;
+
+    clone(): IPolicyData
+}

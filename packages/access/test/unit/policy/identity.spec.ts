@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { IdentityPolicyValue } from '../../../src/index.ts';
+import type { IdentityPolicy } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     IdentityPolicyEvaluator,
@@ -16,7 +16,7 @@ import {
 
 describe('src/policy/identity', () => {
     it('should permit due defined identity', async () => {
-        const policy : IdentityPolicyValue = { types: [] };
+        const policy : IdentityPolicy = { types: [] };
 
         const evaluator = new IdentityPolicyEvaluator();
 
@@ -34,7 +34,7 @@ describe('src/policy/identity', () => {
     });
 
     it('should permit due matching type', async () => {
-        const policy : IdentityPolicyValue = { types: ['user'] };
+        const policy : IdentityPolicy = { types: ['user'] };
 
         const evaluator = new IdentityPolicyEvaluator();
 
@@ -52,7 +52,7 @@ describe('src/policy/identity', () => {
     });
 
     it('should not permit due non matching type', async () => {
-        const policy : IdentityPolicyValue = { types: ['foo'] };
+        const policy : IdentityPolicy = { types: ['foo'] };
 
         const evaluator = new IdentityPolicyEvaluator();
 
@@ -70,7 +70,7 @@ describe('src/policy/identity', () => {
     });
 
     it('should not permit due non defined identity', async () => {
-        const policy : IdentityPolicyValue = { types: [] };
+        const policy : IdentityPolicy = { types: [] };
 
         const evaluator = new IdentityPolicyEvaluator();
 

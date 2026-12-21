@@ -7,10 +7,10 @@
 
 import type { PolicyConfig } from '../../types.ts';
 import { BuiltInPolicyType } from '../constants.ts';
-import type { CompositePolicyValue } from './types.ts';
+import type { CompositePolicy } from './types.ts';
 
 export function isCompositePolicy(
     input: PolicyConfig,
-) : input is PolicyConfig<string, CompositePolicyValue> {
+) : input is PolicyConfig<string, CompositePolicy> {
     return input.type === BuiltInPolicyType.COMPOSITE;
 }

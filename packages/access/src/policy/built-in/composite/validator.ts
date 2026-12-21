@@ -9,9 +9,9 @@ import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
 import { DecisionStrategy } from '@authup/kit';
-import type { CompositePolicyValue } from './types.ts';
+import type { CompositePolicy } from './types.ts';
 
-export class CompositePolicyValidator extends Container<CompositePolicyValue> {
+export class CompositePolicyValidator extends Container<CompositePolicy> {
     override initialize() {
         super.initialize();
 

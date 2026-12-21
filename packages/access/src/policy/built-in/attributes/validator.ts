@@ -8,11 +8,11 @@
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
-import type { AttributesPolicyValue } from './types.ts';
+import type { AttributesPolicy } from './types.ts';
 
 export class AttributesPolicyValidator<
     T extends Record<string, any> = Record<string, any>,
-> extends Container<AttributesPolicyValue<T>> {
+> extends Container<AttributesPolicy<T>> {
     override initialize() {
         super.initialize();
 

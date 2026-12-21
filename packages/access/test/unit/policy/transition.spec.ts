@@ -14,7 +14,7 @@ import {
     vi,
 } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
-import type { DatePolicyValue, TimePolicyValue } from '../../../src/index.ts';
+import type { DatePolicy, TimePolicy } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     DatePolicyEvaluator,
@@ -34,7 +34,7 @@ import { typedPolicy } from '../../utils/policy.ts';
 const at = (hours: number, minutes = 0) => new Date(2024, 3, 17, hours, minutes);
 const nextMidnight = new Date(2024, 3, 18);
 
-async function timeTransition(policy: TimePolicyValue) {
+async function timeTransition(policy: TimePolicy) {
     const collector = createPolicyTransitionCollector();
 
     await new TimePolicyEvaluator().evaluate(
@@ -45,7 +45,7 @@ async function timeTransition(policy: TimePolicyValue) {
     return collector.next;
 }
 
-async function dateTransition(policy: DatePolicyValue) {
+async function dateTransition(policy: DatePolicy) {
     const collector = createPolicyTransitionCollector();
 
     await new DatePolicyEvaluator().evaluate(
@@ -66,7 +66,7 @@ describe('src/policy (clock transitions)', () => {
     });
 
     describe('time', () => {
-        const window : TimePolicyValue = { start: '08:00:00', end: '16:00:00' };
+        const window : TimePolicy = { start: '08:00:00', end: '16:00:00' };
 
         it('should report the start while before the window', async () => {
             vi.setSystemTime(at(6));
@@ -187,7 +187,7 @@ describe('src/policy (clock transitions)', () => {
     });
 
     describe('date', () => {
-        const range : DatePolicyValue = {
+        const range : DatePolicy = {
             start: new Date(2024, 3, 20),
             end: new Date(2024, 3, 25),
         };

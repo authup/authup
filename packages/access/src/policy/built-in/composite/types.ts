@@ -6,9 +6,9 @@
  */
 
 import type { DecisionStrategy } from '@authup/kit';
-import type { PolicyConfig, PolicyValue } from '../../types.ts';
+import type { PolicyConfig, PolicyConfigBase } from '../../types.ts';
 
-export interface CompositePolicyValue extends PolicyValue {
+export interface CompositePolicy extends PolicyConfigBase {
     /**
      * How to decide if a policy evaluates to true.
      */

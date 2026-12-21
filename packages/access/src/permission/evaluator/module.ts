@@ -11,7 +11,7 @@ import { ErrorCode } from '@authup/errors';
 import type { Issue } from '@ebec/core';
 import { defineIssueItem } from '@ebec/core';
 import { DecisionStrategy } from '@authup/kit';
-import type { CompositePolicyValue, IPolicyEngine, PolicyConfig } from '../../policy/index.ts';
+import type { CompositePolicy, IPolicyEngine, PolicyConfig } from '../../policy/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
@@ -139,7 +139,7 @@ export class PermissionEvaluator implements IPermissionEvaluator {
 
             data.set(BuiltInPolicyType.PERMISSION_BINDING, binding);
 
-            const compositePolicy : CompositePolicyValue = {
+            const compositePolicy : CompositePolicy = {
                 type: BuiltInPolicyType.COMPOSITE,
                 decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                 children: grantPolicies,
@@ -290,7 +290,7 @@ export class PermissionEvaluator implements IPermissionEvaluator {
 
             data.set(BuiltInPolicyType.PERMISSION_BINDING, binding);
 
-            const compositePolicy : CompositePolicyValue = {
+            const compositePolicy : CompositePolicy = {
                 type: BuiltInPolicyType.COMPOSITE,
                 decisionStrategy: DecisionStrategy.AFFIRMATIVE,
                 children: grantPolicies,

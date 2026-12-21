@@ -8,9 +8,9 @@
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';
 import { z } from 'zod';
-import type { PermissionBindingPolicyValue } from './types.ts';
+import type { PermissionBindingPolicy } from './types.ts';
 
-export class PermissionBindingPolicyValidator extends Container<PermissionBindingPolicyValue> {
+export class PermissionBindingPolicyValidator extends Container<PermissionBindingPolicy> {
     override initialize() {
         this.mount(
             'invert',

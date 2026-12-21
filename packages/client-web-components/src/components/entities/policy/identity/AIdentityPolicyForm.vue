@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { IdentityPolicyValue } from '@authup/access';
+import type { IdentityPolicy } from '@authup/access';
 import type { Policy } from '@authup/core-kit';
 import { Container } from 'validup';
 import { useValidup } from '@validup/vue';
@@ -24,7 +24,7 @@ export default defineComponent({
         // `extractValidupResultsFromChild('type')`.
         const v = useValidup(new Container<typeof form>(), form, { name: 'type' });
 
-        function assign(data: Partial<IdentityPolicyValue> = {}) {
+        function assign(data: Partial<IdentityPolicy> = {}) {
             form.types = data.types || [];
         }
 

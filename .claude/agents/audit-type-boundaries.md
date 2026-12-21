@@ -34,7 +34,7 @@ name mismatches between source and target types.
 - **core-kit domain types** (`packages/core-kit/src/domains/`): `snake_case` (migrating to camelCase)
 - **access package types** (`packages/access/src/`): `camelCase` (recently renamed)
 - **OAuth2/specs types** (`packages/specs/src/`): `snake_case` (RFC-mandated, stays)
-- **Policy types** (CompositePolicyValue, RealmMatchPolicyValue): `snake_case` (DB-persisted, stays)
+- **Policy types** (CompositePolicy, RealmMatchPolicy): `snake_case` (DB-persisted, stays)
 
 These boundaries are where mismatches are most likely to occur.
 

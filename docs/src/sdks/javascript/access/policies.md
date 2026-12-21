@@ -88,7 +88,7 @@ The attributes policy configuration specifies conditions in the form of a MongoD
 
 **`Config`**
 ```typescript
-export interface AttributesPolicyValue {
+export interface AttributesPolicy {
     query: AttributesPolicyQuery<T>
 }
 ```
@@ -174,7 +174,7 @@ pending.
 
 **`Config`**
 ```typescript
-export interface AttributeNamesPolicyValue {
+export interface AttributeNamesPolicy {
     names: string[],
     /**
      * The resource the names belong to, e.g. an entity type. When the
@@ -235,7 +235,7 @@ You can specify both a start and end date, or just one of them.
 
 **`Config`**
 ```typescript
-export interface DatePolicyValue {
+export interface DatePolicy {
     start?: string | Date | number,
 
     end?: string | Date | number,
@@ -266,7 +266,7 @@ The Identity Policy ensures that only identities of a specific type (`types`) ar
 
 **`Config`**
 ```typescript
-export interface IdentityPolicyValue {
+export interface IdentityPolicy {
     /**
      * Set of allowed identity types.
      */
@@ -286,7 +286,7 @@ where the provider only yields permissions the identity already owns.
 
 **`Config`**
 ```typescript
-export interface PermissionBindingPolicyValue {
+export interface PermissionBindingPolicy {
     invert?: boolean
 }
 ```
@@ -311,7 +311,7 @@ It operates in one of two modes:
   identity's realm id or name.
 
 ```typescript
-export interface RealmMatchPolicyValue {
+export interface RealmMatchPolicy {
     /**
      * Determines how realm-id/name matches are handled (attribute mode).
      */
@@ -356,7 +356,7 @@ In addition to specifying a start and end time (or omitting one), it also suppor
 
 **`Config`**
 ```typescript
-export interface TimePolicyValue {
+export interface TimePolicy {
     /**
      * Format: HH:MM
      */

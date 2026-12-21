@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { AttributeNamesPolicyValue } from '../../../src/index.ts';
+import type { AttributeNamesPolicy } from '../../../src/index.ts';
 import {
     AttributeNamesPolicyEvaluator,
     AttributeNamesPolicyValidator,
@@ -24,7 +24,7 @@ const evaluator = new AttributeNamesPolicyEvaluator();
 
 describe('src/policy/attribute-names', () => {
     it('should succeed with known attributes', async () => {
-        const policy : AttributeNamesPolicyValue = {
+        const policy : AttributeNamesPolicy = {
             invert: false,
             names: ['foo', 'bar'],
         };
@@ -44,7 +44,7 @@ describe('src/policy/attribute-names', () => {
 
     it('should parse options', async () => {
         const validator = new AttributeNamesPolicyValidator();
-        const output = await validator.run({ names: ['foo', 'bar'] } satisfies AttributeNamesPolicyValue);
+        const output = await validator.run({ names: ['foo', 'bar'] } satisfies AttributeNamesPolicy);
 
         expect(output.names).toEqual(['foo', 'bar']);
     });
@@ -59,11 +59,11 @@ describe('src/policy/attribute-names', () => {
 
     it('should parse the resource trimmed, and refuse an empty one', async () => {
         const validator = new AttributeNamesPolicyValidator();
-        const output = await validator.run({ names: ['name'], resource: ' user ' } satisfies AttributeNamesPolicyValue);
+        const output = await validator.run({ names: ['name'], resource: ' user ' } satisfies AttributeNamesPolicy);
 
         expect(output.resource).toEqual('user');
 
-        const cleared = await validator.run({ names: ['name'], resource: null } satisfies AttributeNamesPolicyValue);
+        const cleared = await validator.run({ names: ['name'], resource: null } satisfies AttributeNamesPolicy);
 
         expect(cleared.resource).toBeNull();
 
@@ -72,18 +72,18 @@ describe('src/policy/attribute-names', () => {
 
     it('should parse options with unknown', async () => {
         const validator = new AttributeNamesPolicyValidator();
-        const input : AttributeNamesPolicyValue & { foo?: string } = {
+        const input : AttributeNamesPolicy & { foo?: string } = {
             names: ['foo', 'bar'],
             foo: 'bar',
         };
-        const output = await validator.run(input) as Partial<AttributeNamesPolicyValue> & { foo?: string };
+        const output = await validator.run(input) as Partial<AttributeNamesPolicy> & { foo?: string };
 
         expect(output.names).toBeDefined();
         expect(output.foo).toBeUndefined();
     });
 
     it('should report pending with missing context', async () => {
-        const policy : AttributeNamesPolicyValue = {
+        const policy : AttributeNamesPolicy = {
             invert: false,
             names: ['foo', 'bar'],
         };
@@ -96,7 +96,7 @@ describe('src/policy/attribute-names', () => {
     });
 
     it('should fail with unknown attributes', async () => {
-        const policy : AttributeNamesPolicyValue = {
+        const policy : AttributeNamesPolicy = {
             invert: false,
             names: ['foo', 'bar'],
         };
@@ -115,7 +115,7 @@ describe('src/policy/attribute-names', () => {
     });
 
     it('should succeed with known nested attributes', async () => {
-        const policy: AttributeNamesPolicyValue = {
+        const policy: AttributeNamesPolicy = {
             names: [
                 'user.name',
                 'age',
@@ -132,7 +132,7 @@ describe('src/policy/attribute-names', () => {
     });
 
     it('should fail with unknown nested attributes', async () => {
-        const policy: AttributeNamesPolicyValue = {
+        const policy: AttributeNamesPolicy = {
             names: [
                 'user.name',
                 'age',
@@ -149,7 +149,7 @@ describe('src/policy/attribute-names', () => {
     });
 
     it('should fail with partially known nested attributes', async () => {
-        const policy: AttributeNamesPolicyValue = {
+        const policy: AttributeNamesPolicy = {
             names: [
                 'user.name',
                 'age',
@@ -175,7 +175,7 @@ describe('src/policy/attribute-names', () => {
 
     describe('attributeNames data key (projection mode)', () => {
         it('should succeed with permitted names', async () => {
-            const policy : AttributeNamesPolicyValue = { names: ['foo', 'bar'] };
+            const policy : AttributeNamesPolicy = { names: ['foo', 'bar'] };
 
             const outcome = await evaluator.evaluate(
                 policy,
@@ -186,7 +186,7 @@ describe('src/policy/attribute-names', () => {
         });
 
         it('should fail with a name outside the allowlist', async () => {
-            const policy : AttributeNamesPolicyValue = { names: ['foo', 'bar'] };
+            const policy : AttributeNamesPolicy = { names: ['foo', 'bar'] };
 
             const outcome = await evaluator.evaluate(
                 policy,
@@ -200,7 +200,7 @@ describe('src/policy/attribute-names', () => {
         });
 
         it('should apply invert per name (denylist)', async () => {
-            const policy : AttributeNamesPolicyValue = {
+            const policy : AttributeNamesPolicy = {
                 invert: true,
                 names: ['secret'],
             };
@@ -220,7 +220,7 @@ describe('src/policy/attribute-names', () => {
         });
 
         it('should succeed with an empty projection', async () => {
-            const policy : AttributeNamesPolicyValue = { names: ['foo'] };
+            const policy : AttributeNamesPolicy = { names: ['foo'] };
 
             let outcome = await evaluator.evaluate(
                 policy,
@@ -237,7 +237,7 @@ describe('src/policy/attribute-names', () => {
         });
 
         it('should fail with malformed projection data', async () => {
-            const policy : AttributeNamesPolicyValue = { names: ['foo'] };
+            const policy : AttributeNamesPolicy = { names: ['foo'] };
 
             let outcome = await evaluator.evaluate(
                 policy,
@@ -256,7 +256,7 @@ describe('src/policy/attribute-names', () => {
         });
 
         it('should let the names list decide alone (allowlist)', async () => {
-            const policy : AttributeNamesPolicyValue = { names: ['realmId', 'name'] };
+            const policy : AttributeNamesPolicy = { names: ['realmId', 'name'] };
 
             let outcome = await evaluator.evaluate(policy, definePolicyEvaluationContext({
                 data: new PolicyData({
@@ -283,7 +283,7 @@ describe('src/policy/attribute-names', () => {
         });
 
         it('should let the names list decide alone (denylist)', async () => {
-            const policy : AttributeNamesPolicyValue = {
+            const policy : AttributeNamesPolicy = {
                 invert: true,
                 names: ['email'],
             };
@@ -308,7 +308,7 @@ describe('src/policy/attribute-names', () => {
         });
 
         it('should let an empty names list decide alone', async () => {
-            const policy : AttributeNamesPolicyValue = { names: ['realmId'] };
+            const policy : AttributeNamesPolicy = { names: ['realmId'] };
 
             const outcome = await evaluator.evaluate(policy, definePolicyEvaluationContext({
                 data: new PolicyData({
@@ -321,8 +321,8 @@ describe('src/policy/attribute-names', () => {
         });
 
         it('should read the record keys when no names list is given', async () => {
-            const allowlist : AttributeNamesPolicyValue = { names: ['realmId', 'name'] };
-            const denylist : AttributeNamesPolicyValue = {
+            const allowlist : AttributeNamesPolicy = { names: ['realmId', 'name'] };
+            const denylist : AttributeNamesPolicy = {
                 invert: true,
                 names: ['email'],
             };
@@ -348,7 +348,7 @@ describe('src/policy/attribute-names', () => {
         });
 
         it('should fail closed on a malformed names list next to a record', async () => {
-            const policy : AttributeNamesPolicyValue = {
+            const policy : AttributeNamesPolicy = {
                 invert: true,
                 names: ['email'],
             };
@@ -365,7 +365,7 @@ describe('src/policy/attribute-names', () => {
         });
 
         it('should answer both questions with the same policy', async () => {
-            const policy : AttributeNamesPolicyValue = {
+            const policy : AttributeNamesPolicy = {
                 invert: true,
                 names: ['secret'],
             };
@@ -394,7 +394,7 @@ describe('src/policy/attribute-names', () => {
             const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
 
             it('should report pending when neither data key is present', async () => {
-                const policy = typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicyValue);
+                const policy = typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicy);
 
                 const outcome = await engine.evaluate(policy, definePolicyEvaluationContext());
 
@@ -403,7 +403,7 @@ describe('src/policy/attribute-names', () => {
             });
 
             it('should settle against the names key', async () => {
-                const policy = typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicyValue);
+                const policy = typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicy);
 
                 let outcome = await engine.evaluate(
                     policy,
@@ -422,7 +422,7 @@ describe('src/policy/attribute-names', () => {
             });
 
             it('should settle against the attributes key', async () => {
-                const policy = typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicyValue);
+                const policy = typedPolicy(BuiltInPolicyType.ATTRIBUTE_NAMES, { names: ['foo'] } satisfies AttributeNamesPolicy);
 
                 const outcome = await engine.evaluate(
                     policy,

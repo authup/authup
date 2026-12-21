@@ -11,7 +11,7 @@ import {
     expect,
     it,
 } from 'vitest';
-import type { AttributesPolicyValue, PolicyConfig } from '../../../src/index.ts';
+import type { AttributesPolicy, PolicyConfig } from '../../../src/index.ts';
 import { ErrorCode } from '@authup/errors';
 import { DecisionStrategy } from '@authup/kit';
 import {
@@ -39,7 +39,7 @@ describe('src/policy', () => {
 
         const attributePolicy = typedPolicy(
             BuiltInPolicyType.ATTRIBUTES,
-            { query: { name: { $eq: 'admin' } } } satisfies AttributesPolicyValue<User>,
+            { query: { name: { $eq: 'admin' } } } satisfies AttributesPolicy<User>,
         );
 
         const attributeNamesPolicy = typedPolicy(
@@ -221,7 +221,7 @@ describe('src/policy', () => {
                 children: [
                     typedPolicy(
                         BuiltInPolicyType.ATTRIBUTES,
-                        { query: { name: { $eq: 'admin' } } } satisfies AttributesPolicyValue<User>,
+                        { query: { name: { $eq: 'admin' } } } satisfies AttributesPolicy<User>,
                     ),
                     typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] }),
                 ],

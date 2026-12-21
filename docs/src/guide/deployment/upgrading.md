@@ -27,7 +27,6 @@ server or was internal.
 | `PolicyDefaultTypes`, `buildPolicyTypeRegistries`, `PolicyTypeRegistries` | renamed to `PolicyDefaultDefinitions`, `buildPolicyRegistries`, `PolicyRegistries` |
 | `createRemotePolicyType`, `RemotePolicyTypeOptions` | renamed to `createRemotePolicy`, `RemotePolicyOptions` |
 | `BasePolicy`, `PolicyWithType<V, T>` | `PolicyConfig<T, V>` (the type comes first) |
-| `TimePolicy`, `AttributesPolicy`, `AttributeNamesPolicy`, `ClientMatchPolicy`, `CompositePolicy`, `DatePolicy`, `IdentityPolicy`, `PermissionBindingPolicy`, `RealmMatchPolicy`, `RemotePolicy` | the same name with `Value` appended (`TimePolicyValue`, ...) |
 | `IdentityPermissionBindingPolicyEvaluator` | renamed to `PermissionBindingPolicyEvaluator` |
 | `PermissionPolicyBinding` | renamed to `Grant` |
 | `PermissionPolicyBindingAggregated` | renamed to `GrantAggregate` |

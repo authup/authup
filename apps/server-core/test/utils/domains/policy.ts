@@ -5,12 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { TimePolicyValue } from '@authup/access';
+import type { TimePolicy } from '@authup/access';
 import { BuiltInPolicyType } from '@authup/access';
 import { faker } from '@faker-js/faker';
 import type { PolicyEntity } from '../../../src/index.ts';
 
-type TimePolicyExtended = TimePolicyValue & PolicyEntity & {
+type TimePolicyExtended = TimePolicy & PolicyEntity & {
     parentId?: string
 };
 

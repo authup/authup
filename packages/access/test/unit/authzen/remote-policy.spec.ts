@@ -8,7 +8,7 @@
 import { MemoryTransport, isClientErrorDueTimeout } from 'hapic';
 import type { TransportRequest } from 'hapic';
 import { describe, expect, it } from 'vitest';
-import type { RemotePolicyOptions, RemotePolicyValue } from '../../../src/index.ts';
+import type { RemotePolicy, RemotePolicyOptions } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
@@ -74,7 +74,7 @@ function setup(transport: MemoryTransport, extra: Partial<RemotePolicyOptions> =
     return { definition, engine };
 }
 
-function remote(options: Partial<RemotePolicyValue> = {}) : RemotePolicyValue {
+function remote(options: Partial<RemotePolicy> = {}) : RemotePolicy {
     return {
         type: 'remote',
         endpoint: 'pdp',
@@ -97,7 +97,7 @@ describe('authzen/remote-policy', () => {
         const pdp = createPDP((body) => decision(body.resource.id === 'p1'));
         const { engine } = setup(pdp.transport);
 
-        const policy : RemotePolicyValue = {
+        const policy : RemotePolicy = {
             type: 'remote',
             endpoint: 'pdp',
             resource: 'project',

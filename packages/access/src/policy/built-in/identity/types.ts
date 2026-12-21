@@ -6,9 +6,9 @@
  */
 
 import type { Grant } from '../../../permission/grant/types.ts';
-import type { PolicyValue } from '../../types.ts';
+import type { PolicyConfigBase } from '../../types.ts';
 
-export interface IdentityPolicyValue extends PolicyValue {
+export interface IdentityPolicy extends PolicyConfigBase {
     /**
      * Set of allowed identity types.
      */

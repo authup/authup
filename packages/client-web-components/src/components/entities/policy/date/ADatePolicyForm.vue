@@ -7,7 +7,7 @@ import { onChange, useTranslations, useUpdatedAt  } from '@authup/client-web-kit
 import { assignFormProperties } from '../../../../core/index.ts';
 import type { Policy } from '@authup/core-kit';
 import { VCFormGroup, VCFormInput } from '@vuecs/forms';
-import type { DatePolicyValue } from '@authup/access';
+import type { DatePolicy } from '@authup/access';
 import { IFieldValidation } from '@ilingo/validup-vue';
 
 export default defineComponent({
@@ -41,7 +41,7 @@ export default defineComponent({
             },
         ]);
 
-        function assign(data: Partial<DatePolicyValue> = {}) {
+        function assign(data: Partial<DatePolicy> = {}) {
             assignFormProperties(form, data as Record<string, unknown>, { fields: v.fields });
         }
 

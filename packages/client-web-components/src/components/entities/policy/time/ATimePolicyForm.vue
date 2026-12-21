@@ -19,7 +19,7 @@ import {
     isIntervalForDayOfWeek,
     isIntervalForDayOfYear,
 } from '@authup/access';
-import type { TimePolicyValue } from '@authup/access';
+import type { TimePolicy } from '@authup/access';
 import { IFieldValidation } from '@ilingo/validup-vue';
 
 export default defineComponent({
@@ -80,7 +80,7 @@ export default defineComponent({
             },
         ]);
 
-        function assign(data: Partial<TimePolicyValue> = {}) {
+        function assign(data: Partial<TimePolicy> = {}) {
             assignFormProperties(form, data as Record<string, unknown>, { fields: v.fields });
         }
 

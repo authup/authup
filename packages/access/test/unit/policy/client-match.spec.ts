@@ -7,7 +7,7 @@
 
 import { eq, inArray, not } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
-import type { ClientMatchPolicyValue, PolicyEvaluationContextInput } from '../../../src/index.ts';
+import type { ClientMatchPolicy, PolicyEvaluationContextInput } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     ClientMatchPolicyEvaluator,
@@ -35,7 +35,7 @@ describe('src/policy/client-match', () => {
     };
 
     const run = (
-        policy: ClientMatchPolicyValue,
+        policy: ClientMatchPolicy,
         data: Record<string, any>,
         ctx: PolicyEvaluationContextInput = {},
     ) => evaluator.evaluate(

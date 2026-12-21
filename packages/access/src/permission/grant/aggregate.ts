@@ -15,7 +15,7 @@ import type {
 } from './types.ts';
 import { buildPermissionKey } from './key.ts';
 
-type CompositePolicyValue = PolicyConfig & {
+type CompositePolicy = PolicyConfig & {
     decisionStrategy?: `${DecisionStrategy}`,
     children: PolicyConfig[],
 };
@@ -32,7 +32,7 @@ function buildGrant(binding: Grant): PermissionGrant {
     if (binding.policies && binding.policies.length === 1) {
         policy = binding.policies[0];
     } else if (binding.policies && binding.policies.length > 1) {
-        const composite: CompositePolicyValue = {
+        const composite: CompositePolicy = {
             type: 'composite',
             decisionStrategy: binding.permission.decisionStrategy || DecisionStrategy.UNANIMOUS,
             children: binding.policies,

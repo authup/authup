@@ -13,11 +13,11 @@ import type { Container } from 'validup';
 export type PolicyValidators = Record<string, Container<Record<string, any>>>;
 
 /**
- * One configured policy: the type of the policy it configures, and the
- * value for that type. The value is everything besides `type`, `invert`
- * included.
+ * One configured policy, as a flat object: `type` names the policy it
+ * configures, and the remaining properties are that policy's settings.
  *
- * Open by default, so any policy can be held: name the value to check it.
+ * Open by default, so any policy can be held. A built-in policy has a
+ * closed type of its own (`TimePolicy`, `AttributesPolicy`, ...).
  */
 export type PolicyConfig<
     T extends string = string,
@@ -35,6 +35,7 @@ export type PolicyConfig<
 };
 
 /**
- * What every policy value holds, whatever its type.
+ * What every policy config holds, whatever its type. The built-in policy
+ * types extend it, which keeps them closed.
  */
-export type PolicyValue = PolicyConfig<string, Record<never, never>>;
+export type PolicyConfigBase = PolicyConfig<string, Record<never, never>>;

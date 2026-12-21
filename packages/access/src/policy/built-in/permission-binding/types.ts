@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyValue } from '../../types.ts';
+import type { PolicyConfigBase } from '../../types.ts';
 
-export interface PermissionBindingPolicyValue extends PolicyValue {
+export interface PermissionBindingPolicy extends PolicyConfigBase {
 
 }

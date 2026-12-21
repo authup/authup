@@ -22,7 +22,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { BuiltInPolicyType } from '@authup/access';
-import type { CompositePolicyValue } from '@authup/access';
+import type { CompositePolicy } from '@authup/access';
 import { DecisionStrategy } from '@authup/kit';
 import type {
 
@@ -1926,7 +1926,7 @@ describe('app/modules/provisioning', () => {
             expect(defaultPolicy!.builtIn).toBe(true);
             expect(defaultPolicy!.realmId).toBeNull();
 
-            const defaultPolicyEA: Partial<CompositePolicyValue> = defaultPolicy!;
+            const defaultPolicyEA: Partial<CompositePolicy> = defaultPolicy!;
 
             expect(defaultPolicyEA.decisionStrategy).toBe(DecisionStrategy.UNANIMOUS);
 

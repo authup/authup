@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 import { SystemPolicyName } from '@authup/core-kit';
-import type { AttributeNamesPolicyValue } from '@authup/access';
+import type { AttributeNamesPolicy } from '@authup/access';
 import {
     AttributeNamesPolicyEvaluator,
     PolicyData,
@@ -28,7 +28,7 @@ const STALE_SNAKE_NAMES = [
 ];
 
 async function evaluateDenylist(names: string[], attributes: Record<string, any>) {
-    const policy : AttributeNamesPolicyValue = { invert: true, names };
+    const policy : AttributeNamesPolicy = { invert: true, names };
 
     return evaluator.evaluate(policy, definePolicyEvaluationContext({ data: new PolicyData({ attributes }) }));
 }
