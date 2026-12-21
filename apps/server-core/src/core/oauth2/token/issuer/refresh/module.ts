@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { omitRecord } from '@authup/kit';
+import { pickRecord } from '@authup/kit';
 import type { OAuth2TokenPayload } from '@authup/specs';
 import { OAuth2TokenKind } from '@authup/specs';
 import type { IOAuth2TokenSigner } from '../../signer/index.ts';
@@ -44,15 +44,26 @@ export class OAuth2RefreshTokenIssuer extends OAuth2BaseTokenIssuer implements I
         const iss = this.buildIss(input);
 
         // Only authup reads a refresh token, so it carries what the refresh
-        // grant validates and what the next access token is built from. The
-        // request metadata and the lineage live on the token row, and both
-        // names are resolved from the records when a token is issued.
-        const claims = omitRecord(input, [
-            'user_agent',
-            'remote_address',
-            'parent_id',
-            'realm_name',
-            'client_name',
+        // grant validates and what the next access token is built from, and
+        // nothing else: a claim has to be named here to ride it. The request
+        // metadata and the lineage live on the token row, and both names are
+        // resolved from the records when a token is issued.
+        const claims = pickRecord(input, [
+            'sub',
+            'sub_kind',
+            'aud',
+            'iat',
+            'realm_id',
+            'client_id',
+            'session_id',
+            'sid',
+            'auth_time',
+            'amr',
+            'acr',
+            'scope',
+            'cnf',
+            'cap',
+            'act',
         ]);
 
         const data = await this.repository.insert({

@@ -75,11 +75,44 @@ describe('OAuth2RefreshTokenIssuer', () => {
 
         const [, payload] = await issuer.issue(input);
 
-        expect(payload).not.toHaveProperty('user_agent');
-        expect(payload).not.toHaveProperty('remote_address');
-        expect(payload).not.toHaveProperty('parent_id');
-        expect(payload).not.toHaveProperty('realm_name');
-        expect(payload).not.toHaveProperty('client_name');
+        expect(payload.user_agent).toBeUndefined();
+        expect(payload.remote_address).toBeUndefined();
+        expect(payload.parent_id).toBeUndefined();
+        expect(payload.realm_name).toBeUndefined();
+        expect(payload.client_name).toBeUndefined();
+    });
+
+    it('should not sign a claim of the access token', async () => {
+        const issuer = new OAuth2RefreshTokenIssuer(repository, signer, {}, sessionTokenRepository);
+
+        const [, payload] = await issuer.issue({
+            ...input,
+            realm_access: { roles: ['admin'] },
+            global_access: { roles: ['admin'] },
+            refresh_token_id: randomUUID(),
+        });
+
+        expect(payload.realm_access).toBeUndefined();
+        expect(payload.global_access).toBeUndefined();
+        expect(payload.refresh_token_id).toBeUndefined();
+    });
+
+    it('should carry what the next access token is built from', async () => {
+        const issuer = new OAuth2RefreshTokenIssuer(repository, signer, {}, sessionTokenRepository);
+        const carried : OAuth2TokenPayload = {
+            aud: 'https://api.example.com',
+            sid: sessionId,
+            auth_time: 1_700_000_000,
+            amr: ['pwd', 'otp'],
+            acr: 'urn:authup:mfa',
+            cnf: { 'x5t#S256': 'thumbprint' },
+            cap: ['document:read'],
+            act: { sub: clientId, sub_kind: OAuth2SubKind.CLIENT },
+        };
+
+        const [, payload] = await issuer.issue({ ...input, ...carried });
+
+        expect(payload).toMatchObject(carried);
     });
 
     it('should still name the realm in the issuer', async () => {
