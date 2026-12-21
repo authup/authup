@@ -1572,6 +1572,10 @@ export function createStore(context: StoreCreateContext) {
                 checkRetryDelay = CHECK_RETRY_DELAY;
                 tokenGeneration.value += 1;
 
+                // the held user is the replaced session's: the new subject's
+                // claims win, also under the same id
+                userProvisional = true;
+
                 committed = commitSession({
                     generation: tokenGeneration.value,
                     token: response.access_token,
@@ -1742,6 +1746,7 @@ export function createStore(context: StoreCreateContext) {
         userId,
         setUser,
         seedUser,
+        observeStoredRefreshToken,
 
         sessionId,
         acr,

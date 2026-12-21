@@ -253,6 +253,43 @@ describe('src/hook (requests sent before a refresh)', () => {
         expect(readAuthorization(requests[requests.length - 1]!)).toEqual('Bearer at-1');
     });
 
+    it('should replay a request the session was rotated under many times meanwhile', async () => {
+        const gate = Promise.withResolvers<void>();
+
+        const {
+            client,
+            hook,
+            requests,
+        } = createHookedClient(async (request) => {
+            if (isTokenRequest(request)) {
+                return tokenGranted('at-9');
+            }
+
+            if (readAuthorization(request) === 'Bearer at-9') {
+                return { status: 200, body: { data: [], meta: { total: 0 } } };
+            }
+
+            await gate.promise;
+
+            return TOKEN_EXPIRED;
+        });
+
+        const pending = client.user.getMany();
+
+        await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+
+        for (let i = 1; i <= 8; i++) {
+            hook.setAuthorizationHeader({ type: 'Bearer', token: `at-${i}` });
+        }
+
+        gate.resolve();
+
+        expect(await settlesWithin(pending, 1000)).toEqual('resolved');
+        expect(readAuthorization(requests[requests.length - 1]!)).toEqual('Bearer at-9');
+    });
+
     it('should reject a request refused with an Authorization header of its own without refreshing', async () => {
         const { client, requests } = createHookedClient((request) => {
             if (isTokenRequest(request)) {

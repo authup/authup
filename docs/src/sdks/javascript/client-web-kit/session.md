@@ -119,7 +119,8 @@ where. It defaults to `true`:
 | last known user (`id`, `name`, `displayName`, `email`) | `localStorage` | `localStorage` |
 
 Pass `ssr: false` for an application no server renders. The kit then reads and writes no cookie at
-all, which keeps the tokens out of every request to the application's host:
+all, which keeps the tokens out of every request to the application's host. The one exception is a
+browser without a usable `localStorage`, where the values fall back to cookies:
 
 ```typescript
 app.use(install, {

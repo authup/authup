@@ -141,7 +141,8 @@ every page keeps the session in the same place.
 | last known user (`id`, `name`, `displayName`, `email`) | `localStorage` | `localStorage` |
 
 With server rendering the render reads the token cookies; the id token and the last known user are
-only ever needed in the browser. With `ssr: false` the module reads and writes no session cookie.
+only ever needed in the browser. With `ssr: false` the module reads and writes no session cookie, unless the browser has no usable
+`localStorage`: the values then fall back to cookies.
 Details are in the kit's [Session](../client-web-kit/session.md#where-the-session-is-stored) guide.
 
 ## Namespacing the session cookies

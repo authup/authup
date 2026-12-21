@@ -172,6 +172,24 @@ describe('core/store (login over a session)', () => {
             .toEqual(['old-at', 'old-rt']);
     });
 
+    it('takes the user of the new session, also under the same id', async () => {
+        const { store, events } = buildStore();
+
+        store.accessToken.value = 'old-at';
+        store.setUser({
+            id: 'user-1',
+            name: 'old-name',
+            displayName: null,
+            email: '',
+        });
+        events.length = 0;
+
+        await store.login({ name: 'admin', password: 'start123' });
+
+        expect(store.user.value).toMatchObject({ id: 'user-1', name: 'admin' });
+        expect(events).toContain(StoreDispatcherEventName.USER_UPDATED);
+    });
+
     it('drops an id token the new grant does not replace', async () => {
         const { store } = buildStore({
             'POST /token': () => ({

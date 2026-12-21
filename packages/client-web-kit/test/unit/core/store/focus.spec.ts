@@ -75,4 +75,38 @@ describe('core/store (focus)', () => {
 
         app.unmount();
     });
+
+    it('ends a session another tab signed out of before the first resolve', async () => {
+        const cookies = new Map<string, unknown>([[CookieName.REFRESH_TOKEN, 'rt-0']]);
+
+        const httpClient = createFakeClient({ handlers: { 'POST /token/revoke': () => ({}) } });
+
+        const pinia = createPinia();
+        const app = createApp({ render: () => h('div') });
+
+        app.use(pinia);
+
+        installStore(app, {
+            httpClient,
+            pinia,
+            cookieGet: (key) => cookies.get(key),
+            cookieSet: (key, value) => {
+                cookies.set(key, value);
+            },
+            cookieUnset: (key) => {
+                cookies.delete(key);
+            },
+        });
+
+        const store = injectStore(pinia, app);
+
+        cookies.clear();
+
+        await store.resolve();
+
+        expect(store.status).toEqual(StoreAuthStatus.UNAUTHENTICATED);
+        expect(httpClient.requests.some((request) => new URL(request.url, 'http://localhost').pathname === '/token')).toBe(false);
+
+        app.unmount();
+    });
 });

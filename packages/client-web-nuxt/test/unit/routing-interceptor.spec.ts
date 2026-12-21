@@ -275,6 +275,45 @@ describe('RoutingInterceptor', () => {
         });
     });
 
+    describe('outage', () => {
+        const unavailable = () => vi.fn(async () => {
+            throw Object.assign(new Error('unavailable'), { response: { status: 503, data: {} } });
+        });
+
+        it('should let a signed-in visitor through without ending the session', async () => {
+            const { interceptor, store } = createInterceptor({ resolve: unavailable() });
+
+            const result = await interceptor.execute(
+                createRoute({
+                    path: '/users',
+                    matched: [{ meta: { [RouteMetaKey.REQUIRE_LOGGED_IN]: true } }],
+                } as never),
+                createRoute({ path: '/' }),
+            );
+
+            expect(result).toBeUndefined();
+            expect(store.logout).not.toHaveBeenCalled();
+        });
+
+        it('should send a visitor without a session to the login and keep the tokens', async () => {
+            const { interceptor, store } = createInterceptor(
+                { resolve: unavailable() },
+                { status: StoreAuthStatus.RESTORING },
+            );
+
+            const result = await interceptor.execute(
+                createRoute({
+                    path: '/users',
+                    matched: [{ meta: { [RouteMetaKey.REQUIRE_LOGGED_IN]: true } }],
+                } as never),
+                createRoute({ path: '/' }),
+            );
+
+            expect(result?.path).toEqual('/login');
+            expect(store.logout).not.toHaveBeenCalled();
+        });
+    });
+
     describe('permission denial', () => {
         const denied = () => createInterceptor({
             permissionEvaluator: {

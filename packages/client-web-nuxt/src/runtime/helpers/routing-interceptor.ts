@@ -146,27 +146,28 @@ export class RoutingInterceptor {
         try {
             await this.store.resolve();
         } catch (e) {
-            // An outage tears nothing down: the tokens are good for the
-            // next load.
+            // An outage tears nothing down and sends nobody to the login
+            // route, whose logged-out condition would end a session the
+            // store still holds: the conditions below decide by that state.
             if (!isClientErrorDueOutage(e)) {
                 await this.store.logout();
-            }
 
-            if (to.fullPath.startsWith(this.loginRoute)) {
-                return undefined;
-            }
+                if (to.fullPath.startsWith(this.loginRoute)) {
+                    return undefined;
+                }
 
-            return {
-                path: this.loginRoute,
-                query: {
-                    ...(
-                        !this.hasLoggedOutCondition(to) &&
-                        !this.hasQueryRedirectProperty(to) ?
-                            { redirect: to.fullPath } :
-                            {}
-                    ),
-                },
-            };
+                return {
+                    path: this.loginRoute,
+                    query: {
+                        ...(
+                            !this.hasLoggedOutCondition(to) &&
+                            !this.hasQueryRedirectProperty(to) ?
+                                { redirect: to.fullPath } :
+                                {}
+                        ),
+                    },
+                };
+            }
         }
 
         // A server render never refreshes (#3925), so a session that needs

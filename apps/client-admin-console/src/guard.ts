@@ -201,26 +201,26 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
             // ends the server-side session, and this fires on ANY failed
             // resolve (a 5xx, an aborted request), none of which is an intent
             // to sign out.
-            // An outage tears nothing down: the tokens are good for the
-            // next load.
+            // An outage tears nothing down and redirects nobody: the gates
+            // below decide by what the store still holds.
             if (!isClientErrorDueOutage(e)) {
                 await store.logout(ctx.config.cookieSession ? { revoke: false } : {});
-            }
 
-            if (to.fullPath.startsWith(loginRoute)) {
-                return undefined;
-            }
+                if (to.fullPath.startsWith(loginRoute)) {
+                    return undefined;
+                }
 
-            return {
-                path: loginRoute,
-                query: {
-                    ...(
-                        !hasMeta(to, LayoutKey.REQUIRED_LOGGED_OUT) && !to.query.redirect ?
-                            { redirect: to.fullPath } :
-                            {}
-                    ),
-                },
-            };
+                return {
+                    path: loginRoute,
+                    query: {
+                        ...(
+                            !hasMeta(to, LayoutKey.REQUIRED_LOGGED_OUT) && !to.query.redirect ?
+                                { redirect: to.fullPath } :
+                                {}
+                        ),
+                    },
+                };
+            }
         }
 
         if (pendingRedirect && isAuthenticated()) {

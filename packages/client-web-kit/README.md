@@ -263,7 +263,7 @@ The second argument of `install(app, options)`:
 | `isServer` | `boolean` | `false` | Set during a server render; disables the background refresh timer. |
 | `components` | `boolean \| string[]` | not registered | Register every entity component globally, or the named ones. |
 | `translatorLocale` | `string` | `en` | Initial locale of the built-in translations (`en`, `de`, `fr`, `es`). |
-| `ssr` | `boolean` | `true` | Whether a server renders the app, which decides what is stored where (see Notes). `false` keeps everything in `localStorage` and reads or writes no cookie. |
+| `ssr` | `boolean` | `true` | Whether a server renders the app, which decides what is stored where (see Notes). `false` keeps everything in `localStorage` and reads or writes no cookie, unless the browser has no usable `localStorage`: the values then fall back to cookies. |
 | `onHydrated` | `(callback: () => void) => void` | when the app has mounted | With `ssr`, when the last known user may be shown: call the callback once the server-rendered markup is hydrated. For an app whose root component suspends. |
 | `cookieGet` / `cookieSet` / `cookieUnset` | functions | `universal-cookie` | Cookie access for the values kept in cookies; pass your framework's when it owns cookies (Nuxt `useCookie`). |
 | `cookiePrefix` | `string` | none | Prepended verbatim to every store cookie name (`flame_` writes `flame_access_token`), to the cross-tab refresh lock and to every `localStorage` key (`flame_authup.id_token`). For two apps whose cookies or `localStorage` reach each other but that keep separate sessions. `cookieGet` / `cookieSet` / `cookieUnset` receive the prefixed name. |

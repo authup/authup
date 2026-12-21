@@ -354,6 +354,13 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
 
     hydrateStore();
 
+    // The hydrated refresh token was read from the storage (here or by the
+    // server render): noted now, a logout in another tab before the first
+    // resolve is recognized too.
+    if (store.refreshToken) {
+        store.observeStoredRefreshToken();
+    }
+
     if (storage.medium(STORE_STORAGE_USER_NAME) === 'local') {
         if (!store.accessToken && !store.refreshToken) {
             storage.unset(STORE_STORAGE_USER_NAME);
