@@ -158,6 +158,7 @@ export async function readConfigFileTree<T extends ObjectLiteral>(
 
         files = Array.isArray(options.file) ? options.file : [options.file];
 
+        // Upstream: tada5hi/confinity#144 (local check until `files` can mark a file as required)
         // confinity skips a named file that does not exist; one the operator
         // named explicitly is an error.
         for (const file of files) {
