@@ -26,6 +26,8 @@ server or was internal.
 | `PolicyTypeDefinition`, `PolicyTypeDefinitionInput`, `isPolicyTypeDefinition` | renamed to `PolicyDefinition`, `PolicyDefinitionInput`, `isPolicyDefinition` |
 | `PolicyDefaultTypes`, `buildPolicyTypeRegistries`, `PolicyTypeRegistries` | renamed to `PolicyDefaultDefinitions`, `buildPolicyRegistries`, `PolicyRegistries` |
 | `createRemotePolicyType`, `RemotePolicyTypeOptions` | renamed to `createRemotePolicy`, `RemotePolicyOptions` |
+| `BasePolicy<T>` | `BasePolicy`, without a type parameter: the two properties every policy has. A policy of any type, with its settings, is an `AnyPolicy` |
+| `PolicyWithType<V, T>` | removed: `V & { type: T }` |
 | `IdentityPermissionBindingPolicyEvaluator` | renamed to `PermissionBindingPolicyEvaluator` |
 | `PermissionPolicyBinding` | renamed to `Grant` |
 | `PermissionPolicyBindingAggregated` | renamed to `GrantAggregate` |

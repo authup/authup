@@ -6,8 +6,8 @@
  */
 
 import type {
+    AnyPolicy,
     AuthorizationPolicy,
-    BasePolicy,
     Grant,
     IPermissionEvaluator,
     PermissionEvaluationContext,
@@ -77,7 +77,7 @@ export async function createClientMatchActor(options: ClientMatchActorOptions): 
             clientId: null,
         },
         realmScope: grant.realmScope,
-        ...(grant.policy ? { policies: [grant.policy as BasePolicy] } : {}),
+        ...(grant.policy ? { policies: [grant.policy as AnyPolicy] } : {}),
     }));
 
     const names = [...new Set(grants.map((grant) => grant.name))];

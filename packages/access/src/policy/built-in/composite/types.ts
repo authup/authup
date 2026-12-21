@@ -6,7 +6,7 @@
  */
 
 import type { DecisionStrategy } from '@authup/kit';
-import type { BasePolicy } from '../../types.ts';
+import type { AnyPolicy, BasePolicy } from '../../types.ts';
 
 export interface CompositePolicy extends BasePolicy {
     /**
@@ -16,5 +16,5 @@ export interface CompositePolicy extends BasePolicy {
     /**
      * Child policies.
      */
-    children: BasePolicy[],
+    children: AnyPolicy[],
 }

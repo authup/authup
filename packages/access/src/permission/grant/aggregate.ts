@@ -6,7 +6,7 @@
  */
 
 import { DecisionStrategy } from '@authup/kit';
-import type { BasePolicy } from '../../policy/index.ts';
+import type { AnyPolicy } from '../../policy/index.ts';
 import { normalizeRealmScope } from '../../realm-scope/index.ts';
 import type {
     Grant,
@@ -15,9 +15,9 @@ import type {
 } from './types.ts';
 import { buildPermissionKey } from './key.ts';
 
-type CompositePolicy = BasePolicy & {
+type CompositePolicy = AnyPolicy & {
     decisionStrategy?: `${DecisionStrategy}`,
-    children: BasePolicy[],
+    children: AnyPolicy[],
 };
 
 /**
@@ -27,7 +27,7 @@ type CompositePolicy = BasePolicy & {
  * permission's decisionStrategy), or `undefined` when the grant is unrestricted.
  */
 function buildGrant(binding: Grant): PermissionGrant {
-    let policy: BasePolicy | undefined;
+    let policy: AnyPolicy | undefined;
 
     if (binding.policies && binding.policies.length === 1) {
         policy = binding.policies[0];

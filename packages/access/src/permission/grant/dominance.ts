@@ -6,7 +6,7 @@
  */
 
 import { isEqual } from 'smob';
-import type { BasePolicy } from '../../policy/index.ts';
+import type { AnyPolicy } from '../../policy/index.ts';
 import { compareRealmScope } from '../../realm-scope/index.ts';
 import type { PermissionGrant } from './types.ts';
 
@@ -46,7 +46,7 @@ const NON_SEMANTIC_POLICY_KEYS = new Set<string>([
  * (e.g. an `attributes` `query`) are left untouched, so a semantic `id` / `name` key *inside* a
  * query is never mistaken for the policy's own identity column.
  */
-function normalizePolicyForEquality(policy: BasePolicy): Record<string, unknown> {
+function normalizePolicyForEquality(policy: AnyPolicy): Record<string, unknown> {
     const result: Record<string, unknown> = {};
 
     for (const [key, value] of Object.entries(policy as Record<string, unknown>)) {
@@ -58,7 +58,7 @@ function normalizePolicyForEquality(policy: BasePolicy): Record<string, unknown>
             key === 'children' &&
             Array.isArray(value)
         ) {
-            result[key] = value.map((child) => normalizePolicyForEquality(child as BasePolicy));
+            result[key] = value.map((child) => normalizePolicyForEquality(child as AnyPolicy));
 
             continue;
         }
@@ -81,7 +81,7 @@ function normalizePolicyForEquality(policy: BasePolicy): Record<string, unknown>
  * identity or provable structural equality; a genuinely different configuration is treated as
  * distinct (fail-closed) — isSuperset must never assume one restriction covers a different one.
  */
-function isPolicyEquivalent(parent: BasePolicy, child: BasePolicy): boolean {
+function isPolicyEquivalent(parent: AnyPolicy, child: AnyPolicy): boolean {
     const parentId = (parent as { id?: unknown }).id;
     const childId = (child as { id?: unknown }).id;
 
@@ -107,7 +107,7 @@ function isPolicyEquivalent(parent: BasePolicy, child: BasePolicy): boolean {
  *    policy-bound grants as mutually dominating, a latent over-permit across disjoint policy
  *    scopes — e.g. an actor restricted to `department=X` conferring a `department=Y` grant).
  */
-function policyDominates(parent?: BasePolicy, child?: BasePolicy): boolean {
+function policyDominates(parent?: AnyPolicy, child?: AnyPolicy): boolean {
     if (!parent) {
         return true;
     }

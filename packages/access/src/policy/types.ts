@@ -12,11 +12,19 @@ import type { Container } from 'validup';
  */
 export type PolicyValidators = Record<string, Container<Record<string, any>>>;
 
-export type BasePolicy<T extends string = string> = {
+/**
+ * What every policy has, whatever its type. A policy is a flat object:
+ * `type` names the policy definition it belongs to, and its remaining
+ * properties are its settings.
+ *
+ * Closed, so a type extending it (`TimePolicy`, `AttributesPolicy`, ...)
+ * accepts only the settings it declares.
+ */
+export type BasePolicy = {
     /**
-     * Type describing the policy.
+     * The type of the policy.
      */
-    type?: T,
+    type?: string,
 
     /**
      * Invert evaluation result of policy (true->false and false->true)
@@ -24,7 +32,10 @@ export type BasePolicy<T extends string = string> = {
     invert?: boolean,
 };
 
-export type PolicyWithType<
-    R extends Record<string, any> = Record<string, any>,
-    T extends string = string,
-> = R & BasePolicy<T>;
+/**
+ * A policy of any type, with whatever settings it carries: what a grant,
+ * a composite's children or the engine holds.
+ */
+export type AnyPolicy = BasePolicy & {
+    [key: string]: any
+};

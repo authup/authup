@@ -5,12 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyWithType } from '../../types.ts';
+import type { AnyPolicy } from '../../types.ts';
 import { BuiltInPolicyType } from '../constants.ts';
 import type { CompositePolicy } from './types.ts';
 
 export function isCompositePolicy(
-    input: PolicyWithType,
-) : input is PolicyWithType<CompositePolicy> {
+    input: AnyPolicy,
+) : input is CompositePolicy {
     return input.type === BuiltInPolicyType.COMPOSITE;
 }

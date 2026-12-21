@@ -11,12 +11,11 @@ import { eq } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
 import type {
-    BasePolicy,
+    AnyPolicy,
     Grant,
     IPolicyEvaluator,
     PolicyEvaluationContext,
     PolicyEvaluationResult,
-    PolicyWithType,
 } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
@@ -121,8 +120,8 @@ function isPending(policy: Policy) : boolean {
     return policy === 'p' || policy === 'q' || policy === 'pass' || policy === 'fail';
 }
 
-function buildGrantPolicy(policy: Policy, field: string) : BasePolicy | undefined {
-    const leaf : PolicyWithType = { type: 'p', field };
+function buildGrantPolicy(policy: Policy, field: string) : AnyPolicy | undefined {
+    const leaf : AnyPolicy = { type: 'p', field };
 
     switch (policy) {
         case 'none': {
@@ -132,7 +131,7 @@ function buildGrantPolicy(policy: Policy, field: string) : BasePolicy | undefine
             return leaf;
         }
         case 'q': {
-            const opaque : PolicyWithType = { type: 'q', field };
+            const opaque : AnyPolicy = { type: 'q', field };
 
             return opaque;
         }

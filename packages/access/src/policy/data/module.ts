@@ -5,20 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyInput } from './input.ts';
-
-export interface IPolicyData {
-    set(key: string, value: unknown) : void;
-    has(key: string): boolean;
-    keys(): string[];
-    get<T = unknown>(key: string) : T;
-    delete(key: string) : void;
-
-    isValidated(key: string): boolean;
-    setValidated(key: string) : void;
-
-    clone() : IPolicyData
-}
+import type { IPolicyData, PolicyInput } from './types.ts';
 
 export class PolicyData implements IPolicyData {
     protected data: Record<string, any>;
