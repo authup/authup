@@ -57,10 +57,12 @@ authup server passes its own list.
 
 ### `invert` takes effect on custom policy types
 
-A policy type defined with `definePolicyType` had to apply `invert` in its own evaluator. One that
-did not, as in the guide's example, accepted and stored `invert` and then ignored it.
-`definePolicyType` now applies it to the evaluator's outcome and hands the evaluator the policy
-without it.
+A policy type defined with `definePolicy` (`definePolicyType` until this release) had to apply
+`invert` in its own evaluator. One that did not, as in the guide's example, accepted and stored
+`invert` and then ignored it. `definePolicy` now applies it to the evaluator's outcome and hands the
+evaluator the policy without it. An evaluator registered by hand, without `definePolicy`, is not
+wrapped: a resource server that registers one must apply `invert` itself, or it decides differently
+from the server.
 
 **Action required:** check stored policies of a custom type that have `invert` set. If the type's
 evaluator ignored it, those policies now decide the opposite of what they did. An evaluator that
@@ -128,6 +130,10 @@ the email address, whatever the application asked for.
 - **The built-in scope `identity` is now `profile`**, its OpenID Connect name. A migration renames it, so
   a client bound to it stays bound. If a global `profile` scope already exists, the bindings move to it.
   A user who approved `identity` is asked once more. An sqlite database is not migrated: bind `profile` to its clients by hand.
+  A refresh token issued with `identity` and without `global` before the upgrade yields no profile
+  claims until the user signs in again.
+- **The narrowing covers the ID token and `/userinfo`.** `POST /token/introspect` still reports every
+  identity claim of the token's subject to a caller allowed to introspect it, whatever the scope.
 - **A scope the client does not have is left out** instead of failing the login, and the token response
   names the granted `scope`. A request is still refused when nothing remains, or when it asks for
   `openid` and the client does not have it. One that contains `global` is granted as it is. The device authorization endpoint follows the same rule.
@@ -160,7 +166,15 @@ startup: write `profile`. Applications that request `global` see no change.
 | `system.user-names-self-manage` | `system.user_names_self_manage` |
 
 A migration renames the existing policies, so every permission and grant keeps its policy.
-`system.default` and `system.identity` are unchanged.
+`system.default` and `system.identity` are unchanged. A global policy of your own that already
+carries one of the new names is renamed to `<name>_replaced` and keeps its permissions and grants.
+
+An sqlite database is not migrated. There the next start creates the policies under their new names
+and binds them, and the old ones stay bound as ordinary policies. Both apply, so nothing opens.
+Delete the old ones once nothing refers to them: a permission, a grant or a client's access policy.
+
+The unused constant `SystemPolicyName.REALM_MATCH` is `system.realm_match` as well. authup creates no
+such policy; a provisioning file that declares `system.realm-match` keeps working under that name.
 
 **Action required:** only for a provisioning file that names one of the old names, for example to
 override `system.user-names-self-manage` as described under v1.0.0-beta.79. Use the new name. authup
@@ -211,7 +225,7 @@ under such a policy. Inverted policies are unaffected.
 
 ### The folder migration cannot be reverted while global folders exist
 
-Migration `1797595504463-GlobalFolders` makes `auth_paths.realm_id` nullable and adds a nullable
+Migration `1797510475074-ClientCertificatesGlobalFoldersAndRenames` makes `auth_paths.realm_id` nullable and adds a nullable
 `path_id` to `auth_roles`, `auth_permissions` and `auth_policies`. Existing folders keep their realm
 and existing rows come up unfiled.
 
@@ -290,6 +304,18 @@ option for it and otherwise reads it off the response. See [Session](../../sdks/
 
 **Action required:** only if your own code reads the `id_token` cookie, for example to build an
 `id_token_hint`. Read `store.idToken` instead. It is empty during a server render.
+
+### `@authup/server-config-kit` is replaced by `confinity`
+
+The package is no longer published; its mechanism lives in [`confinity`](https://github.com/tada5hi/confinity)
+(v3), which `@authup/server-config` and every service now use. The keys of `authup.yml`, their
+environment variables and their precedence are unchanged.
+
+`authup config schema` and the published `config.json` are JSON Schema draft 2020-12 and describe
+the document as written (input), not as resolved.
+
+**Action required:** only for code that imports `@authup/server-config-kit`: import the same
+functions from `confinity`.
 
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 

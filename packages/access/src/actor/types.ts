@@ -11,8 +11,7 @@ import type { Grant } from '../permission/grant/types.ts';
 /**
  * The identity a resource server holds for a caller: what an introspected
  * token offers (`sub`, `sub_kind`, `realm_id`, `realm_name`, `client_id`).
- * `clientName` has no token claim behind it: whoever builds the identity
- * may set it.
+ * `clientName` is the `client_name` claim where the token carries one.
  */
 export type ActorIdentity = {
     /** user, client */

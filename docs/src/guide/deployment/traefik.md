@@ -20,11 +20,20 @@ http:
       rule: Host(`mtls.auth.example.com`)
       service: authup
       middlewares:
+        - drop-client-certificate-header
         - authup-client-certificate
       tls:
         options: authup-client-certificate
 
   middlewares:
+    # Must stand before passTLSClientCert, which writes the header only when
+    # the handshake carried a certificate and otherwise passes on what the
+    # caller sent.
+    drop-client-certificate-header:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-Tls-Client-Cert: ""
+
     authup-client-certificate:
       passTLSClientCert:
         pem: true
@@ -51,9 +60,15 @@ host must also accept ordinary secret/public OAuth clients; Authup still fails
 closed when a particular client or token requires certificate evidence.
 
 The middleware writes the certificate as base64 without PEM markers to
-`X-Forwarded-Tls-Client-Cert`. Do not expose the Authup backend service outside
-the private container/Kubernetes network, and ensure no second route reaches
-it while preserving a caller-supplied certificate header.
+`X-Forwarded-Tls-Client-Cert`, and only when the handshake carried one. A
+request without a certificate keeps the header its caller sent, unless the
+entrypoint removed it: Traefik strips forwarded headers by default, but not
+with `forwardedHeaders.insecure` or for a caller inside
+`forwardedHeaders.trustedIPs`. A certificate is public, so a caller who can
+send the header can name any client. Hence the `drop-client-certificate-header`
+middleware above: put it on every router that reaches Authup, the ones without
+`passTLSClientCert` included. Do not expose the Authup backend service outside
+the private container/Kubernetes network.
 
 ::: tip Intermediate certificates
 
@@ -93,6 +108,7 @@ http:
       rule: Host(`api.example.com`) && PathPrefix(`/api/`)
       service: api
       middlewares:
+        - drop-client-certificate-header
         - client-certificate
         - data-import
       tls:
@@ -109,8 +125,14 @@ http:
         options: client-certificate
 
   middlewares:
-    # Must stand before the check: it writes the header the check reads, and
-    # removes the one a caller sent.
+    # Must stand first: passTLSClientCert writes the header only when the
+    # handshake carried a certificate, so the one a caller sent is removed here.
+    drop-client-certificate-header:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-Tls-Client-Cert: ""
+
+    # Must stand before the check: it writes the header the check reads.
     client-certificate:
       passTLSClientCert:
         pem: true
@@ -149,6 +171,9 @@ Tested with Traefik 2.11 and 3.8. What matters:
 - **Check the whole API and list the open routes, never the reverse**
   ([why](./nginx.md#protect-an-api-with-client-certificates)). Use `Path` for an
   open route, not `PathPrefix` or a regular expression.
+- **Remove the caller's `X-Forwarded-Tls-Client-Cert` before `passTLSClientCert`.**
+  Without a certificate in the handshake the middleware leaves the header as
+  it arrived.
 - **List both headers in `authResponseHeaders`.** Traefik then replaces what the
   caller sent in them. A route without the check must drop them, as above.
 - **Leave `preserveRequestMethod` off.** With it, every request except `GET` and

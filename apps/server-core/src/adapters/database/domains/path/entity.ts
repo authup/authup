@@ -28,7 +28,7 @@ import { RealmEntity } from '../realm/index.ts';
 @Entity({ name: 'auth_paths' })
 @Unique(['path', 'realmId'])
 // A global folder (realm_id NULL) is outside the constraint above, since every dialect treats
-// NULLs as distinct. The migration GlobalFolders1797595504463 adds a unique index
+// NULLs as distinct. The migration ClientCertificatesGlobalFoldersAndRenames1797510475074 adds a unique index
 // over the same tuple with the NULL coalesced; it is declared here, under a given name (the
 // builder never names an index it does not synchronize), so the schema builder
 // matches it by name and leaves it alone (synchronize: false), because an expression index

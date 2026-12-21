@@ -74,8 +74,8 @@ window.location.href = buildAuthorizeURL({
 });
 ```
 
-The entry also exports `buildEndSessionURL`, `loadAuthorizationRequest`, `clearAuthorizationRequest`
-and `resolveLoginRedirect`. The main entry exports the same functions.
+The package also exports `buildEndSessionURL`, `loadAuthorizationRequest`, `clearAuthorizationRequest`
+and `resolveLoginRedirect`.
 
 `buildAuthorizeURL` sends no `prompt` unless given one. With `select_account`, a lingering session
 offers "continue as / use another account" instead of continuing silently.
