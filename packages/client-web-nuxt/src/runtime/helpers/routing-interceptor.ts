@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { isClientErrorDueOutage } from '@authup/core-http-kit';
 import {
     type Store,
     StoreAuthStatus,
@@ -144,8 +145,12 @@ export class RoutingInterceptor {
 
         try {
             await this.store.resolve();
-        } catch {
-            await this.store.logout();
+        } catch (e) {
+            // An outage tears nothing down: the tokens are good for the
+            // next load.
+            if (!isClientErrorDueOutage(e)) {
+                await this.store.logout();
+            }
 
             if (to.fullPath.startsWith(this.loginRoute)) {
                 return undefined;

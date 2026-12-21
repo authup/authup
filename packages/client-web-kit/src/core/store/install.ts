@@ -333,5 +333,24 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
 
     readCookies();
 
+    // Another tab may have signed out while this one was in the background:
+    // the store compares what it holds against the cookies when it resolves.
+    // Cookie mode holds nothing to compare.
+    if (typeof window !== 'undefined' && typeof document !== 'undefined' && !options.cookieSession) {
+        const check = () => {
+            if (document.visibilityState === 'visible') {
+                store.resolve().catch(() => { /* reported to whoever resolves next */ });
+            }
+        };
+
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('focus', check);
+
+        app.onUnmount(() => {
+            document.removeEventListener('visibilitychange', check);
+            window.removeEventListener('focus', check);
+        });
+    }
+
     provideStoreFactory(storeFactory, app);
 }

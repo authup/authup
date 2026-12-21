@@ -18,6 +18,7 @@ import {
     runInAppScope,
 } from '@authup/client-web-kit';
 import { buildVuecsInstallOptions } from '@authup/client-web-components';
+import { isClientErrorDueOutage } from '@authup/core-http-kit';
 import type { IClient } from '@authup/core-http-kit';
 import { DEFAULT_LOCALE, LOCALE_CODES } from '@authup/i18n';
 import { isObject } from '@authup/kit';
@@ -142,12 +143,17 @@ export function createApp(payload: HydrationPayload, options: CreateAppOptions =
 
         try {
             await store.resolve();
-        } catch {
+        } catch (e) {
             // A server render renders logged out and leaves the tokens to the
             // browser: it holds no refresh token to recover with, and a failed
             // resolve here (an expired token, an API blip) is no reason to
-            // revoke what the browser may still renew.
-            await store.logout(isClient ? {} : { revoke: false, revokeTokens: false });
+            // revoke what the browser may still renew. In the browser an
+            // outage tears nothing down either.
+            if (!isClient) {
+                await store.logout({ revoke: false, revokeTokens: false });
+            } else if (!isClientErrorDueOutage(e)) {
+                await store.logout();
+            }
         }
 
         return undefined;

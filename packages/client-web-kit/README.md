@@ -276,7 +276,7 @@ The second argument of `install(app, options)`:
 | `install`, default export | function, plugin | Installs store, HTTP client, translator and validation defaults |
 | `injectStore`, `storeToRefs`, `StoreAuthStatus`, `StoreAuthOrigin` | functions, enums | The session store and its states |
 | `injectHTTPClient` | function | The provided `@authup/core-http-kit` client |
-| `injectStoreDispatcher`, `StoreDispatcherEventName` | function, enum | Store events, such as `SESSION_EXPIRED` after a failed background refresh |
+| `injectStoreDispatcher`, `StoreDispatcherEventName` | function, enum | Store events, such as `SESSION_EXPIRED` after a refused background refresh or a logout in another tab |
 | `usePermissionCheck`, `usePermissionCheckState` | composables | Reactive permission verdicts |
 | `createPKCE`, `createState`, `buildAuthorizeURL`, `buildEndSessionURL`, `buildConsoleLoginURL` | functions | OAuth2 and OIDC URLs |
 | `saveAuthorizationRequest`, `loadAuthorizationRequest`, `clearAuthorizationRequest` | functions | The pending authorization request in `sessionStorage` |

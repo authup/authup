@@ -74,6 +74,30 @@ describe('core/http-client/authentication-hook', () => {
         expect(store.refreshToken).toEqual('rt-2');
     });
 
+    it('keeps the session when the background refresh is answered with an outage', async () => {
+        const {
+            store, 
+            hook, 
+            httpClient, 
+        } = buildApp({
+            'POST /token': () => {
+                throw Object.assign(new Error('unavailable'), { response: { status: 503, data: {} } });
+            },
+        });
+
+        store.accessToken = 'at-1';
+        store.refreshToken = 'rt-1';
+
+        await expect(hook.refresh()).rejects.toMatchObject({ response: { status: 503 } });
+        await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+
+        expect(store.accessToken).toEqual('at-1');
+        expect(store.refreshToken).toEqual('rt-1');
+        expect(httpClient.requests.some((request) => request.url.includes('/token/revoke'))).toBe(false);
+    });
+
     it('drops a refresh whose source token was replaced mid-flight', async () => {
         const { promise: gate, resolve: release } = Promise.withResolvers<void>();
 

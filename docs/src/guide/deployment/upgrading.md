@@ -234,6 +234,36 @@ through the API: an entry without a strategy does not update an existing user.
 **Action required:** only if your application relies on the account chooser for a lingering session.
 Pass `prompt: 'select_account'`.
 
+### An outage no longer ends a session of `@authup/client-web-kit`
+
+A refresh or an introspection that got no answer, or a 408, 429 or 5xx, ended the session: the store
+deleted the tokens and sent the refresh token to `/token/revoke`. The tokens now stay, and `resolve()`
+rejects with the failure. Only a refusal (a 400 or 401) ends a session.
+
+Two more things changed with it:
+
+- A tab whose refresh token cookie is gone (a logout in another tab) ends its session, on the next
+  `resolve()`, refresh, or when the page gets the focus, and emits `SESSION_EXPIRED`.
+- A login over an existing session replaces it in one step. The store events no longer carry the cleared
+  values in between, and a login that fails leaves the old session in place.
+
+**Action required:** only if your own code calls `store.logout()` when `resolve()` rejects. Skip the
+logout for an outage, or it revokes a session that is still good:
+
+```typescript
+import { isClientErrorDueOutage } from '@authup/core-http-kit';
+
+try {
+    await store.resolve();
+} catch (e) {
+    if (!isClientErrorDueOutage(e)) {
+        await store.logout();
+    }
+}
+```
+
+The routing of `@authup/client-web-nuxt` does this already.
+
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 
 ### A `remote` policy no longer sends withheld record fields

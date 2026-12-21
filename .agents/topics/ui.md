@@ -211,6 +211,15 @@ presented twice, so a refresh must be the only one using its token.
   concurrent one, and Web Locks are not reentrant, so an unbounded wait
   stalls every tab. A lock is per origin, so apps sharing cookies across
   subdomains still need `tokenRefreshGracePeriod`.
+- **Only an answer ends a session (#4148).** An outage (`isClientErrorDueOutage`,
+  `@authup/core-http-kit`: no answer, 408, 429, 5xx) on the refresh or the
+  introspection keeps the tokens and the hook's header; `resolve()` rejects
+  with it, so a guard checks it before `logout()`, which would revoke a good
+  session. A refresh token cookie that is gone after the instance saw it
+  means another tab signed out: the store ends the session and never presents
+  the token it holds in memory (a host keeping no cookies never sees one).
+- **A login over a session stages first** and replaces the old session in one
+  synchronous block, then revokes it; a failed login leaves it as it was.
 
 ### Post-login destination: the `redirect` round-trip
 

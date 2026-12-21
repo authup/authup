@@ -119,6 +119,27 @@ describe('src/hook (refresh on the hooked client)', () => {
         expect(await settlesWithin(hook.refresh(), 1000)).toEqual('rejected');
     });
 
+    it('should keep its header when the refresh is answered with an outage', async () => {
+        const { client, hook } = createHookedClient((request) => {
+            if (isTokenRequest(request)) {
+                return { status: 503, body: {} };
+            }
+
+            return TOKEN_EXPIRED;
+        });
+
+        let unset = 0;
+
+        hook.on(ClientAuthenticationHookEventName.HEADER_UNSET, () => {
+            unset += 1;
+        });
+
+        await expect(hook.refresh()).rejects.toMatchObject({ status: 503 });
+
+        expect(unset).toEqual(0);
+        expect(client.getAuthorizationHeader()).toEqual('Bearer at-0');
+    });
+
     it('should refresh again after a refused refresh and replay with the new token', async () => {
         let tokenAnswers = [TOKEN_REFUSED, tokenGranted('at-2')];
 

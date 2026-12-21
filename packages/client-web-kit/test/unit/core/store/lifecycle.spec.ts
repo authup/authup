@@ -86,17 +86,9 @@ describe('core/store/lifecycle', () => {
 
         await store.login({ name: 'admin', password: 'start123' });
 
+        // nothing is written before the session is staged, so no event
+        // carries a cleared value
         expect(events).toEqual([
-            // login() clears any previous identity's state between the grant
-            // succeeding and applying the response (plan 047.3 — a retained
-            // id_token must not survive onto a new identity): cleanup()
-            // unsets every stateful ref.
-            StoreDispatcherEventName.ACCESS_TOKEN_UPDATED,
-            StoreDispatcherEventName.ACCESS_TOKEN_EXPIRE_DATE_UPDATED,
-            StoreDispatcherEventName.REFRESH_TOKEN_UPDATED,
-            StoreDispatcherEventName.ID_TOKEN_UPDATED,
-            StoreDispatcherEventName.USER_UPDATED,
-            StoreDispatcherEventName.REALM_MANAGEMENT_UPDATED,
             // applyTokenGrantResponse: expire date is set BEFORE the token
             // (the cookie maxAge computation depends on that ordering)
             StoreDispatcherEventName.ACCESS_TOKEN_EXPIRE_DATE_UPDATED,

@@ -24,6 +24,7 @@ import {
     stringifyAuthorizationHeader,
     unsetHeader,
 } from 'hapic';
+import { isClientErrorDueOutage } from '../client/helper.ts';
 import { getClientErrorCode, getClientOAuth2ErrorCode } from '../helpers/index.ts';
 import type { TokenCreator } from '../token-creator/index.ts';
 import { ClientAuthenticationHookEventName } from './constants.ts';
@@ -303,7 +304,11 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
                 this.refreshPromise = undefined;
 
-                this.unsetAuthorizationHeader();
+                // An outage says nothing about the session: the header
+                // stays, and the next refused request refreshes again.
+                if (!isClientErrorDueOutage(e)) {
+                    this.unsetAuthorizationHeader();
+                }
 
                 return Promise.reject(e);
             });
