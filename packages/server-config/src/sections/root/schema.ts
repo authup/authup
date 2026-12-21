@@ -14,7 +14,8 @@ import {
     readEnvBoolOrString,
     readEnvInt,
     readEnvString,
-} from '@authup/server-config-kit';
+} from 'confinity';
+import { createValidator } from '@validup/zod';
 import { z } from 'zod';
 import { derivePublicUrl, expandToOrigins, resolveTrustedOrigins  } from '../../helpers/index.ts';
 import { DEFAULT_HOST_PATH, EnvironmentVariable } from '../../constants.ts';
@@ -43,7 +44,7 @@ const serviceType = z.string()
  */
 export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' | 'db', EnvironmentVariable>({
     env: {
-        type: z.string(),
+        validator: createValidator(z.string()),
         default: () => read('NODE_ENV', { default: EnvironmentName.DEVELOPMENT }),
         description: 'Application environment, e.g. production or development.',
         path: 'env',
@@ -51,13 +52,13 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
         readEnv: readEnvString,
     },
     rootPath: {
-        type: z.string(),
+        validator: createValidator(z.string()),
         default: () => process.cwd(),
         path: 'rootPath',
         description: 'Root directory every relative path key resolves against.',
     },
     defaultHost: {
-        type: z.string(),
+        validator: createValidator(z.string()),
         default: '0.0.0.0',
         description: 'Default host address every listener this deployment starts binds: server-core and each console service, unless its own section names one. ' +
             'HOST sets it for all of them at once.',
@@ -66,14 +67,14 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
         readEnv: readEnvString,
     },
     shutdownDelay: {
-        type: z.number().nonnegative(),
+        validator: createValidator(z.number().nonnegative()),
         default: 0,
         description: 'Seconds every listener this deployment starts (server-core and each console service) keeps serving after SIGTERM or SIGINT while `GET /readyz` answers 503, so a load balancer can stop routing to the process before it closes. Zero closes at once.',
         env: EnvironmentVariable.SHUTDOWN_DELAY,
         readEnv: readEnvInt,
     },
     publicUrl: {
-        type: z.url(),
+        validator: createValidator(z.url()),
         description: 'Externally reachable base URL of the API. Derived from host and port when unset.',
         path: 'publicUrl',
         // Derived from the core listener keys when the document spells none.
@@ -90,7 +91,7 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
         readEnv: readEnvString,
     },
     internalUrl: {
-        type: z.url(),
+        validator: createValidator(z.url()),
         description: 'Base URL a service inside the deployment reaches the API at, e.g. http://authup:3000 on a cluster network. ' +
             'Used for server-side calls only (the auth console renders its pages from the API); publicUrl stays the issuer and the address handed to the browser. Defaults to publicUrl.',
         path: 'internalUrl',
@@ -103,7 +104,7 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
         readEnv: readEnvString,
     },
     trustedOrigins: {
-        type: z.array(z.string().refine((value) => {
+        validator: createValidator(z.array(z.string().refine((value) => {
             try {
                 expandToOrigins(value);
 
@@ -111,7 +112,7 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
             } catch {
                 return false;
             }
-        }, 'must be a http(s) origin or a bare host[:port]')),
+        }, 'must be a http(s) origin or a bare host[:port]'))),
         default: [],
         description: 'Trusted first-party app origins besides publicUrl, used as redirect targets for the per-realm public system clients; entries are http(s) origins or bare hosts (a bare host expands to its http and https origin) and do not drive CORS. ' +
             'SECURITY: the system clients auto-consent with the global scope, so every origin listed here can obtain a full-permission user token in every realm.',
@@ -128,12 +129,12 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
     // (hasEnvDataSourceOptions / readDataSourceOptionsFromEnv) and stay
     // special-cased in server-core's environment read, outside the registry.
     db: {
-        type: z.custom<DatabaseConnectionOptions>((value) => isObject(value)),
+        validator: createValidator(z.custom<DatabaseConnectionOptions>((value) => isObject(value))),
         description: 'Database connection (TypeORM data source options). Without one, and outside production, the better-sqlite3 driver default applies.',
         path: 'db',
     },
     redis: {
-        type: serviceType as z.ZodType<RedisConnectionOptions>,
+        validator: createValidator(serviceType as z.ZodType<RedisConnectionOptions>),
         default: false,
         description: 'Redis connection: a connection URL, client options, an existing client, or a boolean to use the default connection or run without Redis.',
         path: 'redis',
@@ -141,7 +142,7 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
         readEnv: readEnvBoolOrString,
     },
     smtp: {
-        type: serviceType as z.ZodType<SMTPConnectionOptions>,
+        validator: createValidator(serviceType as z.ZodType<SMTPConnectionOptions>),
         default: false,
         description: 'SMTP transport for outgoing mail: a connection URL, transport options, or a boolean to use the default transport or run without mail.',
         path: 'smtp',

@@ -19,7 +19,7 @@ import {
     mountSchema,
     readSchemaFromEnv,
     resolveSchemaData,
-} from '@authup/server-config-kit';
+} from 'confinity';
 import { Container } from 'validup';
 import type { CoreConfig, EnvironmentVariable } from '@authup/server-config';
 import type { Config, ConfigInput } from './types.ts';

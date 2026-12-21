@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { SchemaEntryInput, SchemaInput } from '@authup/server-config-kit';
+import type { SchemaEntryInput, SchemaInput } from 'confinity';
 import {
     buildSchemaDefaults,
     buildSchemaJSONSchema,
@@ -15,17 +15,31 @@ import {
     readSchemaFromEnv,
     readSchemaFromFileTree,
     resolveSchemaData,
-} from '@authup/server-config-kit';
+} from 'confinity';
 import { Envix } from 'envix';
+import { Container } from 'validup';
 import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 import {
     CORE_SCHEMA,
     EnvironmentVariable,
+    JSON_SCHEMA_ENV_KEY,
     SCHEMA,
     expandToOrigins,
 } from '../../src/index.ts';
 import type { AuthupConfig } from '../../src/index.ts';
+
+/**
+ * Whether a key's validator accepts a value: the validator is mounted under
+ * one key, since validup runs validators through a container.
+ */
+function accepts(validator: SchemaEntryInput<any, any>['validator'], value: unknown) : boolean {
+    const container = new Container<{ value: unknown }>();
+
+    container.mount('value', validator);
+
+    return container.safeRunSync({ value }).success;
+}
 
 type Declaration = {
     /** the dotted key of the config VALUE, e.g. `core.port` */
@@ -191,10 +205,10 @@ describe('SCHEMA', () => {
 
         expect(env.core.policyEndpoints).toEqual(value);
 
-        const { type } = DECLARATIONS.find(({ key }) => key === 'core.policyEndpoints')!.entry;
+        const { validator: type } = DECLARATIONS.find(({ key }) => key === 'core.policyEndpoints')!.entry;
 
-        expect(type.safeParse(env.core.policyEndpoints).success).toBe(true);
-        expect(type.safeParse({ pdp: { url: 'file:///etc/passwd' } }).success).toBe(false);
+        expect(accepts(type, env.core.policyEndpoints)).toBe(true);
+        expect(accepts(type, { pdp: { url: 'file:///etc/passwd' } })).toBe(false);
 
         const file = readSchemaFromFileTree<AuthupConfig>({ core: { policyEndpoints: { other: { url: 'https://other.example' } } } }, SCHEMA);
         const merged = mergeSchemaData<AuthupConfig>(SCHEMA, file, env) as any;
@@ -203,14 +217,14 @@ describe('SCHEMA', () => {
     });
 
     it('accepts only TCP ports or zero for the worker listener', () => {
-        const { type } = DECLARATIONS.find(({ key }) => key === 'core.worker.port')!.entry;
+        const { validator: type } = DECLARATIONS.find(({ key }) => key === 'core.worker.port')!.entry;
 
         for (const port of [0, 1, 4001, 65535]) {
-            expect(type.safeParse(port).success).toBe(true);
+            expect(accepts(type, port)).toBe(true);
         }
 
         for (const port of [-1, 4001.5, 65536]) {
-            expect(type.safeParse(port).success).toBe(false);
+            expect(accepts(type, port)).toBe(false);
         }
     });
 
@@ -287,13 +301,13 @@ describe('SCHEMA', () => {
     });
 
     it('rejects a trusted origin that is neither an http(s) origin nor a bare host', () => {
-        const { type } = SCHEMA.trustedOrigins;
+        const { validator: type } = SCHEMA.trustedOrigins;
 
-        expect(type.safeParse(['hub.local', 'https://app.example.com']).success).toBe(true);
+        expect(accepts(type, ['hub.local', 'https://app.example.com'])).toBe(true);
         // `**` in the authority would turn every realm's console redirect
         // allowlist into allow-any-origin.
-        expect(type.safeParse(['https://**.example.com']).success).toBe(false);
-        expect(type.safeParse(['ftp://example.com']).success).toBe(false);
+        expect(accepts(type, ['https://**.example.com'])).toBe(false);
+        expect(accepts(type, ['ftp://example.com'])).toBe(false);
     });
 
     it('reads the event feed settle window as an integer of at least one', () => {
@@ -301,19 +315,19 @@ describe('SCHEMA', () => {
 
         expect(entry.default).toEqual(10);
         expect(entry.readEnv?.('30', 'EVENT_LOG_FEED_SETTLE_SECONDS')).toEqual(30);
-        expect(entry.type.safeParse(30).success).toBe(true);
-        expect(entry.type.safeParse(0).success).toBe(false);
-        expect(entry.type.safeParse(1.5).success).toBe(false);
+        expect(accepts(entry.validator, 30)).toBe(true);
+        expect(accepts(entry.validator, 0)).toBe(false);
+        expect(accepts(entry.validator, 1.5)).toBe(false);
     });
 
     it('rejects a mis-typed trustProxy allowlist entry', () => {
-        const { type } = CORE_SCHEMA.trustProxy;
+        const { validator: type } = CORE_SCHEMA.trustProxy;
 
-        expect(type.safeParse(['10.0.0.0/8', 'loopback']).success).toBe(true);
+        expect(accepts(type, ['10.0.0.0/8', 'loopback'])).toBe(true);
         // proxy-addr would compile '1' to the address 0.0.0.1
-        expect(type.safeParse(['1']).success).toBe(false);
-        expect(type.safeParse(['true']).success).toBe(false);
-        expect(type.safeParse(['']).success).toBe(false);
+        expect(accepts(type, ['1'])).toBe(false);
+        expect(accepts(type, ['true'])).toBe(false);
+        expect(accepts(type, [''])).toBe(false);
     });
 });
 
@@ -324,7 +338,7 @@ describe('SCHEMA', () => {
  * this is the only place its shape is pinned.
  */
 describe('buildSchemaJSONSchema(SCHEMA)', () => {
-    const schema = buildSchemaJSONSchema(SCHEMA, { title: 'Authup configuration' });
+    const schema = buildSchemaJSONSchema(SCHEMA, { title: 'Authup configuration', envKey: JSON_SCHEMA_ENV_KEY });
 
     function resolveProperty(path: string) {
         let node = schema as Record<string, any>;
@@ -338,8 +352,8 @@ describe('buildSchemaJSONSchema(SCHEMA)', () => {
         return node as Record<string, unknown>;
     }
 
-    it('emits a draft-07 object schema carrying the title', () => {
-        expect(schema.$schema).toEqual('http://json-schema.org/draft-07/schema#');
+    it('emits a draft 2020-12 object schema carrying the title', () => {
+        expect(schema.$schema).toEqual('https://json-schema.org/draft/2020-12/schema');
         expect(schema.type).toEqual('object');
         expect(schema.title).toEqual('Authup configuration');
     });

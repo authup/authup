@@ -118,7 +118,7 @@ which makes an option left at a retired location indistinguishable from one that
 never set. A key prefixed `x-` is never reported, so a document shared with another
 tool can carry its own.
 
-`authup config schema` prints the JSON Schema (draft-07) document describing the file:
+`authup config schema` prints the JSON Schema (draft 2020-12) document describing the file:
 every option at its place in the tree, with its description, its default and the name of
 its environment variable (`x-authup-env`). It covers the whole document, the sections a
 console service reads included, and it is what gets published at the URL the `$schema`

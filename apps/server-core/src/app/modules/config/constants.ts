@@ -6,8 +6,8 @@
  */
 import { TypedToken } from 'eldin';
 import type { Config, ConfigSchemaDerivedKey } from './types.ts';
-import type { Schema } from '@authup/server-config-kit';
-import { defineSchema } from '@authup/server-config-kit';
+import type { Schema } from 'confinity';
+import { defineSchema } from 'confinity';
 import type { EnvironmentVariable } from '@authup/server-config';
 import {
     ACCOUNT_CONSOLE_SCHEMA,

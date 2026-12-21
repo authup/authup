@@ -9,7 +9,8 @@ import {
     defineSchema,
     readEnvInt,
     readEnvString,
-} from '@authup/server-config-kit';
+} from 'confinity';
+import { createValidator } from '@validup/zod';
 import { z } from 'zod';
 import { EnvironmentVariable } from '../../constants.ts';
 import { urlOrEmpty } from '../../utils.ts';
@@ -24,7 +25,7 @@ export const AUTH_CONSOLE_SCHEMA = defineSchema<
 >(
     {
         url: {
-            type: urlOrEmpty,
+            validator: createValidator(urlOrEmpty),
             default: '',
             description: 'Where the auth console service (@authup/server-auth-console) is served, e.g. https://example.com/console/auth. ' +
             'The hosted login, consent and workflow page GETs redirect there. An empty value derives it from publicUrl, which is the single-origin default.',
@@ -49,7 +50,7 @@ export const AUTH_CONSOLE_SCHEMA = defineSchema<
             },
         },
         path: {
-            type: z.string(),
+            validator: createValidator(z.string()),
             default: '',
             description: 'EXPERIMENTAL. Package directory of a substituted @authup/client-auth-console, consulted before the node_modules resolution walk; an empty value resolves the package from node_modules. ' +
             'The substitute replaces the login and consent implementation, not its styling.',
@@ -61,14 +62,14 @@ export const AUTH_CONSOLE_SCHEMA = defineSchema<
             resolve: ({ value, get }) => resolveRootRelativePath(value as string, get('rootPath') as string),
         },
         port: {
-            type: z.number().nonnegative(),
+            validator: createValidator(z.number().nonnegative()),
             default: 3020,
             description: 'TCP port the standalone listener binds. Unrelated to the url above, which is the address a browser reaches.',
             env: EnvironmentVariable.AUTH_CONSOLE_PORT,
             readEnv: readEnvInt,
         },
         host: {
-            type: z.string(),
+            validator: createValidator(z.string()),
             // '' means unset, which is what makes the inheritance below
             // reachable: a real default would BE the value, and the
             // deployment-wide one could never reach this listener.

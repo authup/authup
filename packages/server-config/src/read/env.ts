@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { type SchemaInput, readSchemaFromEnv } from '@authup/server-config-kit';
+import { type SchemaInput, readSchemaFromEnv } from 'confinity';
 import type { ObjectLiteral } from '@authup/kit';
 import type { ConfigReadEvnOptions } from './types.ts';
 

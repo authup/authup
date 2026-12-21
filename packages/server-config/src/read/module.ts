@@ -7,8 +7,8 @@
 
 import { readConfigFileTree } from './fs.ts';
 import type { ConfigRawReadOptions } from './types.ts';
-import type { SchemaInput } from '@authup/server-config-kit';
-import { mergeSchemaData, readSchemaFromFileTree  } from '@authup/server-config-kit';
+import type { SchemaInput } from 'confinity';
+import { mergeSchemaData, readSchemaFromFileTree  } from 'confinity';
 import { readConfigRawFromEnv } from './env.ts';
 import type { ObjectLiteral } from '@authup/kit';
 

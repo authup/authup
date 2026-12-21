@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { mountSchema } from '@authup/server-config-kit';
+import { mountSchema } from 'confinity';
 import { Container } from 'validup';
 import type { Config } from './types.ts';
 import { CONFIG_SCHEMA } from './constants.ts';

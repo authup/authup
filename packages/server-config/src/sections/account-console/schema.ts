@@ -10,7 +10,8 @@ import {
     readEnvBool,
     readEnvInt,
     readEnvString,
-} from '@authup/server-config-kit';
+} from 'confinity';
+import { createValidator } from '@validup/zod';
 import { z } from 'zod';
 import { EnvironmentVariable } from '../../constants.ts';
 import { urlOrEmpty } from '../../utils.ts';
@@ -25,7 +26,7 @@ export const ACCOUNT_CONSOLE_SCHEMA = defineSchema<
 >(
     {
         url: {
-            type: urlOrEmpty,
+            validator: createValidator(urlOrEmpty),
             default: '',
             description: 'Where the account console service (@authup/server-account-console) is served, e.g. https://example.com/console/account. ' +
             'The server-side login lands the browser there once the session credential is issued. An empty value derives it from publicUrl, which is the single-origin default.',
@@ -50,14 +51,14 @@ export const ACCOUNT_CONSOLE_SCHEMA = defineSchema<
             },
         },
         enabled: {
-            type: z.boolean(),
+            validator: createValidator(z.boolean()),
             default: true,
             description: 'Serve the account self-service console at /console/account (profile, password, authenticators, sessions, applications). Operators with their own self-service portal can disable it.',
             env: EnvironmentVariable.ACCOUNT_CONSOLE_ENABLED,
             readEnv: readEnvBool,
         },
         cspEnabled: {
-            type: z.boolean(),
+            validator: createValidator(z.boolean()),
             default: true,
             description: 'Send a content security policy restricting the console shell to its own scripts plus the injected config script (by hash), and its requests and form posts to its own origin plus the API\'s. ' +
             'Off, only framing is denied. Never applied while theme.fragmentsEnabled is on, since a head fragment may carry scripts.',
@@ -65,7 +66,7 @@ export const ACCOUNT_CONSOLE_SCHEMA = defineSchema<
             readEnv: readEnvBool,
         },
         path: {
-            type: z.string(),
+            validator: createValidator(z.string()),
             default: '',
             description: 'Package directory of a substituted @authup/client-account-console, consulted before the node_modules resolution walk; an empty value resolves the package from node_modules.',
             env: EnvironmentVariable.ACCOUNT_CONSOLE_PATH,
@@ -76,14 +77,14 @@ export const ACCOUNT_CONSOLE_SCHEMA = defineSchema<
             resolve: ({ value, get }) => resolveRootRelativePath(value as string, get('rootPath') as string),
         },
         port: {
-            type: z.number().nonnegative(),
+            validator: createValidator(z.number().nonnegative()),
             default: 3022,
             description: 'TCP port the HTTP listener binds.',
             env: EnvironmentVariable.ACCOUNT_CONSOLE_PORT,
             readEnv: readEnvInt,
         },
         host: {
-            type: z.string(),
+            validator: createValidator(z.string()),
             // '' means unset, which is what makes the inheritance below
             // reachable: a real default would BE the value, and the
             // deployment-wide one could never reach this listener.

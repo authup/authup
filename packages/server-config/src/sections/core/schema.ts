@@ -15,7 +15,8 @@ import {
     readEnvJSON,
     readEnvRaw,
     readEnvString,
-} from '@authup/server-config-kit';
+} from 'confinity';
+import { createValidator } from '@validup/zod';
 import { z } from 'zod';
 import { resolvePolicyTypeSpecifier, resolveRootRelativePath } from '../../helpers/index.ts';
 import { assertSecretsEncryptionKey } from './secrets-encryption-key.ts';
@@ -59,7 +60,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         // running process must never be able to rewrite (the rule the theme
         // directory already follows).
         logDirectoryPath: {
-            type: stringType,
+            validator: createValidator(stringType),
             default: 'logs',
             description: 'Directory the production log files are written to. A relative path resolves against rootPath.',
             env: EnvironmentVariable.LOG_DIRECTORY_PATH,
@@ -71,7 +72,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         provisioningDirectoryPath: {
-            type: stringType,
+            validator: createValidator(stringType),
             default: 'provisioning',
             description: 'Directory file-based provisioning is read from. Read-only to the process; a relative path resolves against rootPath.',
             env: EnvironmentVariable.PROVISIONING_DIRECTORY_PATH,
@@ -80,7 +81,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         policyTypes: {
-            type: z.array(z.string().min(1)),
+            validator: createValidator(z.array(z.string().min(1))),
             default: [],
             description: 'Modules registering custom policy types: a path (relative to rootPath) or a package name; comma-separated in the environment. ' +
             'Each module\'s default export is a policy type definition (definePolicy of @authup/access) or an array of them. The code runs in the server process with its privileges.',
@@ -90,7 +91,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         policyEndpoints: {
-            type: z.record(
+            validator: createValidator(z.record(
                 z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/),
                 z.object({
                     url: z.url({ protocol: /^https?$/ }),
@@ -116,7 +117,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
                     ]).optional(),
                     cacheTtl: z.number().int().nonnegative().default(0),
                 }).strict(),
-            ),
+            )),
             default: {},
             description: 'AuthZEN 1.0 policy decision points a remote policy may ask, keyed by the name the policy refers to: ' +
             '{ url, timeout?, auth?, cacheTtl? }. url is the access evaluation endpoint; timeout (ms, default 2000) bounds each request; ' +
@@ -128,21 +129,21 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         logger: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: true,
             description: 'Enable the application logger.',
         },
 
         worker: defineSchema<CoreWorkerConfig, never, EnvironmentVariable>({
             enabled: {
-                type: booleanType,
+                validator: createValidator(booleanType),
                 default: true,
                 description: 'Run the worker (the background cron sweeps) in this process. Under the default mode the API runs it alongside itself; set false on API replicas when a dedicated `authup start worker` process runs it. Worker mode refuses to start when this is false.',
                 env: EnvironmentVariable.WORKER_ENABLED,
                 readEnv: readEnvBoolStrict,
             },
             port: {
-                type: z.number().int().nonnegative().max(65535),
+                validator: createValidator(z.number().int().nonnegative().max(65535)),
                 // 0 means unset, the `core.host` pattern: a real default
                 // would BE the value, and `core.port` could never reach it.
                 default: 0,
@@ -153,7 +154,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             },
         }, { pathPrefix: 'core.worker' }),
         migrationEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: true,
             description: 'Apply pending schema migrations at startup. When false, startup runs no DDL and fails loud when migrations are pending; the migration CLI command is unaffected and sqlite always synchronizes.',
             env: EnvironmentVariable.MIGRATION_ENABLED,
@@ -161,14 +162,14 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         port: {
-            type: nonNegativeNumberType,
+            validator: createValidator(nonNegativeNumberType),
             default: 3000,
             description: 'TCP port the HTTP listener binds.',
             env: EnvironmentVariable.PORT,
             readEnv: readEnvInt,
         },
         host: {
-            type: stringType,
+            validator: createValidator(stringType),
             // '' means unset, which is what makes the inheritance below
             // reachable: a real default would BE the value, and the
             // deployment-wide one could never reach this listener.
@@ -177,7 +178,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             resolve: ({ value, get }) => (value as string) || get('host') as string,
         },
         mtlsPublicUrl: {
-            type: z.url().nullable(),
+            validator: createValidator(z.url().nullable()),
             default: null,
             description: 'Optional externally reachable base URL dedicated to endpoints that request TLS client certificates, published as RFC 8705 mTLS endpoint aliases. The reverse proxy may route it to the same backend listener.',
             env: EnvironmentVariable.MTLS_PUBLIC_URL,
@@ -194,7 +195,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             },
         },
         certificateSource: {
-            type: z.enum(CERTIFICATE_SOURCES),
+            validator: createValidator(z.enum(CERTIFICATE_SOURCES)),
             default: 'disabled',
             description: 'Trusted-proxy client-certificate header contract: the RFC 9440 Client-Cert headers (standard) or the X-Forwarded-Tls-Client-Cert header (forwarded). ' +
             'Enabling a source asserts that the backend listener is reachable only through a proxy that removes or overwrites the selected headers.',
@@ -202,7 +203,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             readEnv: readEnvString,
         },
         forwardAuthEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Serve GET /forward-auth, through which a reverse proxy asks whether the TLS client certificate of a request belongs to an active client, and whether that client holds a permission the proxy names. It checks client certificates only; an API that receives tokens uses the introspection endpoint.',
             env: EnvironmentVariable.FORWARD_AUTH_ENABLED,
@@ -218,7 +219,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             },
         },
         trustProxy: {
-            type: z.union([
+            validator: createValidator(z.union([
                 z.boolean(),
                 z.number().int().nonnegative(),
                 // scalar strings are canonicalized by the consuming service
@@ -231,7 +232,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
                     isValidTrustProxyListEntry,
                     'must be an IP, CIDR, or proxy-addr preset',
                 )),
-            ]),
+            ])),
             default: true,
             description: 'Which upstream proxies to trust when deriving the client IP from X-Forwarded-For: true trusts every hop, false trusts none, a number trusts that many hops, a string or string list is a proxy-addr allowlist (IPs, CIDRs, or the presets loopback, linklocal, uniquelocal). ' +
             'SECURITY: with every hop trusted any direct client can spoof its IP into the login throttle, the audit log and the session inventory; pin the actual proxy when the listener is reachable without one.',
@@ -244,51 +245,51 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         middlewareBody: {
-            type: middlewareType,
+            validator: createValidator(middlewareType),
             default: true,
             description: 'Enable the body-parsing middleware, or pass its options. `true` caps json and url-encoded bodies at 10mb; an options object keeps that limit for each parser it does not disable or give a limit of its own.',
         },
         middlewareCors: {
-            type: middlewareType,
+            validator: createValidator(middlewareType),
             default: true,
             description: 'Enable the CORS middleware, or pass its options.',
         },
         middlewareCookie: {
-            type: middlewareType,
+            validator: createValidator(middlewareType),
             default: true,
             description: 'Enable the cookie-parsing middleware, or pass its options.',
         },
         middlewarePrometheus: {
-            type: middlewareType,
+            validator: createValidator(middlewareType),
             default: true,
             description: 'Enable the Prometheus metrics middleware, or pass its options.',
         },
         middlewareQuery: {
-            type: middlewareType,
+            validator: createValidator(middlewareType),
             default: true,
             description: 'Enable the query-parsing middleware, or pass its options.',
         },
         middlewareRateLimit: {
-            type: middlewareType,
+            validator: createValidator(middlewareType),
             default: true,
             description: 'Enable the rate-limit middleware, or pass its options. Before authentication each source address may cause 300 failed authentications a minute (a wrong password, client secret or forged token answered with 401; an expired or revoked token and a request without credentials are not counted); afterwards an authenticated request counts against its identity and an anonymous one against its address, within the budgets rateLimitAnonymousMax, rateLimitUserMax and rateLimitClientMax. The options apply to the second stage; a numeric max among them replaces all three budgets.',
         },
         rateLimitAnonymousMax: {
-            type: z.number().int().positive(),
+            validator: createValidator(z.number().int().positive()),
             default: 1200,
             description: 'Requests per minute an anonymous request may make, counted per source address. A sign-in is anonymous until it succeeds, so raise this when many users share one address (a hospital or an office behind one NAT).',
             env: EnvironmentVariable.RATE_LIMIT_ANONYMOUS_MAX,
             readEnv: readEnvInt,
         },
         rateLimitUserMax: {
-            type: z.number().int().positive(),
+            validator: createValidator(z.number().int().positive()),
             default: 15_000,
             description: 'Requests per minute an authenticated user may make, counted per user.',
             env: EnvironmentVariable.RATE_LIMIT_USER_MAX,
             readEnv: readEnvInt,
         },
         rateLimitClientMax: {
-            type: z.number().int().positive(),
+            validator: createValidator(z.number().int().positive()),
             default: 300_000,
             description: 'Requests per minute an authenticated client may make, counted per client.',
             env: EnvironmentVariable.RATE_LIMIT_CLIENT_MAX,
@@ -298,12 +299,12 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         // a plain boolean, unlike its siblings: the Swagger mount takes no
         // options today, and widening it would start accepting a document
         // shape nothing reads.
-            type: booleanType as z.ZodType<MiddlewareOptions>,
+            validator: createValidator(booleanType as z.ZodType<MiddlewareOptions>),
             default: true,
             description: 'Serve the Swagger UI and the OpenAPI document.',
         },
         querySchemaDiscoveryEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: true,
             description: 'Serve the query-schema discovery routes (GET /schemas and GET /<collection>/@schema), which report the queryable vocabulary of every registered entity to an authenticated caller. Disabled, both answer 404 to an authenticated caller; an anonymous one is refused with 401 either way, since the login gate runs first.',
             env: EnvironmentVariable.QUERY_SCHEMA_DISCOVERY_ENABLED,
@@ -311,35 +312,35 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         tokenRefreshMaxAge: {
-            type: nonNegativeNumberType,
+            validator: createValidator(nonNegativeNumberType),
             default: 259_200,
             description: 'Refresh token validity in seconds.',
             env: EnvironmentVariable.TOKEN_REFRESH_MAX_AGE,
             readEnv: readEnvInt,
         },
         tokenAccessMaxAge: {
-            type: nonNegativeNumberType,
+            validator: createValidator(nonNegativeNumberType),
             default: 900,
             description: 'Access token validity in seconds.',
             env: EnvironmentVariable.TOKEN_ACCESS_MAX_AGE,
             readEnv: readEnvInt,
         },
         tokenRefreshGracePeriod: {
-            type: nonNegativeNumberType,
+            validator: createValidator(nonNegativeNumberType),
             default: 0,
             description: 'Grace period in seconds during which a just-rotated refresh token is still accepted, minting new chain-linked tokens instead of triggering replay detection. Absorbs multi-tab and mobile refresh races; zero is strict (first use wins).',
             env: EnvironmentVariable.TOKEN_REFRESH_GRACE_PERIOD,
             readEnv: readEnvInt,
         },
         promptLoginMaxAge: {
-            type: nonNegativeNumberType,
+            validator: createValidator(nonNegativeNumberType),
             default: 60,
             description: 'Max age in seconds of the authentication a prompt=login or max_age authorize request accepts before forcing re-authentication, judged against the session creation time.',
             env: EnvironmentVariable.PROMPT_LOGIN_MAX_AGE,
             readEnv: readEnvInt,
         },
         endSessionHintGracePeriod: {
-            type: nonNegativeNumberType,
+            validator: createValidator(nonNegativeNumberType),
             default: 0,
             description: 'Seconds past its expiry an expired id_token_hint presented at the RP-initiated logout endpoint is still accepted for a server-side session revoke. Zero accepts any expired hint; beyond the window the click-gated confirm page still works.',
             env: EnvironmentVariable.END_SESSION_HINT_GRACE_PERIOD,
@@ -347,28 +348,28 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         registrationEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Enable user self-registration.',
             env: EnvironmentVariable.REGISTRATION_ENABLED,
             readEnv: readEnvBool,
         },
         emailVerificationEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Require email verification for registration or login.',
             env: EnvironmentVariable.EMAIL_VERIFICATION_ENABLED,
             readEnv: readEnvBool,
         },
         passwordRecoveryEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Allow password reset via email.',
             env: EnvironmentVariable.PASSWORD_RECOVERY_ENABLED,
             readEnv: readEnvBool,
         },
         passwordMinLength: {
-            type: z.number().int().positive().max(USER_PASSWORD_MAX_LENGTH),
+            validator: createValidator(z.number().int().positive().max(USER_PASSWORD_MAX_LENGTH)),
             default: USER_PASSWORD_MIN_LENGTH,
             description: 'Minimum length for user-chosen passwords (user create and update, registration, password reset). The maximum is fixed at 512.',
             env: EnvironmentVariable.PASSWORD_MIN_LENGTH,
@@ -376,49 +377,49 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         eventLogEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: true,
             description: 'Persist security audit events (login, authorize, replay detection) to the auth_events table. When disabled only the structured log line is emitted.',
             env: EnvironmentVariable.EVENT_LOG_ENABLED,
             readEnv: readEnvBoolStrict,
         },
         eventLogRetentionDays: {
-            type: nonNegativeNumberType,
+            validator: createValidator(nonNegativeNumberType),
             default: EVENT_LOG_RETENTION_DAYS_DEFAULT,
             description: 'Per-row retention for persisted audit events in days, stamped at write time and swept by the event cleaner. Zero keeps rows forever.',
             env: EnvironmentVariable.EVENT_LOG_RETENTION_DAYS,
             readEnv: readEnvInt,
         },
         eventLogEntityEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: true,
             description: 'Additionally mirror every entity create, update and delete published on the domain-event bus into the auth_events table. Only effective while eventLogEnabled is true.',
             env: EnvironmentVariable.EVENT_LOG_ENTITY_ENABLED,
             readEnv: readEnvBoolStrict,
         },
         eventLogEntityRetentionDays: {
-            type: nonNegativeNumberType,
+            validator: createValidator(nonNegativeNumberType),
             default: 7,
             description: 'Per-row retention for entity-CRUD audit events in days, deliberately short so entity churn self-prunes. Zero keeps rows forever.',
             env: EnvironmentVariable.EVENT_LOG_ENTITY_RETENTION_DAYS,
             readEnv: readEnvInt,
         },
         eventLogFeedSettleSeconds: {
-            type: positiveIntegerType,
+            validator: createValidator(positiveIntegerType),
             default: EVENT_LOG_FEED_SETTLE_SECONDS_DEFAULT,
             description: "Seconds an entity change is withheld from the event feed (GET /events/@feed) after it was recorded, so a consumer's cursor never passes a change whose transaction has not committed yet. Must exceed the longest write transaction plus the maximum clock skew between replicas, with a margin.",
             env: EnvironmentVariable.EVENT_LOG_FEED_SETTLE_SECONDS,
             readEnv: readEnvInt,
         },
         eventLogAggregateRetentionDays: {
-            type: nonNegativeNumberType,
+            validator: createValidator(nonNegativeNumberType),
             default: 0,
             description: 'Retention for the daily event rollups (auth_event_aggregates) in days. Zero keeps them forever. Rollups hold counts only, no personal data.',
             env: EnvironmentVariable.EVENT_LOG_AGGREGATE_RETENTION_DAYS,
             readEnv: readEnvInt,
         },
         loginAttemptThrottleEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Throttle failed interactive logins per (identifier, ip) pair by counting recent loginFailed audit events. Requires eventLogEnabled.',
             env: EnvironmentVariable.LOGIN_ATTEMPT_THROTTLE_ENABLED,
@@ -435,14 +436,14 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             },
         },
         loginAttemptThreshold: {
-            type: positiveIntegerType,
+            validator: createValidator(positiveIntegerType),
             default: 5,
             description: 'Failed attempts per (identifier, ip) pair within the window before the pair is throttled.',
             env: EnvironmentVariable.LOGIN_ATTEMPT_THRESHOLD,
             readEnv: readEnvInt,
         },
         loginAttemptWindow: {
-            type: positiveIntegerType,
+            validator: createValidator(positiveIntegerType),
             default: 900,
             description: 'Sliding login-throttle window in seconds.',
             env: EnvironmentVariable.LOGIN_ATTEMPT_WINDOW,
@@ -452,7 +453,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         secretsEncryptionKey: {
         // '' = unset; otherwise a base64 string (the consuming service
         // enforces the decoded 32-byte length at boot).
-            type: z.union([z.literal(''), z.base64()]),
+            validator: createValidator(z.union([z.literal(''), z.base64()])),
             default: '',
             description: 'Optional base64-encoded 32-byte key (AES-256-GCM) wrapping the realm key store material at rest; an empty value leaves the material unwrapped (Keycloak and authentik parity). ' +
             'SECURITY: setting it later wraps rows lazily on read, and removing it while wrapped rows exist fails loud at first use.',
@@ -469,14 +470,14 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         mfaEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Multi-factor authentication feature toggle. When enabled, users can enroll authenticator devices, and a user holding a confirmed device must present a second factor on interactive authorization and the password grant.',
             env: EnvironmentVariable.MFA_ENABLED,
             readEnv: readEnvBoolStrict,
         },
         mfaRequired: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Enforce MFA for every user: a user without a confirmed device is routed to inline enrollment at the next interactive login. Requires mfaEnabled.',
             env: EnvironmentVariable.MFA_REQUIRED,
@@ -490,14 +491,14 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             },
         },
         mfaFreshnessMaxAge: {
-            type: nonNegativeNumberType,
+            validator: createValidator(nonNegativeNumberType),
             default: 60,
             description: 'Max age in seconds of the session second-factor proof an acr_values=urn:authup:mfa step-up request accepts before forcing a fresh challenge. The window absorbs the hosted challenge round-trip.',
             env: EnvironmentVariable.MFA_FRESHNESS_MAX_AGE,
             readEnv: readEnvInt,
         },
         mfaTicketMaxAge: {
-            type: positiveIntegerType,
+            validator: createValidator(positiveIntegerType),
             default: 600,
             description: 'Lifetime in seconds of the MFA-pending login ticket the password grant issues when the second factor cannot ride the single POST (email, WebAuthn), and of the pending session backing it. Sized to cover the email OTP window.',
             env: EnvironmentVariable.MFA_TICKET_MAX_AGE,
@@ -505,28 +506,28 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         clientAuthBasic: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Accept HTTP Basic authentication with client credentials on the management API.',
             env: EnvironmentVariable.CLIENT_AUTH_BASIC,
             readEnv: readEnvBool,
         },
         clientSystemEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Provision the system client in the master realm.',
             env: EnvironmentVariable.CLIENT_SYSTEM_ENABLED,
             readEnv: readEnvBool,
         },
         clientSystemSecret: {
-            type: secretType,
+            validator: createValidator(secretType),
             default: 'start123',
             description: 'Secret of the system client.',
             env: EnvironmentVariable.CLIENT_SYSTEM_SECRET,
             readEnv: readEnvString,
         },
         clientSystemSecretReset: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Reset the system client secret on application startup.',
             env: EnvironmentVariable.CLIENT_SYSTEM_SECRET_RESET,
@@ -534,28 +535,28 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         userAuthBasic: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Accept HTTP Basic authentication with user credentials on the management API.',
             env: EnvironmentVariable.USER_AUTH_BASIC,
             readEnv: readEnvBool,
         },
         userAdminEnabled: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: true,
             description: 'Provision the default admin user.',
             env: EnvironmentVariable.USER_ADMIN_ENABLED,
             readEnv: readEnvBoolStrict,
         },
         userAdminPassword: {
-            type: secretType,
+            validator: createValidator(secretType),
             default: 'start123',
             description: 'Password of the default admin user.',
             env: EnvironmentVariable.USER_ADMIN_PASSWORD,
             readEnv: readEnvString,
         },
         userAdminPasswordReset: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: false,
             description: 'Reset the admin password on application startup.',
             env: EnvironmentVariable.USER_ADMIN_PASSWORD_RESET,
@@ -563,14 +564,14 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
         },
 
         permissions: {
-            type: z.string().or(z.array(z.string())),
+            validator: createValidator(z.string().or(z.array(z.string()))),
             default: [],
             description: 'Additional permission names to provision, as a list or a comma-separated string.',
             env: EnvironmentVariable.PERMISSIONS,
             readEnv: readEnvArray,
         },
         permissionsDefaultPolicyAssignment: {
-            type: booleanType,
+            validator: createValidator(booleanType),
             default: true,
             description: 'Auto-assign the system.default policy to new permissions without policies. Deprecated, to be removed in v2.0.0: external systems should assign policies explicitly.',
             env: EnvironmentVariable.PERMISSIONS_DEFAULT_POLICY_ASSIGNMENT,

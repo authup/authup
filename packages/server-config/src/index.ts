@@ -10,7 +10,7 @@
 /**
  * The WHOLE `authup.yml` document, one module per section.
  *
- * `@authup/server-config-kit` is the MECHANISM (the declaration shape, the
+ * `confinity` is the MECHANISM (the declaration shape, the
  * environment readers, the passes over a registry). This package is the set
  * of KEYS: every configuration key an authup deployment understands, declared
  * exactly once, with its path, its environment variable, its default, its

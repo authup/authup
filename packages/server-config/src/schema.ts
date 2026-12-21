@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { defineSchema } from '@authup/server-config-kit';
+import { defineSchema } from 'confinity';
 import {
     ACCOUNT_CONSOLE_SCHEMA,
 } from './sections/account-console/index.ts';

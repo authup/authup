@@ -172,7 +172,7 @@ describe('defineCLIConfigCommand', () => {
 
             const document = JSON.parse(log.mock.calls[0][0] as string);
 
-            expect(document.$schema).toEqual('http://json-schema.org/draft-07/schema#');
+            expect(document.$schema).toEqual('https://json-schema.org/draft/2020-12/schema');
             expect(document.properties.core.properties.port).toBeDefined();
             expect(document.properties.adminConsole.properties.path).toBeDefined();
             expect(document.properties.theme.properties.directoryPath).toBeDefined();

@@ -15,7 +15,7 @@ import {
     buildSchemaDefaults,
     mergeSchemaData,
     resolveSchemaData,
-} from '@authup/server-config-kit';
+} from 'confinity';
 import { parseConfig } from './parse.ts';
 
 /**
