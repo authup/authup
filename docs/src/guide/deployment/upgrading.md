@@ -279,8 +279,9 @@ export for example. Pass `timeout` in milliseconds to `install`, or `0` for none
 
 The kit wrote the id token as the `id_token` cookie, which no server render reads. It now keeps it in
 `localStorage` (`authup.id_token`, with `cookiePrefix` in front), next to the last known user
-(`authup.user`), and moves an existing cookie there on the first page load. The access token, its
-expire date, the refresh token and `realm_management` stay cookies.
+(`authup.user`). An existing `id_token` cookie is not read any more: until the next login the store
+holds no id token, so a logout shows the confirmation page of the end session endpoint once. The
+access token, its expire date, the refresh token and `realm_management` stay cookies.
 
 The new `ssr: false` option moves those to `localStorage` as well, for an application no server
 renders: the kit then reads and writes no cookie. `@authup/client-web-nuxt` passes the `ssr` setting

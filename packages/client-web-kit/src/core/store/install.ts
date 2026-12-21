@@ -330,8 +330,6 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
         dropShadowingCookies();
     }
 
-    storage.adoptLegacyIdToken();
-
     hydrateStore();
 
     if (storage.medium(STORE_STORAGE_USER_NAME) === 'local') {

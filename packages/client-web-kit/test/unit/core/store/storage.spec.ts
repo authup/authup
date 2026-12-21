@@ -194,18 +194,11 @@ describe('core/store (storage)', () => {
             expect(store.idToken).toEqual('idt-0');
         });
 
-        it('adopts the id token cookie of an older version once and unsets it', () => {
-            const first = buildApp({ seed: { ...TOKEN_SEED, [CookieName.ID_TOKEN]: 'cookie-idt' } });
+        it('leaves an id token cookie of an older version alone', () => {
+            const { store, jar } = buildApp({ seed: { ...TOKEN_SEED, [CookieName.ID_TOKEN]: 'cookie-idt' } });
 
-            expect(first.store.idToken).toEqual('cookie-idt');
-            expect(window.localStorage.getItem('authup.id_token')).toEqual('"cookie-idt"');
-            expect(first.jar.has(CookieName.ID_TOKEN)).toBe(false);
-
-            // a cookie that turns up later never replaces the stored one
-            const second = buildApp({ seed: { ...TOKEN_SEED, [CookieName.ID_TOKEN]: 'stale-idt' } });
-
-            expect(second.store.idToken).toEqual('cookie-idt');
-            expect(second.jar.has(CookieName.ID_TOKEN)).toBe(false);
+            expect(store.idToken).toBeNull();
+            expect(jar.get(CookieName.ID_TOKEN)).toEqual('cookie-idt');
         });
 
         it('shows the stored user only once the app has mounted', () => {

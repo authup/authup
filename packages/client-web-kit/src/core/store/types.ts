@@ -168,11 +168,7 @@ export type StoreStorage = {
     key: (name: StoreStorageName) => string,
     get: (name: StoreStorageName) => unknown,
     set: (name: StoreStorageName, value: unknown, options?: StoreStorageSetOptions) => void,
-    unset: (name: StoreStorageName) => void,
-    /**
-     * Move an `id_token` cookie of an older version into the local storage.
-     */
-    adoptLegacyIdToken: () => void
+    unset: (name: StoreStorageName) => void
 };
 
 export type StoreTokenGrantAcquisition = {

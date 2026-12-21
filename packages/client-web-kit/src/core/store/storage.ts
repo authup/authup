@@ -240,27 +240,6 @@ export function createStoreStorage(context: StoreStorageContext) : StoreStorage 
         }
     };
 
-    // The one upgrade step: versions before the id token moved wrote it as a
-    // cookie. Token cookies are never moved for `ssr: false`, since an app
-    // sharing its host with authup's own pages would take their session.
-    const adoptLegacyIdToken = () => {
-        if (!context.ssr || medium(CookieName.ID_TOKEN) !== 'local') {
-            return;
-        }
-
-        const legacy : unknown = context.cookieGet(CookieName.ID_TOKEN);
-
-        if (!legacy) {
-            return;
-        }
-
-        if (typeof legacy === 'string' && !readLocal(CookieName.ID_TOKEN)) {
-            set(CookieName.ID_TOKEN, legacy);
-        }
-
-        context.cookieUnset(CookieName.ID_TOKEN, { path: context.cookiePath });
-    };
-
     return {
         medium,
         isRendered,
@@ -268,6 +247,5 @@ export function createStoreStorage(context: StoreStorageContext) : StoreStorage 
         get,
         set,
         unset,
-        adoptLegacyIdToken,
     };
 }

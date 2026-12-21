@@ -27,9 +27,8 @@ the refresh token and `realm_management` are cookies with `ssr` and
 `localStorage`, because no render reads them and cookies ride every request.
 Keys are `<cookiePrefix>authup.<name>`, with a non-root `cookiePath` in the
 key. `ssr: false` touches NO cookie, and nothing migrates token cookies there:
-an app sharing a host with authup's own pages would delete their session. The
-one upgrade step is `ssr`-only: an `id_token` cookie is adopted into
-`localStorage` and unset. A browser without a usable `localStorage` falls back
+an app sharing a host with authup's own pages would delete their session. An
+`id_token` cookie of an older version is not read. A browser without a usable `localStorage` falls back
 to cookies; a `localStorage` access token past its stored expire date reads as
 absent (a cookie's `maxAge` does that by itself). Everything else is derived by
 `resolve()`. Every cookie write carries `SameSite=Lax`, and `Secure` whenever
