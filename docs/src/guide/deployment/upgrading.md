@@ -26,7 +26,6 @@ server or was internal.
 | `PolicyTypeDefinition`, `PolicyTypeDefinitionInput`, `isPolicyTypeDefinition` | renamed to `PolicyDefinition`, `PolicyDefinitionInput`, `isPolicyDefinition` |
 | `PolicyDefaultTypes`, `buildPolicyTypeRegistries`, `PolicyTypeRegistries` | renamed to `PolicyDefaultDefinitions`, `buildPolicyRegistries`, `PolicyRegistries` |
 | `createRemotePolicyType`, `RemotePolicyTypeOptions` | renamed to `createRemotePolicy`, `RemotePolicyOptions` |
-| `BasePolicy`, `PolicyWithType<V, T>` | `PolicyConfig<T, V>` (the type comes first) |
 | `IdentityPermissionBindingPolicyEvaluator` | renamed to `PermissionBindingPolicyEvaluator` |
 | `PermissionPolicyBinding` | renamed to `Grant` |
 | `PermissionPolicyBindingAggregated` | renamed to `GrantAggregate` |

@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyConfig } from '@authup/access';
+import type { BasePolicy } from '@authup/access';
 import type { Result } from '@authup/kit';
 import type { ActorContext } from '@authup/server-kit';
 import type {
@@ -22,7 +22,7 @@ import type { IPolicyTypeRegistry } from '../../../security/policy/types.ts';
  * children, which a plain row read leaves out.
  */
 export interface IPolicyTreeProvider {
-    findDescendantsTreeById(id: string): Promise<PolicyConfig | null>;
+    findDescendantsTreeById(id: string): Promise<BasePolicy | null>;
 }
 
 export type PolicyCheckerServiceContext = {

@@ -17,7 +17,7 @@ import type {
 import type { PolicyIssue } from '../issue/index.ts';
 import { PolicyIssueCode, definePolicyIssueItem } from '../issue/index.ts';
 import type { IPolicyDecisionPoint } from './types.ts';
-import type { PolicyConfig } from '../../types.ts';
+import type { BasePolicy } from '../../types.ts';
 import { readPolicyErrorMessage } from './helpers.ts';
 
 /**
@@ -54,7 +54,7 @@ export class LocalPolicyDecisionPoint implements IPolicyDecisionPoint {
         }
     }
 
-    async decide(policy: PolicyConfig, ctx: PolicyEvaluationContext) : Promise<PolicyEvaluationResult> {
+    async decide(policy: BasePolicy, ctx: PolicyEvaluationContext) : Promise<PolicyEvaluationResult> {
         // Infrastructure errors (no type, no evaluator, evaluator threw) MUST
         // fail closed regardless of `policy.invert`. Inverting an error path
         // would silently grant access on misconfiguration — with `invert: true`

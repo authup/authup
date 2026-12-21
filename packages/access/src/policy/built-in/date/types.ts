@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyConfigBase } from '../../types.ts';
+import type { BasePolicy } from '../../types.ts';
 
-export interface DatePolicy extends PolicyConfigBase {
+export interface DatePolicy extends BasePolicy<string, Record<never, never>> {
     start?: string | Date | number,
 
     end?: string | Date | number,

@@ -8,7 +8,7 @@
 import type { IPermissionEvaluator } from '../../permission/evaluator/index.ts';
 import { buildPermissionKey } from '../../permission/grant/index.ts';
 import type { BasePermission, Grant } from '../../permission/grant/index.ts';
-import type { PolicyConfig } from '../../policy/index.ts';
+import type { BasePolicy } from '../../policy/index.ts';
 import {
     createResolvedAuthorizationEvaluator,
     toBinding,
@@ -27,8 +27,8 @@ import { parseAuthorizationSnapshotEvaluatorInput } from './schema.ts';
 async function reprojectDefinitionPolicies(
     binding: Grant,
     validators: AuthorizationEvaluatorOptions['validators'],
-) : Promise<PolicyConfig[] | null> {
-    const policies : PolicyConfig[] = [];
+) : Promise<BasePolicy[] | null> {
+    const policies : BasePolicy[] = [];
 
     for (const raw of binding.policies ?? []) {
         try {
@@ -50,8 +50,8 @@ async function reprojectDefinitionPolicies(
 async function reprojectGrantPolicies(
     binding: Grant,
     validators: AuthorizationEvaluatorOptions['validators'],
-) : Promise<PolicyConfig[]> {
-    const policies : PolicyConfig[] = [];
+) : Promise<BasePolicy[]> {
+    const policies : BasePolicy[] = [];
 
     for (const raw of binding.policies ?? []) {
         policies.push(toPolicy(await projectAuthorizationPolicyPartially(raw, validators)));

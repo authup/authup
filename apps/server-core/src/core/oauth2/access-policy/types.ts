@@ -5,16 +5,16 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IdentityPolicyData, PolicyConfig, PolicyData } from '@authup/access';
+import type { BasePolicy, IdentityPolicyData, PolicyData } from '@authup/access';
 import type { Logger } from '@authup/server-kit';
 import type { IPolicyTypeRegistry } from '../../security/policy/types.ts';
 
 /**
  * The tree the provider loads. At runtime it is the policy entity, whose root
- * carries the realm it belongs to; `PolicyConfig` alone does not, so the realm
+ * carries the realm it belongs to; `BasePolicy` alone does not, so the realm
  * is declared optional here and read defensively.
  */
-export type OAuth2AccessPolicyTree = PolicyConfig & {
+export type OAuth2AccessPolicyTree = BasePolicy & {
     realmId?: string | null,
 };
 

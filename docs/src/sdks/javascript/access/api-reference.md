@@ -50,7 +50,7 @@ data key is absent from the bag; see
 
 **Type**
 ```typescript
-import type { PolicyConfig } from '@authup/access';
+import type { BasePolicy } from '@authup/access';
 
 export type Grant = {
     permission: {
@@ -59,7 +59,7 @@ export type Grant = {
         realmId?: string | null,
         decisionStrategy?: string | null,
     },
-    policies?: PolicyConfig[],
+    policies?: BasePolicy[],
     /**
      * Relative realm reach of this grant (none/own/ownOrNull/any).
      * Absent coerces to the most restrictive `own` (fail-closed).

@@ -9,7 +9,7 @@ import type {
     AuthorizationCatalog,
     AuthorizationDefinition,
     AuthorizationPolicy,
-    PolicyConfig,
+    BasePolicy,
 } from '@authup/access';
 import {
     AUTHORIZATION_POLICY_WITHHELD_TYPE,
@@ -25,7 +25,7 @@ type PolicyDrop = {
     message: string,
 };
 
-export function readPolicyId(policy: PolicyConfig) : string {
+export function readPolicyId(policy: BasePolicy) : string {
     const { id } = policy as { id?: unknown };
 
     if (typeof id !== 'string' || id.length === 0) {
@@ -41,7 +41,7 @@ export function readPolicyId(policy: PolicyConfig) : string {
  * column is a row this build cannot place, and placing it globally would make
  * it reachable by every caller holding `ownOrNull`.
  */
-function readRealmId(row: PolicyConfig) : string | null | undefined {
+function readRealmId(row: BasePolicy) : string | null | undefined {
     const { realmId } = row as { realmId?: unknown };
 
     if (typeof realmId === 'string') {
@@ -58,10 +58,10 @@ function readRealmId(row: PolicyConfig) : string | null | undefined {
  * composite can hold a child of a realm the caller may not read, and the
  * child's configuration travels inside the parent's projection.
  */
-function collectRealmIds(tree: PolicyConfig, into: Set<string | null | undefined>) : Set<string | null | undefined> {
+function collectRealmIds(tree: BasePolicy, into: Set<string | null | undefined>) : Set<string | null | undefined> {
     into.add(readRealmId(tree));
 
-    const { children } = tree as { children?: PolicyConfig[] };
+    const { children } = tree as { children?: BasePolicy[] };
 
     for (const child of children ?? []) {
         collectRealmIds(child, into);
@@ -125,7 +125,7 @@ export async function buildAuthorizationCatalog(
     // permit by a rule the caller cannot see. That is fail-closed by design: a
     // consumer reads a grant of such a tree as one that cannot be evaluated,
     // even where the part it may not see would not have decided it.
-    const canReachTree = async (tree: PolicyConfig) : Promise<boolean> => {
+    const canReachTree = async (tree: BasePolicy) : Promise<boolean> => {
         for (const realmId of collectRealmIds(tree, new Set<string | null | undefined>())) {
             if (typeof realmId === 'undefined' || !await canReach(realmId)) {
                 return false;
@@ -142,7 +142,7 @@ export async function buildAuthorizationCatalog(
     const policies : Record<string, AuthorizationPolicy> = Object.create(null);
     const withheld = new Set<string>();
 
-    const project = async (trees: PolicyConfig[]) : Promise<string[] | PolicyDrop> => {
+    const project = async (trees: BasePolicy[]) : Promise<string[] | PolicyDrop> => {
         const projected : [string, AuthorizationPolicy][] = [];
 
         for (const tree of trees) {

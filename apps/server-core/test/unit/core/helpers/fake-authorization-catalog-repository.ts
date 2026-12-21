@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyConfig } from '@authup/access';
+import type { BasePolicy } from '@authup/access';
 import type {
     IAuthorizationCatalogRepository,
     PermissionPolicies,
@@ -14,13 +14,13 @@ import type {
 export class FakeAuthorizationCatalogRepository implements IAuthorizationCatalogRepository {
     private definitions: PermissionPolicies[] = [];
 
-    private grantPolicies: PolicyConfig[] = [];
+    private grantPolicies: BasePolicy[] = [];
 
     setDefinitions(definitions: PermissionPolicies[]) {
         this.definitions = definitions;
     }
 
-    setGrantPolicies(policies: PolicyConfig[]) {
+    setGrantPolicies(policies: BasePolicy[]) {
         this.grantPolicies = policies;
     }
 
@@ -28,7 +28,7 @@ export class FakeAuthorizationCatalogRepository implements IAuthorizationCatalog
         return this.definitions;
     }
 
-    async findGrantPolicies(): Promise<PolicyConfig[]> {
+    async findGrantPolicies(): Promise<BasePolicy[]> {
         return this.grantPolicies;
     }
 }

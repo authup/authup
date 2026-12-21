@@ -8,7 +8,7 @@
 import { compileFilters } from '@rapiq/adapter-memory';
 import type { IFilter, IFilters } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
-import type { Grant, PolicyConfig } from '../../../src/index.ts';
+import type { BasePolicy, Grant } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
@@ -361,7 +361,7 @@ describe('identity permission binding recursion (#3633)', () => {
     // under another type is evaluated as that node alone on both sides
     it('ignores children under a non-composite node, as the projection does', async () => {
         // the shape a closure-table read hands over: children on whatever type
-        const raw : PolicyConfig = {
+        const raw : BasePolicy = {
             type: BuiltInPolicyType.IDENTITY,
             children: [typedPolicy(BuiltInPolicyType.PERMISSION_BINDING, {})],
         };
@@ -375,7 +375,7 @@ describe('identity permission binding recursion (#3633)', () => {
     });
 
     it('settles only the grant whose composite carries a nullish child', async () => {
-        const raw : PolicyConfig = { type: BuiltInPolicyType.COMPOSITE, children: [null] };
+        const raw : BasePolicy = { type: BuiltInPolicyType.COMPOSITE, children: [null] };
         const outcome = await run([
             {
                 permission,

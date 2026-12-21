@@ -6,7 +6,7 @@
  */
 
 import type { ITransport, ProxyOptions } from 'hapic';
-import type { PolicyConfigBase } from '../../policy/types.ts';
+import type { BasePolicy } from '../../policy/types.ts';
 
 export type RemotePolicyEndpoint = {
     /**
@@ -25,7 +25,7 @@ export type RemotePolicyEndpoint = {
     cacheTtl?: number,
 };
 
-export type RemotePolicy = PolicyConfigBase & {
+export type RemotePolicy = BasePolicy<string, Record<never, never>> & {
     /**
      * The key of a configured endpoint. A policy never holds a url, so that
      * writing one cannot make the server request an address of its choice.

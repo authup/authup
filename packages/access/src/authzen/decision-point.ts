@@ -10,7 +10,7 @@ import { LRUCache } from 'lru-cache';
 import { BuiltInPolicyType } from '../policy/built-in/constants.ts';
 import type { IPolicyDecisionPoint } from '../policy/evaluation/engine/types.ts';
 import type { PolicyEvaluationContext, PolicyEvaluationResult } from '../policy/evaluation/index.ts';
-import type { PolicyConfig } from '../policy/types.ts';
+import type { BasePolicy } from '../policy/types.ts';
 import {
     AUTHZEN_DECISION_POINT_CACHE_SIZE_DEFAULT,
     AUTHZEN_DECISION_POINT_LIFETIME_MIN,
@@ -70,7 +70,7 @@ export class AuthZENPolicyDecisionPoint implements IPolicyDecisionPoint {
         return this.options.now ? this.options.now() : Date.now();
     }
 
-    async decide(_policy: PolicyConfig, ctx: PolicyEvaluationContext) : Promise<PolicyEvaluationResult | undefined> {
+    async decide(_policy: BasePolicy, ctx: PolicyEvaluationContext) : Promise<PolicyEvaluationResult | undefined> {
         if (ctx.withConditions) {
             return { success: false, pending: true };
         }

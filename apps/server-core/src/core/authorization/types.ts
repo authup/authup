@@ -11,9 +11,9 @@ import type {
     AuthorizationCheckRealms,
     AuthorizationCheckTargetRealms,
     BasePermission,
+    BasePolicy,
     IPermissionEvaluator,
     IdentityPolicyData,
-    PolicyConfig,
 } from '@authup/access';
 import type { Logger } from '@authup/server-kit';
 import type { IPolicyTypeRegistry } from '../security/policy/types.ts';
@@ -21,7 +21,7 @@ import type { IPolicyTypeRegistry } from '../security/policy/types.ts';
 /**
  * One permission definition: the permission and the policy trees bound to it.
  */
-export type PermissionPolicies = [BasePermission, PolicyConfig[]];
+export type PermissionPolicies = [BasePermission, BasePolicy[]];
 
 /**
  * Everything the authorization catalog is built from. Both halves are read
@@ -40,7 +40,7 @@ export interface IAuthorizationCatalogRepository {
      * catalog, since a grant reaches the consumer through an introspection
      * that carries policy ids alone.
      */
-    findGrantPolicies(): Promise<PolicyConfig[]>;
+    findGrantPolicies(): Promise<BasePolicy[]>;
 }
 
 export type AuthorizationCatalogBuilderContext = {

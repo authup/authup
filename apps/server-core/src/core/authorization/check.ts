@@ -12,10 +12,10 @@ import type {
     AuthorizationCheckRealms,
     AuthorizationCheckTargetRealms,
     BasePermission,
+    BasePolicy,
     Grant,
     IPermissionEvaluator,
     IdentityPolicyData,
-    PolicyConfig,
 } from '@authup/access';
 import {
     AUTHORIZATION_CHECK_GRANTED,
@@ -128,7 +128,7 @@ function resolveOwners(
  * inverted or CONSENSUS included, answers false, which only ever keeps a
  * transition that could have been dropped.
  */
-export function deniesWithoutGrant(policy: PolicyConfig & Record<string, any>) : boolean {
+export function deniesWithoutGrant(policy: BasePolicy & Record<string, any>) : boolean {
     if (policy.invert) {
         return false;
     }
@@ -144,11 +144,11 @@ export function deniesWithoutGrant(policy: PolicyConfig & Record<string, any>) :
     const strategy = policy.decisionStrategy ?? DecisionStrategy.UNANIMOUS;
 
     if (strategy === DecisionStrategy.UNANIMOUS) {
-        return policy.children.some((child: PolicyConfig) => deniesWithoutGrant(child));
+        return policy.children.some((child: BasePolicy) => deniesWithoutGrant(child));
     }
 
     if (strategy === DecisionStrategy.AFFIRMATIVE) {
-        return policy.children.every((child: PolicyConfig) => deniesWithoutGrant(child));
+        return policy.children.every((child: BasePolicy) => deniesWithoutGrant(child));
     }
 
     return false;

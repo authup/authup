@@ -11,9 +11,9 @@ import { eq } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
 import { DecisionStrategy } from '@authup/kit';
 import type {
+    BasePolicy,
     Grant,
     IPolicyEvaluator,
-    PolicyConfig,
     PolicyEvaluationContext,
     PolicyEvaluationResult,
 } from '../../../src/index.ts';
@@ -120,8 +120,8 @@ function isPending(policy: Policy) : boolean {
     return policy === 'p' || policy === 'q' || policy === 'pass' || policy === 'fail';
 }
 
-function buildGrantPolicy(policy: Policy, field: string) : PolicyConfig | undefined {
-    const leaf : PolicyConfig = { type: 'p', field };
+function buildGrantPolicy(policy: Policy, field: string) : BasePolicy | undefined {
+    const leaf : BasePolicy = { type: 'p', field };
 
     switch (policy) {
         case 'none': {
@@ -131,7 +131,7 @@ function buildGrantPolicy(policy: Policy, field: string) : PolicyConfig | undefi
             return leaf;
         }
         case 'q': {
-            const opaque : PolicyConfig = { type: 'q', field };
+            const opaque : BasePolicy = { type: 'q', field };
 
             return opaque;
         }

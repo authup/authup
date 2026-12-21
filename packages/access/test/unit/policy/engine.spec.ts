@@ -11,7 +11,7 @@ import {
     expect,
     it,
 } from 'vitest';
-import type { AttributesPolicy, PolicyConfig } from '../../../src/index.ts';
+import type { AttributesPolicy, BasePolicy } from '../../../src/index.ts';
 import { ErrorCode } from '@authup/errors';
 import { DecisionStrategy } from '@authup/kit';
 import {
@@ -32,7 +32,7 @@ type User = {
 describe('src/policy', () => {
     let enforcer : PolicyEngine;
 
-    let compositePolicy : PolicyConfig;
+    let compositePolicy : BasePolicy;
 
     beforeAll(() => {
         enforcer = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] });
@@ -94,7 +94,7 @@ describe('src/policy', () => {
             },
         };
 
-        const probePolicy = { type: CUSTOM_TYPE } as PolicyConfig;
+        const probePolicy = { type: CUSTOM_TYPE } as BasePolicy;
 
         it('should not write a registration back onto the supplied evaluators', () => {
             const decisionPoint = new LocalPolicyDecisionPoint(PolicyDefaultEvaluators);
@@ -124,15 +124,15 @@ describe('src/policy', () => {
     });
 
     describe('decision points', () => {
-        const unknown = { type: 'unknown-type' } as PolicyConfig;
+        const unknown = { type: 'unknown-type' } as BasePolicy;
         const ctx = () => definePolicyEvaluationContext({ data: new PolicyData({}) });
 
         const recording = (answer: boolean | undefined) => {
-            const calls : PolicyConfig[] = [];
+            const calls : BasePolicy[] = [];
 
             return {
                 calls,
-                async decide(policy: PolicyConfig) {
+                async decide(policy: BasePolicy) {
                     calls.push(policy);
 
                     return typeof answer === 'boolean' ? { success: answer } : undefined;
@@ -145,7 +145,7 @@ describe('src/policy', () => {
             const engine = new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators), next] });
 
             const settled = await engine.evaluate(
-                { type: BuiltInPolicyType.IDENTITY, types: ['client'] } as PolicyConfig,
+                { type: BuiltInPolicyType.IDENTITY, types: ['client'] } as BasePolicy,
                 definePolicyEvaluationContext({ data: new PolicyData({ [BuiltInPolicyType.IDENTITY]: { type: 'user', id: 'u1' } }) }),
             );
 

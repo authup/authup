@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { BuiltInPolicyTypeMap, PolicyConfig } from '../../src/index.ts';
+import type { BasePolicy, BuiltInPolicyTypeMap } from '../../src/index.ts';
 
 /**
  * A built-in policy as data, with its options type-checked for the type.
@@ -16,7 +16,7 @@ export function typedPolicy<
 >(
     type: K,
     data: D,
-) : PolicyConfig<K, D> {
+) : BasePolicy<K, D> {
     return {
         ...data,
         type,

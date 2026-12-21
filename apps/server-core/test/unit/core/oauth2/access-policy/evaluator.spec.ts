@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { BuiltInPolicyType, PolicyData } from '@authup/access';
-import type { IdentityPolicyData, PolicyConfig } from '@authup/access';
+import type { BasePolicy, IdentityPolicyData } from '@authup/access';
 import { describe, expect, it } from 'vitest';
 import { OAuth2AccessPolicyEvaluator } from '../../../../../src/core/oauth2/access-policy/module.ts';
 import type { IOAuth2AccessPolicyProvider, OAuth2AccessPolicyTree } from '../../../../../src/core/oauth2/access-policy/types.ts';
@@ -65,7 +65,7 @@ describe('core/oauth2/access-policy — OAuth2AccessPolicyEvaluator', () => {
         const provider = new FakePolicyProvider({
             type: BuiltInPolicyType.IDENTITY,
             types: ['client'],
-        } as PolicyConfig);
+        } as BasePolicy);
         const evaluator = buildEvaluator(provider);
 
         await expect(evaluator.evaluate(randomUUID(), subject)).resolves.toBe(false);
@@ -91,7 +91,7 @@ describe('core/oauth2/access-policy — OAuth2AccessPolicyEvaluator', () => {
                 { type: BuiltInPolicyType.IDENTITY },
                 { type: BuiltInPolicyType.IDENTITY, types: ['user'] },
             ],
-        } as PolicyConfig));
+        } as BasePolicy));
 
         await expect(evaluator.evaluate(randomUUID(), subject)).resolves.toBe(true);
     });
@@ -103,7 +103,7 @@ describe('core/oauth2/access-policy — OAuth2AccessPolicyEvaluator', () => {
                 { type: BuiltInPolicyType.IDENTITY },
                 { type: BuiltInPolicyType.IDENTITY, types: ['client'] },
             ],
-        } as PolicyConfig));
+        } as BasePolicy));
 
         await expect(evaluator.evaluate(randomUUID(), subject)).resolves.toBe(false);
     });
@@ -114,7 +114,7 @@ describe('core/oauth2/access-policy — OAuth2AccessPolicyEvaluator', () => {
         const evaluator = buildEvaluator(new FakePolicyProvider({
             type: BuiltInPolicyType.ATTRIBUTES,
             query: { name: { $eq: 'anything' } },
-        } as PolicyConfig));
+        } as BasePolicy));
 
         await expect(evaluator.evaluate(randomUUID(), subject)).resolves.toBe(false);
     });

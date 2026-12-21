@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { PolicyConfig } from '../../policy/index.ts';
+import type { BasePolicy } from '../../policy/index.ts';
 import type { DecisionStrategy } from '@authup/kit';
 import type { RealmScope } from '../../realm-scope/index.ts';
 
@@ -23,7 +23,7 @@ export type BasePermission = {
  */
 export type Grant = {
     permission: BasePermission,
-    policies?: PolicyConfig[],
+    policies?: BasePolicy[],
     /**
      * Relative realm reach of this grant (none/own/ownOrNull/any). Absent coerces to the
      * most restrictive `own` (fail-closed). NOT part of the grant identity key
@@ -45,7 +45,7 @@ export type PermissionGrant = {
      * single-policy grant, a composite for a multi-policy (Layer-1) binding, or `undefined`
      * when the grant carries no restriction.
      */
-    policy?: PolicyConfig,
+    policy?: BasePolicy,
 };
 
 /**

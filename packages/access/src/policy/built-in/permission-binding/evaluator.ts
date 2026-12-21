@@ -11,7 +11,7 @@ import { aggregateGrants } from '../../../permission/grant/index.ts';
 import { RealmScope, normalizeRealmScope } from '../../../realm-scope/index.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
 import { LocalPolicyDecisionPoint } from '../../evaluation/engine/index.ts';
-import type { PolicyConfig } from '../../types.ts';
+import type { BasePolicy } from '../../types.ts';
 import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
 import { PolicyError, isPolicyError } from '../../evaluation/error/index.ts';
 import { PolicyIssueCode, definePolicyIssueItem } from '../../evaluation/issue/index.ts';
@@ -32,7 +32,7 @@ import {
 } from '../../evaluation/side/index.ts';
 import { PermissionBindingPolicyValidator } from './validator.ts';
 
-function containsPermissionBinding(policy: PolicyConfig) : boolean {
+function containsPermissionBinding(policy: BasePolicy) : boolean {
     if (policy.type === BuiltInPolicyType.PERMISSION_BINDING) {
         return true;
     }
