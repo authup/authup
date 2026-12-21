@@ -35,8 +35,14 @@ const POLICY_NAMES: [string, string][] = [
 async function renamePolicy(queryRunner: QueryRunner, from: string, to: string): Promise<void> {
     const global = 'realm_id IS NULL AND client_id IS NULL';
 
+    const [source] = await queryRunner.query(`SELECT id FROM auth_policies WHERE name = '${from}' AND ${global}`);
+
+    if (!source) {
+        return;
+    }
+
     await queryRunner.query(`UPDATE auth_policies SET name = '${to}_replaced' WHERE name = '${to}' AND ${global}`);
-    await queryRunner.query(`UPDATE auth_policies SET name = '${to}' WHERE name = '${from}' AND ${global}`);
+    await queryRunner.query(`UPDATE auth_policies SET name = '${to}' WHERE id = '${source.id}'`);
 }
 
 async function renameScope(queryRunner: QueryRunner, from: string, to: string): Promise<void> {
@@ -73,6 +79,14 @@ export class ClientCertificatesGlobalFoldersAndRenames1797510475074 implements M
     name = 'ClientCertificatesGlobalFoldersAndRenames1797510475074';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
+        // The renames run first: mysql commits every DDL statement, so one that
+        // failed after them could not be run again.
+        for (const [from, to] of POLICY_NAMES) {
+            await renamePolicy(queryRunner, from, to);
+        }
+
+        await renameScope(queryRunner, 'identity', 'profile');
+
         await queryRunner.query(`
             CREATE TABLE \`auth_client_certificate_identities\` (
                 \`id\` varchar(36) NOT NULL,
@@ -159,12 +173,6 @@ export class ClientCertificatesGlobalFoldersAndRenames1797510475074 implements M
         await queryRunner.query(`
             CREATE UNIQUE INDEX \`IDX_auth_paths_global_path\` ON \`auth_paths\` (\`path\`, (COALESCE(\`realm_id\`, '')))
         `);
-
-        for (const [from, to] of POLICY_NAMES) {
-            await renamePolicy(queryRunner, from, to);
-        }
-
-        await renameScope(queryRunner, 'identity', 'profile');
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {

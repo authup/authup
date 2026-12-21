@@ -130,8 +130,8 @@ the email address, whatever the application asked for.
 - **The built-in scope `identity` is now `profile`**, its OpenID Connect name. A migration renames it, so
   a client bound to it stays bound. If a global `profile` scope already exists, the bindings move to it.
   A user who approved `identity` is asked once more. An sqlite database is not migrated: bind `profile` to its clients by hand.
-  A refresh token issued with `identity` before the upgrade yields no profile claims until the user
-  signs in again.
+  A refresh token issued with `identity` and without `global` before the upgrade yields no profile
+  claims until the user signs in again.
 - **The narrowing covers the ID token and `/userinfo`.** `POST /token/introspect` still reports every
   identity claim of the token's subject to a caller allowed to introspect it, whatever the scope.
 - **A scope the client does not have is left out** instead of failing the login, and the token response
@@ -171,7 +171,7 @@ carries one of the new names is renamed to `<name>_replaced` and keeps its permi
 
 An sqlite database is not migrated. There the next start creates the policies under their new names
 and binds them, and the old ones stay bound as ordinary policies. Both apply, so nothing opens.
-Unbind the old ones from their permissions and delete them.
+Delete the old ones once nothing refers to them: a permission, a grant or a client's access policy.
 
 The unused constant `SystemPolicyName.REALM_MATCH` is `system.realm_match` as well. authup creates no
 such policy; a provisioning file that declares `system.realm-match` keeps working under that name.
