@@ -115,18 +115,18 @@ async function loadMigration(): Promise<MigrationInterface> {
 
 async function loadGlobalFoldersMigration(): Promise<MigrationInterface> {
     if (dialect === 'mysql') {
-        const { GlobalFolders1797595504463 } = await import(
-            '../../../../src/adapters/database/migrations/mysql/1797595504463-GlobalFolders.ts',
+        const { ClientCertificatesGlobalFoldersAndRenames1797510475074 } = await import(
+            '../../../../src/adapters/database/migrations/mysql/1797510475074-ClientCertificatesGlobalFoldersAndRenames.ts',
         );
 
-        return new GlobalFolders1797595504463();
+        return new ClientCertificatesGlobalFoldersAndRenames1797510475074();
     }
 
-    const { GlobalFolders1797595504463 } = await import(
-        '../../../../src/adapters/database/migrations/postgres/1797595504463-GlobalFolders.ts',
+    const { ClientCertificatesGlobalFoldersAndRenames1797510475074 } = await import(
+        '../../../../src/adapters/database/migrations/postgres/1797510475074-ClientCertificatesGlobalFoldersAndRenames.ts',
     );
 
-    return new GlobalFolders1797595504463();
+    return new ClientCertificatesGlobalFoldersAndRenames1797510475074();
 }
 
 describe.skipIf(!migrated)('adapters/database (global entity uniqueness)', () => {

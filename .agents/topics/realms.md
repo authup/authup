@@ -24,7 +24,7 @@ role and policy), and every dialect treats NULLs as distinct, so the constraint
 enforces nothing for global rows. A unique index per table covers the same tuple
 with NULLs coalesced onto `''` (migration
 `1788782400000-WidenClientSecretAndGlobalUniqueness`, for `auth_paths`
-`1797595504463-GlobalFolders`), declared on the entity as an unsynced,
+`1797510475074-ClientCertificatesGlobalFoldersAndRenames`), declared on the entity as an unsynced,
 hand-named `@Index` (conventions.md -> *Database Migrations*). sqlite keeps the
 nullable unique alone (one file per container, no replica to race).
 
