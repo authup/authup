@@ -62,8 +62,8 @@ and index-leading but deliberately NOT sortable.
   policy tree (a child inherits no folder).
 - On a policy `pathId` is a COLUMN: it stays in `POLICY_KEYS`, else it lands in
   the option store.
-- `NON_SEMANTIC_POLICY_KEYS` (`@authup/access`) must keep `pathId` and `path`:
-  `isPolicyEquivalent` compares whole rows, so identical policies in different
+- `POLICY_NON_SEMANTIC_FIELDS` (`core/entities/policy/constants.ts`) must keep `pathId` and `path`:
+  `grantDominates` and `isSameGrant` compare every other field, so identical policies in different
   folders would stop matching in the superset check and refuse role
   assignments.
 
