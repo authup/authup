@@ -105,7 +105,7 @@
         "unplugin-vue": "^8.0.1",
         "validup": "^3.0.0",
         "vitest": "^5.1.1",
-        "vue": "^3.5.47",
+        "vue": "^3.5.48",
         "vue-router": "^5.7.1",
         "vue-tsc": "^3.4.1"
     },
@@ -131,7 +131,7 @@
         "ilingo": "^6.2.3",
         "pinia": "^4.1.0",
         "validup": "^3.0.0",
-        "vue": "^3.5.47",
+        "vue": "^3.5.48",
         "vue-router": "^5.7.1"
     },
     "publishConfig": {
