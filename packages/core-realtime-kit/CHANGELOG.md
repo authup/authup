@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.0-beta.81](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.81) (2026-12-21)
+
+
+### Bug Fixes
+
+* prepare v1.0.0-beta.81 (merge unreleased migrations, review follow-ups, versions) ([#4158](https://github.com/authup/authup/issues/4158)) ([d5d5d72](https://github.com/authup/authup/commit/d5d5d7263966a1c0656dca76f388127dcfa077b9))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 

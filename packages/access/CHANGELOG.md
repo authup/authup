@@ -1,5 +1,48 @@
 # Changelog
 
+## [1.0.0-beta.81](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.81) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **access:** a caller comparing policies that carry fields which do not affect evaluation has to name them. See "grantDominates and isSameGrant no longer know the fields of a stored policy" in docs/src/guide/deployment/upgrading.md.
+* **access:** the renamed exports are listed under "@authup/access exports fewer names" in docs/src/guide/deployment/upgrading.md.
+* **access:** the renamed exports are listed under "@authup/access exports fewer names" in docs/src/guide/deployment/upgrading.md.
+* **access:** see "@authup/access exports fewer names" and "The default permissionBinding evaluator checks the identity's grants" in docs/src/guide/deployment/upgrading.md.
+* **access:** see "@authup/access exports fewer names" and "The default permissionBinding evaluator checks the identity's grants" in docs/src/guide/deployment/upgrading.md.
+* Creating a folder without a realm (`realmId` absent or `null`) creates a global folder instead of one in the realm of the actor. Send `realmId`, or create it through `/realms/:realmId/paths`.
+* system.permission-binding, system.client-owned, system.client-names-self-manage and system.user-names-self-manage are now system.permission_binding, system.client_owned, system.client_names_self_manage and system.user_names_self_manage. Update a provisioning file that names one of them.
+
+### Features
+
+* add a client_name token claim and regroup the access package ([#4145](https://github.com/authup/authup/issues/4145)) ([acf484c](https://github.com/authup/authup/commit/acf484c642060d72ff2d0eb021c5771dd8dd422e))
+* add global folders and file roles, permissions and policies ([#4133](https://github.com/authup/authup/issues/4133)) ([216b478](https://github.com/authup/authup/commit/216b47836556a53c56e68814032d51d63d6404f4))
+
+
+### Bug Fixes
+
+* **access:** apply invert for custom policy types ([#4151](https://github.com/authup/authup/issues/4151)) ([da09535](https://github.com/authup/authup/commit/da09535801e626da24d58f9fc38d3712f8b8cf54))
+* **deps:** bump the minorandpatch group across 1 directory with 16 updates ([#4130](https://github.com/authup/authup/issues/4130)) ([32cb038](https://github.com/authup/authup/commit/32cb0386ef8fa28fc1a85bcca659b39a8811412e))
+* prepare v1.0.0-beta.81 (merge unreleased migrations, review follow-ups, versions) ([#4158](https://github.com/authup/authup/issues/4158)) ([d5d5d72](https://github.com/authup/authup/commit/d5d5d7263966a1c0656dca76f388127dcfa077b9))
+
+
+### Code Refactoring
+
+* **access:** define a policy, not a policy type ([#4152](https://github.com/authup/authup/issues/4152)) ([5c9b87b](https://github.com/authup/authup/commit/5c9b87ba5ad4a9cba0add3164a254676550b04cc))
+* **access:** let the caller name the policy fields a compare ignores ([#4154](https://github.com/authup/authup/issues/4154)) ([62913a3](https://github.com/authup/authup/commit/62913a35dc64f80e8fcbad68aa5db00c7a85f7d1))
+* **access:** name a permission with its policies and reach a grant ([#4147](https://github.com/authup/authup/issues/4147)) ([f4b9867](https://github.com/authup/authup/commit/f4b9867a5a9379426e8b14ca7d818319478b06b3))
+* **access:** split the policy type into BasePolicy and AnyPolicy ([#4153](https://github.com/authup/authup/issues/4153)) ([3e859c4](https://github.com/authup/authup/commit/3e859c4566a74ac3976292014e5b749d2fec5167))
+* **access:** trim the public api and check grants by default ([#4146](https://github.com/authup/authup/issues/4146)) ([30b5bfd](https://github.com/authup/authup/commit/30b5bfda801e6e9a6f3398e18060423a2a2bb891))
+* use snake_case names for the built-in policies ([#4129](https://github.com/authup/authup/issues/4129)) ([5c20cde](https://github.com/authup/authup/commit/5c20cdef0f2b4f07fc079a6fc34a1b8b00b702e4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/errors bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 
