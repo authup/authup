@@ -153,6 +153,33 @@ describe('core/store (user storage)', () => {
         expect(store.user).toBeNull();
     });
 
+    it('goes on without a user when the storage is not available', async () => {
+        const descriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+
+        Object.defineProperty(window, 'localStorage', {
+            configurable: true,
+            get: () => {
+                throw new Error('The operation is insecure.');
+            },
+        });
+
+        try {
+            const store = buildApp({ seed: TOKEN_SEED });
+
+            expect(store.user).toBeNull();
+
+            await store.resolve();
+
+            expect(store.user).toMatchObject({ id: STORED_USER.id });
+        } finally {
+            if (descriptor) {
+                Object.defineProperty(window, 'localStorage', descriptor);
+            } else {
+                Reflect.deleteProperty(window, 'localStorage');
+            }
+        }
+    });
+
     it('neither reads nor writes the storage when the option is off', async () => {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(STORED_USER));
 
