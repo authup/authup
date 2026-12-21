@@ -6,38 +6,18 @@
  */
 
 /**
- * The schema and data changes of v1.0.0-beta.81 in one migration.
+ * The schema and data changes of v1.0.0-beta.81.
  *
- * Client certificate identities: `auth_client_certificate_identities` holds the
- * trust anchor and the subject, DNS name or URI of a certificate a client is
- * recognised by, unique per anchor.
- *
- * Global folders and filed definitions: `auth_paths.realm_id` becomes nullable
- * (NULL = a global folder), and `auth_roles`, `auth_permissions` and
- * `auth_policies` gain a `path_id` that is cleared when the folder is deleted.
- * The expression index `IDX_auth_paths_global_path` (#3559, the one
- * hand-written DDL statement, since an index over an expression cannot be
- * described in entity metadata) covers the tuple of UNIQUE(path, realm_id)
- * with the NULL coalesced, so two global folders with one path collide. The
- * DDL around it is generated. No duplicate check precedes it: every existing
- * folder has a realm, where the unique key already holds.
- *
- * Snake_case names for the built-in policies (#3909), like the built-in
- * permissions, roles and scopes. Renaming the rows keeps their ids, so the
- * permissions and grants bound to them keep their policy; provisioning alone
- * would create new rows and leave the old ones bound. A global name is unique,
- * so the row is the built-in policy even where an override cleared `built_in`.
- * A global policy already carrying one of the target names would collide with
- * the unique index over global names, so both directions refuse before any
- * statement runs and name the policy.
- *
- * The built-in `identity` scope becomes `profile`, its OpenID Connect name. The
- * row keeps its id, so a client bound to it stays bound. Where an operator
- * already created a global `profile` scope, the bindings move to that one; a
- * revert then names the merged scope `identity` and does not split it again.
- *
- * `down()` restores NOT NULL on `auth_paths.realm_id`. While a global folder
- * exists, it refuses before any statement runs.
+ * - `auth_client_certificate_identities`: the trust anchor and the subject, DNS
+ *   name or URI of a certificate a client is recognised by.
+ * - Global folders: `auth_paths.realm_id` becomes nullable (NULL = global), and
+ *   `auth_roles`, `auth_permissions` and `auth_policies` gain a `path_id`. The
+ *   expression index `IDX_auth_paths_global_path` (#3559) is the one
+ *   hand-written DDL statement; `down()` refuses while a global folder exists.
+ * - The built-in policies get snake_case names (#3909). The rows keep their
+ *   ids, so permissions and grants keep their policy.
+ * - The built-in `identity` scope becomes `profile`. Where a global `profile`
+ *   scope exists already, the client bindings move to it.
  */
 
 import type { MigrationInterface, QueryRunner } from 'typeorm';
@@ -49,59 +29,18 @@ const POLICY_NAMES: [string, string][] = [
     ['system.user-names-self-manage', 'system.user_names_self_manage'],
 ];
 
-async function hasGlobalPolicy(queryRunner: QueryRunner, name: string): Promise<boolean> {
-    const rows = await queryRunner.query(`
-        SELECT id
-        FROM auth_policies
-        WHERE name = '${name}'
-          AND realm_id IS NULL
-          AND client_id IS NULL
-    `);
-
-    return rows.length > 0;
-}
-
-async function assertPoliciesRenamable(queryRunner: QueryRunner, names: [string, string][]): Promise<void> {
-    for (const [from, to] of names) {
-        if (await hasGlobalPolicy(queryRunner, from) && await hasGlobalPolicy(queryRunner, to)) {
-            throw new Error(`The global policy '${from}' cannot be renamed to '${to}': a global policy of that name exists. Rename or delete it first.`);
-        }
-    }
-}
-
-async function renamePolicies(queryRunner: QueryRunner, names: [string, string][]): Promise<void> {
-    for (const [from, to] of names) {
-        await queryRunner.query(`
-            UPDATE auth_policies
-            SET name = '${to}'
-            WHERE name = '${from}'
-              AND realm_id IS NULL
-              AND client_id IS NULL
-        `);
-    }
-}
-
-function invertNames(names: [string, string][]): [string, string][] {
-    return names.map(([from, to]) => [to, from]);
-}
-
-async function findScopeId(queryRunner: QueryRunner, name: string): Promise<string | undefined> {
-    const [row] = await queryRunner.query(`SELECT id FROM auth_scopes WHERE name = '${name}' AND realm_id IS NULL`);
-
-    return row?.id;
-}
-
 async function renameScope(queryRunner: QueryRunner, from: string, to: string): Promise<void> {
-    const source = await findScopeId(queryRunner, from);
+    const find = (name: string) => queryRunner.query(`SELECT id FROM auth_scopes WHERE name = '${name}' AND realm_id IS NULL`);
+
+    const [source] = await find(from);
+    const [target] = await find(to);
 
     if (!source) {
         return;
     }
 
-    const target = await findScopeId(queryRunner, to);
-
     if (!target) {
-        await queryRunner.query(`UPDATE auth_scopes SET name = '${to}' WHERE id = '${source}'`);
+        await queryRunner.query(`UPDATE auth_scopes SET name = '${to}' WHERE id = '${source.id}'`);
 
         return;
     }
@@ -109,23 +48,21 @@ async function renameScope(queryRunner: QueryRunner, from: string, to: string): 
     // the nested select: mysql refuses to read the table it deletes from
     await queryRunner.query(`
         DELETE FROM auth_client_scopes
-        WHERE scope_id = '${source}'
+        WHERE scope_id = '${source.id}'
           AND client_id IN (
               SELECT client_id FROM (
-                  SELECT client_id FROM auth_client_scopes WHERE scope_id = '${target}'
+                  SELECT client_id FROM auth_client_scopes WHERE scope_id = '${target.id}'
               ) bound
           )
     `);
-    await queryRunner.query(`UPDATE auth_client_scopes SET scope_id = '${target}' WHERE scope_id = '${source}'`);
-    await queryRunner.query(`DELETE FROM auth_scopes WHERE id = '${source}'`);
+    await queryRunner.query(`UPDATE auth_client_scopes SET scope_id = '${target.id}' WHERE scope_id = '${source.id}'`);
+    await queryRunner.query(`DELETE FROM auth_scopes WHERE id = '${source.id}'`);
 }
 
 export class ClientCertificatesGlobalFoldersAndRenames1797510475074 implements MigrationInterface {
     name = 'ClientCertificatesGlobalFoldersAndRenames1797510475074';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        await assertPoliciesRenamable(queryRunner, POLICY_NAMES);
-
         await queryRunner.query(`
             CREATE TABLE "auth_client_certificate_identities" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -225,7 +162,10 @@ export class ClientCertificatesGlobalFoldersAndRenames1797510475074 implements M
             CREATE UNIQUE INDEX "IDX_auth_paths_global_path" ON "auth_paths" ("path", (COALESCE("realm_id"::text, '')))
         `);
 
-        await renamePolicies(queryRunner, POLICY_NAMES);
+        for (const [from, to] of POLICY_NAMES) {
+            await queryRunner.query(`UPDATE auth_policies SET name = '${to}' WHERE name = '${from}' AND realm_id IS NULL AND client_id IS NULL`);
+        }
+
         await renameScope(queryRunner, 'identity', 'profile');
     }
 
@@ -241,10 +181,11 @@ export class ClientCertificatesGlobalFoldersAndRenames1797510475074 implements M
             throw new Error('Global folders exist. Delete them before reverting this migration.');
         }
 
-        await assertPoliciesRenamable(queryRunner, invertNames(POLICY_NAMES));
-
         await renameScope(queryRunner, 'profile', 'identity');
-        await renamePolicies(queryRunner, invertNames(POLICY_NAMES));
+
+        for (const [from, to] of POLICY_NAMES) {
+            await queryRunner.query(`UPDATE auth_policies SET name = '${from}' WHERE name = '${to}' AND realm_id IS NULL AND client_id IS NULL`);
+        }
 
         await queryRunner.query(`
             DROP INDEX "IDX_auth_paths_global_path"

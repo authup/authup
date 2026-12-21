@@ -166,9 +166,7 @@ startup: write `profile`. Applications that request `global` see no change.
 | `system.user-names-self-manage` | `system.user_names_self_manage` |
 
 A migration renames the existing policies, so every permission and grant keeps its policy.
-`system.default` and `system.identity` are unchanged. The migration refuses to run, before it
-changes anything, while a global policy already carries one of the new names next to the old one:
-rename or delete that policy first.
+`system.default` and `system.identity` are unchanged.
 
 An sqlite database is not migrated. There the next start creates the policies under their new names
 and binds them, and the old ones stay bound as ordinary policies. Both apply, so nothing opens.
