@@ -1,13 +1,14 @@
 <script lang="ts">
 import type { Realm } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { ARealmsView } from '@authup/client-web-components';
+import { AEntityCollectionPresentationSwitch, ARealmsView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
+        AEntityCollectionPresentationSwitch,
         ARealmsView,
         EntityActivity,
     },
@@ -34,7 +35,11 @@ export default defineComponent({
                 type="realm"
                 :load="loadStats"
                 :realm-scoped="false"
-            />
+            >
+                <template #aside>
+                    <AEntityCollectionPresentationSwitch />
+                </template>
+            </EntityActivity>
         </template>
     </ARealmsView>
 </template>

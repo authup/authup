@@ -107,6 +107,27 @@ const AEntityDelete = defineComponent({
         const instance = getCurrentInstance();
         const busy = ref(false);
 
+        // Vue drops an emit once the component has unmounted, and a page
+        // change, a filter or a presentation switch can unmount it while the
+        // request runs: then the listeners bound when it started are called.
+        const settle = (
+            listener: unknown,
+            event: 'deleted' | 'failed',
+            payload: unknown,
+        ) => {
+            if (!instance?.isUnmounted) {
+                ctx.emit(event, payload);
+
+                return;
+            }
+
+            for (const fn of [listener].flat()) {
+                if (typeof fn === 'function') {
+                    fn(payload);
+                }
+            }
+        };
+
         const submit = wrapFnWithBusyState(busy, async () => {
             const domainAPI = pickEntityAPI(
                 apiClient,
@@ -117,12 +138,15 @@ const AEntityDelete = defineComponent({
                 return;
             }
 
-            try {
-                const response = await domainAPI.delete(props.entityId);
+            const listeners = instance?.vnode.props ?? {};
+            const { entityId } = props;
 
-                ctx.emit('deleted', { ...response.data, id: props.entityId });
+            try {
+                const response = await domainAPI.delete(entityId);
+
+                settle(listeners.onDeleted, 'deleted', { ...response.data, id: entityId });
             } catch (e) {
-                ctx.emit('failed', e);
+                settle(listeners.onFailed, 'failed', e);
             }
         });
 

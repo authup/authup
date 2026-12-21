@@ -68,12 +68,6 @@ export default defineComponent({
             type: String,
             default: undefined,
         },
-        // List these realms next, in the order given, while no term is
-        // entered. One that can not be read is left out.
-        recentIds: {
-            type: Array as PropType<string[]>,
-            default: () => [],
-        },
         // Focus the search input once it renders.
         focusSearch: {
             type: Boolean,
@@ -100,7 +94,6 @@ export default defineComponent({
         // realms the unfiltered read reported: decides whether to search
         const total = ref(0);
         const pinned = ref<Realm | null>(null);
-        const recent = ref<Realm[]>([]);
         const searchInput = ref<{ focus: () => void } | null>(null);
         const busy = ref(false);
         // False until the first load settles. The SSR pass and the first
@@ -160,30 +153,6 @@ export default defineComponent({
 
         watch(() => props.pinnedId, () => pin(items.value));
 
-        // The recent realms, those beyond the page the list reads fetched on
-        // their own; a failed read leaves them out.
-        const readRecent = async (candidates: Realm[]) : Promise<Realm[]> => {
-            const byId = new Map(candidates.map((realm) => [realm.id, realm]));
-            const missing = props.recentIds.filter((id) => !byId.has(id));
-
-            if (missing.length > 0) {
-                try {
-                    const { data } = await client.realm.getMany(defineQuery<Realm>({
-                        filters: { id: missing },
-                        pagination: { limit: missing.length },
-                    }));
-
-                    data.forEach((realm) => byId.set(realm.id, realm));
-                } catch {
-                    // listed without them
-                }
-            }
-
-            return props.recentIds
-                .map((id) => byId.get(id))
-                .filter((realm) => !!realm);
-        };
-
         const load = async (term = '') => {
             const current = ++generation;
 
@@ -207,17 +176,10 @@ export default defineComponent({
                     total.value = response.meta?.total ?? response.data.length;
                 }
 
-                const [recentRealms] = await Promise.all([
-                    term ? [] : readRecent(response.data),
-                    pin(response.data),
-                ]);
+                await pin(response.data);
 
                 if (current !== generation) {
                     return;
-                }
-
-                if (!term) {
-                    recent.value = recentRealms;
                 }
 
                 if (!term && props.autoSelectSingle && items.value.length === 1) {
@@ -276,10 +238,8 @@ export default defineComponent({
 
         const filtered = computed(() => {
             const first = pinned.value ? [pinned.value] : [];
-            const next = searching.value ? [] : recent.value.filter((realm) => realm.id !== pinned.value?.id);
-            const leading = new Set([...first, ...next].map((realm) => realm.id));
 
-            return [...first, ...next, ...matched.value.filter((realm) => !leading.has(realm.id))];
+            return [...first, ...matched.value.filter((realm) => realm.id !== pinned.value?.id)];
         });
 
         const labelFor = (realm: Realm) => realm.displayName || realm.name;

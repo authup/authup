@@ -19,43 +19,47 @@ import {
 } from 'vue';
 import { PATH_SCOPE_QUERY_KEY, usePathScope } from '../path-scope/index.ts';
 import type {
-    EntityDataView,
-    EntityDataViewFilterKey,
-    EntityDataViewFilterValues,
-    EntityDataViewFilters,
-    EntityDataViewOptions,
+    EntityCollectionPresentation,
+    EntityCollectionView,
+    EntityCollectionViewFilterKey,
+    EntityCollectionViewFilterValues,
+    EntityCollectionViewFilters,
+    EntityCollectionViewOptions,
 } from './types.ts';
 
-const DATA_VIEW_STORE_KEY : InjectionKey<FilterStore> = Symbol.for('AuthupDataViewStore');
+const ENTITY_COLLECTION_VIEW_STORE_KEY : InjectionKey<FilterStore> = Symbol.for('AuthupEntityCollectionViewStore');
+
+/** The store key of the presentation a view draws its page in. */
+export const ENTITY_COLLECTION_VIEW_PRESENTATION_KEY = 'presentation';
 
 /** The rows of one page, the collection manager's own default. */
-export const DATA_VIEW_PAGE_LIMIT = 10;
+export const ENTITY_COLLECTION_VIEW_PAGE_LIMIT = 10;
 
 /**
- * Where the data views below (or of the whole app) keep their filters, sort
+ * Where the entity views below (or of the whole app) keep their filters, sort
  * and folder. The admin console provides the route query, so a view can be
  * shared as a link; a host that owns its URL provides nothing, and every
  * view keeps its state in memory.
  */
-export function provideDataViewStore(store: FilterStore, app?: App) : void {
+export function provideEntityCollectionViewStore(store: FilterStore, app?: App) : void {
     if (app) {
-        app.provide(DATA_VIEW_STORE_KEY, store);
+        app.provide(ENTITY_COLLECTION_VIEW_STORE_KEY, store);
 
         return;
     }
 
-    provide(DATA_VIEW_STORE_KEY, store);
+    provide(ENTITY_COLLECTION_VIEW_STORE_KEY, store);
 }
 
-export function injectDataViewStore() : FilterStore {
+export function injectEntityCollectionViewStore() : FilterStore {
     const store = hasInjectionContext() ?
-        inject(DATA_VIEW_STORE_KEY, undefined) :
+        inject(ENTITY_COLLECTION_VIEW_STORE_KEY, undefined) :
         undefined;
 
     return store ?? createMemoryFilterStore();
 }
 
-function isFilterKeyList(input: EntityDataViewFilters) : input is readonly string[] {
+function isFilterKeyList(input: EntityCollectionViewFilters) : input is readonly string[] {
     return Array.isArray(input);
 }
 
@@ -70,25 +74,25 @@ export function toQuerySorts(state: TableSortState) : Record<string, 'ASC' | 'DE
 }
 
 /**
- * The state of one entity data view: its filters, its table sort and,
+ * The state of one entity collection view: its filters, its table sort and,
  * optionally, its folder scope, all kept in one store so that no write
  * drops another's keys.
  */
-export function useEntityDataView<const K extends string>(
-    options: EntityDataViewOptions<readonly K[]>,
+export function useEntityCollectionView<const K extends string>(
+    options: EntityCollectionViewOptions<readonly K[]>,
     source?: FilterStore,
-) : EntityDataView<K>;
-export function useEntityDataView<const S extends FilterStateSchema>(
-    options: EntityDataViewOptions<S>,
+) : EntityCollectionView<K>;
+export function useEntityCollectionView<const S extends FilterStateSchema>(
+    options: EntityCollectionViewOptions<S>,
     source?: FilterStore,
-) : EntityDataView<EntityDataViewFilterKey<S>, EntityDataViewFilterValues<S>>;
-export function useEntityDataView(
-    options: EntityDataViewOptions<EntityDataViewFilters>,
-    source: FilterStore = injectDataViewStore(),
-) : EntityDataView<string, Record<string, unknown>> {
+) : EntityCollectionView<EntityCollectionViewFilterKey<S>, EntityCollectionViewFilterValues<S>>;
+export function useEntityCollectionView(
+    options: EntityCollectionViewOptions<EntityCollectionViewFilters>,
+    source: FilterStore = injectEntityCollectionViewStore(),
+) : EntityCollectionView<string, Record<string, unknown>> {
     // Every write below goes through the pagination's store, so a changed
     // filter, sort or folder returns to page 1 in the same write.
-    const pagination = usePaginationState(source, { limit: DATA_VIEW_PAGE_LIMIT });
+    const pagination = usePaginationState(source, { limit: ENTITY_COLLECTION_VIEW_PAGE_LIMIT });
     const { store } = pagination;
 
     const pathScope = options.pathScope ?
@@ -116,6 +120,19 @@ export function useEntityDataView(
         multiple: options.sort.multiple,
     });
 
+    const presentations : readonly EntityCollectionPresentation[] = options.presentations ?? ['table'];
+    const [presentationDefault] = presentations;
+
+    // Written to the source, not through the pagination: switching how the
+    // page is drawn keeps the page.
+    const presentation = computed<EntityCollectionPresentation>({
+        get: () => presentations.find((entry) => entry === source.values.value[ENTITY_COLLECTION_VIEW_PRESENTATION_KEY]) ??
+            presentationDefault,
+        set: (value) => {
+            void source.set({ [ENTITY_COLLECTION_VIEW_PRESENTATION_KEY]: value === presentationDefault ? '' : value });
+        },
+    });
+
     return {
         store,
         pagination,
@@ -124,6 +141,8 @@ export function useEntityDataView(
         sort: state,
         sorts: computed(() => toQuerySorts(state.value)),
         multiSort: !!options.sort.multiple,
+        presentations,
+        presentation,
         pathScope,
         pending: computed(() => !!pathScope && pathScope.pending.value),
     };

@@ -1,0 +1,129 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+/*
+ * The entity collection view (`AEntityCollectionView`): its presentation
+ * switch and the grid presentation (`AEntityGrid`, `AEntityCard`). Flat
+ * chrome, matching the table: a card is a bordered cell without a fill of
+ * its own.
+ */
+@layer components {
+    .a-entity-collection-view-presentations {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 0.5rem;
+    }
+
+    .a-entity-collection-presentation-switch {
+        display: flex;
+        gap: 0.25rem;
+    }
+
+    .a-entity-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+        gap: 1rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .a-entity-grid[aria-busy="true"] {
+        opacity: 0.6;
+    }
+
+    .a-entity-grid-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        min-width: 0;
+        padding: 1rem 1.125rem;
+        border: 1px solid var(--vc-color-border);
+        border-radius: 0.375rem;
+    }
+
+    .a-entity-card {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 0.875rem;
+        min-width: 0;
+    }
+
+    .a-entity-card-header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .a-entity-card-avatar {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 9999px;
+        background: var(--authup-entity-card-avatar-background);
+        color: var(--authup-entity-card-avatar-color);
+        font-size: 0.9375rem;
+        font-weight: 600;
+    }
+
+    .a-entity-card-heading {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .a-entity-card-title {
+        overflow: hidden;
+        font-size: 1rem;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .a-entity-card-subtitle {
+        overflow: hidden;
+        color: var(--vc-color-fg-muted);
+        font-size: 0.8125rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .a-entity-card-aside {
+        display: flex;
+        flex-shrink: 0;
+        gap: 0.25rem;
+    }
+
+    .a-entity-card-facts {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 0.375rem 1rem;
+        margin: 0;
+        font-size: 0.875rem;
+    }
+
+    .a-entity-card-facts dt {
+        color: var(--vc-color-fg-muted);
+    }
+
+    .a-entity-card-facts dd {
+        overflow: hidden;
+        margin: 0;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .a-entity-card-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.25rem;
+        margin-top: auto;
+    }
+}

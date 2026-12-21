@@ -6,7 +6,7 @@
  */
 
 export * from './client-owner/index.ts';
-export * from './data-view/index.ts';
+export * from './entity-collection-view/index.ts';
 export * from './filter-condition/index.ts';
 export * from './assignment-defaults/index.ts';
 export * from './filter-defaults/index.ts';

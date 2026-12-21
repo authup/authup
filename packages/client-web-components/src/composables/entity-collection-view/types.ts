@@ -12,7 +12,7 @@ import type { TableSortState } from '@vuecs/table';
 import type { ComputedRef, WritableComputedRef } from 'vue';
 import type { PathScope, PathScopeContext } from '../path-scope/index.ts';
 
-export type EntityDataViewSortOptions = {
+export type EntityCollectionViewSortOptions = {
     /**
      * The keys the entity's sort schema allows (server-core
      * `core/entities/<entity>/schema.ts`). Anything else in the store is
@@ -32,27 +32,35 @@ export type EntityDataViewSortOptions = {
  * The filter keys a view reads from its store: a list (every value the raw
  * store string) or a schema with a `storeParam` per key (typed values).
  */
-export type EntityDataViewFilters = readonly string[] | FilterStateSchema;
+export type EntityCollectionViewFilters = readonly string[] | FilterStateSchema;
 
-/** The filter keys of {@link EntityDataViewFilters}. */
-export type EntityDataViewFilterKey<F extends EntityDataViewFilters> = F extends readonly (infer K)[] ?
+/** The filter keys of {@link EntityCollectionViewFilters}. */
+export type EntityCollectionViewFilterKey<F extends EntityCollectionViewFilters> = F extends readonly (infer K)[] ?
     K & string :
     keyof F & string;
 
-/** The value per filter key of {@link EntityDataViewFilters}. */
-export type EntityDataViewFilterValues<F extends EntityDataViewFilters> = F extends readonly string[] ?
-    Record<EntityDataViewFilterKey<F>, string> :
+/** The value per filter key of {@link EntityCollectionViewFilters}. */
+export type EntityCollectionViewFilterValues<F extends EntityCollectionViewFilters> = F extends readonly string[] ?
+    Record<EntityCollectionViewFilterKey<F>, string> :
     { [P in keyof F & string]: StoreParamValue<F[P]> };
 
-export type EntityDataViewOptions<F extends EntityDataViewFilters> = {
+/** How a collection view draws its page. */
+export type EntityCollectionPresentation = 'table' | 'grid';
+
+export type EntityCollectionViewOptions<F extends EntityCollectionViewFilters> = {
     /** The filter keys the view reads from its store. */
     filters: F,
-    sort: EntityDataViewSortOptions,
+    sort: EntityCollectionViewSortOptions,
     /** Scope the view to a folder (`?path=`), for entities filed in paths. */
     pathScope?: Omit<PathScopeContext, 'store'>,
+    /**
+     * The presentations the view can switch between (`?presentation=`), the first
+     * one the default. A table alone when not given.
+     */
+    presentations?: readonly EntityCollectionPresentation[],
 };
 
-export type EntityDataView<
+export type EntityCollectionView<
     K extends string,
     V extends Record<K, unknown> = Record<K, string>,
 > = {
@@ -68,6 +76,10 @@ export type EntityDataView<
     /** The same order as rapiq sorts, for the view's query. */
     sorts: ComputedRef<Record<string, 'ASC' | 'DESC'>>,
     multiSort: boolean,
+    /** The presentations the view offers, the first one the default. */
+    presentations: readonly EntityCollectionPresentation[],
+    /** The presentation the page is drawn in. */
+    presentation: WritableComputedRef<EntityCollectionPresentation>,
     pathScope?: PathScope,
     /** True while the view must not load (a folder is still resolving). */
     pending: ComputedRef<boolean>,

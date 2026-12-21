@@ -1,13 +1,14 @@
 <script lang="ts">
 import type { Session } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { ASessionsView } from '@authup/client-web-components';
+import { AEntityCollectionPresentationSwitch, ASessionsView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
+        AEntityCollectionPresentationSwitch,
         ASessionsView,
         EntityActivity,
     },
@@ -37,7 +38,11 @@ export default defineComponent({
             <EntityActivity
                 type="session"
                 :load="loadStats"
-            />
+            >
+                <template #aside>
+                    <AEntityCollectionPresentationSwitch />
+                </template>
+            </EntityActivity>
         </template>
     </ASessionsView>
 </template>

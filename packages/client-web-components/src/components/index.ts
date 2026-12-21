@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-export * from './data-view/index.ts';
+export * from './entity-collection-view/index.ts';
 export * from './entities/index.ts';
 export * from './junction/index.ts';
 export * from './landing/index.ts';

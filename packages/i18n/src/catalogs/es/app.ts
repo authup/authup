@@ -62,7 +62,6 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.ACTIVITY_CREATED]: 'Creados',
     [TranslatorTranslationAppKey.ACTIVITY_UPDATED]: 'Actualizados',
     [TranslatorTranslationAppKey.ACTIVITY_DELETED]: 'Eliminados',
-    [TranslatorTranslationAppKey.ACTIVITY_SOURCE]: 'Las creaciones, actualizaciones y eliminaciones se cuentan a partir del registro de auditoría.',
     [TranslatorTranslationAppKey.ACTIVITY_IN_DAYS]: 'en {{days}} días',
     [TranslatorTranslationAppKey.ACTIVITY_IN_HOURS]: 'en {{hours}} horas',
     [TranslatorTranslationAppKey.ACTIVITY_ALL_TIME]: 'desde siempre',
@@ -116,6 +115,10 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.LIGHT_MODE]: 'Claro',
     [TranslatorTranslationAppKey.DARK_MODE]: 'Oscuro',
     [TranslatorTranslationAppKey.SWITCH_REALM]: 'Cambiar de realm',
+    [TranslatorTranslationAppKey.REALM_MANAGING]: 'Realm gestionado',
+    [TranslatorTranslationAppKey.REALM_OWN]: 'Tu realm',
+    [TranslatorTranslationAppKey.REALM_RECENT]: 'Usados recientemente',
+    [TranslatorTranslationAppKey.REALM_SWITCH]: 'Cambiar',
 
     [TranslatorTranslationAppKey.SESSION_RENEW]: 'La sesión se renovará en {countdown}.',
     [TranslatorTranslationAppKey.MINUTES]: 'minuto(s)',
@@ -183,6 +186,9 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'Hay demasiadas carpetas para mostrarlas todas, por lo que el árbol está incompleto.',
     [TranslatorTranslationAppKey.PATH_SCOPE_FAILED]: 'No se pudo cargar la carpeta, por lo que no se muestra nada.',
     [TranslatorTranslationAppKey.PATH_SCOPE_MISSING]: 'Esta carpeta ya no existe, por lo que no se muestra nada.',
+    [TranslatorTranslationAppKey.PRESENTATION]: 'Vista',
+    [TranslatorTranslationAppKey.PRESENTATION_GRID]: 'Cuadrícula',
+    [TranslatorTranslationAppKey.PRESENTATION_TABLE]: 'Tabla',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: definePlural({
         one: 'Esto elimina la carpeta y {{count}} subcarpeta.',
         other: 'Esto elimina la carpeta y {{count}} subcarpetas.',

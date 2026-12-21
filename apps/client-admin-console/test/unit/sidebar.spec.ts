@@ -98,19 +98,17 @@ async function mountSidebar(pinia = createPinia(), drawer = false) {
 }
 
 describe('components/sidebar', () => {
-    it('should open the realm switcher in a popover', async () => {
+    it('should pin the realm switcher to the foot, above the session row', async () => {
         const wrapper = await mountSidebar();
         const switcher = wrapper.findComponent(ARealmSwitcher);
 
-        expect(switcher.props()).toMatchObject({ mode: 'popover' });
-        // pinned above the scrolling list
-        expect(switcher.element.nextElementSibling?.classList.contains('sidebar-body')).toBe(true);
+        expect(switcher.element.previousElementSibling?.classList.contains('sidebar-body')).toBe(true);
     });
 
-    it('should expand the realm switcher inline in the drawer', async () => {
+    it('should pin the realm switcher to the foot of the drawer too', async () => {
         const wrapper = await mountSidebar(createPinia(), true);
 
-        expect(wrapper.findComponent(ARealmSwitcher).props()).toMatchObject({ mode: 'inline' });
+        expect(wrapper.findComponent(ARealmSwitcher).exists()).toBe(true);
     });
 
     // The resolver awaits its permission checks, so only the watch list
@@ -135,8 +133,9 @@ describe('components/sidebar', () => {
         const row = wrapper.find('.sidebar-session');
 
         expect(row.exists()).toBe(true);
-        // pinned after the scrolling list, not inside it
-        expect(row.element.previousElementSibling?.classList.contains('sidebar-body')).toBe(true);
+        // pinned after the scrolling list and the realm switcher, not inside the list
+        expect(row.element.previousElementSibling).toBe(wrapper.findComponent(ARealmSwitcher).element);
+        expect(row.element.previousElementSibling?.previousElementSibling?.classList.contains('sidebar-body')).toBe(true);
 
         const account = row.find('.sidebar-session-account');
 

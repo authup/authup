@@ -1,4 +1,7 @@
-<script lang="ts">
+<script setup lang="ts">
+/** The AIdentityProviders list with its filter rail, search, sorting and URL state. */
+import type { VNode } from 'vue';
+import type { EntityCollectionViewBodySlotProps } from '../../entity-collection-view/types.ts';
 import type { IdentityProvider } from '@authup/core-kit';
 import { EntityType, IdentityProviderProtocol, PermissionName } from '@authup/core-kit';
 import {
@@ -19,6 +22,7 @@ import {
 import type { ICondition } from '@rapiq/core';
 import { defineQuery } from '@rapiq/core';
 import { VCButton } from '@vuecs/button';
+import { VCBadge } from '@vuecs/elements';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import { VCFilterChoice, VCFilterField, VCFilterSearch } from '@vuecs/filters';
 import type { FormOption } from '@vuecs/forms';
@@ -28,9 +32,8 @@ import { VCTimeago } from '@vuecs/timeago';
 import type { TableColumn } from '@vuecs/table';
 import { withSortableColumns } from '@vuecs/table';
 import { storeToRefs } from 'pinia';
-import type { PropType } from 'vue';
-import { computed, defineComponent } from 'vue';
-import { useEntityDataView } from '../../../composables/data-view/index.ts';
+import { computed, useSlots } from 'vue';
+import { useEntityCollectionView } from '../../../composables/entity-collection-view/index.ts';
 import {
     FILTER_NAME_SEARCH_FIELDS,
     buildFilterBooleanCondition,
@@ -38,207 +41,253 @@ import {
     buildFilterValueCondition,
     composeFilters,
 } from '../../../composables/filter-condition/index.ts';
-import AEntityDataView from '../../data-view/AEntityDataView.vue';
+import AEntityCard from '../../entity-collection-view/AEntityCard.vue';
+import AEntityGrid from '../../entity-collection-view/AEntityGrid.vue';
+import AEntityTable from '../../entity-collection-view/AEntityTable.vue';
+import AEntityCollectionView from '../../entity-collection-view/AEntityCollectionView.vue';
 
 const FILTER_KEYS = ['q', 'in', 'protocol', 'enabled'] as const;
 
 const SORT_KEYS = ['name', 'createdAt', 'updatedAt'];
 
-/** The AIdentityProviders list with its filter rail, search, sorting and URL state. */
-export default defineComponent({
-    components: {
-        AEntityDataView,
-        AEntityDelete,
-        AIdentityProviderIcon,
-        VCButton,
-        VCFilterChoice,
-        VCFilterField,
-        VCFilterSearch,
-        VCIcon,
-        VCTimeago,
-    },
-    props: {
-        /** A condition the view always applies. */
-        filter: {
-            type: Object as PropType<ICondition>,
-            default: undefined,
-        },
-        /** The details link of a row; without it the row has none. */
-        recordTo: {
-            type: Function as PropType<(row: IdentityProvider) => string>,
-            default: undefined,
-        },
-        /** Hide the delete action, whatever the actor may do. */
-        readOnly: {
-            type: Boolean,
-            default: false,
-        },
-        placement: {
-            type: String as PropType<FilterLayoutPlacement>,
-            default: 'right',
-        },
-    },
-    emits: ['deleted'],
-    setup(props, { emit }) {
-        const store = injectStore();
-        const { realmManagementId } = storeToRefs(store);
-
-        const view = useEntityDataView({
-            filters: FILTER_KEYS,
-            sort: { allowed: SORT_KEYS, multiple: true },
-        });
-
-        const searchEntityNames = useEntityNameSearch();
-
-        const query = computed(() => {
-            const values = view.filter.values.value;
-
-            return defineQuery<IdentityProvider>({
-                sorts: view.sorts.value,
-                filters: composeFilters({ realmId: [realmManagementId.value ?? null, null] }, [
-                    props.filter,
-                    buildFilterSearchCondition({
-                        type: EntityType.IDENTITY_PROVIDER,
-                        text: values.q,
-                        field: values.in,
-                        fields: FILTER_NAME_SEARCH_FIELDS,
-                        names: searchEntityNames,
-                    }),
-                    buildFilterValueCondition('protocol', values.protocol),
-                    buildFilterBooleanCondition('enabled', values.enabled),
-                ]),
-            });
-        });
-
-        const protocolOptions : FormOption[] = Object.values(IdentityProviderProtocol)
-            .map((value) => ({ value, label: value }));
-
-        const canUpdate = usePermissionCheck({ name: PermissionName.IDENTITY_PROVIDER_UPDATE });
-        const canDelete = usePermissionCheck({ name: PermissionName.IDENTITY_PROVIDER_DELETE });
-
-        const translations = useTranslations([
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.PROTOCOL },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.ENABLED },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
-            { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.UPDATED_AT },
-            { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.YES },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_NO },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
-        ]);
-
-        const searchFields = computed<FormOption[]>(() => [
-            { value: 'name', label: translations.name },
-            { value: 'displayName', label: translations.displayName },
-        ]);
-
-        const enabledOptions = computed<FormOption[]>(() => [
-            { value: 'true', label: translations.yes },
-            { value: 'false', label: translations.filterNo },
-        ]);
-
-        const columns = computed<TableColumn<IdentityProvider>[]>(() => withSortableColumns([
-            {
-                key: 'name',
-                label: translations.name,
-                headerClass: 'text-left',
-                cellClass: 'text-left',
-            },
-            {
-                key: 'protocol',
-                label: translations.protocol,
-                headerClass: 'text-left',
-                cellClass: 'text-left',
-            },
-            {
-                key: 'createdAt',
-                label: translations.createdAt,
-                headerClass: 'text-center',
-                cellClass: 'text-center',
-            },
-            {
-                key: 'updatedAt',
-                label: translations.updatedAt,
-                headerClass: 'text-center',
-                cellClass: 'text-center',
-            },
-            {
-                key: 'options',
-                label: '',
-                cellClass: 'text-center',
-            },
-        ], SORT_KEYS));
-
-        return {
-            AIdentityProviders,
-            VCLink,
-            canDelete,
-            canUpdate,
-            columns,
-            enabledOptions,
-            handleDeleted: (entity: IdentityProvider) => emit('deleted', entity),
-            protocolOptions,
-            query,
-            searchFields,
-            set: view.filter.set,
-            translations,
-            values: view.filter.values,
-            view,
-        };
-    },
+const props = withDefaults(defineProps<{
+    /** A condition the view always applies. */
+    filter?: ICondition,
+    /** The details link of a row; without it the row has none. */
+    recordTo?: (row: IdentityProvider) => string,
+    /** Hide the delete action, whatever the actor may do. */
+    readOnly?: boolean,
+    placement?: FilterLayoutPlacement,
+}>(), {
+    filter: undefined,
+    recordTo: undefined,
+    readOnly: false,
+    placement: 'right',
 });
+
+const emit = defineEmits<{
+    deleted: [entity: IdentityProvider],
+}>();
+
+defineSlots<{
+    header?: () => VNode[],
+    /** Replaces the table: draws the page itself. */
+    body?: (props: EntityCollectionViewBodySlotProps<IdentityProvider>) => VNode[],
+}>();
+
+const slots = useSlots();
+
+const store = injectStore();
+const { realmManagementId } = storeToRefs(store);
+
+const view = useEntityCollectionView({
+    filters: FILTER_KEYS,
+    sort: { allowed: SORT_KEYS, multiple: true },
+    // a body the embedder draws offers no presentation to switch between
+    presentations: slots.body ? ['table'] : ['table', 'grid'],
+});
+
+const searchEntityNames = useEntityNameSearch();
+
+const query = computed(() => {
+    const values = view.filter.values.value;
+
+    return defineQuery<IdentityProvider>({
+        sorts: view.sorts.value,
+        filters: composeFilters({ realmId: [realmManagementId.value ?? null, null] }, [
+            props.filter,
+            buildFilterSearchCondition({
+                type: EntityType.IDENTITY_PROVIDER,
+                text: values.q,
+                field: values.in,
+                fields: FILTER_NAME_SEARCH_FIELDS,
+                names: searchEntityNames,
+            }),
+            buildFilterValueCondition('protocol', values.protocol),
+            buildFilterBooleanCondition('enabled', values.enabled),
+        ]),
+    });
+});
+
+const protocolOptions : FormOption[] = Object.values(IdentityProviderProtocol)
+    .map((value) => ({ value, label: value }));
+
+const canUpdate = usePermissionCheck({ name: PermissionName.IDENTITY_PROVIDER_UPDATE });
+const canDelete = usePermissionCheck({ name: PermissionName.IDENTITY_PROVIDER_DELETE });
+
+const translations = useTranslations([
+    { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.NAME },
+    { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.PROTOCOL },
+    { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.DISPLAY_NAME },
+    { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.ENABLED },
+    { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
+    { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.UPDATED_AT },
+    { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.YES },
+    { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_NO },
+    { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
+]);
+
+const searchFields = computed<FormOption[]>(() => [
+    { value: 'name', label: translations.name },
+    { value: 'displayName', label: translations.displayName },
+]);
+
+const enabledOptions = computed<FormOption[]>(() => [
+    { value: 'true', label: translations.yes },
+    { value: 'false', label: translations.filterNo },
+]);
+
+const columns = computed<TableColumn<IdentityProvider>[]>(() => withSortableColumns([
+    {
+        key: 'name',
+        label: translations.name,
+        headerClass: 'text-left',
+        cellClass: 'text-left',
+    },
+    {
+        key: 'protocol',
+        label: translations.protocol,
+        headerClass: 'text-left',
+        cellClass: 'text-left',
+    },
+    {
+        key: 'createdAt',
+        label: translations.createdAt,
+        headerClass: 'text-center',
+        cellClass: 'text-center',
+    },
+    {
+        key: 'updatedAt',
+        label: translations.updatedAt,
+        headerClass: 'text-center',
+        cellClass: 'text-center',
+    },
+    {
+        key: 'options',
+        label: '',
+        cellClass: 'text-center',
+    },
+], SORT_KEYS));
+
+const handleDeleted = (entity: IdentityProvider) => emit('deleted', entity);
+const { set } = view.filter;
+const { values } = view.filter;
 </script>
 <template>
-    <AEntityDataView
+    <AEntityCollectionView
         :view="view"
         :realtime="!filter"
         :component="AIdentityProviders"
         :query="query"
-        :columns="columns"
         :placement="placement"
         @deleted="handleDeleted"
     >
         <template #header>
             <slot name="header" />
         </template>
-        <template #cell-name="{ row }">
-            <span class="flex items-center gap-2">
-                <AIdentityProviderIcon :entity="row" />
-                {{ row.name }}
-            </span>
-        </template>
-        <template #cell-createdAt="{ row }">
-            <VCTimeago :datetime="row.createdAt" />
-        </template>
-        <template #cell-updatedAt="{ row }">
-            <VCTimeago :datetime="row.updatedAt" />
-        </template>
-        <template #cell-options="{ row, deleted }">
-            <VCButton
-                v-if="recordTo"
-                :as="VCLink"
-                :to="canUpdate ? recordTo(row) : undefined"
-                :aria-label="translations.details"
-                :title="translations.details"
-                size="sm"
-                color="primary"
-                variant="outline"
-                class="me-1"
-                :disabled="!canUpdate"
-            >
-                <template #leading>
-                    <VCIcon name="fa6-solid:bars" />
-                </template>
-            </VCButton>
-            <AEntityDelete
-                v-if="!readOnly"
-                :entity-id="row.id"
-                entity-type="identityProvider"
-                :with-text="false"
-                :disabled="!canDelete"
-                @deleted="deleted"
+        <template #body="page">
+            <slot
+                v-if="$slots.body"
+                name="body"
+                v-bind="page"
+                :view="view"
             />
+            <AEntityGrid
+                v-else-if="view.presentation.value === 'grid'"
+                :view="view"
+                :page="page"
+                :columns="columns"
+            >
+                <template #item="{ row, deleted }">
+                    <AEntityCard
+                        :title="row.displayName || row.name"
+                        :subtitle="row.displayName ? row.name : undefined"
+                    >
+                        <template #aside>
+                            <VCBadge
+                                color="neutral"
+                                variant="soft"
+                            >
+                                {{ row.protocol }}
+                            </VCBadge>
+                        </template>
+                        <dt>{{ translations.createdAt }}</dt>
+                        <dd><VCTimeago :datetime="row.createdAt" /></dd>
+                        <dt>{{ translations.updatedAt }}</dt>
+                        <dd><VCTimeago :datetime="row.updatedAt" /></dd>
+                        <template #actions>
+                            <VCButton
+                                v-if="recordTo"
+                                :as="VCLink"
+                                :to="canUpdate ? recordTo(row) : undefined"
+                                :aria-label="translations.details"
+                                :title="translations.details"
+                                size="sm"
+                                color="primary"
+                                variant="outline"
+                                :disabled="!canUpdate"
+                            >
+                                <template #leading>
+                                    <VCIcon name="fa6-solid:bars" />
+                                </template>
+                            </VCButton>
+                            <AEntityDelete
+                                v-if="!readOnly"
+                                :entity-id="row.id"
+                                entity-type="identityProvider"
+                                :with-text="false"
+                                :disabled="!canDelete"
+                                @deleted="deleted"
+                            />
+                        </template>
+                    </AEntityCard>
+                </template>
+            </AEntityGrid>
+            <AEntityTable
+                v-else
+                :view="view"
+                :page="page"
+                :columns="columns"
+            >
+                <template #cell-name="{ row }">
+                    <span class="flex items-center gap-2">
+                        <AIdentityProviderIcon :entity="row" />
+                        {{ row.name }}
+                    </span>
+                </template>
+                <template #cell-createdAt="{ row }">
+                    <VCTimeago :datetime="row.createdAt" />
+                </template>
+                <template #cell-updatedAt="{ row }">
+                    <VCTimeago :datetime="row.updatedAt" />
+                </template>
+                <template #cell-options="{ row, deleted }">
+                    <VCButton
+                        v-if="recordTo"
+                        :as="VCLink"
+                        :to="canUpdate ? recordTo(row) : undefined"
+                        :aria-label="translations.details"
+                        :title="translations.details"
+                        size="sm"
+                        color="primary"
+                        variant="outline"
+                        class="me-1"
+                        :disabled="!canUpdate"
+                    >
+                        <template #leading>
+                            <VCIcon name="fa6-solid:bars" />
+                        </template>
+                    </VCButton>
+                    <AEntityDelete
+                        v-if="!readOnly"
+                        :entity-id="row.id"
+                        entity-type="identityProvider"
+                        :with-text="false"
+                        :disabled="!canDelete"
+                        @deleted="deleted"
+                    />
+                </template>
+            </AEntityTable>
         </template>
         <template #filters>
             <VCFilterSearch
@@ -263,5 +312,5 @@ export default defineComponent({
                 />
             </VCFilterField>
         </template>
-    </AEntityDataView>
+    </AEntityCollectionView>
 </template>

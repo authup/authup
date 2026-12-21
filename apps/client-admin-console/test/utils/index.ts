@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { provideDataViewStore } from '@authup/client-web-components';
+import { provideEntityCollectionViewStore } from '@authup/client-web-components';
 import { install } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
@@ -87,8 +87,8 @@ export async function mountPage(
             plugins: [
                 pinia,
                 router,
-                // the data views keep their state in the route query, as main.ts wires it
-                { install: (app: App) => provideDataViewStore(createRouteFilterStore(router), app) },
+                // the entity views keep their state in the route query, as main.ts wires it
+                { install: (app: App) => provideEntityCollectionViewStore(createRouteFilterStore(router), app) },
                 [vuecs, {}],
                 installOverlays,
                 installNavigation,

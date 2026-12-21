@@ -21,7 +21,7 @@ import {
     AEventsView,
     APoliciesView,
     ASessionsView,
-    provideDataViewStore,
+    provideEntityCollectionViewStore,
 } from '../../src/index.ts';
 
 const noop = () => undefined;
@@ -63,7 +63,7 @@ function mountView(component: Component, store: FilterStore, props: Record<strin
                     cookieSet: noop,
                     cookieUnset: noop,
                 }],
-                { install: (app: App) => provideDataViewStore(store, app) },
+                { install: (app: App) => provideEntityCollectionViewStore(store, app) },
             ],
         },
     });

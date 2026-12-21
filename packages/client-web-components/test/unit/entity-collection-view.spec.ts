@@ -22,8 +22,14 @@ import {
     it,
     vi,
 } from 'vitest';
-import type { App } from 'vue';
-import { AUsers, AUsersView, provideDataViewStore } from '../../src/index.ts';
+import type { App, Slot } from 'vue';
+import { h } from 'vue';
+import {
+    AEntityCollectionPresentationSwitch,
+    AUsers,
+    AUsersView,
+    provideEntityCollectionViewStore,
+} from '../../src/index.ts';
 
 const noop = () => undefined;
 
@@ -36,7 +42,7 @@ function user(id: string) {
     };
 }
 
-function mountView(store?: FilterStore, total: () => number = () => 35) {
+function mountView(store?: FilterStore, total: () => number = () => 35, slots: Record<string, Slot> = {}) {
     const urls : string[] = [];
     const pinia = createPinia();
     const httpClient = createFakeClient({
@@ -63,6 +69,7 @@ function mountView(store?: FilterStore, total: () => number = () => 35) {
     // An embedding host: no router and no provided store, so the view keeps
     // its state in memory.
     const wrapper = mount(AUsersView, {
+        slots,
         global: {
             stubs: { VCIcon: true },
             plugins: [
@@ -81,7 +88,7 @@ function mountView(store?: FilterStore, total: () => number = () => 35) {
                     cookieUnset: noop,
                 }],
                 ...(store ?
-                    [{ install: (app: App) => provideDataViewStore(store, app) }] :
+                    [{ install: (app: App) => provideEntityCollectionViewStore(store, app) }] :
                     []),
             ],
         },
@@ -129,7 +136,108 @@ describe('AUsersView', () => {
     });
 });
 
-describe('data view page', () => {
+describe('entity view body slot', () => {
+    it('should draw the page in place of the table, and still page it', async () => {
+        const store = createMemoryFilterStore();
+        const { wrapper, urls } = mountView(store, () => 35, {
+            body: ({ data, view }) => [h('ul', {
+                'data-body': '',
+                'data-sort': view.sort.value.map((entry: { key: string }) => entry.key).join(','),
+            }, data.map((row: { name: string }) => h('li', row.name)))],
+        });
+
+        await flushPromises();
+
+        expect(wrapper.find('table').exists()).toBe(false);
+        expect(wrapper.get('[data-body]').text()).toBe('alice');
+        // the embedder draws the page, so there is nothing to switch
+        expect(wrapper.find('[data-presentation]').exists()).toBe(false);
+        expect(wrapper.get('[data-body]').attributes('data-sort')).toBe('');
+
+        store.set({ sort: 'name' });
+        await flushPromises();
+
+        expect(wrapper.get('[data-body]').attributes('data-sort')).toBe('name');
+
+        store.set({ page: '2' });
+        await flushPromises();
+
+        expect(urls.at(-1)).toContain('page[offset]=10');
+        expect(wrapper.get('[data-body]').text()).toBe('last');
+    });
+
+    it('should draw the table without one', async () => {
+        const { wrapper } = mountView();
+
+        await flushPromises();
+
+        expect(wrapper.find('table').exists()).toBe(true);
+        expect(wrapper.find('[data-body]').exists()).toBe(false);
+    });
+});
+
+describe('entity collection view presentation', () => {
+    it('should switch to the grid, store it and keep the page', async () => {
+        const store = createMemoryFilterStore({ page: '2' });
+        const { wrapper } = mountView(store);
+
+        await flushPromises();
+
+        expect(wrapper.find('table').exists()).toBe(true);
+        expect(wrapper.get('[data-presentation="table"]').attributes('aria-pressed')).toBe('true');
+
+        await wrapper.get('[data-presentation="grid"]').trigger('click');
+        await flushPromises();
+
+        expect(store.values.value.presentation).toBe('grid');
+        expect(store.values.value.page).toBe('2');
+        expect(wrapper.find('table').exists()).toBe(false);
+        expect(wrapper.get('[data-entity-grid]').text()).toContain('last');
+        expect(wrapper.get('[data-presentation="grid"]').attributes('aria-pressed')).toBe('true');
+        expect(wrapper.find('[data-sort-indicators]').exists()).toBe(true);
+    });
+
+    it('should draw the grid a stored view names, and drop the key for the default', async () => {
+        const store = createMemoryFilterStore({ presentation: 'grid' });
+        const { wrapper } = mountView(store);
+
+        await flushPromises();
+
+        expect(wrapper.find('[data-entity-grid]').exists()).toBe(true);
+
+        await wrapper.get('[data-presentation="table"]').trigger('click');
+        await flushPromises();
+
+        expect(store.values.value.presentation).toBeUndefined();
+        expect(wrapper.find('table').exists()).toBe(true);
+    });
+
+    it('should replace its own switch with one placed in the header', async () => {
+        const store = createMemoryFilterStore();
+        const { wrapper } = mountView(store, () => 35, { header: () => [h('div', { 'data-placed': '' }, [h(AEntityCollectionPresentationSwitch)])] });
+
+        await flushPromises();
+
+        expect(wrapper.findAll('[data-presentation="grid"]')).toHaveLength(1);
+        expect(wrapper.find('[data-placed] [data-presentation="grid"]').exists()).toBe(true);
+
+        await wrapper.get('[data-placed] [data-presentation="grid"]').trigger('click');
+        await flushPromises();
+
+        expect(store.values.value.presentation).toBe('grid');
+        expect(wrapper.find('[data-entity-grid]').exists()).toBe(true);
+    });
+
+    it('should ignore a stored view the collection does not offer', async () => {
+        const { wrapper } = mountView(createMemoryFilterStore({ presentation: 'kanban' }));
+
+        await flushPromises();
+
+        expect(wrapper.find('table').exists()).toBe(true);
+    });
+});
+
+describe('entity view page', () => {
     it('should load the page the store names first, and only it', async () => {
         const { urls } = mountView(createMemoryFilterStore({ page: '3' }));
 
@@ -184,7 +292,7 @@ describe('data view page', () => {
     });
 });
 
-describe('data view page clamp', () => {
+describe('entity view page clamp', () => {
     it('should load the new last page once deleting the only row of the last page emptied it', async () => {
         let total = 11;
         const store = createMemoryFilterStore({ page: '2' });
@@ -223,7 +331,7 @@ describe('data view page clamp', () => {
     });
 });
 
-describe('data view page clamp over a folder scope', () => {
+describe('entity view page clamp over a folder scope', () => {
     const REALM_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
     const FOLDERS : Record<string, { id: string, total: number }> = {
         small: { id: '1a2b3c4d-0000-4000-8000-000000000001', total: 11 },
@@ -298,7 +406,7 @@ describe('data view page clamp over a folder scope', () => {
                     {
                         install: (app: App) => {
                             injectStore(pinia, app).setRealmManagement({ id: REALM_ID, name: 'other' });
-                            provideDataViewStore(store, app);
+                            provideEntityCollectionViewStore(store, app);
                         },
                     },
                 ],
@@ -366,7 +474,7 @@ describe('data view page clamp over a folder scope', () => {
     });
 });
 
-describe('data view sort indicator', () => {
+describe('entity view sort indicator', () => {
     it('should number the sort keys of a multi-sort view by precedence', async () => {
         const { wrapper } = mountView(createMemoryFilterStore({ sort: '-createdAt,name' }));
 
@@ -380,7 +488,7 @@ describe('data view sort indicator', () => {
     });
 });
 
-describe('data view sort chip bar', () => {
+describe('entity view sort chip bar', () => {
     const chips = (wrapper: ReturnType<typeof mountView>['wrapper']) => wrapper
         .findAll('[data-sort-indicators] [data-sort-key]')
         .map((chip) => chip.attributes('data-sort-key'));

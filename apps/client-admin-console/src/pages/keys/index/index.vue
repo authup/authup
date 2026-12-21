@@ -1,13 +1,14 @@
 <script lang="ts">
 import type { Key } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { AKeysView } from '@authup/client-web-components';
+import { AEntityCollectionPresentationSwitch, AKeysView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
+        AEntityCollectionPresentationSwitch,
         AKeysView,
         EntityActivity,
     },
@@ -35,7 +36,11 @@ export default defineComponent({
             <EntityActivity
                 type="key"
                 :load="loadStats"
-            />
+            >
+                <template #aside>
+                    <AEntityCollectionPresentationSwitch />
+                </template>
+            </EntityActivity>
         </template>
     </AKeysView>
 </template>

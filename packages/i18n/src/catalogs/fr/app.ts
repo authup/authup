@@ -62,7 +62,6 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.ACTIVITY_CREATED]: 'Créés',
     [TranslatorTranslationAppKey.ACTIVITY_UPDATED]: 'Modifiés',
     [TranslatorTranslationAppKey.ACTIVITY_DELETED]: 'Supprimés',
-    [TranslatorTranslationAppKey.ACTIVITY_SOURCE]: "Les créations, modifications et suppressions sont comptées d'après le journal d'audit.",
     [TranslatorTranslationAppKey.ACTIVITY_IN_DAYS]: 'sur {{days}} jours',
     [TranslatorTranslationAppKey.ACTIVITY_IN_HOURS]: 'sur {{hours}} heures',
     [TranslatorTranslationAppKey.ACTIVITY_ALL_TIME]: 'depuis toujours',
@@ -116,6 +115,10 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.LIGHT_MODE]: 'Clair',
     [TranslatorTranslationAppKey.DARK_MODE]: 'Sombre',
     [TranslatorTranslationAppKey.SWITCH_REALM]: 'Changer de realm',
+    [TranslatorTranslationAppKey.REALM_MANAGING]: 'Realm géré',
+    [TranslatorTranslationAppKey.REALM_OWN]: 'Votre realm',
+    [TranslatorTranslationAppKey.REALM_RECENT]: 'Utilisés récemment',
+    [TranslatorTranslationAppKey.REALM_SWITCH]: 'Changer',
 
     [TranslatorTranslationAppKey.SESSION_RENEW]: 'La session sera renouvelée dans {countdown}.',
     [TranslatorTranslationAppKey.MINUTES]: 'minute(s)',
@@ -183,6 +186,9 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'Il y a trop de dossiers pour tous les afficher, donc l\'arborescence est incomplète.',
     [TranslatorTranslationAppKey.PATH_SCOPE_FAILED]: 'Le dossier n\'a pas pu être chargé, donc rien n\'est affiché.',
     [TranslatorTranslationAppKey.PATH_SCOPE_MISSING]: 'Ce dossier n\'existe plus, donc rien n\'est affiché.',
+    [TranslatorTranslationAppKey.PRESENTATION]: 'Affichage',
+    [TranslatorTranslationAppKey.PRESENTATION_GRID]: 'Grille',
+    [TranslatorTranslationAppKey.PRESENTATION_TABLE]: 'Tableau',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: definePlural({
         one: 'Cette action supprime le dossier et {{count}} sous-dossier.',
         other: 'Cette action supprime le dossier et {{count}} sous-dossiers.',

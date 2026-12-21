@@ -8,13 +8,13 @@
 import type { Realm } from '@authup/core-kit';
 import { VCIcon } from '@vuecs/icon';
 import { defineComponent, ref } from 'vue';
-import { injectStore } from '@authup/client-web-kit';
+import { useTranslations } from '@authup/client-web-kit';
+import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import ARealmPicker from './ARealmPicker.vue';
-import { readRecentRealmIds } from './recent.ts';
 
-// The body of <ARealmSwitcher>, in the popover and inline alike: the
-// search, always shown and focused, over the readable realms (the current
-// one first and checked, then the ones used last).
+// The list of <ARealmSwitcher>'s dialog: the search, always shown and
+// focused, over the readable realms, the current one first and checked, the
+// session's own realm marked.
 
 // structural, the SFC lint config declares no DOM globals
 type Focusable = { focus: () => void };
@@ -33,27 +33,24 @@ export default defineComponent({
             type: String,
             default: undefined,
         },
+        /** The realm the signed-in identity belongs to. */
+        ownId: {
+            type: String,
+            default: undefined,
+        },
     },
-    emits: {
-        select: (realm: Realm) => !!realm,
-        close: () => true,
-    },
+    emits: { select: (realm: Realm) => !!realm },
     setup(_props, { emit }) {
-        // read on each opening: the list is mounted with it
-        const recentIds = readRecentRealmIds(injectStore().userId);
+        const translations = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_OWN },
+        ]);
 
         const root = ref<KeyboardScope | null>(null);
 
         // Arrow keys move through the options (from the search input into
-        // the list and back), Enter selects (the option is a button),
-        // Escape closes.
+        // the list and back), Enter selects (the option is a button);
+        // Escape is the dialog's.
         const onKeydown = (event: { key: string, preventDefault: () => void }) => {
-            if (event.key === 'Escape') {
-                emit('close');
-
-                return;
-            }
-
             if (!root.value || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
                 return;
             }
@@ -85,7 +82,7 @@ export default defineComponent({
         };
 
         return {
-            recentIds,
+            translations,
             root,
             onKeydown,
             labelFor: (realm: Realm) => realm.displayName || realm.name,
@@ -107,7 +104,6 @@ export default defineComponent({
             :focus-search="true"
             :search-threshold="-1"
             :pinned-id="currentId"
-            :recent-ids="recentIds"
             @select="onSelect"
         >
             <template #item="{ realm, select }">
@@ -118,6 +114,10 @@ export default defineComponent({
                     @click.prevent="select"
                 >
                     <span class="a-realm-switcher-option-name">{{ labelFor(realm) }}</span>
+                    <span
+                        v-if="realm.id === ownId"
+                        class="a-realm-switcher-option-own"
+                    >{{ translations.realmOwn }}</span>
                     <VCIcon
                         v-if="realm.id === currentId"
                         name="fa6-solid:check"

@@ -8,8 +8,8 @@
 import type { Realm } from '@authup/core-kit';
 import { EntityType, PermissionName } from '@authup/core-kit';
 import {
+    TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
-    TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
@@ -18,46 +18,48 @@ import {
     usePermissionCheck,
     useTranslations,
 } from '@authup/client-web-kit';
+import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
-import { VCPopover, VCPopoverContent, VCPopoverTrigger } from '@vuecs/overlays';
+import {
+    VCModal,
+    VCModalClose,
+    VCModalContent,
+    VCModalTitle,
+    VCModalTrigger,
+} from '@vuecs/overlays';
 import { storeToRefs } from 'pinia';
-import type { PropType, SlotsType } from 'vue';
+import type { SlotsType } from 'vue';
 import {
     computed,
     defineComponent,
-    nextTick,
     ref,
-    useId,
     watch,
 } from 'vue';
 import { defineEntitySocketManager } from '../../utility/entity/socket/index.ts';
 import ARealmSwitcherList from './ARealmSwitcherList.vue';
-import { saveRecentRealmIds } from './recent.ts';
-import type { RealmSwitcherMode, RealmSwitcherSlots } from './types.ts';
+import { readRecentRealmIds, saveRecentRealmIds } from './recent.ts';
+import type { RealmSwitcherSlots } from './types.ts';
 
-// The store's management realm, as a switcher when the session can read
-// more than one realm and as a plain label otherwise. Selecting a realm
-// sets it on the store and emits `select`.
+// The store's management realm with a Switch button when the session can
+// read more than one realm, a plain label otherwise. The button opens a
+// dialog: the realms used last, then a search over every readable one.
+// Selecting a realm sets it on the store and emits `select`.
 export default defineComponent({
     components: {
         ARealmSwitcherList,
+        VCButton,
         VCIcon,
-        VCPopover,
-        VCPopoverContent,
-        VCPopoverTrigger,
-    },
-    props: {
-        mode: {
-            type: String as PropType<RealmSwitcherMode>,
-            default: 'popover',
-            validator: (value: string) => value === 'popover' || value === 'inline',
-        },
+        VCModal,
+        VCModalClose,
+        VCModalContent,
+        VCModalTitle,
+        VCModalTrigger,
     },
     emits: { select: (realm: Realm) => !!realm },
     slots: Object as SlotsType<RealmSwitcherSlots>,
     setup(_props, { emit }) {
         const store = injectStore();
-        const { realmManagement } = storeToRefs(store);
+        const { realmId, realmManagement } = storeToRefs(store);
         const client = injectHTTPClient();
 
         const canRead = usePermissionCheck({ name: PermissionName.REALM_READ });
@@ -98,68 +100,85 @@ export default defineComponent({
 
         const interactive = computed(() => canRead.value && several.value);
 
-        const open = ref(false);
-        const toggle = ref<{ focus: () => void } | null>(null);
-        const listId = useId();
+        const labelOf = (realm: { name: string, displayName?: string | null }) => realm.displayName || realm.name;
 
-        const label = computed(() => (realmManagement.value ?
-            realmManagement.value.displayName || realmManagement.value.name :
-            ''));
+        const label = computed(() => (realmManagement.value ? labelOf(realmManagement.value) : ''));
+
+        const open = ref(false);
+        const recent = ref<Realm[]>([]);
+
+        // Read anew on each opening, as ids: whether a realm still exists and
+        // may be read is asked here, and the order is the one remembered.
+        // Latest opening wins: a slow read never replaces a newer list.
+        let recentGeneration = 0;
+
+        const loadRecent = async () => {
+            const current = ++recentGeneration;
+            const ids = readRecentRealmIds(store.userId)
+                .filter((id) => id !== realmManagement.value?.id);
+
+            if (ids.length === 0) {
+                recent.value = [];
+
+                return;
+            }
+
+            try {
+                const { data } = await client.realm.getMany({ filters: { id: ids } });
+
+                if (current === recentGeneration) {
+                    recent.value = ids.flatMap((id) => data.filter((realm) => realm.id === id));
+                }
+            } catch {
+                // a shortcut only: the list below has every realm
+                if (current === recentGeneration) {
+                    recent.value = [];
+                }
+            }
+        };
+
+        watch(open, (value) => {
+            if (value) {
+                void loadRecent();
+            }
+        });
 
         const translations = useTranslations([
-            {
-                namespace: TranslatorTranslationNamespace.ENTITY,
-                key: TranslatorTranslationEntityKey.REALM,
-                count: 1,
-            },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.SWITCH_REALM },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_MANAGING },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_RECENT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.REALM_SWITCH },
+            { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.CLOSE },
         ]);
 
         const toggleLabel = computed(() => `${translations.switchRealm}: ${label.value}`);
 
-        const close = () => {
-            open.value = false;
-        };
-
-        // Escape in the inline list; the popover closes itself and returns
-        // the focus on its own
-        const dismiss = async () => {
-            if (!open.value) {
-                return;
-            }
-
-            close();
-
-            await nextTick();
-            toggle.value?.focus();
-        };
-
-        const select = async (realm: Realm) => {
+        const select = (realm: Realm) => {
             // the realm left is remembered too: it is the one to switch back to
             saveRecentRealmIds(store.userId, [
                 realm.id,
                 ...(realmManagement.value ? [realmManagement.value.id] : []),
             ]);
             store.setRealmManagement(realm);
-            close();
+            recentGeneration += 1;
+            open.value = false;
             emit('select', realm);
-
-            await nextTick();
-            toggle.value?.focus();
         };
 
+        // the list focuses its search once it renders; the dialog would
+        // otherwise focus its close button first
+        const keepSearchFocus = (event: { preventDefault: () => void }) => event.preventDefault();
+
         return {
-            // replaces the theme's panel classes: realm.css styles the panel
-            popoverThemeClass: { content: 'a-realm-switcher-popover' },
-            close,
-            dismiss,
             interactive,
+            keepSearchFocus,
             label,
-            listId,
+            labelOf,
             open,
+            realmId,
             realmManagement,
+            recent,
             select,
-            toggle,
             toggleLabel,
             translations,
         };
@@ -171,101 +190,77 @@ export default defineComponent({
         v-if="realmManagement"
         class="a-realm-switcher"
     >
-        <div
-            v-if="!interactive"
-            class="a-realm-switcher-toggle a-realm-switcher-toggle--static"
-        >
+        <div class="a-realm-switcher-label">
             <slot
                 name="label"
                 :realm="realmManagement"
-                :caption="translations.realm"
+                :caption="translations.realmManaging"
                 :label="label"
             >
-                <span class="a-realm-switcher-tile"><VCIcon name="fa6-solid:building" /></span>
-                <span class="a-realm-switcher-label">
-                    <span class="a-realm-switcher-caption">{{ translations.realm }}</span>
-                    <span class="a-realm-switcher-name">{{ label }}</span>
-                </span>
+                <span class="a-realm-switcher-caption">{{ translations.realmManaging }}</span>
+                <span class="a-realm-switcher-name">{{ label }}</span>
             </slot>
         </div>
 
-        <template v-else-if="mode === 'inline'">
-            <button
-                ref="toggle"
-                type="button"
-                class="a-realm-switcher-toggle"
-                :aria-expanded="open ? 'true' : 'false'"
-                :aria-controls="listId"
-                :aria-label="toggleLabel"
-                @click="open = !open"
-            >
-                <slot
-                    name="label"
-                    :realm="realmManagement"
-                    :caption="translations.realm"
-                    :label="label"
-                >
-                    <span class="a-realm-switcher-tile"><VCIcon name="fa6-solid:building" /></span>
-                    <span class="a-realm-switcher-label">
-                        <span class="a-realm-switcher-caption">{{ translations.realm }}</span>
-                        <span class="a-realm-switcher-name">{{ label }}</span>
-                    </span>
-                </slot>
-                <VCIcon
-                    name="fa6-solid:sort"
-                    class="a-realm-switcher-chevron"
-                />
-            </button>
-            <ARealmSwitcherList
-                v-if="open"
-                :id="listId"
-                class="a-realm-switcher-inline"
-                :current-id="realmManagement.id"
-                @select="select"
-                @close="dismiss"
-            />
-        </template>
-
-        <VCPopover
-            v-else
+        <VCModal
+            v-if="interactive"
             v-model:open="open"
         >
-            <VCPopoverTrigger as-child>
-                <button
-                    ref="toggle"
-                    type="button"
+            <VCModalTrigger as-child>
+                <VCButton
+                    size="xs"
+                    color="neutral"
+                    variant="outline"
                     class="a-realm-switcher-toggle"
+                    aria-haspopup="dialog"
                     :aria-label="toggleLabel"
                 >
-                    <slot
-                        name="label"
-                        :realm="realmManagement"
-                        :caption="translations.realm"
-                        :label="label"
-                    >
-                        <span class="a-realm-switcher-tile"><VCIcon name="fa6-solid:building" /></span>
-                        <span class="a-realm-switcher-label">
-                            <span class="a-realm-switcher-caption">{{ translations.realm }}</span>
-                            <span class="a-realm-switcher-name">{{ label }}</span>
-                        </span>
-                    </slot>
-                    <VCIcon
-                        name="fa6-solid:sort"
-                        class="a-realm-switcher-chevron"
-                    />
-                </button>
-            </VCPopoverTrigger>
-            <VCPopoverContent
-                :theme-class="popoverThemeClass"
-                side="bottom"
-                align="start"
-                :side-offset="4"
+                    <template #leading>
+                        <VCIcon name="fa6-solid:right-left" />
+                    </template>
+                    {{ translations.realmSwitch }}
+                </VCButton>
+            </VCModalTrigger>
+            <VCModalContent
+                class="a-realm-switcher-dialog"
+                @open-auto-focus="keepSearchFocus"
             >
+                <div class="a-realm-switcher-dialog-header">
+                    <VCModalTitle>{{ translations.switchRealm }}</VCModalTitle>
+                    <VCModalClose
+                        icon
+                        :aria-label="translations.close"
+                    >
+                        <VCIcon name="fa6-solid:xmark" />
+                    </VCModalClose>
+                </div>
+                <div
+                    v-if="recent.length > 0"
+                    class="a-realm-switcher-recent"
+                >
+                    <div class="a-realm-switcher-recent-caption">
+                        {{ translations.realmRecent }}
+                    </div>
+                    <div class="a-realm-switcher-recent-items">
+                        <VCButton
+                            v-for="realm in recent"
+                            :key="realm.id"
+                            size="sm"
+                            color="neutral"
+                            variant="outline"
+                            class="a-realm-switcher-recent-item"
+                            @click="select(realm)"
+                        >
+                            {{ labelOf(realm) }}
+                        </VCButton>
+                    </div>
+                </div>
                 <ARealmSwitcherList
                     :current-id="realmManagement.id"
+                    :own-id="realmId"
                     @select="select"
                 />
-            </VCPopoverContent>
-        </VCPopover>
+            </VCModalContent>
+        </VCModal>
     </div>
 </template>
