@@ -140,3 +140,9 @@ export const FILE_EXTENSIONS = ['yml', 'yaml', 'json', 'js', 'mjs', 'cjs', 'ts',
  * deliberately has no counterpart: three listeners cannot share one.
  */
 export const DEFAULT_HOST_PATH = 'host';
+
+/**
+ * The annotation key the published JSON Schema names each key's environment
+ * variable under.
+ */
+export const JSON_SCHEMA_ENV_KEY = 'x-authup-env';

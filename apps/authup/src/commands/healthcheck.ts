@@ -15,7 +15,7 @@ import {
     mergeSchemaData,
     readSchemaFromEnv,
     readSchemaFromFileTree,
-} from '@authup/server-config-kit';
+} from 'confinity';
 import { buildInternalUrl } from '../console/api-url.ts';
 
 /**

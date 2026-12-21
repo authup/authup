@@ -5,7 +5,7 @@
 <h1 align="center">@authup/server-config</h1>
 
 <p align="center">
-    <b>Every key of authup.yml, declared once: path, environment variable, default, reader and zod type.</b><br>
+    <b>Every key of authup.yml, declared once: path, environment variable, default, reader and validator.</b><br>
     Authup's services select the keys they read instead of declaring them, so no two can spell one differently.
 </p>
 
@@ -23,7 +23,7 @@
 
 ## Where it fits
 
-[`@authup/server-config-kit`](https://github.com/authup/authup/tree/master/packages/server-config-kit) is the mechanism (the declaration shape, the environment readers, the passes over a registry). This package is the set of keys: the whole `authup.yml` document as one registry per section. Server-core and the three console services each build their configuration as a selection of these sections, and the `authup` CLI runs `config validate` and `config schema` against the whole document. The values are typed with Authup's own types rather than those of typeorm or routup, so a console importing this package pulls in no database driver or HTTP middleware.
+[`confinity`](https://github.com/tada5hi/confinity) is the mechanism (the declaration shape, the environment readers, the passes over a registry). This package is the set of keys: the whole `authup.yml` document as one registry per section. Server-core and the three console services each build their configuration as a selection of these sections, and the `authup` CLI runs `config validate` and `config schema` against the whole document. The values are typed with Authup's own types rather than those of typeorm or routup, so a console importing this package pulls in no database driver or HTTP middleware.
 
 You install it directly when you write tooling around an Authup deployment's configuration, or a service that has to read the same document. To configure a deployment, see the [configuration guide](https://authup.org/guide/deployment/) instead.
 
@@ -39,7 +39,7 @@ You install it directly when you write tooling around an Authup deployment's con
 ## Installation
 
 ```shell
-npm install @authup/server-config @authup/server-config-kit
+npm install @authup/server-config confinity
 ```
 
 The package is ESM only and needs Node.js `>=26.0.0`.
@@ -66,7 +66,7 @@ The document nests one section per service. A section declares its keys in the v
 ```typescript
 import type { CoreConfig, EnvironmentVariable, RootConfig, ThemeConfig, ToObjectLiteral } from '@authup/server-config';
 import { CORE_SCHEMA, ROOT_SCHEMA, SECTION_KEY, THEME_SCHEMA } from '@authup/server-config';
-import { defineSchema } from '@authup/server-config-kit';
+import { defineSchema } from 'confinity';
 
 type ConfigInput = ToObjectLiteral<
     RootConfig &
@@ -92,7 +92,7 @@ A section is spread flat when it is the service's own, and kept under its sectio
 
 ```typescript
 import { readConfigRaw } from '@authup/server-config';
-import { buildSchemaDefaults, mergeSchemaData, resolveSchemaData } from '@authup/server-config-kit';
+import { buildSchemaDefaults, mergeSchemaData, resolveSchemaData } from 'confinity';
 
 const raw = await readConfigRaw<ConfigInput>(CONFIG_SCHEMA, {
     fs: { cwd: '/etc/authup' },
@@ -107,16 +107,16 @@ const config = resolveSchemaData<ConfigInput>(
 config.publicUrl; // derived from core.host and core.port when the document names none
 ```
 
-`readConfigRaw` reads the file, the environment, or both; with both, the environment wins and a list from the environment replaces the file's list. `fs` takes `cwd`, an explicit `file` (string or array) and an `fn` hook; `env` takes `fn`. Validate the result with `mountSchema` from the kit before resolving when it comes from an operator.
+`readConfigRaw` reads the file, the environment, or both; with both, the environment wins and a list from the environment replaces the file's list. `fs` takes `cwd`, an explicit `file` (string or array) and an `fn` hook; `env` takes `fn`. Validate the result with confinity's `mountSchema` before resolving when it comes from an operator.
 
 ### Inspect a configuration file
 
 ```typescript
-import { SCHEMA, inspectConfigFile } from '@authup/server-config';
-import { buildSchemaJSONSchema } from '@authup/server-config-kit';
+import { JSON_SCHEMA_ENV_KEY, SCHEMA, inspectConfigFile } from '@authup/server-config';
+import { buildSchemaJSONSchema } from 'confinity';
 
 const { files, unknown } = await inspectConfigFile({ cwd: '/etc/authup' });
-const schema = buildSchemaJSONSchema(SCHEMA, { title: 'authup' });
+const schema = buildSchemaJSONSchema(SCHEMA, { title: 'authup', envKey: JSON_SCHEMA_ENV_KEY });
 ```
 
 `files` lists what was loaded (empty means the configuration comes from the environment alone) and `unknown` every path no key claims, which is what `authup config validate` reports. `buildSchemaJSONSchema(SCHEMA, ...)` is what `authup config schema` prints.

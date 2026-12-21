@@ -221,8 +221,8 @@ listener, no API.
   boot unvalidated.
 - Sections sit at the document root; there is no `server.` wrapper. A
   document carrying `server:` has the subtree skipped silently.
-- `@authup/server-config-kit` (the mechanism) depends only on `@authup/kit`,
-  never server-kit: consoles must not inherit native bcrypt/jsonwebtoken,
+- `@authup/server-config` depends only on `@authup/kit`, `@authup/core-kit` and
+  `confinity`, never server-kit: consoles must not inherit native bcrypt/jsonwebtoken,
   winston, redis, socket.io or `@rapiq/core`. `@authup/server-config` declares
   its own option types (`DatabaseConnectionOptions`, `RedisConnectionOptions`,
   `SMTPConnectionOptions`, `MiddlewareOptions`) for the same reason;

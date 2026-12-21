@@ -5,10 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { SchemaEntryInput } from 'confinity';
 import {
     buildSchemaDefaults,
     isSchemaEntryInput,
-} from '@authup/server-config-kit';
+} from 'confinity';
+import { Container } from 'validup';
 import { describe, expect, it } from 'vitest';
 import {
     CORE_SCHEMA,
@@ -20,6 +22,18 @@ import type { Config } from '../../../src/app/modules/config/types.ts';
 import { CONFIG_SCHEMA } from '../../../src/index.ts';
 
 const CONFIG_KEYS = Object.keys(CONFIG_SCHEMA) as (keyof Config)[];
+
+/**
+ * Whether a key's validator accepts a value: the validator is mounted under
+ * one key, since validup runs validators through a container.
+ */
+function accepts(validator: SchemaEntryInput<any, any>['validator'], value: unknown) : boolean {
+    const container = new Container<{ value: unknown }>();
+
+    container.mount('value', validator);
+
+    return container.safeRunSync({ value }).success;
+}
 
 function readEnv(key: keyof Config, raw: string) : unknown {
     const entry = CONFIG_SCHEMA[key];
@@ -125,20 +139,20 @@ describe('src/app/modules/config/constants.ts', () => {
 
     describe('type', () => {
         it('should accept trustedOrigins with and without protocol and reject invalid entries', () => {
-            const { type } = CONFIG_SCHEMA.trustedOrigins;
+            const { validator: type } = CONFIG_SCHEMA.trustedOrigins;
 
-            expect(type.safeParse(['https://app.example.com', 'hub.local', 'hub.local:8080']).success).toEqual(true);
-            expect(type.safeParse(['']).success).toEqual(false);
-            expect(type.safeParse(['myapp://hub.local']).success).toEqual(false);
+            expect(accepts(type, ['https://app.example.com', 'hub.local', 'hub.local:8080'])).toEqual(true);
+            expect(accepts(type, [''])).toEqual(false);
+            expect(accepts(type, ['myapp://hub.local'])).toEqual(false);
         });
 
         it('should bound passwordMinLength', () => {
-            const { type } = CONFIG_SCHEMA.passwordMinLength;
+            const { validator: type } = CONFIG_SCHEMA.passwordMinLength;
 
-            expect(type.safeParse(12).success).toEqual(true);
-            expect(type.safeParse(0).success).toEqual(false);
-            expect(type.safeParse(513).success).toEqual(false);
-            expect(type.safeParse(10.5).success).toEqual(false);
+            expect(accepts(type, 12)).toEqual(true);
+            expect(accepts(type, 0)).toEqual(false);
+            expect(accepts(type, 513)).toEqual(false);
+            expect(accepts(type, 10.5)).toEqual(false);
         });
 
         it('should accept boolean process role keys and reject non-boolean values', () => {
@@ -148,30 +162,30 @@ describe('src/app/modules/config/constants.ts', () => {
                 throw new Error('worker is a nested section');
             }
 
-            expect(worker.enabled.type.safeParse(false).success).toEqual(true);
-            expect(CONFIG_SCHEMA.migrationEnabled.type.safeParse(false).success).toEqual(true);
-            expect(worker.enabled.type.safeParse('nope').success).toEqual(false);
-            expect(CONFIG_SCHEMA.migrationEnabled.type.safeParse('nope').success).toEqual(false);
+            expect(accepts(worker.enabled.validator, false)).toEqual(true);
+            expect(accepts(CONFIG_SCHEMA.migrationEnabled.validator, false)).toEqual(true);
+            expect(accepts(worker.enabled.validator, 'nope')).toEqual(false);
+            expect(accepts(CONFIG_SCHEMA.migrationEnabled.validator, 'nope')).toEqual(false);
         });
 
         it('should reject an unknown certificate source', () => {
-            expect(CONFIG_SCHEMA.certificateSource.type.safeParse('automatic').success).toEqual(false);
+            expect(accepts(CONFIG_SCHEMA.certificateSource.validator, 'automatic')).toEqual(false);
         });
 
         it('should accept every non-function trustProxy form and reject mis-typed values', () => {
-            const { type } = CONFIG_SCHEMA.trustProxy;
+            const { validator: type } = CONFIG_SCHEMA.trustProxy;
 
-            expect(type.safeParse(false).success).toEqual(true);
-            expect(type.safeParse(1).success).toEqual(true);
-            expect(type.safeParse('loopback').success).toEqual(true);
-            expect(type.safeParse(['10.0.0.1', '10.0.0.0/8']).success).toEqual(true);
+            expect(accepts(type, false)).toEqual(true);
+            expect(accepts(type, 1)).toEqual(true);
+            expect(accepts(type, 'loopback')).toEqual(true);
+            expect(accepts(type, ['10.0.0.1', '10.0.0.0/8'])).toEqual(true);
 
-            expect(type.safeParse(-1).success).toEqual(false);
-            expect(type.safeParse(1.5).success).toEqual(false);
-            expect(type.safeParse(2 ** 53).success).toEqual(false);
-            expect(type.safeParse(['1']).success).toEqual(false);
-            expect(type.safeParse(['true']).success).toEqual(false);
-            expect(type.safeParse(['']).success).toEqual(false);
+            expect(accepts(type, -1)).toEqual(false);
+            expect(accepts(type, 1.5)).toEqual(false);
+            expect(accepts(type, 2 ** 53)).toEqual(false);
+            expect(accepts(type, ['1'])).toEqual(false);
+            expect(accepts(type, ['true'])).toEqual(false);
+            expect(accepts(type, [''])).toEqual(false);
         });
     });
 

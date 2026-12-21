@@ -6,7 +6,7 @@
  */
 
 import { EnvironmentVariable, SCHEMA } from '@authup/server-config';
-import { findUnknownSchemaPaths } from '@authup/server-config-kit';
+import { findUnknownSchemaPaths } from 'confinity';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { RENDERERS } from '../../src/targets/index.ts';

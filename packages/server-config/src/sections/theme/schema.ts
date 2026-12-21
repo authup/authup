@@ -9,7 +9,8 @@ import {
     defineSchema,
     readEnvBool,
     readEnvString,
-} from '@authup/server-config-kit';
+} from 'confinity';
+import { createValidator } from '@validup/zod';
 import { z } from 'zod';
 import { resolveRootRelativePath } from '../../helpers/index.ts';
 import { EnvironmentVariable } from '../../constants.ts';
@@ -22,7 +23,7 @@ export const THEME_SCHEMA = defineSchema<
 >(
     {
         directoryPath: {
-            type: z.string(),
+            validator: createValidator(z.string()),
             // '' = theming disabled. Deliberately NOT defaulted under a
             // process-writable directory: pairing "process-writable" with
             // "content injected into the login page" would turn any write
@@ -39,7 +40,7 @@ export const THEME_SCHEMA = defineSchema<
             resolve: ({ value, get }) => resolveRootRelativePath(value as string, get('rootPath') as string),
         },
         fragmentsEnabled: {
-            type: z.boolean(),
+            validator: createValidator(z.boolean()),
             default: false,
             description: 'EXPERIMENTAL. Opt in to splicing fragments/head.html from the theme directory into the head of every served console. ' +
             'SECURITY: the fragment is raw, unsanitized markup running on the IdP origin, so enabling it must be a deliberate operator decision.',

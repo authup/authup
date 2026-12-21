@@ -5,10 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { SchemaInput } from '@authup/server-config-kit';
-import { findUnknownSchemaPaths, readSchemaFromFileTree } from '@authup/server-config-kit';
-import type { INamingScheme } from 'confinity';
-import { FSStore } from 'confinity';
+import type { SchemaInput } from 'confinity';
+import { findUnknownSchemaPaths, readConfigFiles, readSchemaFromFileTree } from 'confinity';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -22,16 +20,35 @@ import { SCHEMA } from '../schema.ts';
 import type { AuthupConfig } from '../types.ts';
 
 /**
- * One file, `authup.yml`, never a family. confinity's default convention also
- * discovers `authup.<name>.<ext>` and nests each such file under the name its
- * filename carries; with the whole document read as one tree that would let a
- * second file place keys at the document root, so discovery is narrowed to the
- * root file and every loaded file is read as the root.
+ * One file, `authup.yml`, never a family: the candidates are named, one per
+ * extension, and a candidate that does not exist is skipped. Each document is
+ * read from its root.
  */
-const NAMING : INamingScheme = {
-    toPatterns: () => [`${FILE_NAME}.{${FILE_EXTENSIONS.join(',')}}`],
-    toName: () => '',
-};
+const CANDIDATES = [...FILE_EXTENSIONS]
+    .map((extension) => `${FILE_NAME}.${extension}`)
+    .sort();
+
+function isPlainObject(input: unknown) : input is Record<string, unknown> {
+    return typeof input === 'object' && input !== null && !Array.isArray(input);
+}
+
+/**
+ * Two documents (an `authup.yml` next to an `authup.json`) merge, the later
+ * one in file name order winning; an array is one value.
+ */
+function mergeTrees(target: Record<string, unknown>, source: Record<string, unknown>) : Record<string, unknown> {
+    const output : Record<string, unknown> = { ...target };
+
+    for (const [key, value] of Object.entries(source)) {
+        const current = output[key];
+
+        output[key] = isPlainObject(current) && isPlainObject(value) ?
+            mergeTrees(current, value) :
+            value;
+    }
+
+    return output;
+}
 
 function toExtension(name: string) : string {
     return name.slice(name.lastIndexOf('.') + 1);
@@ -134,25 +151,41 @@ function assertNoRetiredConfigFile(file: string | string[]) {
 export async function readConfigFileTree<T extends ObjectLiteral>(
     options: ConfigReadFsOptions<T> = {},
 ) : Promise<{ tree: unknown, files: string[] }> {
-    const store = new FSStore({
-        cwd: options.cwd,
-        naming: NAMING,
-    });
-
     let files : string[];
 
     if (options.file) {
         assertNoRetiredConfigFile(options.file);
-        files = await store.loadFile(options.file);
+
+        files = Array.isArray(options.file) ? options.file : [options.file];
+
+        // Upstream: tada5hi/confinity#144 (local check until `files` can mark a file as required)
+        // confinity skips a named file that does not exist; one the operator
+        // named explicitly is an error.
+        for (const file of files) {
+            const filePath = path.resolve(options.cwd || process.cwd(), file);
+
+            if (!fs.existsSync(filePath)) {
+                throw new Error(`The configuration file ${filePath} does not exist.`);
+            }
+        }
     } else {
-        files = await store.load();
+        files = CANDIDATES;
+    }
+
+    // confinity's file reading (module unwrap, non-object skip, prototype key
+    // stripping, a parse failure wrapped in a `LoadError` naming the file)
+    // without its schema: the document is wanted as it was written, before
+    // any key is validated.
+    const documents = await readConfigFiles(files, { cwd: options.cwd });
+
+    if (!options.file) {
         warnAboutRetiredConfigFiles(options.cwd);
     }
 
-    // Read synchronously after the explicit load. `get` is asynchronous in
-    // confinity v2, and a missing `await` would hand a Promise to code that
-    // only checks whether it received an object.
-    return { tree: store.getSync(''), files };
+    return {
+        tree: documents.reduce<Record<string, unknown>>((tree, document) => mergeTrees(tree, document.data), {}),
+        files: documents.map((document) => document.file),
+    };
 }
 
 export async function readConfigRawFromFS<T extends ObjectLiteral>(

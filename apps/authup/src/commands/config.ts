@@ -7,6 +7,7 @@
 
 import type { AuthupConfig, ConfigReadFsOptions } from '@authup/server-config';
 import {
+    JSON_SCHEMA_ENV_KEY,
     SCHEMA,
     inspectConfigFile,
     readConfigFileTree,
@@ -17,7 +18,7 @@ import {
     mountSchema,
     readSchemaFromEnv,
     readSchemaFromFileTree,
-} from '@authup/server-config-kit';
+} from 'confinity';
 import { describeConfigError, readConfig } from '@authup/server-core';
 import { defineCommand } from 'citty';
 import process from 'node:process';
@@ -108,7 +109,7 @@ export function defineCLIConfigCommand(
                 run() {
                     const schema = buildSchemaJSONSchema(
                         SCHEMA,
-                        { title: 'Authup configuration' },
+                        { title: 'Authup configuration', envKey: JSON_SCHEMA_ENV_KEY },
                     );
 
                     // The docs workflow redirects this stream into

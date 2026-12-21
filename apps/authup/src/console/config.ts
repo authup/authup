@@ -20,8 +20,8 @@ import {
     CONFIG_SCHEMA as AUTH_CONSOLE_SCHEMA,
     resolveConfig as resolveAuthConsoleConfig,
 } from '@authup/server-auth-console';
-import { mergeSchemaData, readSchemaFromEnv, readSchemaFromFileTree } from '@authup/server-config-kit';
-import type { SchemaInput } from '@authup/server-config-kit';
+import { mergeSchemaData, readSchemaFromEnv, readSchemaFromFileTree } from 'confinity';
+import type { SchemaInput } from 'confinity';
 import type { AuthupConfig, ConfigReadFsOptions } from '@authup/server-config';
 import { readConfigFileTree } from '@authup/server-config';
 import type { ConsoleConfigs } from './types.ts';

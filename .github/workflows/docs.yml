@@ -15,7 +15,6 @@ on:
             # read go missing from a published page with nothing to notice it.
             - 'apps/server-core/**'
             - 'packages/server-config/**'
-            - 'packages/server-config-kit/**'
             - 'packages/server-console-kit/**'
             - '.github/workflows/docs.yml'
     pull_request:
@@ -32,7 +31,6 @@ on:
             # read go missing from a published page with nothing to notice it.
             - 'apps/server-core/**'
             - 'packages/server-config/**'
-            - 'packages/server-config-kit/**'
             - 'packages/server-console-kit/**'
             - '.github/workflows/docs.yml'
 
