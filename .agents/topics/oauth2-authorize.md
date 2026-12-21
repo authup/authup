@@ -203,7 +203,7 @@ sign-in with an empty account bootstraps an explicit browser value upward.
 - **The claims of the id_token and `/userinfo` come from one place**,
   `OAuth2OpenIDClaimsResolver`, over the granted scope; `openid` alone carries no
   claim about the person. `roles` needs its own scope and is not implied by
-  `global`: the web kit keeps the id_token in a cookie. Introspection stays
+  `global`: the web kit stores the id_token (a cookie without `localStorage`). Introspection stays
   unfiltered.
 - **A code redeemed twice** revokes the tokens of its rotation chain, never the
   session other applications share, and only for the client it was issued to.
@@ -276,7 +276,7 @@ session. Core: `OAuth2EndSessionService` (`core/oauth2/end-session/`), wired via
   (missing kind fails closed). Otherwise a cross-site `GET /logout` with the
   attacker's own id_token would sign out whichever victim renders the page.
   Residual (Keycloak parity): a leaked id_token can end its own session.
-- **Kit id_token**: the store keeps `idToken` (cookie
+- **Kit id_token**: the store keeps `idToken` (`localStorage` under
   `CookieName.ID_TOKEN`, `ID_TOKEN_UPDATED`, cleared in `cleanup()`).
   `applyTokenGrantResponse` retains it when a response carries none (refresh);
   that is safe only because `store.login()` runs `cleanup()` first.

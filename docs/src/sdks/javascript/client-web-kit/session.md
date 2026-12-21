@@ -106,24 +106,51 @@ export default defineComponent({
 })
 ```
 
-## The last known user
+## Where the session is stored
 
-The store derives the user from the session, so after a page load `store.user` is `null` until
-`resolve()` settled. To show the name at once, let the kit keep the user in `localStorage`:
+A server render can read cookies and nothing else, so the `ssr` option decides what the kit keeps
+where. It defaults to `true`:
+
+| Value | `ssr: true` (default) | `ssr: false` |
+|---|---|---|
+| access token, its expire date, refresh token | cookie | `localStorage` |
+| management realm (`realm_management`) | cookie | `localStorage` |
+| id token | `localStorage` | `localStorage` |
+| last known user (`id`, `name`, `displayName`, `email`) | `localStorage` | `localStorage` |
+
+Pass `ssr: false` for an application no server renders. The kit then reads and writes no cookie at
+all, which keeps the tokens out of every request to the application's host:
 
 ```typescript
 app.use(install, {
     baseURL: 'http://localhost:3000',
-    userStorage: true
+    ssr: false
 });
 ```
 
-The store then holds the stored `id`, `name`, `displayName` and `email` from the first render on,
-if a token cookie is present. It is the last known user, not a session: `store.status` reads
-`restoring` until the session resolved, and the record is then replaced by the token's subject. It
-is removed when the session ends. The record outlives the tab, so leave the option off for an
-application used on shared devices. It has no effect during a server render or with
-`cookieSession`.
+- The `localStorage` keys are `authup.<name>` (`authup.access_token`, `authup.user`), with
+  `cookiePrefix` in front. A `cookiePath` other than `/` is part of the key
+  (`authup:/ui.access_token`), so two deployments under different paths of one origin stay apart.
+- A browser without a usable `localStorage` keeps the values in cookies either way, the user
+  excepted.
+- Nothing is moved when you change the option: the application starts signed out once, and the
+  cookies stay for whoever else on the host reads them.
+- With `cookieSession` no token, id token or user is stored anywhere. The management realm follows
+  the table.
+
+### The last known user
+
+The store derives the user from the session, so after a page load `store.user` is `null` until
+`resolve()` settled. To show the name earlier, the kit keeps the `id`, `name`, `displayName` and
+`email` of the signed-in user in `localStorage` and puts it into the store when a token is stored:
+at install with `ssr: false`, and once the application has mounted with `ssr: true`, since the
+server-rendered markup holds no user. An application whose root component suspends passes
+`onHydrated`, a function that receives a callback and calls it once hydration is over (the Nuxt
+module does).
+
+It is the last known user, not a session: `store.status` reads `restoring` until the session
+resolved, and the record is then replaced by the token's subject. It is removed when the session
+ends.
 
 ## Meta
 

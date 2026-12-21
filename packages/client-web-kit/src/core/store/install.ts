@@ -6,6 +6,7 @@
  */
 
 import { CookieName } from '@authup/core-http-kit';
+import { isObject } from '@authup/kit';
 import { useCookies } from '@vueuse/integrations/useCookies';
 import { defineStore } from 'pinia';
 import type { App } from 'vue';
@@ -20,8 +21,28 @@ import { buildShadowingCookiePaths, normalizeCookiePath } from './cookie-path.ts
 import { createStore } from './create.ts';
 import { StoreDispatcherEventName, createStoreDispatcher, provideStoreDispatcher } from './dispatcher/index.ts';
 import { hasStoreFactory, provideStoreFactory } from './singleton.ts';
-import type { StoreInstallOptions } from './types.ts';
-import { buildUserStorageKey, readStoredUser, writeStoredUser } from './user-storage.ts';
+import { STORE_STORAGE_USER_NAME, createStoreStorage, toStoredUser } from './storage.ts';
+import type {
+    StoreInstallOptions,
+    StoreStorageName,
+    StoreStorageSetOptions,
+} from './types.ts';
+
+/**
+ * Run the callback once the app has mounted, which for a server-rendered
+ * app is when its markup is hydrated (a root that suspends excepted).
+ */
+function onAppMounted(app: App, callback: () => void) {
+    const { mount } = app;
+
+    app.mount = (...args) => {
+        const instance = mount(...args);
+
+        callback();
+
+        return instance;
+    };
+}
 
 export function installStore(app: App, options: StoreInstallOptions = {}) {
     if (hasStoreFactory(app)) {
@@ -32,21 +53,6 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
 
     provideStoreDispatcher(storeDispatcher, app);
 
-    const storeFactory = defineStore(
-        STORE_ID,
-        () => createStore({
-            baseURL: options.baseURL,
-            httpClient: options.httpClient,
-            dispatcher: storeDispatcher,
-            cookieSession: options.cookieSession,
-            preferences: options.preferences,
-            cookiePrefix: options.cookiePrefix,
-            timeout: options.timeout,
-            // Cookie mode holds no token pair to adopt.
-            readCookie: options.cookieSession ? undefined : (key) => cookieGet(key),
-        }),
-    );
-
     let cookieGet : CookieGetFn;
 
     if (options.cookieGet) {
@@ -56,8 +62,6 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
 
         cookieGet = cookies.get;
     }
-
-    const store = storeFactory(options.pinia);
 
     let cookieSet: CookieSetFn;
 
@@ -173,95 +177,97 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
         }
     };
 
-    /**
-     * The cookies holding a token pair. Cookie mode (plan 088) neither reads
-     * nor writes them.
-     *
-     * NOT reading them is the whole of finding 1: the hosted auth pages write
-     * these names at the same path on the same origin, so seeding them gave
-     * the console a bearer, and header-wins precedence meant the session
-     * cookie was never consulted — the cookie path would have been unreachable
-     * on its own happy path. The authentication hook stays installed (it is
-     * inert without an access token, and `installHTTPClient` throws when it
-     * was never provided).
-     *
-     * NOT writing them matters just as much: those cookies are the hosted auth
-     * console's lingering SSO session, which `prompt=none` and
-     * `prompt=select_account` depend on for every other RP on the origin. A
-     * console `logout()` clears every token ref, so with the listeners
-     * attached it would clear those cookies as a side effect. The console does
-     * not write them.
-     *
-     * Scoped precisely, because the wider claim would be wrong: this is about
-     * the COOKIES, not the session behind them. A deliberate sign-out does end
-     * the session row, and since the authorize flow reuses the bearer session
-     * (#3191 session continuity) that row IS the hosted page's session, so
-     * signing out of the account console signs the browser out of the IdP.
-     * That is the intended semantic on the IdP's own origin. What it leaves
-     * behind is stale token cookies naming a deleted row: they fail at the API
-     * (the middleware checks the session), so the state self-heals, and
-     * `/token/introspect` reporting them `active` in the meantime is its
-     * documented jti+exp contract rather than a session check.
-     */
-    const TOKEN_COOKIE_NAMES : string[] = [
-        CookieName.ACCESS_TOKEN,
-        CookieName.ACCESS_TOKEN_EXPIRE_DATE,
-        CookieName.REFRESH_TOKEN,
-        CookieName.ID_TOKEN,
-    ];
+    const ssr = options.ssr ?? true;
 
-    const isTokenCookie = (key: string) => options.cookieSession &&
-        TOKEN_COOKIE_NAMES.includes(key);
+    const storage = createStoreStorage({
+        ssr,
+        cookieSession: !!options.cookieSession,
+        cookiePrefix,
+        cookiePath,
+        cookieGet,
+        cookieSet,
+        cookieUnset,
+        cookieOptions,
+    });
+
+    const storeFactory = defineStore(
+        STORE_ID,
+        () => createStore({
+            baseURL: options.baseURL,
+            httpClient: options.httpClient,
+            dispatcher: storeDispatcher,
+            cookieSession: options.cookieSession,
+            preferences: options.preferences,
+            cookiePrefix: options.cookiePrefix,
+            timeout: options.timeout,
+            // Cookie mode holds no token pair to adopt.
+            readStored: options.cookieSession ? undefined : (name) => storage.get(name),
+        }),
+    );
+
+    const store = storeFactory(options.pinia);
 
     // Assigned directly rather than through the store's emitting setters:
-    // the values come FROM the cookies, so there is nothing to write back, and
+    // the values come FROM the storage, so there is nothing to write back, and
     // the authentication hook syncs from the refs when it installs.
-    const readCookies = () => {
-        if (store.cookiesRead) {
-            return;
-        }
+    const hydrateStore = () => {
+        // What a server render read is carried in the pinia payload and not
+        // read again; what only the browser holds is.
+        const rendered = store.cookiesRead;
 
         store.cookiesRead = true;
 
-        for (const key of Object.values(CookieName)) {
-            if (isTokenCookie(key)) {
+        for (const name of Object.values(CookieName)) {
+            if (rendered && storage.isRendered(name)) {
                 continue;
             }
 
-            const value = cookieGet(key);
+            const value = storage.get(name);
 
             if (!value) {
                 continue;
             }
 
-            switch (key) {
+            switch (name) {
                 case CookieName.ACCESS_TOKEN:
-                    if (!store.accessToken) {
+                    if (typeof value === 'string' && !store.accessToken) {
                         store.accessToken = value;
                     }
 
                     break;
                 case CookieName.ACCESS_TOKEN_EXPIRE_DATE:
-                    if (!store.accessTokenExpireDate) {
+                    if (
+                        !store.accessTokenExpireDate &&
+                        (typeof value === 'string' || typeof value === 'number' || value instanceof Date)
+                    ) {
                         store.accessTokenExpireDate = new Date(value);
                     }
 
                     break;
                 case CookieName.REFRESH_TOKEN:
-                    if (!store.refreshToken) {
+                    if (typeof value === 'string' && !store.refreshToken) {
                         store.refreshToken = value;
                     }
 
                     break;
                 case CookieName.ID_TOKEN:
-                    if (!store.idToken) {
+                    if (typeof value === 'string' && !store.idToken) {
                         store.idToken = value;
                     }
 
                     break;
                 case CookieName.REALM_MANAGEMENT:
-                    if (!store.realmManagement) {
-                        store.setRealmManagement(value);
+                    if (
+                        !store.realmManagement &&
+                        isObject(value) &&
+                        typeof value.id === 'string' &&
+                        typeof value.name === 'string'
+                    ) {
+                        store.setRealmManagement({
+                            id: value.id,
+                            name: value.name,
+                            ...(typeof value.displayName === 'string' ? { displayName: value.displayName } : {}),
+                        });
                     }
 
                     break;
@@ -280,111 +286,120 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
         );
     };
 
-    // Skipped entirely in cookie mode — see TOKEN_COOKIE_NAMES above.
-    if (!options.cookieSession) {
-        storeDispatcher.on(
-            StoreDispatcherEventName.ACCESS_TOKEN_EXPIRE_DATE_UPDATED,
-            (input) => {
-                if (input) {
-                    cookieSet(CookieName.ACCESS_TOKEN_EXPIRE_DATE, input, {
-                        maxAge: maxAgeFn(),
-                        ...cookieOptions,
-                    });
-                } else {
-                    cookieUnset(CookieName.ACCESS_TOKEN_EXPIRE_DATE, { path: cookiePath });
-                }
-            },
-        );
+    const write = (name: StoreStorageName, value: unknown, setOptions?: StoreStorageSetOptions) => {
+        if (value) {
+            storage.set(name, value, setOptions);
+        } else {
+            storage.unset(name);
+        }
+    };
 
-        storeDispatcher.on(
-            StoreDispatcherEventName.ACCESS_TOKEN_UPDATED,
-            (input) => {
-                if (input) {
-                    const maxAge = maxAgeFn();
+    // In cookie mode the storage keeps no token, see TOKEN_NAMES there.
+    storeDispatcher.on(
+        StoreDispatcherEventName.ACCESS_TOKEN_EXPIRE_DATE_UPDATED,
+        (input) => write(CookieName.ACCESS_TOKEN_EXPIRE_DATE, input, { maxAge: maxAgeFn() }),
+    );
 
-                    cookieSet(CookieName.ACCESS_TOKEN, input, {
-                        maxAge,
-                        ...cookieOptions,
-                    });
-                } else {
-                    cookieUnset(CookieName.ACCESS_TOKEN, { path: cookiePath });
-                }
-            },
-        );
+    storeDispatcher.on(
+        StoreDispatcherEventName.ACCESS_TOKEN_UPDATED,
+        (input) => write(CookieName.ACCESS_TOKEN, input, { maxAge: maxAgeFn() }),
+    );
 
-        storeDispatcher.on(
-            StoreDispatcherEventName.REFRESH_TOKEN_UPDATED,
-            (input) => {
-                if (input) {
-                    cookieSet(CookieName.REFRESH_TOKEN, input, cookieOptions);
-                } else {
-                    cookieUnset(CookieName.REFRESH_TOKEN, { path: cookiePath });
-                }
-            },
-        );
+    storeDispatcher.on(
+        StoreDispatcherEventName.REFRESH_TOKEN_UPDATED,
+        (input) => write(CookieName.REFRESH_TOKEN, input),
+    );
 
-        storeDispatcher.on(
-            StoreDispatcherEventName.ID_TOKEN_UPDATED,
-            (input) => {
-                if (input) {
-                    cookieSet(CookieName.ID_TOKEN, input, cookieOptions);
-                } else {
-                    cookieUnset(CookieName.ID_TOKEN, { path: cookiePath });
-                }
-            },
-        );
-    }
+    storeDispatcher.on(
+        StoreDispatcherEventName.ID_TOKEN_UPDATED,
+        (input) => write(CookieName.ID_TOKEN, input),
+    );
 
     storeDispatcher.on(
         StoreDispatcherEventName.REALM_MANAGEMENT_UPDATED,
-        (input) => {
-            if (input) {
-                cookieSet(CookieName.REALM_MANAGEMENT, input, cookieOptions);
-            } else {
-                cookieUnset(CookieName.REALM_MANAGEMENT, { path: cookiePath });
-            }
-        },
+        (input) => write(CookieName.REALM_MANAGEMENT, input),
     );
 
-    dropShadowingCookies();
+    storeDispatcher.on(
+        StoreDispatcherEventName.USER_UPDATED,
+        (input) => write(STORE_STORAGE_USER_NAME, input),
+    );
 
-    readCookies();
+    // Cookie-only, so not for an app that keeps no cookies.
+    if (ssr) {
+        dropShadowingCookies();
+    }
 
-    if (typeof window !== 'undefined' && options.userStorage && !options.cookieSession) {
-        const userStorageKey = buildUserStorageKey(cookiePrefix);
+    storage.adoptLegacyIdToken();
 
-        storeDispatcher.on(
-            StoreDispatcherEventName.USER_UPDATED,
-            (input) => writeStoredUser(userStorageKey, input),
-        );
+    hydrateStore();
 
+    if (storage.medium(STORE_STORAGE_USER_NAME) === 'local') {
         if (!store.accessToken && !store.refreshToken) {
-            writeStoredUser(userStorageKey, null);
-        } else if (!store.user) {
-            const stored = readStoredUser(userStorageKey);
+            storage.unset(STORE_STORAGE_USER_NAME);
+        } else {
+            // The last known user, shown while the session resolves.
+            const seedUser = () => {
+                if (store.user || (!store.accessToken && !store.refreshToken)) {
+                    return;
+                }
 
-            if (stored) {
-                store.seedUser(stored);
+                const stored = toStoredUser(storage.get(STORE_STORAGE_USER_NAME));
+
+                if (stored) {
+                    store.seedUser(stored);
+                }
+            };
+
+            // Server-rendered markup holds no such user, so with `ssr` it
+            // is shown only once that markup is hydrated.
+            if (!ssr) {
+                seedUser();
+            } else if (options.onHydrated) {
+                options.onHydrated(seedUser);
+            } else {
+                onAppMounted(app, seedUser);
             }
         }
     }
 
     // Another tab may have signed out while this one was in the background:
-    // the store compares what it holds against the cookies when it resolves.
-    // Cookie mode holds nothing to compare.
+    // the store compares what it holds against the stored session when it
+    // resolves. Cookie mode holds nothing to compare.
     if (typeof window !== 'undefined' && typeof document !== 'undefined' && !options.cookieSession) {
+        const resolve = () => {
+            store.resolve().catch(() => { /* reported to whoever resolves next */ });
+        };
+
         const check = () => {
             if (document.visibilityState === 'visible') {
-                store.resolve().catch(() => { /* reported to whoever resolves next */ });
+                resolve();
+            }
+        };
+
+        // The local storage, unlike a cookie, tells the other tabs of a change.
+        const refreshTokenKey = storage.medium(CookieName.REFRESH_TOKEN) === 'local' ?
+            storage.key(CookieName.REFRESH_TOKEN) :
+            undefined;
+
+        const checkStorage = (event: StorageEvent) => {
+            // no key: the whole storage was cleared
+            if (event.key === null || event.key === refreshTokenKey) {
+                resolve();
             }
         };
 
         document.addEventListener('visibilitychange', check);
         window.addEventListener('focus', check);
 
+        if (refreshTokenKey) {
+            window.addEventListener('storage', checkStorage);
+        }
+
         app.onUnmount(() => {
             document.removeEventListener('visibilitychange', check);
             window.removeEventListener('focus', check);
+            window.removeEventListener('storage', checkStorage);
         });
     }
 

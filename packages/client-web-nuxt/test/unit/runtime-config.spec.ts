@@ -135,20 +135,18 @@ describe('runtime config (nuxt)', () => {
         expect(config.authup).toEqual({ serverApiURL: 'http://env:3000' });
     });
 
-    it('applies an environment override to the timeout, the retry mode and the user storage in their own type', async () => {
+    it('applies an environment override to the timeout and the retry mode in their own type', async () => {
         const nuxt = await boot({ timeout: 10000 });
 
         const { config, issues } = resolve(nuxt, {
             NUXT_PUBLIC_AUTHUP_TIMEOUT: '5000',
             NUXT_PUBLIC_AUTHUP_RETRY: 'safe',
-            NUXT_PUBLIC_AUTHUP_USER_STORAGE: 'true',
         });
 
         expect(issues).toEqual([]);
         expect(config.public.authup).toEqual({
             timeout: 5000,
             retry: 'safe',
-            userStorage: true,
         });
     });
 

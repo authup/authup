@@ -19,6 +19,14 @@ const state = vi.hoisted(() => ({
     publicOptions: {} as Record<string, unknown>,
     cookieNames: [] as string[],
     httpClient: () => ({}) as never,
+    ssr: true,
+    hydrationHooks: [] as (() => void)[],
+}));
+
+vi.mock('#build/authup-options.mjs', () => ({
+    get ssr() {
+        return state.ssr;
+    },
 }));
 
 vi.mock('../../src/runtime/helpers/http-client', () => ({
@@ -58,6 +66,13 @@ async function runPlugin(requestURL: string) {
         vueApp: {},
         $pinia: {},
         payload: { data: {} },
+        hooks: {
+            hookOnce: (name: string, callback: () => void) => {
+                if (name === 'app:suspense:resolve') {
+                    state.hydrationHooks.push(callback);
+                }
+            },
+        },
     });
 
     return state.installOptions;
@@ -68,6 +83,8 @@ describe('runtime/plugins/kit', () => {
         state.installOptions = undefined;
         state.publicOptions = {};
         state.cookieNames = [];
+        state.ssr = true;
+        state.hydrationHooks = [];
     });
 
     it('leaves the cookie prefix to the kit instead of applying it a second time', async () => {
@@ -83,11 +100,10 @@ describe('runtime/plugins/kit', () => {
         expect(state.cookieNames).toEqual(['flame_access_token']);
     });
 
-    it('forwards the timeout, the retry mode and the user storage', async () => {
+    it('forwards the timeout and the retry mode', async () => {
         state.publicOptions = {
             timeout: 5000,
             retry: 'none',
-            userStorage: true,
         };
 
         const options = await runPlugin('https://app.example.com/users');
@@ -95,8 +111,26 @@ describe('runtime/plugins/kit', () => {
         expect(options).toMatchObject({
             timeout: 5000,
             retry: false,
-            userStorage: true,
         });
+    });
+
+    it.each([true, false])('hands the kit the ssr setting of the app (%s)', async (ssr) => {
+        state.ssr = ssr;
+
+        const options = await runPlugin('https://app.example.com/users');
+
+        expect(options?.ssr).toBe(ssr);
+    });
+
+    it('reports the hydration once the root suspense resolved', async () => {
+        const options = await runPlugin('https://app.example.com/users');
+        const onHydrated = options?.onHydrated as (callback: () => void) => void;
+        const callback = vi.fn();
+
+        onHydrated(callback);
+
+        expect(callback).not.toHaveBeenCalled();
+        expect(state.hydrationHooks).toEqual([callback]);
     });
 
     it('marks the store cookies secure for an https request', async () => {

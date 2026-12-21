@@ -10,6 +10,7 @@ import { createFakeClient } from '@authup/core-http-kit/testing';
 import { createPinia } from 'pinia';
 import {
     afterEach,
+    beforeEach,
     describe,
     expect,
     it,
@@ -135,6 +136,10 @@ function buildApp(options: BuildAppOptions = {}) {
     };
 }
 
+beforeEach(() => {
+    window.localStorage.clear();
+});
+
 describe('core/store/install-cookies', () => {
     it('reads, writes and clears every cookie under the prefix', async () => {
         const {
@@ -173,7 +178,6 @@ describe('core/store/install-cookies', () => {
                 [CookieName.ACCESS_TOKEN]: 'cookie-at',
                 [CookieName.ACCESS_TOKEN_EXPIRE_DATE]: expireDate,
                 [CookieName.REFRESH_TOKEN]: 'cookie-rt',
-                [CookieName.ID_TOKEN]: 'cookie-idt',
                 [CookieName.REALM]: { id: 'realm-1', name: 'master' },
                 [CookieName.REALM_MANAGEMENT]: { id: 'realm-2', name: 'other' },
             },
@@ -184,7 +188,6 @@ describe('core/store/install-cookies', () => {
         expect(store.accessTokenExpireDate).toBeInstanceOf(Date);
         expect((store.accessTokenExpireDate as Date).getTime()).toEqual(new Date(expireDate).getTime());
         expect(store.refreshToken).toEqual('cookie-rt');
-        expect(store.idToken).toEqual('cookie-idt');
         expect(store.realmManagement).toMatchObject({ id: 'realm-2' });
 
         // the realm is re-derived by resolve(), never read from the jar, and
@@ -211,8 +214,10 @@ describe('core/store/install-cookies', () => {
         expect(keys).toContain(CookieName.ACCESS_TOKEN);
         expect(keys).toContain(CookieName.ACCESS_TOKEN_EXPIRE_DATE);
         expect(keys).toContain(CookieName.REFRESH_TOKEN);
-        expect(keys).toContain(CookieName.ID_TOKEN);
         expect(keys).toContain(CookieName.REALM_MANAGEMENT);
+        // the id token is no cookie: no server render reads it
+        expect(keys).not.toContain(CookieName.ID_TOKEN);
+        expect(window.localStorage.getItem('authup.id_token')).toEqual('idt-1');
 
         // neither reaches the jar, but the store holds both
         expect(store.user).toMatchObject({ id: 'user-1' });
@@ -272,10 +277,10 @@ describe('core/store/install-cookies', () => {
             CookieName.ACCESS_TOKEN,
             CookieName.ACCESS_TOKEN_EXPIRE_DATE,
             CookieName.REFRESH_TOKEN,
-            CookieName.ID_TOKEN,
             CookieName.REALM_MANAGEMENT,
         ]);
         expect(setCalls).toHaveLength(0);
+        expect(window.localStorage.getItem('authup.id_token')).toBeNull();
     });
 });
 
@@ -415,7 +420,6 @@ describe('core/store/install-cookies shadow cleanup (#3798)', () => {
         [CookieName.ACCESS_TOKEN]: 'cookie-at',
         [CookieName.ACCESS_TOKEN_EXPIRE_DATE]: '2099-01-01T00:00:00.000Z',
         [CookieName.REFRESH_TOKEN]: 'cookie-rt',
-        [CookieName.ID_TOKEN]: 'cookie-idt',
     };
 
     const unsetPaths = (calls: CookieUnsetCall[]) => new Set(calls.map((call) => call.options.path));

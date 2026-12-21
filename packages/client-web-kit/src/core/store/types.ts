@@ -15,10 +15,15 @@ import type {
 } from 'pinia';
 import type { Realm, User } from '@authup/core-kit';
 import type { OAuth2TokenGrantResponse } from '@authup/specs';
-import type { IClient } from '@authup/core-http-kit';
+import type { CookieName, IClient } from '@authup/core-http-kit';
 import type { HTTPClientInput } from '../http-client/types.ts';
 import type { Ref } from 'vue';
-import type { CookieGetFn, CookieSetFn, CookieUnsetFn } from '../../types.ts';
+import type {
+    CookieGetFn,
+    CookieOptions,
+    CookieSetFn,
+    CookieUnsetFn,
+} from '../../types.ts';
 import type { createStore } from './create.ts';
 import type { StoreDispatcher } from './dispatcher/index.ts';
 
@@ -95,8 +100,8 @@ export type StoreCreateContext = {
     cookieSession?: boolean,
     preferences?: StorePreferences,
     /**
-     * The prefix of the store cookies: the refresh lock is named after the
-     * refresh-token cookie it guards. See the install option of the same name.
+     * The prefix of the stored values: the refresh lock is named after the
+     * refresh token it guards. See the install option of the same name.
      */
     cookiePrefix?: string,
     /**
@@ -105,11 +110,69 @@ export type StoreCreateContext = {
      */
     timeout?: number,
     /**
-     * Reads a store cookie as it is now. A refresh reads the token pair
-     * another tab may have rotated meanwhile and adopts it instead of
-     * presenting a consumed refresh token (#3925).
+     * Reads a stored value (a cookie or a local storage entry) as it is
+     * now. A refresh reads the token pair another tab may have rotated
+     * meanwhile and adopts it instead of presenting a consumed refresh
+     * token (#3925).
      */
-    readCookie?: CookieGetFn
+    readStored?: (name: StoreStorageName) => unknown
+};
+
+/**
+ * What the store keeps across page loads: the cookie names plus the last
+ * known user.
+ */
+export type StoreStorageName = `${CookieName}` | 'user';
+
+/**
+ * Where a value is kept: `none` for a value that is not stored at all
+ * (the tokens in cookie-session mode, a local storage value during a
+ * server render).
+ */
+export type StoreStorageMedium = 'cookie' | 'local' | 'none';
+
+export type StoreStorageSetOptions = {
+    /**
+     * Seconds a cookie lives. The local storage has no expiry.
+     */
+    maxAge?: number
+};
+
+export type StoreStorageContext = {
+    ssr: boolean,
+    cookieSession: boolean,
+    cookiePrefix: string,
+    /**
+     * The normalized cookie path.
+     */
+    cookiePath: string,
+    /**
+     * The cookie functions, already applying the prefix.
+     */
+    cookieGet: CookieGetFn,
+    cookieSet: CookieSetFn,
+    cookieUnset: CookieUnsetFn,
+    cookieOptions: CookieOptions
+};
+
+export type StoreStorage = {
+    medium: (name: StoreStorageName) => StoreStorageMedium,
+    /**
+     * Whether a server render reads the value, i.e. it is a cookie by rule
+     * and not as the fallback of a browser without a local storage.
+     */
+    isRendered: (name: StoreStorageName) => boolean,
+    /**
+     * The local storage key of the value.
+     */
+    key: (name: StoreStorageName) => string,
+    get: (name: StoreStorageName) => unknown,
+    set: (name: StoreStorageName, value: unknown, options?: StoreStorageSetOptions) => void,
+    unset: (name: StoreStorageName) => void,
+    /**
+     * Move an `id_token` cookie of an older version into the local storage.
+     */
+    adoptLegacyIdToken: () => void
 };
 
 export type StoreTokenGrantAcquisition = {
@@ -153,9 +216,10 @@ export type StoreInstallOptions = {
     /**
      * Prepended verbatim to the name of every store cookie, on every read,
      * write and unset (`flame_` writes `flame_access_token`), to the name of
-     * the cross-tab refresh lock and to the `userStorage` key. Two apps
-     * whose cookies reach each other (one origin, or a shared cookie
-     * domain) but that keep separate sessions each pass their own.
+     * the cross-tab refresh lock and to every local storage key
+     * (`flame_authup.id_token`). Two apps whose cookies or local storage
+     * reach each other (one origin, or a shared cookie domain) but that
+     * keep separate sessions each pass their own.
      *
      * `cookieGet`, `cookieSet` and `cookieUnset` receive the prefixed name.
      * Use cookie name characters only. Defaults to none.
@@ -215,16 +279,26 @@ export type StoreInstallOptions = {
      */
     preferences?: StorePreferences,
     /**
-     * Keep the signed-in user (`id`, `name`, `displayName`, `email`) in
-     * `localStorage` and show it at once on the next page load, while the
-     * session still resolves. The stored record is replaced by the token's
-     * subject as soon as the session resolved, and removed with the session.
-     * `status` is not affected: it reads `restoring` until then.
+     * Whether a server renders the app, which decides what is stored where.
+     * A server reads cookies only, so by default (`true`) the access token,
+     * its expire date, the refresh token and the management realm are
+     * cookies; the id token and the last known user, which no render reads,
+     * are in `localStorage`. With `false` everything is in `localStorage`
+     * and no cookie is read or written.
      *
-     * Off by default, since the record outlives the tab. Browser only, and
-     * ignored with `cookieSession`.
+     * A browser without a usable `localStorage` keeps the values in cookies
+     * either way. Nothing is moved between the two: an app switching to
+     * `false` starts signed out, and the cookies stay for whoever else on
+     * the host reads them.
      */
-    userStorage?: boolean,
+    ssr?: boolean,
+    /**
+     * Runs the callback once the server-rendered markup is hydrated. The
+     * last known user is shown only then, since the markup holds none.
+     * Defaults to the moment the app has mounted; a host whose root
+     * suspends (Nuxt) passes its own signal. Not used with `ssr: false`.
+     */
+    onHydrated?: (callback: () => void) => void,
     /**
      * How long a request of the client the store builds waits for an
      * answer, in milliseconds (default 30 seconds, `0` disables it). A

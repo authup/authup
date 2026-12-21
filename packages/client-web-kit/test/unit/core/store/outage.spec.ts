@@ -55,7 +55,7 @@ function buildStore(handlers: Record<string, FakeHandler> = {}, cookies?: Map<st
     const store = createStore({
         httpClient,
         dispatcher,
-        ...(cookies ? { readCookie: (key: string) => cookies.get(key) } : {}),
+        ...(cookies ? { readStored: (key: string) => cookies.get(key) } : {}),
     });
 
     const events : string[] = [];

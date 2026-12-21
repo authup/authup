@@ -78,7 +78,7 @@ export type Options = {
     cookieGet?: CookieGetFn,
     /**
      * Prepended to the name of every store cookie, of the refresh lock and
-     * of the `userStorage` key. See the store install option of the same
+     * of every local storage key. See the store install option of the same
      * name.
      */
     cookiePrefix?: string,
@@ -113,11 +113,18 @@ export type Options = {
     preferences?: StorePreferences,
 
     /**
-     * Keep the signed-in user in `localStorage` and show it at once on the
-     * next page load. Off by default. See the store install option of the
-     * same name.
+     * Whether a server renders the app: `true` (the default) keeps the
+     * tokens and the management realm in cookies, `false` keeps everything
+     * in `localStorage` and touches no cookie. See the store install
+     * option of the same name.
      */
-    userStorage?: boolean,
+    ssr?: boolean,
+
+    /**
+     * Runs the callback once the server-rendered markup is hydrated. See
+     * the store install option of the same name.
+     */
+    onHydrated?: (callback: () => void) => void,
 
     pinia?: Pinia,
     isServer?: boolean,

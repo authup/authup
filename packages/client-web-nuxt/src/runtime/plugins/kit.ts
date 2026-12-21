@@ -25,6 +25,7 @@ import {
     useRequestURL,
     useRuntimeConfig,
 } from '#imports';
+import { ssr } from '#build/authup-options.mjs';
 import { buildHTTPClientOptions } from '../helpers/http-client';
 
 /**
@@ -125,14 +126,20 @@ export default defineNuxtPlugin({
             pinia: ctx.$pinia as Pinia,
             baseURL,
             httpClient,
-            // A refresh during the server render rotates the token cookies
-            // too, and the kit cannot see the scheme without a window.
             timeout: options.timeout,
             retry: options.retry === 'none' ? false : options.retry,
-            userStorage: options.userStorage,
+            // A server render reads cookies only. Without one, the kit keeps
+            // the session in the local storage and the cookie functions
+            // below stay unused.
+            ssr,
+            // The root suspends, so its mount is not the end of hydration.
+            onHydrated: (callback) => {
+                ctx.hooks.hookOnce('app:suspense:resolve', callback);
+            },
             // The kit prepends it: the cookie functions below receive the
             // prefixed name, and the refresh lock carries the prefix too.
             cookiePrefix: options.cookiePrefix,
+            // The kit cannot see the scheme without a window.
             cookieSecure: useRequestURL().protocol === 'https:',
             cookieSet: (key, value, options) => {
                 const app = tryUseNuxtApp();

@@ -76,15 +76,6 @@ export type RuntimeOptions = {
     retry?: 'all' | 'safe' | 'none',
 
     /**
-     * Keep the signed-in user (id, name, display name, email) in
-     * `localStorage` and show it at once on the next page load
-     * (client-side)
-     *
-     * Default: false
-     */
-    userStorage?: boolean,
-
-    /**
      * Path of the home route
      * Default: /
      */

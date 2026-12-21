@@ -275,6 +275,20 @@ the same timeout, to its server-side client too.
 export for example. Pass `timeout` in milliseconds to `install`, or `0` for none (in Nuxt, the
 `timeout` module option).
 
+### `@authup/client-web-kit` keeps the id token and the last known user in `localStorage`
+
+The kit wrote the id token as the `id_token` cookie, which no server render reads. It now keeps it in
+`localStorage` (`authup.id_token`, with `cookiePrefix` in front), next to the last known user
+(`authup.user`), and moves an existing cookie there on the first page load. The access token, its
+expire date, the refresh token and `realm_management` stay cookies.
+
+The new `ssr: false` option moves those to `localStorage` as well, for an application no server
+renders: the kit then reads and writes no cookie. `@authup/client-web-nuxt` passes the `ssr` setting
+of the Nuxt app. See [Session](../../sdks/javascript/client-web-kit/session.md#where-the-session-is-stored).
+
+**Action required:** only if your own code reads the `id_token` cookie, for example to build an
+`id_token_hint`. Read `store.idToken` instead. It is empty during a server render.
+
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 
 ### A `remote` policy no longer sends withheld record fields

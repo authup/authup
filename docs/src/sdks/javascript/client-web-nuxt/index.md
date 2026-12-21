@@ -17,7 +17,7 @@ The module can be configured with different [options](#options).
 In the following code snippet, the URL for the Authup API is provided via runtimeConfig.
 The one server-only option, `serverApiURL`, is written to the private `runtimeConfig.authup` rather than the public block, so the internal API address is never serialized into the rendered page; override it at runtime with `NUXT_AUTHUP_SERVER_API_URL` (not `NUXT_PUBLIC_AUTHUP_SERVER_API_URL`). It only changes where the server render sends its requests: every URL the kit's client derives from the API URL (identity provider links, the OAuth2 endpoints) keeps the public one. A `buildAuthorizeURL` call takes its base from you, so pass it the public `apiURL`.
 
-The module validates its options when Nuxt builds the app: `apiURL` and `serverApiURL` must be empty or an `http(s)` URL, and `cookiePrefix` may only contain letters, digits, `_`, `-` and `.`. On Nuxt >= 4.7 it also registers a schema for each option, so an environment override applies even to an option the config does not set, and it always keeps the option's type: a string, except `timeout` (a number) and `userStorage` (a boolean). Nuxt checks only that type at startup, not the URL or prefix format.
+The module validates its options when Nuxt builds the app: `apiURL` and `serverApiURL` must be empty or an `http(s)` URL, and `cookiePrefix` may only contain letters, digits, `_`, `-` and `.`. On Nuxt >= 4.7 it also registers a schema for each option, so an environment override applies even to an option the config does not set, and it always keeps the option's type: a string, except `timeout` (a number). Nuxt checks only that type at startup, not the URL or prefix format.
 
 ```typescript
 import { defineNuxtConfig } from 'nuxt';
@@ -106,13 +106,6 @@ export type RuntimeOptions = {
     retry?: 'all' | 'safe' | 'none',
 
     /**
-     * Keep the signed-in user in localStorage and show it at once
-     * on the next page load (client-side)
-     * Default: false
-     */
-    userStorage?: boolean,
-
-    /**
      * Path of the home route
      * Default: /
      */
@@ -126,10 +119,25 @@ export type RuntimeOptions = {
 };
 ```
 
+## Where the session is stored
+
+The module follows the `ssr` setting of your `nuxt.config`; there is no option of its own.
+
+| Value | `ssr: true` (default) | `ssr: false` |
+|---|---|---|
+| access token, its expire date, refresh token | cookie | `localStorage` |
+| management realm (`realm_management`) | cookie | `localStorage` |
+| id token | `localStorage` | `localStorage` |
+| last known user (`id`, `name`, `displayName`, `email`) | `localStorage` | `localStorage` |
+
+With server rendering the render reads the token cookies; the id token and the last known user are
+only ever needed in the browser. With `ssr: false` the module reads and writes no session cookie.
+Details are in the kit's [Session](../client-web-kit/session.md#where-the-session-is-stored) guide.
+
 ## Namespacing the session cookies
 
 The session cookies are written under fixed names (`access_token`,
-`refresh_token`, `id_token`, `realm`, ...). Widening `cookieDomain` delivers
+`refresh_token`, `realm_management`, ...). Widening `cookieDomain` delivers
 those names to every host under that domain, so any other authup client
 reachable there writes the same names and the browser ends up holding two
 records under one name. A read takes the first, which can be the older one,

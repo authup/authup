@@ -12,7 +12,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { addServerHandler, updateRuntimeConfig } from '@nuxt/kit';
+import { addServerHandler, addTemplate, updateRuntimeConfig } from '@nuxt/kit';
 import module from '../../src/module';
 
 vi.mock('@nuxt/kit', () => ({
@@ -31,6 +31,7 @@ type NuxtStub = {
         build: { transpile: string[] },
         runtimeConfig: Record<string, unknown> & { public: Record<string, unknown> },
         alias: Record<string, string>,
+        ssr?: boolean,
     },
     hook: ReturnType<typeof vi.fn>,
 };
@@ -69,7 +70,41 @@ function readDefault(schema: RuntimeConfigSchema<string | undefined> | undefined
     return result.value;
 }
 
+function readOptionsTemplate() : string | undefined {
+    for (const [template] of vi.mocked(addTemplate).mock.calls) {
+        if (
+            typeof template === 'object' &&
+            template.filename === 'authup-options.mjs' &&
+            typeof template.getContents === 'function'
+        ) {
+            return `${template.getContents({
+                nuxt: {} as Nuxt,
+                app: {} as never,
+                options: {},
+            })}`;
+        }
+    }
+
+    return undefined;
+}
+
 describe('module', () => {
+    it.each([
+        [undefined, 'true'],
+        [true, 'true'],
+        [false, 'false'],
+    ])('hands the runtime the ssr setting of the app (%s)', async (ssr, expected) => {
+        vi.mocked(addTemplate).mockClear();
+
+        const nuxt = createNuxt();
+
+        nuxt.options.ssr = ssr;
+
+        await module({}, nuxt as unknown as Nuxt);
+
+        expect(readOptionsTemplate()).toEqual(`export const ssr = ${expected};\n`);
+    });
+
     it('registers a schema per public option, serverApiURL only in the private namespace', async () => {
         await module(
             { apiURL: 'https://auth.example.com', serverApiURL: 'http://core:3000' },
@@ -88,7 +123,6 @@ describe('module', () => {
             'loginRoute',
             'retry',
             'timeout',
-            'userStorage',
         ]);
         expect(Object.keys(update.authup)).toEqual(['serverApiURL']);
 

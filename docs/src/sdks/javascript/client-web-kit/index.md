@@ -40,8 +40,8 @@ app.use(installComponents);
 |---|---|---|---|
 | `timeout` | `number` | `30000` | How long a request of the kit's own client waits for an answer, in milliseconds. `0` disables it. A client you pass as `httpClient` keeps its own timeout. A refresh that times out keeps the session, like any outage. |
 | `retry` | `boolean \| 'all' \| 'safe'` | `true` | What happens to a request the API refused as unauthenticated. `true` or `'all'`: refresh the token and send the request again. `'safe'`: refresh, but send only a GET, HEAD or OPTIONS request again, so a write is never sent twice: it rejects with its 401, and the next call succeeds. `false`: neither. |
-| `cookiePrefix` | `string` | none | Prepended to every session cookie name, to the cross-tab refresh lock and to the `userStorage` key. Set it when two apps whose cookies reach each other keep separate sessions. |
-| `userStorage` | `boolean` | `false` | Keep the signed-in user in `localStorage` and show it at once on the next page load. See [Session](./session.md#the-last-known-user). |
+| `ssr` | `boolean` | `true` | Whether a server renders the app. `true` keeps the tokens and the management realm in cookies, which a server render can read; `false` keeps everything in `localStorage` and touches no cookie. See [Session](./session.md#where-the-session-is-stored). |
+| `cookiePrefix` | `string` | none | Prepended to every session cookie name, to the cross-tab refresh lock and to every `localStorage` key. Set it when two apps whose cookies or `localStorage` reach each other keep separate sessions. |
 
 A request you send with an `Authorization` header of its own (the `authorizationHeader` option of
 a call) is never refreshed for: it rejects with its error.

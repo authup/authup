@@ -136,14 +136,14 @@ export function createStore(context: StoreCreateContext) {
         );
 
         if (input) {
-            observeCookieRefreshToken();
+            observeStoredRefreshToken();
         }
     };
 
     // --------------------------------------------------------------------
 
-    // The OIDC id_token from the last grant response. Retained (+ cookie
-    // persisted) so a downstream RP logout can pass it as `id_token_hint` to
+    // The OIDC id_token from the last grant response. Retained (+ stored in
+    // the browser) so a downstream RP logout can pass it as `id_token_hint` to
     // the authup `end_session_endpoint` — otherwise every kit RP degrades to
     // the click-gated confirm page.
     const idToken = ref<string | null>(null);
@@ -193,9 +193,9 @@ export function createStore(context: StoreCreateContext) {
     };
 
     /**
-     * Show the user the last session of this browser held (the `userStorage`
-     * install option) while the session resolves. Nothing is emitted and no
-     * preference applied: the record is as old as that session.
+     * Show the user the last session of this browser held while the session
+     * resolves. Nothing is emitted and no preference applied: the record is
+     * as old as that session.
      */
     const seedUser = (input: UserMinimal) => {
         user.value = {
@@ -1084,55 +1084,55 @@ export function createStore(context: StoreCreateContext) {
 
     /**
      * The grant another tab already rotated the presented token into, read
-     * from the shared cookies, or undefined when there is none to adopt.
+     * from the stored session, or undefined when there is none to adopt.
      */
-    const readCookieRefreshToken = () : string | undefined => {
-        const value = context.readCookie ?
-            context.readCookie(CookieName.REFRESH_TOKEN) :
+    const readStoredRefreshToken = () : string | undefined => {
+        const value = context.readStored ?
+            context.readStored(CookieName.REFRESH_TOKEN) :
             undefined;
 
         return typeof value === 'string' && value ? value : undefined;
     };
 
-    // Whether this instance ever saw the refresh token in the cookies. A
-    // host that keeps none (a memory-only store) never does, and for it a
-    // missing cookie says nothing.
-    let cookieObserved = false;
+    // Whether this instance ever saw the stored refresh token. A host that
+    // stores none (a memory-only store) never does, and for it a missing
+    // entry says nothing.
+    let storedObserved = false;
 
-    const observeCookieRefreshToken = () : string | undefined => {
-        const value = readCookieRefreshToken();
+    const observeStoredRefreshToken = () : string | undefined => {
+        const value = readStoredRefreshToken();
 
         if (value) {
-            cookieObserved = true;
+            storedObserved = true;
         }
 
         return value;
     };
 
     /**
-     * Whether the refresh token cookie of the session this instance holds is
+     * Whether the stored refresh token of the session this instance holds is
      * gone: another tab signed out.
      */
-    const isSessionCookieGone = () : boolean => {
+    const isStoredSessionGone = () : boolean => {
         if (
-            !context.readCookie ||
+            !context.readStored ||
             isServerRuntime() ||
             !refreshToken.value ||
-            observeCookieRefreshToken()
+            observeStoredRefreshToken()
         ) {
             return false;
         }
 
-        return cookieObserved;
+        return storedObserved;
     };
 
     /**
      * End a session another tab signed out of. The token this instance still
      * holds in memory is never presented again, since a refresh would write a
-     * new pair back into the cookies and undo that logout. It is revoked
+     * new pair back into the storage and undo that logout. It is revoked
      * instead, for a logout whose own revocation got no answer.
      */
-    const endSessionWithoutCookie = async () : Promise<void> => {
+    const endSessionWithoutStored = async () : Promise<void> => {
         await cleanup();
 
         context.dispatcher.emit(StoreDispatcherEventName.SESSION_EXPIRED);
@@ -1162,43 +1162,49 @@ export function createStore(context: StoreCreateContext) {
     };
 
     const readAdoptableGrant = (presented: string) : OAuth2TokenGrantResponse | undefined => {
-        if (!context.readCookie) {
+        if (!context.readStored) {
             return undefined;
         }
 
-        const cookieRefreshToken = context.readCookie(CookieName.REFRESH_TOKEN);
-        const cookieAccessToken = context.readCookie(CookieName.ACCESS_TOKEN);
-        const cookieExpireDate = context.readCookie(CookieName.ACCESS_TOKEN_EXPIRE_DATE);
+        const storedRefreshToken = context.readStored(CookieName.REFRESH_TOKEN);
+        const storedAccessToken = context.readStored(CookieName.ACCESS_TOKEN);
+        const storedExpireDate = context.readStored(CookieName.ACCESS_TOKEN_EXPIRE_DATE);
 
         if (
-            typeof cookieRefreshToken !== 'string' ||
-            !cookieRefreshToken ||
-            cookieRefreshToken === presented ||
-            typeof cookieAccessToken !== 'string' ||
-            !cookieAccessToken
+            typeof storedRefreshToken !== 'string' ||
+            !storedRefreshToken ||
+            storedRefreshToken === presented ||
+            typeof storedAccessToken !== 'string' ||
+            !storedAccessToken
         ) {
             return undefined;
         }
 
-        // No expire date cookie: the grant's expiry is unknown, which
+        // No stored expire date: the grant's expiry is unknown, which
         // applyTokenGrantResponse derives from the access token again.
-        if (!cookieExpireDate) {
+        if (!storedExpireDate) {
             return {
-                access_token: cookieAccessToken,
-                refresh_token: cookieRefreshToken,
+                access_token: storedAccessToken,
+                refresh_token: storedRefreshToken,
                 token_type: 'Bearer',
             };
         }
 
-        const expireTime = new Date(cookieExpireDate).getTime();
+        const expireTime = (
+            typeof storedExpireDate === 'string' ||
+            typeof storedExpireDate === 'number' ||
+            storedExpireDate instanceof Date
+        ) ?
+            new Date(storedExpireDate).getTime() :
+            NaN;
 
         if (Number.isNaN(expireTime)) {
             return undefined;
         }
 
         return {
-            access_token: cookieAccessToken,
-            refresh_token: cookieRefreshToken,
+            access_token: storedAccessToken,
+            refresh_token: storedRefreshToken,
             expires_in: Math.max(1, Math.floor((expireTime - Date.now()) / 1000)),
             token_type: 'Bearer',
         };
@@ -1233,10 +1239,10 @@ export function createStore(context: StoreCreateContext) {
     /**
      * Turn a refresh token into a grant and apply it, holding the
      * origin-wide refresh lock (#3925). A token another tab already rotated
-     * is adopted from the cookies instead of being presented again, which
-     * strict replay detection would answer by revoking the session. The
-     * grant is applied before the lock is released, so the next holder reads
-     * the rotated cookies.
+     * is adopted from the stored session instead of being presented again,
+     * which strict replay detection would answer by revoking the session.
+     * The grant is applied before the lock is released, so the next holder
+     * reads the rotated tokens.
      */
     const acquireTokenGrant = async (
         presented: string,
@@ -1265,22 +1271,22 @@ export function createStore(context: StoreCreateContext) {
 
             const adopted = readAdoptableGrant(presented);
 
-            if (!adopted && isSessionCookieGone()) {
-                await endSessionWithoutCookie();
+            if (!adopted && isStoredSessionGone()) {
+                await endSessionWithoutStored();
 
                 throw new OAuth2Error('The session was ended in another tab.');
             }
 
             // A tab that slept through another tab's rotation, after the
             // access token lapsed, has nothing to adopt but must still never
-            // present its consumed token: the cookies hold the current one.
-            const response = adopted || await exchange(readCookieRefreshToken() || presented);
+            // present its consumed token: the storage holds the current one.
+            const response = adopted || await exchange(readStoredRefreshToken() || presented);
 
             // Zombie-commit guard (same contract as commitSession): a logout
             // that landed while the round-trip was in flight stays final, and
             // a session that replaced this one keeps its tokens. The dropped
             // grant was never written, so nothing else could revoke it. An
-            // adopted grant is the cookies' current session and never dropped.
+            // adopted grant is the stored current session and never dropped.
             if (
                 !adopted &&
                 (generation !== tokenGeneration.value || refreshToken.value !== presented)
@@ -1294,7 +1300,7 @@ export function createStore(context: StoreCreateContext) {
                 return { response, applied: false };
             }
 
-            // The cookies hold another user's session (another tab signed out
+            // The storage holds another user's session (another tab signed out
             // and in again): follow it, but never as a bare token update,
             // which would send that user's bearer under this user's identity
             // and permissions. Its tokens belong to the other tab's live
@@ -1464,8 +1470,8 @@ export function createStore(context: StoreCreateContext) {
         // the browser refreshes after hydration.
         const isServer = isServerRuntime();
 
-        if (isSessionCookieGone()) {
-            await endSessionWithoutCookie();
+        if (isStoredSessionGone()) {
+            await endSessionWithoutStored();
 
             return;
         }

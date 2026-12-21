@@ -43,7 +43,8 @@ export function install(app: App, options: Options): void {
         cookieSecure: options.cookieSecure,
         cookieSession: options.cookieSession,
         preferences: options.preferences,
-        userStorage: options.userStorage,
+        ssr: options.ssr,
+        onHydrated: options.onHydrated,
         timeout: options.timeout,
     });
 
