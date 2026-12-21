@@ -15,7 +15,8 @@
  *   expression index `IDX_auth_paths_global_path` (#3559) is the one
  *   hand-written DDL statement; `down()` refuses while a global folder exists.
  * - The built-in policies get snake_case names (#3909). The rows keep their
- *   ids, so permissions and grants keep their policy.
+ *   ids, so permissions and grants keep their policy. A global policy that
+ *   holds such a name already is renamed to `<name>_replaced`.
  * - The built-in `identity` scope becomes `profile`. Where a global `profile`
  *   scope exists already, the client bindings move to it.
  */
@@ -28,6 +29,15 @@ const POLICY_NAMES: [string, string][] = [
     ['system.client-names-self-manage', 'system.client_names_self_manage'],
     ['system.user-names-self-manage', 'system.user_names_self_manage'],
 ];
+
+// A global policy already carrying the target name keeps its bindings and
+// moves aside, so the built-in policy takes the name and is bound nowhere new.
+async function renamePolicy(queryRunner: QueryRunner, from: string, to: string): Promise<void> {
+    const global = 'realm_id IS NULL AND client_id IS NULL';
+
+    await queryRunner.query(`UPDATE auth_policies SET name = '${to}_replaced' WHERE name = '${to}' AND ${global}`);
+    await queryRunner.query(`UPDATE auth_policies SET name = '${to}' WHERE name = '${from}' AND ${global}`);
+}
 
 async function renameScope(queryRunner: QueryRunner, from: string, to: string): Promise<void> {
     const find = (name: string) => queryRunner.query(`SELECT id FROM auth_scopes WHERE name = '${name}' AND realm_id IS NULL`);
@@ -163,7 +173,7 @@ export class ClientCertificatesGlobalFoldersAndRenames1797510475074 implements M
         `);
 
         for (const [from, to] of POLICY_NAMES) {
-            await queryRunner.query(`UPDATE auth_policies SET name = '${to}' WHERE name = '${from}' AND realm_id IS NULL AND client_id IS NULL`);
+            await renamePolicy(queryRunner, from, to);
         }
 
         await renameScope(queryRunner, 'identity', 'profile');
@@ -184,7 +194,7 @@ export class ClientCertificatesGlobalFoldersAndRenames1797510475074 implements M
         await renameScope(queryRunner, 'profile', 'identity');
 
         for (const [from, to] of POLICY_NAMES) {
-            await queryRunner.query(`UPDATE auth_policies SET name = '${from}' WHERE name = '${to}' AND realm_id IS NULL AND client_id IS NULL`);
+            await renamePolicy(queryRunner, to, from);
         }
 
         await queryRunner.query(`
