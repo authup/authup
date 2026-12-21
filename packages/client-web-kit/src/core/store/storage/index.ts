@@ -10,3 +10,4 @@ export * from './cookie.ts';
 export * from './local.ts';
 export * from './module.ts';
 export * from './resolver.ts';
+export * from './types.ts';

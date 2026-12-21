@@ -6,12 +6,12 @@
  */
 
 import { isObject } from '@authup/kit';
+import type { UserMinimal } from '../types.ts';
 import type {
     StoreStorage,
     StoreStorageContext,
     StoreStorageName,
-    UserMinimal,
-} from '../types.ts';
+} from './types.ts';
 
 /**
  * The stored user, or nothing for anything else than one.

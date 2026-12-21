@@ -31,11 +31,8 @@ import {
     isStoreStorageNameRendered,
     toStoredUser,
 } from './storage/index.ts';
-import type {
-    StoreInstallOptions,
-    StoreStorageName,
-    StoreStorageSetOptions,
-} from './types.ts';
+import type { StoreStorageName, StoreStorageSetOptions } from './storage/index.ts';
+import type { StoreInstallOptions } from './types.ts';
 
 /**
  * Run the callback once the app has mounted, which for a server-rendered

@@ -10,7 +10,7 @@ import type {
     StoreStorageName,
     StoreStorageNameResolver,
     StoreStorageNameResolverContext,
-} from '../types.ts';
+} from './types.ts';
 import { STORE_STORAGE_USER_NAME } from './constants.ts';
 
 /**

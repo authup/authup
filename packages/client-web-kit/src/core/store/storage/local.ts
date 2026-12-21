@@ -11,7 +11,7 @@ import type {
     IStoreStorageDriver,
     StoreStorageLocalDriverContext,
     StoreStorageName,
-} from '../types.ts';
+} from './types.ts';
 
 /**
  * The local storage key of a stored value. A `cookiePath` other than the

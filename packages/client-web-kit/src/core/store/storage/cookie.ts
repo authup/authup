@@ -10,7 +10,7 @@ import type {
     StoreStorageCookieDriverContext,
     StoreStorageName,
     StoreStorageSetOptions,
-} from '../types.ts';
+} from './types.ts';
 
 export class StoreStorageCookieDriver implements IStoreStorageDriver {
     protected context : StoreStorageCookieDriverContext;
