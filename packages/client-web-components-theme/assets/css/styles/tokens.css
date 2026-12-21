@@ -100,9 +100,12 @@
         --authup-realm-switcher-color-muted:        var(--vc-color-fg-muted);
         --authup-realm-switcher-hover-background:   var(--vc-color-bg-muted);
         --authup-realm-switcher-border-color:       var(--vc-color-border);
-        --authup-realm-switcher-popover-background: var(--vc-color-bg-elevated);
         --authup-realm-switcher-check-color:        var(--vc-color-primary-600);
         --authup-realm-switcher-list-max-height:    calc(8 * 36px);
+
+        /* entity card (.a-entity-card) -------------------------------- */
+        --authup-entity-card-avatar-background: color-mix(in oklab, var(--vc-color-primary-500) 15%, var(--vc-color-bg));
+        --authup-entity-card-avatar-color:      color-mix(in oklab, var(--vc-color-primary-600) 70%, var(--vc-color-fg));
 
         /* login (.a-login-provider-box) ------------------------------- */
         --authup-login-provider-min-width:      120px;

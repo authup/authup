@@ -1,13 +1,14 @@
 <script lang="ts">
 import type { Scope } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { AScopesView } from '@authup/client-web-components';
+import { AEntityCollectionPresentationSwitch, AScopesView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
+        AEntityCollectionPresentationSwitch,
         AScopesView,
         EntityActivity,
     },
@@ -33,7 +34,11 @@ export default defineComponent({
             <EntityActivity
                 type="scope"
                 :load="loadStats"
-            />
+            >
+                <template #aside>
+                    <AEntityCollectionPresentationSwitch />
+                </template>
+            </EntityActivity>
         </template>
     </AScopesView>
 </template>

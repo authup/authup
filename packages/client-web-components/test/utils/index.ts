@@ -84,7 +84,7 @@ export function mountKitComponent<C extends Component>(
                 // `VCTree` is generic, so a component rendering it resolves
                 // it globally rather than through `components: {}`.
                 installTree,
-                // `VCTable` is generic too (the data views render it).
+                // `VCTable` is generic too (the entity views render it).
                 installTable,
                 [{ install }, options],
             ],

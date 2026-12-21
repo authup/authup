@@ -19,9 +19,6 @@ export type RealmPickerSlots = {
     item: RealmPickerItemSlotProps,
 };
 
-/** `popover` floats the list under the toggle, `inline` expands it below. */
-export type RealmSwitcherMode = 'popover' | 'inline';
-
 export type RealmSwitcherLabelSlotProps = {
     realm: RealmMinimal,
     caption: string,

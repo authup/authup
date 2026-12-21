@@ -116,11 +116,6 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ACTIVITY_DELETED },
         ]);
 
-        const sourceLabel = useTranslation({
-            namespace: TranslatorTranslationNamespace.APP,
-            key: TranslatorTranslationAppKey.ACTIVITY_SOURCE,
-        });
-
         // the window line under each box, as the dashboard tiles carry it
         const inDays = useTranslation({
             namespace: TranslatorTranslationNamespace.APP,
@@ -198,30 +193,36 @@ export default defineComponent({
             hasOperations,
             coverage,
             retentionTitle,
-            sourceLabel,
             window,
         };
     },
 });
 </script>
 <template>
+    <!-- the aside renders at once: it does not wait for the stats -->
     <div
-        v-if="boxes.length > 0"
+        v-if="boxes.length > 0 || $slots.aside"
         class="mb-3 transition-opacity"
         :class="{ 'opacity-60': busy }"
     >
         <div
-            v-if="hasOperations"
+            v-if="hasOperations || $slots.aside"
             class="mb-2 flex flex-wrap items-center justify-between gap-2"
         >
-            <span class="text-xs text-fg-muted">{{ sourceLabel }}</span>
             <StatsWindowSwitch
+                v-if="hasOperations"
                 v-model="window"
                 :coverage="coverage"
                 :disabled-title="retentionTitle"
             />
+            <div class="ms-auto">
+                <slot name="aside" />
+            </div>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div
+            v-if="boxes.length > 0"
+            class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        >
             <VCStatCard
                 v-for="box in boxes"
                 :key="box.key"

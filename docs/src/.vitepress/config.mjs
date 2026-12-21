@@ -435,8 +435,8 @@ export default defineConfig({
                             link: '/guide/development/live-events',
                         },
                         {
-                            text: 'Embedding Data Views',
-                            link: '/guide/development/data-views',
+                            text: 'Embedding Entity Views',
+                            link: '/guide/development/entity-views',
                         },
                         {
                             text: 'Projects (Showcases)',

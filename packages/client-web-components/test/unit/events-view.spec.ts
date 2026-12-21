@@ -22,7 +22,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { AEventsView, provideDataViewStore } from '../../src/index.ts';
+import { AEventsView, provideEntityCollectionViewStore } from '../../src/index.ts';
 
 const noop = () => undefined;
 
@@ -131,7 +131,7 @@ function mountView(props: Record<string, unknown> = {}, locale = 'en') {
                 {
                     install: (app: Parameters<typeof injectStore>[1]) => {
                         injectStore(pinia, app).setRealmManagement({ id: REALM_ID, name: 'other' });
-                        provideDataViewStore(store, app);
+                        provideEntityCollectionViewStore(store, app);
                     },
                 },
             ],

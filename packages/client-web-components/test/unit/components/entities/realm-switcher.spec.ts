@@ -20,6 +20,7 @@ import {
     vi,
 } from 'vitest';
 import { ARealmSwitcher } from '../../../../src/index.ts';
+import ARealmSwitcherList from '../../../../src/components/entities/realm/ARealmSwitcherList.vue';
 import type { EntitySocketManagerCreateContext } from '../../../../src/components/utility/entity/socket/type.ts';
 import { mountKitComponent } from '../../../utils/index.ts';
 
@@ -105,25 +106,28 @@ describe('components/entities/realm/ARealmSwitcher', () => {
         expect(wrapper.find('button').exists()).toBe(false);
     });
 
-    it('should list the realms in a popover under a focused search, mark the current one and switch to the selected one', async () => {
+    it('should open a dialog under a focused search, mark the current realm and switch to the selected one', async () => {
         allowRealmRead(true);
 
         const { wrapper, store } = await mountSwitcher(realmHandlers([MASTER, OTHER, THIRD]));
 
+        expect(wrapper.find('.a-realm-switcher-name').text()).toEqual('master');
+
         const toggle = wrapper.find('button.a-realm-switcher-toggle');
 
         expect(toggle.attributes('aria-label')).toContain('master');
-        expect(toggle.attributes('aria-haspopup')).toBeDefined();
+        expect(toggle.attributes('aria-haspopup')).toEqual('dialog');
 
         await toggle.trigger('click');
         await flushPromises();
+
+        expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
 
         const options = [...document.body.querySelectorAll<HTMLButtonElement>('.a-realm-switcher-option')];
 
         expect(options.map((option) => option.textContent?.trim())).toEqual(['master', 'Other', 'third']);
         expect(options.map((option) => option.getAttribute('aria-current'))).toEqual(['true', null, null]);
         expect(document.activeElement).toBe(document.body.querySelector('.a-realm-search-input'));
-        expect(document.body.querySelector('a')).toBeNull();
 
         options[1]!.click();
         await flushPromises();
@@ -138,27 +142,24 @@ describe('components/entities/realm/ARealmSwitcher', () => {
         expect(wrapper.find('.a-realm-switcher-name').text()).toEqual('Other');
     });
 
-    it('should expand the list inline under the search', async () => {
+    it('should mark the realm the identity belongs to', async () => {
         allowRealmRead(true);
 
-        const { wrapper } = await mountSwitcher(realmHandlers([MASTER, OTHER]), { mode: 'inline' });
+        const result = mountKitComponent(
+            ARealmSwitcherList,
+            { currentId: MASTER.id, ownId: OTHER.id },
+            realmHandlers([MASTER, OTHER]),
+            {},
+            { stubs: { VCIcon: true } },
+        );
 
-        const toggle = wrapper.find('button.a-realm-switcher-toggle');
-
-        expect(toggle.attributes('aria-expanded')).toEqual('false');
-
-        await toggle.trigger('click');
+        mounted.push(result.wrapper);
         await flushPromises();
 
-        expect(toggle.attributes('aria-expanded')).toEqual('true');
-        expect(wrapper.findAll('.a-realm-switcher-inline .a-realm-switcher-option')).toHaveLength(2);
-        expect(wrapper.find('.a-realm-switcher-inline .a-realm-search-input').exists()).toBe(true);
+        const options = result.wrapper.findAll('.a-realm-switcher-option');
 
-        await wrapper.findAll('.a-realm-switcher-option')[1]!.trigger('click');
-        await flushPromises();
-
-        expect(wrapper.find('.a-realm-switcher-inline').exists()).toBe(false);
-        expect(wrapper.find('.a-realm-switcher-name').text()).toEqual('Other');
+        expect(options[0]!.find('.a-realm-switcher-option-own').exists()).toBe(false);
+        expect(options[1]!.find('.a-realm-switcher-option-own').text()).toEqual('Your realm');
     });
 
     it('should search on the server, with the current realm first', async () => {
@@ -256,8 +257,8 @@ describe('components/entities/realm/ARealmSwitcher', () => {
             'GET /realms/:id': (request) => ({ data: readable.find((realm) => request.url.includes(realm.id)), meta: {} }),
         });
 
-        const names = () => [...document.body.querySelectorAll('.a-realm-switcher-option')]
-            .map((option) => option.textContent?.trim().replace('realm-', ''));
+        const recentNames = () => [...document.body.querySelectorAll('.a-realm-switcher-recent-item')]
+            .map((item) => item.textContent?.trim().replace('realm-', ''));
 
         async function mountFor(user: User, handlers: FakeHandlerMap = pagedHandlers()) {
             const result = await mountSwitcher(handlers);
@@ -288,37 +289,37 @@ describe('components/entities/realm/ARealmSwitcher', () => {
             allowRealmRead(true);
         });
 
-        it('should follow the current realm, newest first and once each, until a term is entered', async () => {
+        it('should offer the realms used last, newest first and once each, without the current one', async () => {
             const { toggle } = await mountFor(USER);
 
             await toggle();
-            expect(names()).toEqual(['a', 'b', 'c', 'd']);
+            expect(recentNames()).toEqual([]);
 
             await choose('realm-c');
             await toggle();
-            expect(names()).toEqual(['c', 'a', 'b', 'd']);
+            expect(recentNames()).toEqual(['a']);
 
             await choose('realm-d');
             await toggle();
-            expect(names()).toEqual(['d', 'c', 'a', 'b']);
+            expect(recentNames()).toEqual(['c', 'a']);
 
-            const input = document.body.querySelector<HTMLInputElement>('.a-realm-search-input')!;
+            const chip = [...document.body.querySelectorAll<HTMLButtonElement>('.a-realm-switcher-recent-item')][1]!;
 
-            input.value = 'realm';
-            input.dispatchEvent(new Event('input'));
+            chip.click();
             await flushPromises();
+            await toggle();
 
-            expect(names()).toEqual(['d', 'a', 'b', 'c']);
+            expect(recentNames()).toEqual(['d', 'c']);
         });
 
-        it('should list one beyond the page, and drop one that can no longer be read', async () => {
+        it('should drop one that can no longer be read', async () => {
             localStorage.setItem(`authup:recent-realms:${USER.id}`, JSON.stringify([realms[6]!.id, realms[7]!.id]));
 
             const { toggle } = await mountFor(USER, pagedHandlers(realms.slice(0, 7)));
 
             await toggle();
 
-            expect(names()).toEqual(['a', 'g', 'b', 'c', 'd']);
+            expect(recentNames()).toEqual(['g']);
         });
 
         it('should keep the last five per user', async () => {
@@ -335,7 +336,7 @@ describe('components/entities/realm/ARealmSwitcher', () => {
 
             await other.toggle();
 
-            expect(names()).toEqual(['a', 'b', 'c', 'd']);
+            expect(recentNames()).toEqual([]);
         });
 
         it('should switch realms where site data is blocked', async () => {

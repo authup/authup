@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { Event as EventEntity } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
-import type { EventDataViewField } from '@authup/client-web-components';
+import type { EventViewField } from '@authup/client-web-components';
 import { AEventsView, isEventSubjectActing } from '@authup/client-web-components';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
@@ -26,7 +26,7 @@ export default defineComponent({
     },
     emits: ['failed'],
     setup(props, { emit }) {
-        const fields : EventDataViewField[] = isEventSubjectActing(props.entityType) ?
+        const fields : EventViewField[] = isEventSubjectActing(props.entityType) ?
             ['date', 'involvement', 'event', 'actor', 'performer', 'ref'] :
             ['date', 'event', 'actor', 'performer'];
 

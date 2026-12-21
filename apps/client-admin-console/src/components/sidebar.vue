@@ -102,16 +102,11 @@ export default defineComponent({
     <div>
         <div :class="drawer ? 'page-sidebar-drawer' : 'page-sidebar'">
             <!--
-                The list scrolls between the realm switcher pinned to the
-                sidebar's top and the session row pinned to its foot. The
-                drawer adds its top items above the list (`top`) and its
-                preferences above the session row (`bottom`).
+                The list scrolls above the realm switcher and the session
+                row pinned to the sidebar's foot. The drawer adds its top
+                items above the list (`top`) and its preferences above the
+                realm switcher (`bottom`).
             -->
-            <ARealmSwitcher
-                class="sidebar-realm"
-                :mode="drawer ? 'inline' : 'popover'"
-            />
-
             <div class="sidebar-body">
                 <slot name="top" />
 
@@ -173,6 +168,8 @@ export default defineComponent({
             </div>
 
             <slot name="bottom" />
+
+            <ARealmSwitcher class="sidebar-realm" />
 
             <PageSessionRow />
         </div>

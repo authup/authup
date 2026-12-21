@@ -1,13 +1,14 @@
 <script lang="ts">
 import type { IdentityProvider } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { AIdentityProvidersView } from '@authup/client-web-components';
+import { AEntityCollectionPresentationSwitch, AIdentityProvidersView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
+        AEntityCollectionPresentationSwitch,
         AIdentityProvidersView,
         EntityActivity,
     },
@@ -33,7 +34,11 @@ export default defineComponent({
             <EntityActivity
                 type="identityProvider"
                 :load="loadStats"
-            />
+            >
+                <template #aside>
+                    <AEntityCollectionPresentationSwitch />
+                </template>
+            </EntityActivity>
         </template>
     </AIdentityProvidersView>
 </template>

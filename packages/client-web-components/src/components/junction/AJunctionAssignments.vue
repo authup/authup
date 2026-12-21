@@ -42,7 +42,7 @@ import {
     ref,
     watch,
 } from 'vue';
-import { useEntityDataView } from '../../composables/data-view/index.ts';
+import { useEntityCollectionView } from '../../composables/entity-collection-view/index.ts';
 import { composeFilters } from '../../composables/filter-condition/index.ts';
 import APermissionCheckDialog from '../entities/permission/APermissionCheckDialog.vue';
 import { APermissionPolicyBindingButton } from '../entities/permission-policy-binding/index.ts';
@@ -107,7 +107,7 @@ export default defineComponent({
 
         // One key per view, so the two views of a tab never share a search.
         const searchKey = `${relation}Q`;
-        const view = useEntityDataView({
+        const view = useEntityCollectionView({
             filters: [searchKey],
             sort: { allowed: [nameKey, 'createdAt'], fallback: [{ key: nameKey, direction: 'asc' }] },
         });

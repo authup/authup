@@ -62,7 +62,6 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.ACTIVITY_CREATED]: 'Created',
     [TranslatorTranslationAppKey.ACTIVITY_UPDATED]: 'Updated',
     [TranslatorTranslationAppKey.ACTIVITY_DELETED]: 'Deleted',
-    [TranslatorTranslationAppKey.ACTIVITY_SOURCE]: 'Created, updated and deleted are counted from the audit log.',
     [TranslatorTranslationAppKey.ACTIVITY_IN_DAYS]: 'in {{days}} days',
     [TranslatorTranslationAppKey.ACTIVITY_IN_HOURS]: 'in {{hours}} hours',
     [TranslatorTranslationAppKey.ACTIVITY_ALL_TIME]: 'all time',
@@ -116,6 +115,10 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.LIGHT_MODE]: 'Light',
     [TranslatorTranslationAppKey.DARK_MODE]: 'Dark',
     [TranslatorTranslationAppKey.SWITCH_REALM]: 'Switch realm',
+    [TranslatorTranslationAppKey.REALM_MANAGING]: 'Managing realm',
+    [TranslatorTranslationAppKey.REALM_OWN]: 'Your realm',
+    [TranslatorTranslationAppKey.REALM_RECENT]: 'Recently used',
+    [TranslatorTranslationAppKey.REALM_SWITCH]: 'Switch',
 
     [TranslatorTranslationAppKey.SESSION_RENEW]: 'The session will be renewed in {countdown}.',
     [TranslatorTranslationAppKey.MINUTES]: 'minute(s)',
@@ -183,6 +186,9 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'There are too many folders to show them all, so the tree stops short.',
     [TranslatorTranslationAppKey.PATH_SCOPE_FAILED]: 'The folder could not be loaded, so nothing is listed.',
     [TranslatorTranslationAppKey.PATH_SCOPE_MISSING]: 'This folder no longer exists, so nothing is listed.',
+    [TranslatorTranslationAppKey.PRESENTATION]: 'View',
+    [TranslatorTranslationAppKey.PRESENTATION_GRID]: 'Grid',
+    [TranslatorTranslationAppKey.PRESENTATION_TABLE]: 'Table',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: definePlural({
         one: 'This deletes the folder and {{count}} subfolder.',
         other: 'This deletes the folder and {{count}} subfolders.',

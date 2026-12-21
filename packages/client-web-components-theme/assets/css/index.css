@@ -94,6 +94,7 @@
 @import "./styles/landing.css";
 @import "./styles/realm.css";
 @import "./styles/login.css";
+@import "./styles/entity-collection.css";
 
 /*
  * Make Tailwind's `dark:` variant key off the `.dark` class on

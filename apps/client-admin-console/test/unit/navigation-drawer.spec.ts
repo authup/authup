@@ -135,12 +135,12 @@ describe('components/navigation-drawer', () => {
         expect(drawer?.querySelector('.language')?.textContent).toContain('English');
     });
 
-    it('should show the preferences once, directly above the one session row', async () => {
+    it('should show the preferences once, above the realm switcher and the one session row', async () => {
         const drawer = await mountDrawer();
 
         expect(drawer?.querySelectorAll('.navigation-drawer-gadgets')).toHaveLength(1);
         expect(drawer?.querySelectorAll('.sidebar-session')).toHaveLength(1);
-        expect(drawer?.querySelector('.navigation-drawer-gadgets')?.nextElementSibling?.classList.contains('sidebar-session')).toBe(true);
+        expect(drawer?.querySelector('.navigation-drawer-gadgets')?.nextElementSibling?.nextElementSibling?.classList.contains('sidebar-session')).toBe(true);
         // the name link is the way to the account console; no separate settings link
         expect(drawer?.querySelectorAll('a[href^="http://fake.test/console/account"]')).toHaveLength(1);
         expect(drawer?.querySelector('[aria-label="settings"]')).toBeNull();

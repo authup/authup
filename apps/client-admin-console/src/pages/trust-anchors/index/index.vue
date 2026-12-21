@@ -1,13 +1,14 @@
 <script lang="ts">
 import type { TrustAnchor } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { ATrustAnchorsView } from '@authup/client-web-components';
+import { AEntityCollectionPresentationSwitch, ATrustAnchorsView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
+        AEntityCollectionPresentationSwitch,
         ATrustAnchorsView,
         EntityActivity,
     },
@@ -35,7 +36,11 @@ export default defineComponent({
             <EntityActivity
                 type="trustAnchor"
                 :load="loadStats"
-            />
+            >
+                <template #aside>
+                    <AEntityCollectionPresentationSwitch />
+                </template>
+            </EntityActivity>
         </template>
     </ATrustAnchorsView>
 </template>

@@ -8,7 +8,7 @@ import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import type { PathScope } from '../../composables/path-scope/index.ts';
 
-/** The folder tree of a data view's filter panel. */
+/** The folder tree of an entity collection view's filter panel. */
 export default defineComponent({
     components: {
         APathTree,

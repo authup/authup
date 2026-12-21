@@ -408,7 +408,6 @@ export enum TranslatorTranslationAppKey {
     ACTIVITY_CREATED = 'activityCreated',
     ACTIVITY_UPDATED = 'activityUpdated',
     ACTIVITY_DELETED = 'activityDeleted',
-    ACTIVITY_SOURCE = 'activitySource',
     /**
      * The window line under an activity box, as on the dashboard tiles.
      */
@@ -469,6 +468,10 @@ export enum TranslatorTranslationAppKey {
     LIGHT_MODE = 'lightMode',
     DARK_MODE = 'darkMode',
     SWITCH_REALM = 'switchRealm',
+    REALM_MANAGING = 'realmManaging',
+    REALM_OWN = 'realmOwn',
+    REALM_RECENT = 'realmRecent',
+    REALM_SWITCH = 'realmSwitch',
 
     SESSION_RENEW = 'sessionRenew',
     MINUTES = 'minutes',
@@ -536,6 +539,9 @@ export enum TranslatorTranslationAppKey {
     PATH_SCOPE_INCOMPLETE = 'pathScopeIncomplete',
     PATH_SCOPE_FAILED = 'pathScopeFailed',
     PATH_SCOPE_MISSING = 'pathScopeMissing',
+    PRESENTATION = 'presentation',
+    PRESENTATION_GRID = 'presentationGrid',
+    PRESENTATION_TABLE = 'presentationTable',
     PATH_DELETE_CONFIRM_DESCRIPTION = 'pathDeleteConfirmDescription',
     PATH_DELETE_CONFIRM_SINGLE = 'pathDeleteConfirmSingle',
     PATH_DELETE_CONFIRM_UNKNOWN = 'pathDeleteConfirmUnknown',

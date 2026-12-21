@@ -62,7 +62,6 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.ACTIVITY_CREATED]: 'Erstellt',
     [TranslatorTranslationAppKey.ACTIVITY_UPDATED]: 'Aktualisiert',
     [TranslatorTranslationAppKey.ACTIVITY_DELETED]: 'Gelöscht',
-    [TranslatorTranslationAppKey.ACTIVITY_SOURCE]: 'Erstellt, aktualisiert und gelöscht werden aus dem Audit-Log gezählt.',
     [TranslatorTranslationAppKey.ACTIVITY_IN_DAYS]: 'in {{days}} Tagen',
     [TranslatorTranslationAppKey.ACTIVITY_IN_HOURS]: 'in {{hours}} Stunden',
     [TranslatorTranslationAppKey.ACTIVITY_ALL_TIME]: 'insgesamt',
@@ -116,6 +115,10 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.LIGHT_MODE]: 'Hell',
     [TranslatorTranslationAppKey.DARK_MODE]: 'Dunkel',
     [TranslatorTranslationAppKey.SWITCH_REALM]: 'Realm wechseln',
+    [TranslatorTranslationAppKey.REALM_MANAGING]: 'Verwalteter Realm',
+    [TranslatorTranslationAppKey.REALM_OWN]: 'Eigener Realm',
+    [TranslatorTranslationAppKey.REALM_RECENT]: 'Zuletzt verwendet',
+    [TranslatorTranslationAppKey.REALM_SWITCH]: 'Wechseln',
 
     [TranslatorTranslationAppKey.SESSION_RENEW]: 'Die Sitzung wird erneuert in {countdown}.',
     [TranslatorTranslationAppKey.MINUTES]: 'Minute(n)',
@@ -183,6 +186,9 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.PATH_SCOPE_INCOMPLETE]: 'Es gibt zu viele Ordner, um alle anzuzeigen, daher ist der Baum unvollständig.',
     [TranslatorTranslationAppKey.PATH_SCOPE_FAILED]: 'Der Ordner konnte nicht geladen werden, daher wird nichts angezeigt.',
     [TranslatorTranslationAppKey.PATH_SCOPE_MISSING]: 'Dieser Ordner existiert nicht mehr, daher wird nichts angezeigt.',
+    [TranslatorTranslationAppKey.PRESENTATION]: 'Ansicht',
+    [TranslatorTranslationAppKey.PRESENTATION_GRID]: 'Kacheln',
+    [TranslatorTranslationAppKey.PRESENTATION_TABLE]: 'Tabelle',
     [TranslatorTranslationAppKey.PATH_DELETE_CONFIRM_DESCRIPTION]: definePlural({
         one: 'Dies löscht den Ordner und {{count}} Unterordner.',
         other: 'Dies löscht den Ordner und {{count}} Unterordner.',

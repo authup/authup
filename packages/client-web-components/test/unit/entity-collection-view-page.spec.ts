@@ -20,9 +20,10 @@ import {
     defineComponent,
     h,
     ref,
+    watch,
 } from 'vue';
-import { AEntityDataView } from '../../src/index.ts';
-import type { EntityDataView } from '../../src/index.ts';
+import { AEntityCollectionView } from '../../src/index.ts';
+import type { EntityCollectionView } from '../../src/index.ts';
 
 const noop = () => undefined;
 
@@ -54,7 +55,7 @@ function createCollection(loads: Load[]) {
     });
 }
 
-function mountDataView(options: {
+function mountEntityCollectionView(options: {
     store: FilterStore,
     pending?: Ref<boolean>,
     query: () => Record<string, unknown>,
@@ -71,21 +72,20 @@ function mountDataView(options: {
         sort: ref([]),
         sorts: computed(() => ({})),
         multiSort: false,
+        presentations: ['table'],
         pending: computed(() => pending.value),
-    } as unknown as EntityDataView<string>;
+    } as unknown as EntityCollectionView<string>;
 
     const component = createCollection(loads);
     const query = computed(options.query);
 
-    mount(defineComponent({
-        render: () => h(AEntityDataView, {
+    const wrapper = mount(AEntityCollectionView, {
+        props: {
             view,
             component,
             query: query.value,
-            columns: [],
             placement: 'none',
-        }),
-    }), {
+        },
         global: {
             plugins: [
                 pinia,
@@ -104,16 +104,20 @@ function mountDataView(options: {
         },
     });
 
+    watch(query, (value) => {
+        void wrapper.setProps({ query: value });
+    }, { flush: 'sync' });
+
     return { loads, view };
 }
 
 const offsets = (loads: Load[]) => loads.map((load) => ('setup' in load ? 'setup' : load.pagination?.offset));
 
-describe('AEntityDataView page', () => {
+describe('AEntityCollectionView page', () => {
     it('should load once a pending folder settles without changing the query', async () => {
         const pending = ref(true);
         const fixed = { filters: {} };
-        const { loads } = mountDataView({
+        const { loads } = mountEntityCollectionView({
             store: createMemoryFilterStore({ path: 'sales' }),
             pending,
             query: () => fixed,
@@ -131,7 +135,7 @@ describe('AEntityDataView page', () => {
     it('should load the named page once a pending folder settles without changing the query', async () => {
         const pending = ref(true);
         const fixed = { filters: {} };
-        const { loads } = mountDataView({
+        const { loads } = mountEntityCollectionView({
             store: createMemoryFilterStore({ path: 'sales', page: '3' }),
             pending,
             query: () => fixed,
@@ -148,7 +152,7 @@ describe('AEntityDataView page', () => {
     it('should turn the page of a view whose query changes on every recompute', async () => {
         const store = createMemoryFilterStore({ expiring: 'true' });
         let tick = 0;
-        const { loads } = mountDataView({
+        const { loads } = mountEntityCollectionView({
             store,
             // like the expiring sessions: the time is taken on every recompute,
             // and a store write recomputes it
@@ -172,7 +176,7 @@ describe('AEntityDataView page', () => {
         const store = createMemoryFilterStore({ page: '3' });
         // like the realm switcher: a query input that is no store key
         const realm = ref('master');
-        const { loads } = mountDataView({
+        const { loads } = mountEntityCollectionView({
             store,
             query: () => ({ filters: { realmId: realm.value } }),
         });
@@ -186,11 +190,32 @@ describe('AEntityDataView page', () => {
         expect(offsets(loads)).toEqual([20, 0]);
     });
 
+    it('should list from the first page when the query changes outside the store after a presentation switch', async () => {
+        const store = createMemoryFilterStore({ page: '3' });
+        const realm = ref('master');
+        const { loads } = mountEntityCollectionView({
+            store,
+            query: () => ({ filters: { realmId: realm.value } }),
+        });
+
+        await flushPromises();
+
+        // the presentation is written to the store, but narrows nothing
+        await store.set({ presentation: 'grid' });
+        await flushPromises();
+
+        realm.value = 'other';
+        await flushPromises();
+
+        expect(store.values.value.page).toBeUndefined();
+        expect(offsets(loads)).toEqual([20, 0]);
+    });
+
     it('should keep the page a navigation names once its folder resolves', async () => {
         const store = createMemoryFilterStore({ path: 'sales' });
         const pending = ref(false);
         const ids = ref(['a']);
-        const { loads } = mountDataView({
+        const { loads } = mountEntityCollectionView({
             store,
             pending,
             query: () => ({ filters: { path: store.values.value.path, ids: ids.value } }),
@@ -215,7 +240,7 @@ describe('AEntityDataView page', () => {
 
     it('should list from the first page when a filter changes', async () => {
         const store = createMemoryFilterStore({ page: '2' });
-        const { loads, view } = mountDataView({
+        const { loads, view } = mountEntityCollectionView({
             store,
             query: () => ({ filters: { active: store.values.value.active } }),
         });

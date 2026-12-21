@@ -20,7 +20,7 @@ import {
     buildAssignmentDefaults,
     buildFilterDefaults,
     buildVuecsInstallOptions,
-    provideDataViewStore,
+    provideEntityCollectionViewStore,
 } from '@authup/client-web-components';
 import {
     DEFAULT_LOCALE, 
@@ -78,11 +78,11 @@ const router = createAdminConsoleRouter(config.basePath);
 
 app.use(router);
 
-// Every data view keeps its filters, sort and folder in the route query, so
+// Every entity view keeps its filters, sort and folder in the route query, so
 // a filtered list survives a reload and can be shared as a link. The store
 // drops a write while a navigation to another page is pending, so a search
 // debounce firing after a click never cancels that navigation.
-provideDataViewStore(createRouteFilterStore(router), app);
+provideEntityCollectionViewStore(createRouteFilterStore(router), app);
 
 provideAdminConsoleConfig(config, app);
 

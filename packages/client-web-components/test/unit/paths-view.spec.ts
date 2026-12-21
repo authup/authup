@@ -28,7 +28,7 @@ import {
     APagination,
     APathsView,
     PATH_SCOPE_LIMIT,
-    provideDataViewStore,
+    provideEntityCollectionViewStore,
 } from '../../src/index.ts';
 
 const REALM_ID = '5cb2b3fa-6a3a-4f1e-9a4f-2d1f6a1b0c11';
@@ -143,7 +143,7 @@ async function mountView(options: {
                 }],
                 {
                     install: (app: App) => {
-                        provideDataViewStore(store, app);
+                        provideEntityCollectionViewStore(store, app);
 
                         if (options.withRealm ?? true) {
                             injectStore(pinia, app).setRealmManagement({ id: REALM_ID, name: 'tenant' });

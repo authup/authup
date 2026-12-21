@@ -1,13 +1,14 @@
 <script lang="ts">
 import type { Policy } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { APoliciesView } from '@authup/client-web-components';
+import { AEntityCollectionPresentationSwitch, APoliciesView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
 import EntityActivity from '../../../components/stats/EntityActivity.vue';
 import type { EntityStatsLoadFn } from '../../../composables/entity-stats.ts';
 
 export default defineComponent({
     components: {
+        AEntityCollectionPresentationSwitch,
         APoliciesView,
         EntityActivity,
     },
@@ -33,7 +34,11 @@ export default defineComponent({
             <EntityActivity
                 type="policy"
                 :load="loadStats"
-            />
+            >
+                <template #aside>
+                    <AEntityCollectionPresentationSwitch />
+                </template>
+            </EntityActivity>
         </template>
     </APoliciesView>
 </template>
