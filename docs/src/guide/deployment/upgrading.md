@@ -114,6 +114,10 @@ the claim names instead of `firstName`, `lastName` or `emailVerified`, or reques
 `GET /users/@me` (with `fields=+email` for the address). Upgrade a separately deployed account
 console together with server-core.
 
+For a transition period the answer also carries the user id as `id` (the same value as `sub`), for
+every scope, so a client that reads only `id` keeps signing in. `id` is deprecated and will be
+removed in a later release: switch to `sub`.
+
 ### An application receives only the claims of its scopes
 
 The ID token and `/userinfo` follow the granted scopes. Until now every ID token carried the name and

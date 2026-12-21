@@ -38,6 +38,7 @@ describe('src/http/controllers/workflows/userinfo', () => {
 
         expect(response).toEqual({
             sub: user.id,
+            id: user.id,
             name: 'admin',
             nickname: user.displayName,
             preferred_username: user.displayName,
@@ -68,7 +69,7 @@ describe('src/http/controllers/workflows/userinfo', () => {
     it('should answer only the subject for openid alone', async () => {
         const { client, payload } = await createScopeRestrictedClient(suite, 'openid');
 
-        expect(await client.userInfo.get()).toEqual({ sub: payload.sub });
+        expect(await client.userInfo.get()).toEqual({ sub: payload.sub, id: payload.sub });
     });
 
     it('should name the roles of the user for the scope roles', async () => {

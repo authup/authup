@@ -13,13 +13,12 @@ import {
     DTags,
 } from '@routup/decorators';
 import { PermissionError } from '@authup/access';
-import type { OpenIDClaims } from '@authup/specs';
 import { OAuth2SubKind } from '@authup/specs';
 import type { IAppEvent } from 'routup';
 import type { IOAuth2OpenIDClaimsResolver } from '../../../../../core/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import { useRequestIdentityOrFail, useRequestScopes, useRequestTokenPayload } from '../../../request/index.ts';
-import type { UserInfoControllerContext } from './types.ts';
+import type { UserInfoControllerContext, UserInfoResponse } from './types.ts';
 
 /**
  * The OIDC userinfo endpoint (advertised via discovery). It serves a FLAT
@@ -30,6 +29,9 @@ import type { UserInfoControllerContext } from './types.ts';
  * `sub` is always present (OIDC Core 5.3.2: a relying party discards a response
  * without it), the other claims follow the token's scopes. A client subject is
  * refused: a relying party reads a successful answer as a user having signed in.
+ *
+ * `id` repeats `sub` for a transition period: relying parties written against
+ * the record-shaped answer before #4132 read the user id from it.
  */
 @DTags('auth')
 @DController('/userinfo')
@@ -41,7 +43,7 @@ export class UserInfoController {
     }
 
     @DGet('', [ForceLoggedInMiddleware])
-    async get(@DContext() event: IAppEvent): Promise<OpenIDClaims & { sub: string }> {
+    async get(@DContext() event: IAppEvent): Promise<UserInfoResponse> {
         return this.resolve(event);
     }
 
@@ -50,11 +52,11 @@ export class UserInfoController {
      * as the `access_token` form parameter (read by the authorization middleware).
      */
     @DPost('', [ForceLoggedInMiddleware])
-    async post(@DContext() event: IAppEvent): Promise<OpenIDClaims & { sub: string }> {
+    async post(@DContext() event: IAppEvent): Promise<UserInfoResponse> {
         return this.resolve(event);
     }
 
-    protected async resolve(event: IAppEvent): Promise<OpenIDClaims & { sub: string }> {
+    protected async resolve(event: IAppEvent): Promise<UserInfoResponse> {
         const { raw: identity } = useRequestIdentityOrFail(event);
 
         if (identity.type !== OAuth2SubKind.USER) {
@@ -66,6 +68,10 @@ export class UserInfoController {
             clientId: useRequestTokenPayload(event)?.client_id,
         });
 
-        return { ...claims, sub: identity.data.id };
+        return {
+            ...claims,
+            sub: identity.data.id,
+            id: identity.data.id,
+        };
     }
 }
