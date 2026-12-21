@@ -1,5 +1,53 @@
 # Changelog
 
+## [1.0.0-beta.81](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.81) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **client-web-components:** AEntityDataView is AEntityCollectionView, useEntityDataView / provideDataViewStore are useEntityCollectionView / provideEntityCollectionViewStore, EventDataViewField is EventViewField. AEntityCollectionView takes a `body` slot instead of `columns` and cell slots. ARealmSwitcher drops `mode`, ARealmPicker drops `recentIds`.
+* **access:** the renamed exports are listed under "@authup/access exports fewer names" in docs/src/guide/deployment/upgrading.md.
+* **access:** see "@authup/access exports fewer names" and "The default permissionBinding evaluator checks the identity's grants" in docs/src/guide/deployment/upgrading.md.
+* show owners and browse definitions by folder in the admin console ([#4134](https://github.com/authup/authup/issues/4134))
+* Creating a folder without a realm (`realmId` absent or `null`) creates a global folder instead of one in the realm of the actor. Send `realmId`, or create it through `/realms/:realmId/paths`.
+* system.permission-binding, system.client-owned, system.client-names-self-manage and system.user-names-self-manage are now system.permission_binding, system.client_owned, system.client_names_self_manage and system.user_names_self_manage. Update a provisioning file that names one of them.
+
+### Features
+
+* add global folders and file roles, permissions and policies ([#4133](https://github.com/authup/authup/issues/4133)) ([216b478](https://github.com/authup/authup/commit/216b47836556a53c56e68814032d51d63d6404f4))
+* **client-web-components:** entity collection views with a table/grid switch ([#4159](https://github.com/authup/authup/issues/4159)) ([48d3370](https://github.com/authup/authup/commit/48d3370f5081ef459c8da2ad6edea485713b750c)), refs [#4160](https://github.com/authup/authup/issues/4160)
+* recognise a client by certificate authority and subject, dns name or uri ([#4119](https://github.com/authup/authup/issues/4119)) ([ba16f47](https://github.com/authup/authup/commit/ba16f47a10273403f14d1e2d75c1bd5c6ca9da67))
+* show owners and browse definitions by folder in the admin console ([#4134](https://github.com/authup/authup/issues/4134)) ([ea414a5](https://github.com/authup/authup/commit/ea414a5fb33e277ea57b7d16e530d048dbc62c86))
+
+
+### Bug Fixes
+
+* **client-web-components:** keep filtered lists and empty states in sync ([#4136](https://github.com/authup/authup/issues/4136)) ([b802d83](https://github.com/authup/authup/commit/b802d832186a891d83b0f9a300ad337055d1827b))
+* **deps:** bump the minorandpatch group across 1 directory with 16 updates ([#4130](https://github.com/authup/authup/issues/4130)) ([32cb038](https://github.com/authup/authup/commit/32cb0386ef8fa28fc1a85bcca659b39a8811412e))
+* show the server's validation issues on the form fields ([#4131](https://github.com/authup/authup/issues/4131)) ([66010f5](https://github.com/authup/authup/commit/66010f5738b38ff83032bfb8a382fb1e00a9502c))
+
+
+### Code Refactoring
+
+* **access:** define a policy, not a policy type ([#4152](https://github.com/authup/authup/issues/4152)) ([5c9b87b](https://github.com/authup/authup/commit/5c9b87ba5ad4a9cba0add3164a254676550b04cc))
+* **access:** trim the public api and check grants by default ([#4146](https://github.com/authup/authup/issues/4146)) ([30b5bfd](https://github.com/authup/authup/commit/30b5bfda801e6e9a6f3398e18060423a2a2bb891))
+* use snake_case names for the built-in policies ([#4129](https://github.com/authup/authup/issues/4129)) ([5c20cde](https://github.com/authup/authup/commit/5c20cdef0f2b4f07fc079a6fc34a1b8b00b702e4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/access bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/client-web-kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/core-http-kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/core-kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/core-realtime-kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/errors bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/i18n bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/specs bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 

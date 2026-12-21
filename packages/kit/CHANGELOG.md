@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0-beta.81](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.81) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* follow openid connect for scopes, claims and endpoints ([#4139](https://github.com/authup/authup/issues/4139))
+
+### Bug Fixes
+
+* follow openid connect for scopes, claims and endpoints ([#4139](https://github.com/authup/authup/issues/4139)) ([d643855](https://github.com/authup/authup/commit/d6438552401c12204af9886cedaca0f768b2df82))
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 

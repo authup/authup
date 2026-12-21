@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.0.0-beta.81](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.81) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **client-web-kit:** buildAuthorizeURL sends no prompt unless it is given one. Pass prompt: 'select_account' for the account chooser.
+* follow openid connect for scopes, claims and endpoints ([#4139](https://github.com/authup/authup/issues/4139))
+
+### Features
+
+* **client-web-kit:** session robustness, ssr-aware storage and tree-shakeable login helpers ([#4156](https://github.com/authup/authup/issues/4156)) ([2926b22](https://github.com/authup/authup/commit/2926b226bb3696078fc3cf2cf882a9ab890d1a58))
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group across 1 directory with 16 updates ([#4130](https://github.com/authup/authup/issues/4130)) ([32cb038](https://github.com/authup/authup/commit/32cb0386ef8fa28fc1a85bcca659b39a8811412e))
+* follow openid connect for scopes, claims and endpoints ([#4139](https://github.com/authup/authup/issues/4139)) ([d643855](https://github.com/authup/authup/commit/d6438552401c12204af9886cedaca0f768b2df82))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/core-http-kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+  * devDependencies
+    * @authup/client-web-components bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/client-web-components-theme bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/client-web-kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/client-web-theme bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/core-kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/i18n bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 

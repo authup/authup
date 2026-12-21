@@ -1,5 +1,37 @@
 # Change Log
 
+## [1.0.0-beta.81](https://github.com/authup/authup/compare/v1.0.0-beta.80...v1.0.0-beta.81) (2026-12-21)
+
+
+### Features
+
+* recognise a client by certificate authority and subject, dns name or uri ([#4119](https://github.com/authup/authup/issues/4119)) ([ba16f47](https://github.com/authup/authup/commit/ba16f47a10273403f14d1e2d75c1bd5c6ca9da67))
+* replace @authup/server-config-kit with confinity v3 ([#4157](https://github.com/authup/authup/issues/4157)) ([f466ad7](https://github.com/authup/authup/commit/f466ad73c79c17d51c02047a2d2fc1c5ff37794d))
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group across 1 directory with 16 updates ([#4130](https://github.com/authup/authup/issues/4130)) ([32cb038](https://github.com/authup/authup/commit/32cb0386ef8fa28fc1a85bcca659b39a8811412e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/core-http-kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/core-kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/errors bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/server-account-console bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/server-admin-console bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/server-auth-console bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/server-config bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/server-console-kit bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/server-core bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+    * @authup/specs bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+  * devDependencies
+    * @authup/client-auth-console bumped from ^1.0.0-beta.80 to ^1.0.0-beta.81
+
 ## [1.0.0-beta.80](https://github.com/authup/authup/compare/v1.0.0-beta.79...v1.0.0-beta.80) (2026-12-17)
 
 
