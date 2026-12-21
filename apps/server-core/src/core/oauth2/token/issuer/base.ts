@@ -7,6 +7,7 @@
 
 import { IdentityType } from '@authup/core-kit';
 import type { OAuth2TokenPayload } from '@authup/specs';
+import type { IRealmRepository } from '../../../entities/index.ts';
 import type { IIdentityResolver } from '../../../identity/index.ts';
 import type {
     IOAuth2TokenIssuer,
@@ -19,11 +20,18 @@ export abstract class OAuth2BaseTokenIssuer implements IOAuth2TokenIssuer {
 
     protected identityResolver?: IIdentityResolver;
 
+    protected realmRepository?: IRealmRepository;
+
     // ------------------------------------------------------------------
 
-    protected constructor(options?: OAuth2TokenIssuerOptions, identityResolver?: IIdentityResolver) {
+    protected constructor(
+        options?: OAuth2TokenIssuerOptions,
+        identityResolver?: IIdentityResolver,
+        realmRepository?: IRealmRepository,
+    ) {
         this.options = options || {};
         this.identityResolver = identityResolver;
+        this.realmRepository = realmRepository;
     }
 
     // ------------------------------------------------------------------
@@ -48,6 +56,24 @@ export abstract class OAuth2BaseTokenIssuer implements IOAuth2TokenIssuer {
         }
 
         return { client_name: identity.data.name };
+    }
+
+    /**
+     * The name of the realm the token is issued in, read at issue so a
+     * token refreshed after a rename carries the current one.
+     */
+    protected async buildRealmClaims(input: OAuth2TokenPayload) : Promise<Pick<OAuth2TokenPayload, 'realm_name'>> {
+        if (!this.realmRepository || !input.realm_id) {
+            return {};
+        }
+
+        const realm = await this.realmRepository.findOneById(input.realm_id);
+
+        if (!realm) {
+            return {};
+        }
+
+        return { realm_name: realm.name };
     }
 
     buildIss(input: OAuth2TokenPayload = {}) : string | undefined {

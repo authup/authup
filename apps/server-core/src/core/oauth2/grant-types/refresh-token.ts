@@ -187,12 +187,6 @@ export class OAuth2RefreshTokenGrant extends OAuth2BaseGrant<string | OAuth2Toke
             throw e;
         }
 
-        // A refresh token carries no realm name: the subject's own realm
-        // names it, so a token issued after a rename carries the current one.
-        const realmClaims : Pick<OAuth2TokenPayload, 'realm_name'> = identity.data.realm ?
-            { realm_name: identity.data.realm.name } :
-            {};
-
         // The session was resolved above, but nothing holds it. A concurrent
         // request can revoke it (a replay reaction on this same family, an
         // explicit logout, an admin force-logout, the sweeper) before the
@@ -209,7 +203,6 @@ export class OAuth2RefreshTokenGrant extends OAuth2BaseGrant<string | OAuth2Toke
         try {
             const [refreshToken, refreshTokenPayload] = await this.refreshTokenIssuer.issue({
                 ...payload,
-                ...realmClaims,
                 ...(options.confirmation ? { cnf: options.confirmation } : {}),
                 user_agent: options.userAgent ?? session.userAgent,
                 remote_address: options.ipAddress ?? session.ipAddress,
@@ -219,7 +212,6 @@ export class OAuth2RefreshTokenGrant extends OAuth2BaseGrant<string | OAuth2Toke
 
             const [accessToken, accessTokenPayload] = await this.accessTokenIssuer.issue({
                 ...payload,
-                ...realmClaims,
                 ...(options.confirmation ? { cnf: options.confirmation } : {}),
                 user_agent: options.userAgent ?? session.userAgent,
                 remote_address: options.ipAddress ?? session.ipAddress,

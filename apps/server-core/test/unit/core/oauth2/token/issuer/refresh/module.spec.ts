@@ -15,6 +15,7 @@ import {
     it,
 } from 'vitest';
 import { OAuth2RefreshTokenIssuer } from '../../../../../../../src/core/oauth2/token/issuer/refresh/module.ts';
+import { FakeRealmRepository } from '../../../../entities/realm/fake-repository.ts';
 import { FakeOAuth2TokenRepository } from '../../../../helpers/fake-oauth2-token-repository.ts';
 import { FakeOAuth2TokenSigner } from '../../../../helpers/fake-oauth2-token-signer.ts';
 import { FakeSessionTokenRepository } from '../../../../helpers/fake-session-token-repository.ts';
@@ -121,6 +122,28 @@ describe('OAuth2RefreshTokenIssuer', () => {
         const [, payload] = await issuer.issue(input);
 
         expect(payload.iss).toBe('https://auth.example.com/realms/master');
+    });
+
+    it('should name the realm in the issuer from the realm record, without carrying the name', async () => {
+        const realmRepository = new FakeRealmRepository();
+        const realm = await realmRepository.resolve(undefined, true);
+
+        const issuer = new OAuth2RefreshTokenIssuer(
+            repository,
+            signer,
+            { issuer: 'https://auth.example.com' },
+            sessionTokenRepository,
+            realmRepository,
+        );
+
+        const [, payload] = await issuer.issue({
+            ...input,
+            realm_id: realm.id,
+            realm_name: undefined,
+        });
+
+        expect(payload.iss).toBe(`https://auth.example.com/realms/${realm.name}`);
+        expect(payload.realm_name).toBeUndefined();
     });
 
     it('should record the request and the lineage on the token row', async () => {

@@ -262,6 +262,7 @@ export class OAuth2Module implements IModule {
                     identityRoleProvider,
                     sessionTokenRepository,
                     c.resolve(IdentityInjectionKey.Resolver),
+                    new RealmRepositoryAdapter(c.resolve(RealmEntity), c.resolve(DatabaseInjectionKey.QueryCache)),
                 );
             },
         });
@@ -307,6 +308,7 @@ export class OAuth2Module implements IModule {
                         issuer: config.publicUrl,
                     },
                     sessionTokenRepository,
+                    new RealmRepositoryAdapter(c.resolve(RealmEntity), c.resolve(DatabaseInjectionKey.QueryCache)),
                 );
             },
         });

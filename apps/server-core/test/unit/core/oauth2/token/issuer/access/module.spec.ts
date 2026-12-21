@@ -16,6 +16,7 @@ import {
     it,
 } from 'vitest';
 import { OAuth2AccessTokenIssuer } from '../../../../../../../src/core/oauth2/token/issuer/access/module.ts';
+import { FakeRealmRepository } from '../../../../entities/realm/fake-repository.ts';
 import { FakeIdentityResolver } from '../../../../helpers/fake-identity-resolver.ts';
 import { FakeIdentityRoleProvider } from '../../../../helpers/fake-identity-role-provider.ts';
 import { FakeOAuth2TokenRepository } from '../../../../helpers/fake-oauth2-token-repository.ts';
@@ -68,6 +69,55 @@ describe('OAuth2AccessTokenIssuer', () => {
 
             expect(payload.client_name).toBeUndefined();
             expect(identityResolver.resolveCalls).toHaveLength(0);
+        });
+
+        it('should carry the name of the realm the token is issued in', async () => {
+            const realmRepository = new FakeRealmRepository();
+            const realm = await realmRepository.resolve(undefined, true);
+
+            const issuer = new OAuth2AccessTokenIssuer(
+                repository,
+                signer,
+                { issuer: 'https://auth.example.com' },
+                undefined,
+                undefined,
+                undefined,
+                realmRepository,
+            );
+
+            const [, payload] = await issuer.issue({
+                sub: userId,
+                sub_kind: OAuth2SubKind.USER,
+                realm_id: realm.id,
+                realm_name: 'renamed-since',
+            });
+
+            expect(payload.realm_name).toBe(realm.name);
+            expect(payload.iss).toBe(`https://auth.example.com/realms/${realm.name}`);
+        });
+
+        it('should name the realm of a token whose input carries no realm name', async () => {
+            const realmRepository = new FakeRealmRepository();
+            const realm = await realmRepository.resolve(undefined, true);
+
+            const issuer = new OAuth2AccessTokenIssuer(
+                repository,
+                signer,
+                { issuer: 'https://auth.example.com' },
+                undefined,
+                undefined,
+                undefined,
+                realmRepository,
+            );
+
+            const [, payload] = await issuer.issue({
+                sub: userId,
+                sub_kind: OAuth2SubKind.USER,
+                realm_id: realm.id,
+            });
+
+            expect(payload.realm_name).toBe(realm.name);
+            expect(payload.iss).toBe(`https://auth.example.com/realms/${realm.name}`);
         });
 
         it('should insert with kind=ACCESS, sign, and persist', async () => {

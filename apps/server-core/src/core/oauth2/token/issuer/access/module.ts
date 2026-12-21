@@ -16,6 +16,7 @@ import type {
     OAuth2TokenIssuerOptions,
     OAuth2TokenIssuerResponse,
 } from '../types.ts';
+import type { IRealmRepository } from '../../../../entities/index.ts';
 import type { IIdentityResolver, IIdentityRoleProvider } from '../../../../identity/index.ts';
 
 export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IOAuth2TokenIssuer {
@@ -34,8 +35,9 @@ export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IO
         identityRoleProvider?: IIdentityRoleProvider,
         sessionTokenRepository?: ISessionTokenRepository,
         identityResolver?: IIdentityResolver,
+        realmRepository?: IRealmRepository,
     ) {
-        super(options, identityResolver);
+        super(options, identityResolver, realmRepository);
 
         this.repository = repository;
         this.signer = signer;
@@ -44,8 +46,13 @@ export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IO
     }
 
     async issue(
-        input: OAuth2TokenPayload = {},
+        payload: OAuth2TokenPayload = {},
     ) : Promise<OAuth2TokenIssuerResponse> {
+        const input : OAuth2TokenPayload = {
+            ...payload,
+            ...await this.buildRealmClaims(payload),
+        };
+
         const iss = this.buildIss(input);
 
         const accessClaims = await this.buildAccessClaims(input);
