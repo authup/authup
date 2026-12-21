@@ -140,6 +140,58 @@ describe('src/hook (refresh on the hooked client)', () => {
         expect(client.getAuthorizationHeader()).toEqual('Bearer at-0');
     });
 
+    it.each([403, 404])('should keep its header when the refresh is answered %i', async (status) => {
+        // A token client of its own, as the kit builds one: a header-less 403
+        // on the hooked client is answered by a refresh of its own.
+        const tokenClient = new Client({
+            baseURL: 'http://fake.test/',
+            transport: createTransport(() => ({ status, body: {} })).transport,
+        });
+        const client = new Client({
+            baseURL: 'http://fake.test/',
+            transport: createTransport(() => TOKEN_EXPIRED).transport,
+        });
+        const hook = new ClientAuthenticationHook({
+            timer: false,
+            tokenCreator: () => tokenClient.token.createWithRefreshToken({ refresh_token: 'rt' }),
+        });
+
+        hook.attach(client);
+        hook.setAuthorizationHeader({ type: 'Bearer', token: 'at-0' });
+
+        let unset = 0;
+
+        hook.on(ClientAuthenticationHookEventName.HEADER_UNSET, () => {
+            unset += 1;
+        });
+
+        await expect(hook.refresh()).rejects.toMatchObject({ status });
+
+        expect(unset).toEqual(0);
+        expect(client.getAuthorizationHeader()).toEqual('Bearer at-0');
+    });
+
+    it('should unset its header when the refresh grant is refused', async () => {
+        const { client, hook } = createHookedClient((request) => {
+            if (isTokenRequest(request)) {
+                return { status: 400, body: { error: 'invalid_grant' } };
+            }
+
+            return TOKEN_EXPIRED;
+        });
+
+        let unset = 0;
+
+        hook.on(ClientAuthenticationHookEventName.HEADER_UNSET, () => {
+            unset += 1;
+        });
+
+        await expect(hook.refresh()).rejects.toMatchObject({ status: 400 });
+
+        expect(unset).toEqual(1);
+        expect(client.getAuthorizationHeader()).toBeUndefined();
+    });
+
     it('should refresh again after a refused refresh and replay with the new token', async () => {
         let tokenAnswers = [TOKEN_REFUSED, tokenGranted('at-2')];
 

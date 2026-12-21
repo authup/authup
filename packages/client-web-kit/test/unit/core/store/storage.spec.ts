@@ -7,6 +7,7 @@
 
 import { CookieName } from '@authup/core-http-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
+import type { FakeHandler } from '@authup/core-http-kit/testing';
 import { createPinia } from 'pinia';
 import type { Pinia } from 'pinia';
 import {
@@ -45,6 +46,7 @@ type BuildAppOptions = {
     cookiePath?: string,
     pinia?: Pinia,
     onHydrated?: (callback: () => void) => void,
+    handlers?: Record<string, FakeHandler>,
 };
 
 function buildApp(options: BuildAppOptions = {}) {
@@ -73,6 +75,7 @@ function buildApp(options: BuildAppOptions = {}) {
             'GET /authorization': () => buildAuthorizationCatalog(),
             'POST /authorization/check': () => [],
             'POST /token/revoke': () => ({}),
+            ...options.handlers,
         },
     });
 
@@ -347,6 +350,196 @@ describe('core/store (storage)', () => {
             await tick(10);
 
             expect(store.status).toEqual(StoreAuthStatus.UNAUTHENTICATED);
+
+            app.unmount();
+        });
+    });
+
+    describe('a login in another tab', () => {
+        function buildToken(sub: string) : string {
+            const encode = (value: unknown) => btoa(JSON.stringify(value))
+                .replace(/=+$/, '')
+                .replace(/\+/g, '-')
+                .replace(/\//g, '_');
+
+            return `${encode({ alg: 'none' })}.${encode({ sub })}.sig`;
+        }
+
+        const foreignToken = buildToken('user-2');
+
+        // Mounted, so that unmount removes its window listeners: a store left
+        // listening would act on the next test's storage events.
+        function mounted<T extends { app: ReturnType<typeof buildApp>['app'] }>(built: T) : T {
+            built.app.mount(document.createElement('div'));
+
+            return built;
+        }
+
+        const handlers : Record<string, FakeHandler> = {
+            'POST /token/introspect': (request) => {
+                const { token } = request.body as Record<string, string>;
+                const sub = token === foreignToken ? 'user-2' : 'user-1';
+
+                return {
+                    active: true,
+                    exp: 9999999999,
+                    sub,
+                    sub_kind: 'user',
+                    name: sub,
+                    realm_id: 'realm-1',
+                    realm_name: 'master',
+                    permissions: [],
+                };
+            },
+        };
+
+        it('is picked up by a page holding no session', async () => {
+            const { app, store } = mounted(buildApp({ ssr: false }));
+
+            await store.resolve();
+            await tick();
+
+            expect(store.status).toEqual(StoreAuthStatus.UNAUTHENTICATED);
+
+            const other = mounted(buildApp({ ssr: false }));
+
+            await other.store.login(CREDENTIALS);
+
+            window.dispatchEvent(new StorageEvent('storage', { key: 'authup.refresh_token' }));
+
+            await tick(10);
+
+            expect(store.status).toEqual(StoreAuthStatus.AUTHENTICATED);
+            expect(store.accessToken).toEqual('at-1');
+            expect(store.refreshToken).toEqual('rt-1');
+            expect(store.idToken).toEqual('idt-1');
+            expect(store.user).toMatchObject({ id: 'user-1' });
+
+            app.unmount();
+            other.app.unmount();
+        });
+
+        it('replaces the session of another user this page still holds', async () => {
+            const { app, store } = mounted(buildApp({ ssr: false, handlers }));
+
+            await store.login(CREDENTIALS);
+            await tick();
+
+            expect(store.user).toMatchObject({ id: 'user-1' });
+
+            setLocal({
+                'authup.access_token': foreignToken,
+                'authup.access_token_expire_date': new Date(Date.now() + 3_600_000).toISOString(),
+                'authup.refresh_token': 'rt-2',
+                'authup.id_token': 'idt-2',
+            });
+
+            window.dispatchEvent(new StorageEvent('storage', { key: 'authup.refresh_token' }));
+
+            await tick(10);
+
+            expect(store.status).toEqual(StoreAuthStatus.AUTHENTICATED);
+            expect(store.user).toMatchObject({ id: 'user-2' });
+            expect(store.accessToken).toEqual(foreignToken);
+            expect(store.refreshToken).toEqual('rt-2');
+            expect(store.idToken).toEqual('idt-2');
+
+            app.unmount();
+        });
+
+        it.each([
+            ['', false],
+            [' and keeps the new grant when its validation fails once', true],
+        ])('exchanges the stored refresh token of another user whose access token lapsed%s', async (_label, failOnce) => {
+            const renewed = buildToken('user-2');
+            const revoked : string[] = [];
+            let introspectionDown = failOnce;
+
+            const { app, store } = mounted(buildApp({
+                ssr: false,
+                handlers: {
+                    ...handlers,
+                    'POST /token': (request) => {
+                        const body = request.body as Record<string, string>;
+
+                        if (body.refresh_token === 'rt-2') {
+                            return {
+                                access_token: `${renewed}x`,
+                                token_type: 'Bearer',
+                                expires_in: 3600,
+                                refresh_token: 'rt-3',
+                            };
+                        }
+
+                        return {
+                            access_token: 'at-1',
+                            token_type: 'Bearer',
+                            expires_in: 3600,
+                            refresh_token: 'rt-1',
+                            id_token: 'idt-1',
+                        };
+                    },
+                    'POST /token/introspect': (request) => {
+                        const { token } = request.body as Record<string, string>;
+                        const sub = token.startsWith(renewed) ? 'user-2' : 'user-1';
+
+                        if (sub === 'user-2' && introspectionDown) {
+                            introspectionDown = false;
+
+                            throw Object.assign(new Error('Service Unavailable'), { response: { status: 503, data: {} } });
+                        }
+
+                        return {
+                            active: token !== foreignToken,
+                            exp: 9999999999,
+                            sub,
+                            sub_kind: 'user',
+                            name: sub,
+                            realm_id: 'realm-1',
+                            realm_name: 'master',
+                            permissions: [],
+                        };
+                    },
+                    'POST /token/revoke': (request) => {
+                        revoked.push((request.body as Record<string, string>).token);
+
+                        return {};
+                    },
+                },
+            }));
+
+            await store.login(CREDENTIALS);
+            await tick();
+
+            expect(store.idToken).toEqual('idt-1');
+            window.localStorage.removeItem('authup.id_token');
+
+            setLocal({
+                'authup.access_token': foreignToken,
+                'authup.access_token_expire_date': new Date(Date.now() - 1000).toISOString(),
+                'authup.refresh_token': 'rt-2',
+            });
+
+            window.dispatchEvent(new StorageEvent('storage', { key: 'authup.refresh_token' }));
+
+            await tick(10);
+
+            if (failOnce) {
+                // the rotated grant is kept, under no identity, for the next resolve
+                expect(store.user).toBeNull();
+                expect(store.refreshToken).toEqual('rt-3');
+                expect(window.localStorage.getItem('authup.refresh_token')).toContain('rt-3');
+
+                await store.resolve();
+            }
+
+            expect(store.user).toMatchObject({ id: 'user-2' });
+            expect(store.refreshToken).toEqual('rt-3');
+            // the previous user's id token is not kept for another subject
+            expect(store.idToken).toBeNull();
+            expect(window.localStorage.getItem('authup.refresh_token')).toContain('rt-3');
+            expect(revoked).not.toContain('rt-2');
+            expect(revoked).not.toContain('rt-3');
 
             app.unmount();
         });

@@ -16,8 +16,19 @@ export type PermissionCheckerReactiveFnCreateContext = {
     app?: App
 };
 
-export type PermissionCheckerReactiveFnContext = PermissionEvaluationContext |
-(() => PermissionEvaluationContext);
+export type PermissionCheckContext = PermissionEvaluationContext & {
+    /**
+     * The realm of the record the permission is checked for, as the server's
+     * `evaluateRecord` takes it: `null` for a realm-less record, omitted for
+     * no record at all. Kept apart from `realmId`, which names the realm
+     * owning the permission definition. A realm other than the session's
+     * own is asked of the server once and memoized.
+     */
+    realm?: string | null,
+};
+
+export type PermissionCheckerReactiveFnContext = PermissionCheckContext |
+(() => PermissionCheckContext);
 
 export type PermissionCheckerReactiveFn = (ctx: PermissionCheckerReactiveFnContext) => Ref<boolean>;
 

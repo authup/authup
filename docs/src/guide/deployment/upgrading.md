@@ -7,6 +7,19 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.80)
 
+### Only a refused refresh ends a session of `@authup/client-web-kit`
+
+A refresh answered with a 403, a 404, or a 400 that carries no OAuth error code ended the session, in
+every tab. A WAF or an ingress without a route answers that way while the session is still valid. Now
+only a 401, or a 400 with `invalid_grant`, `invalid_client` or `unauthorized_client`, ends it. Any
+other answer keeps the tokens, and `resolve()` rejects with it. The authentication hook of
+`@authup/core-http-kit` keeps its header in the same cases. `isClientErrorEndingSession` of
+`@authup/core-http-kit` tells the two apart.
+
+**Action required:** only if your own code calls `store.logout()` when `resolve()` rejects. Check the
+failure with `isClientErrorEndingSession` instead of `isClientErrorDueOutage`. The routing of
+`@authup/client-web-nuxt` does this already.
+
 ### `@authup/access` exports fewer names
 
 `@authup/access` keeps what a policy or permission check needs and drops what belonged to the

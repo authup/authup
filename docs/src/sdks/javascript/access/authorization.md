@@ -425,6 +425,16 @@ The kit forwards them too: `usePermissionCheck({ name, realmId, clientId })`,
 the `realmId` / `clientId` props of `APermissionCheck`, and a route-meta entry
 `{ name, realmId?, clientId? }` in `@authup/client-web-nuxt`.
 
+To gate a control that writes one record, pass the record's realm as well:
+`usePermissionCheck({ name, realm: record.realmId })`, with `null` for a
+realm-less record. The kit's session answer covers your own realm and `null`;
+for any other realm the kit's evaluator asks the route once with
+`targetRealms: [realm]` and keeps the answer for the session (until its
+`max-age`, when it has one). So a grant reaching every realm keeps the control
+for a record of another realm, and one reaching your own realm hides it.
+`evaluateRecord(store.permissionEvaluator, { name, realm })` decides the same
+way.
+
 The answer is `Cache-Control: private, no-cache`, plus `max-age=N` when a `date`
 or `time` policy in an evaluated tree could change a verdict for you: N is the
 seconds until the earliest such instant. A permission you are denied counts unless its

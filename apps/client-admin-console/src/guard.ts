@@ -8,7 +8,7 @@
 import { BuiltInPolicyType, PolicyData } from '@authup/access';
 import type { IdentityPolicyData } from '@authup/access';
 import type { Store } from '@authup/client-web-kit';
-import { isClientErrorDueOutage } from '@authup/core-http-kit';
+import { isClientErrorEndingSession } from '@authup/core-http-kit';
 import {
     StoreAuthStatus,
     clearAuthorizationRequest,
@@ -201,9 +201,10 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
             // ends the server-side session, and this fires on ANY failed
             // resolve (a 5xx, an aborted request), none of which is an intent
             // to sign out.
-            // An outage tears nothing down and redirects nobody: the gates
+            // An outage, or an answer refusing nothing (a 403, a 404), tears
+            // nothing down and redirects nobody: the gates
             // below decide by what the store still holds.
-            if (!isClientErrorDueOutage(e)) {
+            if (isClientErrorEndingSession(e)) {
                 await store.logout(ctx.config.cookieSession ? { revoke: false } : {});
 
                 if (to.fullPath.startsWith(loginRoute)) {
