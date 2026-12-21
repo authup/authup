@@ -7,7 +7,7 @@
 
 import type { BasePolicy } from '../../types.ts';
 
-export interface DatePolicy extends BasePolicy<string, Record<never, never>> {
+export interface DatePolicy extends BasePolicy<Record<never, never>> {
     start?: string | Date | number,
 
     end?: string | Date | number,

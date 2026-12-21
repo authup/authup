@@ -8,7 +8,7 @@
 import type { DecisionStrategy } from '@authup/kit';
 import type { BasePolicy } from '../../types.ts';
 
-export interface CompositePolicy extends BasePolicy<string, Record<never, never>> {
+export interface CompositePolicy extends BasePolicy<Record<never, never>> {
     /**
      * How to decide if a policy evaluates to true.
      */

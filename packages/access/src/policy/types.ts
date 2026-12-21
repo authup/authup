@@ -18,27 +18,18 @@ export type PolicyValidators = Record<string, Container<Record<string, any>>>;
  *
  * Open by default, so any policy can be held. A built-in policy has a
  * closed type of its own (`TimePolicy`, `AttributesPolicy`, ...), which
- * extends `BasePolicy<string, Record<never, never>>`.
+ * extends `BasePolicy<Record<never, never>>`.
  */
 export type BasePolicy<
-    T extends string = string,
     V extends Record<string, any> = Record<string, any>,
 > = V & {
     /**
      * The type of the policy.
      */
-    type?: T,
+    type?: string,
 
     /**
      * Invert evaluation result of policy (true->false and false->true)
      */
     invert?: boolean,
 };
-
-/**
- * A policy with the given settings and type.
- */
-export type PolicyWithType<
-    R extends Record<string, any> = Record<string, any>,
-    T extends string = string,
-> = BasePolicy<T, R>;

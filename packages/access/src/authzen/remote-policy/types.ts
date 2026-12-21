@@ -25,7 +25,7 @@ export type RemotePolicyEndpoint = {
     cacheTtl?: number,
 };
 
-export type RemotePolicy = BasePolicy<string, Record<never, never>> & {
+export type RemotePolicy = BasePolicy<Record<never, never>> & {
     /**
      * The key of a configured endpoint. A policy never holds a url, so that
      * writing one cannot make the server request an address of its choice.

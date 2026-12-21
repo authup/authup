@@ -26,6 +26,8 @@ server or was internal.
 | `PolicyTypeDefinition`, `PolicyTypeDefinitionInput`, `isPolicyTypeDefinition` | renamed to `PolicyDefinition`, `PolicyDefinitionInput`, `isPolicyDefinition` |
 | `PolicyDefaultTypes`, `buildPolicyTypeRegistries`, `PolicyTypeRegistries` | renamed to `PolicyDefaultDefinitions`, `buildPolicyRegistries`, `PolicyRegistries` |
 | `createRemotePolicyType`, `RemotePolicyTypeOptions` | renamed to `createRemotePolicy`, `RemotePolicyOptions` |
+| `BasePolicy<T>` | `BasePolicy<V>`: the type parameter is the policy's settings, no longer its type name |
+| `PolicyWithType<V, T>` | removed: `BasePolicy<V> & { type: T }` |
 | `IdentityPermissionBindingPolicyEvaluator` | renamed to `PermissionBindingPolicyEvaluator` |
 | `PermissionPolicyBinding` | renamed to `Grant` |
 | `PermissionPolicyBindingAggregated` | renamed to `GrantAggregate` |

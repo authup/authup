@@ -16,7 +16,7 @@ export function typedPolicy<
 >(
     type: K,
     data: D,
-) : BasePolicy<K, D> {
+) : BasePolicy<D> & { type: K } {
     return {
         ...data,
         type,

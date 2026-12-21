@@ -11,6 +11,6 @@ import type { CompositePolicy } from './types.ts';
 
 export function isCompositePolicy(
     input: BasePolicy,
-) : input is BasePolicy<string, CompositePolicy> {
+) : input is BasePolicy<CompositePolicy> {
     return input.type === BuiltInPolicyType.COMPOSITE;
 }

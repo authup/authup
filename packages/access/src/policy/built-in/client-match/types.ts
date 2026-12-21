@@ -7,4 +7,4 @@
 
 import type { BasePolicy } from '../../types.ts';
 
-export type ClientMatchPolicy = BasePolicy<string, Record<never, never>>;
+export type ClientMatchPolicy = BasePolicy<Record<never, never>>;
