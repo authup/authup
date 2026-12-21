@@ -262,6 +262,8 @@
         flex-direction: column;
         gap: 0.75rem;
         max-width: 28rem;
+        max-height: calc(100dvh - 2rem);
+        overflow-y: auto;
     }
 
     .a-realm-switcher-dialog-header {

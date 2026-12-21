@@ -72,7 +72,8 @@ function mountEntityCollectionView(options: {
         sort: ref([]),
         sorts: computed(() => ({})),
         multiSort: false,
-        presentations: ['table'],
+        presentations: ['table', 'grid'],
+        presentation: computed(() => options.store.values.value.presentation ?? 'table'),
         pending: computed(() => pending.value),
     } as unknown as EntityCollectionView<string>;
 
@@ -202,6 +203,55 @@ describe('AEntityCollectionView page', () => {
 
         // the presentation is written to the store, but narrows nothing
         await store.set({ presentation: 'grid' });
+        await flushPromises();
+
+        realm.value = 'other';
+        await flushPromises();
+
+        expect(store.values.value.page).toBeUndefined();
+        expect(offsets(loads)).toEqual([20, 0]);
+    });
+
+    it('should keep the page when a presentation switch rebuilds a time-dependent query', async () => {
+        const store = createMemoryFilterStore({ page: '2' });
+        let anchor = 0;
+        // like the expiring-soon filter: reads the store and takes a new time
+        const { loads } = mountEntityCollectionView({
+            store,
+            query: () => {
+                void store.values.value;
+                anchor += 1;
+
+                return { filters: { expiresBefore: anchor } };
+            },
+        });
+
+        await flushPromises();
+
+        const before = loads.length;
+
+        await store.set({ presentation: 'grid' });
+        await flushPromises();
+
+        expect(store.values.value.page).toEqual('2');
+        expect(loads).toHaveLength(before);
+    });
+
+    it('should list from the first page when the query changes outside the store after a write it does not read', async () => {
+        const store = createMemoryFilterStore({ page: '3' });
+        const realm = ref('master');
+        const { loads } = mountEntityCollectionView({
+            store,
+            query: () => {
+                void store.values.value;
+
+                return { filters: { realmId: realm.value } };
+            },
+        });
+
+        await flushPromises();
+
+        await store.set({ unread: 'x' });
         await flushPromises();
 
         realm.value = 'other';

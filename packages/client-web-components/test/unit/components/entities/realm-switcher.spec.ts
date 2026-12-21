@@ -312,6 +312,46 @@ describe('components/entities/realm/ARealmSwitcher', () => {
             expect(recentNames()).toEqual(['d', 'c']);
         });
 
+        it('should keep the recent realms of the newest opening', async () => {
+            localStorage.setItem(`authup:recent-realms:${USER.id}`, JSON.stringify([realms[1]!.id]));
+
+            const slow = Promise.withResolvers<void>();
+            let byIdReads = 0;
+            const base = pagedHandlers();
+
+            const { wrapper, toggle } = await mountFor(USER, {
+                ...base,
+                'GET /realms': async (request) => {
+                    if (decodeURIComponent(request.url).includes('(id')) {
+                        byIdReads += 1;
+
+                        if (byIdReads === 1) {
+                            await slow.promise;
+
+                            return { data: [realms[1]!], meta: { total: 1 } };
+                        }
+
+                        return { data: [], meta: { total: 0 } };
+                    }
+
+                    return base['GET /realms']!(request);
+                },
+            });
+
+            await toggle();
+            await wrapper.find('button.a-realm-switcher-toggle').trigger('click');
+            await flushPromises();
+
+            if (!document.body.querySelector('[role="dialog"]')) {
+                await toggle();
+            }
+
+            slow.resolve();
+            await flushPromises();
+
+            expect(recentNames()).toEqual([]);
+        });
+
         it('should drop one that can no longer be read', async () => {
             localStorage.setItem(`authup:recent-realms:${USER.id}`, JSON.stringify([realms[6]!.id, realms[7]!.id]));
 

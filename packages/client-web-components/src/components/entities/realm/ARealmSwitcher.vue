@@ -109,7 +109,11 @@ export default defineComponent({
 
         // Read anew on each opening, as ids: whether a realm still exists and
         // may be read is asked here, and the order is the one remembered.
+        // Latest opening wins: a slow read never replaces a newer list.
+        let recentGeneration = 0;
+
         const loadRecent = async () => {
+            const current = ++recentGeneration;
             const ids = readRecentRealmIds(store.userId)
                 .filter((id) => id !== realmManagement.value?.id);
 
@@ -122,10 +126,14 @@ export default defineComponent({
             try {
                 const { data } = await client.realm.getMany({ filters: { id: ids } });
 
-                recent.value = ids.flatMap((id) => data.filter((realm) => realm.id === id));
+                if (current === recentGeneration) {
+                    recent.value = ids.flatMap((id) => data.filter((realm) => realm.id === id));
+                }
             } catch {
                 // a shortcut only: the list below has every realm
-                recent.value = [];
+                if (current === recentGeneration) {
+                    recent.value = [];
+                }
             }
         };
 
@@ -152,6 +160,7 @@ export default defineComponent({
                 ...(realmManagement.value ? [realmManagement.value.id] : []),
             ]);
             store.setRealmManagement(realm);
+            recentGeneration += 1;
             open.value = false;
             emit('select', realm);
         };

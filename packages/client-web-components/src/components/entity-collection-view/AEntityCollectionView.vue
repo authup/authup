@@ -140,10 +140,22 @@ watch(() => JSON.stringify(Object.entries(props.view.store.values.value)
 // and a pre-flush load would send the previous query. A folder still
 // resolving holds the load, so the list is not emptied and refilled
 // on every selection.
+// The presentation the watch below saw last. A switch rebuilds the query
+// (its store write is read with the filters), with new bounds for a
+// time-dependent filter, but narrows nothing.
+let presentationSeen = props.view.presentation.value;
+
 watch([() => props.query, pagination.page], ([query, page], [queryBefore, pageBefore]) => {
-    // A store write of a key the query does not read (the presentation)
-    // rebuilds the same query: nothing to load.
-    if (page === pageBefore && JSON.stringify(query) === JSON.stringify(queryBefore)) {
+    const switched = props.view.presentation.value !== presentationSeen;
+
+    presentationSeen = props.view.presentation.value;
+
+    // A presentation switch, or a store write of a key the query does not
+    // read, keeps the page and loads nothing. The write is seen all the
+    // same, so a later narrowing from outside is not taken for it.
+    if (page === pageBefore && (switched || JSON.stringify(query) === JSON.stringify(queryBefore))) {
+        storeChangesSeen = storeChanges;
+
         return;
     }
 
@@ -173,6 +185,12 @@ watch([() => props.query, pagination.page], ([query, page], [queryBefore, pageBe
     }
 
     void load();
+}, { flush: 'post' });
+
+// After the watch above in the same flush: a switch that rebuilt no query
+// is seen here.
+watch(() => props.view.presentation.value, (value) => {
+    presentationSeen = value;
 }, { flush: 'post' });
 
 const translations = useTranslations([
