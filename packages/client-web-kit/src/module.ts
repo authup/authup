@@ -37,24 +37,31 @@ export function install(app: App, options: Options): void {
         cookieSet: options.cookieSet,
         cookieGet: options.cookieGet,
         cookieUnset: options.cookieUnset,
+        cookiePrefix: options.cookiePrefix,
         cookiePath: options.cookiePath,
         cookieShadowCleanup: options.cookieShadowCleanup,
         cookieSecure: options.cookieSecure,
         cookieSession: options.cookieSession,
         preferences: options.preferences,
+        ssr: options.ssr,
+        onHydrated: options.onHydrated,
+        timeout: options.timeout,
     });
 
     installHTTPClientAuthenticationHook(app, {
         pinia: options.pinia,
         baseURL: options.baseURL,
         httpClient: options.httpClient,
+        timeout: options.timeout,
         isServer: options.isServer,
+        retry: options.retry,
     });
 
     installHTTPClient(app, {
         pinia: options.pinia,
         baseURL: options.baseURL,
         httpClient: options.httpClient,
+        timeout: options.timeout,
         isServer: options.isServer,
     });
 

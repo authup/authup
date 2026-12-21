@@ -94,6 +94,16 @@ describe('runtime/helpers/http-client', () => {
         expect(httpClient()).not.toBe(httpClient());
     });
 
+    it('gives the server-side client the timeout option, or the kit default', () => {
+        const build = (publicOptions: Record<string, unknown>) => buildClient(buildHTTPClientOptions(
+            buildRuntimeConfig({ apiURL: PUBLIC_URL, ...publicOptions }, { authup: { serverApiURL: SERVER_URL } }),
+            true,
+        ));
+
+        expect(build({}).toOptions().timeout).toEqual(30_000);
+        expect(build({ timeout: 0 }).toOptions().timeout).toEqual(0);
+    });
+
     it('renders identity provider links with the public url', () => {
         const options = buildHTTPClientOptions(
             buildRuntimeConfig({ apiURL: PUBLIC_URL }, { authup: { serverApiURL: SERVER_URL } }),

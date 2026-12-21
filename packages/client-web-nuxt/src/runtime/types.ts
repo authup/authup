@@ -55,6 +55,38 @@ export type RuntimeOptions = {
     cookiePrefix?: string,
 
     /**
+     * How long a request to the Authup API waits for an answer, in
+     * milliseconds
+     * (client-side & server-side)
+     *
+     * Default: 30000. `0` disables the timeout.
+     */
+    timeout?: number,
+
+    /**
+     * What happens to a request the API refused as unauthenticated
+     * (client-side; a server render never refreshes)
+     *
+     * `all` refreshes the token and sends the request again, `safe`
+     * refreshes but sends only a GET, HEAD or OPTIONS request again, so a
+     * write is never sent twice, `none` does neither.
+     *
+     * Default: all
+     */
+    retry?: 'all' | 'safe' | 'none',
+
+    /**
+     * Whether a server renders the application, which decides where the
+     * session is kept: cookies for what a render reads, the local storage
+     * for everything without one.
+     *
+     * Default: what the response shows (rendered on the server, hydrated,
+     * or a token cookie is present). Set it for an application that renders
+     * only some pages on the server.
+     */
+    ssr?: boolean,
+
+    /**
      * Path of the home route
      * Default: /
      */
@@ -65,6 +97,23 @@ export type RuntimeOptions = {
      * Default: /login
      */
     loginRoute?: string
+};
+
+export type StorageSSRContext = {
+    /**
+     * The `ssr` option, when it is set.
+     */
+    configured?: boolean,
+    /**
+     * Whether this code runs in the server render.
+     */
+    server: boolean,
+    serverRendered: boolean,
+    hydrating: boolean,
+    /**
+     * Reads a cookie by its unprefixed name.
+     */
+    readCookie: (name: string) => string | null | undefined
 };
 
 /**

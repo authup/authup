@@ -7,12 +7,13 @@
 
 import { Client } from '@authup/core-http-kit';
 import type { IClient } from '@authup/core-http-kit';
+import { HTTP_CLIENT_TIMEOUT_DEFAULT } from './constants.ts';
 import type { HTTPClientBuildOptions } from './types.ts';
 
 /**
  * A client for one kit consumer (the store, the provided client, the hook's
  * refresh and revoke): the result of `httpClient` when it is a function, the
- * instance itself otherwise, else one built from `baseURL`.
+ * instance itself otherwise, else one built from `baseURL` and `timeout`.
  */
 export function buildHTTPClient(options: HTTPClientBuildOptions) : IClient {
     if (typeof options.httpClient === 'function') {
@@ -23,5 +24,8 @@ export function buildHTTPClient(options: HTTPClientBuildOptions) : IClient {
         return options.httpClient;
     }
 
-    return new Client({ baseURL: options.baseURL });
+    return new Client({
+        baseURL: options.baseURL,
+        timeout: options.timeout ?? HTTP_CLIENT_TIMEOUT_DEFAULT,
+    });
 }

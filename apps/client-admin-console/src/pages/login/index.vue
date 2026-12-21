@@ -16,7 +16,7 @@ import {
     TranslatorTranslationClientKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { OAuth2ErrorCode } from '@authup/specs';
+import { OAuth2AuthorizationPrompt, OAuth2ErrorCode } from '@authup/specs';
 import { VCAlert } from '@vuecs/elements';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -118,6 +118,7 @@ export default defineComponent({
                     state,
                     codeChallenge: pkce.code_challenge,
                     codeChallengeMethod: pkce.code_challenge_method,
+                    prompt: OAuth2AuthorizationPrompt.SELECT_ACCOUNT,
                 });
             } catch (e) {
                 // Drop the grid's auto-select skeleton so the user isn't

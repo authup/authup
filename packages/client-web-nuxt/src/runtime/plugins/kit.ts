@@ -26,6 +26,7 @@ import {
     useRuntimeConfig,
 } from '#imports';
 import { buildHTTPClientOptions } from '../helpers/http-client';
+import { resolveStorageSSR } from '../helpers/storage';
 
 /**
  * The cookie attributes `@vuecs/nuxt` writes its two preference cookies
@@ -110,16 +111,6 @@ function buildCookieOptions(runtimeConfig: RuntimeConfig) : CookieOptions {
     return cookieOptions;
 }
 
-function buildCookieName(runtimeConfig: RuntimeConfig) : (key: string) => string {
-    const options = runtimeConfig.public.authup;
-
-    if (!options.cookiePrefix) {
-        return (key) => key;
-    }
-
-    return (key) => `${options.cookiePrefix}${key}`;
-}
-
 export default defineNuxtPlugin({
     name: 'authup:kit',
     dependsOn: ['pinia'],
@@ -129,16 +120,32 @@ export default defineNuxtPlugin({
         const { baseURL, httpClient } = buildHTTPClientOptions(runtimeConfig, import.meta.server);
         // The host's configured cookie options win over the kit's defaults.
         const cookieOptions = buildCookieOptions(runtimeConfig);
-        // One function for all three, because a prefix on the write but not on
-        // the read is a session the app can never hydrate again.
-        const cookieName = buildCookieName(runtimeConfig);
+        const options = runtimeConfig.public.authup;
 
         install(ctx.vueApp, {
             pinia: ctx.$pinia as Pinia,
             baseURL,
             httpClient,
-            // A refresh during the server render rotates the token cookies
-            // too, and the kit cannot see the scheme without a window.
+            timeout: options.timeout,
+            retry: options.retry === 'none' ? false : options.retry,
+            // A server render reads cookies only. Without one, the kit keeps
+            // the session in the local storage and the cookie functions
+            // below stay unused.
+            ssr: resolveStorageSSR({
+                configured: options.ssr,
+                server: import.meta.server,
+                serverRendered: !!ctx.payload.serverRendered,
+                hydrating: !!ctx.isHydrating,
+                readCookie: (name) => useCookie<string | null | undefined>(`${options.cookiePrefix || ''}${name}`).value,
+            }),
+            // The root suspends, so its mount is not the end of hydration.
+            onHydrated: (callback) => {
+                ctx.hooks.hookOnce('app:suspense:resolve', callback);
+            },
+            // The kit prepends it: the cookie functions below receive the
+            // prefixed name, and the refresh lock carries the prefix too.
+            cookiePrefix: options.cookiePrefix,
+            // The kit cannot see the scheme without a window.
             cookieSecure: useRequestURL().protocol === 'https:',
             cookieSet: (key, value, options) => {
                 const app = tryUseNuxtApp();
@@ -147,7 +154,7 @@ export default defineNuxtPlugin({
                     return;
                 }
 
-                const cookie = useCookie(cookieName(key), {
+                const cookie = useCookie(key, {
                     ...(options || {}),
                     ...cookieOptions,
                 });
@@ -161,7 +168,7 @@ export default defineNuxtPlugin({
                     return;
                 }
 
-                const cookie = useCookie(cookieName(key), {
+                const cookie = useCookie(key, {
                     ...(options || {}),
                     ...cookieOptions,
                 });
@@ -172,7 +179,7 @@ export default defineNuxtPlugin({
                 const app = tryUseNuxtApp();
 
                 if (app) {
-                    const cookie = useCookie(cookieName(key));
+                    const cookie = useCookie(key);
 
                     return cookie.value;
                 }

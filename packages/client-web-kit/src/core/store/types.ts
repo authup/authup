@@ -18,8 +18,13 @@ import type { OAuth2TokenGrantResponse } from '@authup/specs';
 import type { IClient } from '@authup/core-http-kit';
 import type { HTTPClientInput } from '../http-client/types.ts';
 import type { Ref } from 'vue';
-import type { CookieGetFn, CookieSetFn, CookieUnsetFn } from '../../types.ts';
+import type {
+    CookieGetFn,
+    CookieSetFn,
+    CookieUnsetFn,
+} from '../../types.ts';
 import type { createStore } from './create.ts';
+import type { StoreStorageName } from './storage/types.ts';
 import type { StoreDispatcher } from './dispatcher/index.ts';
 
 export type RealmMinimal = Pick<Realm, 'id' | 'name'> & Partial<Pick<Realm, 'displayName'>>;
@@ -95,11 +100,22 @@ export type StoreCreateContext = {
     cookieSession?: boolean,
     preferences?: StorePreferences,
     /**
-     * Reads a store cookie as it is now. A refresh reads the token pair
-     * another tab may have rotated meanwhile and adopts it instead of
-     * presenting a consumed refresh token (#3925).
+     * The prefix of the stored values: the refresh lock is named after the
+     * refresh token it guards. See the install option of the same name.
      */
-    readCookie?: CookieGetFn
+    cookiePrefix?: string,
+    /**
+     * The timeout of the client the store builds. See the install option of
+     * the same name.
+     */
+    timeout?: number,
+    /**
+     * Reads a stored value (a cookie or a local storage entry) as it is
+     * now. A refresh reads the token pair another tab may have rotated
+     * meanwhile and adopts it instead of presenting a consumed refresh
+     * token (#3925).
+     */
+    readStored?: (name: StoreStorageName) => unknown
 };
 
 export type StoreTokenGrantAcquisition = {
@@ -140,6 +156,18 @@ export type StoreInstallOptions = {
     cookieSet?: CookieSetFn,
     cookieUnset?: CookieUnsetFn,
     cookieGet?: CookieGetFn,
+    /**
+     * Prepended verbatim to the name of every store cookie, on every read,
+     * write and unset (`flame_` writes `flame_access_token`), to the name of
+     * the cross-tab refresh lock and to every local storage key
+     * (`flame_authup.id_token`). Two apps whose cookies or local storage
+     * reach each other (one origin, or a shared cookie domain) but that
+     * keep separate sessions each pass their own.
+     *
+     * `cookieGet`, `cookieSet` and `cookieUnset` receive the prefixed name.
+     * Use cookie name characters only. Defaults to none.
+     */
+    cookiePrefix?: string,
     /**
      * Path the store cookies are written (and cleared) with, defaulting to
      * the root. It is the app's own mount point, not the API's: the cookies
@@ -193,6 +221,33 @@ export type StoreInstallOptions = {
      * The account-level UI preferences, see {@link StorePreferences}.
      */
     preferences?: StorePreferences,
+    /**
+     * Whether a server renders the app, which decides what is stored where.
+     * A server reads cookies only, so by default (`true`) the access token,
+     * its expire date, the refresh token and the management realm are
+     * cookies; the id token and the last known user, which no render reads,
+     * are in `localStorage`. With `false` everything is in `localStorage`
+     * and no cookie is read or written.
+     *
+     * A browser without a usable `localStorage` keeps the values in cookies
+     * either way. Nothing is moved between the two: an app switching to
+     * `false` starts signed out, and the cookies stay for whoever else on
+     * the host reads them.
+     */
+    ssr?: boolean,
+    /**
+     * Runs the callback once the server-rendered markup is hydrated. The
+     * last known user is shown only then, since the markup holds none.
+     * Defaults to the moment the app has mounted; a host whose root
+     * suspends (Nuxt) passes its own signal. Not used with `ssr: false`.
+     */
+    onHydrated?: (callback: () => void) => void,
+    /**
+     * How long a request of the client the store builds waits for an
+     * answer, in milliseconds (default 30 seconds, `0` disables it). A
+     * client passed as `httpClient` keeps its own.
+     */
+    timeout?: number,
     pinia?: Pinia
 };
 

@@ -8,7 +8,7 @@
 import type { TransportRequest } from 'hapic';
 import { describe, expect, it } from 'vitest';
 import { Client, ClientAuthenticationHook, ClientAuthenticationHookEventName } from '../../src/index.ts';
-import type { ClientOptions } from '../../src/index.ts';
+import type { ClientAuthenticationHookRetry, ClientOptions } from '../../src/index.ts';
 
 type Transport = NonNullable<ClientOptions['transport']>;
 
@@ -85,7 +85,7 @@ function tokenGranted(accessToken: string) : Answer {
  * The token creator posts /token on the very client the hook is
  * attached to, which is the shape that used to deadlock.
  */
-function createHookedClient(handler: Handler, options: { retry?: boolean } = {}) {
+function createHookedClient(handler: Handler, options: { retry?: ClientAuthenticationHookRetry } = {}) {
     const { transport, requests } = createTransport(handler);
     const client = new Client({ baseURL: 'http://fake.test/', transport });
 
@@ -117,6 +117,27 @@ describe('src/hook (refresh on the hooked client)', () => {
 
         expect(await settlesWithin(client.realm.getMany(), 1000)).toEqual('rejected');
         expect(await settlesWithin(hook.refresh(), 1000)).toEqual('rejected');
+    });
+
+    it('should keep its header when the refresh is answered with an outage', async () => {
+        const { client, hook } = createHookedClient((request) => {
+            if (isTokenRequest(request)) {
+                return { status: 503, body: {} };
+            }
+
+            return TOKEN_EXPIRED;
+        });
+
+        let unset = 0;
+
+        hook.on(ClientAuthenticationHookEventName.HEADER_UNSET, () => {
+            unset += 1;
+        });
+
+        await expect(hook.refresh()).rejects.toMatchObject({ status: 503 });
+
+        expect(unset).toEqual(0);
+        expect(client.getAuthorizationHeader()).toEqual('Bearer at-0');
     });
 
     it('should refresh again after a refused refresh and replay with the new token', async () => {
@@ -197,6 +218,126 @@ describe('src/hook (refresh on the hooked client)', () => {
         expect(await settlesWithin(first, 1000)).toEqual('resolved');
         expect(await settlesWithin(second, 1000)).toEqual('resolved');
         expect(requests.filter(isTokenRequest)).toHaveLength(1);
+    });
+});
+
+describe('src/hook (requests sent before a refresh)', () => {
+    it('should replay a request that still carried the header before the refresh', async () => {
+        const gate = Promise.withResolvers<void>();
+
+        const { client, requests } = createHookedClient(async (request) => {
+            if (isTokenRequest(request)) {
+                return tokenGranted('at-1');
+            }
+
+            if (readAuthorization(request) === 'Bearer at-1') {
+                return { status: 200, body: { data: [], meta: { total: 0 } } };
+            }
+
+            // the second request is answered after the first one's refresh
+            if (new URL(request.url).pathname === '/users') {
+                await gate.promise;
+            }
+
+            return TOKEN_EXPIRED;
+        });
+
+        const second = client.user.getMany();
+
+        expect(await settlesWithin(client.realm.getMany(), 1000)).toEqual('resolved');
+        expect(client.getAuthorizationHeader()).toEqual('Bearer at-1');
+
+        gate.resolve();
+
+        expect(await settlesWithin(second, 1000)).toEqual('resolved');
+        expect(readAuthorization(requests[requests.length - 1]!)).toEqual('Bearer at-1');
+    });
+
+    it('should replay a request the session was rotated under many times meanwhile', async () => {
+        const gate = Promise.withResolvers<void>();
+
+        const {
+            client,
+            hook,
+            requests,
+        } = createHookedClient(async (request) => {
+            if (isTokenRequest(request)) {
+                return tokenGranted('at-9');
+            }
+
+            if (readAuthorization(request) === 'Bearer at-9') {
+                return { status: 200, body: { data: [], meta: { total: 0 } } };
+            }
+
+            await gate.promise;
+
+            return TOKEN_EXPIRED;
+        });
+
+        const pending = client.user.getMany();
+
+        await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+
+        for (let i = 1; i <= 8; i++) {
+            hook.setAuthorizationHeader({ type: 'Bearer', token: `at-${i}` });
+        }
+
+        gate.resolve();
+
+        expect(await settlesWithin(pending, 1000)).toEqual('resolved');
+        expect(readAuthorization(requests[requests.length - 1]!)).toEqual('Bearer at-9');
+    });
+
+    it('should reject a request refused with an Authorization header of its own without refreshing', async () => {
+        const { client, requests } = createHookedClient((request) => {
+            if (isTokenRequest(request)) {
+                return tokenGranted('at-1');
+            }
+
+            return TOKEN_EXPIRED;
+        });
+
+        await expect(client.realm.getMany({}, { authorizationHeader: { type: 'Bearer', token: 'mine' } }))
+            .rejects.toMatchObject({ response: { status: 401 } });
+
+        expect(requests.filter(isTokenRequest)).toHaveLength(0);
+        expect(client.getAuthorizationHeader()).toEqual('Bearer at-0');
+    });
+});
+
+describe('src/hook (retry safe)', () => {
+    function createSafeClient() {
+        return createHookedClient((request) => {
+            if (isTokenRequest(request)) {
+                return tokenGranted('at-1');
+            }
+
+            if (readAuthorization(request) === 'Bearer at-1') {
+                return { status: 200, body: { data: [], meta: { total: 0 } } };
+            }
+
+            return TOKEN_EXPIRED;
+        }, { retry: 'safe' });
+    }
+
+    it('should refresh and replay a GET', async () => {
+        const { client, requests } = createSafeClient();
+
+        expect(await settlesWithin(client.realm.getMany(), 1000)).toEqual('resolved');
+        expect(requests.filter(isTokenRequest)).toHaveLength(1);
+    });
+
+    it('should refresh once and reject a POST with its own error', async () => {
+        const { client, requests } = createSafeClient();
+
+        await expect(client.realm.create({ name: 'foo' }))
+            .rejects.toMatchObject({ response: { status: 401 } });
+
+        expect(requests.filter(isTokenRequest)).toHaveLength(1);
+        expect(requests.filter((request) => !isTokenRequest(request))).toHaveLength(1);
+        expect(client.getAuthorizationHeader()).toEqual('Bearer at-1');
     });
 });
 

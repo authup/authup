@@ -8,6 +8,7 @@
 import { BuiltInPolicyType, PolicyData } from '@authup/access';
 import type { IdentityPolicyData } from '@authup/access';
 import type { Store } from '@authup/client-web-kit';
+import { isClientErrorDueOutage } from '@authup/core-http-kit';
 import {
     StoreAuthStatus,
     clearAuthorizationRequest,
@@ -195,31 +196,31 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
             if (ctx.config.cookieSession && storeRefs.status.value === StoreAuthStatus.RESTORING) {
                 await store.logout({ revoke: false });
             }
-        } catch {
+        } catch (e) {
             // `revoke: false` is load-bearing in cookie mode: a plain logout()
             // ends the server-side session, and this fires on ANY failed
             // resolve (a 5xx, an aborted request), none of which is an intent
             // to sign out.
-            if (ctx.config.cookieSession) {
-                await store.logout({ revoke: false });
-            } else {
-                await store.logout();
-            }
+            // An outage tears nothing down and redirects nobody: the gates
+            // below decide by what the store still holds.
+            if (!isClientErrorDueOutage(e)) {
+                await store.logout(ctx.config.cookieSession ? { revoke: false } : {});
 
-            if (to.fullPath.startsWith(loginRoute)) {
-                return undefined;
-            }
+                if (to.fullPath.startsWith(loginRoute)) {
+                    return undefined;
+                }
 
-            return {
-                path: loginRoute,
-                query: {
-                    ...(
-                        !hasMeta(to, LayoutKey.REQUIRED_LOGGED_OUT) && !to.query.redirect ?
-                            { redirect: to.fullPath } :
-                            {}
-                    ),
-                },
-            };
+                return {
+                    path: loginRoute,
+                    query: {
+                        ...(
+                            !hasMeta(to, LayoutKey.REQUIRED_LOGGED_OUT) && !to.query.redirect ?
+                                { redirect: to.fullPath } :
+                                {}
+                        ),
+                    },
+                };
+            }
         }
 
         if (pendingRedirect && isAuthenticated()) {

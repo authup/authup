@@ -7,6 +7,7 @@
  * Released together with the other @authup packages, at one version.
  */
 
+import { isClientErrorDueOutage } from '@authup/core-http-kit';
 import {
     COLOR_MODE_COOKIE,
     COLOR_MODE_UNSET,
@@ -210,7 +211,7 @@ router.beforeEach(async (to) => {
         if (store.status === StoreAuthStatus.RESTORING) {
             await store.logout({ revoke: false });
         }
-    } catch {
+    } catch (e) {
         // `revoke: false` is load-bearing in cookie mode. A plain logout()
         // ends the server-side session, and this catch fires on ANY failed
         // resolve — a 5xx, an aborted request, a proxy hiccup — none of which
@@ -218,7 +219,10 @@ router.beforeEach(async (to) => {
         // error into a destroyed session and a forced /authorize round-trip,
         // where the bearer-mode behaviour was a local teardown a reload
         // recovered from. A session that is genuinely gone needs no revoke.
-        await store.logout({ revoke: false });
+        // An outage tears nothing down: the tokens are good for the next load.
+        if (!isClientErrorDueOutage(e)) {
+            await store.logout({ revoke: false });
+        }
     }
 
     return undefined;

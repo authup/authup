@@ -23,6 +23,9 @@ const ROOT_DIR = fileURLToPath(new URL('../fixtures/basic', import.meta.url));
 const ENV_KEYS = [
     'NUXT_PUBLIC_AUTHUP_API_URL',
     'NUXT_PUBLIC_AUTHUP_COOKIE_PREFIX',
+    'NUXT_PUBLIC_AUTHUP_TIMEOUT',
+    'NUXT_PUBLIC_AUTHUP_RETRY',
+    'NUXT_PUBLIC_AUTHUP_USER_STORAGE',
     'NUXT_AUTHUP_SERVER_API_URL',
 ];
 
@@ -132,6 +135,21 @@ describe('runtime config (nuxt)', () => {
         expect(config.authup).toEqual({ serverApiURL: 'http://env:3000' });
     });
 
+    it('applies an environment override to the timeout and the retry mode in their own type', async () => {
+        const nuxt = await boot({ timeout: 10000 });
+
+        const { config, issues } = resolve(nuxt, {
+            NUXT_PUBLIC_AUTHUP_TIMEOUT: '5000',
+            NUXT_PUBLIC_AUTHUP_RETRY: 'safe',
+        });
+
+        expect(issues).toEqual([]);
+        expect(config.public.authup).toEqual({
+            timeout: 5000,
+            retry: 'safe',
+        });
+    });
+
     it('never parses an environment override into an object, array or number', async () => {
         const nuxt = await boot({ cookiePrefix: 'flame_', serverApiURL: 'http://core:3000' });
 
@@ -153,6 +171,7 @@ describe('runtime config (nuxt)', () => {
         await expect(boot({ cookiePrefix: 'flame:' })).rejects.toThrow('runtimeConfig.public.authup.cookiePrefix');
         await expect(boot({ apiURL: 'ftp://auth.example.com' })).rejects.toThrow('runtimeConfig.public.authup.apiURL');
         await expect(boot({ serverApiURL: 'core:3000' })).rejects.toThrow('runtimeConfig.authup.serverApiURL');
+        await expect(boot({ timeout: -1 })).rejects.toThrow('runtimeConfig.public.authup.timeout');
     });
 
     it('refuses an invalid value of the host runtime config at build time', async () => {

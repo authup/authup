@@ -11,6 +11,7 @@ import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import { createApp, h } from 'vue';
 import {
+    HTTP_CLIENT_TIMEOUT_DEFAULT,
     buildHTTPClient,
     injectHTTPClient,
     injectHTTPClientAuthenticationHook,
@@ -126,6 +127,19 @@ describe('core/http-client/build', () => {
     it('builds a client from baseURL without httpClient', () => {
         expect(buildHTTPClient({ baseURL: 'https://auth.example.com/' }).getBaseURL())
             .toEqual('https://auth.example.com/');
+    });
+
+    it('gives the client it builds the default timeout, or the one passed', () => {
+        const baseURL = 'https://auth.example.com/';
+
+        expect(buildHTTPClient({ baseURL }).toOptions().timeout).toEqual(HTTP_CLIENT_TIMEOUT_DEFAULT);
+        expect(buildHTTPClient({ baseURL, timeout: 0 }).toOptions().timeout).toEqual(0);
+    });
+
+    it('leaves the timeout of a host client alone', () => {
+        const httpClient = () => new Client({ baseURL: 'https://auth.example.com/' });
+
+        expect(buildHTTPClient({ httpClient, timeout: 5000 }).toOptions().timeout).toBeUndefined();
     });
 
     it('dispatches the provided client and the hook\'s refresh through it', async () => {

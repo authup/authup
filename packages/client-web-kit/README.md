@@ -185,7 +185,8 @@ export async function handleCallback(code: string, state: string) {
 }
 ```
 
-- `buildAuthorizeURL()` defaults `scope` to `global openid` and `prompt` to `select_account`, so a lingering session offers "continue as / use another account". Pass `prompt: ''` to send none.
+- `buildAuthorizeURL()` defaults `scope` to `global openid` and sends no `prompt`. Pass `prompt: 'select_account'` so a lingering session offers "continue as / use another account".
+- An app that keeps its own session can import these helpers alone. The package is free of side effects and ships one file per module, so a bundler leaves the store, Vue, Pinia, vuecs, ilingo and validup out.
 - It also sends `ui_locales` and `ui_color_mode` from the `vc-locale` and `vc-color-mode` cookies, so the hosted pages open in the language and color mode your app uses. Pass `''` to opt out.
 - **Replay `redirect_uri` from the saved request.** The token endpoint compares it byte for byte, and by the time the browser is back `window.location` carries `code` and `state`. To return to a page after login, put it into the callback's own query (`/login/callback?redirect=%2Fusers`).
 - `buildEndSessionURL()` builds the RP-initiated logout URL; `store.idToken` is the `id_token_hint` it takes.
@@ -256,12 +257,17 @@ The second argument of `install(app, options)`:
 |---|---|---|---|
 | `baseURL` | `string` | (required) | URL of the Authup API. |
 | `httpClient` | `IClient \| (() => IClient)` | `new Client({ baseURL })` | The client for each kit consumer: the store, the provided client and the renewal hook's refresh and revoke. A function is called once per consumer; an instance is shared by all of them. The renewal hook never refreshes on the client it is attached to: it calls a function again, and for an instance it builds a second client with the same configuration (`toOptions()`: defaults, headers and transport, no hooks). A server render uses a function to keep the base url public while dialing an internal address (`createRebasedTransport`). |
+| `timeout` | `number` | `30000` | How long a request of the kit's own client waits for an answer, in milliseconds (`HTTP_CLIENT_TIMEOUT_DEFAULT`). `0` disables it. A client passed as `httpClient` keeps its own timeout. A timed-out refresh keeps the session, like any outage. |
+| `retry` | `boolean \| 'all' \| 'safe'` | `true` | What happens to a request the API refused as unauthenticated. `true` or `'all'`: refresh the token and send the request again. `'safe'`: refresh, but send only a GET, HEAD or OPTIONS request again; a write rejects with its 401 and is never sent twice. `false`: neither. A request sent with an `Authorization` header of its own is never refreshed for. |
 | `pinia` | `Pinia` | the active Pinia | Pinia instance the store is registered on. |
 | `isServer` | `boolean` | `false` | Set during a server render; disables the background refresh timer. |
 | `components` | `boolean \| string[]` | not registered | Register every entity component globally, or the named ones. |
 | `translatorLocale` | `string` | `en` | Initial locale of the built-in translations (`en`, `de`, `fr`, `es`). |
-| `cookieGet` / `cookieSet` / `cookieUnset` | functions | `universal-cookie` | Cookie access for the persisted tokens and `realm_management`; pass your framework's when it owns cookies (Nuxt `useCookie`). |
-| `cookiePath` | `string` | `/` | Path the store cookies are written with. Every Authup surface on one origin must pass the same value. |
+| `ssr` | `boolean` | `true` | Whether a server renders the app, which decides what is stored where (see Notes). `false` keeps everything in `localStorage` and reads or writes no cookie, unless the browser has no usable `localStorage`: the values then fall back to cookies. |
+| `onHydrated` | `(callback: () => void) => void` | when the app has mounted | With `ssr`, when the last known user may be shown: call the callback once the server-rendered markup is hydrated. For an app whose root component suspends. |
+| `cookieGet` / `cookieSet` / `cookieUnset` | functions | `universal-cookie` | Cookie access for the values kept in cookies; pass your framework's when it owns cookies (Nuxt `useCookie`). |
+| `cookiePrefix` | `string` | none | Prepended verbatim to every store cookie name (`flame_` writes `flame_access_token`), to the cross-tab refresh lock and to every `localStorage` key (`flame_authup.id_token`). For two apps whose cookies or `localStorage` reach each other but that keep separate sessions. `cookieGet` / `cookieSet` / `cookieUnset` receive the prefixed name. |
+| `cookiePath` | `string` | `/` | Path the store cookies are written with. Every Authup surface on one origin must pass the same value. A path other than `/` is part of the `localStorage` keys (`authup:/ui.id_token`). |
 | `cookieSecure` | `boolean` | whether the document is https | Mark the store cookies `Secure`. A server render cannot tell, so pass the request's scheme there. |
 | `cookieSession` | `boolean` | `false` | Authenticate on the server's `HttpOnly` session cookie instead of a token pair. Only works on the API's own origin. |
 | `preferences` | `{ locale?: Ref<string>, colorMode?: Ref<string> }` | none | Refs synced with the account's UI preferences. |
@@ -275,7 +281,7 @@ The second argument of `install(app, options)`:
 | `install`, default export | function, plugin | Installs store, HTTP client, translator and validation defaults |
 | `injectStore`, `storeToRefs`, `StoreAuthStatus`, `StoreAuthOrigin` | functions, enums | The session store and its states |
 | `injectHTTPClient` | function | The provided `@authup/core-http-kit` client |
-| `injectStoreDispatcher`, `StoreDispatcherEventName` | function, enum | Store events, such as `SESSION_EXPIRED` after a failed background refresh |
+| `injectStoreDispatcher`, `StoreDispatcherEventName` | function, enum | Store events, such as `SESSION_EXPIRED` after a refused background refresh or a logout in another tab |
 | `usePermissionCheck`, `usePermissionCheckState` | composables | Reactive permission verdicts |
 | `createPKCE`, `createState`, `buildAuthorizeURL`, `buildEndSessionURL`, `buildConsoleLoginURL` | functions | OAuth2 and OIDC URLs |
 | `saveAuthorizationRequest`, `loadAuthorizationRequest`, `clearAuthorizationRequest` | functions | The pending authorization request in `sessionStorage` |
@@ -289,8 +295,18 @@ The full component reference is at [authup.org](https://authup.org).
 
 ## Notes
 
-- **Cookie mode is for the API's own origin only.** The session cookie is `SameSite=Strict` and the server also demands `Sec-Fetch-Site: same-origin`, so `cookieSession: true` against an API on another origin signs nobody in. In that mode the store neither reads nor writes the token cookies.
-- **The persisted cookies are the tokens and `realm_management`.** The user record is derived from the introspection on every `resolve()`, never stored in a cookie.
+- **Cookie mode is for the API's own origin only.** The session cookie is `SameSite=Strict` and the server also demands `Sec-Fetch-Site: same-origin`, so `cookieSession: true` against an API on another origin signs nobody in. In that mode the store keeps no token, id token or user anywhere.
+- **`ssr` decides what is stored where.** A server render reads cookies only, so only what it needs is a cookie:
+
+  | Value | `ssr: true` (default) | `ssr: false` |
+  |---|---|---|
+  | access token, its expire date, refresh token | cookie | `localStorage` |
+  | management realm (`realm_management`) | cookie | `localStorage` |
+  | id token | `localStorage` | `localStorage` |
+  | last known user (`id`, `name`, `displayName`, `email`) | `localStorage` | `localStorage` |
+
+  The `localStorage` keys are `<cookiePrefix>authup.<name>`. A browser without a usable `localStorage` keeps the values in cookies either way, the user excepted. Nothing is moved when the option changes: with `ssr: false` the app starts signed out once and the cookies stay untouched.
+- **The stored user is the last known user, not a session.** `store.user` is set from it when a token is stored (at install with `ssr: false`, after the app mounted with `ssr: true`), while `store.status` still reads `restoring`. The record is replaced by the token's subject once the session resolved and removed when it ends.
 - **A session is committed only for a token the server reports `active`.** A revoked or expired access token falls through to a refresh instead of being committed as a live session.
 
 ## License

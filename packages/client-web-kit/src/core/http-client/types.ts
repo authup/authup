@@ -20,6 +20,13 @@ export type HTTPClientInput = IClient | (() => IClient);
 export type HTTPClientBuildOptions = {
     baseURL?: string,
     httpClient?: HTTPClientInput,
+    /**
+     * How long a request waits for an answer before it rejects as a
+     * timeout, in milliseconds. Defaults to `HTTP_CLIENT_TIMEOUT_DEFAULT`
+     * (30 seconds); `0` disables it. It applies only to a client the kit
+     * builds itself: a client passed as `httpClient` keeps its own.
+     */
+    timeout?: number,
 };
 
 export type HTTPClientInstallOptions = HTTPClientBuildOptions & {

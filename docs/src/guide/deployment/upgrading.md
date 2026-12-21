@@ -226,6 +226,71 @@ is stored. It was stored as written, so the user could not log in.
 **Action required:** only if you declared such a user. Set a new password for it, in the admin console or
 through the API: an entry without a strategy does not update an existing user.
 
+### `buildAuthorizeURL` sends no `prompt` by default
+
+`buildAuthorizeURL` of `@authup/client-web-kit` sent `prompt=select_account` unless it was given a
+`prompt`. It now sends the parameter only when given one.
+
+**Action required:** only if your application relies on the account chooser for a lingering session.
+Pass `prompt: 'select_account'`.
+
+### An outage no longer ends a session of `@authup/client-web-kit`
+
+A refresh or an introspection that got no answer, or a 408, 429 or 5xx, ended the session: the store
+deleted the tokens and sent the refresh token to `/token/revoke`. The tokens now stay, and `resolve()`
+rejects with the failure. Only a refusal (a 400 or 401) ends a session.
+
+Two more things changed with it:
+
+- A tab whose refresh token cookie is gone (a logout in another tab) ends its session, on the next
+  `resolve()`, refresh, or when the page gets the focus, and emits `SESSION_EXPIRED`.
+- A login over an existing session replaces it in one step. The store events no longer carry the cleared
+  values in between, and a login that fails leaves the old session in place.
+
+**Action required:** only if your own code calls `store.logout()` when `resolve()` rejects. Skip the
+logout for an outage, or it revokes a session that is still good:
+
+```typescript
+import { isClientErrorDueOutage } from '@authup/core-http-kit';
+
+try {
+    await store.resolve();
+} catch (e) {
+    if (!isClientErrorDueOutage(e)) {
+        await store.logout();
+    }
+}
+```
+
+The routing of `@authup/client-web-nuxt` does this already.
+
+### The client of `@authup/client-web-kit` times out after 30 seconds
+
+The client the kit builds from `baseURL` had no timeout: a request the API never answered stayed
+pending. It now rejects as a timeout after 30 seconds, which the store treats like any outage (the
+session stays). A client you pass as `httpClient` is not affected. `@authup/client-web-nuxt` applies
+the same timeout, to its server-side client too.
+
+**Action required:** only if a request of yours through the kit's client takes longer, a large
+export for example. Pass `timeout` in milliseconds to `install`, or `0` for none (in Nuxt, the
+`timeout` module option).
+
+### `@authup/client-web-kit` keeps the id token and the last known user in `localStorage`
+
+The kit wrote the id token as the `id_token` cookie, which no server render reads. It now keeps it in
+`localStorage` (`authup.id_token`, with `cookiePrefix` in front), next to the last known user
+(`authup.user`). An existing `id_token` cookie is not read any more: until the next login the store
+holds no id token, so a logout shows the confirmation page of the end session endpoint once. The
+access token, its expire date, the refresh token and `realm_management` stay cookies.
+
+The new `ssr: false` option moves those to `localStorage` as well, for an application no server
+renders: the kit then reads and writes no cookie (a browser without a usable `localStorage` falls
+back to cookies). `@authup/client-web-nuxt` has an `ssr`
+option for it and otherwise reads it off the response. See [Session](../../sdks/javascript/client-web-kit/session.md#where-the-session-is-stored).
+
+**Action required:** only if your own code reads the `id_token` cookie, for example to build an
+`id_token_hint`. Read `store.idToken` instead. It is empty during a server render.
+
 ## v1.0.0-beta.80 (was: next release after v1.0.0-beta.79)
 
 ### A `remote` policy no longer sends withheld record fields

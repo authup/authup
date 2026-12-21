@@ -244,11 +244,11 @@ listener, no API.
 
 **Shared cookie domains are partly unsupported.** A standalone console or
 downstream kit app sharing a cookie domain with the hosted auth pages clobbers
-their cookies (same names). A `@authup/client-web-nuxt` consumer can set
-`cookiePrefix` (#3527); a prefix is then a contract for that app's own
-resource servers too. Two kit-default consumers on one host still collide (a
-kit-level option, PR #3403, is parked). Served consoles are unaffected (cookie
-mode, base-path-scoped cookies).
+their cookies (same names). A kit or `@authup/client-web-nuxt` consumer can set
+`cookiePrefix` (#3527, #4149; the kit applies it, to the refresh lock too); a
+prefix is then a contract for that app's own resource servers too. Two
+kit-default consumers on one host still collide. Served consoles are
+unaffected (cookie mode, base-path-scoped cookies).
 
 ### Development mode (`authup dev`)
 

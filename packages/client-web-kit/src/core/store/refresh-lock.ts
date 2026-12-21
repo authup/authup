@@ -8,7 +8,13 @@
 import { CookieName } from '@authup/core-http-kit';
 import type { RefreshLockManager } from './types.ts';
 
-const REFRESH_LOCK_NAME = `authup:${CookieName.REFRESH_TOKEN}`;
+/**
+ * The lock two stores share exactly when they share the refresh-token
+ * cookie, so it carries the cookie prefix.
+ */
+export function buildRefreshLockName(cookiePrefix: string = '') : string {
+    return `authup:${cookiePrefix}${CookieName.REFRESH_TOKEN}`;
+}
 
 /**
  * How long a refresh waits for the lock before it runs unlocked. A refresh
@@ -27,7 +33,7 @@ function getLockManager() : RefreshLockManager | undefined {
     return locks && typeof locks.request === 'function' ? locks : undefined;
 }
 
-let queue : Promise<void> | undefined;
+const queues = new Map<string, Promise<void>>();
 
 function waitAtMost(promise: Promise<void>, ms: number) : Promise<void> {
     let timeout : ReturnType<typeof setTimeout> | undefined;
@@ -47,15 +53,16 @@ function waitAtMost(promise: Promise<void>, ms: number) : Promise<void> {
  * at once, as an unlocked refresh would; a busy one is waited on for at
  * most as long as the lock would be.
  */
-function runQueued<T>(fn: () => Promise<T>) : Promise<T> {
+function runQueued<T>(name: string, fn: () => Promise<T>) : Promise<T> {
+    const queue = queues.get(name);
     const run = queue ? waitAtMost(queue, REFRESH_LOCK_WAIT_MS).then(() => fn()) : fn();
     const settled = run.then(() => undefined, () => undefined);
 
-    queue = settled;
+    queues.set(name, settled);
 
     settled.then(() => {
-        if (queue === settled) {
-            queue = undefined;
+        if (queues.get(name) === settled) {
+            queues.delete(name);
         }
     });
 
@@ -63,17 +70,17 @@ function runQueued<T>(fn: () => Promise<T>) : Promise<T> {
 }
 
 /**
- * Run a refresh while holding the origin-wide refresh lock, so two tabs
- * never present the same refresh token (#3925). Without the Web Locks API
+ * Run a refresh while holding the origin-wide refresh lock of that name, so
+ * two tabs never present the same refresh token (#3925). Without the Web Locks API
  * the refreshes of one tab still run one after another; once the wait for
  * the lock runs out, the refresh runs unlocked.
  */
-export async function runWithRefreshLock<T>(fn: () => Promise<T>) : Promise<T> {
+export async function runWithRefreshLock<T>(name: string, fn: () => Promise<T>) : Promise<T> {
     const locks = getLockManager();
 
     if (!locks) {
         // a server render never refreshes, and a queue there would be shared across requests
-        return typeof window === 'undefined' ? fn() : runQueued(fn);
+        return typeof window === 'undefined' ? fn() : runQueued(name, fn);
     }
 
     const controller = new AbortController();
@@ -82,7 +89,7 @@ export async function runWithRefreshLock<T>(fn: () => Promise<T>) : Promise<T> {
     let granted = false;
 
     try {
-        return await locks.request(REFRESH_LOCK_NAME, { signal: controller.signal }, () => {
+        return await locks.request(name, { signal: controller.signal }, () => {
             granted = true;
             clearTimeout(timeout);
 

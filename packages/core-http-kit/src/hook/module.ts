@@ -14,7 +14,7 @@ import {
 } from '@authup/specs';
 import type { OAuth2TokenGrantResponse } from '@authup/specs';
 import { EventEmitter } from '@posva/event-emitter';
-import type { AuthorizationHeader, IClient as IBaseClient } from 'hapic';
+import type { AuthorizationHeader, IClient as IBaseClient, RequestOptions } from 'hapic';
 import {
     HeaderName,
     HookName,
@@ -24,13 +24,15 @@ import {
     stringifyAuthorizationHeader,
     unsetHeader,
 } from 'hapic';
+import { isClientErrorDueOutage } from '../client/helper.ts';
 import { getClientErrorCode, getClientOAuth2ErrorCode } from '../helpers/index.ts';
 import type { TokenCreator } from '../token-creator/index.ts';
 import { ClientAuthenticationHookEventName } from './constants.ts';
 import type { ClientAuthenticationHookEvents, ClientAuthenticationHookOptions } from './types.ts';
-import { getClientRequestRetryState } from './utils.ts';
+import { getClientRequestRetryState, isSafeRequestMethod } from './utils.ts';
 
 const HOOK_SYMBOL = Symbol.for('ClientResponseHook');
+const REQUEST_HOOK_SYMBOL = Symbol.for('ClientRequestHook');
 
 export class ClientAuthenticationHook extends EventEmitter<{
     [K in keyof ClientAuthenticationHookEvents as `${K}`]: ClientAuthenticationHookEvents[K]
@@ -100,6 +102,29 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
     // ------------------------------------------------
 
+    /**
+     * Note on a request that leaves with the header this hook holds: it
+     * rides on the session. Any other Authorization value is the caller's
+     * own, e.g. one passed for a single call.
+     */
+    protected markSessionRequest(request: RequestOptions) : RequestOptions {
+        const value = request.headers ?
+            getHeader(request.headers, HeaderName.AUTHORIZATION) :
+            undefined;
+
+        if (
+            value &&
+            this.authorizationHeader &&
+            value === stringifyAuthorizationHeader(this.authorizationHeader)
+        ) {
+            getClientRequestRetryState(request).session = true;
+        }
+
+        return request;
+    }
+
+    // ------------------------------------------------
+
     isAttached(client: IBaseClient) {
         return HOOK_SYMBOL in client;
     }
@@ -119,6 +144,10 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
         if (!this.isAttached(client)) {
             Object.assign(client, {
+                [REQUEST_HOOK_SYMBOL]: client.on(
+                    HookName.REQUEST,
+                    (request) => this.markSessionRequest(request),
+                ),
                 [HOOK_SYMBOL]: client.on(
                     HookName.RESPONSE_ERROR,
                     (err) => {
@@ -140,6 +169,16 @@ export class ClientAuthenticationHook extends EventEmitter<{
                             return Promise.reject(err);
                         }
 
+                        // Refreshing the session cannot help a request that
+                        // did not ride on it.
+                        if (
+                            !currentState.session &&
+                            request.headers &&
+                            getHeader(request.headers, HeaderName.AUTHORIZATION)
+                        ) {
+                            return Promise.reject(err);
+                        }
+
                         currentState.retryCount += 1;
 
                         const code = getClientErrorCode(err);
@@ -157,8 +196,15 @@ export class ClientAuthenticationHook extends EventEmitter<{
                             return Promise.reject(err);
                         }
 
+                        const replay = this.options.retry !== 'safe' ||
+                            isSafeRequestMethod(request.method);
+
                         const refresh = () => this.refresh()
                             .then((response) => {
+                                if (!replay) {
+                                    throw err;
+                                }
+
                                 if (request.headers) {
                                     setHeader(
                                         request.headers,
@@ -172,7 +218,7 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
                                 return client.request(request);
                             })
-                            .catch((err) => {
+                            .catch((e) => {
                                 if (request.headers) {
                                     unsetHeader(
                                         request.headers,
@@ -180,7 +226,7 @@ export class ClientAuthenticationHook extends EventEmitter<{
                                     );
                                 }
 
-                                return Promise.reject(err);
+                                return Promise.reject(e);
                             });
 
                         if (isJWTErrorCode(code)) {
@@ -221,9 +267,13 @@ export class ClientAuthenticationHook extends EventEmitter<{
             return;
         }
 
-        client.off(HookName.RESPONSE_ERROR, client[HOOK_SYMBOL] as number);
+        const hooked = client as IBaseClient & Record<symbol, unknown>;
 
-        delete client[HOOK_SYMBOL];
+        client.off(HookName.RESPONSE_ERROR, hooked[HOOK_SYMBOL] as number);
+        client.off(HookName.REQUEST, hooked[REQUEST_HOOK_SYMBOL] as number);
+
+        delete hooked[HOOK_SYMBOL];
+        delete hooked[REQUEST_HOOK_SYMBOL];
     }
 
     // ------------------------------------------------
@@ -303,7 +353,11 @@ export class ClientAuthenticationHook extends EventEmitter<{
 
                 this.refreshPromise = undefined;
 
-                this.unsetAuthorizationHeader();
+                // An outage says nothing about the session: the header
+                // stays, and the next refused request refreshes again.
+                if (!isClientErrorDueOutage(e)) {
+                    this.unsetAuthorizationHeader();
+                }
 
                 return Promise.reject(e);
             });

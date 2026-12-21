@@ -22,7 +22,7 @@ import type {
     OAuth2TokenIntrospectionResponse,
 } from '@authup/specs';
 import { REALM_MASTER_NAME } from '@authup/core-kit';
-import { CookieName } from '@authup/core-http-kit';
+import { CookieName, isClientErrorDueOutage } from '@authup/core-http-kit';
 import { base64URLDecode } from '@authup/kit';
 import { extractErrorContext } from '../error/index.ts';
 import { buildHTTPClient } from '../http-client/build.ts';
@@ -31,7 +31,7 @@ import { StoreAuthOrigin, StoreAuthStatus } from './constants.ts';
 import { StoreDispatcherEventName } from './dispatcher/index.ts';
 import { StorePermissionEvaluator, createDenyAllPermissionEvaluator } from './permission-evaluator.ts';
 import { createStorePreferenceSync } from './preferences.ts';
-import { runWithRefreshLock } from './refresh-lock.ts';
+import { buildRefreshLockName, runWithRefreshLock } from './refresh-lock.ts';
 import type {
     RealmMinimal,
     StoreCreateContext,
@@ -90,6 +90,7 @@ function createPromiseShareWrapperFn<F extends InputFn>(
 
 export function createStore(context: StoreCreateContext) {
     const client = buildHTTPClient(context);
+    const refreshLockName = buildRefreshLockName(context.cookiePrefix);
 
     // State rather than a local flag, so a server-side cookie read is carried
     // to the client in the pinia payload and not repeated there.
@@ -133,12 +134,16 @@ export function createStore(context: StoreCreateContext) {
             StoreDispatcherEventName.REFRESH_TOKEN_UPDATED,
             input,
         );
+
+        if (input) {
+            observeStoredRefreshToken();
+        }
     };
 
     // --------------------------------------------------------------------
 
-    // The OIDC id_token from the last grant response. Retained (+ cookie
-    // persisted) so a downstream RP logout can pass it as `id_token_hint` to
+    // The OIDC id_token from the last grant response. Retained (+ stored in
+    // the browser) so a downstream RP logout can pass it as `id_token_hint` to
     // the authup `end_session_endpoint` — otherwise every kit RP degrades to
     // the click-gated confirm page.
     const idToken = ref<string | null>(null);
@@ -166,7 +171,13 @@ export function createStore(context: StoreCreateContext) {
     // Narrowed at the sink like `setRealmManagement`: callers hand over whole
     // entity rows (the account console re-seeds it from the profile form's
     // response), and the ref is what the SSR payload carries.
+    // A user seeded from the browser's storage: shown until the session
+    // resolves, then replaced by the token's subject whatever its id.
+    let userProvisional = false;
+
     const setUser = (input: (UserMinimal & StorePreferenceRecord) | null, options: StoreSetUserOptions = {}) => {
+        userProvisional = false;
+
         user.value = input ? {
             id: input.id,
             name: input.name,
@@ -179,6 +190,22 @@ export function createStore(context: StoreCreateContext) {
         }
 
         context.dispatcher.emit(StoreDispatcherEventName.USER_UPDATED, user.value);
+    };
+
+    /**
+     * Show the user the last session of this browser held while the session
+     * resolves. Nothing is emitted and no preference applied: the record is
+     * as old as that session.
+     */
+    const seedUser = (input: UserMinimal) => {
+        user.value = {
+            id: input.id,
+            name: input.name,
+            displayName: input.displayName,
+            email: input.email,
+        };
+
+        userProvisional = true;
     };
 
     // --------------------------------------------------------------------
@@ -968,10 +995,11 @@ export function createStore(context: StoreCreateContext) {
         // re-seeds it from its own profile-form response — and a commit staged
         // before such a save would otherwise revert the name it just wrote. The
         // predecessor kept it for the same reason: `isTokenSubject` skipped the
-        // fetch on an id match.
+        // fetch on an id match. A user seeded from storage is the exception:
+        // it is as old as the session that wrote it.
         const subject = buildUser(ctx.introspection);
 
-        if (!user.value || user.value.id !== subject?.id) {
+        if (userProvisional || !user.value || user.value.id !== subject?.id) {
             setUser(subject);
         }
 
@@ -1056,14 +1084,58 @@ export function createStore(context: StoreCreateContext) {
 
     /**
      * The grant another tab already rotated the presented token into, read
-     * from the shared cookies, or undefined when there is none to adopt.
+     * from the stored session, or undefined when there is none to adopt.
      */
-    const readCookieRefreshToken = () : string | undefined => {
-        const value = context.readCookie ?
-            context.readCookie(CookieName.REFRESH_TOKEN) :
+    const readStoredRefreshToken = () : string | undefined => {
+        const value = context.readStored ?
+            context.readStored(CookieName.REFRESH_TOKEN) :
             undefined;
 
         return typeof value === 'string' && value ? value : undefined;
+    };
+
+    // Whether this instance ever saw the stored refresh token. A host that
+    // stores none (a memory-only store) never does, and for it a missing
+    // entry says nothing.
+    let storedObserved = false;
+
+    const observeStoredRefreshToken = () : string | undefined => {
+        const value = readStoredRefreshToken();
+
+        if (value) {
+            storedObserved = true;
+        }
+
+        return value;
+    };
+
+    /**
+     * Whether the stored refresh token of the session this instance holds is
+     * gone: another tab signed out.
+     */
+    const isStoredSessionGone = () : boolean => {
+        if (
+            !context.readStored ||
+            isServerRuntime() ||
+            !refreshToken.value ||
+            observeStoredRefreshToken()
+        ) {
+            return false;
+        }
+
+        return storedObserved;
+    };
+
+    /**
+     * End a session another tab signed out of. The token this instance still
+     * holds in memory is never presented again, since a refresh would write a
+     * new pair back into the storage and undo that logout. It is revoked
+     * instead, for a logout whose own revocation got no answer.
+     */
+    const endSessionWithoutStored = async () : Promise<void> => {
+        await cleanup();
+
+        context.dispatcher.emit(StoreDispatcherEventName.SESSION_EXPIRED);
     };
 
     /**
@@ -1090,43 +1162,49 @@ export function createStore(context: StoreCreateContext) {
     };
 
     const readAdoptableGrant = (presented: string) : OAuth2TokenGrantResponse | undefined => {
-        if (!context.readCookie) {
+        if (!context.readStored) {
             return undefined;
         }
 
-        const cookieRefreshToken = context.readCookie(CookieName.REFRESH_TOKEN);
-        const cookieAccessToken = context.readCookie(CookieName.ACCESS_TOKEN);
-        const cookieExpireDate = context.readCookie(CookieName.ACCESS_TOKEN_EXPIRE_DATE);
+        const storedRefreshToken = context.readStored(CookieName.REFRESH_TOKEN);
+        const storedAccessToken = context.readStored(CookieName.ACCESS_TOKEN);
+        const storedExpireDate = context.readStored(CookieName.ACCESS_TOKEN_EXPIRE_DATE);
 
         if (
-            typeof cookieRefreshToken !== 'string' ||
-            !cookieRefreshToken ||
-            cookieRefreshToken === presented ||
-            typeof cookieAccessToken !== 'string' ||
-            !cookieAccessToken
+            typeof storedRefreshToken !== 'string' ||
+            !storedRefreshToken ||
+            storedRefreshToken === presented ||
+            typeof storedAccessToken !== 'string' ||
+            !storedAccessToken
         ) {
             return undefined;
         }
 
-        // No expire date cookie: the grant's expiry is unknown, which
+        // No stored expire date: the grant's expiry is unknown, which
         // applyTokenGrantResponse derives from the access token again.
-        if (!cookieExpireDate) {
+        if (!storedExpireDate) {
             return {
-                access_token: cookieAccessToken,
-                refresh_token: cookieRefreshToken,
+                access_token: storedAccessToken,
+                refresh_token: storedRefreshToken,
                 token_type: 'Bearer',
             };
         }
 
-        const expireTime = new Date(cookieExpireDate).getTime();
+        const expireTime = (
+            typeof storedExpireDate === 'string' ||
+            typeof storedExpireDate === 'number' ||
+            storedExpireDate instanceof Date
+        ) ?
+            new Date(storedExpireDate).getTime() :
+            NaN;
 
         if (Number.isNaN(expireTime)) {
             return undefined;
         }
 
         return {
-            access_token: cookieAccessToken,
-            refresh_token: cookieRefreshToken,
+            access_token: storedAccessToken,
+            refresh_token: storedRefreshToken,
             expires_in: Math.max(1, Math.floor((expireTime - Date.now()) / 1000)),
             token_type: 'Bearer',
         };
@@ -1161,10 +1239,10 @@ export function createStore(context: StoreCreateContext) {
     /**
      * Turn a refresh token into a grant and apply it, holding the
      * origin-wide refresh lock (#3925). A token another tab already rotated
-     * is adopted from the cookies instead of being presented again, which
-     * strict replay detection would answer by revoking the session. The
-     * grant is applied before the lock is released, so the next holder reads
-     * the rotated cookies.
+     * is adopted from the stored session instead of being presented again,
+     * which strict replay detection would answer by revoking the session.
+     * The grant is applied before the lock is released, so the next holder
+     * reads the rotated tokens.
      */
     const acquireTokenGrant = async (
         presented: string,
@@ -1174,7 +1252,7 @@ export function createStore(context: StoreCreateContext) {
         // must stop this one from presenting a token it already revoked.
         const generation = tokenGeneration.value;
 
-        return runWithRefreshLock(async () => {
+        return runWithRefreshLock(refreshLockName, async () => {
             if (generation !== tokenGeneration.value) {
                 throw new OAuth2Error('The session was torn down before the token could be refreshed.');
             }
@@ -1193,16 +1271,22 @@ export function createStore(context: StoreCreateContext) {
 
             const adopted = readAdoptableGrant(presented);
 
+            if (!adopted && isStoredSessionGone()) {
+                await endSessionWithoutStored();
+
+                throw new OAuth2Error('The session was ended in another tab.');
+            }
+
             // A tab that slept through another tab's rotation, after the
             // access token lapsed, has nothing to adopt but must still never
-            // present its consumed token: the cookies hold the current one.
-            const response = adopted || await exchange(readCookieRefreshToken() || presented);
+            // present its consumed token: the storage holds the current one.
+            const response = adopted || await exchange(readStoredRefreshToken() || presented);
 
             // Zombie-commit guard (same contract as commitSession): a logout
             // that landed while the round-trip was in flight stays final, and
             // a session that replaced this one keeps its tokens. The dropped
             // grant was never written, so nothing else could revoke it. An
-            // adopted grant is the cookies' current session and never dropped.
+            // adopted grant is the stored current session and never dropped.
             if (
                 !adopted &&
                 (generation !== tokenGeneration.value || refreshToken.value !== presented)
@@ -1216,7 +1300,7 @@ export function createStore(context: StoreCreateContext) {
                 return { response, applied: false };
             }
 
-            // The cookies hold another user's session (another tab signed out
+            // The storage holds another user's session (another tab signed out
             // and in again): follow it, but never as a bare token update,
             // which would send that user's bearer under this user's identity
             // and permissions. Its tokens belong to the other tab's live
@@ -1262,9 +1346,11 @@ export function createStore(context: StoreCreateContext) {
                     (token) => client.token.createWithRefreshToken({ refresh_token: token }),
                 );
             } catch (e) {
-                // a cleanup() that interleaved with the round-trip already
+                // An outage (no answer, a 429, a 5xx) says nothing about the
+                // session: the tokens stay and a later resolve tries again.
+                // A cleanup() that interleaved with the round-trip already
                 // tore the state down — don't tear it down a second time.
-                if (generation === tokenGeneration.value) {
+                if (!isClientErrorDueOutage(e) && generation === tokenGeneration.value) {
                     await cleanup();
                 }
 
@@ -1384,6 +1470,12 @@ export function createStore(context: StoreCreateContext) {
         // the browser refreshes after hydration.
         const isServer = isServerRuntime();
 
+        if (isStoredSessionGone()) {
+            await endSessionWithoutStored();
+
+            return;
+        }
+
         if (
             !accessToken.value &&
             refreshToken.value
@@ -1404,6 +1496,11 @@ export function createStore(context: StoreCreateContext) {
             } catch (e) {
                 if (isServer && refreshToken.value) {
                     return;
+                }
+
+                // the token was not refused: it is kept for the next resolve
+                if (isClientErrorDueOutage(e)) {
+                    throw e;
                 }
 
                 // a still-valid refresh token may recover the session
@@ -1436,9 +1533,11 @@ export function createStore(context: StoreCreateContext) {
 
     const resolve = createPromiseShareWrapperFn(resolveInternal);
 
-    // Stage the introspection for a fresh grant, then commit
-    // atomically. On failure or an aborted commit the staged tokens are
-    // revoked best-effort — nothing was written, so nothing else could.
+    // Stage the introspection for a fresh grant, then replace whatever
+    // session this instance holds with it in one synchronous block, and only
+    // then revoke the replaced one: a login that fails leaves the previous
+    // session as it was. On failure or an aborted commit the staged tokens
+    // are revoked best-effort — nothing was written, so nothing else could.
     // `generation` is captured by the caller BEFORE its first round-trip, so
     // a logout anywhere in the staged window aborts the commit.
     const establishSession = async (
@@ -1448,18 +1547,48 @@ export function createStore(context: StoreCreateContext) {
     ) : Promise<void> => {
         let committed = false;
 
+        let previousAccessToken : string | null = null;
+        let previousRefreshToken : string | null = null;
+
         try {
             const introspection = await fetchTokenIntrospection(response.access_token);
             const authorization = await buildAuthorization(introspection, response.access_token);
 
-            committed = commitSession({
-                generation,
-                token: response.access_token,
-                grant: response,
-                introspection,
-                authorization,
-                origin,
-            });
+            if (generation === tokenGeneration.value) {
+                previousAccessToken = accessToken.value;
+                previousRefreshToken = refreshToken.value;
+
+                // What the commit below does not overwrite on its own. The
+                // bump drops whatever the replaced session still has in
+                // flight (a refresh, a revalidation).
+                if (!response.id_token) {
+                    setIdToken(null);
+                }
+
+                sessionId.value = null;
+                realm.value = null;
+                realmManagement.value = null;
+                preferenceSync.reset();
+                checkRetryDelay = CHECK_RETRY_DELAY;
+                tokenGeneration.value += 1;
+
+                // the held user is the replaced session's: the new subject's
+                // claims win, also under the same id
+                userProvisional = true;
+
+                committed = commitSession({
+                    generation: tokenGeneration.value,
+                    token: response.access_token,
+                    grant: response,
+                    introspection,
+                    authorization,
+                    origin,
+                });
+
+                if (!realmManagement.value) {
+                    setRealmManagement(null);
+                }
+            }
         } finally {
             if (!committed) {
                 await revokeStagedGrant(response);
@@ -1469,26 +1598,32 @@ export function createStore(context: StoreCreateContext) {
         if (!committed) {
             throw new OAuth2Error('The session was torn down before the login could be established.');
         }
+
+        for (const token of [previousAccessToken, previousRefreshToken]) {
+            if (!token || token === response.access_token || token === response.refresh_token) {
+                continue;
+            }
+
+            try {
+                await client.token.revoke({ token });
+            } catch {
+                // best-effort
+            }
+        }
     };
 
     const login = async (ctx: StoreLoginContext) => {
         interactionInFlight.value = StoreAuthOrigin.LOGIN;
 
         try {
+            const generation = tokenGeneration.value;
+
             const response = await client.token.createWithPassword({
                 username: ctx.name,
                 password: ctx.password,
                 ...(ctx.realmId ? { realm_id: ctx.realmId } : {}),
                 ...(ctx.otp ? { otp: ctx.otp } : {}),
             });
-
-            // Clear any previous identity's state (notably a retained id_token —
-            // a password response carries none, and the atomic commit would
-            // keep the stale one) and best-effort revoke its tokens before
-            // establishing the fresh session (plan 047.3). The staged window's
-            // snapshot is the generation cleanup() itself bumped to — never a
-            // later ref read, which a concurrent interaction may have bumped.
-            const generation = await cleanup();
 
             await establishSession(response, StoreAuthOrigin.LOGIN, generation);
         } finally {
@@ -1505,9 +1640,7 @@ export function createStore(context: StoreCreateContext) {
         interactionInFlight.value = StoreAuthOrigin.LOGIN;
 
         try {
-            const generation = await cleanup();
-
-            await establishSession(response, StoreAuthOrigin.LOGIN, generation);
+            await establishSession(response, StoreAuthOrigin.LOGIN, tokenGeneration.value);
         } finally {
             interactionInFlight.value = null;
         }
@@ -1525,14 +1658,12 @@ export function createStore(context: StoreCreateContext) {
         interactionInFlight.value = StoreAuthOrigin.EXCHANGE;
 
         try {
+            const generation = tokenGeneration.value;
+
             const response = await client.token.createWithAuthorizationCode({
                 code,
                 ...params,
             });
-
-            // wipe + revoke the previous identity before establishing the new
-            // one (a failed GRANT above leaves prior state intact — pinned).
-            const generation = await cleanup();
 
             await establishSession(response, StoreAuthOrigin.EXCHANGE, generation);
         } finally {
@@ -1614,6 +1745,8 @@ export function createStore(context: StoreCreateContext) {
         user,
         userId,
         setUser,
+        seedUser,
+        observeStoredRefreshToken,
 
         sessionId,
         acr,

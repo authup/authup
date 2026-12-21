@@ -13,25 +13,37 @@ integration are worth knowing before editing UI code:
 
 The store's cookies are the SSR transport, not a storage preference: a Nuxt
 consumer on `@authup/client-web-nuxt` (hub) reads them server-side (the kit plugin wires `cookieGet` to Nuxt's
-`useCookie`, which parses the request header), so its routing interceptor can
-await `store.resolve()` during the render. The auth console's server render
-reads the access token alone, handed over by its service, and writes nothing
-(see *Auth Workflow UI*); the account and admin consoles never server-render, and served
-by server-core they hold no token cookies at all (cookie mode). `localStorage`
-cannot replace any of this, because the server never sees it.
+`useCookie`), so its routing interceptor can await `store.resolve()` during the
+render. The auth console's server render reads the access token alone, handed
+over by its service, and writes nothing (see *Auth Workflow UI*); the account
+and admin consoles never server-render, and served by server-core they hold no
+tokens at all (cookie mode).
 
-Persisted: the three tokens, the access-token expire date, and
-`realm_management`. Everything else is derived by `resolve()`, which
-introspects on every store instantiation regardless. Every write carries
-`SameSite=Lax`, and `Secure` whenever the request is https, since the values
-are bearer credentials. `installStore` asks `window.location` unless the host
-passes `cookieSecure`, which a server-side writer must: a render has no
-document, and the Nuxt interceptor's refresh during SSR rotates the refresh
-token, so a write without the flag would replace the `Secure` cookie for as
-long as the token lives. The Nuxt plugin passes `useRequestURL()`'s scheme,
-which h3 reads from `X-Forwarded-Proto` behind a proxy. Its `cookieSet`
-spreads the host's own cookie options last, so they win over the kit's. HSTS
-is the proxy's job and documented as such.
+Persisted, through one layer (`core/store/storage/`, `createStoreStorage`)
+that picks the medium per value from the `ssr` install option (default `true`;
+the Nuxt plugin passes its `ssr` option, else `resolveStorageSSR`, which must
+count a token cookie: the deferred render is client-only): the access token, its expire date,
+the refresh token and `realm_management` are cookies with `ssr` and
+`localStorage` entries without; the id token and the last known user are always
+`localStorage`, because no render reads them and cookies ride every request.
+Keys are `<cookiePrefix>authup.<name>`, with a non-root `cookiePath` in the
+key. `ssr: false` touches NO cookie, and nothing migrates token cookies there:
+an app sharing a host with authup's own pages would delete their session. An
+`id_token` cookie of an older version is not read. A browser without a usable `localStorage` falls back
+to cookies; a `localStorage` access token past its stored expire date reads as
+absent (a cookie's `maxAge` does that by itself). Everything else is derived by
+`resolve()`. Every cookie write carries `SameSite=Lax`, and `Secure` whenever
+the request is https: `installStore` asks `window.location` unless the host
+passes `cookieSecure`, which a server-side writer must (the Nuxt plugin passes
+`useRequestURL()`'s scheme, which h3 reads from `X-Forwarded-Proto`). Its
+`cookieSet` spreads the host's own cookie options last, so they win over the
+kit's. HSTS is the proxy's job and documented as such.
+
+The stored user is seeded (`seedUser`) as PROVISIONAL: the next `commitSession`
+replaces it even on an id match, and it never makes `status` `authenticated`.
+With `ssr` it is seeded only after hydration, since the rendered markup holds
+no user: when `app.mount` returned, or through `onHydrated` for a root that
+suspends (Nuxt: `app:suspense:resolve`).
 
 **A session is only committed for a token the endpoint reports as
 `active`.** The introspection answers 200 with the full payload for a token it
@@ -151,7 +163,7 @@ on the status it never reaches. Its router guard therefore treats a settled
 account chooser is written for exactly this state (a settled non-user session
 renders the "use another account" escape hatch).
 
-**The user record is deliberately NOT persisted** either. A whole
+**The user record is deliberately NOT a cookie**, and only its `UserMinimal` is stored. A whole
 user row can carry the whole `attributes` map, so the value is
 bounded by nothing: one operator-defined attribute is enough to push the cookie past the 4096-byte
 limit, where the browser drops it silently. It also carried the email and both
@@ -165,9 +177,9 @@ over the whole table row, and `RealmMinimal` is a structural `Pick`, so the
 free-text `description` column rode along.
 
 Status is unaffected by any of this. `AUTHENTICATED` requires realm AND user,
-and the realm is never cookie-persisted or read from the jar (`commitSession`
-assigns `realm.value` from the introspection), so a cookie restore reports
-`RESTORING` until `resolve()` settles. Cookie hydration assigns the token refs
+and the realm is never persisted or read from the storage (`commitSession`
+assigns `realm.value` from the introspection), so a restore reports
+`RESTORING` until `resolve()` settles. Hydration assigns the token refs
 directly rather than through the emitting setters, so it writes nothing back;
 the authentication hook syncs from those refs when it installs.
 
@@ -192,10 +204,10 @@ presented twice, so a refresh must be the only one using its token.
   anonymously, can land on Nuxt's error page and hydrates anonymous verdicts.
 - **Every browser refresh goes through `acquireTokenGrant`** (store
   `refreshSession()` and the hook's `tokenCreator`): it holds the Web Lock
-  `authup:refresh_token`, adopts a pair another tab already wrote to the
-  cookies (through the host's `cookieGet`), and applies its grant BEFORE the
+  `authup:<cookiePrefix>refresh_token`, adopts a pair another tab already stored
+  (`readStored`: cookie or `localStorage`), and applies its grant BEFORE the
   lock is released. Applying after lets the next tab read the consumed token.
-  With no pair to adopt it presents the COOKIE's refresh token when that
+  With no pair to adopt it presents the STORED refresh token when that
   differs from its own (a tab that slept through another's rotation holds a
   consumed one). The generation is captured before the wait, so a logout
   while waiting presents nothing. A grant a logout or newer session overtook
@@ -211,6 +223,16 @@ presented twice, so a refresh must be the only one using its token.
   concurrent one, and Web Locks are not reentrant, so an unbounded wait
   stalls every tab. A lock is per origin, so apps sharing cookies across
   subdomains still need `tokenRefreshGracePeriod`.
+- **Only an answer ends a session (#4148).** An outage (`isClientErrorDueOutage`,
+  `@authup/core-http-kit`: no answer, 408, 429, 5xx) on the refresh or the
+  introspection keeps the tokens and the hook's header; `resolve()` rejects
+  with it, so a guard checks it before `logout()`, which would revoke a good
+  session. A stored refresh token that is gone after the instance saw it
+  means another tab signed out: the store ends the session and never presents
+  the token it holds in memory (a host storing none never sees one). Checked on
+  resolve, focus and, for `localStorage`, the `storage` event.
+- **A login over a session stages first** and replaces the old session in one
+  synchronous block, then revokes it; a failed login leaves it as it was.
 
 ### Post-login destination: the `redirect` round-trip
 

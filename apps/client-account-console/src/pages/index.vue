@@ -33,7 +33,7 @@ import {
     TranslatorTranslationFieldKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import { OAuth2ErrorCode } from '@authup/specs';
+import { OAuth2AuthorizationPrompt, OAuth2ErrorCode } from '@authup/specs';
 import { VCButton } from '@vuecs/button';
 import { VCAlert } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
@@ -212,6 +212,7 @@ export default defineComponent({
                     state,
                     codeChallenge: pkce.code_challenge,
                     codeChallengeMethod: pkce.code_challenge_method,
+                    prompt: OAuth2AuthorizationPrompt.SELECT_ACCOUNT,
                 });
             } catch (e) {
                 await toasts.error(e);

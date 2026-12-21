@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { ClientAuthenticationHookRetry } from '@authup/core-http-kit';
 import type { HTTPClientInput } from './core/http-client/types.ts';
 import type { Pinia } from 'pinia';
 import type { HydrationStore } from './core/hydration/index.ts';
@@ -52,6 +53,20 @@ export type Options = {
      * internal address (`createRebasedTransport`).
      */
     httpClient?: HTTPClientInput,
+    /**
+     * How long a request of the kit's own client waits for an answer, in
+     * milliseconds. Defaults to 30 seconds (`HTTP_CLIENT_TIMEOUT_DEFAULT`);
+     * `0` disables it. A client passed as `httpClient` keeps its own.
+     */
+    timeout?: number,
+    /**
+     * What happens to a request the API refused as unauthenticated: `true`
+     * or `'all'` (the default) refresh the token and send the request
+     * again, `'safe'` refreshes but sends only a GET, HEAD or OPTIONS
+     * request again (a write rejects with its 401 and is never sent
+     * twice), `false` does neither. A server render never refreshes.
+     */
+    retry?: ClientAuthenticationHookRetry,
 
     realtime?: boolean,
     realtimeURL?: string,
@@ -61,6 +76,12 @@ export type Options = {
     cookieSet?: CookieSetFn,
     cookieUnset?: CookieUnsetFn,
     cookieGet?: CookieGetFn,
+    /**
+     * Prepended to the name of every store cookie, of the refresh lock and
+     * of every local storage key. See the store install option of the same
+     * name.
+     */
+    cookiePrefix?: string,
     /**
      * Path the store cookies are written with: the app's own mount point.
      * See the store install option of the same name.
@@ -90,6 +111,20 @@ export type Options = {
      * install option of the same name.
      */
     preferences?: StorePreferences,
+
+    /**
+     * Whether a server renders the app: `true` (the default) keeps the
+     * tokens and the management realm in cookies, `false` keeps everything
+     * in `localStorage` and touches no cookie. See the store install
+     * option of the same name.
+     */
+    ssr?: boolean,
+
+    /**
+     * Runs the callback once the server-rendered markup is hydrated. See
+     * the store install option of the same name.
+     */
+    onHydrated?: (callback: () => void) => void,
 
     pinia?: Pinia,
     isServer?: boolean,

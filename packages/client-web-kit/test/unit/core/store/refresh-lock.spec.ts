@@ -166,6 +166,7 @@ function createJar(seed: Record<string, string> = {}) {
 
 type TabOptions = {
     hook?: boolean,
+    cookiePrefix?: string,
     /**
      * One client instance shared by the store and the hook, with the hook
      * attached to it, as a host passing `httpClient` as an instance gets.
@@ -187,6 +188,7 @@ function buildTab(server: Server, jar: Map<string, string>, options: TabOptions 
     installStore(app, {
         httpClient: shared || createClient,
         pinia,
+        cookiePrefix: options.cookiePrefix,
         cookieGet: (key) => jar.get(key),
         cookieSet: (key, value) => {
             if (value === null || typeof value === 'undefined') {
@@ -315,6 +317,27 @@ describe('core/store (refresh across tabs)', () => {
         expect(b.store.refreshToken).toEqual('rt-2');
         expect(b.store.accessToken).toEqual('at-2');
         expect(jar.get(CookieName.REFRESH_TOKEN)).toEqual('rt-2');
+    });
+
+    it('requests the lock under the cookie prefix', async () => {
+        const server = createServer();
+        const jar = createJar({ [`app_${CookieName.REFRESH_TOKEN}`]: 'rt-1' });
+        const names : string[] = [];
+
+        setLocks({
+            request: (name, _options, fn) => {
+                names.push(name);
+
+                return fn();
+            },
+        });
+
+        const tab = buildTab(server, jar, { cookiePrefix: 'app_' });
+
+        await tab.store.resolve();
+
+        expect(names).toEqual([`authup:app_${CookieName.REFRESH_TOKEN}`]);
+        expect(jar.get(`app_${CookieName.REFRESH_TOKEN}`)).toEqual('rt-2');
     });
 
     it('writes the rotated token before releasing the lock', async () => {

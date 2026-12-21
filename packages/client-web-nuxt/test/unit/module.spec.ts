@@ -86,6 +86,9 @@ describe('module', () => {
             'cookiePrefix',
             'homeRoute',
             'loginRoute',
+            'retry',
+            'ssr',
+            'timeout',
         ]);
         expect(Object.keys(update.authup)).toEqual(['serverApiURL']);
 

@@ -72,7 +72,6 @@ describe('buildAuthorizeURL', () => {
         expect(params.get('ui_locales')).toEqual('es');
     });
 
-    // the `prompt` convention this function already documents
     it('lets the caller opt out with an empty string', () => {
         setCookie('vc-locale', 'fr');
         setCookie('vc-color-mode', 'dark');
@@ -85,5 +84,17 @@ describe('buildAuthorizeURL', () => {
 
         expect(params.get('ui_locales')).toBeNull();
         expect(params.get('ui_color_mode')).toBeNull();
+    });
+
+    it('sends no prompt unless the caller names one', () => {
+        const params = new URL(buildAuthorizeURL(CONTEXT)).searchParams;
+
+        expect(params.has('prompt')).toBe(false);
+    });
+
+    it('passes the prompt of the caller through', () => {
+        const params = new URL(buildAuthorizeURL({ ...CONTEXT, prompt: 'select_account' })).searchParams;
+
+        expect(params.get('prompt')).toEqual('select_account');
     });
 });

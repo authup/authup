@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { HTTP_CLIENT_TIMEOUT_DEFAULT } from '@authup/client-web-kit';
 import type { HTTPClientInput } from '@authup/client-web-kit';
 import { API_URL_DEFAULT, Client, createRebasedTransport } from '@authup/core-http-kit';
 import type { RuntimeConfig } from 'nuxt/schema';
@@ -63,7 +64,8 @@ function readServerApiURL(runtimeConfig: RuntimeConfig) : string | undefined {
  * OAuth2 endpoints and hapic's error messages. A server render only DIALS
  * the server url, through a rebased transport, so a rendered href never
  * names an address the browser cannot reach (hydration does not correct
- * attributes). A function, so the kit gets a new client per consumer.
+ * attributes). A function, so the kit gets a new client per consumer; the
+ * kit leaves the timeout of such a client alone, so it is set here.
  */
 export function buildHTTPClientOptions(
     runtimeConfig: RuntimeConfig,
@@ -85,6 +87,10 @@ export function buildHTTPClientOptions(
 
     return {
         baseURL,
-        httpClient: () => new Client({ baseURL, transport }),
+        httpClient: () => new Client({
+            baseURL,
+            transport,
+            timeout: runtimeConfig.public.authup.timeout ?? HTTP_CLIENT_TIMEOUT_DEFAULT,
+        }),
     };
 }
