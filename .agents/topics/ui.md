@@ -19,7 +19,7 @@ over by its service, and writes nothing (see *Auth Workflow UI*); the account
 and admin consoles never server-render, and served by server-core they hold no
 tokens at all (cookie mode).
 
-Persisted, through one layer (`core/store/storage.ts`, `createStoreStorage`)
+Persisted, through one layer (`core/store/storage/`, `createStoreStorage`)
 that picks the medium per value from the `ssr` install option (default `true`;
 the Nuxt plugin passes the app's own `ssr`): the access token, its expire date,
 the refresh token and `realm_management` are cookies with `ssr` and

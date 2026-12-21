@@ -138,10 +138,16 @@ export type StoreStorageSetOptions = {
     maxAge?: number
 };
 
-export type StoreStorageContext = {
-    ssr: boolean,
-    cookieSession: boolean,
-    cookiePrefix: string,
+/**
+ * One medium the store keeps values in.
+ */
+export interface IStoreStorageDriver {
+    get(name: StoreStorageName): unknown;
+    set(name: StoreStorageName, value: unknown, options?: StoreStorageSetOptions): void;
+    unset(name: StoreStorageName): void;
+}
+
+export type StoreStorageCookieDriverContext = {
     /**
      * The normalized cookie path.
      */
@@ -155,20 +161,39 @@ export type StoreStorageContext = {
     cookieOptions: CookieOptions
 };
 
-export type StoreStorage = {
-    medium: (name: StoreStorageName) => StoreStorageMedium,
+export type StoreStorageLocalDriverContext = {
+    storage: Storage,
+    cookiePrefix: string,
     /**
-     * Whether a server render reads the value, i.e. it is a cookie by rule
-     * and not as the fallback of a browser without a local storage.
+     * The normalized cookie path, part of the key when it is not the root.
      */
-    isRendered: (name: StoreStorageName) => boolean,
+    cookiePath: string
+};
+
+export type StoreStorageNameResolver = (name: StoreStorageName) => StoreStorageMedium;
+
+export type StoreStorageNameResolverContext = {
+    ssr: boolean,
+    cookieSession: boolean,
     /**
-     * The local storage key of the value.
+     * Whether the browser has a usable local storage.
      */
-    key: (name: StoreStorageName) => string,
-    get: (name: StoreStorageName) => unknown,
-    set: (name: StoreStorageName, value: unknown, options?: StoreStorageSetOptions) => void,
-    unset: (name: StoreStorageName) => void
+    local: boolean
+};
+
+export type StoreStorageContext = {
+    drivers: {
+        cookie: IStoreStorageDriver,
+        local?: IStoreStorageDriver
+    },
+    resolve: StoreStorageNameResolver
+};
+
+export type StoreStorage = IStoreStorageDriver & {
+    /**
+     * Where the value is kept, `none` when its driver is missing.
+     */
+    medium: StoreStorageNameResolver
 };
 
 export type StoreTokenGrantAcquisition = {

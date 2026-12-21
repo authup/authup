@@ -21,7 +21,16 @@ import { buildShadowingCookiePaths, normalizeCookiePath } from './cookie-path.ts
 import { createStore } from './create.ts';
 import { StoreDispatcherEventName, createStoreDispatcher, provideStoreDispatcher } from './dispatcher/index.ts';
 import { hasStoreFactory, provideStoreFactory } from './singleton.ts';
-import { STORE_STORAGE_USER_NAME, createStoreStorage, toStoredUser } from './storage.ts';
+import {
+    STORE_STORAGE_USER_NAME,
+    StoreStorageCookieDriver,
+    StoreStorageLocalDriver,
+    createStoreStorage,
+    createStoreStorageNameResolver,
+    getLocalStorage,
+    isStoreStorageNameRendered,
+    toStoredUser,
+} from './storage/index.ts';
 import type {
     StoreInstallOptions,
     StoreStorageName,
@@ -179,15 +188,31 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
 
     const ssr = options.ssr ?? true;
 
+    const localStorage = getLocalStorage();
+    const localDriver = localStorage ?
+        new StoreStorageLocalDriver({
+            storage: localStorage,
+            cookiePrefix,
+            cookiePath,
+        }) :
+        undefined;
+
     const storage = createStoreStorage({
-        ssr,
-        cookieSession: !!options.cookieSession,
-        cookiePrefix,
-        cookiePath,
-        cookieGet,
-        cookieSet,
-        cookieUnset,
-        cookieOptions,
+        drivers: {
+            cookie: new StoreStorageCookieDriver({
+                cookiePath,
+                cookieGet,
+                cookieSet,
+                cookieUnset,
+                cookieOptions,
+            }),
+            local: localDriver,
+        },
+        resolve: createStoreStorageNameResolver({
+            ssr,
+            cookieSession: !!options.cookieSession,
+            local: !!localDriver,
+        }),
     });
 
     const storeFactory = defineStore(
@@ -218,7 +243,7 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
         store.cookiesRead = true;
 
         for (const name of Object.values(CookieName)) {
-            if (rendered && storage.isRendered(name)) {
+            if (rendered && isStoreStorageNameRendered(name, ssr)) {
                 continue;
             }
 
@@ -376,8 +401,8 @@ export function installStore(app: App, options: StoreInstallOptions = {}) {
         };
 
         // The local storage, unlike a cookie, tells the other tabs of a change.
-        const refreshTokenKey = storage.medium(CookieName.REFRESH_TOKEN) === 'local' ?
-            storage.key(CookieName.REFRESH_TOKEN) :
+        const refreshTokenKey = localDriver && storage.medium(CookieName.REFRESH_TOKEN) === 'local' ?
+            localDriver.key(CookieName.REFRESH_TOKEN) :
             undefined;
 
         const checkStorage = (event: StorageEvent) => {
