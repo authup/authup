@@ -29,6 +29,11 @@ import type { OAuth2TokenPermission } from '@authup/specs';
  * request, through `load`, which the store memoizes.
  */
 export type StorePermissionEvaluatorRealms = {
+    /**
+     * What the verdicts were computed for (identity, scope, grants): a commit
+     * under the same key is the same session.
+     */
+    key: string,
     identity: IdentityPolicyData,
     permissions: AuthorizationCheckPermissions,
     load: (realm: string) => Promise<AuthorizationCheckPermissions | null>,
@@ -140,14 +145,18 @@ export class StorePermissionEvaluator implements IPermissionEvaluator {
 
         const answers = await Promise.all([...foreign].map((realm) => realms.load(realm)));
 
-        // The session ended or changed while the answers were in flight.
-        if (this.realms !== realms) {
+        // The session ended or changed while the answers were in flight. An
+        // equal commit (a revalidation) is the same session: its verdicts,
+        // which may have been refreshed meanwhile, are the ones combined.
+        const current = this.realms;
+
+        if (!current || current.key !== realms.key) {
             return buildFallback([]);
         }
 
         return createAuthorizationCheckEvaluator({
-            permissions: mergeVerdicts(realms.permissions, answers),
-            identity: realms.identity,
+            permissions: mergeVerdicts(current.permissions, answers),
+            identity: current.identity,
         });
     }
 }

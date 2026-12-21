@@ -66,6 +66,7 @@ function answerFor(targetRealms: AuthorizationCheckTargetRealms | undefined) : C
 
 function buildStore(
     answer: (targetRealms: AuthorizationCheckTargetRealms | undefined) => CheckAnswer | Promise<CheckAnswer> = answerFor,
+    cookieSession = false,
 ) {
     const httpClient = createFakeClient({
         handlers: {
@@ -76,6 +77,7 @@ function buildStore(
                 refresh_token: 'abc',
             }),
             'POST /token/introspect': () => ({ ...INTROSPECTION }),
+            'GET /sessions/@me/introspect': () => ({ ...INTROSPECTION }),
             'POST /token/revoke': () => ({}),
         },
     });
@@ -104,6 +106,7 @@ function buildStore(
     const store = createStore({
         httpClient,
         dispatcher: createStoreDispatcher(),
+        cookieSession,
     });
 
     const foreignCalls = () => calls.filter((call) => Array.isArray(call.targetRealms));
@@ -303,6 +306,32 @@ describe('core/store (record realm)', () => {
         await expect(inflight).rejects.toThrow();
     });
 
+    it('keeps an answer that lands across a revalidation of the same session', async () => {
+        const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+
+        const { store } = buildStore(async (targetRealms) => {
+            if (Array.isArray(targetRealms)) {
+                await gate;
+            }
+
+            return answerFor(targetRealms);
+        }, true);
+
+        await store.resolve();
+
+        const inflight = store.permissionEvaluator.preEvaluateOneOf({ name: 'user_read', data: realm('realm-2') });
+
+        await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+
+        // a cookie session revalidates on every resolve, committing again
+        await store.resolve();
+        release();
+
+        await expect(inflight).resolves.toBeUndefined();
+    });
+
     describe('with a max-age', () => {
         beforeEach(() => {
             vi.useFakeTimers();
@@ -331,6 +360,57 @@ describe('core/store (record realm)', () => {
             await store.permissionEvaluator.preEvaluateOneOf({ name: 'user_read', data: realm('realm-2') });
 
             expect(foreignCalls()).toHaveLength(2);
+        });
+
+        it('asks again at the deadline and tells mounted checks when the answer changed', async () => {
+            let granted = true;
+
+            const { store, foreignCalls } = buildStore((targetRealms) => {
+                if (!Array.isArray(targetRealms)) {
+                    return answerFor(targetRealms);
+                }
+
+                return {
+                    permissions: granted ? [{ name: 'user_read', targetRealms: [...targetRealms] }] : [],
+                    maxAge: 60,
+                };
+            });
+
+            await store.login({ name: 'admin', password: 'start123' });
+            await store.permissionEvaluator.preEvaluateOneOf({ name: 'user_read', data: realm('realm-2') });
+
+            const revision = store.permissionRevision.value;
+
+            // an unchanged answer moves nothing
+            await vi.advanceTimersByTimeAsync(60_000);
+
+            expect(foreignCalls()).toHaveLength(2);
+            expect(store.permissionRevision.value).toEqual(revision);
+
+            granted = false;
+            await vi.advanceTimersByTimeAsync(60_000);
+
+            expect(foreignCalls()).toHaveLength(3);
+            expect(store.permissionRevision.value).toEqual(revision + 1);
+            await expect(store.permissionEvaluator.preEvaluateOneOf({
+                name: 'user_read',
+                data: realm('realm-2'),
+            })).rejects.toThrow();
+        });
+
+        it('stops asking once the session ended', async () => {
+            const { store, foreignCalls } = buildStore((targetRealms) => ({
+                ...answerFor(targetRealms),
+                ...(Array.isArray(targetRealms) ? { maxAge: 60 } : {}),
+            }));
+
+            await store.login({ name: 'admin', password: 'start123' });
+            await store.permissionEvaluator.preEvaluateOneOf({ name: 'user_read', data: realm('realm-2') });
+            await store.logout();
+
+            await vi.advanceTimersByTimeAsync(120_000);
+
+            expect(foreignCalls()).toHaveLength(1);
         });
     });
 });

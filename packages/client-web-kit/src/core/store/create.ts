@@ -594,17 +594,53 @@ export function createStore(context: StoreCreateContext) {
     // The answers for resource realms the session's verdicts do not cover,
     // one request per realm, keyed like the session's own memo: an answer
     // belongs to the identity and grants it was computed for, so a memo whose
-    // key moved is dropped whole. Each entry expires on its own `max-age`,
-    // noticed by the next check asking about that realm.
-    let realmChecks = new Map<string, {
+    // key moved is dropped whole. An entry expires on its own `max-age`: a
+    // timer then asks again and bumps `permissionRevision` when the answer
+    // changed, since a mounted check re-evaluates on nothing else.
+    type RealmCheck = {
         promise: Promise<AuthorizationCheckPermissions | null>,
-        deadline?: number
-    }>();
+        deadline?: number,
+        timer?: ReturnType<typeof setTimeout>
+    };
+
+    let realmChecks = new Map<string, RealmCheck>();
     let realmChecksKey : string | undefined;
 
-    const resetRealmChecks = () => {
+    const dropRealmChecks = () => {
+        realmChecks.forEach((entry) => {
+            if (typeof entry.timer !== 'undefined') {
+                clearTimeout(entry.timer);
+            }
+        });
+
         realmChecks = new Map();
+    };
+
+    const resetRealmChecks = () => {
+        dropRealmChecks();
         realmChecksKey = undefined;
+    };
+
+    const armRealmCheckTimer = (key: string, realm: string, entry: RealmCheck, previous: string) => {
+        if (isServerRuntime() || typeof entry.deadline === 'undefined') {
+            return;
+        }
+
+        entry.timer = setTimeout(() => {
+            entry.timer = undefined;
+
+            if (realmChecksKey !== key || realmChecks.get(realm) !== entry) {
+                return;
+            }
+
+            loadRealmCheck(key, realm)
+                .then((permissions) => {
+                    if (realmChecksKey === key && JSON.stringify(permissions) !== previous) {
+                        permissionRevision.value += 1;
+                    }
+                })
+                .catch(() => { /* the next check asking about the realm retries */ });
+        }, Math.min(Math.max(0, entry.deadline - Date.now()), 2 ** 31 - 1));
     };
 
     const loadRealmCheck = (
@@ -612,7 +648,7 @@ export function createStore(context: StoreCreateContext) {
         realm: string,
     ) : Promise<AuthorizationCheckPermissions | null> => {
         if (realmChecksKey !== key) {
-            realmChecks = new Map();
+            dropRealmChecks();
             realmChecksKey = key;
         }
 
@@ -636,10 +672,14 @@ export function createStore(context: StoreCreateContext) {
         }
 
         const memo = realmChecks;
-        const entry : { promise: Promise<AuthorizationCheckPermissions | null>, deadline?: number } = {
+        const entry : RealmCheck = {
             promise: fetchCheck(token, [realm]).then((result) => {
                 if (typeof result.maxAge === 'number') {
                     entry.deadline = Date.now() + (result.maxAge * 1000);
+
+                    if (memo.get(realm) === entry) {
+                        armRealmCheckTimer(key, realm, entry, JSON.stringify(result.permissions));
+                    }
                 }
 
                 return result.permissions;
@@ -917,6 +957,7 @@ export function createStore(context: StoreCreateContext) {
                 authorization.evaluator,
                 permissions ?
                     {
+                        key,
                         identity,
                         permissions,
                         load: (realm) => loadRealmCheck(key, realm),
@@ -1412,15 +1453,31 @@ export function createStore(context: StoreCreateContext) {
                 const introspection = await fetchTokenIntrospection(response.access_token);
                 const authorization = await buildAuthorization(introspection, response.access_token);
 
+                // The held id token is the previous subject's: the stored one
+                // belongs to the adopted session, and with none there is none.
+                const storedIdToken = context.readStored ?
+                    context.readStored(CookieName.ID_TOKEN) :
+                    undefined;
+                const adoptIdToken = typeof storedIdToken === 'string' &&
+                    storedIdToken.length > 0 &&
+                    !response.id_token;
+                const grant : OAuth2TokenGrantResponse = adoptIdToken ?
+                    { ...response, id_token: storedIdToken } :
+                    response;
+
                 const applied = commitSession({
                     generation,
                     token: response.access_token,
-                    grant: response,
+                    grant,
                     introspection,
                     authorization,
                 });
 
                 if (applied) {
+                    if (!grant.id_token) {
+                        setIdToken(null);
+                    }
+
                     lastAuthOrigin.value = StoreAuthOrigin.RESTORE;
                 }
 

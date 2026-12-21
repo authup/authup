@@ -423,6 +423,7 @@ describe('core/store (storage)', () => {
                 'authup.access_token': foreignToken,
                 'authup.access_token_expire_date': new Date(Date.now() + 3_600_000).toISOString(),
                 'authup.refresh_token': 'rt-2',
+                'authup.id_token': 'idt-2',
             });
 
             window.dispatchEvent(new StorageEvent('storage', { key: 'authup.refresh_token' }));
@@ -433,6 +434,7 @@ describe('core/store (storage)', () => {
             expect(store.user).toMatchObject({ id: 'user-2' });
             expect(store.accessToken).toEqual(foreignToken);
             expect(store.refreshToken).toEqual('rt-2');
+            expect(store.idToken).toEqual('idt-2');
 
             app.unmount();
         });
@@ -502,6 +504,8 @@ describe('core/store (storage)', () => {
 
             expect(store.user).toMatchObject({ id: 'user-2' });
             expect(store.refreshToken).toEqual('rt-3');
+            // the previous user's id token is not kept for another subject
+            expect(store.idToken).toBeNull();
             expect(window.localStorage.getItem('authup.refresh_token')).toContain('rt-3');
             expect(revoked).not.toContain('rt-2');
             expect(revoked).not.toContain('rt-3');
