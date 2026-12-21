@@ -186,7 +186,7 @@ export async function handleCallback(code: string, state: string) {
 ```
 
 - `buildAuthorizeURL()` defaults `scope` to `global openid` and sends no `prompt`. Pass `prompt: 'select_account'` so a lingering session offers "continue as / use another account".
-- An app that keeps its own session imports these helpers from `@authup/client-web-kit/oauth2`. That entry loads no Vue, Pinia, vuecs, ilingo or validup.
+- An app that keeps its own session can import these helpers alone. The package is free of side effects and ships one file per module, so a bundler leaves the store, Vue, Pinia, vuecs, ilingo and validup out.
 - It also sends `ui_locales` and `ui_color_mode` from the `vc-locale` and `vc-color-mode` cookies, so the hosted pages open in the language and color mode your app uses. Pass `''` to opt out.
 - **Replay `redirect_uri` from the saved request.** The token endpoint compares it byte for byte, and by the time the browser is back `window.location` carries `code` and `state`. To return to a page after login, put it into the callback's own query (`/login/callback?redirect=%2Fusers`).
 - `buildEndSessionURL()` builds the RP-initiated logout URL; `store.idToken` is the `id_token_hint` it takes.

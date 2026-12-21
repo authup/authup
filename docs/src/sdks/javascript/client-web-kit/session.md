@@ -41,7 +41,8 @@ export default defineComponent({
 ## Login helpers without the store
 
 An application that keeps its own session can use the helpers of the authorization code flow alone.
-The `@authup/client-web-kit/oauth2` entry holds them and loads no Vue, Pinia, vuecs, ilingo or validup.
+The package is free of side effects and ships one file per module, so a bundler that imports only these
+helpers leaves the store, Vue, Pinia, vuecs, ilingo and validup out of the bundle.
 
 ```typescript
 import {
@@ -49,7 +50,7 @@ import {
     createPKCE,
     createState,
     saveAuthorizationRequest,
-} from '@authup/client-web-kit/oauth2';
+} from '@authup/client-web-kit';
 
 const pkce = await createPKCE();
 const state = createState();
