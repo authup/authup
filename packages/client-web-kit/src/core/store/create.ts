@@ -17,7 +17,7 @@ import {
     createAuthorizationCheckEvaluator,
 } from '@authup/access';
 import { OAuth2Error, OAuth2SubKind, getOAuth2TokenGrantExpiresIn } from '@authup/specs';
-import { computed, ref } from 'vue';
+import { computed, markRaw, ref } from 'vue';
 import type {
     OAuth2TokenGrantResponse,
     OAuth2TokenIntrospectionResponse,
@@ -268,7 +268,10 @@ export function createStore(context: StoreCreateContext) {
 
     // --------------------------------------------------------------------
 
-    const permissionEvaluator = new StorePermissionEvaluator();
+    // Raw: pinia makes the store object reactive, and an evaluator read
+    // through it would hand its verdicts on as proxies, which the evaluator
+    // built from them cannot clone.
+    const permissionEvaluator = markRaw(new StorePermissionEvaluator());
 
     // --------------------------------------------------------------------
 

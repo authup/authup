@@ -9,6 +9,7 @@ import type { AuthorizationCheckPermissions, AuthorizationCheckTargetRealms } fr
 import { BuiltInPolicyType, PolicyData, evaluateRecord } from '@authup/access';
 import type { AuthorizationCheckPayload } from '@authup/core-http-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
+import { createPinia, defineStore } from 'pinia';
 import {
     afterEach,
     beforeEach,
@@ -103,11 +104,14 @@ function buildStore(
         return { data: permissions, ...(typeof maxAge === 'number' ? { maxAge } : {}) };
     };
 
-    const store = createStore({
+    // Through pinia, as an app holds it: the store object is reactive there,
+    // so what the evaluator reads off itself arrives as proxies.
+    const storeFactory = defineStore('auth-record-realm', () => createStore({
         httpClient,
         dispatcher: createStoreDispatcher(),
         cookieSession,
-    });
+    }));
+    const store = storeFactory(createPinia());
 
     const foreignCalls = () => calls.filter((call) => Array.isArray(call.targetRealms));
 
@@ -379,19 +383,19 @@ describe('core/store (record realm)', () => {
             await store.login({ name: 'admin', password: 'start123' });
             await store.permissionEvaluator.preEvaluateOneOf({ name: 'user_read', data: realm('realm-2') });
 
-            const revision = store.permissionRevision.value;
+            const revision = store.permissionRevision;
 
             // an unchanged answer moves nothing
             await vi.advanceTimersByTimeAsync(60_000);
 
             expect(foreignCalls()).toHaveLength(2);
-            expect(store.permissionRevision.value).toEqual(revision);
+            expect(store.permissionRevision).toEqual(revision);
 
             granted = false;
             await vi.advanceTimersByTimeAsync(60_000);
 
             expect(foreignCalls()).toHaveLength(3);
-            expect(store.permissionRevision.value).toEqual(revision + 1);
+            expect(store.permissionRevision).toEqual(revision + 1);
             await expect(store.permissionEvaluator.preEvaluateOneOf({
                 name: 'user_read',
                 data: realm('realm-2'),
@@ -415,7 +419,7 @@ describe('core/store (record realm)', () => {
             await store.login({ name: 'admin', password: 'start123' });
             await store.permissionEvaluator.preEvaluateOneOf({ name: 'user_read', data: realm('realm-2') });
 
-            const revision = store.permissionRevision.value;
+            const revision = store.permissionRevision;
 
             granted = false;
             // the clock passes the deadline before the timer runs
@@ -425,7 +429,7 @@ describe('core/store (record realm)', () => {
                 name: 'user_read',
                 data: realm('realm-2'),
             })).rejects.toThrow();
-            expect(store.permissionRevision.value).toEqual(revision + 1);
+            expect(store.permissionRevision).toEqual(revision + 1);
         });
 
         it('retries a failed deadline request until it recovers', async () => {
@@ -450,7 +454,7 @@ describe('core/store (record realm)', () => {
             await store.login({ name: 'admin', password: 'start123' });
             await store.permissionEvaluator.preEvaluateOneOf({ name: 'user_read', data: realm('realm-2') });
 
-            const revision = store.permissionRevision.value;
+            const revision = store.permissionRevision;
 
             down = true;
             granted = false;
@@ -462,7 +466,7 @@ describe('core/store (record realm)', () => {
             await vi.advanceTimersByTimeAsync(30_000);
 
             expect(foreignCalls()).toHaveLength(3);
-            expect(store.permissionRevision.value).toBeGreaterThan(revision);
+            expect(store.permissionRevision).toBeGreaterThan(revision);
             await expect(store.permissionEvaluator.preEvaluateOneOf({
                 name: 'user_read',
                 data: realm('realm-2'),
