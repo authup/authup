@@ -200,9 +200,16 @@ export class OAuth2RefreshTokenGrant extends OAuth2BaseGrant<string | OAuth2Toke
         // is already consumed and cache-blocklisted, so there is nothing left
         // to retry with and re-authentication is the only way forward (issue
         // #3435). Anything else is a genuine fault and is rethrown untouched.
+        // A refresh token carries no realm name: the subject's own realm
+        // names it, so a token issued after a rename carries the current one.
+        const realmClaims : Pick<OAuth2TokenPayload, 'realm_name'> = identity.data.realm ?
+            { realm_name: identity.data.realm.name } :
+            {};
+
         try {
             const [refreshToken, refreshTokenPayload] = await this.refreshTokenIssuer.issue({
                 ...payload,
+                ...realmClaims,
                 ...(options.confirmation ? { cnf: options.confirmation } : {}),
                 user_agent: options.userAgent ?? session.userAgent,
                 remote_address: options.ipAddress ?? session.ipAddress,
@@ -212,6 +219,7 @@ export class OAuth2RefreshTokenGrant extends OAuth2BaseGrant<string | OAuth2Toke
 
             const [accessToken, accessTokenPayload] = await this.accessTokenIssuer.issue({
                 ...payload,
+                ...realmClaims,
                 ...(options.confirmation ? { cnf: options.confirmation } : {}),
                 user_agent: options.userAgent ?? session.userAgent,
                 remote_address: options.ipAddress ?? session.ipAddress,

@@ -79,6 +79,49 @@ describe('refresh-token', () => {
         expect(response.refresh_token).toBeDefined();
     });
 
+    it('should keep the names and the request out of the refresh token, and still name the realm afterwards', async () => {
+        const issued = await suite.client
+            .token
+            .createWithPassword({
+                username: 'admin',
+                password: 'start123',
+                client_id: confidentialClient.id,
+                client_secret: confidentialSecret,
+            });
+
+        const refreshPayload = decodeJwtPayload(issued.refresh_token!);
+
+        expect(refreshPayload).not.toHaveProperty('user_agent');
+        expect(refreshPayload).not.toHaveProperty('remote_address');
+        expect(refreshPayload).not.toHaveProperty('parent_id');
+        expect(refreshPayload).not.toHaveProperty('realm_name');
+        expect(refreshPayload).not.toHaveProperty('client_name');
+
+        const introspection = await suite.client
+            .token
+            .introspect({ token: issued.refresh_token! }, { authorizationHeaderInherit: true });
+
+        expect(introspection.active).toBe(true);
+        expect(introspection).not.toHaveProperty('realm_name');
+        expect(introspection.realm_id).toEqual(refreshPayload.realm_id);
+
+        const refreshed = await suite.client
+            .token
+            .createWithRefreshToken({
+                refresh_token: issued.refresh_token!,
+                client_id: confidentialClient.id,
+                client_secret: confidentialSecret,
+            });
+
+        const accessPayload = decodeJwtPayload(refreshed.access_token);
+
+        expect(accessPayload.realm_name).toEqual('master');
+        expect(accessPayload.client_name).toEqual(confidentialClient.name);
+        expect(accessPayload.iss).toEqual(decodeJwtPayload(issued.access_token).iss);
+        expect(decodeJwtPayload(refreshed.refresh_token!)).not.toHaveProperty('realm_name');
+        expect(decodeJwtPayload(refreshed.refresh_token!).iss).toEqual(refreshPayload.iss);
+    });
+
     it('should grant refresh when authenticated client matches token client_id', async () => {
         const initial = await suite.client
             .token

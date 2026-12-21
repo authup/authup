@@ -307,7 +307,6 @@ export class OAuth2Module implements IModule {
                         issuer: config.publicUrl,
                     },
                     sessionTokenRepository,
-                    c.resolve(IdentityInjectionKey.Resolver),
                 );
             },
         });

@@ -7,7 +7,6 @@
 
 import type { OAuth2TokenPayload } from '@authup/specs';
 import { OAuth2TokenKind } from '@authup/specs';
-import type { IIdentityResolver } from '../../../../identity/index.ts';
 import type { IOAuth2TokenSigner } from '../../signer/index.ts';
 import type { IOAuth2TokenRepository } from '../../repository/index.ts';
 import type { ISessionTokenRepository } from '../../../session-token/index.ts';
@@ -30,9 +29,8 @@ export class OAuth2RefreshTokenIssuer extends OAuth2BaseTokenIssuer implements I
         signer: IOAuth2TokenSigner,
         options: OAuth2TokenIssuerOptions = {},
         sessionTokenRepository?: ISessionTokenRepository,
-        identityResolver?: IIdentityResolver,
     ) {
-        super(options, identityResolver);
+        super(options);
 
         this.repository = repository;
         this.signer = signer;
@@ -43,14 +41,24 @@ export class OAuth2RefreshTokenIssuer extends OAuth2BaseTokenIssuer implements I
         input: OAuth2TokenPayload = {},
     ) : Promise<OAuth2TokenIssuerResponse> {
         const iss = this.buildIss(input);
-        const clientClaims = await this.buildClientClaims(input);
+
+        // Only authup reads a refresh token, so it carries what the refresh
+        // grant validates and what the next access token is built from. The
+        // request metadata and the lineage live on the token row, and both
+        // names are resolved from the records when a token is issued.
+        const claims : OAuth2TokenPayload = { ...input };
+
+        delete claims.user_agent;
+        delete claims.remote_address;
+        delete claims.parent_id;
+        delete claims.realm_name;
+        delete claims.client_name;
 
         const data = await this.repository.insert({
-            ...input,
+            ...claims,
             kind: OAuth2TokenKind.REFRESH,
             exp: this.buildExp(input),
             ...(iss ? { iss } : {}),
-            ...clientClaims,
         });
 
         const token = await this.signer.sign(data);
@@ -70,8 +78,8 @@ export class OAuth2RefreshTokenIssuer extends OAuth2BaseTokenIssuer implements I
                 clientId: data.client_id ?? null,
                 kind: 'refresh',
                 parentId: input.parent_id ?? null,
-                ipAddress: data.remote_address ?? '',
-                userAgent: data.user_agent ?? '',
+                ipAddress: input.remote_address ?? '',
+                userAgent: input.user_agent ?? '',
                 expiresAt: new Date(data.exp * 1000).toISOString(),
             });
         }

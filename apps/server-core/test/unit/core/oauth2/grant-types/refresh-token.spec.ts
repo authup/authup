@@ -123,6 +123,25 @@ describe('OAuth2RefreshTokenGrant', () => {
         });
     });
 
+    it('should name the realm in the tokens from the subject, since a refresh token carries no realm name', async () => {
+        const payload = await seed();
+
+        identityResolver.setIdentity({
+            type: 'user',
+            data: {
+                id: userId,
+                realmId,
+                realm: { id: realmId, name: 'master' },
+                active: true,
+            } as User,
+        });
+
+        await build().runWith(payload);
+
+        expect(accessTokenIssuer.issueCalls[0].realm_name).toEqual('master');
+        expect(refreshTokenIssuer.issueCalls[0].realm_name).toEqual('master');
+    });
+
     it('should refuse a subject of another realm than the token names', async () => {
         const payload = await seed();
 
