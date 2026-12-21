@@ -1,5 +1,5 @@
 {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Authup configuration",
     "type": "object",
     "properties": {
@@ -201,7 +201,6 @@
                                         "required": [
                                             "type",
                                             "tokenUrl",
-                                            "grantType",
                                             "clientId"
                                         ],
                                         "additionalProperties": false
@@ -216,9 +215,7 @@
                             }
                         },
                         "required": [
-                            "url",
-                            "timeout",
-                            "cacheTtl"
+                            "url"
                         ],
                         "additionalProperties": false
                     },
