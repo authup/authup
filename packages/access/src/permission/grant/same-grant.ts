@@ -5,12 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Grant } from './types.ts';
+import type { Grant, GrantCompareOptions } from './types.ts';
 import { aggregateGrants } from './aggregate.ts';
 import { isGrantEqual } from './equal.ts';
 import { grantDominates } from './dominance.ts';
 
-export function isSameGrant(a: Grant, b: Grant) : boolean {
+export function isSameGrant(a: Grant, b: Grant, options: GrantCompareOptions = {}) : boolean {
     if (!isGrantEqual(a, b)) {
         return false;
     }
@@ -22,6 +22,6 @@ export function isSameGrant(a: Grant, b: Grant) : boolean {
         return false;
     }
 
-    return grantDominates(left.grants[0], right.grants[0]) &&
-        grantDominates(right.grants[0], left.grants[0]);
+    return grantDominates(left.grants[0], right.grants[0], options) &&
+        grantDominates(right.grants[0], left.grants[0], options);
 }

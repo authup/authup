@@ -15,6 +15,10 @@ import {
     isGrantEqual,
 } from '../../../src/index.ts';
 
+// The fields of a stored policy the caller names as not affecting evaluation, as the server does
+// for its own records.
+const STORED_POLICY_FIELDS = ['pathId', 'path'];
+
 // Mirrors IdentityPermissionProvider.isSuperset over the aggregated disjunction: every child
 // grant must be dominated by some parent grant (reach >= AND policy provably covered). Uses the
 // shared `grantDominates` so the test cannot drift from production domination semantics.
@@ -34,7 +38,7 @@ function isSupersetPolicyAware(
 
         for (const childGrant of childItem.grants) {
             const dominated = parentItem.grants.some(
-                (parentGrant) => grantDominates(parentGrant, childGrant),
+                (parentGrant) => grantDominates(parentGrant, childGrant, { ignore: STORED_POLICY_FIELDS }),
             );
 
             if (!dominated) {
@@ -507,6 +511,67 @@ describe('grantDominates', () => {
             { realmScope: own, policy: { type: BuiltInPolicyType.COMPOSITE, children: [policyA] } as any },
             { realmScope: own, policy: { type: BuiltInPolicyType.COMPOSITE, children: [policyB] } as any },
         )).toBe(false);
+    });
+
+    describe('ignore', () => {
+        const stored = (id: string, name: string, department: string) : PermissionGrant['policy'] => ({
+            type: BuiltInPolicyType.ATTRIBUTES,
+            id,
+            name,
+            query: { department },
+        });
+
+        it('compares a property that is not named, so two stored policies differing in it are distinct', () => {
+            expect(grantDominates(
+                { realmScope: own, policy: stored('r1', 'first', 'x') },
+                { realmScope: own, policy: stored('r2', 'second', 'x') },
+            )).toBe(false);
+        });
+
+        it('leaves out a named property, so two stored policies with identical settings dominate', () => {
+            expect(grantDominates(
+                { realmScope: own, policy: stored('r1', 'first', 'x') },
+                { realmScope: own, policy: stored('r2', 'second', 'x') },
+                { ignore: ['name'] },
+            )).toBe(true);
+        });
+
+        it('still does NOT dominate when the settings differ', () => {
+            expect(grantDominates(
+                { realmScope: own, policy: stored('r1', 'first', 'x') },
+                { realmScope: own, policy: stored('r2', 'second', 'y') },
+                { ignore: ['name'] },
+            )).toBe(false);
+        });
+
+        it('leaves out a named property at every level of a tree', () => {
+            const tree = (id: string, name: string) : PermissionGrant['policy'] => ({
+                type: BuiltInPolicyType.COMPOSITE,
+                id,
+                name,
+                children: [stored(`${id}-child`, `${name}-child`, 'x')],
+            });
+
+            expect(grantDominates(
+                { realmScope: own, policy: tree('r1', 'first') },
+                { realmScope: own, policy: tree('r2', 'second') },
+                { ignore: ['name'] },
+            )).toBe(true);
+        });
+
+        it('never mistakes a key inside the settings for the named property', () => {
+            const byName = (id: string, name: string) : PermissionGrant['policy'] => ({
+                type: BuiltInPolicyType.ATTRIBUTES,
+                id,
+                query: { name },
+            });
+
+            expect(grantDominates(
+                { realmScope: own, policy: byName('r1', 'alice') },
+                { realmScope: own, policy: byName('r2', 'bob') },
+                { ignore: ['name'] },
+            )).toBe(false);
+        });
     });
 
     it('does NOT dominate when the parent reaches less far, even for the same policy', () => {

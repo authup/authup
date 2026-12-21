@@ -23,6 +23,7 @@ import type { INarrowablePermissionEvaluator } from '@authup/server-kit';
 import type { IAppEvent } from 'routup';
 import type { RequestIdentity } from '../helpers/index.ts';
 import { useRequestGrants, useRequestIdentity, useRequestScopes } from '../helpers/index.ts';
+import { POLICY_NON_SEMANTIC_FIELDS } from '../../../../core/entities/policy/constants.ts';
 
 export class RequestPermissionEvaluator implements INarrowablePermissionEvaluator {
     protected event: IAppEvent;
@@ -50,7 +51,7 @@ export class RequestPermissionEvaluator implements INarrowablePermissionEvaluato
         return new RequestPermissionEvaluator(
             this.event,
             this.evaluator,
-            (grant) => this.keepGrant(grant) && grants.some((named) => isSameGrant(named, grant)),
+            (grant) => this.keepGrant(grant) && grants.some((named) => isSameGrant(named, grant, { ignore: POLICY_NON_SEMANTIC_FIELDS })),
         );
     }
 

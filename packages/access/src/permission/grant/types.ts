@@ -56,3 +56,19 @@ export type GrantAggregate = {
     permission: BasePermission,
     grants: PermissionGrant[],
 };
+
+export type GrantCompareOptions = {
+    /**
+     * The policy properties that do not affect evaluation, such as the name,
+     * the description or the timestamps a stored policy carries. They are
+     * left out when two policies are compared, at every level of a tree, so
+     * two policies that differ only in them count as the same. A policy's
+     * `id` is always left out.
+     *
+     * Every property named here MUST be one no evaluator reads: naming one
+     * that is read makes two different policies count as the same, which
+     * lets a grant cover one it does not. A property that is not named is
+     * compared, which can only refuse.
+     */
+    ignore?: readonly string[],
+};

@@ -40,6 +40,21 @@ server or was internal.
 
 `AuthorizationSnapshotValidator` stays exported for a document that stores a snapshot.
 
+### `grantDominates` and `isSameGrant` no longer know the fields of a stored policy
+
+To tell whether two policies are the same, `grantDominates` and `isSameGrant` of `@authup/access`
+left out a fixed list of the server's policy fields (`name`, `description`, `realmId`, `createdAt`,
+...). They now leave out only a policy's `id`, plus the properties the caller names:
+
+```typescript
+grantDominates(parent, child, { ignore: ['name', 'description', 'createdAt', 'updatedAt'] });
+```
+
+**Action required:** only for code that calls one of the two with policies carrying such fields,
+for example records read from the API. Name the fields that do not affect evaluation, or two
+policies with identical settings count as different. That can only refuse, never permit. The
+authup server passes its own list.
+
 ### `invert` takes effect on custom policy types
 
 A policy type defined with `definePolicyType` had to apply `invert` in its own evaluator. One that
