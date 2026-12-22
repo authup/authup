@@ -12,6 +12,10 @@ export function defineAdminSection(input: AdminSection) : AdminSection {
         throw new Error('An admin section requires a name.');
     }
 
+    if (!input.path) {
+        throw new Error(`The admin section ${input.name} requires a path.`);
+    }
+
     if (input.path.includes('/')) {
         throw new Error(`The path of the admin section ${input.name} must not contain a slash.`);
     }

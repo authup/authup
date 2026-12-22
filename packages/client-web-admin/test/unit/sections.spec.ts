@@ -63,4 +63,10 @@ describe('sections', () => {
         expect(() => defineAdminSection({ ...users, path: 'a/b' })).toThrow();
         expect(() => defineAdminSection({ ...users, name: '' })).toThrow();
     });
+
+    it('refuses an empty path', () => {
+        const users = findAdminSection(adminSections, 'users')!;
+
+        expect(() => defineAdminSection({ ...users, path: '' })).toThrow();
+    });
 });
