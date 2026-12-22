@@ -11,16 +11,9 @@ import {
     ROOT_SCHEMA,
     SECTION_KEY,
     THEME_SCHEMA,
+    readConfigRawFromEnv,
 } from '@authup/server-config';
-import {
-    buildSchemaDefaults,
-    defineSchema,
-    mergeSchemaData,
-    mountSchema,
-    readSchemaFromEnv,
-    resolveSchemaData,
-} from 'confinity';
-import { Container } from 'validup';
+import { defineConfig, defineSchema } from 'confinity';
 import type { CoreConfig, EnvironmentVariable } from '@authup/server-config';
 import type { Config, ConfigInput } from './types.ts';
 
@@ -59,27 +52,15 @@ export const CONFIG_SCHEMA = defineSchema<ConfigInput, 'publicUrl' | 'internalUr
  * that is derived rather than configured, and rename. An empty `url` means the console sits on server-core's own origin
  * under the default segment, which is the single-origin deployment.
  *
- * The defaults are layered SECTION-AWARE ({@link mergeSchemaData}): a spread
- * would let an input carrying one key of a section replace the whole section
- * and take every other key's default with it.
+ * The input is the only source: it is loaded as overrides over the defaults,
+ * with an empty environment and no file, so nothing of the process leaks in.
+ * Everything wrong with it is thrown as one `ConfigError`.
  */
 export async function resolveConfig(
     input: Partial<ConfigInput>,
 ) : Promise<Config> {
-    const validator = new Container<ConfigInput>();
-
-    mountSchema(validator, CONFIG_SCHEMA);
-
-    const parsed = await validator.run(input);
-
-    const values = resolveSchemaData<ConfigInput>(
-        CONFIG_SCHEMA,
-        mergeSchemaData<ConfigInput>(
-            CONFIG_SCHEMA,
-            buildSchemaDefaults<ConfigInput>(CONFIG_SCHEMA),
-            parsed,
-        ),
-    ) as ConfigInput;
+    const { data: values } = await defineConfig<ConfigInput, 'publicUrl' | 'internalUrl' | 'db'>({ schema: CONFIG_SCHEMA })
+        .load({ env: {}, overrides: input });
 
     return {
         url: values.url,
@@ -101,10 +82,5 @@ export async function resolveConfig(
  * very registry into the one document loader.
  */
 export async function readConfigFromEnv() : Promise<Config> {
-    // The explicit type argument is load-bearing: inferred from the schema
-    // object, a key declared without a default (the derived publicUrl) comes
-    // back as unknown.
-    const input : Partial<ConfigInput> = readSchemaFromEnv<ConfigInput>(CONFIG_SCHEMA);
-
-    return resolveConfig(input);
+    return resolveConfig(readConfigRawFromEnv<ConfigInput>(CONFIG_SCHEMA));
 }
