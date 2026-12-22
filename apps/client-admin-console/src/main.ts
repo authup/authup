@@ -39,6 +39,7 @@ import vuecs from '@vuecs/core';
 import { createRouteFilterStore } from '@vuecs/filters/router';
 import { installLocale } from '@vuecs/locale';
 import { syncLocale } from '@ilingo/vuecs';
+import { adminSections, provideAdminContext } from '@authup/client-web-admin';
 import clientWebComponentsTheme from '@authup/client-web-components-theme';
 import clientWebTheme from '@authup/client-web-theme';
 import installButton from '@vuecs/button';
@@ -85,6 +86,10 @@ app.use(router);
 provideEntityCollectionViewStore(createRouteFilterStore(router), app);
 
 provideAdminConsoleConfig(config, app);
+provideAdminContext(app, {
+    sections: adminSections,
+    config: { apiUrl: config.apiUrl },
+});
 
 // Locale persistence via @vuecs/locale: the `vc-locale` cookie (shared with
 // the auth pages and the account console on the IdP origin) backs the

@@ -4,20 +4,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { NavigationItemTranslation } from '@authup/client-web-admin';
 import type { RecordSummaryLoader } from '@authup/client-web-components';
 import type { Component } from 'vue';
 import type { LayoutKey } from './contants.ts';
-
-/**
- * Identifies the catalog entry whose value replaces a nav item's
- * `name` at render time. Resolved in `Navigation.reduce()` via the
- * imperative translator supplied by the sidebar component.
- */
-export type NavigationItemTranslation = {
-    namespace: string,
-    key: string,
-    count?: number,
-};
 
 export type NavigationItemMeta = {
     [LayoutKey.REQUIRED_LOGGED_IN]?: boolean,

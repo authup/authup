@@ -13,9 +13,14 @@ import {
 } from '@authup/client-web-kit';
 import { useTranslate } from '@ilingo/vue';
 import { AContentAction } from '@authup/client-web-components';
+import {
+    AdminSectionName,
+    adminSections,
+    buildAdminSectionURLs,
+    findAdminSection,
+} from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
-import { LayoutSection, buildSectionURLs } from '../../config/layout/index.ts';
 import { defineComponent } from 'vue';
 import { useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
 import { useErrorToast } from '../../composables/error.ts';
@@ -28,8 +33,8 @@ export default defineComponent({
         VCIcon,
     },
     setup() {
-        const breadcrumbItems = useSectionBreadcrumb(LayoutSection.TRUST_ANCHORS, { add: true });
-        const sectionUrls = buildSectionURLs(LayoutSection.TRUST_ANCHORS);
+        const breadcrumbItems = useSectionBreadcrumb(AdminSectionName.TRUST_ANCHORS, { add: true });
+        const sectionUrls = buildAdminSectionURLs('', findAdminSection(adminSections, AdminSectionName.TRUST_ANCHORS)!);
 
         const toast = useToast();
         const errorToast = useErrorToast();

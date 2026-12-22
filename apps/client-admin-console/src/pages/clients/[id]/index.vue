@@ -2,10 +2,10 @@
 
 import type { Client } from '@authup/core-kit';
 import { AClientForm } from '@authup/client-web-components';
+import { AdminSectionName } from '@authup/client-web-admin';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 import RecordSummaries from '../../../components/record/RecordSummaries.vue';
-import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
     components: {
@@ -31,7 +31,7 @@ export default defineComponent({
         return {
             handleUpdated,
             handleFailed,
-            section: LayoutSection.CLIENTS,
+            section: AdminSectionName.CLIENTS,
         };
     },
 });

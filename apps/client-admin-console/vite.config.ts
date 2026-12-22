@@ -95,6 +95,7 @@ export default defineConfig({
             scan: {
                 globInclude: [
                     'apps/client-admin-console/src/**/*.{vue,ts}',
+                    'packages/client-web-admin/src/**/*.{vue,ts}',
                     'packages/client-web-components/src/**/*.{vue,ts}',
                     'node_modules/@vuecs/icons-font-awesome/dist/*.mjs',
                 ],
@@ -123,6 +124,7 @@ export default defineConfig({
                 '@authup/errors': path.join(packagesRoot, 'errors', 'src'),
                 '@authup/i18n': path.join(packagesRoot, 'i18n', 'src'),
                 '@authup/kit': path.join(packagesRoot, 'kit', 'src'),
+                '@authup/client-web-admin': path.join(packagesRoot, 'client-web-admin', 'src'),
                 '@authup/client-web-components': path.join(packagesRoot, 'client-web-components', 'src'),
                 '@authup/client-web-kit': path.join(packagesRoot, 'client-web-kit', 'src'),
                 '@authup/client-web-components-theme': path.join(packagesRoot, 'client-web-components-theme', 'src'),

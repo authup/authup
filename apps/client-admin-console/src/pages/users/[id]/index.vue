@@ -5,12 +5,12 @@ import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@au
 import { useTranslations } from '@authup/client-web-kit';
 import { AUserForm, AUserPasswordForm } from '@authup/client-web-components';
 import type { User } from '@authup/core-kit';
+import { AdminSectionName } from '@authup/client-web-admin';
 import type { PropType } from 'vue';
 import { VCButton } from '@vuecs/button';
 import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
 import { defineComponent, ref } from 'vue';
 import RecordSummaries from '../../../components/record/RecordSummaries.vue';
-import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
     components: {
@@ -59,7 +59,7 @@ export default defineComponent({
             passwordOpen,
             handleFailed,
             translationsApp,
-            section: LayoutSection.USERS,
+            section: AdminSectionName.USERS,
         };
     },
 });

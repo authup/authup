@@ -9,13 +9,13 @@ import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
 import { useTranslate } from '@ilingo/vue';
 import type { Path } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
+import { AdminSectionName } from '@authup/client-web-admin';
 import { VCBadge } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { buildRecordHeading, replaceRecordKeyWithId } from '../../composables/record.ts';
-import { LayoutSection } from '../../config/layout/index.ts';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
 import { useErrorToast } from '../../composables/error.ts';
@@ -36,7 +36,7 @@ export default defineComponent({
 
         // Resolves through inject(), so it has to run before the record fetch
         // below is awaited.
-        const breadcrumbBase = useSectionBreadcrumb(LayoutSection.PATHS);
+        const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.PATHS);
 
         const translationsDefault = useTranslations([
             {

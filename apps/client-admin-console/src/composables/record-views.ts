@@ -7,11 +7,11 @@
 
 import { usePermissionCheckState, useTranslations } from '@authup/client-web-kit';
 import { TranslatorTranslationCommonKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import type { AdminSectionName } from '@authup/client-web-admin';
 import type { ComputedRef, Ref } from 'vue';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { RECORD_VIEW_TABS, RecordViewSections } from '../config/layout/record-views.ts';
-import type { LayoutSection } from '../config/layout/sections.ts';
 import type { RecordView } from '../config/layout/types.ts';
 
 export type VisibleViews = {
@@ -24,7 +24,7 @@ export type VisibleViews = {
  * The record views of a section the actor may see. Resolves permissions
  * through `inject()`, so it has to run synchronously in `setup()`.
  */
-export function useVisibleViews(section: LayoutSection) : VisibleViews {
+export function useVisibleViews(section: AdminSectionName) : VisibleViews {
     const views = RecordViewSections[section] ?? [];
     const names = [...new Set(views.flatMap((view) => view.permissions ?? []))];
     const checks = new Map(names.map((name) => [name, usePermissionCheckState({ name })]));
@@ -37,7 +37,7 @@ export function useVisibleViews(section: LayoutSection) : VisibleViews {
 }
 
 /** The nav items of a record page: Overview plus every tab with a visible view. */
-export function useRecordTabs(section: LayoutSection, entityId: Ref<string | undefined>) {
+export function useRecordTabs(section: AdminSectionName, entityId: Ref<string | undefined>) {
     const { views: visible } = useVisibleViews(section);
     const translations = useTranslations([
         { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.OVERVIEW },
@@ -72,7 +72,7 @@ export function useRecordTabs(section: LayoutSection, entityId: Ref<string | und
  * The record view the current route opens, read from the deepest matched
  * route's `meta.recordView`.
  */
-export function useRecordViewRoute(section: LayoutSection) : ComputedRef<RecordView | undefined> {
+export function useRecordViewRoute(section: AdminSectionName) : ComputedRef<RecordView | undefined> {
     const route = useRoute();
     const views = RecordViewSections[section] ?? [];
 
@@ -91,7 +91,7 @@ export function useRecordViewRoute(section: LayoutSection) : ComputedRef<RecordV
  * synchronously in `setup()`.
  */
 export function useRecordViewCrumb(
-    section: LayoutSection,
+    section: AdminSectionName,
     entityId: Ref<string | undefined>,
 ) : ComputedRef<{ label: string, url: string } | undefined> {
     const current = useRecordViewRoute(section);

@@ -21,6 +21,12 @@ import {
     useTranslations,
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
+import {
+    AdminSectionName,
+    adminSections,
+    buildAdminSectionURLs,
+    findAdminSection,
+} from '@authup/client-web-admin';
 import { and, gt, inArray } from '@rapiq/core';
 import { VCAlert, VCEmptyState, VCStatCard } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
@@ -37,7 +43,6 @@ import {
     sumEventStats,
     sumStats,
 } from '../components/dashboard/stats.ts';
-import { LayoutSection, LayoutSections } from '../config/layout/index.ts';
 import type { EntityStats, EntityStatsLoadFn } from '../composables/entity-stats.ts';
 import { ENTITY_STATS_WINDOWS, useEntityStats } from '../composables/entity-stats.ts';
 import { useEventStats } from '../composables/event-stats.ts';
@@ -223,7 +228,7 @@ export default defineComponent({
         });
 
         const defineTile = (
-            section: `${LayoutSection}`,
+            section: `${AdminSectionName}`,
             label: ComputedRef<string>,
             load: EntityStatsLoadFn,
             options: {
@@ -240,12 +245,13 @@ export default defineComponent({
                 window: windowEntry,
             });
             const count = computed(() => (stats.response.value ? sumStats(stats.response.value.data) : 0));
+            const descriptor = findAdminSection(adminSections, section)!;
 
             return {
                 key: section,
                 label,
-                icon: LayoutSections[section].icon,
-                url: LayoutSections[section].url,
+                icon: descriptor.icon,
+                url: buildAdminSectionURLs('', descriptor).overviewUrl,
                 stats,
                 growth: (options.growth ?? useWindowGrowth)(count),
             };
@@ -253,17 +259,17 @@ export default defineComponent({
 
         const identityTiles : EntityTile[] = [
             defineTile(
-                LayoutSection.USERS,
+                AdminSectionName.USERS,
                 computed(() => entityTranslations.user),
                 (query) => client.user.getStats(query),
             ),
             defineTile(
-                LayoutSection.CLIENTS,
+                AdminSectionName.CLIENTS,
                 computed(() => entityTranslations.client),
                 (query) => client.client.getStats(query),
             ),
             defineTile(
-                LayoutSection.SESSIONS,
+                AdminSectionName.SESSIONS,
                 computed(() => translations.sessionsActive),
                 (query) => client.session.getStats(query),
                 {
@@ -275,17 +281,17 @@ export default defineComponent({
 
         const configurationTiles : EntityTile[] = [
             defineTile(
-                LayoutSection.ROLES,
+                AdminSectionName.ROLES,
                 computed(() => entityTranslations.role),
                 (query) => client.role.getStats(query),
             ),
             defineTile(
-                LayoutSection.PERMISSIONS,
+                AdminSectionName.PERMISSIONS,
                 computed(() => entityTranslations.permission),
                 (query) => client.permission.getStats(query),
             ),
             defineTile(
-                LayoutSection.IDENTITY_PROVIDERS,
+                AdminSectionName.IDENTITY_PROVIDERS,
                 computed(() => entityTranslations.identityProvider),
                 (query) => client.identityProvider.getStats(query),
             ),

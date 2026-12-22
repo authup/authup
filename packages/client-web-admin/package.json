@@ -1,0 +1,76 @@
+{
+    "name": "@authup/client-web-admin",
+    "type": "module",
+    "version": "1.0.0-beta.82",
+    "description": "The building blocks of the Authup admin console, for apps that mount its pages into their own shell.",
+    "license": "Apache-2.0",
+    "sideEffects": false,
+    "module": "dist/index.mjs",
+    "types": "dist/index.d.ts",
+    "exports": {
+        "./package.json": "./package.json",
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.mjs"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build:types": "vue-tsc --declaration --emitDeclarationOnly -p tsconfig.build.json",
+        "build:js": "tsdown",
+        "build": "rimraf ./dist && npm run build:js && npm run build:types",
+        "check:types": "vue-tsc -p tsconfig.test.json",
+        "test": "cross-env NODE_ENV=test vitest run --config test/vitest.config.ts",
+        "test:coverage": "cross-env NODE_ENV=test vitest run --config test/vitest.config.ts --coverage"
+    },
+    "engines": {
+        "node": ">=26.0.0"
+    },
+    "keywords": [
+        "auth",
+        "authentication",
+        "authorization",
+        "admin",
+        "vue",
+        "vue3",
+        "user-management",
+        "iam"
+    ],
+    "author": {
+        "name": "Peter Placzek",
+        "email": "contact@tada5hi.net",
+        "url": "https://github.com/tada5hi"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/authup/authup.git",
+        "directory": "packages/client-web-admin"
+    },
+    "bugs": {
+        "url": "https://github.com/authup/authup/issues"
+    },
+    "homepage": "https://github.com/authup/authup#readme",
+    "dependencies": {
+        "@authup/core-kit": "^1.0.0-beta.82",
+        "@authup/i18n": "^1.0.0-beta.82"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.12",
+        "@vitejs/plugin-vue": "^6.1.1",
+        "@vue/test-utils": "^2.6.0",
+        "cross-env": "^10.1.0",
+        "happy-dom": "^21.0.4",
+        "unplugin-vue": "^8.0.1",
+        "vitest": "^5.1.1",
+        "vue": "^3.5.48",
+        "vue-tsc": "^3.4.1"
+    },
+    "peerDependencies": {
+        "vue": "^3.5.48"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
+}

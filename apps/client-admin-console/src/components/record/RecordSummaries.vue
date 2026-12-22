@@ -2,14 +2,14 @@
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import { useVisibleViews } from '../../composables/record-views.ts';
-import type { LayoutSection } from '../../config/layout/index.ts';
+import type { AdminSectionName } from '@authup/client-web-admin';
 import RecordSummary from './RecordSummary.vue';
 
 export default defineComponent({
     components: { RecordSummary },
     props: {
         section: {
-            type: String as PropType<LayoutSection>,
+            type: String as PropType<AdminSectionName>,
             required: true,
         },
         entityId: {

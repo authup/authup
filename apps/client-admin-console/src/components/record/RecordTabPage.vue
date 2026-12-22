@@ -3,7 +3,7 @@ import type { PropType } from 'vue';
 import { computed, defineComponent, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useRecordViewRoute, useVisibleViews } from '../../composables/record-views.ts';
-import type { LayoutSection } from '../../config/layout/sections.ts';
+import type { AdminSectionName } from '@authup/client-web-admin';
 import type { RecordViewTab } from '../../config/layout/types.ts';
 import RecordViewNav from './RecordViewNav.vue';
 
@@ -17,7 +17,7 @@ export default defineComponent({
     inheritAttrs: false,
     props: {
         section: {
-            type: String as PropType<LayoutSection>,
+            type: String as PropType<AdminSectionName>,
             required: true,
         },
         tab: {

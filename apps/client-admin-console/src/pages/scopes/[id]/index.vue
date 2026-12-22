@@ -2,10 +2,10 @@
 
 import { AScopeForm } from '@authup/client-web-components';
 import type { Scope } from '@authup/core-kit';
+import { AdminSectionName } from '@authup/client-web-admin';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 import RecordSummaries from '../../../components/record/RecordSummaries.vue';
-import { LayoutSection } from '../../../config/layout/index.ts';
 
 export default defineComponent({
     components: { AScopeForm, RecordSummaries },
@@ -28,7 +28,7 @@ export default defineComponent({
         return {
             handleUpdated,
             handleFailed,
-            section: LayoutSection.SCOPES,
+            section: AdminSectionName.SCOPES,
         };
     },
 });

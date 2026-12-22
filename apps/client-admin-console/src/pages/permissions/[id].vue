@@ -13,13 +13,13 @@ import { useTranslate } from '@ilingo/vue';
 import type { Permission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
+import { AdminSectionName } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRecordTabs, useRecordViewCrumb } from '../../composables/record-views.ts';
 import { buildRecordHeading, replaceRecordKeyWithId } from '../../composables/record.ts';
-import { LayoutSection } from '../../config/layout/index.ts';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
 import { useErrorToast } from '../../composables/error.ts';
@@ -36,7 +36,7 @@ export default defineComponent({
 
         // Resolves through inject(), so it has to run before the record fetch
         // below is awaited.
-        const breadcrumbBase = useSectionBreadcrumb(LayoutSection.PERMISSIONS);
+        const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.PERMISSIONS);
 
         const entityLabel = useTranslation({
             namespace: TranslatorTranslationNamespace.ENTITY,
@@ -47,8 +47,8 @@ export default defineComponent({
 
         // Resolves permissions through inject(): before the record fetch is awaited.
         const entityId = ref<string>();
-        const items = useRecordTabs(LayoutSection.PERMISSIONS, entityId);
-        const viewCrumb = useRecordViewCrumb(LayoutSection.PERMISSIONS, entityId);
+        const items = useRecordTabs(AdminSectionName.PERMISSIONS, entityId);
+        const viewCrumb = useRecordViewCrumb(AdminSectionName.PERMISSIONS, entityId);
 
         const translate = useTranslate();
         const translateEntityName = useEntityNameTranslator();

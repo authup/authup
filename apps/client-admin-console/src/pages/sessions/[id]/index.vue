@@ -7,10 +7,10 @@
 <script lang="ts">
 import type { Session } from '@authup/core-kit';
 import { ASessionDetails } from '@authup/client-web-components';
+import { AdminSectionName } from '@authup/client-web-admin';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 import RecordSummaries from '../../../components/record/RecordSummaries.vue';
-import { LayoutSection } from '../../../config/layout/index.ts';
 
 /** A session's Overview: its tokens and activity at a glance, then who, how and how long. */
 export default defineComponent({
@@ -22,7 +22,7 @@ export default defineComponent({
         },
     },
     setup() {
-        return { section: LayoutSection.SESSIONS };
+        return { section: AdminSectionName.SESSIONS };
     },
 });
 </script>

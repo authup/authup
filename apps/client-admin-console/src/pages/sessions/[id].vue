@@ -15,6 +15,7 @@ import {
     useTranslations,
 } from '@authup/client-web-kit';
 import { AEntityDelete, describeUserAgent } from '@authup/client-web-components';
+import { AdminSectionName } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import { storeToRefs } from 'pinia';
@@ -24,7 +25,6 @@ import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
 import { useErrorToast } from '../../composables/error.ts';
 import { useRecordTabs, useRecordViewCrumb } from '../../composables/record-views.ts';
-import { LayoutSection } from '../../config/layout/index.ts';
 
 /**
  * The record shell of a session: its subject as the heading, whether it is
@@ -44,10 +44,10 @@ export default defineComponent({
 
         // Resolve through inject(), so they have to run before the record
         // fetch below is awaited.
-        const breadcrumbBase = useSectionBreadcrumb(LayoutSection.SESSIONS);
+        const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.SESSIONS);
         const entityId = ref<string>();
-        const items = useRecordTabs(LayoutSection.SESSIONS, entityId);
-        const viewCrumb = useRecordViewCrumb(LayoutSection.SESSIONS, entityId);
+        const items = useRecordTabs(AdminSectionName.SESSIONS, entityId);
+        const viewCrumb = useRecordViewCrumb(AdminSectionName.SESSIONS, entityId);
 
         const store = injectStore();
         const { sessionId } = storeToRefs(store);

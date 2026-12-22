@@ -42,7 +42,7 @@ import {
     summarizeUserSessions,
 } from '@authup/client-web-components';
 import type { JunctionDefinition } from '@authup/client-web-components';
-import { LayoutSection } from './sections.ts';
+import { AdminSectionName } from '@authup/client-web-admin';
 import type { RecordView, RecordViewTab } from './types.ts';
 
 /** The tabs holding views, in render order after Overview. */
@@ -139,8 +139,8 @@ const IDENTITY_PROVIDER_ROLE_PERMISSIONS = [
  * The views each section's record page holds, grouped by tab. The first
  * visible view of a tab is the one `?view=` falls back to.
  */
-export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = {
-    [LayoutSection.USERS]: [
+export const RecordViewSections: Partial<Record<AdminSectionName, RecordView[]>> = {
+    [AdminSectionName.USERS]: [
         assignedView('roles', 'ROLE', USER_ROLE_JUNCTION, USER_ROLE_PERMISSIONS),
         assignedView('permissions', 'PERMISSION', USER_PERMISSION_JUNCTION, USER_PERMISSION_PERMISSIONS, 'user'),
         {
@@ -174,7 +174,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
         },
         activityView(EntityType.USER),
     ],
-    [LayoutSection.CLIENTS]: [
+    [AdminSectionName.CLIENTS]: [
         assignedView('roles', 'ROLE', CLIENT_ROLE_JUNCTION, CLIENT_ROLE_PERMISSIONS),
         assignedView('permissions', 'PERMISSION', CLIENT_PERMISSION_JUNCTION, CLIENT_PERMISSION_PERMISSIONS, 'client'),
         assignedView('scopes', 'SCOPE', CLIENT_SCOPE_JUNCTION, CLIENT_SCOPE_PERMISSIONS),
@@ -213,24 +213,24 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
         },
         activityView(EntityType.CLIENT),
     ],
-    [LayoutSection.ROLES]: [
+    [AdminSectionName.ROLES]: [
         assignedView('permissions', 'PERMISSION', ROLE_PERMISSION_JUNCTION, ROLE_PERMISSION_PERMISSIONS),
         assignedView('users', 'USER', ROLE_USER_JUNCTION, USER_ROLE_PERMISSIONS),
         assignedView('clients', 'CLIENT', ROLE_CLIENT_JUNCTION, CLIENT_ROLE_PERMISSIONS),
         activityView(EntityType.ROLE),
     ],
-    [LayoutSection.PERMISSIONS]: [
+    [AdminSectionName.PERMISSIONS]: [
         assignedView('policies', 'POLICY', PERMISSION_POLICY_JUNCTION, PERMISSION_POLICY_PERMISSIONS),
         assignedView('roles', 'ROLE', PERMISSION_ROLE_JUNCTION, ROLE_PERMISSION_PERMISSIONS),
         assignedView('users', 'USER', PERMISSION_USER_JUNCTION, USER_PERMISSION_PERMISSIONS),
         assignedView('clients', 'CLIENT', PERMISSION_CLIENT_JUNCTION, CLIENT_PERMISSION_PERMISSIONS),
         activityView(EntityType.PERMISSION),
     ],
-    [LayoutSection.SCOPES]: [
+    [AdminSectionName.SCOPES]: [
         assignedView('clients', 'CLIENT', SCOPE_CLIENT_JUNCTION, CLIENT_SCOPE_PERMISSIONS),
         activityView(EntityType.SCOPE),
     ],
-    [LayoutSection.IDENTITY_PROVIDERS]: [
+    [AdminSectionName.IDENTITY_PROVIDERS]: [
         {
             // Not the assigned view: a mapping carries a claim condition it cannot edit.
             key: 'roles',
@@ -243,7 +243,7 @@ export const RecordViewSections: Partial<Record<LayoutSection, RecordView[]>> = 
         },
         activityView(EntityType.IDENTITY_PROVIDER),
     ],
-    [LayoutSection.SESSIONS]: [
+    [AdminSectionName.SESSIONS]: [
         {
             key: 'tokens',
             tab: 'security',
