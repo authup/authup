@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+export * from './claims/index.ts';
 export * from './issuer/index.ts';
 export * from './revoker/index.ts';
 export * from './signer/index.ts';

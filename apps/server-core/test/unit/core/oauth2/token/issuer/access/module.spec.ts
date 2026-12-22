@@ -6,8 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { IdentityType } from '@authup/core-kit';
-import type { Identity, Role } from '@authup/core-kit';
+import type { Role } from '@authup/core-kit';
 import { OAuth2SubKind, OAuth2TokenKind } from '@authup/specs';
 import {
     beforeEach,
@@ -16,9 +15,8 @@ import {
     it,
 } from 'vitest';
 import { OAuth2AccessTokenIssuer } from '../../../../../../../src/core/oauth2/token/issuer/access/module.ts';
-import { FakeRealmRepository } from '../../../../entities/realm/fake-repository.ts';
-import { FakeIdentityResolver } from '../../../../helpers/fake-identity-resolver.ts';
 import { FakeIdentityRoleProvider } from '../../../../helpers/fake-identity-role-provider.ts';
+import { FakeOAuth2TokenClaimsResolver } from '../../../../helpers/fake-oauth2-token-claims-resolver.ts';
 import { FakeOAuth2TokenRepository } from '../../../../helpers/fake-oauth2-token-repository.ts';
 import { FakeOAuth2TokenSigner } from '../../../../helpers/fake-oauth2-token-signer.ts';
 
@@ -35,89 +33,51 @@ describe('OAuth2AccessTokenIssuer', () => {
     });
 
     describe('issue', () => {
-        it('should carry the name of the client the token is issued for', async () => {
-            const clientId = randomUUID();
-            const identityResolver = new FakeIdentityResolver();
+        it('should carry the names the claims resolver reads from the records', async () => {
+            const claimsResolver = new FakeOAuth2TokenClaimsResolver({ realm_name: 'master', client_name: 'web-app' });
 
-            identityResolver.setIdentity({
-                type: IdentityType.CLIENT,
-                data: { id: clientId, name: 'web-app' },
-            } as Identity);
-
-            const issuer = new OAuth2AccessTokenIssuer(repository, signer, {}, undefined, undefined, identityResolver);
+            const issuer = new OAuth2AccessTokenIssuer(
+                repository,
+                signer,
+                { issuer: 'https://auth.example.com' },
+                undefined,
+                undefined,
+                claimsResolver,
+            );
 
             const [, payload] = await issuer.issue({
                 sub: userId,
                 sub_kind: OAuth2SubKind.USER,
                 realm_id: realmId,
-                client_id: clientId,
+                realm_name: 'renamed-since',
                 client_name: 'renamed-since',
             });
 
+            expect(payload.realm_name).toBe('master');
             expect(payload.client_name).toBe('web-app');
+            expect(payload.iss).toBe('https://auth.example.com/realms/master');
         });
 
-        it('should carry no client name for a token without a client', async () => {
-            const identityResolver = new FakeIdentityResolver();
-            const issuer = new OAuth2AccessTokenIssuer(repository, signer, {}, undefined, undefined, identityResolver);
+        it('should keep the names of the input the claims resolver does not answer', async () => {
+            const issuer = new OAuth2AccessTokenIssuer(
+                repository,
+                signer,
+                { issuer: 'https://auth.example.com' },
+                undefined,
+                undefined,
+                new FakeOAuth2TokenClaimsResolver({}),
+            );
 
             const [, payload] = await issuer.issue({
                 sub: userId,
                 sub_kind: OAuth2SubKind.USER,
                 realm_id: realmId,
+                realm_name: 'master',
             });
 
+            expect(payload.realm_name).toBe('master');
             expect(payload.client_name).toBeUndefined();
-            expect(identityResolver.resolveCalls).toHaveLength(0);
-        });
-
-        it('should carry the name of the realm the token is issued in', async () => {
-            const realmRepository = new FakeRealmRepository();
-            const realm = await realmRepository.resolve(undefined, true);
-
-            const issuer = new OAuth2AccessTokenIssuer(
-                repository,
-                signer,
-                { issuer: 'https://auth.example.com' },
-                undefined,
-                undefined,
-                undefined,
-                realmRepository,
-            );
-
-            const [, payload] = await issuer.issue({
-                sub: userId,
-                sub_kind: OAuth2SubKind.USER,
-                realm_id: realm.id,
-                realm_name: 'renamed-since',
-            });
-
-            expect(payload.realm_name).toBe(realm.name);
-            expect(payload.iss).toBe(`https://auth.example.com/realms/${realm.name}`);
-        });
-
-        it('should name the realm of a token whose input carries no realm name', async () => {
-            const realmRepository = new FakeRealmRepository();
-            const realm = await realmRepository.resolve(undefined, true);
-
-            const issuer = new OAuth2AccessTokenIssuer(
-                repository,
-                signer,
-                { issuer: 'https://auth.example.com' },
-                undefined,
-                undefined,
-                undefined,
-                realmRepository,
-            );
-
-            const [, payload] = await issuer.issue({
-                sub: userId,
-                sub_kind: OAuth2SubKind.USER,
-                realm_id: realm.id,
-            });
-
-            expect(payload.realm_name).toBe(realm.name);
-            expect(payload.iss).toBe(`https://auth.example.com/realms/${realm.name}`);
+            expect(payload.iss).toBe('https://auth.example.com/realms/master');
         });
 
         it('should insert with kind=ACCESS, sign, and persist', async () => {

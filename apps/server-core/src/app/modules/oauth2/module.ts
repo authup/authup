@@ -37,6 +37,7 @@ import {
     OAuth2OpenIDClaimsResolver,
     OAuth2OpenIDTokenIssuer,
     OAuth2RefreshTokenIssuer,
+    OAuth2TokenClaimsResolver,
     OAuth2TokenRevoker,
     OAuth2TokenSigner,
     OAuth2TokenVerifier,
@@ -244,6 +245,14 @@ export class OAuth2Module implements IModule {
             },
         });
 
+        // token claims resolver
+        container.register(OAuth2InjectionToken.TokenClaimsResolver, {
+            useFactory: (c) => new OAuth2TokenClaimsResolver({
+                identityResolver: c.resolve(IdentityInjectionKey.Resolver),
+                realmRepository: new RealmRepositoryAdapter(c.resolve(RealmEntity), c.resolve(DatabaseInjectionKey.QueryCache)),
+            }),
+        });
+
         // access token issuer
         container.register(OAuth2InjectionToken.AccessTokenIssuer, {
             useFactory: (c) => {
@@ -261,8 +270,7 @@ export class OAuth2Module implements IModule {
                     },
                     identityRoleProvider,
                     sessionTokenRepository,
-                    c.resolve(IdentityInjectionKey.Resolver),
-                    new RealmRepositoryAdapter(c.resolve(RealmEntity), c.resolve(DatabaseInjectionKey.QueryCache)),
+                    c.resolve(OAuth2InjectionToken.TokenClaimsResolver),
                 );
             },
         });
@@ -308,7 +316,7 @@ export class OAuth2Module implements IModule {
                         issuer: config.publicUrl,
                     },
                     sessionTokenRepository,
-                    new RealmRepositoryAdapter(c.resolve(RealmEntity), c.resolve(DatabaseInjectionKey.QueryCache)),
+                    c.resolve(OAuth2InjectionToken.TokenClaimsResolver),
                 );
             },
         });

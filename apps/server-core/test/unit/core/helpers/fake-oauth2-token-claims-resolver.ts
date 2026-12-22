@@ -1,0 +1,29 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import type { OAuth2TokenPayload } from '@authup/specs';
+import type {
+    IOAuth2TokenClaimsResolver,
+    OAuth2TokenClaims,
+} from '../../../../src/core/oauth2/token/claims/types.ts';
+
+export class FakeOAuth2TokenClaimsResolver implements IOAuth2TokenClaimsResolver {
+    public resolveCalls: OAuth2TokenPayload[];
+
+    private claims: OAuth2TokenClaims;
+
+    constructor(claims: OAuth2TokenClaims = {}) {
+        this.resolveCalls = [];
+        this.claims = claims;
+    }
+
+    async resolve(input: OAuth2TokenPayload): Promise<OAuth2TokenClaims> {
+        this.resolveCalls.push(input);
+
+        return { ...this.claims };
+    }
+}

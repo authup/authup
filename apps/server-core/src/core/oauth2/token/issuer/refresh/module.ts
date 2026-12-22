@@ -11,7 +11,7 @@ import { OAuth2TokenKind } from '@authup/specs';
 import type { IOAuth2TokenSigner } from '../../signer/index.ts';
 import type { IOAuth2TokenRepository } from '../../repository/index.ts';
 import type { ISessionTokenRepository } from '../../../session-token/index.ts';
-import type { IRealmRepository } from '../../../../entities/index.ts';
+import type { IOAuth2TokenClaimsResolver } from '../../claims/index.ts';
 import { OAuth2BaseTokenIssuer } from '../base.ts';
 import type {
     IOAuth2TokenIssuer,
@@ -31,9 +31,9 @@ export class OAuth2RefreshTokenIssuer extends OAuth2BaseTokenIssuer implements I
         signer: IOAuth2TokenSigner,
         options: OAuth2TokenIssuerOptions = {},
         sessionTokenRepository?: ISessionTokenRepository,
-        realmRepository?: IRealmRepository,
+        claimsResolver?: IOAuth2TokenClaimsResolver,
     ) {
-        super(options, undefined, realmRepository);
+        super(options, claimsResolver);
 
         this.repository = repository;
         this.signer = signer;
@@ -43,10 +43,7 @@ export class OAuth2RefreshTokenIssuer extends OAuth2BaseTokenIssuer implements I
     async issue(
         input: OAuth2TokenPayload = {},
     ) : Promise<OAuth2TokenIssuerResponse> {
-        const iss = this.buildIss({
-            ...input,
-            ...await this.buildRealmClaims(input),
-        });
+        const iss = this.buildIss(await this.withResolvedClaims(input));
 
         // Only authup reads a refresh token, so it carries what the refresh
         // grant validates and what the next access token is built from, and

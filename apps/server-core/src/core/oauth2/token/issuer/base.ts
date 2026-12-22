@@ -5,10 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { IdentityType } from '@authup/core-kit';
 import type { OAuth2TokenPayload } from '@authup/specs';
-import type { IRealmRepository } from '../../../entities/index.ts';
-import type { IIdentityResolver } from '../../../identity/index.ts';
+import type { IOAuth2TokenClaimsResolver } from '../claims/index.ts';
 import type {
     IOAuth2TokenIssuer,
     OAuth2TokenIssuerOptions,
@@ -18,20 +16,13 @@ import type {
 export abstract class OAuth2BaseTokenIssuer implements IOAuth2TokenIssuer {
     protected options: OAuth2TokenIssuerOptions;
 
-    protected identityResolver?: IIdentityResolver;
-
-    protected realmRepository?: IRealmRepository;
+    protected tokenClaimsResolver?: IOAuth2TokenClaimsResolver;
 
     // ------------------------------------------------------------------
 
-    protected constructor(
-        options?: OAuth2TokenIssuerOptions,
-        identityResolver?: IIdentityResolver,
-        realmRepository?: IRealmRepository,
-    ) {
+    protected constructor(options?: OAuth2TokenIssuerOptions, claimsResolver?: IOAuth2TokenClaimsResolver) {
         this.options = options || {};
-        this.identityResolver = identityResolver;
-        this.realmRepository = realmRepository;
+        this.tokenClaimsResolver = claimsResolver;
     }
 
     // ------------------------------------------------------------------
@@ -41,39 +32,18 @@ export abstract class OAuth2BaseTokenIssuer implements IOAuth2TokenIssuer {
     // ------------------------------------------------------------------
 
     /**
-     * The name of the client the token is issued for, read at issue so a
-     * token refreshed after a rename carries the current one.
+     * The input with the claims the resolver reads from the records laid
+     * over it. A claim the resolver does not answer keeps the input's value.
      */
-    protected async buildClientClaims(input: OAuth2TokenPayload) : Promise<Pick<OAuth2TokenPayload, 'client_name'>> {
-        if (!this.identityResolver || !input.client_id) {
-            return {};
+    protected async withResolvedClaims(input: OAuth2TokenPayload) : Promise<OAuth2TokenPayload> {
+        if (!this.tokenClaimsResolver) {
+            return input;
         }
 
-        const identity = await this.identityResolver.resolveById(IdentityType.CLIENT, input.client_id);
-
-        if (!identity) {
-            return {};
-        }
-
-        return { client_name: identity.data.name };
-    }
-
-    /**
-     * The name of the realm the token is issued in, read at issue so a
-     * token refreshed after a rename carries the current one.
-     */
-    protected async buildRealmClaims(input: OAuth2TokenPayload) : Promise<Pick<OAuth2TokenPayload, 'realm_name'>> {
-        if (!this.realmRepository || !input.realm_id) {
-            return {};
-        }
-
-        const realm = await this.realmRepository.findOneById(input.realm_id);
-
-        if (!realm) {
-            return {};
-        }
-
-        return { realm_name: realm.name };
+        return {
+            ...input,
+            ...await this.tokenClaimsResolver.resolve(input),
+        };
     }
 
     buildIss(input: OAuth2TokenPayload = {}) : string | undefined {

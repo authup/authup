@@ -23,6 +23,7 @@ import type {
     IOAuth2OpenIDClaimsResolver,
     IOAuth2OpenIDTokenIssuer,
     IOAuth2ScopeRepository,
+    IOAuth2TokenClaimsResolver,
     IOAuth2TokenIssuer,
     IOAuth2TokenRepository,
     IOAuth2TokenRevoker,
@@ -66,6 +67,7 @@ export const OAuth2InjectionToken = {
     CapabilityTokenIssuer: new TypedToken<IOAuth2TokenIssuer>('CapabilityTokenIssuer'),
     MfaTokenIssuer: new TypedToken<IOAuth2TokenIssuer>('MfaTokenIssuer'),
     OpenIDClaimsResolver: new TypedToken<IOAuth2OpenIDClaimsResolver>('OpenIDClaimsResolver'),
+    TokenClaimsResolver: new TypedToken<IOAuth2TokenClaimsResolver>('TokenClaimsResolver'),
     OpenIDTokenIssuer: new TypedToken<IOAuth2OpenIDTokenIssuer>('OpenIDTokenIssuer'),
     RefreshTokenIssuer: new TypedToken<IOAuth2TokenIssuer>('RefreshTokenIssuer'),
 

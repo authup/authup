@@ -16,8 +16,8 @@ import type {
     OAuth2TokenIssuerOptions,
     OAuth2TokenIssuerResponse,
 } from '../types.ts';
-import type { IRealmRepository } from '../../../../entities/index.ts';
-import type { IIdentityResolver, IIdentityRoleProvider } from '../../../../identity/index.ts';
+import type { IOAuth2TokenClaimsResolver } from '../../claims/index.ts';
+import type { IIdentityRoleProvider } from '../../../../identity/index.ts';
 
 export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IOAuth2TokenIssuer {
     protected repository: IOAuth2TokenRepository;
@@ -34,10 +34,9 @@ export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IO
         options: OAuth2TokenIssuerOptions = {},
         identityRoleProvider?: IIdentityRoleProvider,
         sessionTokenRepository?: ISessionTokenRepository,
-        identityResolver?: IIdentityResolver,
-        realmRepository?: IRealmRepository,
+        claimsResolver?: IOAuth2TokenClaimsResolver,
     ) {
-        super(options, identityResolver, realmRepository);
+        super(options, claimsResolver);
 
         this.repository = repository;
         this.signer = signer;
@@ -48,15 +47,11 @@ export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IO
     async issue(
         payload: OAuth2TokenPayload = {},
     ) : Promise<OAuth2TokenIssuerResponse> {
-        const input : OAuth2TokenPayload = {
-            ...payload,
-            ...await this.buildRealmClaims(payload),
-        };
+        const input = await this.withResolvedClaims(payload);
 
         const iss = this.buildIss(input);
 
         const accessClaims = await this.buildAccessClaims(input);
-        const clientClaims = await this.buildClientClaims(input);
 
         const data = await this.repository.insert({
             ...input,
@@ -64,7 +59,6 @@ export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IO
             exp: this.buildExp(input),
             ...(iss ? { iss } : {}),
             ...accessClaims,
-            ...clientClaims,
         });
 
         const token = await this.signer.sign(data);
