@@ -1,21 +1,25 @@
 <script lang="ts">
 import { injectStore } from '@authup/client-web-kit';
-import { ARoleForm } from '@authup/client-web-components';
-import type { Role } from '@authup/core-kit';
+import { AScopeForm } from '@authup/client-web-components';
+import type { Scope } from '@authup/core-kit';
 import { storeToRefs } from 'pinia';
 import { defineComponent } from 'vue';
 import { useRouter } from 'vue-router';
+import { useSectionURLs } from '../../composables/index.ts';
+import { injectAdminContext } from '../../context/index.ts';
+import { AdminSectionName } from '../../sections/name.ts';
 
 export default defineComponent({
-    components: { ARoleForm },
+    components: { AScopeForm },
     emits: ['failed', 'created'],
     setup(props, { emit }) {
+        const context = injectAdminContext();
+        const sectionUrls = useSectionURLs(AdminSectionName.SCOPES);
         const router = useRouter();
 
-        const handleCreated = (e: Role) => {
-            router.push({ path: `/roles/${e.id}` });
+        const handleCreated = (e: Scope) => {
+            router.push({ path: context.buildRecordURL(AdminSectionName.SCOPES, e.id) ?? sectionUrls.overviewUrl });
         };
-
         const handleFailed = (e: Error) => {
             emit('failed', e);
         };
@@ -32,7 +36,7 @@ export default defineComponent({
 });
 </script>
 <template>
-    <ARoleForm
+    <AScopeForm
         :realm-id="realmManagementId"
         @created="handleCreated"
         @failed="handleFailed"

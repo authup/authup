@@ -13,13 +13,13 @@ import {
 } from '@authup/client-web-kit';
 import { useTranslate } from '@ilingo/vue';
 import { AContentAction } from '@authup/client-web-components';
+import { AdminSectionName } from '../../sections/name.ts';
 import {
-    AdminSectionName,
     useAdminErrorToast,
     useAdminToast,
     useSectionBreadcrumb,
     useSectionURLs,
-} from '@authup/client-web-admin';
+} from '../../composables/index.ts';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import { defineComponent } from 'vue';

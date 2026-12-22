@@ -1,22 +1,22 @@
 <script lang="ts">
-
-import { ARoleForm } from '@authup/client-web-components';
-import type { Role } from '@authup/core-kit';
-import { ARecordSummaries, AdminSectionName } from '@authup/client-web-admin';
+import { APermissionForm } from '@authup/client-web-components';
+import type { Permission } from '@authup/core-kit';
+import { ARecordSummaries } from '../../record/index.ts';
+import { AdminSectionName } from '../../sections/name.ts';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 
 export default defineComponent({
-    components: { ARoleForm, ARecordSummaries },
+    components: { APermissionForm, ARecordSummaries },
     props: {
         entity: {
-            type: Object as PropType<Role>,
+            type: Object as PropType<Permission>,
             required: true,
         },
     },
     emits: ['updated', 'failed'],
     setup(props, { emit }) {
-        const handleUpdated = (e: Role) => {
+        const handleUpdated = (e: Permission) => {
             emit('updated', e);
         };
 
@@ -27,7 +27,7 @@ export default defineComponent({
         return {
             handleUpdated,
             handleFailed,
-            section: AdminSectionName.ROLES,
+            section: AdminSectionName.PERMISSIONS,
         };
     },
 });
@@ -38,9 +38,9 @@ export default defineComponent({
             :section="section"
             :entity-id="entity.id"
         />
-        <ARoleForm
+        <APermissionForm
             :entity="entity"
-            @update="handleUpdated"
+            @updated="handleUpdated"
             @failed="handleFailed"
         />
     </div>

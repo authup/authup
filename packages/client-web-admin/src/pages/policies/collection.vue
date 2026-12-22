@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Scope } from '@authup/core-kit';
+import type { Policy } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,
@@ -13,13 +13,13 @@ import {
 } from '@authup/client-web-kit';
 import { useTranslate } from '@ilingo/vue';
 import { AContentAction } from '@authup/client-web-components';
+import { AdminSectionName } from '../../sections/name.ts';
 import {
-    AdminSectionName,
     useAdminErrorToast,
     useAdminToast,
     useSectionBreadcrumb,
     useSectionURLs,
-} from '@authup/client-web-admin';
+} from '../../composables/index.ts';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import { defineComponent } from 'vue';
@@ -31,19 +31,21 @@ export default defineComponent({
         VCIcon,
     },
     setup() {
-        const breadcrumbItems = useSectionBreadcrumb(AdminSectionName.SCOPES, { add: true });
-        const sectionUrls = useSectionURLs(AdminSectionName.SCOPES);
+        const breadcrumbItems = useSectionBreadcrumb(AdminSectionName.POLICIES, { add: true });
+        const sectionUrls = useSectionURLs(AdminSectionName.POLICIES);
 
         const toast = useAdminToast();
         const errorToast = useAdminErrorToast();
         const handleFailed = (e: Error) => errorToast.show(e);
 
-        const hasAddPermission = usePermissionCheck({ name: PermissionName.SCOPE_CREATE });
+        // Policies are administered under the permission domain, so their
+        // create gate is PERMISSION_CREATE (see PolicyService.save).
+        const hasAddPermission = usePermissionCheck({ name: PermissionName.PERMISSION_CREATE });
 
         const translationsDefault = useTranslations([
             {
                 namespace: TranslatorTranslationNamespace.ENTITY,
-                key: TranslatorTranslationEntityKey.SCOPE,
+                key: TranslatorTranslationEntityKey.POLICY,
                 count: 2,
             },
         ]);
@@ -51,13 +53,13 @@ export default defineComponent({
         const translationsApp = useTranslationsForNamespace(
             TranslatorTranslationNamespace.APP,
             [
-                { key: TranslatorTranslationAppKey.SCOPE_DESCRIPTION },
+                { key: TranslatorTranslationAppKey.POLICY_DESCRIPTION },
             ],
         );
 
         const translate = useTranslate();
 
-        const handleDeleted = async (e: Scope) => {
+        const handleDeleted = async (e: Policy) => {
             if (toast) {
                 toast.show({
                     variant: 'success',
@@ -67,7 +69,7 @@ export default defineComponent({
                         data: {
                             entity: await translate({
                                 namespace: TranslatorTranslationNamespace.ENTITY,
-                                key: TranslatorTranslationEntityKey.SCOPE,
+                                key: TranslatorTranslationEntityKey.POLICY,
                                 count: 1,
                             }),
                             name: e.name,
@@ -99,12 +101,12 @@ export default defineComponent({
             <div>
                 <h1 class="title no-border mb-0">
                     <VCIcon
-                        name="fa6-solid:meteor"
+                        name="fa6-solid:scale-balanced"
                         class="me-1"
-                    /> {{ translationsDefault.scope }}
+                    /> {{ translationsDefault.policy }}
                 </h1>
                 <p class="sub-title">
-                    {{ translationsApp.scopeDescription }}
+                    {{ translationsApp.policyDescription }}
                 </p>
             </div>
             <AContentAction

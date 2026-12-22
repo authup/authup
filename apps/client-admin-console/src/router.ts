@@ -201,51 +201,6 @@ export const routes : RouteRecordRaw[] = [
     },
 
     {
-        path: '/permissions',
-        component: () => import('./pages/permissions/index.vue'),
-        meta: auth(crud('permission')),
-        children: [
-            { path: '', component: () => import('./pages/permissions/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/permissions/index/add.vue'),
-                meta: auth([PermissionName.PERMISSION_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/permissions/:id',
-        component: () => import('./pages/permissions/[id].vue'),
-        meta: auth([PermissionName.PERMISSION_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/permissions/[id]/index.vue') },
-            ...recordTabRoutes(AdminSectionName.PERMISSIONS),
-        ],
-    },
-
-    {
-        path: '/policies',
-        component: () => import('./pages/policies/index.vue'),
-        meta: auth(crud('permission')),
-        children: [
-            { path: '', component: () => import('./pages/policies/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/policies/index/add.vue'),
-                meta: auth([PermissionName.PERMISSION_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/policies/:id',
-        component: () => import('./pages/policies/[id].vue'),
-        meta: auth([PermissionName.PERMISSION_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/policies/[id]/index.vue') },
-        ],
-    },
-
-    {
         path: '/realms',
         component: () => import('./pages/realms/index.vue'),
         meta: auth(crud('realm')),
@@ -264,57 +219,6 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.REALM_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/realms/[id]/index.vue') },
-        ],
-    },
-
-    {
-        path: '/roles',
-        component: () => import('./pages/roles/index.vue'),
-        meta: auth(crud('role')),
-        children: [
-            { path: '', component: () => import('./pages/roles/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/roles/index/add.vue'),
-                meta: auth([PermissionName.ROLE_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/roles/:id',
-        component: () => import('./pages/roles/[id].vue'),
-        meta: auth([
-            PermissionName.ROLE_UPDATE,
-            PermissionName.USER_ROLE_CREATE,
-            PermissionName.USER_ROLE_UPDATE,
-            PermissionName.USER_ROLE_DELETE,
-        ]),
-        children: [
-            { path: '', component: () => import('./pages/roles/[id]/index.vue') },
-            ...recordTabRoutes(AdminSectionName.ROLES),
-        ],
-    },
-
-    {
-        path: '/scopes',
-        component: () => import('./pages/scopes/index.vue'),
-        meta: auth(crud('scope')),
-        children: [
-            { path: '', component: () => import('./pages/scopes/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/scopes/index/add.vue'),
-                meta: auth([PermissionName.SCOPE_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/scopes/:id',
-        component: () => import('./pages/scopes/[id].vue'),
-        meta: auth([PermissionName.SCOPE_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/scopes/[id]/index.vue') },
-            ...recordTabRoutes(AdminSectionName.SCOPES),
         ],
     },
 
@@ -355,7 +259,15 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.KEY_UPDATE]),
     },
 
-    ...buildAdminRoutes({ sections: pickAdminSections(adminSections, [AdminSectionName.USERS]) }),
+    ...buildAdminRoutes({
+        sections: pickAdminSections(adminSections, [
+            AdminSectionName.USERS,
+            AdminSectionName.ROLES,
+            AdminSectionName.PERMISSIONS,
+            AdminSectionName.SCOPES,
+            AdminSectionName.POLICIES,
+        ]),
+    }),
 
     // deep links that match nothing land on the start page
     {

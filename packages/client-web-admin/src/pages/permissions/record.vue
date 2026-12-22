@@ -1,36 +1,46 @@
 <script lang="ts">
 import {
     TranslatorTranslationAppKey,
-    TranslatorTranslationCommonKey,
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import {
     injectHTTPClient,
     useEntityNameTranslator,
-    useTranslations,
+    useTranslation,
 } from '@authup/client-web-kit';
 import { useTranslate } from '@ilingo/vue';
-import type { Policy } from '@authup/core-kit';
+import type { Permission } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
+import { AdminSectionName } from '../../sections/name.ts';
 import {
-    AdminSectionName,
     buildEntityBreadcrumb,
     buildRecordHeading,
     replaceRecordKeyWithId,
     useAdminErrorToast,
     useAdminToast,
     useSectionBreadcrumb,
-} from '@authup/client-web-admin';
+    useSectionURLs,
+} from '../../composables/index.ts';
+import {
+    useRecordTabs,
+    useRecordViewCrumb,
+} from '../../record/index.ts';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { injectAdminContext } from '../../context/index.ts';
+import RecordTabBar from '../../record/RecordTabBar.vue';
 
 export default defineComponent({
-    components: { VCBreadcrumb, VCIcon },
+    components: {
+        RecordTabBar,
+        VCBreadcrumb,
+        VCIcon,
+    },
     async setup() {
         const toast = useAdminToast();
         const errorToast = useAdminErrorToast();
@@ -38,22 +48,22 @@ export default defineComponent({
         const route = useRoute();
         const router = useRouter();
 
-        // Resolves through inject(), so it has to run before the record fetch
-        // below is awaited.
-        const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.POLICIES);
+        // These resolve through inject(), so they have to run before the
+        // record fetch below is awaited.
+        const context = injectAdminContext();
+        const sectionUrls = useSectionURLs(AdminSectionName.PERMISSIONS);
+        const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.PERMISSIONS);
 
-        const translationsDefault = useTranslations([
-            {
-                namespace: TranslatorTranslationNamespace.COMMON,
-                key: TranslatorTranslationCommonKey.GENERAL,
-            },
-            {
-                namespace: TranslatorTranslationNamespace.ENTITY,
-                key: TranslatorTranslationEntityKey.POLICY,
-                count: 1,
-            },
-        ]);
+        const entityLabel = useTranslation({
+            namespace: TranslatorTranslationNamespace.ENTITY,
+            key: TranslatorTranslationEntityKey.PERMISSION,
+            count: 1,
+        });
 
+        // Resolves permissions through inject(): before the record fetch is awaited.
+        const entityId = ref<string>();
+        const items = useRecordTabs(AdminSectionName.PERMISSIONS, entityId);
+        const viewCrumb = useRecordViewCrumb(AdminSectionName.PERMISSIONS, entityId);
 
         const translate = useTranslate();
         const translateEntityName = useEntityNameTranslator();
@@ -62,55 +72,45 @@ export default defineComponent({
 
         // A record that cannot be loaded sends the visitor back to the
         // collection; the template renders nothing until then (`v-if`).
-        let entity : Ref<Policy | null> = ref(null);
+        let entity : Ref<Permission | null> = ref(null);
 
         try {
             entity = ref(await httpClient
-                .policy
+                .permission
                 .getOne(route.params.id as string)
                 .then((response) => response.data));
         } catch {
-            await router.replace({ path: '/policies' });
+            await router.replace({ path: sectionUrls.overviewUrl });
         }
 
         await replaceRecordKeyWithId(router, route, entity.value?.id);
 
-        const items = computed(() => (entity.value ? [
-            {
-                name: '',
-                icon: 'fa6-solid:arrow-left',
-                url: '/policies',
-            },
-            {
-                name: translationsDefault.general,
-                icon: 'fa6-solid:bars',
-                url: `/policies/${entity.value.id}`,
-            },
-        ] : []));
+        entityId.value = entity.value?.id;
 
         const heading = computed(() => buildRecordHeading(
             entity.value ?? {},
-            (record) => translateEntityName(EntityType.POLICY, record),
+            (record) => translateEntityName(EntityType.PERMISSION, record),
         ));
 
         const breadcrumbItems = computed(() => buildEntityBreadcrumb({
             base: breadcrumbBase.value,
             entity: {
                 label: heading.value.label,
-                url: `/policies/${entity.value?.id}`,
+                url: context.buildRecordURL(AdminSectionName.PERMISSIONS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
             },
             path: route.path,
             tabs: items.value,
+            view: viewCrumb.value,
         }));
 
-        const handleUpdated = async (e: Policy) => {
+        const handleUpdated = async (e: Permission) => {
             if (toast) {
                 toast.show({
                     variant: 'success',
                     body: await translate({
                         namespace: TranslatorTranslationNamespace.APP,
                         key: TranslatorTranslationAppKey.ENTITY_UPDATED,
-                        data: { entity: translationsDefault.policy },
+                        data: { entity: entityLabel.value },
                     }),
                 });
             }
@@ -140,7 +140,7 @@ export default defineComponent({
         <div class="mb-3">
             <h1 class="title no-border mb-0">
                 <VCIcon
-                    name="fa6-solid:scale-balanced"
+                    name="fa6-solid:key"
                     class="me-1"
                 />
                 {{ heading.label }}
@@ -152,12 +152,10 @@ export default defineComponent({
                 {{ heading.subTitle }}
             </p>
         </div>
-        <div class="mb-2">
-            <VCNavItems
-                :data="items"
-                variant="pills"
-            />
-        </div>
+        <RecordTabBar
+            :items="items"
+            data-record-tabs
+        />
 
         <div>
             <RouterView

@@ -149,6 +149,12 @@ describe('server render', () => {
         ['/admin/users', 'href="/admin/users/add"'],
         ['/admin/users/add', '<form'],
         ['/admin/users/u1', 'data-password-open'],
+        ...['roles', 'permissions', 'scopes', 'policies'].flatMap((name) => [
+            [`/admin/${name}`, `href="/admin/${name}/add"`],
+            // the add page shows the way back; the policy form waits for a picked type
+            [`/admin/${name}/add`, `href="/admin/${name}"`],
+            [`/admin/${name}/u1`, `href="/admin/${name}"`],
+        ]),
     ])('renders the page at %s without a DOM', async (path, expected) => {
         const sections = adminSections.filter((section) => section.pages);
 

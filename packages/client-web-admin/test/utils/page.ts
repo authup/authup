@@ -31,6 +31,7 @@ export async function mountAdminPage(path: string, options: MountAdminPageOption
         sections = adminSections.filter((section) => section.pages),
         base,
         handlers,
+        breadcrumbRoot,
         routes = buildAdminRoutes({ sections, base }),
     } = options;
 
@@ -40,5 +41,6 @@ export async function mountAdminPage(path: string, options: MountAdminPageOption
         base,
         handlers,
         routes,
+        breadcrumbRoot,
     });
 }

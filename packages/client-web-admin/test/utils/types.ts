@@ -6,6 +6,7 @@
  */
 
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
+import type { Component } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import type { AdminBreadcrumbRoot } from '../../src/context/index.ts';
 import type { AdminSection } from '../../src/sections/index.ts';
@@ -21,4 +22,18 @@ export type MountWithAdminContextOptions = {
     handlers?: FakeHandlerMap,
 };
 
-export type MountAdminPageOptions = Pick<MountWithAdminContextOptions, 'sections' | 'base' | 'handlers' | 'routes'>;
+export type MountAdminPageOptions = Pick<
+    MountWithAdminContextOptions,
+    'sections' | 'base' | 'handlers' | 'routes' | 'breadcrumbRoot'
+>;
+
+export type SectionPagesFixture = {
+    /** The section name, which is its path too. */
+    section: string,
+    /** The section label of the breadcrumb and the title. */
+    label: string,
+    createPermission: string,
+    form: Component,
+    /** Chosen before the add page renders its form. */
+    picker?: Component,
+};

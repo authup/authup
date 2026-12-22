@@ -1,8 +1,8 @@
 <script lang="ts">
-
 import { AScopeForm } from '@authup/client-web-components';
 import type { Scope } from '@authup/core-kit';
-import { ARecordSummaries, AdminSectionName } from '@authup/client-web-admin';
+import { ARecordSummaries } from '../../record/index.ts';
+import { AdminSectionName } from '../../sections/name.ts';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 
