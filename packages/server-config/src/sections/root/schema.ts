@@ -140,6 +140,7 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
         path: 'redis',
         env: EnvironmentVariable.REDIS,
         readEnv: readEnvBoolOrString,
+        envFile: true,
     },
     smtp: {
         validator: createValidator(serviceType as z.ZodType<SMTPConnectionOptions>),
@@ -148,5 +149,6 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
         path: 'smtp',
         env: EnvironmentVariable.SMTP,
         readEnv: readEnvBoolOrString,
+        envFile: true,
     },
 });
