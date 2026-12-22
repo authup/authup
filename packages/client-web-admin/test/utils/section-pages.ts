@@ -106,7 +106,9 @@ export function describeSectionPages(fixture: SectionPagesFixture) {
 
             const { wrapper } = await mountPage(listPath);
 
-            await vi.waitFor(() => expect(wrapper.find(`a[href="${listPath}/add"]`).attributes('aria-disabled')).toEqual('true'), WAIT);
+            // the button starts disabled; the row link appears once a held permission is granted
+            await vi.waitFor(() => expect(wrapper.find(`a[href="${recordPath}"]`).exists()).toBe(true), WAIT);
+            expect(wrapper.find(`a[href="${listPath}/add"]`).attributes('aria-disabled')).toEqual('true');
 
             wrapper.unmount();
         });
@@ -122,7 +124,7 @@ export function describeSectionPages(fixture: SectionPagesFixture) {
                     { label: 'Admin', to: '/' },
                     { label, to: listPath },
                     { label: 'Alpha Record', to: recordPath },
-                ], 
+                ],
             }), WAIT);
             expect(wrapper.findAll('a').map((el) => el.attributes('href'))).toContain(recordPath);
 

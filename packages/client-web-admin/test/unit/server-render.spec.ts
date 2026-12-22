@@ -8,6 +8,7 @@
  */
 
 import { install } from '@authup/client-web-kit';
+import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { Client } from '@authup/core-kit';
 import vuecs from '@vuecs/core';
@@ -38,7 +39,11 @@ const noop = () => undefined;
 async function render(
     component: Component,
     props: Record<string, unknown>,
-    options: Partial<Pick<AdminContextOptions, 'base' | 'sections'>> & { path?: string, routes?: RouteRecordRaw[] } = {},
+    options: Partial<Pick<AdminContextOptions, 'base' | 'sections'>> & {
+        path?: string,
+        routes?: RouteRecordRaw[],
+        handlers?: FakeHandlerMap,
+    } = {},
 ) {
     const pinia = createPinia();
     const router = createRouter({
@@ -63,6 +68,7 @@ async function render(
         baseURL: 'http://fake.test',
         httpClient: createFakeClient({
             handlers: {
+                ...options.handlers,
                 '*': () => ({
                     data: [],
                     meta: {
@@ -145,15 +151,15 @@ describe('server render', () => {
         expect(html).not.toContain('/clients/test/callback');
     });
 
-    it.each([
-        ['/admin/users', 'href="/admin/users/add"'],
-        ['/admin/users/add', '<form'],
-        ['/admin/users/u1', 'data-password-open'],
-        ...['roles', 'permissions', 'scopes', 'policies'].flatMap((name) => [
-            [`/admin/${name}`, `href="/admin/${name}/add"`],
-            // the add page shows the way back; the policy form waits for a picked type
-            [`/admin/${name}/add`, `href="/admin/${name}"`],
-            [`/admin/${name}/u1`, `href="/admin/${name}"`],
+    it.each<[string, string[]]>([
+        ['/admin/users', ['href="/admin/users/add"']],
+        ['/admin/users/add', ['<form']],
+        ['/admin/users/u1', ['Alpha Record</h1>', 'data-password-open']],
+        ...['roles', 'permissions', 'scopes', 'policies'].flatMap((name) : [string, string[]][] => [
+            [`/admin/${name}`, [`href="/admin/${name}/add"`]],
+            // the policy form waits for a picked type
+            [`/admin/${name}/add`, [`href="/admin/${name}"`, ...(name === 'policies' ? [] : ['<form'])]],
+            [`/admin/${name}/u1`, [`href="/admin/${name}"`, 'Alpha Record</h1>']],
         ]),
     ])('renders the page at %s without a DOM', async (path, expected) => {
         const sections = adminSections.filter((section) => section.pages);
@@ -163,8 +169,19 @@ describe('server render', () => {
             path,
             sections,
             routes: buildAdminRoutes({ sections, base: '/admin' }),
+            handlers: Object.fromEntries(sections.map((section) => [`GET /${section.name}/u1`, () => ({
+                data: {
+                    id: 'u1',
+                    name: 'alpha',
+                    displayName: 'Alpha Record',
+                    type: 'identity',
+                },
+                meta: {},
+            })])),
         });
 
-        expect(html).toContain(expected);
+        for (const part of expected) {
+            expect(html).toContain(part);
+        }
     });
 });
