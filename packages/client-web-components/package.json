@@ -4,6 +4,7 @@
     "version": "1.0.0-beta.82",
     "description": "Vue components for apps built on @authup/client-web-kit: sign-in workflows, entity forms, pickers, lists and embeddable data views.",
     "license": "Apache-2.0",
+    "sideEffects": false,
     "module": "dist/index.mjs",
     "types": "dist/index.d.ts",
     "exports": {
