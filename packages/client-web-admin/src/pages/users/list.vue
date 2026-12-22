@@ -3,8 +3,11 @@ import type { User } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
 import { AEntityCollectionPresentationSwitch, AUsersView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
-import { AEntityActivity } from '@authup/client-web-admin';
-import type { EntityStatsLoadFn } from '@authup/client-web-admin';
+import { useSectionURLs } from '../../composables/index.ts';
+import type { EntityStatsLoadFn } from '../../composables/index.ts';
+import { injectAdminContext } from '../../context/index.ts';
+import { AdminSectionName } from '../../sections/name.ts';
+import { AEntityActivity } from '../../stats/index.ts';
 
 export default defineComponent({
     components: {
@@ -14,13 +17,15 @@ export default defineComponent({
     },
     emits: ['deleted'],
     setup(_props, { emit }) {
+        const context = injectAdminContext();
+        const sectionUrls = useSectionURLs(AdminSectionName.USERS);
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.user.getStats(input);
 
         return {
             handleDeleted: (entity: User) => emit('deleted', entity),
             loadStats,
-            recordTo: (row: User) => `/users/${row.id}`,
+            recordTo: (row: User) => context.buildRecordURL(AdminSectionName.USERS, row.id) ?? sectionUrls.overviewUrl,
         };
     },
 });

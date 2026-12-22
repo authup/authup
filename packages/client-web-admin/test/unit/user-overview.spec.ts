@@ -15,7 +15,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { mountPage } from '../utils/index.ts';
+import { mountAdminPage } from '../utils/index.ts';
 
 vi.mock('@vuecs/overlays', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
@@ -25,23 +25,25 @@ vi.mock('@vuecs/overlays', async (importOriginal) => ({
 const USER_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
 
 async function mountOverview() {
-    const mounted = await mountPage(`/users/${USER_ID}`, {
-        [`GET /users/${USER_ID}`]: () => ({
-            data: {
-                id: USER_ID,
-                name: 'alice',
-                realmId: '9b2da478-4e64-43f7-899d-06f3b717e3a9',
-            },
-            meta: {},
-        }),
-        '*': () => ({
-            data: [],
-            meta: {
-                total: 0,
-                limit: 10,
-                offset: 0,
-            },
-        }),
+    const mounted = await mountAdminPage(`/users/${USER_ID}`, {
+        handlers: {
+            [`GET /users/${USER_ID}`]: () => ({
+                data: {
+                    id: USER_ID,
+                    name: 'alice',
+                    realmId: '9b2da478-4e64-43f7-899d-06f3b717e3a9',
+                },
+                meta: {},
+            }),
+            '*': () => ({
+                data: [],
+                meta: {
+                    total: 0,
+                    limit: 10,
+                    offset: 0,
+                },
+            }),
+        },
     });
 
     await flushPromises();

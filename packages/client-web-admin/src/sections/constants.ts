@@ -147,6 +147,32 @@ export const adminSections : AdminSection[] = [
             PermissionName.USER_DELETE,
         ],
         views: USERS_VIEWS,
+        pages: {
+            collection: {
+                component: () => import('../pages/users/collection.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.USER_READ,
+                    PermissionName.USER_UPDATE,
+                    PermissionName.USER_DELETE,
+                    PermissionName.USER_CREATE,
+                ],
+            },
+            list: () => import('../pages/users/list.vue').then((m) => m.default),
+            add: {
+                component: () => import('../pages/users/add.vue').then((m) => m.default),
+                permissions: [PermissionName.USER_CREATE],
+            },
+            record: {
+                component: () => import('../pages/users/record.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.USER_UPDATE,
+                    PermissionName.USER_ROLE_CREATE,
+                    PermissionName.USER_ROLE_UPDATE,
+                    PermissionName.USER_ROLE_DELETE,
+                ],
+            },
+            overview: () => import('../pages/users/overview.vue').then((m) => m.default),
+        },
     }),
     defineAdminSection({
         name: AdminSectionName.PATHS,

@@ -8,26 +8,33 @@ import { injectHTTPClient, useTranslation } from '@authup/client-web-kit';
 import { useTranslate } from '@ilingo/vue';
 import type { User } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
+import { VCIcon } from '@vuecs/icon';
+import { VCBreadcrumb, VCNavItems } from '@vuecs/navigation';
+import type { Component, Ref } from 'vue';
+import { computed, defineComponent, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import {
-    AdminSectionName,
     buildEntityBreadcrumb,
     buildRecordHeading,
     replaceRecordKeyWithId,
     useAdminErrorToast,
     useAdminToast,
     usePathAncestors,
-    useRecordTabs,
-    useRecordViewCrumb,
     useSectionBreadcrumb,
-} from '@authup/client-web-admin';
-import { VCIcon } from '@vuecs/icon';
-import { VCBreadcrumb } from '@vuecs/navigation';
-import type { Ref } from 'vue';
-import { computed, defineComponent, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+    useSectionURLs,
+} from '../../composables/index.ts';
+import { injectAdminContext } from '../../context/index.ts';
+import { useRecordTabs, useRecordViewCrumb } from '../../record/index.ts';
+import { AdminSectionName } from '../../sections/name.ts';
 
 export default defineComponent({
-    components: { VCBreadcrumb, VCIcon },
+    components: {
+        VCBreadcrumb,
+        VCIcon,
+        // widened: its props name a type @vuecs/navigation does not export,
+        // which the declaration of this page could not reference (TS2883)
+        VCNavItems: VCNavItems as Component,
+    },
     async setup() {
         const toast = useAdminToast();
         const errorToast = useAdminErrorToast();
@@ -35,8 +42,10 @@ export default defineComponent({
         const route = useRoute();
         const router = useRouter();
 
-        // Resolves through inject(), so it has to run before the record fetch
-        // below is awaited.
+        // These resolve through inject(), so they have to run before the
+        // record fetch below is awaited.
+        const context = injectAdminContext();
+        const sectionUrls = useSectionURLs(AdminSectionName.USERS);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.USERS);
         const buildPathAncestors = usePathAncestors();
 
@@ -65,7 +74,7 @@ export default defineComponent({
                 .getOne(route.params.id as string, { fields: ['+email', '+attributes'], relations: ['path'] })
                 .then((response) => response.data));
         } catch {
-            await router.replace({ path: '/users' });
+            await router.replace({ path: sectionUrls.overviewUrl });
         }
 
         await replaceRecordKeyWithId(router, route, entity.value?.id);
@@ -79,7 +88,7 @@ export default defineComponent({
             ancestors: buildPathAncestors(entity.value?.path),
             entity: {
                 label: heading.value.label,
-                url: `/users/${entity.value?.id}`,
+                url: context.buildRecordURL(AdminSectionName.USERS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
             },
             path: route.path,
             tabs: items.value,

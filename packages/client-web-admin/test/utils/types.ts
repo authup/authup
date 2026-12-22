@@ -20,3 +20,5 @@ export type MountWithAdminContextOptions = {
     breadcrumbRoot?: AdminBreadcrumbRoot,
     handlers?: FakeHandlerMap,
 };
+
+export type MountAdminPageOptions = Pick<MountWithAdminContextOptions, 'sections' | 'base' | 'handlers' | 'routes'>;

@@ -18,12 +18,9 @@ import { RouterView, useRoute } from 'vue-router';
 import { useAdminErrorToast } from '../../src/composables/index.ts';
 import {
     ARecordSummaries,
-    ARecordTabPage,
-    ARecordViewPage,
-    RECORD_VIEW_TABS,
     useRecordTabs,
 } from '../../src/record/index.ts';
-import { AdminRouteMetaKey, AdminRouteName } from '../../src/route/index.ts';
+import { AdminRouteName, buildRecordTabRoutes } from '../../src/route/index.ts';
 import type { AdminSection } from '../../src/sections/index.ts';
 import { adminSections } from '../../src/sections/index.ts';
 import { mountWithAdminContext } from './mount.ts';
@@ -53,33 +50,14 @@ function createRecordOverview(section: string) {
     });
 }
 
-const TabIndex = defineComponent({ render: () => null });
-
-/** The record routes a host mounts for a section, without redirects or guards. */
+/** The record routes a host mounts for a section, under its own frame. */
 function createRecordRoutes(section: AdminSection) : RouteRecordRaw {
-    const views = section.views ?? [];
-
     return {
         path: `/${section.path}/:id`,
         component: createRecordFrame(section.name),
         children: [
             { path: '', component: createRecordOverview(section.name) },
-            ...RECORD_VIEW_TABS
-                .filter((tab) => views.some((view) => view.tab === tab))
-                .map((tab) : RouteRecordRaw => ({
-                    path: tab,
-                    component: ARecordTabPage,
-                    props: { section: section.name, tab },
-                    children: [
-                        { path: '', component: TabIndex },
-                        ...views.filter((view) => view.tab === tab).map((view) : RouteRecordRaw => ({
-                            path: view.key,
-                            component: ARecordViewPage,
-                            props: { section: section.name, view: view.key },
-                            meta: { [AdminRouteMetaKey.RECORD_VIEW]: view.key },
-                        })),
-                    ],
-                })),
+            ...buildRecordTabRoutes(section, ''),
         ],
     };
 }

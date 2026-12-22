@@ -1,15 +1,15 @@
 <script lang="ts">
-import { VCFormSection } from '@vuecs/forms';
-
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { useTranslations } from '@authup/client-web-kit';
 import { AUserForm, AUserPasswordForm } from '@authup/client-web-components';
 import type { User } from '@authup/core-kit';
-import { ARecordSummaries, AdminSectionName } from '@authup/client-web-admin';
 import type { PropType } from 'vue';
 import { VCButton } from '@vuecs/button';
+import { VCFormSection } from '@vuecs/forms';
 import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
 import { defineComponent, ref } from 'vue';
+import { ARecordSummaries } from '../../record/index.ts';
+import { AdminSectionName } from '../../sections/name.ts';
 
 export default defineComponent({
     components: {
