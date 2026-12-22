@@ -232,18 +232,12 @@ describe('record shell on every section', () => {
         view.wrapper.unmount();
     });
 
-    it('should show the url generator first on the authorization view, not the overview', async () => {
+    it('should show the url generator first on the authorization view', async () => {
         allow();
 
         const view = await mountSection('clients', '/security/authorization');
 
         await vi.waitFor(() => expect(view.wrapper.find('[data-client-url]').exists()).toBe(true), { timeout: 10_000 });
         view.wrapper.unmount();
-
-        const overview = await mountSection('clients', '');
-
-        await vi.waitFor(() => expect(overview.wrapper.find('[data-record-summaries]').exists()).toBe(true), { timeout: 10_000 });
-        expect(overview.wrapper.find('[data-client-url]').exists()).toBe(false);
-        overview.wrapper.unmount();
     });
 });

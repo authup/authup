@@ -6,6 +6,9 @@
  */
 
 import { PermissionEvaluator } from '@authup/access';
+import { AClientForm } from '@authup/client-web-components';
+import type { AuthorizationCheckPayload } from '@authup/core-http-kit';
+import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
 import {
     afterEach,
@@ -18,9 +21,17 @@ import {
 } from 'vitest';
 import { mountPage, warmRecordViews } from '../utils/index.ts';
 
+const toast = vi.hoisted(() => vi.fn());
+
+vi.mock('@vuecs/overlays', async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useToast: () => ({ add: toast }),
+    useAlertDialog: () => async () => true,
+}));
+
 const ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
 
-async function mountSection(section: string, suffix: string) {
+async function mountSection(section: string, suffix: string, handlers: FakeHandlerMap = {}) {
     const mounted = await mountPage(`/${section}/${ID}${suffix}`, {
         [`GET /${section}/${ID}`]: () => ({
             data: {
@@ -39,6 +50,7 @@ async function mountSection(section: string, suffix: string) {
                 offset: 0,
             },
         }),
+        ...handlers,
     });
 
     await flushPromises();
@@ -60,6 +72,7 @@ describe('record pages', () => {
 
     afterEach(() => {
         vi.restoreAllMocks();
+        toast.mockClear();
     });
 
     it.each([
@@ -141,6 +154,99 @@ describe('record pages', () => {
         const { wrapper, router } = await mountSection('clients', path);
 
         expect(router.currentRoute.value.path).toEqual(`/clients/${ID}/security/authorization`);
+        wrapper.unmount();
+    });
+
+    it.each([
+        'users',
+        'clients',
+        'roles',
+        'permissions',
+        'scopes',
+        'identity-providers',
+        'sessions',
+    ])('should show the summaries of the record on the overview of /%s/:id', async (section) => {
+        const { wrapper } = await mountSection(section, '');
+
+        await vi.waitFor(() => expect(wrapper.find('[data-record-summaries]').exists()).toBe(true), { timeout: 4_000 });
+        // the link names both the section and the record the page passed on
+        await vi.waitFor(() => expect(wrapper.find('[data-record-summary="events"] a').attributes('href'))
+            .toEqual(`/${section}/${ID}/activity/events`));
+
+        wrapper.unmount();
+    });
+
+    it('should show no url generator on the client overview', async () => {
+        const { wrapper } = await mountSection('clients', '');
+
+        await vi.waitFor(() => expect(wrapper.findComponent(AClientForm).exists()).toBe(true), { timeout: 4_000 });
+        expect(wrapper.find('[data-client-url]').exists()).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it('should count the realm of the page on the realm overview', async () => {
+        const { wrapper, httpClient } = await mountSection('realms', '', {
+            [`GET /realms/${ID}`]: () => ({
+                data: { id: ID, name: 'subject' },
+                meta: {
+                    endpoints: {
+                        issuer: 'http://localhost/realms/subject',
+                        openidConfiguration: 'http://localhost/realms/subject/.well-known/openid-configuration',
+                        jwks: 'http://localhost/realms/subject/jwks',
+                    },
+                },
+            }),
+            'POST /authorization/check': (request) => {
+                const { names = [], targetRealms } = request.body as AuthorizationCheckPayload;
+
+                return names.map((name) => ({ name, targetRealms: Array.isArray(targetRealms) ? targetRealms : [] }));
+            },
+        });
+
+        await vi.waitFor(() => expect(wrapper.find('[data-realm-count="users"]').exists()).toBe(true), { timeout: 4_000 });
+
+        const reads = httpClient.requests.filter((request) => request.method === 'GET' && request.url.startsWith('users'));
+
+        expect(reads.length).toBeGreaterThan(0);
+        expect(reads.every((request) => decodeURIComponent(request.url).includes(ID))).toBe(true);
+
+        wrapper.unmount();
+    });
+
+    it('should show an error toast when a view action is refused', async () => {
+        const junctionId = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+        const { wrapper } = await mountSection('users', '/access/roles', {
+            'GET /user-roles': () => ({
+                data: [{
+                    id: junctionId,
+                    userId: ID,
+                    roleId: 'r1',
+                    role: { id: 'r1', name: 'admin-role' },
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                }],
+                meta: {
+                    total: 1,
+                    limit: 10,
+                    offset: 0,
+                },
+            }),
+            [`DELETE /user-roles/${junctionId}`]: () => {
+                throw new Error('forbidden');
+            },
+        });
+
+        const removeButton = () => wrapper.findAll('table button').find((button) => button.text() === 'Remove');
+
+        await vi.waitFor(() => expect(removeButton()).toBeDefined(), { timeout: 4_000 });
+        expect(toast).not.toHaveBeenCalled();
+
+        await removeButton()!.trigger('click');
+
+        await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ color: 'warning' })));
+        expect(toast).toHaveBeenCalledTimes(1);
+
         wrapper.unmount();
     });
 });
