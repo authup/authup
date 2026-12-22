@@ -111,7 +111,7 @@ describe('session page', () => {
         await vi.waitFor(() => expect(wrapper.find('h1').text()).toContain('alice'), { timeout: 10_000 });
 
         expect(wrapper.find('[data-session-status]').text()).toEqual('Active');
-        expect(wrapper.find('.sub-title').text()).toEqual('Firefox 147 · macOS');
+        expect(wrapper.find('.a-sub-title').text()).toEqual('Firefox 147 · macOS');
         expect(wrapper.find('[data-record-tabs]').text()).toContain('Security');
         expect(wrapper.find('[data-record-tabs]').text()).toContain('Activity');
 

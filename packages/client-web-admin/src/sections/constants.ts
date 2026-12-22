@@ -19,7 +19,7 @@ import {
     SESSIONS_VIEWS,
     USERS_VIEWS,
 } from '../record/registry.ts';
-import { AdminRouteName } from '../route/constants.ts';
+import { AdminRouteMetaKey, AdminRouteName } from '../route/constants.ts';
 import { defineAdminSection } from './module.ts';
 import { AdminSectionName } from './name.ts';
 import type { AdminSection } from './types.ts';
@@ -111,7 +111,7 @@ export const adminSections : AdminSection[] = [
             path: buildAdminSectionURL(base, section, 'test', 'callback'),
             name: AdminRouteName.CLIENT_TEST_CALLBACK,
             component: () => import('../pages/clients/test-callback.vue').then((m) => m.default),
-            meta: meta(),
+            meta: { ...meta(), [AdminRouteMetaKey.IGNORE_AUTHORIZATION_CODE]: true },
         }],
     }),
     defineAdminSection({

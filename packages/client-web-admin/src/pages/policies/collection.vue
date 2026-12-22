@@ -23,9 +23,11 @@ import {
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import { defineComponent } from 'vue';
+import PageOutlet from '../../route/PageOutlet.ts';
 
 export default defineComponent({
     components: {
+        PageOutlet,
         AContentAction,
         VCBreadcrumb,
         VCIcon,
@@ -105,7 +107,7 @@ export default defineComponent({
                         class="me-1"
                     /> {{ translationsDefault.policy }}
                 </h1>
-                <p class="sub-title">
+                <p class="a-sub-title">
                     {{ translationsApp.policyDescription }}
                 </p>
             </div>
@@ -115,7 +117,7 @@ export default defineComponent({
                 :add-disabled="!hasAddPermission"
             />
         </div>
-        <RouterView
+        <PageOutlet
             @deleted="handleDeleted"
             @failed="handleFailed"
         />

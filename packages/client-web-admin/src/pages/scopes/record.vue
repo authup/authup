@@ -34,9 +34,11 @@ import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { injectAdminContext } from '../../context/index.ts';
 import RecordTabBar from '../../record/RecordTabBar.vue';
+import PageOutlet from '../../route/PageOutlet.ts';
 
 export default defineComponent({
     components: {
+        PageOutlet,
         RecordTabBar,
         VCBreadcrumb,
         VCIcon,
@@ -146,7 +148,7 @@ export default defineComponent({
             </h1>
             <p
                 v-if="heading.subTitle"
-                class="sub-title"
+                class="a-sub-title"
             >
                 {{ heading.subTitle }}
             </p>
@@ -156,7 +158,7 @@ export default defineComponent({
             data-record-tabs
         />
         <div>
-            <RouterView
+            <PageOutlet
                 :entity="entity"
                 @updated="handleUpdated"
                 @failed="handleFailed"

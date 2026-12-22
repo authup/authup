@@ -417,7 +417,7 @@ export default defineComponent({
                         class="me-1"
                     /> {{ translations.dashboard }}
                 </h1>
-                <p class="sub-title">
+                <p class="a-sub-title">
                     {{ translations.dashboardDescription }}
                 </p>
             </div>

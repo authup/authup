@@ -23,9 +23,11 @@ import {
     useSectionURLs,
 } from '../../composables/index.ts';
 import { AdminSectionName } from '../../sections/name.ts';
+import PageOutlet from '../../route/PageOutlet.ts';
 
 export default defineComponent({
     components: {
+        PageOutlet,
         AContentAction,
         VCBreadcrumb,
         VCIcon,
@@ -103,7 +105,7 @@ export default defineComponent({
                         class="me-1"
                     /> {{ translationsDefault.realm }}
                 </h1>
-                <p class="sub-title">
+                <p class="a-sub-title">
                     {{ translationsApp.realmDescription }}
                 </p>
             </div>
@@ -113,7 +115,7 @@ export default defineComponent({
                 :add-disabled="!hasAddPermission"
             />
         </div>
-        <RouterView
+        <PageOutlet
             @deleted="handleDeleted"
             @failed="handleFailed"
         />

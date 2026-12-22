@@ -28,7 +28,7 @@ npm install @authup/client-web-admin @authup/client-web-components @authup/clien
 - ESM only, Vue 3. Every module renders on a server (no `window` or `document` at setup).
 - Peer dependencies: `vue`, `vue-router`, `pinia`, `@ilingo/vue` and the vuecs packages `@vuecs/core`, `@vuecs/button`, `@vuecs/elements`, `@vuecs/forms`, `@vuecs/icon`, `@vuecs/link`, `@vuecs/navigation`, `@vuecs/overlays`.
 - The package reads the store, HTTP client and translator of [`@authup/client-web-kit`](../client-web-kit), and its pages render the views of [`@authup/client-web-components`](../client-web-components). [Host plugins](#host-plugins) lists what your app installs for both.
-- The page headings use the classes `title`, `no-border` and `sub-title`, which `@authup/client-web-components-theme` does not style. Import the stylesheet of [`@authup/client-web-theme`](../client-web-theme) as well, or style these three classes yourself.
+- The page headings use the classes `title` and `no-border`, which `@authup/client-web-components-theme` does not style. Import the stylesheet of [`@authup/client-web-theme`](../client-web-theme) as well, or style these two classes yourself.
 
 ## Quick start
 
@@ -71,18 +71,26 @@ provideAdminContext(app, {
 });
 ```
 
-Give `buildAdminRoutes` and `provideAdminContext` the same `sections` and `base`. Your root component, `App.ts` here, calls `provideRecordLinks()`, so the kit's record views link to the sections you mounted, and wraps the `<RouterView>` in `<Suspense>`, since the record pages use `async setup()`:
+Give `buildAdminRoutes` and `provideAdminContext` the same `sections` and `base`. Your root component, `App.ts` here, calls `provideRecordLinks()`, so the kit's record views link to the sections you mounted, and wraps the `<RouterView>` in `<Suspense>`, since the record pages use `async setup()`. The page is keyed by the route params, since a record page loads its record once:
 
 ```ts
 import { provideRecordLinks } from '@authup/client-web-admin';
 import { Suspense, defineComponent, h } from 'vue';
+import type { VNode } from 'vue';
+import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import { RouterView } from 'vue-router';
+
+type RouterViewSlot = { Component?: VNode, route: RouteLocationNormalizedLoaded };
 
 export default defineComponent({
     setup() {
         provideRecordLinks();
 
-        return () => h(Suspense, null, { default: () => h(RouterView) });
+        return () => h(Suspense, null, {
+            default: () => h(RouterView, null, {
+                default: ({ Component: page, route }: RouterViewSlot) => page && h(page, { key: JSON.stringify(route.params) }),
+            }),
+        });
     },
 });
 ```
@@ -135,6 +143,25 @@ export function installHostPlugins(app: App, router: Router) {
 - **Record view permissions are checked by the package.** A view route carries its key as `recordView`, and a view the session may not see hands over to its tab.
 
 Authup's console applies this rule: a session is required when any route in `to.matched` carries `requireLoggedIn`. Then every route in `to.matched` with a non-empty `requirePermissions` must pass, and a list passes when the session holds any one of its permissions. It evaluates each list with `store.permissionEvaluator.preEvaluateOneOf({ name: permissions, data })`, where `data` is a `PolicyData` of `@authup/access` carrying the signed-in user as `identity`. The call throws on a denial. It names no record, so the pages and the API still decide about the single record.
+
+### In a Nuxt app
+
+Add the routes to the file-based pages in `router.options.ts`. Nuxt reads it from the source directory, or from `app/` when `pages/` sits at the project root:
+
+```ts
+import { buildAdminRoutes } from '@authup/client-web-admin';
+import type { RouterConfig } from '@nuxt/schema';
+import { sections } from '../config/admin';
+
+export default {
+    routes: (routes) => [
+        ...routes,
+        ...buildAdminRoutes({ sections, base: '/admin' }),
+    ],
+} satisfies RouterConfig;
+```
+
+Call `provideAdminContext` in a plugin and `provideRecordLinks()` in `app.vue`. `<NuxtPage>` supplies the `<Suspense>` and the page key, and the middleware of [`@authup/client-web-nuxt`](../client-web-nuxt) applies the route access rule.
 
 ## Sections
 
@@ -360,7 +387,7 @@ type RecordView = {
 |-------|---------|
 | Sections | `adminSections`, `AdminSectionName`, `defineAdminSection`, `pickAdminSections`, `omitAdminSections`, `findAdminSection`, `normalizeAdminBase`, `buildAdminSectionURL`, `buildAdminSectionURLs`; types `AdminSection`, `AdminSectionLabel`, `AdminSectionURLs` |
 | Context | `provideAdminContext`, `injectAdminContext`, `AdminContext`; types `IAdminContext`, `AdminContextOptions`, `AdminContextConfig`, `AdminBreadcrumbRoot` |
-| Routes | `buildAdminRoutes`, `buildRecordTabRoutes`, `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `recordView`), `AdminRouteName`; types `AdminRoutesOptions`, `RecordTabRoutesOptions`, `AdminSectionPage`, `AdminSectionPages`, `AdminSectionRoutesContext` |
+| Routes | `buildAdminRoutes`, `buildRecordTabRoutes`, `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `ignoreAuthorizationCode`, `recordView`), `AdminRouteName`; types `AdminRoutesOptions`, `RecordTabRoutesOptions`, `AdminSectionPage`, `AdminSectionPages`, `AdminSectionRoutesContext` |
 | Navigation | `buildAdminNavigation`; types `AdminNavigationOptions`, `AdminNavigationItemMeta` |
 | Page building blocks | the values of [Page building blocks](#page-building-blocks); types `SectionBreadcrumbOptions`, `BreadcrumbChild`, `EntityBreadcrumbContext`, `EntityBreadcrumbAncestor`, `RecordNamed`, `RecordHeading`, `ToastShowOptions`, `EntityStatsOptions`, `EntityStats`, `EntityStatsLoadFn`, `EntityStatsLoadQuery`, `EntityStatsResponseLike`, `EntityStatsWindow`, `EntityStatsWindowEntry`, `StatsWindowCoverage`, `EventStatsOptions`, `EventStats`, `EventStatsWindow`, `EventStatsWindowEntry` |
 | Record views | `ARecordViewNav`, `ARecordSummaries`, `ARealmCounts`, `useVisibleViews`, `useRecordTabs`, `useRecordViewRoute`, `useRecordViewCrumb`, `RECORD_VIEW_TABS`; types `RecordView`, `RecordTab`, `RecordViewTab`, `VisibleViews` |
@@ -370,10 +397,10 @@ The page components are not exported: they are reached through `section.pages`.
 ## Notes
 
 - **No styles.** The package ships no CSS. The stylesheet of [`@authup/client-web-components-theme`](../client-web-components-theme) scans it for class names.
-- **Heading classes.** `title`, `no-border` and `sub-title` on the page headings are styled by [`@authup/client-web-theme`](../client-web-theme) alone. A host that does not import it styles them itself, or the headings and descriptions render as plain text.
+- **Heading classes.** `title` and `no-border` on the page headings are styled by [`@authup/client-web-theme`](../client-web-theme) alone. A host that does not import it styles them itself, or the headings render as plain text. The description below (`a-sub-title`) comes with `@authup/client-web-components-theme`.
 - **No icon data.** A host that bundles its icons (`NuxtIconBundle` or its own registration) has to scan this package's `dist/` too, or icons render as empty slots without a build error.
 - **Toasts and dialogs.** Render one `<VCToaster>` and one `<VCAlertDialogProvider>` in your shell. The components here raise toasts and confirmations through `@vuecs/overlays`.
-- **Client sign-in test.** The clients section's authorization view runs a sign-in against your app. `buildAdminRoutes` registers its callback route, `<base>/clients/test/callback`, named `AdminRouteName.CLIENT_TEST_CALLBACK`. A route guard that treats `?code=` as a login must skip that route. A host that builds its own routes and registers none sees the test disabled, with a hint.
+- **Client sign-in test.** The clients section's authorization view runs a sign-in against your app. `buildAdminRoutes` registers its callback route, `<base>/clients/test/callback`, named `AdminRouteName.CLIENT_TEST_CALLBACK`. It carries `ignoreAuthorizationCode` in its `meta`: a route guard that redeems a `?code=` as a login must skip it. The middleware of `@authup/client-web-nuxt` does. A host that builds its own routes and registers none sees the test disabled, with a hint.
 - **An unmounted section is not an error for links.** A record link, a breadcrumb ancestor or a summary that points at a section you did not mount renders as plain text.
 - **Realm scope.** Collections follow the realm the kit's store manages (`realmManagementId`). A host without a realm switcher shows the session's own realm.
 

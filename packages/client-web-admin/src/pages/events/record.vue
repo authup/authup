@@ -136,7 +136,7 @@ export default defineComponent({
                     class="me-1"
                 /> {{ label }}
             </h1>
-            <p class="sub-title">
+            <p class="a-sub-title">
                 {{ subTitle }}
             </p>
         </div>

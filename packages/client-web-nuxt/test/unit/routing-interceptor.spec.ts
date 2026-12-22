@@ -8,6 +8,7 @@
 import {
     StoreAuthStatus,
     clearAuthorizationRequest,
+    loadAuthorizationRequest,
     provideStoreFactory,
     saveAuthorizationRequest,
 } from '@authup/client-web-kit';
@@ -127,6 +128,23 @@ describe('RoutingInterceptor', () => {
             expect(store.exchangeAuthorizationCode).not.toHaveBeenCalled();
             expect(result?.path).toEqual('/login/callback');
             expect(result?.query).toEqual({});
+        });
+
+        it('should leave a code to a route that handles it itself', async () => {
+            const { interceptor, store } = createInterceptor();
+
+            const result = await interceptor.execute(
+                createRoute({
+                    path: '/admin/clients/test/callback',
+                    query: { code: 'the-code', state: 'another-state' },
+                    matched: [{ meta: { [RouteMetaKey.IGNORE_AUTHORIZATION_CODE]: true } }] as never,
+                }),
+                createRoute({ path: '/' }),
+            );
+
+            expect(store.exchangeAuthorizationCode).not.toHaveBeenCalled();
+            expect(loadAuthorizationRequest()?.state).toEqual('the-state');
+            expect(result).toBeUndefined();
         });
 
         it('should land on the destination carried by the callback query', async () => {

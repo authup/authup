@@ -13,9 +13,14 @@ import {
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import { defineComponent } from 'vue';
+import PageOutlet from '../../route/PageOutlet.ts';
 
 export default defineComponent({
-    components: { VCBreadcrumb, VCIcon },
+    components: {
+        PageOutlet,
+        VCBreadcrumb,
+        VCIcon,
+    },
     setup() {
         const breadcrumbItems = useSectionBreadcrumb(AdminSectionName.EVENTS);
 
@@ -59,11 +64,11 @@ export default defineComponent({
                     class="me-1"
                 /> {{ translationsDefault.event }}
             </h1>
-            <p class="sub-title">
+            <p class="a-sub-title">
                 {{ translationsApp.eventDescription }}
             </p>
         </div>
-        <RouterView
+        <PageOutlet
             @failed="handleFailed"
         />
     </div>

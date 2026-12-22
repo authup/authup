@@ -16,6 +16,7 @@ declare module 'vue-router' {
         [AdminRouteMetaKey.REQUIRED_LOGGED_OUT]?: boolean,
         /** The page opens when the actor holds any of them. */
         [AdminRouteMetaKey.REQUIRED_PERMISSIONS]?: string[],
+        [AdminRouteMetaKey.IGNORE_AUTHORIZATION_CODE]?: boolean,
         /** The key of the record view a route opens. */
         [AdminRouteMetaKey.RECORD_VIEW]?: string,
     }

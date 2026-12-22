@@ -10,4 +10,7 @@ export enum RouteMetaKey {
     REQUIRE_LOGGED_OUT = 'requireLoggedOut',
 
     REQUIRE_PERMISSIONS = 'requirePermissions',
+
+    /** The route handles a `?code=` itself, so the middleware does not redeem it as a login. */
+    IGNORE_AUTHORIZATION_CODE = 'ignoreAuthorizationCode',
 }

@@ -6,6 +6,7 @@ import { injectAdminContext } from '../context/index.ts';
 import { useRecordViewRoute, useVisibleViews } from './composable.ts';
 import type { RecordViewTab } from './types.ts';
 import RecordViewNav from './RecordViewNav.vue';
+import PageOutlet from '../route/PageOutlet.ts';
 
 /**
  * The frame of one record tab: its view switch and the route of the open
@@ -13,7 +14,7 @@ import RecordViewNav from './RecordViewNav.vue';
  * actor sees nothing of lands on the record's Overview.
  */
 export default defineComponent({
-    components: { RecordViewNav },
+    components: { PageOutlet, RecordViewNav },
     inheritAttrs: false,
     props: {
         section: {
@@ -61,10 +62,12 @@ export default defineComponent({
             :tab="tab"
             :entity-id="entity.id"
         />
-        <!-- Keyed by path: sibling view routes share one component, which
-             would otherwise be reused with the first view it set up. -->
-        <RouterView
-            :key="$route.path"
+        <!-- Sibling view routes share one component, so the outlet remounts
+             it per path. The outlet itself belongs to one tab route, while
+             every tab reuses this frame, so it is keyed by the tab. -->
+        <PageOutlet
+            :key="tab"
+            keyed
             :entity="entity"
             v-bind="$attrs"
         />
