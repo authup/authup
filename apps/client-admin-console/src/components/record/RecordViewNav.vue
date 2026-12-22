@@ -1,12 +1,12 @@
 <script lang="ts">
 import { useTranslations } from '@authup/client-web-kit';
+import type { AdminSectionName } from '@authup/client-web-admin';
 import { VCButton } from '@vuecs/button';
 import { VCLink } from '@vuecs/link';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import { useRecordViewRoute, useVisibleViews } from '../../composables/record-views.ts';
 import { RecordViewSections } from '../../config/layout/record-views.ts';
-import type { LayoutSection } from '../../config/layout/sections.ts';
 import type { RecordViewTab } from '../../config/layout/types.ts';
 
 /** The view switch of one record tab: a link per view the actor may see, none for a single view. */
@@ -14,7 +14,7 @@ export default defineComponent({
     components: { VCButton },
     props: {
         section: {
-            type: String as PropType<LayoutSection>,
+            type: String as PropType<AdminSectionName>,
             required: true,
         },
         tab: {

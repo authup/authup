@@ -6,15 +6,11 @@
  */
 
 import { PermissionName } from '@authup/core-kit';
+import { AdminSectionName } from '@authup/client-web-admin';
 import type { RouteRecordRaw, Router } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
 import { defineComponent } from 'vue';
-import {
-    LayoutKey,
-    LayoutSection,
-    RECORD_VIEW_TABS,
-    RecordViewSections,
-} from './config/layout/index.ts';
+import { LayoutKey, RECORD_VIEW_TABS, RecordViewSections } from './config/layout/index.ts';
 
 declare module 'vue-router' {
     interface RouteMeta {
@@ -57,7 +53,7 @@ const TabIndex = defineComponent({ render: () => null });
  * per-relation route and every `?view=` link onto its tab and view, so
  * bookmarks keep working.
  */
-function recordTabRoutes(section: LayoutSection) : RouteRecordRaw[] {
+function recordTabRoutes(section: AdminSectionName) : RouteRecordRaw[] {
     const views = RecordViewSections[section] ?? [];
     const tabs = RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
 
@@ -175,7 +171,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.CLIENT_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/clients/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.CLIENTS),
+            ...recordTabRoutes(AdminSectionName.CLIENTS),
         ],
     },
 
@@ -212,7 +208,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.IDENTITY_PROVIDER_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/identity-providers/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.IDENTITY_PROVIDERS),
+            ...recordTabRoutes(AdminSectionName.IDENTITY_PROVIDERS),
         ],
     },
 
@@ -279,7 +275,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.PERMISSION_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/permissions/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.PERMISSIONS),
+            ...recordTabRoutes(AdminSectionName.PERMISSIONS),
         ],
     },
 
@@ -351,7 +347,7 @@ export const routes : RouteRecordRaw[] = [
         ]),
         children: [
             { path: '', component: () => import('./pages/roles/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.ROLES),
+            ...recordTabRoutes(AdminSectionName.ROLES),
         ],
     },
 
@@ -374,7 +370,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.SCOPE_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/scopes/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.SCOPES),
+            ...recordTabRoutes(AdminSectionName.SCOPES),
         ],
     },
 
@@ -392,7 +388,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.SESSION_READ]),
         children: [
             { path: '', component: () => import('./pages/sessions/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.SESSIONS),
+            ...recordTabRoutes(AdminSectionName.SESSIONS),
         ],
     },
 
@@ -439,7 +435,7 @@ export const routes : RouteRecordRaw[] = [
         ]),
         children: [
             { path: '', component: () => import('./pages/users/[id]/index.vue') },
-            ...recordTabRoutes(LayoutSection.USERS),
+            ...recordTabRoutes(AdminSectionName.USERS),
         ],
     },
 

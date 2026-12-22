@@ -25,6 +25,7 @@
     },
     "devDependencies": {
         "@authup/access": "^1.0.0-beta.82",
+        "@authup/client-web-admin": "^1.0.0-beta.82",
         "@authup/client-web-components": "^1.0.0-beta.82",
         "@authup/client-web-components-theme": "^1.0.0-beta.82",
         "@authup/client-web-kit": "^1.0.0-beta.82",

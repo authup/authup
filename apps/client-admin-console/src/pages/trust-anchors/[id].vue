@@ -5,12 +5,12 @@ import { ATrustAnchorForm } from '@authup/client-web-components';
 import type { TrustAnchor } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationEntityKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { extendObject } from '@authup/kit';
+import { AdminSectionName } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { buildRecordHeading, replaceRecordKeyWithId } from '../../composables/record.ts';
-import { LayoutSection } from '../../config/layout/index.ts';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
 import { useErrorToast } from '../../composables/error.ts';
@@ -28,7 +28,7 @@ export default defineComponent({
 
         // Resolves through inject(), so it has to run before the record fetch
         // below is awaited.
-        const breadcrumbBase = useSectionBreadcrumb(LayoutSection.TRUST_ANCHORS);
+        const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.TRUST_ANCHORS);
 
         // Same rule, and the reason this page used to answer 500 on a server
         // render: these sat below the await, where `inject()` no longer

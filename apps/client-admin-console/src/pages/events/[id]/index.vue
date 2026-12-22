@@ -14,13 +14,13 @@ import {
 } from '@authup/client-web-components';
 import type { EventReferenceNames } from '@authup/client-web-components';
 import { TranslatorTranslationEntityKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import { AdminSectionName } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../../composables/breadcrumb.ts';
-import { LayoutSection } from '../../../config/layout/index.ts';
 
 /**
  * An event: what happened to which records, who did it and from where. The
@@ -38,7 +38,7 @@ export default defineComponent({
 
         // Resolves through inject(), so it has to run before the record fetch
         // below is awaited.
-        const breadcrumbBase = useSectionBreadcrumb(LayoutSection.EVENTS);
+        const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.EVENTS);
 
         // The entity nouns a reference may carry, by their key.
         const entityLabels = useTranslations(Object.values(TranslatorTranslationEntityKey).map((key) => ({

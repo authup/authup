@@ -9,6 +9,7 @@
     "apps/server-auth-console": "1.0.0-beta.82",
     "apps/server-core": "1.0.0-beta.82",
     "packages/access": "1.0.0-beta.82",
+    "packages/client-web-admin": "1.0.0-beta.82",
     "packages/client-web-components": "1.0.0-beta.82",
     "packages/client-web-components-theme": "1.0.0-beta.82",
     "packages/client-web-kit": "1.0.0-beta.82",

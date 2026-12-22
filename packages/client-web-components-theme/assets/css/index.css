@@ -175,6 +175,9 @@
  */
 @source "../../../client-web-components/dist";
 @source "../../../client-web-components/src";
+/* @authup/client-web-admin, scanned the same way. */
+@source "../../../client-web-admin/dist";
+@source "../../../client-web-admin/src";
 /*
  * `@vuecs/*` — element class maps applied at runtime via the theme
  * manager (e.g. `formInput.classes.root = "block w-full rounded-md ..."`).

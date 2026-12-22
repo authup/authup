@@ -14,12 +14,12 @@ import { useTranslate } from '@ilingo/vue';
 import type { Policy } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
+import { AdminSectionName } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { buildRecordHeading, replaceRecordKeyWithId } from '../../composables/record.ts';
-import { LayoutSection } from '../../config/layout/index.ts';
 import { useRoute, useRouter } from 'vue-router';
 import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
 import { useErrorToast } from '../../composables/error.ts';
@@ -36,7 +36,7 @@ export default defineComponent({
 
         // Resolves through inject(), so it has to run before the record fetch
         // below is awaited.
-        const breadcrumbBase = useSectionBreadcrumb(LayoutSection.POLICIES);
+        const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.POLICIES);
 
         const translationsDefault = useTranslations([
             {

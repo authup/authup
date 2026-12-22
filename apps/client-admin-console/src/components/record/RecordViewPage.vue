@@ -10,7 +10,7 @@ import {
 import { useRouter } from 'vue-router';
 import { useVisibleViews } from '../../composables/record-views.ts';
 import { RecordViewSections } from '../../config/layout/record-views.ts';
-import type { LayoutSection } from '../../config/layout/sections.ts';
+import type { AdminSectionName } from '@authup/client-web-admin';
 
 /**
  * One record view, opened by its own route. It mounts once every permission
@@ -22,7 +22,7 @@ export default defineComponent({
     inheritAttrs: false,
     props: {
         section: {
-            type: String as PropType<LayoutSection>,
+            type: String as PropType<AdminSectionName>,
             required: true,
         },
         view: {

@@ -8,25 +8,26 @@
 import { usePermissionCheck } from '@authup/client-web-kit';
 import { provideRecordLinkResolver } from '@authup/client-web-components';
 import { EntityType } from '@authup/core-kit';
+import { AdminSectionName } from '@authup/client-web-admin';
 import type { Ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { LayoutKey, LayoutSection } from '../config/layout/index.ts';
+import { LayoutKey } from '../config/layout/index.ts';
 
 /** The section whose record page shows a record of the type. */
-const RECORD_SECTIONS : Partial<Record<`${EntityType}`, LayoutSection>> = {
-    [EntityType.CLIENT]: LayoutSection.CLIENTS,
-    [EntityType.EVENT]: LayoutSection.EVENTS,
-    [EntityType.IDENTITY_PROVIDER]: LayoutSection.IDENTITY_PROVIDERS,
-    [EntityType.KEY]: LayoutSection.KEYS,
-    [EntityType.PATH]: LayoutSection.PATHS,
-    [EntityType.PERMISSION]: LayoutSection.PERMISSIONS,
-    [EntityType.POLICY]: LayoutSection.POLICIES,
-    [EntityType.REALM]: LayoutSection.REALMS,
-    [EntityType.ROLE]: LayoutSection.ROLES,
-    [EntityType.SCOPE]: LayoutSection.SCOPES,
-    [EntityType.SESSION]: LayoutSection.SESSIONS,
-    [EntityType.TRUST_ANCHOR]: LayoutSection.TRUST_ANCHORS,
-    [EntityType.USER]: LayoutSection.USERS,
+const RECORD_SECTIONS : Partial<Record<`${EntityType}`, AdminSectionName>> = {
+    [EntityType.CLIENT]: AdminSectionName.CLIENTS,
+    [EntityType.EVENT]: AdminSectionName.EVENTS,
+    [EntityType.IDENTITY_PROVIDER]: AdminSectionName.IDENTITY_PROVIDERS,
+    [EntityType.KEY]: AdminSectionName.KEYS,
+    [EntityType.PATH]: AdminSectionName.PATHS,
+    [EntityType.PERMISSION]: AdminSectionName.PERMISSIONS,
+    [EntityType.POLICY]: AdminSectionName.POLICIES,
+    [EntityType.REALM]: AdminSectionName.REALMS,
+    [EntityType.ROLE]: AdminSectionName.ROLES,
+    [EntityType.SCOPE]: AdminSectionName.SCOPES,
+    [EntityType.SESSION]: AdminSectionName.SESSIONS,
+    [EntityType.TRUST_ANCHOR]: AdminSectionName.TRUST_ANCHORS,
+    [EntityType.USER]: AdminSectionName.USERS,
 };
 
 /**
@@ -36,10 +37,10 @@ const RECORD_SECTIONS : Partial<Record<`${EntityType}`, LayoutSection>> = {
  * link and its destination cannot disagree. Resolves permissions through
  * `inject()`: call it synchronously in `setup()`.
  */
-export function useRecordLink(sections: LayoutSection[]) : (section: LayoutSection, id: string | null | undefined) => string | undefined {
+export function useRecordLink(sections: AdminSectionName[]) : (section: AdminSectionName, id: string | null | undefined) => string | undefined {
     const router = useRouter();
 
-    const checks = new Map<LayoutSection, Ref<boolean>[]>(sections.map((section) => [
+    const checks = new Map<AdminSectionName, Ref<boolean>[]>(sections.map((section) => [
         section,
         router.resolve(`/${section}/record`).matched
             .map((match) => match.meta?.[LayoutKey.REQUIRED_PERMISSIONS] as string[] | undefined)

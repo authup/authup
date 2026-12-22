@@ -13,12 +13,12 @@ import {
     TranslatorTranslationAppKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
+import type { AdminSectionName } from '@authup/client-web-admin';
+import { adminSections, buildAdminSectionURLs, findAdminSection } from '@authup/client-web-admin';
 import type { BreadcrumbItem, NavigationItem } from '@vuecs/navigation';
 import type { ComputedRef } from 'vue';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import type { LayoutSection } from '../config/layout/index.ts';
-import { LayoutSections, buildSectionURLs } from '../config/layout/index.ts';
 
 const HOME_URL = '/';
 const HOME_ICON = 'fa6-solid:house';
@@ -62,7 +62,7 @@ function normalizePath(value: string) : string {
  * the same route the sidebar's first entry points at.
  *
  * Route, icon and label of the section crumb come from the section descriptor
- * (`LayoutSections`), so a page cannot spell them differently than the sidebar.
+ * (`adminSections`), so a page cannot spell them differently than the sidebar.
  *
  * Detail pages do NOT use this: their trail names resolved entities
  * (`Clients > acme-app > Roles`), which has to be built from the loaded record
@@ -74,17 +74,18 @@ function normalizePath(value: string) : string {
  * which no longer sees the component once the setup context is lost.
  */
 export function useSectionBreadcrumb(
-    section: `${LayoutSection}`,
+    section: `${AdminSectionName}`,
     options: SectionBreadcrumbOptions = {},
 ) : ComputedRef<BreadcrumbItem[]> {
-    const descriptor = LayoutSections[section];
+    const descriptor = findAdminSection(adminSections, section)!;
+    const urls = buildAdminSectionURLs('', descriptor);
     const route = useRoute();
 
     const homeLabel = useTranslation({
         namespace: TranslatorTranslationNamespace.APP,
         key: TranslatorTranslationAppKey.HOME,
     });
-    const sectionLabel = useTranslation(descriptor.i18n);
+    const sectionLabel = useTranslation(descriptor.label);
     const addLabel = useTranslation({
         namespace: TranslatorTranslationNamespace.ACTION,
         key: TranslatorTranslationActionKey.ADD,
@@ -99,14 +100,14 @@ export function useSectionBreadcrumb(
             },
             {
                 label: sectionLabel.value,
-                to: descriptor.url,
+                to: urls.overviewUrl,
                 icon: descriptor.icon,
             },
         ];
 
         const children : BreadcrumbChild[] = [
             ...(options.add ? [{
-                url: buildSectionURLs(section).addUrl,
+                url: urls.addUrl,
                 label: addLabel.value,
                 icon: ADD_ICON,
             }] : []),
@@ -207,9 +208,9 @@ export function buildEntityBreadcrumb(ctx: EntityBreadcrumbContext) : Breadcrumb
 
     if (ctx.view) {
         items.push({
-            label: tab.name, 
-            icon: tab.icon, 
-            to: tab.url, 
+            label: tab.name,
+            icon: tab.icon,
+            to: tab.url,
         });
         items.push({ label: ctx.view.label });
     } else {
