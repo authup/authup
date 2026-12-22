@@ -85,9 +85,7 @@ marker still answers `200`, and the console silently falls back to deriving its
 API URL from its own origin. Empty resolves `@authup/client-admin-console` from
 `node_modules`. See
 [Replacing a console](./theming.md#replacing-a-console). For branding alone,
-use the [theme directory](./theming.md) instead: it needs no build. To build a
-panel with other sections, see
-[Your Own Admin Console](../development/admin-console.md).
+use the [theme directory](./theming.md) instead: it needs no build.
 
 EXPERIMENTAL: point it at a source checkout instead, and `authup dev` (see the
 [Quick Start](../development/quick-start.md) guide) serves it from source
