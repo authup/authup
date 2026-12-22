@@ -7,6 +7,7 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -14,6 +15,7 @@ const packagesRoot = path.resolve(__dirname, '..', '..');
 
 export default defineConfig({
     root: path.resolve(__dirname, '..'),
+    plugins: [vue()],
     resolve: {
         alias: {
             '@authup/core-kit': path.join(packagesRoot, 'core-kit', 'src'),
@@ -23,5 +25,8 @@ export default defineConfig({
             '@authup/specs': path.join(packagesRoot, 'specs', 'src'),
         },
     },
-    test: { include: ['test/unit/**/*.spec.ts'] },
+    test: {
+        environment: 'happy-dom',
+        include: ['test/unit/**/*.spec.ts'],
+    },
 });
