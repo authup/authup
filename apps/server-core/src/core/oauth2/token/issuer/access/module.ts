@@ -17,14 +17,11 @@ import type {
     OAuth2TokenIssuerResponse,
 } from '../types.ts';
 import type { IOAuth2TokenClaimsResolver } from '../../claims/index.ts';
-import type { IIdentityRoleProvider } from '../../../../identity/index.ts';
 
 export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IOAuth2TokenIssuer {
     protected repository: IOAuth2TokenRepository;
 
     protected signer : IOAuth2TokenSigner;
-
-    protected identityRoleProvider?: IIdentityRoleProvider;
 
     protected sessionTokenRepository?: ISessionTokenRepository;
 
@@ -32,7 +29,6 @@ export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IO
         repository: IOAuth2TokenRepository,
         signer: IOAuth2TokenSigner,
         options: OAuth2TokenIssuerOptions = {},
-        identityRoleProvider?: IIdentityRoleProvider,
         sessionTokenRepository?: ISessionTokenRepository,
         claimsResolver?: IOAuth2TokenClaimsResolver,
     ) {
@@ -40,7 +36,6 @@ export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IO
 
         this.repository = repository;
         this.signer = signer;
-        this.identityRoleProvider = identityRoleProvider;
         this.sessionTokenRepository = sessionTokenRepository;
     }
 
@@ -51,7 +46,9 @@ export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IO
 
         const iss = this.buildIss(input);
 
-        const accessClaims = await this.buildAccessClaims(input);
+        const accessClaims = this.tokenClaimsResolver ?
+            await this.tokenClaimsResolver.resolveAccess(input) :
+            {};
 
         const data = await this.repository.insert({
             ...input,
@@ -86,35 +83,5 @@ export class OAuth2AccessTokenIssuer extends OAuth2BaseTokenIssuer implements IO
         }
 
         return [token, data];
-    }
-
-    protected async buildAccessClaims(input: OAuth2TokenPayload) : Promise<Pick<OAuth2TokenPayload, 'realm_access' | 'global_access'>> {
-        if (!this.identityRoleProvider || !input.sub || !input.sub_kind) {
-            return {};
-        }
-
-        const roles = await this.identityRoleProvider.getRolesFor({
-            type: input.sub_kind,
-            id: input.sub,
-            clientId: input.client_id,
-            realmId: input.realm_id,
-            realmName: input.realm_name,
-        });
-
-        const realmRoles: string[] = [];
-        const globalRoles: string[] = [];
-
-        for (const role of roles) {
-            if (!role.realmId) {
-                globalRoles.push(role.name);
-            } else if (input.realm_id && role.realmId === input.realm_id) {
-                realmRoles.push(role.name);
-            }
-        }
-
-        return {
-            realm_access: { roles: realmRoles },
-            global_access: { roles: globalRoles },
-        };
     }
 }

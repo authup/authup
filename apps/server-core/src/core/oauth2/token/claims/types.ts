@@ -7,13 +7,16 @@
 
 import type { OAuth2TokenPayload } from '@authup/specs';
 import type { IRealmRepository } from '../../../entities/index.ts';
-import type { IIdentityResolver } from '../../../identity/index.ts';
+import type { IIdentityResolver, IIdentityRoleProvider } from '../../../identity/index.ts';
 
 export type OAuth2TokenClaims = Pick<OAuth2TokenPayload, 'realm_name' | 'client_name'>;
+
+export type OAuth2TokenAccessClaims = Pick<OAuth2TokenPayload, 'realm_access' | 'global_access'>;
 
 export type OAuth2TokenClaimsResolverContext = {
     identityResolver: IIdentityResolver,
     realmRepository: IRealmRepository,
+    identityRoleProvider: IIdentityRoleProvider,
 };
 
 export interface IOAuth2TokenClaimsResolver {
@@ -24,4 +27,11 @@ export interface IOAuth2TokenClaimsResolver {
      * resolve yields no claim.
      */
     resolve(input: OAuth2TokenPayload): Promise<OAuth2TokenClaims>;
+
+    /**
+     * The names of the subject's roles an access token carries, split into
+     * the ones of the token's realm and the global ones. A token without a
+     * subject yields no claim.
+     */
+    resolveAccess(input: OAuth2TokenPayload): Promise<OAuth2TokenAccessClaims>;
 }

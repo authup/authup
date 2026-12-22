@@ -250,6 +250,7 @@ export class OAuth2Module implements IModule {
             useFactory: (c) => new OAuth2TokenClaimsResolver({
                 identityResolver: c.resolve(IdentityInjectionKey.Resolver),
                 realmRepository: new RealmRepositoryAdapter(c.resolve(RealmEntity), c.resolve(DatabaseInjectionKey.QueryCache)),
+                identityRoleProvider: c.resolve(IdentityInjectionKey.RoleProvider),
             }),
         });
 
@@ -258,7 +259,6 @@ export class OAuth2Module implements IModule {
             useFactory: (c) => {
                 const tokenRepository = c.resolve(OAuth2InjectionToken.TokenRepository);
                 const tokenSigner = c.resolve(OAuth2InjectionToken.TokenSigner);
-                const identityRoleProvider = c.resolve(IdentityInjectionKey.RoleProvider);
                 const sessionTokenRepository = c.resolve(OAuth2InjectionToken.SessionTokenRepository);
 
                 return new OAuth2AccessTokenIssuer(
@@ -268,7 +268,6 @@ export class OAuth2Module implements IModule {
                         maxAge: config.tokenAccessMaxAge,
                         issuer: config.publicUrl,
                     },
-                    identityRoleProvider,
                     sessionTokenRepository,
                     c.resolve(OAuth2InjectionToken.TokenClaimsResolver),
                 );
