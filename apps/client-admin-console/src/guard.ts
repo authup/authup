@@ -20,7 +20,7 @@ import {
 import { hasOwnProperty, omitRecord } from '@authup/kit';
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router';
 import type { AdminConsoleConfig } from './config.ts';
-import { AdminRouteMetaKey, AdminRouteName } from '@authup/client-web-admin';
+import { AdminRouteMetaKey } from '@authup/client-web-admin';
 import { LOGIN_REDIRECT_OPTIONS } from './redirect.ts';
 
 export type RoutingGuardContext = {
@@ -137,7 +137,7 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
         // foreign origin, where the cookie can never be presented.
         // A client sign-in test's code belongs to its own callback page.
         const code = !ctx.config.cookieSession &&
-            to.name !== AdminRouteName.CLIENT_TEST_CALLBACK &&
+            !hasMeta(to, AdminRouteMetaKey.IGNORE_AUTHORIZATION_CODE) &&
             typeof to.query.code === 'string' ?
             to.query.code :
             undefined;

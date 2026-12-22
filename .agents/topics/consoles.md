@@ -365,8 +365,8 @@ default `admin-console`, `cookieSession`, `features`), same cookie-mode rule.
   `layout`). `createRoutingGuard` (`src/guard.ts`) applies gates over
   `route.matched` so children inherit protection. Cookie mode: a failed or
   settled-`RESTORING` resolve logs out with `revoke: false`; a `?code=` is
-  never exchanged, nor is the one on `AdminRouteName.CLIENT_TEST_CALLBACK` in
-  either mode. **The gates never call `logout()`**: in cookie mode that
+  never exchanged, nor is the one on a route with `ignoreAuthorizationCode` (the
+  client sign-in test's callback) in either mode. **The gates never call `logout()`**: in cookie mode that
   is `DELETE /sessions/@me` on the row every surface shares. A permission
   denial goes back, or home when that would loop.
 - **Chunk-load recovery** (`installChunkLoadRecovery`,

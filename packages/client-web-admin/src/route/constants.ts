@@ -12,6 +12,9 @@ export enum AdminRouteMetaKey {
 
     REQUIRED_PERMISSIONS = 'requirePermissions',
 
+    /** The route handles a `?code=` itself, so the host's guard must not redeem it as a login. */
+    IGNORE_AUTHORIZATION_CODE = 'ignoreAuthorizationCode',
+
     /** The key of the record view a route opens. */
     RECORD_VIEW = 'recordView',
 }

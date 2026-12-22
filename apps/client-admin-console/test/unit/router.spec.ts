@@ -81,6 +81,7 @@ describe('src/router', () => {
         const record = routes.find((entry) => entry.path === '/clients/test/callback');
 
         expect(record?.name).toBe(AdminRouteName.CLIENT_TEST_CALLBACK);
+        expect(record?.meta?.[AdminRouteMetaKey.IGNORE_AUTHORIZATION_CODE]).toBe(true);
     });
 
     it('should keep the route table', () => {
