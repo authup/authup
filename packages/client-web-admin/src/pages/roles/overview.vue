@@ -40,7 +40,7 @@ export default defineComponent({
         />
         <ARoleForm
             :entity="entity"
-            @update="handleUpdated"
+            @updated="handleUpdated"
             @failed="handleFailed"
         />
     </div>
