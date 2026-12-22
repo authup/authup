@@ -33,6 +33,7 @@ import { ARealmCounts, ARecordSummaries, ARecordViewNav } from '../../src/record
 import { AdminRouteName, buildAdminRoutes } from '../../src/route/index.ts';
 import { adminSections } from '../../src/sections/index.ts';
 import { AEntityActivity, AStatsWindowSwitch } from '../../src/stats/index.ts';
+import { routerOf } from '../utils/routes.ts';
 
 const noop = () => undefined;
 
@@ -155,10 +156,16 @@ describe('server render', () => {
     });
 
     it('renders the sign-in test callback without a verdict, leaving the stored test to the browser', async () => {
+        const path = '/admin/clients/test/callback?state=s1&code=c1';
+        const routes = buildAdminRoutes({ sections: adminSections, base: '/admin' });
+
+        // an unmatched path would render the same empty comment
+        expect(routerOf(routes).resolve(path).name).toBe(AdminRouteName.CLIENT_TEST_CALLBACK);
+
         const html = await render(RouterView, {}, {
             base: '/admin',
-            path: '/admin/clients/test/callback?state=s1&code=c1',
-            routes: buildAdminRoutes({ sections: adminSections, base: '/admin' }),
+            path,
+            routes,
         });
 
         expect(html).toBe('<!---->');
@@ -168,8 +175,20 @@ describe('server render', () => {
         ['/admin/users', ['href="/admin/users/add"']],
         ['/admin/users/add', ['<form']],
         ['/admin/users/u1', ['Alpha Record</h1>', 'data-password-open']],
+        ['/admin/events', ['href="/admin"', 'Events']],
+        ['/admin/events/u1', ['href="/admin/events"', 'Alpha Record</h1>']],
+        ['/admin/sessions', ['href="/admin"', 'Sessions']],
+        ['/admin/sessions/u1', ['href="/admin/sessions"', 'data-session-status']],
+        ['/admin/trust-anchors/u1', ['href="/admin/trust-anchors"', 'Alpha Record</h1>']],
+        ['/admin/trust-anchors', ['href="/admin/trust-anchors/add"']],
+        ['/admin/trust-anchors/add', ['href="/admin/trust-anchors"', '<form']],
+        // the path heading carries a badge slot after the name
+        ['/admin/paths', ['href="/admin/paths/add"']],
+        ['/admin/paths/add', ['href="/admin/paths"', '<form']],
+        ['/admin/paths/u1', ['href="/admin/paths"', 'Alpha Record <!---->']],
         ...[
             ['roles', '<form'],
+            ['keys', '<form'],
             ['permissions', '<form'],
             ['scopes', '<form'],
             ['realms', '<form'],

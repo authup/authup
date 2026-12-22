@@ -208,6 +208,31 @@ export const adminSections : AdminSection[] = [
             PermissionName.KEY_UPDATE,
             PermissionName.KEY_DELETE,
         ],
+        pages: {
+            collection: {
+                component: () => import('../pages/keys/collection.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.KEY_READ,
+                    PermissionName.KEY_UPDATE,
+                    PermissionName.KEY_DELETE,
+                    PermissionName.KEY_CREATE,
+                ],
+            },
+            list: () => import('../pages/keys/list.vue').then((m) => m.default),
+            add: {
+                component: () => import('../pages/keys/add.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.KEY_CREATE,
+                ],
+            },
+            record: {
+                component: () => import('../pages/keys/record.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.KEY_UPDATE,
+                ],
+            },
+            overview: () => import('../pages/keys/overview.vue').then((m) => m.default),
+        },
     }),
     defineAdminSection({
         name: AdminSectionName.TRUST_ANCHORS,
@@ -225,6 +250,30 @@ export const adminSections : AdminSection[] = [
             PermissionName.KEY_UPDATE,
             PermissionName.KEY_DELETE,
         ],
+        pages: {
+            collection: {
+                component: () => import('../pages/trust-anchors/collection.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.KEY_READ,
+                    PermissionName.KEY_UPDATE,
+                    PermissionName.KEY_DELETE,
+                    PermissionName.KEY_CREATE,
+                ],
+            },
+            list: () => import('../pages/trust-anchors/list.vue').then((m) => m.default),
+            add: {
+                component: () => import('../pages/trust-anchors/add.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.KEY_CREATE,
+                ],
+            },
+            record: {
+                component: () => import('../pages/trust-anchors/record.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.KEY_UPDATE,
+                ],
+            },
+        },
     }),
     defineAdminSection({
         name: AdminSectionName.USERS,
@@ -286,6 +335,31 @@ export const adminSections : AdminSection[] = [
             PermissionName.PATH_UPDATE,
             PermissionName.PATH_DELETE,
         ],
+        pages: {
+            collection: {
+                component: () => import('../pages/paths/collection.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.PATH_READ,
+                    PermissionName.PATH_UPDATE,
+                    PermissionName.PATH_DELETE,
+                    PermissionName.PATH_CREATE,
+                ],
+            },
+            list: () => import('../pages/paths/list.vue').then((m) => m.default),
+            add: {
+                component: () => import('../pages/paths/add.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.PATH_CREATE,
+                ],
+            },
+            record: {
+                component: () => import('../pages/paths/record.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.PATH_UPDATE,
+                ],
+            },
+            overview: () => import('../pages/paths/overview.vue').then((m) => m.default),
+        },
     }),
     defineAdminSection({
         name: AdminSectionName.ROLES,
@@ -425,6 +499,22 @@ export const adminSections : AdminSection[] = [
             PermissionName.SESSION_READ,
         ],
         views: SESSIONS_VIEWS,
+        pages: {
+            collection: {
+                component: () => import('../pages/sessions/collection.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.SESSION_READ,
+                ],
+            },
+            list: () => import('../pages/sessions/list.vue').then((m) => m.default),
+            record: {
+                component: () => import('../pages/sessions/record.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.SESSION_READ,
+                ],
+            },
+            overview: () => import('../pages/sessions/overview.vue').then((m) => m.default),
+        },
     }),
     defineAdminSection({
         name: AdminSectionName.EVENTS,
@@ -439,5 +529,20 @@ export const adminSections : AdminSection[] = [
         permissions: [
             PermissionName.EVENT_READ,
         ],
+        pages: {
+            collection: {
+                component: () => import('../pages/events/collection.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.EVENT_READ,
+                ],
+            },
+            list: () => import('../pages/events/list.vue').then((m) => m.default),
+            record: {
+                component: () => import('../pages/events/record.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.EVENT_READ,
+                ],
+            },
+        },
     }),
 ];

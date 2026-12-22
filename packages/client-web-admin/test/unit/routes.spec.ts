@@ -50,6 +50,21 @@ describe('admin routes', () => {
         expect(router.currentRoute.value.fullPath).toBe('/users/u1/security/sessions?page=2');
     });
 
+    it.each(['events', 'sessions'])('%s has no add route', (name) => {
+        const paths = flatten(buildAdminRoutes({ sections: pickAdminSections(adminSections, [name]) })).map((r) => r.path);
+
+        expect(paths).toContain(`/${name}`);
+        expect(paths).toContain(`/${name}/:id`);
+        expect(paths).not.toContain(`/${name}/add`);
+    });
+
+    it('mounts a record without an overview as a single page', () => {
+        const [, record] = buildAdminRoutes({ sections: pickAdminSections(adminSections, ['events']) });
+
+        expect(record.path).toBe('/events/:id');
+        expect(record.children).toEqual([]);
+    });
+
     it('gates each page with its own permissions and merges the host meta', () => {
         const routes = flatten(buildAdminRoutes({
             sections: pickAdminSections(adminSections, ['users']),
