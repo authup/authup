@@ -439,10 +439,6 @@ export default defineConfig({
                             link: '/guide/development/entity-views',
                         },
                         {
-                            text: 'Own Admin Console',
-                            link: '/guide/development/admin-console',
-                        },
-                        {
                             text: 'Projects (Showcases)',
                             link: '/guide/development/projects', 
                         },

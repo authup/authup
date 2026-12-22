@@ -71,10 +71,14 @@ export {
     omitAdminSections,
     pickAdminSections,
 } from './sections/index.ts';
-export type {
-    AdminConsole,
-    AdminConsoleBrand,
-    AdminConsoleConfigInput,
-    AdminConsoleOptions,
-} from './console/types.ts';
-export { createAdminConsole } from './create.ts';
+
+// Used by the dashboard and the login page of Authup's console only. Not part
+// of the public API.
+export type { EntityStats, EntityStatsLoadFn } from './composables/index.ts';
+export {
+    ENTITY_STATS_WINDOWS,
+    useAdminErrorToast,
+    useEntityStats,
+    useEventStats,
+} from './composables/index.ts';
+export { AStatsWindowSwitch } from './stats/index.ts';

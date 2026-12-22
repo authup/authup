@@ -280,7 +280,7 @@ session. Core: `OAuth2EndSessionService` (`core/oauth2/end-session/`), wired via
   `CookieName.ID_TOKEN`, `ID_TOKEN_UPDATED`, cleared in `cleanup()`).
   `applyTokenGrantResponse` retains it when a response carries none (refresh);
   that is safe only because `store.login()` runs `cleanup()` first.
-- **`packages/client-web-admin/src/console/pages/logout.vue`** (bearer mode only;
+- **`apps/client-admin-console/src/pages/logout.vue`** (bearer mode only;
   cookie mode signs out via `DELETE /sessions/@me`): no `requireLoggedOut` meta
   (the guard would drop the id_token first); captures `idToken`/`realmId`,
   runs local `store.logout()`, redirects to `buildEndSessionURL` with
