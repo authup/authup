@@ -5,8 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-export { default as AActivityView } from './ActivityView.vue';
-export { default as AClientAuthorization } from './ClientAuthorization.vue';
 export { default as ARealmCounts } from './RealmCounts.vue';
 export { default as ARecordSummaries } from './RecordSummaries.vue';
 export { default as ARecordTabPage } from './RecordTabPage.vue';
