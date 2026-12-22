@@ -372,6 +372,47 @@ describe('core/query', () => {
 
             expect(parsed.fields.value.some((field) => field instanceof ReachCheckField)).toBe(false);
         });
+
+        it.each([
+            ['an unprojected include', { include: 'user' }],
+            ['a sparse pick', { fields: { user: ['id', 'name'] } }],
+        ])('should load the column a check of the target reads on %s', async (_label, input) => {
+            const evaluator = new FakePermissionEvaluator();
+
+            evaluator.setCompileResult({ verdict: 'conditional', condition: eq('realmId', 'realm-a') });
+
+            const parsed = await decodeQuery(input, { schema: userRoleSchema, actor: buildActor(evaluator) });
+            const added = parsed.fields.value
+                .filter((field) => field instanceof ReachCheckField)
+                .map((field) => field.name);
+
+            expect(added).toContain('user.email');
+        });
+
+        it('should leave such a column a response column when it is requested', async () => {
+            const evaluator = new FakePermissionEvaluator();
+
+            evaluator.setCompileResult({ verdict: 'conditional', condition: eq('realmId', 'realm-a') });
+
+            const parsed = await decodeQuery(
+                { fields: { user: ['id', 'email'] } },
+                { schema: userRoleSchema, actor: buildActor(evaluator) },
+            );
+            const fields = parsed.fields.value.filter((field) => field.name === 'user.email');
+
+            expect(fields).toHaveLength(1);
+            expect(fields[0]).not.toBeInstanceOf(ReachCheckField);
+        });
+
+        it('should not load it for an unrestricted reach', async () => {
+            const evaluator = new FakePermissionEvaluator();
+
+            evaluator.setCompileResult({ verdict: 'allow' });
+
+            const parsed = await decodeQuery({ include: 'user' }, { schema: userRoleSchema, actor: buildActor(evaluator) });
+
+            expect(parsed.fields.value.map((field) => field.name)).not.toContain('user.email');
+        });
     });
 
     describe('fields read gate (client secret, #3322)', () => {

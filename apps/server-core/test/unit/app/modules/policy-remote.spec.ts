@@ -7,6 +7,9 @@
 
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Client as HTTPClient } from '@authup/core-http-kit';
+import { PermissionName } from '@authup/core-kit';
+import type { Role } from '@authup/core-kit';
 import { createNanoID } from '@authup/kit';
 import type { Logger } from '@authup/server-kit';
 import { createNoopLogger } from '@authup/server-kit';
@@ -20,14 +23,15 @@ import {
 } from 'vitest';
 import { LoggerInjectionKey } from '../../../../src/app/modules/logger/index.ts';
 import { createTestApplication } from '../../../app/index.ts';
-import { expectClientError } from '../../../utils/index.ts';
+import { createFakeClient, createFakeRole, expectClientError } from '../../../utils/index.ts';
 
 type Answer = { status: number, body: unknown };
+type Decide = (body: Record<string, any>) => Answer;
 
 describe('app/modules/policy (remote)', () => {
     const requests : Record<string, any>[] = [];
     const warnings : string[] = [];
-    let answer : Answer = { status: 200, body: { decision: true } };
+    let answer : Answer | Decide = { status: 200, body: { decision: true } };
 
     const pdp = createServer((req, res) => {
         let raw = '';
@@ -36,14 +40,18 @@ describe('app/modules/policy (remote)', () => {
             raw += chunk;
         });
         req.on('end', () => {
+            const body = JSON.parse(raw);
+
             requests.push({
                 authorization: req.headers.authorization,
                 path: req.url,
-                body: JSON.parse(raw),
+                body,
             });
 
-            res.writeHead(answer.status, { 'content-type': 'application/json' });
-            res.end(JSON.stringify(answer.body));
+            const { status, body: output } = typeof answer === 'function' ? answer(body) : answer;
+
+            res.writeHead(status, { 'content-type': 'application/json' });
+            res.end(JSON.stringify(output));
         });
     });
 
@@ -168,5 +176,62 @@ describe('app/modules/policy (remote)', () => {
             .resolves.toMatchObject({ status: 'error' });
 
         expect(warnings.some((line) => line.includes('The policy endpoint pdp gave no decision.'))).toBe(true);
+    });
+
+    it('should answer a list read with the rows the decision point permits', async () => {
+        const { data: policy } = await suite.client.policy.create({
+            name: createNanoID(),
+            type: 'remote',
+            endpoint: 'pdp',
+            // a decision about the record, so it is taken per row
+            resource: 'role',
+        });
+
+        const { data: { id: realmId } } = await suite.client.realm.getOne('master');
+        const secret = createNanoID(32);
+        const { data: client } = await suite.client.client.create({
+            ...createFakeClient(),
+            realmId,
+            secret,
+            secretHashed: false,
+            secretEncrypted: false,
+        });
+        const { data: permission } = await suite.client.permission.getOne(PermissionName.ROLE_READ);
+
+        await suite.client.clientPermission.create({
+            clientId: client.id,
+            permissionId: permission.id,
+            policyId: policy.id,
+        });
+
+        const token = await suite.client.token.createWithClientCredentials({
+            client_id: client.id,
+            client_secret: secret,
+        });
+        const reader = new HTTPClient({ baseURL: suite.baseURL });
+
+        reader.setAuthorizationHeader({ type: 'Bearer', token: token.access_token });
+
+        const roles: Role[] = [];
+
+        for (let i = 0; i < 4; i++) {
+            const { data } = await suite.client.role.create({ ...createFakeRole(), realmId });
+
+            roles.push(data);
+        }
+
+        const ids = roles.map((role) => role.id);
+        const permitted = [ids[0], ids[2]];
+
+        requests.length = 0;
+        answer = (body) => ({ status: 200, body: { decision: permitted.includes(body.resource?.id) } });
+
+        const { data } = await reader.role.getMany({ filters: { id: ids } });
+
+        expect(data.map((role) => role.id).sort()).toEqual([...permitted].sort());
+
+        // one question per row of the page
+        expect(requests.map((request) => request.body.resource.id).sort()).toEqual([...ids].sort());
+        expect(requests.every((request) => request.body.action.name === PermissionName.ROLE_READ)).toBe(true);
     });
 });

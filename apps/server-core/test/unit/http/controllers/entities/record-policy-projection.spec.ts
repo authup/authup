@@ -54,6 +54,7 @@ describe('record policy (field projection)', () => {
         secret: string,
         permissionName: `${PermissionName}`,
         policy: Record<string, any>,
+        unrestricted: `${PermissionName}`[] = [],
     ): Promise<HTTPClient> => {
         const { data: created } = await suite.client.policy.create(policy as any);
 
@@ -74,6 +75,16 @@ describe('record policy (field projection)', () => {
             realmScope: RealmScope.OWN,
             policyId: created.id,
         });
+
+        for (const name of unrestricted) {
+            const { data: extra } = await suite.client.permission.getOne(name);
+
+            await suite.client.clientPermission.create({
+                clientId: client.id,
+                permissionId: extra.id,
+                realmScope: RealmScope.OWN,
+            });
+        }
 
         const token = await suite.client.token.createWithClientCredentials({
             client_id: client.id,
@@ -661,6 +672,188 @@ describe('record policy (field projection)', () => {
             const { data: admin } = await suite.client.user.getOne(readable.id, { fields: ['id', 'email'] });
 
             expect(admin.email).toEqual(readableEmail);
+        });
+    });
+
+    describe('user policy on a column outside the default row, beyond the user reads', () => {
+        const refusal = { status: 403, code: ErrorCode.PERMISSION_EVALUATION_FAILED };
+
+        const createUser = async () => {
+            const input = createFakeUser({ realmId });
+            const { data } = await suite.client.user.create(input);
+
+            return {
+                id: data.id,
+                name: data.name,
+                email: input.email,
+            };
+        };
+
+        // a condition the address must meet, and one it must not meet
+        const createReaders = async (
+            label: string,
+            permissionName: `${PermissionName}`,
+            emails: { matched: string, excluded: string },
+            unrestricted: `${PermissionName}`[] = [],
+        ) => ({
+            match: await createReader(`${label}-match`, permissionName, {
+                name: `${label}-match`,
+                type: BuiltInPolicyType.ATTRIBUTES,
+                invert: false,
+                query: { email: emails.matched },
+            }, unrestricted),
+            exclude: await createReader(`${label}-exclude`, permissionName, {
+                name: `${label}-exclude`,
+                type: BuiltInPolicyType.ATTRIBUTES,
+                invert: false,
+                query: { email: { $ne: emails.excluded } },
+            }, unrestricted),
+        });
+
+        describe('joined user row', () => {
+            let withheld: Awaited<ReturnType<typeof createUser>>;
+            let readable: Awaited<ReturnType<typeof createUser>>;
+            let readers: Awaited<ReturnType<typeof createReaders>>;
+
+            beforeAll(async () => {
+                withheld = await createUser();
+                readable = await createUser();
+
+                const { data: role } = await suite.client.role.create({ ...createFakeRole(), realmId });
+
+                await suite.client.userRole.create({ userId: withheld.id, roleId: role.id });
+                await suite.client.userRole.create({ userId: readable.id, roleId: role.id });
+
+                readers = await createReaders(
+                    'record-policy-projection-joined-user',
+                    PermissionName.USER_READ,
+                    { matched: readable.email, excluded: withheld.email },
+                    [PermissionName.USER_ROLE_READ],
+                );
+            });
+
+            it.each(['match', 'exclude'] as const)('should join the readable user and no other (%s)', async (kind) => {
+                const { data: kept } = await readers[kind].userRole.getMany({
+                    filters: { userId: readable.id },
+                    relations: ['user'],
+                });
+                const { data: reference } = await suite.client.userRole.getMany({
+                    filters: { userId: readable.id },
+                    relations: ['user'],
+                });
+
+                expect(kept).toHaveLength(1);
+                expect(kept).toEqual(reference);
+                expect(kept[0]!.user).not.toHaveProperty('email');
+
+                const { data: stripped } = await readers[kind].userRole.getMany({
+                    filters: { userId: withheld.id },
+                    relations: ['user'],
+                });
+
+                expect(stripped).toHaveLength(1);
+                expect(stripped[0]!.userId).toEqual(withheld.id);
+                expect(stripped[0]).not.toHaveProperty('user');
+            });
+
+            it.each(['match', 'exclude'] as const)('should decide a sparse pick of the user alike (%s)', async (kind) => {
+                const { data: kept } = await readers[kind].userRole.getMany({
+                    filters: { userId: readable.id },
+                    fields: { user: ['id', 'name'] },
+                });
+
+                expect(kept).toHaveLength(1);
+                expect(kept[0]!.user).toEqual({ id: readable.id, name: readable.name });
+
+                const { data: stripped } = await readers[kind].userRole.getMany({
+                    filters: { userId: withheld.id },
+                    fields: { user: ['id', 'name'] },
+                });
+
+                expect(stripped).toHaveLength(1);
+                expect(stripped[0]).not.toHaveProperty('user');
+            });
+
+            it('should answer the column to a pick that asks for it', async () => {
+                const { data } = await readers.match.userRole.getMany({
+                    filters: { userId: readable.id },
+                    fields: { user: ['id', 'email'] },
+                });
+
+                expect(data[0]!.user).toEqual({ id: readable.id, email: readable.email });
+            });
+        });
+
+        describe('user update', () => {
+            let withheld: Awaited<ReturnType<typeof createUser>>;
+            let readable: Awaited<ReturnType<typeof createUser>>;
+            let updaters: Awaited<ReturnType<typeof createReaders>>;
+
+            const readEmail = async (id: string) => {
+                const { data } = await suite.client.user.getOne(id, { fields: ['id', 'email'] });
+
+                return data.email;
+            };
+
+            beforeAll(async () => {
+                withheld = await createUser();
+                readable = await createUser();
+
+                updaters = await createReaders(
+                    'record-policy-projection-user-update',
+                    PermissionName.USER_UPDATE,
+                    { matched: readable.email, excluded: withheld.email },
+                );
+            });
+
+            it.each(['match', 'exclude'] as const)('should update the user in reach and no other (%s)', async (kind) => {
+                const { data } = await updaters[kind].user.update(readable.id, { displayName: `updated-${kind}` });
+
+                expect(data.displayName).toEqual(`updated-${kind}`);
+                expect(data.email ?? null).toBeNull();
+                expect(await readEmail(readable.id)).toEqual(readable.email);
+
+                await expectClientError(
+                    () => updaters[kind].user.update(withheld.id, { displayName: 'refused' }),
+                    refusal,
+                );
+                expect(await readEmail(withheld.id)).toEqual(withheld.email);
+            });
+
+            it('should refuse an update moving the address out of reach', async () => {
+                await expectClientError(
+                    () => updaters.match.user.update(readable.id, { email: `moved-${readable.email}` }),
+                    refusal,
+                );
+                await expectClientError(
+                    () => updaters.exclude.user.update(readable.id, { email: withheld.email }),
+                    refusal,
+                );
+
+                expect(await readEmail(readable.id)).toEqual(readable.email);
+            });
+        });
+
+        describe('user delete', () => {
+            it.each(['match', 'exclude'] as const)('should delete the user in reach and no other (%s)', async (kind) => {
+                const withheld = await createUser();
+                const readable = await createUser();
+
+                const deleters = await createReaders(
+                    `record-policy-projection-user-delete-${kind}`,
+                    PermissionName.USER_DELETE,
+                    { matched: readable.email, excluded: withheld.email },
+                );
+
+                await expectClientError(() => deleters[kind].user.delete(withheld.id), refusal);
+                expect((await suite.client.user.getOne(withheld.id)).data.id).toEqual(withheld.id);
+
+                const { data } = await deleters[kind].user.delete(readable.id);
+
+                expect(data.id).toEqual(readable.id);
+                expect(data).not.toHaveProperty('email');
+                await expectClientError(() => suite.client.user.getOne(readable.id), { status: 404 });
+            });
         });
     });
 });

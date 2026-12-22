@@ -1015,6 +1015,51 @@ describe('core/entities/user/service', () => {
                     expect(countUpdateEvaluations()).toBe(4);
                 });
 
+                it('should re-authorize against an address changed concurrently', async () => {
+                    const entity = repository.seed(createFakeUser({
+                        realmId,
+                        pathId: reachable,
+                        email: 'before@example.com',
+                    }));
+
+                    // like the database, a plain read does not carry the address
+                    const read = repository.findOneBy.bind(repository);
+
+                    vi.spyOn(repository, 'findOneByWithEmail').mockImplementation((where) => read(where));
+                    vi.spyOn(repository, 'findOneBy').mockImplementation(async (where) => {
+                        const row = await read(where);
+
+                        if (!row) {
+                            return null;
+                        }
+
+                        const bare: Partial<User> = { ...row };
+
+                        delete bare.email;
+
+                        return bare as User;
+                    });
+
+                    let committed = false;
+
+                    repository.beforeTransaction = async () => {
+                        if (committed) {
+                            return;
+                        }
+
+                        committed = true;
+
+                        const row = await read({ id: entity.id });
+
+                        await repository.save({ ...row!, email: 'after@example.com' });
+                    };
+
+                    await service.update(entity.id, { displayName: 'New Display' }, actor);
+
+                    expect(repository.transactionCalls).toBe(2);
+                    expect(countUpdateEvaluations()).toBe(4);
+                });
+
                 it('should still drop a field echoed from the first read on the retry', async () => {
                     const entity = repository.seed(createFakeUser({
                         realmId,

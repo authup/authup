@@ -164,18 +164,21 @@ export function widenToSchema(schema: Schema<any>): (query: IQuery, retain: stri
 
 /**
  * The attribute names of the row as the response carries it: its flattened
- * keys without the {@link ReachCheckField} columns of the query.
+ * keys without the {@link ReachCheckField} columns of the query. A joined
+ * row names the relation `path` it sits at, and reads the columns the query
+ * added below that path.
  */
-export function readResponseAttributeNames(row: Record<string, any>, query: IQuery): string[] {
+export function readResponseAttributeNames(row: Record<string, any>, query: IQuery, path?: string): string[] {
     const names = Object.keys(flattenObject(row));
 
     if (!query.fields) {
         return names;
     }
 
+    const prefix = path ? `${path}.` : '';
     const added = query.fields.value
-        .filter((field) => field instanceof ReachCheckField)
-        .map((field) => field.name);
+        .filter((field) => field instanceof ReachCheckField && field.name.startsWith(prefix))
+        .map((field) => field.name.substring(prefix.length));
 
     if (added.length === 0) {
         return names;

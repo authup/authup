@@ -364,13 +364,15 @@ export class UserService extends AbstractEntityService implements IUserService {
             // hydrated from the record it loaded, so treating presence alone as
             // an assertion made the rule unreachable from the console: every
             // address change there carried the stale `true` straight through.
-            let addressChanged = false;
+            //
+            // The record check of the write reads the address too, so it is
+            // read whether the request carries one or not, and again with
+            // every fresh row a retry authorizes against.
+            let storedEmail = await this.readStoredEmail(entity.id);
 
-            if (validated.email) {
-                const current = await this.repository.findOneByWithEmail({ id: entity.id });
-
-                addressChanged = !!current && current.email !== validated.email;
-            }
+            const addressChanged = !!validated.email &&
+                typeof storedEmail !== 'undefined' &&
+                storedEmail !== validated.email;
 
             const emailChanged = addressChanged && (
                 typeof validated.emailVerified === 'undefined' ||
@@ -420,7 +422,15 @@ export class UserService extends AbstractEntityService implements IUserService {
 
             entity = await retryOnStaleRow({
                 row: entity,
-                reread: () => this.repository.findOneBy({ id }),
+                reread: async () => {
+                    const fresh = await this.repository.findOneBy({ id });
+
+                    if (fresh) {
+                        storedEmail = await this.readStoredEmail(id);
+                    }
+
+                    return fresh;
+                },
             }, async (stored) => {
                 const originalName = stored.name;
                 const originalNameLocked = stored.nameLocked;
@@ -446,9 +456,17 @@ export class UserService extends AbstractEntityService implements IUserService {
                     const grant = await evaluateUserWrite(actor, {
                         self: isSelfTarget,
                         realm: stored.realmId,
-                        update: () => this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, {
+                        // The address rides on copies made for the check
+                        // alone: on the snapshot it would read as a changed
+                        // column to the write below, and on the row handed
+                        // to save() it would be written.
+                        update: () => this.evaluateUpdate(actor, PermissionName.USER_UPDATE, {
+                            ...before,
+                            email: storedEmail,
+                        }, {
                             ...next,
                             ...requested,
+                            email: typeof requested.email === 'undefined' ? storedEmail : requested.email,
                         }, { realm: (row) => row.realmId }),
                         selfData,
                     });
@@ -500,6 +518,15 @@ export class UserService extends AbstractEntityService implements IUserService {
 
                     if (!isSelfEdit) {
                         assertRowUnchanged(before, current);
+
+                        // the address the check read is no column of the
+                        // snapshot, so it is compared on its own
+                        const fresh = await repository.findOneByWithEmail({ id });
+
+                        assertRowUnchanged(
+                            { email: storedEmail ?? null },
+                            { email: fresh?.email ?? null },
+                        );
                     }
 
                     // The lock is re-checked against the FRESH row: a rename
@@ -587,10 +614,17 @@ export class UserService extends AbstractEntityService implements IUserService {
             throw new EntityNotFoundError();
         }
 
+        // the address is checked on a copy: the row is the one removed and
+        // answered below
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.USER_DELETE,
             realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            data: {
+                [BuiltInPolicyType.ATTRIBUTES]: {
+                    ...entity,
+                    email: await this.readStoredEmail(entity.id),
+                },
+            },
         });
 
         const { id: entityId } = entity;
@@ -608,5 +642,17 @@ export class UserService extends AbstractEntityService implements IUserService {
         entity.id = entityId;
 
         return entity;
+    }
+
+    /**
+     * The stored address of the user, which no write loads (the column is not
+     * selected by default) and a record check still reads. Read apart from
+     * the row a write saves, removes or answers, and without the other
+     * columns that read loads.
+     */
+    protected async readStoredEmail(id: string): Promise<string | null | undefined> {
+        const row = await this.repository.findOneByWithEmail({ id });
+
+        return row ? row.email ?? null : undefined;
     }
 }

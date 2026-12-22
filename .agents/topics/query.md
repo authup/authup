@@ -52,16 +52,19 @@ and decoding, adapters only execute.
   passes its rows through `redactUnreachedRelations` (`core/query/include.ts`):
   each joined row (include or `fields[relation]` join) must pass the target's
   read reach, else the relation is dropped and the parent kept. Under any
-  verdict but `allow`, `decodeQuery` widens a sparse `fields[relation]` to
-  the target's default columns (`ReachCheckField`, `core/query/projection.ts`,
-  trimmed after the check): an unprojected column reads as null to a policy.
+  verdict but `allow`, `decodeQuery` widens the relation's projection to
+  the target's default columns plus its `RECORD_CHECK_FIELDS` (`ReachCheckField`,
+  `core/query/projection.ts`, trimmed after the check): an unprojected column
+  reads as null to a policy.
   The ROOT row gets the same wherever it is evaluated per row:
   `widenSparseRootProjection` (via `scopeQuery`'s `widen: widenToSchema(schema)` on a `post`
   verdict, or called by the service) loads the schema's default columns, never
   an allowed-only one (`secret`, key material), and never on a grouped query. A
   column outside the default row a policy may be written against is declared in
   `RECORD_CHECK_FIELDS` (the user's `email`) and loaded too, also on an
-  unprojected read; never derive that list from `allowed`. The
+  unprojected read; never derive that list from `allowed`. A write check
+  reads such a column onto a COPY of the stored row (`UserService`), never
+  onto the entity it saves. The
   service names the response keys with `readResponseAttributeNames` and trims
   (`trimReachCheckFields`, also run by `redactUnreachedRelations`). `retain`
   lists the columns the repository force-selects, which stay in the response.

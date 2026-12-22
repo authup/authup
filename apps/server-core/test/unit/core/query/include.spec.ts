@@ -21,10 +21,12 @@ import {
 } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
 import { redactUnreachedRelations } from '../../../../src/core/query/include.ts';
+import { ReachCheckField } from '../../../../src/core/query/projection.ts';
 import { consentSchema } from '../../../../src/core/entities/consent/schema.ts';
 import { permissionPolicySchema } from '../../../../src/core/entities/permission-policy/schema.ts';
 import { policySchema } from '../../../../src/core/entities/policy/schema.ts';
 import { sessionSchema } from '../../../../src/core/entities/session/schema.ts';
+import { sessionTokenSchema } from '../../../../src/core/entities/session-token/schema.ts';
 import { userPermissionSchema } from '../../../../src/core/entities/user-permission/schema.ts';
 import { userRoleSchema } from '../../../../src/core/entities/user-role/schema.ts';
 import { userSchema } from '../../../../src/core/entities/user/schema.ts';
@@ -103,6 +105,58 @@ describe('core/query/include', () => {
         await redactUnreachedRelations(rows, include('role'), userRoleSchema, actor);
 
         expect(evaluator.evaluateOneOfCalls).toHaveLength(1);
+    });
+
+    it('should check a joined row on its loaded columns and name the ones the response carries', async () => {
+        // read while the check runs: the row is trimmed afterwards
+        const checked: { email: unknown, names: unknown }[] = [];
+        const evaluator = new FakePermissionEvaluator(({ method, ctx }) => {
+            const row = ctx.data?.get<Record<string, unknown> | undefined>(BuiltInPolicyType.ATTRIBUTES);
+
+            if (method === 'evaluateOneOf' && row?.id === 'user') {
+                checked.push({ email: row.email, names: ctx.data?.get(BuiltInPolicyType.ATTRIBUTE_NAMES) });
+            }
+        });
+        const actor: ActorContext = { permissionEvaluator: evaluator };
+
+        const rows: Record<string, any>[] = [
+            {
+                id: 'token',
+                session: {
+                    id: 'session',
+                    realmId: 'r1',
+                    user: {
+                        id: 'user',
+                        realmId: 'r1',
+                        name: 'jane',
+                        email: 'jane@example.com',
+                    },
+                },
+            },
+        ];
+
+        const query = new Query({
+            fields: new Fields([
+                new Field('id'),
+                new Field('session.id'),
+                new Field('session.realmId'),
+                new Field('session.user.id'),
+                new Field('session.user.realmId'),
+                new Field('session.user.name'),
+                new ReachCheckField('session.user.email'),
+            ]),
+            relations: new Relations([new Relation('session'), new Relation('session.user')]),
+        });
+
+        await redactUnreachedRelations(rows, query, sessionTokenSchema, actor);
+
+        expect(checked).toEqual([{ email: 'jane@example.com', names: ['id', 'realmId', 'name'] }]);
+
+        expect(rows[0].session.user).toEqual({
+            id: 'user',
+            realmId: 'r1',
+            name: 'jane',
+        });
     });
 
     it('should keep every joined row on an unbounded reach without evaluating rows', async () => {

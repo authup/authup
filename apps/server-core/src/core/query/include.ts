@@ -12,13 +12,23 @@ import type { IQuery, Schema } from '@rapiq/core';
 import { isObject } from '@authup/kit';
 import { schemaRegistry } from './module.ts';
 import { RELATION_TARGET_READ_GATES } from './relations.ts';
-import { trimReachCheckFields } from './projection.ts';
+import { readResponseAttributeNames, trimReachCheckFields } from './projection.ts';
 import { compileRelationVerdict } from './reach.ts';
 import type { RelationVerdict } from './reach.ts';
 
 type Cache = {
     compiled: Map<string, RelationVerdict>,
     rows: Map<string, boolean>,
+};
+
+/**
+ * A joined row as its check reads it: the entity type it is a row of, and
+ * the relation path it sits at below the rows of the query.
+ */
+type JoinedRow = {
+    target: string,
+    path: string,
+    row: Record<string, any>,
 };
 
 function isOwnIdentity(actor: ActorContext, target: string, row: Record<string, any>): boolean {
@@ -40,9 +50,13 @@ function isOwnedDefinition(target: string): boolean {
 
 async function reachesJoinedRow(
     actor: ActorContext,
-    target: string,
     names: string[],
-    row: Record<string, any>,
+    {
+        target,
+        path,
+        row,
+    }: JoinedRow,
+    query: IQuery,
     verdicts: Map<string, boolean>,
 ): Promise<boolean> {
     if (isOwnIdentity(actor, target, row)) {
@@ -54,7 +68,9 @@ async function reachesJoinedRow(
         return false;
     }
 
-    const key = typeof row.id === 'string' ? `${target}:${row.id}` : undefined;
+    // the path is part of the key: the same row joined at another path may
+    // carry another projection, and so other response keys
+    const key = typeof row.id === 'string' ? `${path}:${target}:${row.id}` : undefined;
     const cached = key ? verdicts.get(key) : undefined;
 
     if (typeof cached === 'boolean') {
@@ -65,7 +81,10 @@ async function reachesJoinedRow(
         name: names,
         realm: row.realmId,
         ...(isOwnedDefinition(target) && typeof row.clientId !== 'undefined' ? { owner: row.clientId } : {}),
-        data: { [BuiltInPolicyType.ATTRIBUTES]: row },
+        data: {
+            [BuiltInPolicyType.ATTRIBUTES]: row,
+            [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, query, path),
+        },
     });
 
     if (key) {
@@ -81,12 +100,15 @@ async function redactLevel(
     schema: Schema<any>,
     actor: ActorContext,
     cache: Cache,
+    query: IQuery,
+    prefix: string = '',
 ): Promise<void> {
     const roots = new Set(paths.map((path) => path.split('.')[0]));
 
     for (const root of roots) {
         const target = schema.mapSchema(root);
         const names = RELATION_TARGET_READ_GATES[target as `${EntityType}`];
+        const path = `${prefix}${root}`;
 
         let verdict = cache.compiled.get(target);
 
@@ -106,7 +128,11 @@ async function redactLevel(
                 case 'deny':
                     return isOwnIdentity(actor, target, item);
                 default:
-                    return reachesJoinedRow(actor, target, names!, item, cache.rows);
+                    return reachesJoinedRow(actor, names!, {
+                        target,
+                        path,
+                        row: item,
+                    }, query, cache.rows);
             }
         };
 
@@ -147,7 +173,7 @@ async function redactLevel(
         const child = schemaRegistry.get(target);
 
         if (child && nested.length > 0 && kept.length > 0) {
-            await redactLevel(kept, nested, child, actor, cache);
+            await redactLevel(kept, nested, child, actor, cache, query, `${path}.`);
         }
     }
 }
@@ -228,7 +254,7 @@ export async function redactUnreachedRelations<T extends Record<string, any>>(
         await redactLevel(rows, paths, schema, actor, {
             compiled: new Map(),
             rows: new Map(),
-        });
+        }, query);
     }
 
     trimReachCheckFields(rows, query);
