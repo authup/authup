@@ -26,7 +26,7 @@ npm install @authup/client-web-admin @authup/client-web-components @authup/clien
 ```
 
 - ESM only, Vue 3. Every module renders on a server (no `window` or `document` at setup).
-- Peer dependencies: `vue`, `vue-router`, `pinia`, `@ilingo/vue` and the vuecs packages `@vuecs/core`, `@vuecs/button`, `@vuecs/elements`, `@vuecs/forms`, `@vuecs/icon`, `@vuecs/link`, `@vuecs/navigation`, `@vuecs/overlays`.
+- Peer dependencies: `vue`, `vue-router`, `pinia`, `@ilingo/vue` and the vuecs packages `@vuecs/core`, `@vuecs/button`, `@vuecs/countdown`, `@vuecs/elements`, `@vuecs/filters`, `@vuecs/forms`, `@vuecs/icon`, `@vuecs/link`, `@vuecs/list`, `@vuecs/locale`, `@vuecs/navigation`, `@vuecs/overlays`, `@vuecs/pagination`, `@vuecs/table`, `@vuecs/timeago`, `@vuecs/tree`.
 - The package reads the store, HTTP client and translator of [`@authup/client-web-kit`](../client-web-kit), and its pages render the views of [`@authup/client-web-components`](../client-web-components). [Host plugins](#host-plugins) lists what your app installs for both.
 
 ## Quick start
@@ -135,7 +135,17 @@ export function installHostPlugins(app: App, router: Router) {
 - **Check every matched route, not `to.meta`.** The collection route and its `add` child each carry a list. Vue Router merges the meta of all matched routes into `to.meta`, so a guard reading that sees the deepest list only.
 - **Record view permissions are checked by the package.** A view route carries its key as `recordView`, and a view the session may not see hands over to its tab.
 
-Authup's console applies this rule: a session is required when any route in `to.matched` carries `requireLoggedIn`. Then every route in `to.matched` with a non-empty `requirePermissions` must pass, and a list passes when the session holds any one of its permissions. It evaluates each list with `store.permissionEvaluator.preEvaluateOneOf({ name: permissions, data })`, where `data` is a `PolicyData` of `@authup/access` carrying the signed-in user as `identity`. The call throws on a denial. It names no record, so the pages and the API still decide about the single record.
+`canOpenAdminRoute(to, store)` applies this rule in your guard. Call it once the store is resolved and `requireLoggedIn` is checked. It answers whether the session holds a permission of every list in `to.matched`; a list passes on any one of its permissions. It names no record, so the pages and the API still decide about the single one.
+
+```ts
+import { canOpenAdminRoute } from '@authup/client-web-admin';
+import type { Store } from '@authup/client-web-kit';
+import type { Router } from 'vue-router';
+
+export function guardAdminRoutes(router: Router, store: Store) {
+    router.beforeEach(async (to) => (await canOpenAdminRoute(to, store)) || { path: '/' });
+}
+```
 
 ### In a Nuxt app
 
@@ -313,6 +323,37 @@ const items = [
 ];
 ```
 
+## A console of your own
+
+`createAdminConsole(options)` boots a whole console instead of pages inside your app: sign-in, layout, sidebar, dashboard, guard and every plugin the pages need. It is what Authup's own console runs.
+
+```ts
+import { adminSections, createAdminConsole, omitAdminSections } from '@authup/client-web-admin';
+import clientWebComponentsTheme from '@authup/client-web-components-theme';
+import clientWebTheme from '@authup/client-web-theme';
+
+const adminConsole = await createAdminConsole({
+    themes: [clientWebComponentsTheme(), clientWebTheme()],
+    sections: omitAdminSections(adminSections, ['keys', 'trust-anchors']),
+    brand: { name: 'Acme' },
+});
+
+await adminConsole.mount('#root');
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `themes` | required | The vuecs themes, a later one winning |
+| `sections` | `adminSections` | The mounted sections. The paths `login`, `logout` and `settings` belong to the console |
+| `routes` | `[]` | Pages of your own. One at `/` replaces the dashboard |
+| `config` | `{}` | `apiUrl`, `basePath`, `clientId` and the other runtime values, for a console no service injects them into. An injected value wins |
+| `brand` | Authup | `name` and `logo`, a component taking `width` and `height` |
+
+- It returns `{ app, router, admin, mount }`. Install a plugin of your own on `app` before you call `mount`.
+- The stylesheet is `@authup/client-web-theme/index.css`, which holds the layout's classes.
+- The console code is loaded on demand, so an app that only mounts pages never loads it.
+- [Your own admin console](https://authup.org/guide/development/admin-console) covers the project around it: build, icons and serving.
+
 ## The admin definition
 
 `defineAdmin(options)` returns an immutable object, which is also the Vue plugin. It holds nothing of a request or a session, so one module constant serves every app of a process, server renders included. `injectAdmin()` reads it inside `setup()` and throws `The admin definition has not been installed.` without one.
@@ -420,12 +461,13 @@ const section = defineAdminSection({
 |-------|---------|
 | Definition | `defineAdmin`, `injectAdmin`; types `IAdmin`, `AdminOptions`, `AdminBreadcrumbRoot` |
 | Sections | `adminSections`, `AdminSectionName`, `defineAdminSection`, `pickAdminSections`, `omitAdminSections`, `findAdminSection`, `buildAdminSectionURL`; types `AdminSection`, `AdminLabel`, `AdminLabelLookup`, `AdminSectionURLs` |
-| Routes | `buildAdminRoutes`, `buildRecordTabRoutes`, `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `ignoreAuthorizationCode`, `recordView`), `AdminRouteName`; types `AdminRoutesOptions`, `RecordTabRoutesOptions`, `AdminSectionPage`, `AdminSectionPages`, `AdminSectionRoutesContext`, `AdminListPageEmits`, `AdminAddPageEmits`, `AdminOverviewPageProps`, `AdminRealmOverviewPageProps`, `AdminOverviewPageEmits` |
+| Routes | `buildAdminRoutes`, `buildRecordTabRoutes`, `canOpenAdminRoute`, `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `ignoreAuthorizationCode`, `recordView`), `AdminRouteName`; types `AdminRoutesOptions`, `RecordTabRoutesOptions`, `AdminSectionPage`, `AdminSectionPages`, `AdminSectionRoutesContext`, `AdminListPageEmits`, `AdminAddPageEmits`, `AdminOverviewPageProps`, `AdminRealmOverviewPageProps`, `AdminOverviewPageEmits` |
+| Console | `createAdminConsole`; types `AdminConsole`, `AdminConsoleOptions`, `AdminConsoleBrand`, `AdminConsoleConfigInput` |
 | Navigation | `buildAdminNavigation`; types `AdminNavigationOptions`, `AdminNavigationItemMeta` |
 | Page building blocks | `APageOutlet` and the values of [Page building blocks](#page-building-blocks); types `SectionBreadcrumbOptions`, `BreadcrumbChild`, `EntityBreadcrumbContext`, `EntityBreadcrumbAncestor`, `RecordNamed`, `RecordHeading` |
 | Record views | `ARecordSummaries`, `ARealmCounts`, `useVisibleViews`, `useRecordTabs`, `useRecordViewRoute`, `useRecordViewCrumb`; types `RecordView`, `RecordTab`, `VisibleViews` |
 
-The page components are not exported: they are reached through `section.pages`. `ENTITY_STATS_WINDOWS`, `useEntityStats`, `useEventStats`, `useAdminErrorToast`, `AStatsWindowSwitch` and the types `EntityStats` and `EntityStatsLoadFn` are exported for Authup's console and are not part of the API.
+The page components are not exported: they are reached through `section.pages`.
 
 ## Notes
 

@@ -240,11 +240,11 @@ central PII write boundary.
   generic statistic. `meta.enabled` mirrors `eventLogEnabled`, which keeps
   that fact off the anonymous status document. Without `EVENT_READ` it counts own rows,
   always from raw events.
-- **Admin UI** (`apps/client-admin-console`).
-  - The dashboard (`src/pages/index.vue`) reads `useEventStats` /
-    `useEntityStats` (both `@authup/client-web-admin`), scoped by the realm
+- **Admin UI** (`client-web-admin`).
+  - The dashboard (`src/console/pages/index.vue`) reads `useEventStats` /
+    `useEntityStats` scoped by the realm
     switcher (`realmId: [<realm>, null]`), with `ENTITY_STATS_WINDOWS`. The
-    chart (`components/dashboard/EventVolumeChart.vue`) colours series with
+    chart (`src/console/components/dashboard/`) colours series with
     theme tokens read by `readThemeToken` (a canvas cannot read CSS), re-read
     on colour-mode flip. Green vs red was rejected for deuteranopia.
   - `useEntityStats` reloads on the ENCODED scope, never object identity;

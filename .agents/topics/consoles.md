@@ -316,16 +316,20 @@ the split topology works unchanged.
 
 Second static console (`apps/client-admin-console`, served by
 `apps/server-admin-console`), same shape as the account console:
-`src/config.ts` (`apiUrl`, `basePath` default `/console/admin`, `clientId`
+`config.ts` (`apiUrl`, `basePath` default `/console/admin`, `clientId`
 default `admin-console`, `cookieSession`, `features`), same cookie-mode rule.
 
-- **The bundle is a host of `@authup/client-web-admin`**, which holds the
-  sections with their pages and record views (`record/registry.ts`) and the
-  route and navigation builders; the bundle holds the shell (router, guard,
-  layouts, sidebar, dashboard, login, logout, settings hand-over). Pages are
-  reached through `section.pages`, never exported, so each stays a lazy chunk.
-  A url spelled in the package or a browser global in `setup` breaks another
-  host (mounted under a base, or server-rendering) while this console works.
+- **The bundle is one `createAdminConsole` call.** `@authup/client-web-admin`
+  holds the sections with their pages and record views (`record/registry.ts`),
+  the route and navigation builders, and under `src/console/` the shell
+  (router, guard, layouts, sidebar, dashboard, login, logout, settings
+  hand-over); a file named below lives there. Pages are reached through
+  `section.pages`, never exported, so each stays a lazy chunk. A url spelled in
+  the package or a browser global in a page's `setup` breaks another host
+  (mounted under a base, or server-rendering) while this console works.
+- **A panel may leave out any section**, so the shell reads the injected admin
+  definition, never `adminSections`; `useSectionURLs` throws for an unmounted
+  one. `login`, `logout` and `settings` are refused as section paths.
 - **One serving factory**: `defineStaticConsole({ packageName, marker,
   viteBase, cwd, distPath? })`. All state is instance-scoped and the
   substitution is a definition field, never a mutator, so two handlers never
@@ -360,9 +364,9 @@ default `admin-console`, `cookieSession`, `features`), same cookie-mode rule.
   marker `<!--admin-config-->` and vite base `/console/admin/` must match the
   bundle: a mismatched vite base serves the shell and 404s every asset with
   no error (the smoke runner follows the first script to catch it).
-- **Routing.** `src/router.ts` is the shell routes plus `admin.routes`,
+- **Routing.** `router.ts` is the host's own routes, the shell routes, then `admin.routes`,
   with route `meta` (`requireLoggedIn` / `requireLoggedOut` / `requirePermissions` /
-  `layout`). `createRoutingGuard` (`src/guard.ts`) applies gates over
+  `layout`). `createRoutingGuard` (`guard.ts`) applies gates over
   `route.matched` so children inherit protection. Cookie mode: a failed or
   settled-`RESTORING` resolve logs out with `revoke: false`; a `?code=` is
   never exchanged, nor is the one on a route with `ignoreAuthorizationCode` (the
@@ -370,17 +374,17 @@ default `admin-console`, `cookieSession`, `features`), same cookie-mode rule.
   is `DELETE /sessions/@me` on the row every surface shares. A permission
   denial goes back, or home when that would loop.
 - **Chunk-load recovery** (`installChunkLoadRecovery`,
-  `src/chunk-recovery.ts`) does one full load per target per document,
-  marked in `sessionStorage` `authup:admin:chunk-recovery`; `main.ts` clears
+  `chunk-recovery.ts`) does one full load per target per document,
+  marked in `sessionStorage` `authup:admin:chunk-recovery`; `mount()` clears
   the marker after mounting on a resolved navigation. Without the marker a
   persistently 404ing asset loops.
 - **Post-login destination** rides `sessionStorage` `authup:admin:redirect`
   through the kit's `saveLoginRedirect` / `loadLoginRedirect` (the key in
-  `src/redirect.ts`; consoles on one origin share `sessionStorage`, so each
+  `redirect.ts`; consoles on one origin share `sessionStorage`, so each
   names its own), validated by `resolveLoginRedirect` as a site-relative path
   off the login route, because the server callback lands on the console root. Standalone hosting keeps it in the
   callback URI's query (#3476).
-- **`<Suspense>`** in `src/App.vue` keeps the detail pages' `async setup()`.
+- **`<Suspense>`** in `App.vue` keeps the detail pages' `async setup()`.
   Runtime asset urls are chunk-relative via `renderBuiltUrl` (js and css),
   because the server rebases `index.html` only.
 - **No Nuxt.** No `NUXT_PUBLIC_*` / `API_URL` / `COOKIE_DOMAIN` / `CLIENT_ID`
