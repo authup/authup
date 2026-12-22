@@ -105,7 +105,7 @@ type AdminSection = {
     fallbackLabel: string,        // shown until the label resolves
     permissions: string[],        // any of these shows the navigation entry
     views?: RecordView[],         // the tabs of the record page
-    pages?: AdminSectionPages,    // a section without them gets no routes
+    pages?: AdminSectionPages,    // a section without them gets its `routes` only
     routes?: (ctx: AdminSectionRoutesContext) => RouteRecordRaw[], // extra routes
 };
 
@@ -149,7 +149,7 @@ const trimmed = defineAdminSection({
 ```
 
 - `pickAdminSections` and `omitAdminSections` keep the order of the list you pass, not the order of the names.
-- `defineAdminSection` throws for an empty `name`, an empty `path`, a `path` containing `/`, an `overview` page without a `record` page and a view key or alias with characters outside `a-z`, `0-9` and `-`.
+- `defineAdminSection` throws for an empty `name`, an empty `path`, a `path` containing `/` and an `overview` page without a `record` page. A view key or alias must consist of `a-z`, `0-9` and `-`, be unique within the section and not be a tab name (`access`, `security`, `activity`).
 - A section of your own is an `AdminSection` like any other. Its `label` has to resolve in a catalog your app registered.
 
 ### Replace one page
@@ -180,7 +180,7 @@ A replaced page takes over the contract of the built-in one. An `overview` recei
 
 ## Routes and navigation
 
-`buildAdminRoutes(options)` returns the routes of every section that carries `pages`: the collection with its list and add page, the section's own `routes`, and the record with its overview and view tabs.
+`buildAdminRoutes(options)` returns the routes of every section: the collection with its list and add page, the section's own `routes`, and the record with its overview and view tabs. A section without `pages` gets its own `routes` only. Two sections with the same `name` or `path` are refused with an error.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
@@ -188,7 +188,7 @@ A replaced page takes over the contract of the built-in one. An `overview` recei
 | `base` | `string` | `''` | Path prefix, relative to the router's history base |
 | `meta` | `RouteMeta` | none | Merged into the meta of every page |
 
-A host that builds its own record route takes the view tabs, with their redirects, from `buildRecordTabRoutes(section, base)`:
+A host that builds its own record route takes the view tabs, with their redirects, from `buildRecordTabRoutes({ section, base })`, where `base` defaults to `''`:
 
 ```ts
 import {
@@ -210,7 +210,7 @@ const route : RouteRecordRaw = {
         [AdminRouteMetaKey.REQUIRED_LOGGED_IN]: true,
         [AdminRouteMetaKey.REQUIRED_PERMISSIONS]: users.pages?.record?.permissions,
     },
-    children: buildRecordTabRoutes(users, '/admin'),
+    children: buildRecordTabRoutes({ section: users, base: '/admin' }),
 };
 ```
 
@@ -316,7 +316,7 @@ type RecordView = {
 |-------|---------|
 | Sections | `adminSections`, `AdminSectionName`, `defineAdminSection`, `pickAdminSections`, `omitAdminSections`, `findAdminSection`, `normalizeAdminBase`, `buildAdminSectionURL`, `buildAdminSectionURLs`; types `AdminSection`, `AdminSectionLabel`, `AdminSectionURLs` |
 | Context | `provideAdminContext`, `injectAdminContext`, `AdminContext`; types `IAdminContext`, `AdminContextOptions`, `AdminContextConfig`, `AdminBreadcrumbRoot` |
-| Routes | `buildAdminRoutes`, `buildRecordTabRoutes`, `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `recordView`), `AdminRouteName`; types `AdminRoutesOptions`, `AdminSectionPage`, `AdminSectionPages`, `AdminSectionRoutesContext` |
+| Routes | `buildAdminRoutes`, `buildRecordTabRoutes`, `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `recordView`), `AdminRouteName`; types `AdminRoutesOptions`, `RecordTabRoutesOptions`, `AdminSectionPage`, `AdminSectionPages`, `AdminSectionRoutesContext` |
 | Navigation | `buildAdminNavigation`; types `AdminNavigationOptions`, `AdminNavigationItemMeta` |
 | Page building blocks | the values of [Page building blocks](#page-building-blocks); types `SectionBreadcrumbOptions`, `BreadcrumbChild`, `EntityBreadcrumbContext`, `EntityBreadcrumbAncestor`, `RecordNamed`, `RecordHeading`, `ToastShowOptions`, `EntityStatsOptions`, `EntityStats`, `EntityStatsLoadFn`, `EntityStatsLoadQuery`, `EntityStatsResponseLike`, `EntityStatsWindow`, `EntityStatsWindowEntry`, `StatsWindowCoverage`, `EventStatsOptions`, `EventStats`, `EventStatsWindow`, `EventStatsWindowEntry` |
 | Record views | `ARecordViewNav`, `ARecordSummaries`, `ARealmCounts`, `useVisibleViews`, `useRecordTabs`, `useRecordViewRoute`, `useRecordViewCrumb`, `RECORD_VIEW_TABS`; types `RecordView`, `RecordTab`, `RecordViewTab`, `VisibleViews` |

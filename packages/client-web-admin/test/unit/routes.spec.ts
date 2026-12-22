@@ -10,10 +10,12 @@ import {
     AdminRouteName,
     adminSections,
     buildAdminRoutes,
+    buildRecordTabRoutes,
     defineAdminSection,
     findAdminSection,
     pickAdminSections,
 } from '../../src/index.ts';
+import type { RecordView } from '../../src/index.ts';
 import { flatten, routerOf } from '../utils/index.ts';
 
 describe('admin routes', () => {
@@ -110,6 +112,50 @@ describe('admin routes', () => {
         expect(paths.some((p) => p.startsWith('/x'))).toBe(false);
     });
 
+    it('emits the extra routes of a section without pages', () => {
+        const users = findAdminSection(adminSections, 'users')!;
+        const routes = buildAdminRoutes({
+            sections: [defineAdminSection({
+                ...users,
+                pages: undefined,
+                routes: ({
+                    base,
+                    section,
+                    meta,
+                }) => [{
+                    path: `${base}/${section.path}/import`,
+                    component: {},
+                    meta: meta(),
+                }],
+            })],
+            base: '/admin',
+        });
+
+        expect(routes.map((route) => route.path)).toEqual(['/admin/users/import']);
+        expect(routes[0].meta).toEqual({ requireLoggedIn: true });
+    });
+
+    it('refuses two sections with the same name or path', () => {
+        const users = findAdminSection(adminSections, 'users')!;
+
+        expect(() => buildAdminRoutes({ sections: [users, { ...users, path: 'people' }] })).toThrow(/name users/);
+        expect(() => buildAdminRoutes({ sections: [users, { ...users, name: 'people' }] })).toThrow(/path users/);
+    });
+
+    it.each([
+        [undefined, ''],
+        ['admin/', '/admin'],
+    ])('builds the record tab routes for the base %s', async (base, prefix) => {
+        const router = routerOf([{
+            path: `${prefix}/users/:id`,
+            component: {},
+            children: buildRecordTabRoutes({ section: findAdminSection(adminSections, 'users')!, base }),
+        }]);
+
+        await router.push(`${prefix}/users/u1/roles`);
+        expect(router.currentRoute.value.path).toBe(`${prefix}/users/u1/access/roles`);
+    });
+
     it('adds the extra routes of a section with the base and the merged meta', () => {
         const users = findAdminSection(adminSections, 'users')!;
         const routes = buildAdminRoutes({
@@ -171,5 +217,25 @@ describe('admin routes', () => {
 
         expect(() => defineAdminSection({ ...users, views: [{ ...view, key }] })).toThrow();
         expect(() => defineAdminSection({ ...users, views: [{ ...view, aliases: [key] }] })).toThrow();
+    });
+
+    it('refuses a view key or alias another view of the section uses', () => {
+        const users = findAdminSection(adminSections, 'users')!;
+        const [first, second] = users.views!;
+        const define = (...views: RecordView[]) => () => defineAdminSection({ ...users, views });
+
+        expect(define(first, { ...second, key: first.key })).toThrow(/"roles"/);
+        expect(define(first, { ...second, aliases: [first.key] })).toThrow(/"roles"/);
+        expect(define({ ...first, aliases: ['old'] }, { ...second, key: 'old' })).toThrow(/"old"/);
+        expect(define({ ...first, aliases: ['old'] }, { ...second, aliases: ['old'] })).toThrow(/"old"/);
+        expect(define(first, second)).not.toThrow();
+    });
+
+    it.each(['access', 'security', 'activity'])('refuses the tab name "%s" as a view key or alias', (key) => {
+        const users = findAdminSection(adminSections, 'users')!;
+        const [view] = users.views!;
+
+        expect(() => defineAdminSection({ ...users, views: [{ ...view, key }] })).toThrow(/tab/);
+        expect(() => defineAdminSection({ ...users, views: [{ ...view, aliases: [key] }] })).toThrow(/tab/);
     });
 });

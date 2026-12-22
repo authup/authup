@@ -49,6 +49,12 @@ export type AdminSectionRoutesContext = {
     meta: (permissions?: string[]) => RouteMeta,
 };
 
+export type RecordTabRoutesOptions = {
+    section: AdminSection,
+    /** Path the admin pages are mounted under, the root by default: the `base` of the admin context. */
+    base?: string,
+};
+
 export type AdminRoutesOptions = {
     sections: AdminSection[],
     /** Path the admin pages are mounted under, the root by default: the `base` of the admin context. */

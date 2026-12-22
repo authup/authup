@@ -13,7 +13,7 @@ import {
     it,
 } from 'vitest';
 import type { RouteRecordRaw } from 'vue-router';
-import { adminSections, buildAdminRoutes } from '../../src/index.ts';
+import { adminSections, buildAdminRoutes, defineAdminSection } from '../../src/index.ts';
 import type { ClientTestAttempt } from '../../src/record/client-test/index.ts';
 import { readAttempt } from '../../src/record/client-test/index.ts';
 import { mountAdminPage } from '../utils/index.ts';
@@ -73,6 +73,29 @@ describe('src/pages/clients/test-callback.vue', () => {
         expect(router.currentRoute.value.path).toEqual(`/clients/${CLIENT_ID}/security/authorization`);
         expect(router.currentRoute.value.query.test).toEqual('s1');
         expect(JSON.parse(localStorage.getItem(resultKey('s1'))!).value).toEqual({ code: 'c1' });
+    });
+
+    it('returns to the client record without an authorization view', async () => {
+        storeAttempt('s1');
+
+        const sections = adminSections.map((section) => (section.name === 'clients' ?
+            defineAdminSection({
+                ...section,
+                views: section.views!.filter((view) => view.key !== 'authorization'),
+            }) :
+            section));
+
+        const { router } = await mountAdminPage(`${CALLBACK_PATH}?state=s1&code=c1`, {
+            sections,
+            routes: [
+                ...buildTestRoutes(),
+                { path: '/clients/:id', component: { render: () => null } },
+            ],
+        });
+
+        await flushPromises();
+
+        expect(router.currentRoute.value.fullPath).toEqual(`/clients/${CLIENT_ID}`);
     });
 
     it('hands a callback over under the base', async () => {

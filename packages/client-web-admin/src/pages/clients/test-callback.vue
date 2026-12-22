@@ -14,8 +14,8 @@ function readQueryValue(value: unknown) : string | undefined {
 
 /**
  * Where the authorization server sends a sign-in test's result: a result
- * for a test started in this tab is handed to the client's Security tab,
- * any other is refused.
+ * for a test started in this tab is handed to the client's authorization
+ * view, or to its record page where the section has none. Any other is refused.
  */
 export default defineComponent({
     setup() {
@@ -47,14 +47,16 @@ export default defineComponent({
                 errorDescription: readQueryValue(route.query.error_description),
             });
 
+            const view = context.findSection(AdminSectionName.CLIENTS)?.views
+                ?.find((entry) => entry.key === 'authorization');
+
             router.replace({
                 path: context.buildRecordURL(
                     AdminSectionName.CLIENTS,
                     encodeURIComponent(attempt.clientId),
-                    'security',
-                    'authorization',
+                    ...(view ? [view.tab, view.key] : []),
                 ) ?? sectionUrls.overviewUrl,
-                query: { test: state },
+                ...(view ? { query: { test: state } } : {}),
             });
         });
 

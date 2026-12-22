@@ -19,8 +19,14 @@ import {
     vi,
 } from 'vitest';
 import { h } from 'vue';
+import RecordSummaries from '../../src/record/RecordSummaries.vue';
 import RecordSummary from '../../src/record/RecordSummary.vue';
-import { adminSections, findAdminSection, pickAdminSections } from '../../src/sections/index.ts';
+import {
+    adminSections,
+    defineAdminSection,
+    findAdminSection,
+    pickAdminSections,
+} from '../../src/sections/index.ts';
 import { mountRecord, mountWithAdminContext, warmRecordViews } from '../utils/index.ts';
 
 const show = vi.hoisted(() => vi.fn());
@@ -175,6 +181,25 @@ describe('overview summary panels on /users/:id', () => {
         expect(show).not.toHaveBeenCalled();
 
         mounted.wrapper.unmount();
+    });
+
+    it('renders no card for a view removed from the section', async () => {
+        allow('all');
+
+        const users = findAdminSection(adminSections, 'users')!;
+
+        const { wrapper } = await mountWithAdminContext({ render: () => h(RecordSummaries, { section: 'users', entityId: USER_ID }) }, {
+            sections: [defineAdminSection({
+                ...users,
+                views: users.views!.filter((view) => view.key !== 'authenticators'),
+            })],
+            handlers: { '*': () => collection([], 0) },
+        });
+
+        expect(wrapper.find('[data-record-summary="roles"]').exists()).toBe(true);
+        expect(wrapper.find('[data-record-summary="authenticators"]').exists()).toBe(false);
+
+        wrapper.unmount();
     });
 
     it('renders a summary of an unmounted section without a link', async () => {

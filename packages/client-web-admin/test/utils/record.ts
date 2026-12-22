@@ -57,7 +57,7 @@ function createRecordRoutes(section: AdminSection) : RouteRecordRaw {
         component: createRecordFrame(section.name),
         children: [
             { path: '', component: createRecordOverview(section.name) },
-            ...buildRecordTabRoutes(section, ''),
+            ...buildRecordTabRoutes({ section }),
         ],
     };
 }
