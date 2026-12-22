@@ -27,7 +27,16 @@ function auth(permissions?: `${PermissionName}`[]) {
  * mounted section. A page of the host comes before both.
  * Every page is a lazy import, so each keeps its own chunk.
  */
+/** The first path segments of the console's own pages. */
+const RESERVED_PATHS = ['login', 'logout', 'settings'];
+
 export function buildAdminConsoleRoutes(admin: IAdmin, own: readonly RouteRecordRaw[] = []) : RouteRecordRaw[] {
+    const reserved = admin.sections.find((section) => RESERVED_PATHS.includes(section.path));
+
+    if (reserved) {
+        throw new Error(`The path ${reserved.path} of the admin section ${reserved.name} is taken by the console.`);
+    }
+
     return [
     // of two records with one path, vue-router takes the first
         ...own,

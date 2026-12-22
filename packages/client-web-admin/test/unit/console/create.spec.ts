@@ -87,6 +87,18 @@ describe('createAdminConsole', () => {
         expect(router.resolve('/roles').matched[0]?.redirect).toBe('/');
     });
 
+    it('refuses a section on a path of the console', async () => {
+        const login = defineAdminSection({
+            name: 'signins',
+            path: 'login',
+            icon: 'fa6-solid:key',
+            label: 'Sign-ins',
+            permissions: [],
+        });
+
+        await expect(createAdminConsole({ themes: [], sections: [login] })).rejects.toThrow('taken by the console');
+    });
+
     it('prefers an own page over the console page of the same path', async () => {
         const { target } = await boot({ routes: [{ path: '/', ...open }] });
 
