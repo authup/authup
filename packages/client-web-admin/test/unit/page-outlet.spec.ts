@@ -12,22 +12,27 @@ import {
     it,
     vi,
 } from 'vitest';
+import type { Component } from 'vue';
 import { defineComponent, h } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import PageOutlet from '../../src/route/PageOutlet.ts';
 import { AdminSectionName, adminSections, pickAdminSections } from '../../src/sections/index.ts';
 import { mountWithAdminContext } from '../utils/mount.ts';
-import { SuspendingHost, mountAdminPage } from '../utils/page.ts';
+import { PlainHost, SuspendingHost, mountAdminPage } from '../utils/page.ts';
 
 const USER = '5f0e8d6a-0a51-4c4c-9e0f-0a3a5b1c2d01';
 const ROLE = '5f0e8d6a-0a51-4c4c-9e0f-0a3a5b1c2d03';
 const OTHER_USER = '5f0e8d6a-0a51-4c4c-9e0f-0a3a5b1c2d02';
 
 /** Users and roles with ungated record views, in a host that suspends. */
-function mountRecords(path: string, role: () => Promise<void> = async () => undefined) {
+function mountRecords(
+    path: string,
+    role: () => Promise<void> = async () => undefined,
+    host: Component | undefined = SuspendingHost,
+) {
     return mountAdminPage(path, {
         base: '/admin',
-        host: SuspendingHost,
+        host,
         sections: pickAdminSections(adminSections, [AdminSectionName.USERS, AdminSectionName.ROLES]).map((section) => ({
             ...section,
             views: section.views?.map((view) => ({ ...view, permissions: undefined })),
@@ -129,5 +134,20 @@ describe('page outlet', () => {
         await vi.waitFor(() => expect(wrapper.find('h1').text()).toContain('grace'));
         expect(replace.mock.calls.map(([to]) => (typeof to === 'object' && 'path' in to ? to.path : to)))
             .toEqual([`/admin/users/${OTHER_USER}/access/roles`]);
+    });
+
+    it.each([
+        ['a suspending host', SuspendingHost],
+        ['a plain host', PlainHost],
+    ])('shows the view of the tab it switches to in %s', async (_name, host) => {
+        const { wrapper, router } = await mountRecords(`/admin/users/${USER}/access/roles`, undefined, host);
+
+        await vi.waitFor(() => expect(wrapper.find('[data-view]').attributes('data-view')).toBe('roles'));
+
+        await router.push(`/admin/users/${USER}/security/sessions`);
+        await vi.waitFor(() => expect(wrapper.find('[data-view]').attributes('data-view')).toBe('sessions'));
+
+        await router.push(`/admin/users/${USER}/access/permissions`);
+        await vi.waitFor(() => expect(wrapper.find('[data-view]').attributes('data-view')).toBe('permissions'));
     });
 });

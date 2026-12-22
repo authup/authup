@@ -16,7 +16,7 @@ import { mountWithAdminContext } from './mount.ts';
 import type { MountAdminPageOptions } from './types.ts';
 
 /** What a host renders around the routed page. */
-const Host = defineComponent({
+export const PlainHost = defineComponent({
     setup() {
         provideRecordLinks();
 
@@ -50,7 +50,7 @@ export async function mountAdminPage(path: string, options: MountAdminPageOption
         handlers,
         breadcrumbRoot,
         routes = buildAdminRoutes({ sections, base }),
-        host = Host,
+        host = PlainHost,
     } = options;
 
     return mountWithAdminContext(host, {

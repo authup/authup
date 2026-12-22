@@ -62,9 +62,11 @@ export default defineComponent({
             :tab="tab"
             :entity-id="entity.id"
         />
-        <!-- Keyed by path: sibling view routes share one component, which
-             would otherwise be reused with the first view it set up. -->
+        <!-- Sibling view routes share one component, so the outlet remounts
+             it per path. The outlet itself belongs to one tab route, while
+             every tab reuses this frame, so it is keyed by the tab. -->
         <PageOutlet
+            :key="tab"
             keyed
             :entity="entity"
             v-bind="$attrs"
