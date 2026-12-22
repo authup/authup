@@ -15,7 +15,8 @@ holds for `authup config validate`. A variable that is absent keeps the default 
 
 Both variables, and `SECRETS_ENCRYPTION_KEY`, `REDIS` and `SMTP`, can also be read from a mounted
 secret through a `_FILE` variable, see
-[Configuration](./configuration-server-core.md).
+[Configuration](./configuration-server-core.md). A blank `_FILE` variable still counts as not
+set.
 
 **Action required:** only if your deployment passes one of the two variables with an empty value
 (an unset compose substitution, an empty key of a Kubernetes secret). Give it a value or remove the

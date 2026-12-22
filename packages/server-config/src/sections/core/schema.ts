@@ -527,6 +527,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             env: EnvironmentVariable.CLIENT_SYSTEM_SECRET,
             readEnv: readEnvString,
             envFile: true,
+            // Upstream: tada5hi/confinity#148 (a blank CLIENT_SYSTEM_SECRET_FILE still counts as not set)
             rejectEmpty: true,
         },
         clientSystemSecretReset: {
@@ -558,6 +559,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             env: EnvironmentVariable.USER_ADMIN_PASSWORD,
             readEnv: readEnvString,
             envFile: true,
+            // Upstream: tada5hi/confinity#148 (a blank USER_ADMIN_PASSWORD_FILE still counts as not set)
             rejectEmpty: true,
         },
         userAdminPasswordReset: {
