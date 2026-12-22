@@ -518,6 +518,15 @@ export class UserService extends AbstractEntityService implements IUserService {
 
                     if (!isSelfEdit) {
                         assertRowUnchanged(before, current);
+
+                        // the address the check read is no column of the
+                        // snapshot, so it is compared on its own
+                        const fresh = await repository.findOneByWithEmail({ id });
+
+                        assertRowUnchanged(
+                            { email: storedEmail ?? null },
+                            { email: fresh?.email ?? null },
+                        );
                     }
 
                     // The lock is re-checked against the FRESH row: a rename
