@@ -1,0 +1,136 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import { describe, expect, it } from 'vitest';
+import {
+    adminSections,
+    buildAdminRoutes,
+    defineAdminSection,
+    findAdminSection,
+    pickAdminSections,
+} from '../../src/index.ts';
+import { flatten, routerOf } from '../utils/index.ts';
+
+describe('admin routes', () => {
+    it('builds the users routes at the root', () => {
+        const paths = flatten(buildAdminRoutes({ sections: pickAdminSections(adminSections, ['users']) })).map((r) => r.path);
+
+        expect(paths).toEqual(expect.arrayContaining([
+            '/users',
+            '/users/add',
+            '/users/:id',
+            '/users/:id/access',
+            '/users/:id/access/roles',
+        ]));
+    });
+
+    it('prefixes every path and redirect target with the base', async () => {
+        const router = routerOf(buildAdminRoutes({ sections: pickAdminSections(adminSections, ['users']), base: '/admin' }));
+
+        await router.push('/admin/users/u1/access?view=roles');
+        expect(router.currentRoute.value.path).toBe('/admin/users/u1/access/roles');
+
+        // a retired per-view path
+        await router.push('/admin/users/u1/roles');
+        expect(router.currentRoute.value.path).toBe('/admin/users/u1/access/roles');
+    });
+
+    it('keeps the query of a redirected link, without the view it named', async () => {
+        const router = routerOf(buildAdminRoutes({ sections: pickAdminSections(adminSections, ['users']) }));
+
+        await router.push('/users/u1/access?view=roles&page=2');
+        expect(router.currentRoute.value.query).toEqual({ page: '2' });
+
+        await router.push('/users/u1/sessions?page=2');
+        expect(router.currentRoute.value.fullPath).toBe('/users/u1/security/sessions?page=2');
+    });
+
+    it('gates each page with its own permissions and merges the host meta', () => {
+        const routes = flatten(buildAdminRoutes({
+            sections: pickAdminSections(adminSections, ['users']),
+            meta: { navigationId: 'admin' },
+        }));
+        const add = routes.find((r) => r.path === '/users/add')!;
+
+        expect(add.meta).toMatchObject({
+            requireLoggedIn: true,
+            requirePermissions: ['user_create'],
+            navigationId: 'admin',
+        });
+    });
+
+    it('names no permission gate for a page without permissions', () => {
+        const users = findAdminSection(adminSections, 'users')!;
+        const [collection] = buildAdminRoutes({
+            sections: [defineAdminSection({
+                ...users,
+                pages: { ...users.pages!, collection: { ...users.pages!.collection, permissions: [] } },
+            })],
+        });
+
+        expect(collection.meta).toEqual({ requireLoggedIn: true });
+    });
+
+    it('emits nothing for a section without pages and no route for a removed view', () => {
+        const users = findAdminSection(adminSections, 'users')!;
+        const trimmed = defineAdminSection({ ...users, views: users.views!.filter((v) => v.key !== 'authenticators') });
+        const paths = flatten(buildAdminRoutes({
+            sections: [
+                trimmed,
+                defineAdminSection({
+                    ...users,
+                    name: 'x',
+                    path: 'x',
+                    pages: undefined,
+                }),
+            ],
+        })).map((r) => r.path);
+
+        expect(paths).not.toContain('/users/:id/security/authenticators');
+        expect(paths.some((p) => p.startsWith('/x'))).toBe(false);
+    });
+
+    it('adds the extra routes of a section with the base and the merged meta', () => {
+        const users = findAdminSection(adminSections, 'users')!;
+        const routes = buildAdminRoutes({
+            sections: [defineAdminSection({
+                ...users,
+                routes: ({
+                    base,
+                    section,
+                    meta,
+                }) => [{
+                    path: `${base}/${section.path}/import`,
+                    component: {},
+                    meta: meta(['user_create']),
+                }],
+            })],
+            base: 'admin/',
+            meta: { navigationId: 'admin' },
+        });
+
+        expect(routes.find((route) => route.path === '/admin/users/import')?.meta).toEqual({
+            requireLoggedIn: true,
+            requirePermissions: ['user_create'],
+            navigationId: 'admin',
+        });
+    });
+
+    it('refuses an overview page without a record page', () => {
+        const users = findAdminSection(adminSections, 'users')!;
+
+        expect(() => defineAdminSection({ ...users, pages: { ...users.pages!, record: undefined } })).toThrow();
+    });
+
+    it.each(['a/b', 'A', ''])('refuses the view key "%s", which is not a url segment', (key) => {
+        const users = findAdminSection(adminSections, 'users')!;
+        const view = users.views![0];
+
+        expect(() => defineAdminSection({ ...users, views: [{ ...view, key }] })).toThrow();
+        expect(() => defineAdminSection({ ...users, views: [{ ...view, aliases: [key] }] })).toThrow();
+    });
+});

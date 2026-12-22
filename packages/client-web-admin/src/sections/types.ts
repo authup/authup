@@ -5,7 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { RouteRecordRaw } from 'vue-router';
 import type { RecordView } from '../record/types.ts';
+import type { AdminSectionPages, AdminSectionRoutesContext } from '../route/types.ts';
 
 /**
  * Identifies the catalog entry whose value replaces a label at render time.
@@ -28,6 +30,10 @@ export type AdminSection = {
     permissions: string[],
     /** The views of the section's record page; without any the page has no tabs. */
     views?: RecordView[],
+    /** The pages `buildAdminRoutes` mounts; a section without any gets no routes. */
+    pages?: AdminSectionPages,
+    /** Extra absolute routes of the section, mounted together with its `pages`. */
+    routes?: (ctx: AdminSectionRoutesContext) => RouteRecordRaw[],
 };
 
 /** The routes a section owns, for the consumers that address both. */

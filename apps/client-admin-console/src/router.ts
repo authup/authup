@@ -7,27 +7,21 @@
 
 import { PermissionName } from '@authup/core-kit';
 import {
-    ARecordTabPage,
-    ARecordViewPage,
     AdminRouteMetaKey,
     AdminRouteName,
     AdminSectionName,
-    RECORD_VIEW_TABS,
     adminSections,
+    buildAdminRoutes,
+    buildRecordTabRoutes,
     findAdminSection,
+    pickAdminSections,
 } from '@authup/client-web-admin';
 import type { RouteRecordRaw, Router } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
-import { defineComponent } from 'vue';
 
 declare module 'vue-router' {
     interface RouteMeta {
-        [AdminRouteMetaKey.REQUIRED_LOGGED_IN]?: boolean,
-        [AdminRouteMetaKey.REQUIRED_LOGGED_OUT]?: boolean,
-        [AdminRouteMetaKey.REQUIRED_PERMISSIONS]?: string[],
         layout?: 'default' | 'auth',
-        /** The key of the record view a route opens. */
-        [AdminRouteMetaKey.RECORD_VIEW]?: string,
     }
 }
 
@@ -52,79 +46,20 @@ function crud(entity: string) : `${PermissionName}`[] {
     ] as `${PermissionName}`[];
 }
 
-/** The bare tab route: `ARecordTabPage` replaces it with the first visible view. */
-const TabIndex = defineComponent({ render: () => null });
+/** The tab routes of a section whose pages this app still owns. */
+function recordTabRoutes(name: AdminSectionName) : RouteRecordRaw[] {
+    const section = findAdminSection(adminSections, name);
 
-/**
- * The child routes of a record page: one per tab holding a view of the
- * section, with one child route per view, plus a redirect from every retired
- * per-relation route and every `?view=` link onto its tab and view, so
- * bookmarks keep working.
- */
-function recordTabRoutes(section: AdminSectionName) : RouteRecordRaw[] {
-    const views = findAdminSection(adminSections, section)?.views ?? [];
-    const tabs = RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
-
-    return [
-        ...tabs.map((tab) : RouteRecordRaw => {
-            const tabViews = views.filter((view) => view.tab === tab);
-
-            return {
-                path: tab,
-                component: ARecordTabPage,
-                props: { section, tab },
-                children: [
-                    {
-                        path: '',
-                        component: TabIndex,
-                        beforeEnter: (to) => {
-                            const { view, ...query } = to.query;
-
-                            const target = typeof view === 'string' ?
-                                tabViews.find((entry) => entry.key === view || entry.aliases?.includes(view)) :
-                                undefined;
-
-                            if (target) {
-                                return { path: `${to.path.replace(/\/$/, '')}/${target.key}`, query };
-                            }
-
-                            return true;
-                        },
-                    },
-                    ...tabViews.map((view) : RouteRecordRaw => ({
-                        path: view.key,
-                        component: ARecordViewPage,
-                        props: { section, view: view.key },
-                        meta: { [AdminRouteMetaKey.RECORD_VIEW]: view.key },
-                    })),
-                    ...tabViews.flatMap((view) => (view.aliases ?? []).map((alias) : RouteRecordRaw => ({
-                        path: alias,
-                        redirect: (to) => ({
-                            path: `/${section}/${to.params.id}/${view.tab}/${view.key}`,
-                            query: to.query,
-                        }),
-                    }))),
-                ],
-            };
-        }),
-        ...views.flatMap((view) => [view.key, ...(view.aliases ?? [])]
-            .map((path) => ({ view, path }))).map(({ view, path }) : RouteRecordRaw => ({
-            path,
-            redirect: (to) => ({
-                path: `/${section}/${to.params.id}/${view.tab}/${view.key}`,
-                query: to.query,
-            }),
-        })),
-    ];
+    return section ? buildRecordTabRoutes(section, '') : [];
 }
 
 /**
- * The route table, one entry per file of `src/pages/` (laid out like the
- * former Nuxt tree): `<section>/index.vue` frames the collection routes
- * (overview + add), `<section>/[id].vue` frames the record routes (the
- * Overview plus one route per tab, whose views the section of
- * `@authup/client-web-admin` names). Every page is a lazy import, so each
- * keeps its own chunk.
+ * The route table. A section whose pages `@authup/client-web-admin` owns
+ * comes from its route builder; the others have one entry per file of
+ * `src/pages/` (laid out like the former Nuxt tree): `<section>/index.vue`
+ * frames the collection routes (overview + add), `<section>/[id].vue` frames
+ * the record routes (the Overview plus one route per tab, whose views the
+ * section names). Every page is a lazy import, so each keeps its own chunk.
  */
 export const routes : RouteRecordRaw[] = [
     {
@@ -266,51 +201,6 @@ export const routes : RouteRecordRaw[] = [
     },
 
     {
-        path: '/permissions',
-        component: () => import('./pages/permissions/index.vue'),
-        meta: auth(crud('permission')),
-        children: [
-            { path: '', component: () => import('./pages/permissions/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/permissions/index/add.vue'),
-                meta: auth([PermissionName.PERMISSION_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/permissions/:id',
-        component: () => import('./pages/permissions/[id].vue'),
-        meta: auth([PermissionName.PERMISSION_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/permissions/[id]/index.vue') },
-            ...recordTabRoutes(AdminSectionName.PERMISSIONS),
-        ],
-    },
-
-    {
-        path: '/policies',
-        component: () => import('./pages/policies/index.vue'),
-        meta: auth(crud('permission')),
-        children: [
-            { path: '', component: () => import('./pages/policies/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/policies/index/add.vue'),
-                meta: auth([PermissionName.PERMISSION_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/policies/:id',
-        component: () => import('./pages/policies/[id].vue'),
-        meta: auth([PermissionName.PERMISSION_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/policies/[id]/index.vue') },
-        ],
-    },
-
-    {
         path: '/realms',
         component: () => import('./pages/realms/index.vue'),
         meta: auth(crud('realm')),
@@ -329,57 +219,6 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.REALM_UPDATE]),
         children: [
             { path: '', component: () => import('./pages/realms/[id]/index.vue') },
-        ],
-    },
-
-    {
-        path: '/roles',
-        component: () => import('./pages/roles/index.vue'),
-        meta: auth(crud('role')),
-        children: [
-            { path: '', component: () => import('./pages/roles/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/roles/index/add.vue'),
-                meta: auth([PermissionName.ROLE_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/roles/:id',
-        component: () => import('./pages/roles/[id].vue'),
-        meta: auth([
-            PermissionName.ROLE_UPDATE,
-            PermissionName.USER_ROLE_CREATE,
-            PermissionName.USER_ROLE_UPDATE,
-            PermissionName.USER_ROLE_DELETE,
-        ]),
-        children: [
-            { path: '', component: () => import('./pages/roles/[id]/index.vue') },
-            ...recordTabRoutes(AdminSectionName.ROLES),
-        ],
-    },
-
-    {
-        path: '/scopes',
-        component: () => import('./pages/scopes/index.vue'),
-        meta: auth(crud('scope')),
-        children: [
-            { path: '', component: () => import('./pages/scopes/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/scopes/index/add.vue'),
-                meta: auth([PermissionName.SCOPE_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/scopes/:id',
-        component: () => import('./pages/scopes/[id].vue'),
-        meta: auth([PermissionName.SCOPE_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/scopes/[id]/index.vue') },
-            ...recordTabRoutes(AdminSectionName.SCOPES),
         ],
     },
 
@@ -420,33 +259,15 @@ export const routes : RouteRecordRaw[] = [
         meta: auth([PermissionName.KEY_UPDATE]),
     },
 
-    {
-        path: '/users',
-        component: () => import('./pages/users/index.vue'),
-        meta: auth(crud('user')),
-        children: [
-            { path: '', component: () => import('./pages/users/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/users/index/add.vue'),
-                meta: auth([PermissionName.USER_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/users/:id',
-        component: () => import('./pages/users/[id].vue'),
-        meta: auth([
-            PermissionName.USER_UPDATE,
-            PermissionName.USER_ROLE_CREATE,
-            PermissionName.USER_ROLE_UPDATE,
-            PermissionName.USER_ROLE_DELETE,
+    ...buildAdminRoutes({
+        sections: pickAdminSections(adminSections, [
+            AdminSectionName.USERS,
+            AdminSectionName.ROLES,
+            AdminSectionName.PERMISSIONS,
+            AdminSectionName.SCOPES,
+            AdminSectionName.POLICIES,
         ]),
-        children: [
-            { path: '', component: () => import('./pages/users/[id]/index.vue') },
-            ...recordTabRoutes(AdminSectionName.USERS),
-        ],
-    },
+    }),
 
     // deep links that match nothing land on the start page
     {

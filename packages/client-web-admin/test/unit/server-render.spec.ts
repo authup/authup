@@ -8,6 +8,7 @@
  */
 
 import { install } from '@authup/client-web-kit';
+import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { Client } from '@authup/core-kit';
 import vuecs from '@vuecs/core';
@@ -15,15 +16,21 @@ import installOverlays from '@vuecs/overlays';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import type { Component } from 'vue';
-import { createSSRApp, defineComponent, h } from 'vue';
+import {
+    Suspense,
+    createSSRApp,
+    defineComponent,
+    h,
+} from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import type { RouteRecordRaw } from 'vue-router';
+import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
 import { useSectionBreadcrumb } from '../../src/composables/index.ts';
 import { provideAdminContext } from '../../src/context/index.ts';
 import type { AdminContextOptions } from '../../src/context/index.ts';
 import ClientSignInTest from '../../src/record/ClientSignInTest.vue';
 import { ARealmCounts, ARecordSummaries, ARecordViewNav } from '../../src/record/index.ts';
-import { AdminRouteName } from '../../src/route/index.ts';
+import { AdminRouteName, buildAdminRoutes } from '../../src/route/index.ts';
 import { adminSections } from '../../src/sections/index.ts';
 import { AEntityActivity, AStatsWindowSwitch } from '../../src/stats/index.ts';
 
@@ -32,12 +39,16 @@ const noop = () => undefined;
 async function render(
     component: Component,
     props: Record<string, unknown>,
-    options: Partial<Pick<AdminContextOptions, 'base' | 'sections'>> & { path?: string } = {},
+    options: Partial<Pick<AdminContextOptions, 'base' | 'sections'>> & {
+        path?: string,
+        routes?: RouteRecordRaw[],
+        handlers?: FakeHandlerMap,
+    } = {},
 ) {
     const pinia = createPinia();
     const router = createRouter({
         history: createMemoryHistory(),
-        routes: [{
+        routes: [...(options.routes ?? []), {
             path: '/clients/test/callback',
             name: AdminRouteName.CLIENT_TEST_CALLBACK,
             component: {},
@@ -57,6 +68,7 @@ async function render(
         baseURL: 'http://fake.test',
         httpClient: createFakeClient({
             handlers: {
+                ...options.handlers,
                 '*': () => ({
                     data: [],
                     meta: {
@@ -137,5 +149,39 @@ describe('server render', () => {
 
         expect(html).toContain('data-client-sign-in-test');
         expect(html).not.toContain('/clients/test/callback');
+    });
+
+    it.each<[string, string[]]>([
+        ['/admin/users', ['href="/admin/users/add"']],
+        ['/admin/users/add', ['<form']],
+        ['/admin/users/u1', ['Alpha Record</h1>', 'data-password-open']],
+        ...['roles', 'permissions', 'scopes', 'policies'].flatMap((name) : [string, string[]][] => [
+            [`/admin/${name}`, [`href="/admin/${name}/add"`]],
+            // the policy form waits for a picked type
+            [`/admin/${name}/add`, [`href="/admin/${name}"`, ...(name === 'policies' ? [] : ['<form'])]],
+            [`/admin/${name}/u1`, [`href="/admin/${name}"`, 'Alpha Record</h1>']],
+        ]),
+    ])('renders the page at %s without a DOM', async (path, expected) => {
+        const sections = adminSections.filter((section) => section.pages);
+
+        const html = await render(defineComponent({ render: () => h(Suspense, null, { default: () => h(RouterView) }) }), {}, {
+            base: '/admin',
+            path,
+            sections,
+            routes: buildAdminRoutes({ sections, base: '/admin' }),
+            handlers: Object.fromEntries(sections.map((section) => [`GET /${section.name}/u1`, () => ({
+                data: {
+                    id: 'u1',
+                    name: 'alpha',
+                    displayName: 'Alpha Record',
+                    type: 'identity',
+                },
+                meta: {},
+            })])),
+        });
+
+        for (const part of expected) {
+            expect(html).toContain(part);
+        }
     });
 });

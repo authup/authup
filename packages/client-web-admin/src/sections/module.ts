@@ -7,6 +7,9 @@
 
 import type { AdminSection } from './types.ts';
 
+/** A view key or alias is the path segment of a route. */
+const VIEW_KEY_REGEX = /^[a-z0-9-]+$/;
+
 export function defineAdminSection(input: AdminSection) : AdminSection {
     if (!input.name) {
         throw new Error('An admin section requires a name.');
@@ -18,6 +21,19 @@ export function defineAdminSection(input: AdminSection) : AdminSection {
 
     if (input.path.includes('/')) {
         throw new Error(`The path of the admin section ${input.name} must not contain a slash.`);
+    }
+
+    // the overview fills the record frame: without one it would get no route
+    if (input.pages?.overview && !input.pages.record) {
+        throw new Error(`The admin section ${input.name} has an overview page but no record page.`);
+    }
+
+    for (const view of input.views ?? []) {
+        for (const key of [view.key, ...(view.aliases ?? [])]) {
+            if (!VIEW_KEY_REGEX.test(key)) {
+                throw new Error(`The view key "${key}" of the admin section ${input.name} must only contain a-z, 0-9 and dashes.`);
+            }
+        }
     }
 
     return input;

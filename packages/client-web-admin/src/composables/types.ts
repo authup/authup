@@ -30,7 +30,7 @@ export type BreadcrumbChild = {
 export type SectionBreadcrumbOptions = {
     /**
      * Append the section's `add` route as a leaf crumb while it is open.
-     * Set on the ten sections that carry a `pages/<section>/index/add.vue`.
+     * Set on the sections that have an add page.
      */
     add?: boolean,
     /** Further leaf crumbs, each shown only on its own route. */
