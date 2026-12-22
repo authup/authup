@@ -156,6 +156,37 @@ describe('defineCLIConfigCommand', () => {
         }
     });
 
+    it('should report an unreadable variable next to a refused file value', async () => {
+        await fs.promises.writeFile(
+            path.join(directory, 'authup.yml'),
+            'core:\n  passwordMinLength: 0\n',
+        );
+
+        vi.stubEnv('USER_ADMIN_PASSWORD', '');
+        vi.stubEnv('PORT', 'not-a-port');
+
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+
+        try {
+            await runSubCommand(defineCLIConfigCommand({ cwd: directory }), 'validate');
+
+            expect(exit).toHaveBeenCalledWith(1);
+            expect(error).toHaveBeenCalledTimes(1);
+
+            const message = error.mock.calls[0][0] as string;
+
+            expect(message).toContain('USER_ADMIN_PASSWORD');
+            expect(message).toContain('PORT');
+            expect(message).toContain('passwordMinLength');
+            expect(message).not.toContain('not-a-port');
+        } finally {
+            vi.unstubAllEnvs();
+            error.mockRestore();
+            exit.mockRestore();
+        }
+    });
+
     /**
      * The printed document is what the docs workflow writes to
      * docs/src/public/schema/config.json, so it has to be the WHOLE

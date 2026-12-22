@@ -20,10 +20,11 @@ import {
     CONFIG_SCHEMA as AUTH_CONSOLE_SCHEMA,
     resolveConfig as resolveAuthConsoleConfig,
 } from '@authup/server-auth-console';
-import { mergeSchemaData, readSchemaFromEnv, readSchemaFromFileTree } from 'confinity';
+import { mergeSchemaData, readSchemaFromFileTree } from 'confinity';
 import type { SchemaInput } from 'confinity';
+import type { ObjectLiteral } from '@authup/kit';
 import type { AuthupConfig, ConfigReadFsOptions } from '@authup/server-config';
-import { readConfigFileTree } from '@authup/server-config';
+import { readConfigFileTree, readConfigRawFromEnv } from '@authup/server-config';
 import type { ConsoleConfigs } from './types.ts';
 
 /**
@@ -49,10 +50,10 @@ export async function readConsoleConfigs(
 ) : Promise<ConsoleConfigs> {
     const { tree } = await readConfigFileTree(options);
 
-    const read = <T>(schema: SchemaInput<T>) : Partial<T> => mergeSchemaData<T>(
+    const read = <T extends ObjectLiteral>(schema: SchemaInput<T>) : Partial<T> => mergeSchemaData<T>(
         schema,
         readSchemaFromFileTree<T>(tree, schema),
-        readSchemaFromEnv<T>(schema),
+        readConfigRawFromEnv<T>(schema),
     );
 
     return {

@@ -11,31 +11,64 @@ import {
     SCHEMA,
     inspectConfigFile,
     readConfigFileTree,
+    safeReadConfigRawFromEnv,
 } from '@authup/server-config';
 import {
     buildSchemaJSONSchema,
     mergeSchemaData,
     mountSchema,
-    readSchemaFromEnv,
     readSchemaFromFileTree,
 } from 'confinity';
 import { describeConfigError, readConfig } from '@authup/server-core';
 import { defineCommand } from 'citty';
 import process from 'node:process';
-import { Container } from 'validup';
+import { Container, stringifyPath } from 'validup';
+import type { ValidupError } from 'validup';
+
+function collectIssueLines(issues: ValidupError['issues'], output: string[] = []) : string[] {
+    for (const issue of issues) {
+        if (issue.type === 'group' && issue.issues.length > 0) {
+            collectIssueLines(issue.issues, output);
+
+            continue;
+        }
+
+        output.push(`  ${stringifyPath(issue.path)}: ${issue.message}`);
+    }
+
+    return output;
+}
 
 /**
  * Check every key of the document against the zod type its one declaration
  * carries, not just the ones a single service reads: an operator writes one
  * file for the whole deployment, so a value a console service will reject has
  * to be reported here.
+ *
+ * A variable that cannot be read and a value that is refused are reported
+ * together, so one run names everything there is to fix.
  */
-async function validateDocument(input: Partial<AuthupConfig>) : Promise<void> {
+async function validateDocument(configFs: ConfigReadFsOptions) : Promise<string[]> {
+    const { tree } = await readConfigFileTree({ ...configFs });
+    const env = safeReadConfigRawFromEnv<AuthupConfig>(SCHEMA);
+
     const container = new Container<AuthupConfig>();
 
     mountSchema(container, SCHEMA);
 
-    await container.run(input);
+    const result = await container.safeRun(mergeSchemaData<AuthupConfig>(
+        SCHEMA,
+        readSchemaFromFileTree<AuthupConfig>(tree, SCHEMA),
+        env.data,
+    ));
+
+    const lines = env.issues.map((issue) => `  ${issue.path}: ${issue.message}`);
+
+    if (!result.success) {
+        collectIssueLines(result.error.issues, lines);
+    }
+
+    return lines;
 }
 
 export function defineCLIConfigCommand(
@@ -77,23 +110,25 @@ export function defineCLIConfigCommand(
                             process.exit(1);
                         }
 
-                        // server-core's own read next, because normalizing it
-                        // is where the cross-section invariants live (a
+                        // Every key of the document next, including the ones
+                        // only a console service reads, and every variable
+                        // that cannot be read.
+                        const lines = await validateDocument(configFs);
+
+                        if (lines.length > 0) {
+                            // eslint-disable-next-line no-console
+                            console.error(`The configuration is invalid.\n${lines.join('\n')}`);
+                            process.exit(1);
+
+                            return;
+                        }
+
+                        // and then server-core's own read, because normalizing
+                        // it is where the cross-section invariants live (a
                         // console url on another origin, a throttle without an
-                        // event log). The document pass below carries none of
+                        // event log). The document pass above carries none of
                         // them: a zod type only ever sees its own key.
                         await readConfig({ env: true, fs: { ...configFs } });
-
-                        // and then every key of the document, including the
-                        // ones only a console service reads. The read above
-                        // covers server-core's selection alone.
-                        const { tree } = await readConfigFileTree({ ...configFs });
-
-                        await validateDocument(mergeSchemaData<AuthupConfig>(
-                            SCHEMA,
-                            readSchemaFromFileTree<AuthupConfig>(tree, SCHEMA),
-                            readSchemaFromEnv<AuthupConfig>(SCHEMA),
-                        ));
                     } catch (e) {
                         // eslint-disable-next-line no-console
                         console.error(describeConfigError(e));
