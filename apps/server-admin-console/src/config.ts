@@ -34,6 +34,10 @@ import type { Config, ConfigInput } from './types.ts';
 export const CONFIG_SCHEMA = defineSchema<ConfigInput, 'publicUrl' | 'internalUrl' | 'db'>({
     ...ADMIN_CONSOLE_SCHEMA,
     ...ROOT_SCHEMA,
+    // A console connects to neither, so a mounted secret it was not given
+    // (`REDIS_FILE`, `SMTP_FILE`) must not keep it from starting.
+    redis: { ...ROOT_SCHEMA.redis, envFile: false },
+    smtp: { ...ROOT_SCHEMA.smtp, envFile: false },
     [SECTION_KEY.THEME]: THEME_SCHEMA,
     // Two keys of core, never the section. `publicUrl` derives from
     // the core listener address, which is what a console needs; selecting the

@@ -158,6 +158,18 @@ describe('readConfigFromEnv', () => {
      * invariants, so selecting it would make this service refuse to start over
      * a key store, an MFA flag and an event log it does not have.
      */
+    it('should start without a secret file only server-core is given', async () => {
+        process.env.REDIS_FILE = '/run/secrets/not-mounted-here';
+        process.env.SMTP_FILE = '/run/secrets/not-mounted-here';
+
+        try {
+            expect((await readConfigFromEnv()).port).toEqual(3021);
+        } finally {
+            delete process.env.REDIS_FILE;
+            delete process.env.SMTP_FILE;
+        }
+    });
+
     it('should not inherit server-core own invariants', async () => {
         const cases : Record<string, string>[] = [
             { SECRETS_ENCRYPTION_KEY: Buffer.alloc(16, 1).toBase64() },

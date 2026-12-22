@@ -101,7 +101,7 @@ It follows hexagonal architecture principles, separating core business logic, ad
 
 ### confinity (the config mechanism)
 
-- The schema mechanism is the external `confinity` package (v3): a REGISTRY maps every key onto a validup `validator` (zod through `@validup/zod`'s `createValidator`), description, default and optional env name plus reader. The mapped `-?` `Schema` type is the exhaustiveness guard. authup layers the exported passes itself (`readSchemaFromEnv`, `readSchemaFromFileTree`, `buildSchemaDefaults`, `mountSchema`, `mergeSchemaData`, `resolveSchemaData`, `buildSchemaJSONSchema` with `envKey: JSON_SCHEMA_ENV_KEY`).
+- The schema mechanism is the external `confinity` package (v3): a REGISTRY maps every key onto a validup `validator` (zod through `@validup/zod`'s `createValidator`), description, default and optional env name plus reader. The mapped `-?` `Schema` type is the exhaustiveness guard. authup layers the passes itself (`safeReadSchemaFromEnv`, `readSchemaFromFileTree`, `buildSchemaDefaults`, `mountSchema`, `mergeSchemaData`, `resolveSchemaData`, `buildSchemaJSONSchema` with `envKey: JSON_SCHEMA_ENV_KEY`).
 - A registry is SHAPED like its config (a section is a nested registry); document-space passes flatten it, since every entry carries an absolute path. **Compose with `mergeSchemaData`, never a spread**: a later pass carrying one key of a section would replace the whole section.
 - An entry's `resolve` derives a key from the merged document via `get(path)`. Reference is by PATH, never by entry object, because `defineSchema` clones an entry when it stamps a prefix.
 
