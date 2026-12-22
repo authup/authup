@@ -23,7 +23,7 @@ import {
     pruneFiltersByRelations,
     pruneSortsByRelations,
 } from '@rapiq/core';
-import { ReachCheckField, readDefaultFieldNames } from './projection.ts';
+import { RECORD_CHECK_FIELDS, ReachCheckField, readDefaultFieldNames } from './projection.ts';
 import { RELATION_TARGET_READ_GATES } from './relations.ts';
 
 export type RelationVerdict = 'allow' | 'deny' | 'check';
@@ -206,13 +206,15 @@ export async function pruneUnreachedRelationKeys(
 }
 
 /**
- * Widen a sparse `fields[relation]` projection to the relation's whole
- * default row when the actor's reach of the target is anything but `allow`.
- * The per-row reach check (`redactUnreachedRelations`) evaluates the joined
- * row, and a column the projection left out would read as null there, so a
- * policy on it could drop a readable relation or keep an unreadable one.
- * The added columns are {@link ReachCheckField}s, removed again after the
- * check, so the response shape is the one requested.
+ * Widen the projection of a joined relation to the relation's whole default
+ * row plus the columns `RECORD_CHECK_FIELDS` declares for its target, when
+ * the actor's reach of the target is anything but `allow`. The per-row reach
+ * check (`redactUnreachedRelations`) evaluates the joined row, and a column
+ * the projection left out would read as null there, so a policy on it could
+ * drop a readable relation or keep an unreadable one. An unprojected include
+ * carries its default columns already and gains the declared ones. The added
+ * columns are {@link ReachCheckField}s, removed again after the check, so
+ * the response shape is the one requested.
  */
 export async function widenSparseRelationProjections(
     query: IQuery,
@@ -269,9 +271,12 @@ export async function widenSparseRelationProjections(
             continue;
         }
 
-        const defaults = readDefaultFieldNames(targetSchema) ?? [];
+        const loaded = [
+            ...(readDefaultFieldNames(targetSchema) ?? []),
+            ...(RECORD_CHECK_FIELDS[target as `${EntityType}`] ?? []),
+        ];
 
-        for (const column of defaults) {
+        for (const column of loaded) {
             if (!columns.has(column)) {
                 added.push(new ReachCheckField(`${path}.${column}`));
             }
