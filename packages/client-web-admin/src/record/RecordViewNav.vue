@@ -6,7 +6,7 @@ import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import { injectAdminContext } from '../context/index.ts';
 import { useRecordViewRoute, useVisibleViews } from './composable.ts';
-import type { AdminRecordViewTab } from './types.ts';
+import type { RecordViewTab } from './types.ts';
 
 /** The view switch of one record tab: a link per view the actor may see, none for a single view. */
 export default defineComponent({
@@ -17,7 +17,7 @@ export default defineComponent({
             required: true,
         },
         tab: {
-            type: String as PropType<AdminRecordViewTab>,
+            type: String as PropType<RecordViewTab>,
             required: true,
         },
         entityId: {

@@ -4,13 +4,13 @@ import { useTranslation } from '@authup/client-web-kit';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 import { injectAdminContext } from '../context/index.ts';
-import type { AdminRecordView } from './types.ts';
+import type { RecordView } from './types.ts';
 
 export default defineComponent({
     components: { ARecordSummary },
     props: {
         view: {
-            type: Object as PropType<AdminRecordView>,
+            type: Object as PropType<RecordView>,
             required: true,
         },
         section: {
