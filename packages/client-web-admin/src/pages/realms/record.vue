@@ -27,9 +27,11 @@ import {
 import { injectAdminContext } from '../../context/index.ts';
 import RecordTabBar from '../../record/RecordTabBar.vue';
 import { AdminSectionName } from '../../sections/name.ts';
+import PageOutlet from '../../route/PageOutlet.ts';
 
 export default defineComponent({
     components: {
+        PageOutlet,
         RecordTabBar,
         VCBreadcrumb,
         VCIcon,
@@ -177,7 +179,7 @@ export default defineComponent({
         </div>
         <RecordTabBar :items="items" />
         <div>
-            <RouterView
+            <PageOutlet
                 :entity="entity"
                 :endpoints="endpoints"
                 @updated="handleUpdated"

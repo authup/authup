@@ -34,6 +34,7 @@ import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import PageOutlet from '../../route/PageOutlet.ts';
 
 /**
  * The record shell of a session: its subject as the heading, whether it is
@@ -41,6 +42,7 @@ import { useRoute, useRouter } from 'vue-router';
  */
 export default defineComponent({
     components: {
+        PageOutlet,
         RecordTabBar,
         AEntityDelete,
         VCBreadcrumb,
@@ -211,7 +213,7 @@ export default defineComponent({
             :items="items"
             data-record-tabs
         />
-        <RouterView
+        <PageOutlet
             :entity="entity"
             @failed="handleFailed"
         />

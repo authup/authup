@@ -25,7 +25,10 @@ export type MountWithAdminContextOptions = {
 export type MountAdminPageOptions = Pick<
     MountWithAdminContextOptions,
     'sections' | 'base' | 'handlers' | 'routes' | 'breadcrumbRoot'
->;
+> & {
+    /** What renders the routed page. */
+    host?: Component,
+};
 
 export type SectionPagesFixture = {
     /** The section name, which is its path too. */

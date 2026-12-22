@@ -34,9 +34,11 @@ import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { injectAdminContext } from '../../context/index.ts';
 import RecordTabBar from '../../record/RecordTabBar.vue';
+import PageOutlet from '../../route/PageOutlet.ts';
 
 export default defineComponent({
     components: {
+        PageOutlet,
         RecordTabBar,
         VCBreadcrumb,
         VCIcon,
@@ -158,7 +160,7 @@ export default defineComponent({
         />
 
         <div>
-            <RouterView
+            <PageOutlet
                 :entity="entity"
                 @updated="handleUpdated"
                 @failed="handleFailed"

@@ -27,9 +27,11 @@ import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import PageOutlet from '../../route/PageOutlet.ts';
 
 export default defineComponent({
     components: {
+        PageOutlet,
         RecordTabBar,
         VCBadge,
         VCBreadcrumb,
@@ -176,7 +178,7 @@ export default defineComponent({
             :items="items"
         />
         <div>
-            <RouterView
+            <PageOutlet
                 :entity="entity"
                 @updated="handleUpdated"
                 @failed="handleFailed"
