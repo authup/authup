@@ -941,7 +941,9 @@ resolved against the working directory of the process. Setting a variable togeth
 have no `_FILE` form.
 
 `USER_ADMIN_PASSWORD` and `CLIENT_SYSTEM_SECRET` also refuse the start when they are set but
-blank, so an empty secret never falls back to the default.
+blank, so an empty secret never falls back to the default. A blank `_FILE` variable
+(`USER_ADMIN_PASSWORD_FILE=`) is not refused yet: it counts as not set, and the default applies.
+Check that the path a `_FILE` variable carries is not empty.
 :::
 
 ::: tip File-only options
