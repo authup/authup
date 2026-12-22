@@ -87,6 +87,7 @@ export const TranslatorTranslationAppGerman : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.CLIENT_TEST_ENABLE_HINT]: 'Fügt den Callback der Admin-Konsole zu den Weiterleitungs-URIs dieses Clients hinzu, damit diese Konsole Anmeldecodes für den Client empfangen kann. Schalte es aus, wenn du fertig bist.',
     [TranslatorTranslationAppKey.CLIENT_TEST_COVERED_HINT]: 'Eine vorhandene Weiterleitungs-URI akzeptiert den Konsolen-Callback bereits: {{pattern}}',
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'Die Weiterleitungs-URIs eines eingebauten Clients werden hier nicht geändert.',
+    [TranslatorTranslationAppKey.CLIENT_TEST_UNAVAILABLE_HINT]: 'Der Anmeldetest ist hier nicht verfügbar: Diese Anwendung hat keine Seite, die das Ergebnis empfängt.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Anmeldung starten',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'In neuem Tab öffnen',
     [TranslatorTranslationAppKey.CLIENT_TEST_SCOPE_REQUIRED]: 'Wähle mindestens einen Bereich, um eine Anmeldung zu starten.',

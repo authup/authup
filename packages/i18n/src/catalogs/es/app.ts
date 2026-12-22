@@ -87,6 +87,7 @@ export const TranslatorTranslationAppSpanish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.CLIENT_TEST_ENABLE_HINT]: 'Añade el callback de la consola de administración a las URI de redirección de este cliente, para que esta consola pueda recibir códigos de inicio de sesión del cliente. Desactívelo cuando termine.',
     [TranslatorTranslationAppKey.CLIENT_TEST_COVERED_HINT]: 'Una URI de redirección existente ya acepta el callback de la consola: {{pattern}}',
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'Las URI de redirección de un cliente integrado no se cambian aquí.',
+    [TranslatorTranslationAppKey.CLIENT_TEST_UNAVAILABLE_HINT]: 'La prueba de inicio de sesión no está disponible aquí: esta aplicación no tiene una página que reciba el resultado.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Iniciar sesión',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'Abrir en una pestaña nueva',
     [TranslatorTranslationAppKey.CLIENT_TEST_SCOPE_REQUIRED]: 'Elija al menos un ámbito para iniciar sesión.',

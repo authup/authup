@@ -87,6 +87,7 @@ export const TranslatorTranslationAppEnglish : NamespaceTranslations<`${Translat
     [TranslatorTranslationAppKey.CLIENT_TEST_ENABLE_HINT]: 'Adds the admin console\'s callback to this client\'s redirect URIs, so this console can receive sign-in codes for the client. Switch it off when you are done.',
     [TranslatorTranslationAppKey.CLIENT_TEST_COVERED_HINT]: 'An existing redirect URI already accepts the console callback: {{pattern}}',
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'The redirect URIs of a built-in client are not changed here.',
+    [TranslatorTranslationAppKey.CLIENT_TEST_UNAVAILABLE_HINT]: 'The sign-in test is not available here: this app has no page to receive its result.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Start sign-in',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'Open in a new tab',
     [TranslatorTranslationAppKey.CLIENT_TEST_SCOPE_REQUIRED]: 'Pick at least one scope to start a sign-in.',

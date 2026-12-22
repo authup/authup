@@ -104,6 +104,7 @@ export default defineComponent({
             { key: TranslatorTranslationAppKey.CLIENT_TEST_ENABLE },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_ENABLE_HINT },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT },
+            { key: TranslatorTranslationAppKey.CLIENT_TEST_UNAVAILABLE_HINT },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_RUN },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB },
             { key: TranslatorTranslationAppKey.CLIENT_TEST_SCOPE_REQUIRED },
@@ -112,13 +113,16 @@ export default defineComponent({
             { key: TranslatorTranslationAppKey.URL_GENERATOR_OPTIONS },
         ]);
 
-        const buildCallbackURI = () => toAbsoluteURL(router.resolve({ name: AdminRouteName.CLIENT_TEST_CALLBACK }).href);
+        // a host that mounts no callback route has nowhere to send the result
+        const available = router.hasRoute(AdminRouteName.CLIENT_TEST_CALLBACK);
 
         // the origin is known in the browser only, so a server render shows none
         const callbackURI = ref<string>();
 
         onMounted(() => {
-            callbackURI.value = buildCallbackURI();
+            if (available) {
+                callbackURI.value = toAbsoluteURL(router.resolve({ name: AdminRouteName.CLIENT_TEST_CALLBACK }).href);
+            }
         });
 
         const redirectURIs = ref<string[]>(splitRedirectURIs(props.entity.redirectUri));
@@ -142,11 +146,12 @@ export default defineComponent({
         const toggling = ref(false);
 
         const toggle = async (value: boolean) => {
-            if (props.entity.builtIn || toggling.value) {
+            const uri = callbackURI.value;
+
+            if (!uri || props.entity.builtIn || toggling.value) {
                 return;
             }
 
-            const uri = buildCallbackURI();
             const next = value ?
                 withRedirectURI(redirectURIs.value, uri) :
                 withoutRedirectURI(redirectURIs.value, uri);
@@ -194,11 +199,12 @@ export default defineComponent({
         const newTab = ref(true);
 
         const run = async () => {
-            if (!canStart.value) {
+            const redirectUri = callbackURI.value;
+
+            if (!redirectUri || !canStart.value) {
                 return;
             }
 
-            const redirectUri = buildCallbackURI();
             const pkce = await createPKCE();
             const state = createRandomString(16);
             const nonce = createRandomString(16);
@@ -249,6 +255,7 @@ export default defineComponent({
 
         return {
             attempt,
+            available,
             callbackURI,
             canRun,
             canStart,
@@ -287,7 +294,7 @@ export default defineComponent({
         <div data-client-test-enable>
             <VCFormSwitch
                 :model-value="enabled"
-                :disabled="entity.builtIn || toggling"
+                :disabled="!available || entity.builtIn || toggling"
                 :label="true"
                 @update:model-value="toggle"
             >
@@ -295,7 +302,15 @@ export default defineComponent({
                     <label :for="iProps.id">{{ translations.clientTestEnable }}</label>
                 </template>
             </VCFormSwitch>
-            <small class="block text-fg-muted">
+            <small
+                v-if="!available"
+                class="block text-fg-muted"
+                data-client-test-unavailable
+            >{{ translations.clientTestUnavailableHint }}</small>
+            <small
+                v-else
+                class="block text-fg-muted"
+            >
                 {{ translations.clientTestEnableHint }}
                 <span class="font-mono break-all">{{ callbackURI }}</span>
             </small>

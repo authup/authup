@@ -1,9 +1,12 @@
 <script lang="ts">
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { useTranslationsForNamespace } from '@authup/client-web-kit';
-import { defineComponent, ref } from 'vue';
+import { defineComponent, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { readClientTestAttempt, saveClientTestResult } from '@authup/client-web-admin';
+import { useSectionURLs } from '../../composables/index.ts';
+import { injectAdminContext } from '../../context/index.ts';
+import { readAttempt, saveResult } from '../../record/client-test/index.ts';
+import { AdminSectionName } from '../../sections/name.ts';
 
 function readQueryValue(value: unknown) : string | undefined {
     return typeof value === 'string' && value.length > 0 ? value : undefined;
@@ -16,6 +19,8 @@ function readQueryValue(value: unknown) : string | undefined {
  */
 export default defineComponent({
     setup() {
+        const context = injectAdminContext();
+        const sectionUrls = useSectionURLs(AdminSectionName.CLIENTS);
         const route = useRoute();
         const router = useRouter();
 
@@ -23,22 +28,35 @@ export default defineComponent({
             { key: TranslatorTranslationAppKey.CLIENT_TEST_STATE_UNKNOWN },
         ]);
 
-        const state = readQueryValue(route.query.state);
-        const attempt = state ? readClientTestAttempt(state) : undefined;
-        const refused = ref(!attempt);
+        const refused = ref(false);
 
-        if (state && attempt) {
-            saveClientTestResult(state, {
+        // the started test is stored in the browser, which a server render cannot read
+        onMounted(() => {
+            const state = readQueryValue(route.query.state);
+            const attempt = state ? readAttempt(state) : undefined;
+
+            if (!state || !attempt) {
+                refused.value = true;
+
+                return;
+            }
+
+            saveResult(state, {
                 code: readQueryValue(route.query.code),
                 error: readQueryValue(route.query.error),
                 errorDescription: readQueryValue(route.query.error_description),
             });
 
             router.replace({
-                path: `/clients/${encodeURIComponent(attempt.clientId)}/security/authorization`,
+                path: context.buildRecordURL(
+                    AdminSectionName.CLIENTS,
+                    encodeURIComponent(attempt.clientId),
+                    'security',
+                    'authorization',
+                ) ?? sectionUrls.overviewUrl,
                 query: { test: state },
             });
-        }
+        });
 
         return { refused, translations };
     },

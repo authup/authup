@@ -19,9 +19,11 @@ import {
     SESSIONS_VIEWS,
     USERS_VIEWS,
 } from '../record/registry.ts';
+import { AdminRouteName } from '../route/constants.ts';
 import { defineAdminSection } from './module.ts';
 import { AdminSectionName } from './name.ts';
 import type { AdminSection } from './types.ts';
+import { buildAdminSectionURL } from './url.ts';
 
 /** The built-in sections, in sidebar order. */
 export const adminSections : AdminSection[] = [
@@ -41,6 +43,27 @@ export const adminSections : AdminSection[] = [
             PermissionName.REALM_UPDATE,
             PermissionName.REALM_DELETE,
         ],
+        pages: {
+            collection: {
+                component: () => import('../pages/realms/collection.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.REALM_READ,
+                    PermissionName.REALM_UPDATE,
+                    PermissionName.REALM_DELETE,
+                    PermissionName.REALM_CREATE,
+                ],
+            },
+            list: () => import('../pages/realms/list.vue').then((m) => m.default),
+            add: {
+                component: () => import('../pages/realms/add.vue').then((m) => m.default),
+                permissions: [PermissionName.REALM_CREATE],
+            },
+            record: {
+                component: () => import('../pages/realms/record.vue').then((m) => m.default),
+                permissions: [PermissionName.REALM_UPDATE],
+            },
+            overview: () => import('../pages/realms/overview.vue').then((m) => m.default),
+        },
     }),
     defineAdminSection({
         name: AdminSectionName.CLIENTS,
@@ -59,6 +82,37 @@ export const adminSections : AdminSection[] = [
             PermissionName.CLIENT_DELETE,
         ],
         views: CLIENTS_VIEWS,
+        pages: {
+            collection: {
+                component: () => import('../pages/clients/collection.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.CLIENT_READ,
+                    PermissionName.CLIENT_UPDATE,
+                    PermissionName.CLIENT_DELETE,
+                    PermissionName.CLIENT_CREATE,
+                ],
+            },
+            list: () => import('../pages/clients/list.vue').then((m) => m.default),
+            add: {
+                component: () => import('../pages/clients/add.vue').then((m) => m.default),
+                permissions: [PermissionName.CLIENT_CREATE],
+            },
+            record: {
+                component: () => import('../pages/clients/record.vue').then((m) => m.default),
+                permissions: [PermissionName.CLIENT_UPDATE],
+            },
+            overview: () => import('../pages/clients/overview.vue').then((m) => m.default),
+        },
+        routes: ({
+            base,
+            section,
+            meta,
+        }) => [{
+            path: buildAdminSectionURL(base, section, 'test', 'callback'),
+            name: AdminRouteName.CLIENT_TEST_CALLBACK,
+            component: () => import('../pages/clients/test-callback.vue').then((m) => m.default),
+            meta: meta(),
+        }],
     }),
     defineAdminSection({
         name: AdminSectionName.SCOPES,
@@ -116,6 +170,27 @@ export const adminSections : AdminSection[] = [
             PermissionName.IDENTITY_PROVIDER_DELETE,
         ],
         views: IDENTITY_PROVIDERS_VIEWS,
+        pages: {
+            collection: {
+                component: () => import('../pages/identity-providers/collection.vue').then((m) => m.default),
+                permissions: [
+                    PermissionName.IDENTITY_PROVIDER_READ,
+                    PermissionName.IDENTITY_PROVIDER_UPDATE,
+                    PermissionName.IDENTITY_PROVIDER_DELETE,
+                    PermissionName.IDENTITY_PROVIDER_CREATE,
+                ],
+            },
+            list: () => import('../pages/identity-providers/list.vue').then((m) => m.default),
+            add: {
+                component: () => import('../pages/identity-providers/add.vue').then((m) => m.default),
+                permissions: [PermissionName.IDENTITY_PROVIDER_CREATE],
+            },
+            record: {
+                component: () => import('../pages/identity-providers/record.vue').then((m) => m.default),
+                permissions: [PermissionName.IDENTITY_PROVIDER_UPDATE],
+            },
+            overview: () => import('../pages/identity-providers/overview.vue').then((m) => m.default),
+        },
     }),
     defineAdminSection({
         name: AdminSectionName.KEYS,

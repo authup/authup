@@ -8,13 +8,13 @@ import {
 } from '@authup/i18n';
 import { useTranslations } from '@authup/client-web-kit';
 import { ARealmForm } from '@authup/client-web-components';
-import { ARealmCounts } from '@authup/client-web-admin';
 import type { RealmEndpoints } from '@authup/core-http-kit';
 import type { Realm } from '@authup/core-kit';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import type { PropType } from 'vue';
 import { defineComponent, ref, watch } from 'vue';
+import { ARealmCounts } from '../../record/index.ts';
 
 export default defineComponent({
     components: {

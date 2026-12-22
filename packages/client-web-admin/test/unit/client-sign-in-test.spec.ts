@@ -12,6 +12,7 @@ import type { FakeClient, FakeHandlerMap } from '@authup/core-http-kit/testing';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { VueWrapper } from '@vue/test-utils';
 import { DOMWrapper, flushPromises } from '@vue/test-utils';
+import { VCButton } from '@vuecs/button';
 import { VCFormSwitch } from '@vuecs/forms';
 import { VCModal } from '@vuecs/overlays';
 import {
@@ -134,7 +135,7 @@ async function mountTest(
     handlers: FakeHandlerMap = {},
     options: MountWithAdminContextOptions = {},
 ) {
-    const routes : RouteRecordRaw[] = [
+    const routes : RouteRecordRaw[] = options.routes ?? [
         {
             path: `${options.base ?? ''}/clients/test/callback`,
             name: AdminRouteName.CLIENT_TEST_CALLBACK,
@@ -214,6 +215,31 @@ describe('src/record/ClientSignInTest.vue', () => {
         await flushPromises();
 
         expect(httpClient.requests.some((req) => req.method === 'POST')).toBe(false);
+    });
+
+    it('is disabled when the host has no callback route', async () => {
+        const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+        const { wrapper, httpClient } = await mountTest(
+            buildClient({ redirectUri: `${window.location.origin}/**` }),
+            {},
+            { routes: [{ path: '/', component: {} }] },
+        );
+
+        expect(wrapper.find('[data-client-test-unavailable]').text()).not.toEqual('');
+        expect(wrapper.find('[data-client-test-enable]').findComponent(VCFormSwitch).props('disabled')).toBe(true);
+
+        await pickScope(wrapper);
+        expect(wrapper.find('[data-client-test-run]').attributes('disabled')).toBeDefined();
+
+        // neither handler resolves the missing route
+        toggleSwitch(wrapper, true);
+        wrapper.findAllComponents(VCButton)
+            .find((button) => button.attributes('data-client-test-run') !== undefined)!
+            .vm.$emit('click');
+        await flushPromises();
+
+        expect(httpClient.requests.some((req) => req.method === 'POST')).toBe(false);
+        expect(open).not.toHaveBeenCalled();
     });
 
     it('names a pattern that already accepts the callback', async () => {
