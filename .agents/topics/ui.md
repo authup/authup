@@ -2,7 +2,7 @@
 
 Loaded on demand, not imported by CLAUDE.md. Read it before changing this area.
 
-## UI Layer (`apps/client-admin-console`, `apps/client-auth-console`, `packages/client-web-components`)
+## UI Layer (`apps/client-admin-console`, `apps/client-auth-console`, `packages/client-web-admin`, `packages/client-web-components`)
 
 The UI sits on the `@vuecs/*` 1.x line: see
 [structure.md](../structure.md) → *UI Stack*
@@ -593,8 +593,8 @@ owns one seam and stays framework-agnostic; each host supplies the bucket:
   be served from a shared cache (no `swr` / `isr` route rules).
 - **The admin console does not participate.** It is a
   client-only SPA: no server render, so the kit performs no server-side
-  loads for it and nothing is handed over. Its detail pages
-  (`apps/client-admin-console/src/pages/<entity>/[id].vue`) fetch their
+  loads for it and nothing is handed over. Its record pages
+  (`packages/client-web-admin/src/pages/<section>/record.vue`) fetch their
   record with a plain `ref(await ...)` in an `async setup()` under the
   app-level `<Suspense>`; there is no `useAsyncData` dedupe to think about
   without a server pass.
@@ -606,15 +606,15 @@ mismatch. That is the behaviour a downstream Nuxt consumer still gets.
 
 ### Table usage
 
-All 9 entity index pages (`apps/client-admin-console/src/pages/<entity>/index/index.vue`)
-use `<VCTable>` directly with `:data="props.data"` + `:columns="columns"`.
+The collection views of `client-web-components` render `<VCTable>` (through
+`AEntityTable`, or directly) with `:data` + `:columns`.
 Per-cell rendering flows through the `#cell-<key>` template slots that
 `<VCTable>`'s auto-render path dispatches onto each `<VCTableCell>`
 (tada5hi/vuecs#1592).
 
 **Row typing (tada5hi/vuecs#1601):** `<VCTable>`
 is generic over `Row`, and the inference flows from `:columns` /
-`:data` into the `#cell-*` slot props. Each page types its columns as
+`:data` into the `#cell-*` slot props. Each view types its columns as
 `TableColumn<Entity>[]` (e.g. `computed<TableColumn<Role>[]>(...)`), and the
 cell slots are written **without** a row annotation (`#cell-builtIn="{ row }"`)
 so `row` infers as the entity type; never annotate it `any`. **`VCTable` must stay globally registered** (`app.use(vuecs, …)`): the
