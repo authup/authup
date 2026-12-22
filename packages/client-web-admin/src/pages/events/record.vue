@@ -20,7 +20,7 @@ import {
     useSectionBreadcrumb,
     useSectionURLs,
 } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
@@ -43,7 +43,7 @@ export default defineComponent({
 
         // These resolve through inject(), so they have to run before the
         // record fetch below is awaited.
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.EVENTS);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.EVENTS);
 
@@ -108,7 +108,7 @@ export default defineComponent({
             base: breadcrumbBase.value,
             entity: {
                 label: label.value,
-                url: context.buildRecordURL(AdminSectionName.EVENTS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
+                url: admin.buildRecordURL(AdminSectionName.EVENTS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
             },
             path: route.path,
         }));

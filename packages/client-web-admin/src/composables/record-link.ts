@@ -9,8 +9,10 @@ import { usePermissionCheck } from '@authup/client-web-kit';
 import { provideRecordLinkResolver } from '@authup/client-web-components';
 import { EntityType } from '@authup/core-kit';
 import type { Ref } from 'vue';
+import type { RouteLocationResolved, Router } from 'vue-router';
 import { useRouter } from 'vue-router';
-import { injectAdminContext } from '../context/index.ts';
+import { injectAdmin } from '../admin/inject.ts';
+import type { IAdmin } from '../admin/types.ts';
 import { AdminRouteMetaKey } from '../route/index.ts';
 import { AdminSectionName } from '../sections/name.ts';
 
@@ -31,6 +33,31 @@ const RECORD_SECTIONS : Partial<Record<`${EntityType}`, AdminSectionName>> = {
     [EntityType.USER]: AdminSectionName.USERS,
 };
 
+// shaped like a real id, since a host may restrict the param to one
+const PROBE_ID = '00000000-0000-7000-8000-000000000000';
+
+/** The route of a section's record page, undefined when the host mounts none. */
+function resolveRecordRoute(admin: IAdmin, router: Router, section: string) : RouteLocationResolved | undefined {
+    const url = admin.buildRecordURL(section, PROBE_ID);
+    const route = url ? router.resolve(url) : undefined;
+
+    // a host's catch-all matches any url, only a record route has the id as a param
+    return route && Object.values(route.params).includes(PROBE_ID) ? route : undefined;
+}
+
+/**
+ * Builds the record urls of a section, undefined when the host mounts no
+ * record page for it. Says nothing about permissions, see `useRecordLink`.
+ * Resolves through `inject()`: call it synchronously in `setup()`.
+ */
+export function useRecordURL(section: string) : ((id: string) => string) | undefined {
+    const admin = injectAdmin();
+
+    return resolveRecordRoute(admin, useRouter(), section) ?
+        (id) => admin.buildRecordURL(section, id)! :
+        undefined;
+}
+
 /**
  * The detail url of a record in one of the given sections, or undefined
  * when the section is not mounted or the router guard would turn the viewer
@@ -39,16 +66,16 @@ const RECORD_SECTIONS : Partial<Record<`${EntityType}`, AdminSectionName>> = {
  * Resolves through `inject()`: call it synchronously in `setup()`.
  */
 export function useRecordLink(sections: string[]) : (section: string, id: string | null | undefined) => string | undefined {
-    const context = injectAdminContext();
+    const admin = injectAdmin();
     const router = useRouter();
 
     const checks = new Map<string, Ref<boolean>[]>();
 
     for (const section of sections) {
-        const url = context.buildRecordURL(section, 'record');
+        const route = resolveRecordRoute(admin, router, section);
 
-        if (url) {
-            checks.set(section, router.resolve(url).matched
+        if (route) {
+            checks.set(section, route.matched
                 .map((match) => match.meta?.[AdminRouteMetaKey.REQUIRED_PERMISSIONS] as string[] | undefined)
                 .filter((permissions): permissions is string[] => !!permissions && permissions.length > 0)
                 .map((permissions) => usePermissionCheck({ name: permissions })));
@@ -63,7 +90,7 @@ export function useRecordLink(sections: string[]) : (section: string, id: string
             return undefined;
         }
 
-        return context.buildRecordURL(section, id);
+        return admin.buildRecordURL(section, id);
     };
 }
 

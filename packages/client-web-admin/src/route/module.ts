@@ -6,14 +6,17 @@
  */
 
 import type { RouteMeta, RouteRecordRaw } from 'vue-router';
+import { defineAdminSection } from '../sections/module.ts';
 import type { AdminSection } from '../sections/types.ts';
 import { buildAdminSectionURL, normalizeAdminBase } from '../sections/url.ts';
 import { AdminRouteMetaKey } from './constants.ts';
 import { buildRecordTabRoutes } from './record.ts';
 import type { AdminRoutesOptions } from './types.ts';
 
-/** Two sections sharing a name or a path would shadow each other. */
-function assertUniqueSections(sections: AdminSection[]) {
+/** Each section is valid, and no two shadow each other by name or path. */
+function assertSections(sections: readonly AdminSection[]) {
+    sections.forEach((section) => defineAdminSection(section));
+
     for (const key of ['name', 'path'] as const) {
         const values = new Set<string>();
 
@@ -33,7 +36,7 @@ function assertUniqueSections(sections: AdminSection[]) {
  * routes only. Every page is a lazy import, so each keeps its own chunk.
  */
 export function buildAdminRoutes(options: AdminRoutesOptions) : RouteRecordRaw[] {
-    assertUniqueSections(options.sections);
+    assertSections(options.sections);
 
     const base = normalizeAdminBase(options.base);
 

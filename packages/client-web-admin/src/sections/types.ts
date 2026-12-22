@@ -6,28 +6,29 @@
  */
 
 import type { RouteRecordRaw } from 'vue-router';
-import type { RecordView } from '../record/types.ts';
+import type { RecordTab, RecordView } from '../record/types.ts';
 import type { AdminSectionPages, AdminSectionRoutesContext } from '../route/types.ts';
 
-/**
- * Identifies the catalog entry whose value replaces a label at render time.
- */
-export type AdminSectionLabel = {
+/** A label in the catalogs of the app's translator. */
+export type AdminLabelLookup = {
     namespace: string,
     key: string,
     count?: number,
 };
+
+/** The text itself, or its lookup in the catalogs. */
+export type AdminLabel = string | AdminLabelLookup;
 
 export type AdminSection = {
     name: string,
     /** Relative to the admin base, without a slash at either end: `users`. */
     path: string,
     icon: string,
-    label: AdminSectionLabel,
-    /** Shown until the `label` lookup resolves. */
-    fallbackLabel: string,
+    label: AdminLabel,
     /** The navigation entry is shown when any of them is held; none means any signed-in session. */
     permissions: string[],
+    /** Tabs of the record page next to the built-in `access`, `security` and `activity`, shown after them. */
+    tabs?: RecordTab[],
     /** The views of the section's record page; without any the page has no tabs. */
     views?: RecordView[],
     /** The pages `buildAdminRoutes` mounts; a section without any gets its `routes` only. */

@@ -36,7 +36,6 @@ import {
 import { omitRecord } from '@authup/kit';
 import { useRoute, useRouter } from 'vue-router';
 import { useAdminErrorToast } from '../composables/index.ts';
-import { injectAdminContext } from '../context/index.ts';
 import { AdminRouteName } from '../route/index.ts';
 import {
     createPKCE,
@@ -83,7 +82,6 @@ export default defineComponent({
     emits: ['updated', 'failed'],
     setup(props, { emit }) {
         const client = injectHTTPClient();
-        const { config } = injectAdminContext();
         const router = useRouter();
         const route = useRoute();
         const errorToast = useAdminErrorToast();
@@ -194,14 +192,16 @@ export default defineComponent({
         const promptOptions : FormOption[] = PROMPT_VALUES.map((value) => ({ value, label: value }));
 
         // the authorize endpoint refuses a request without a scope
-        const canStart = computed(() => canRun.value && scopes.value.length > 0);
+        // a host may pass a client without a base url
+        const apiUrl = client.getBaseURL();
+        const canStart = computed(() => canRun.value && scopes.value.length > 0 && !!apiUrl);
 
         const newTab = ref(true);
 
         const run = async () => {
             const redirectUri = callbackURI.value;
 
-            if (!redirectUri || !canStart.value) {
+            if (!apiUrl || !redirectUri || !canStart.value) {
                 return;
             }
 
@@ -221,7 +221,7 @@ export default defineComponent({
             });
 
             openAuthorizeURL(buildClientAuthorizeURL({
-                apiUrl: config.apiUrl,
+                apiUrl,
                 clientId: props.entity.id,
                 redirectUri,
                 scopes: scopes.value,

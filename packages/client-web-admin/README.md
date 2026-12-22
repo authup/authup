@@ -4,7 +4,7 @@
 
 You decide which sections of the admin area your app shows and under which path. The package supplies their pages, routes, navigation entries, breadcrumbs and record tabs, so your app does not keep its own copy.
 
-[Installation](#installation) · [Quick start](#quick-start) · [Sections](#sections) · [Routes and navigation](#routes-and-navigation) · [Host context](#host-context) · [Page building blocks](#page-building-blocks) · [Record views](#record-views) · [API](#api) · [Notes](#notes)
+[Installation](#installation) · [Quick start](#quick-start) · [Sections](#sections) · [Routes and navigation](#routes-and-navigation) · [The admin definition](#the-admin-definition) · [Page building blocks](#page-building-blocks) · [Record views](#record-views) · [API](#api) · [Notes](#notes)
 
 ## Why @authup/client-web-admin?
 
@@ -13,11 +13,11 @@ An app that embeds Authup's user, role or client management needs more than the 
 | Concern | Without it | With it |
 |---------|------------|---------|
 | Which sections exist | A hand-written list of routes, icons and labels | `adminSections`, selected with `pickAdminSections` / `omitAdminSections` |
-| The pages of a section | Collection, add and record pages written per entity | `buildAdminRoutes({ sections })` |
-| Navigation entries | Icons, labels and permission names copied per entry | `buildAdminNavigation({ sections })` |
+| The pages of a section | Collection, add and record pages written per entity | `admin.routes` |
+| Navigation entries | Icons, labels and permission names copied per entry | `admin.navigation` |
 | Mounting under a prefix | `/users/...` literals to rewrite | One `base`; every url is derived from it |
 | Links between records | A resolver per host | `provideRecordLinks()`; a section you did not mount yields no link |
-| Record tabs | A tab bar and a view list per entity | `section.views`, routed by `buildAdminRoutes` or `buildRecordTabRoutes` |
+| Record tabs | A tab bar and a view list per entity | `section.views`, with tabs of your own in `section.tabs` |
 
 ## Installation
 
@@ -32,46 +32,40 @@ npm install @authup/client-web-admin @authup/client-web-components @authup/clien
 
 ## Quick start
 
-Where you create the app, pick your sections, mount their routes and provide the context:
+Define your admin area once:
 
 ```ts
-import {
-    adminSections,
-    buildAdminRoutes,
-    pickAdminSections,
-    provideAdminContext,
-} from '@authup/client-web-admin';
-import { createApp } from 'vue';
-import { createRouter, createWebHistory } from 'vue-router';
-import App from './App.ts';
+import { adminSections, defineAdmin, pickAdminSections } from '@authup/client-web-admin';
 
-const app = createApp(App);
-const sections = pickAdminSections(adminSections, ['users', 'roles', 'permissions']);
-
-const router = createRouter({
-    history: createWebHistory(),
-    routes: buildAdminRoutes({
-        sections,
-        base: '/admin',
-        meta: { layout: 'admin' },
-    }),
-});
-
-app.use(router);
-
-provideAdminContext(app, {
+export const admin = defineAdmin({
+    sections: pickAdminSections(adminSections, ['users', 'roles', 'permissions']),
     base: '/admin',
-    sections,
-    config: { apiUrl: 'https://auth.example.com' },
     breadcrumbRoot: {
         label: 'Admin',
         url: '/admin',
         icon: 'fa6-solid:gear',
     },
+    meta: { layout: 'admin' },
 });
 ```
 
-Give `buildAdminRoutes` and `provideAdminContext` the same `sections` and `base`. Your root component, `App.ts` here, calls `provideRecordLinks()`, so the kit's record views link to the sections you mounted, and wraps the `<RouterView>` in `<Suspense>`, since the record pages use `async setup()`. The page is keyed by the route params, since a record page loads its record once:
+Then mount its routes and install it on the app:
+
+```ts
+import { createApp } from 'vue';
+import { createRouter, createWebHistory } from 'vue-router';
+import { admin } from './admin.ts';
+import App from './App.ts';
+
+const router = createRouter({ history: createWebHistory(), routes: admin.routes });
+
+const app = createApp(App);
+
+app.use(router);
+app.use(admin);
+```
+
+Your root component, `App.ts` here, calls `provideRecordLinks()`, so the kit's record views link to the sections you mounted, and wraps the `<RouterView>` in `<Suspense>`, since the record pages use `async setup()`. The page is keyed by the route params, since a record page loads its record once:
 
 ```ts
 import { provideRecordLinks } from '@authup/client-web-admin';
@@ -146,22 +140,29 @@ Authup's console applies this rule: a session is required when any route in `to.
 
 ### In a Nuxt app
 
-Add the routes to the file-based pages in `router.options.ts`. Nuxt reads it from the source directory, or from `app/` when `pages/` sits at the project root:
+Keep the definition in a file of its own and add its routes to the file-based pages in `router.options.ts`. Nuxt reads that from the source directory, or from `app/` when `pages/` sits at the project root:
 
 ```ts
-import { buildAdminRoutes } from '@authup/client-web-admin';
 import type { RouterConfig } from '@nuxt/schema';
-import { sections } from '../config/admin';
+import { admin } from '../config/admin';
 
 export default {
     routes: (routes) => [
         ...routes,
-        ...buildAdminRoutes({ sections, base: '/admin' }),
+        ...admin.routes,
     ],
 } satisfies RouterConfig;
 ```
 
-Call `provideAdminContext` in a plugin and `provideRecordLinks()` in `app.vue`. `<NuxtPage>` supplies the `<Suspense>` and the page key, and the middleware of [`@authup/client-web-nuxt`](../client-web-nuxt) applies the route access rule.
+Call `nuxtApp.vueApp.use(admin)` in a plugin and `provideRecordLinks()` in `app.vue`. `<NuxtPage>` supplies the `<Suspense>` and the page key, and the middleware of [`@authup/client-web-nuxt`](../client-web-nuxt) applies the route access rule.
+
+A Nuxt module adds such a file through a hook. Do not mark it `optional`: with `experimental.staticRoutes`, Nuxt then answers 404 for every route it adds.
+
+```ts
+nuxt.hook('pages:routerOptions', ({ files }) => {
+    files.push({ path: resolver.resolve('./runtime/router.options.ts') });
+});
+```
 
 ## Sections
 
@@ -172,10 +173,10 @@ type AdminSection = {
     name: string,                 // 'users'
     path: string,                 // one url segment: 'users'
     icon: string,                 // 'fa6-solid:user'
-    label: AdminSectionLabel,     // a lookup in the @authup/i18n catalogs
-    fallbackLabel: string,        // shown until the label resolves
+    label: AdminLabel,            // text, or a lookup in the app's catalogs
     permissions: string[],        // any of these shows the navigation entry
-    views?: RecordView[],         // the tabs of the record page
+    tabs?: RecordTab[],           // own tabs of the record page
+    views?: RecordView[],         // what the tabs show
     pages?: AdminSectionPages,    // a section without them gets its `routes` only
     routes?: (ctx: AdminSectionRoutesContext) => RouteRecordRaw[], // extra routes
 };
@@ -220,8 +221,8 @@ const trimmed = defineAdminSection({
 ```
 
 - `pickAdminSections` and `omitAdminSections` keep the order of the list you pass, not the order of the names.
-- `defineAdminSection` throws for an empty `name`, an empty `path`, a `path` containing `/` and an `overview` page without a `record` page. A view key or alias must consist of `a-z`, `0-9` and `-`, be unique within the section and not be a tab name (`access`, `security`, `activity`).
-- A section of your own is an `AdminSection` like any other. Its `label` has to resolve in a catalog your app registered.
+- `defineAdminSection` throws for an empty `name`, an empty `path`, a `path` containing `/` and an `overview` page without a `record` page. Tab keys, view keys and aliases consist of `a-z`, `0-9` and `-` and are unique within the section, and a view names a tab that exists.
+- A section of your own is an `AdminSection` like any other. Its `label` is plain text, or a `{ namespace, key }` lookup in a catalog your app registered.
 
 ### Replace one page
 
@@ -233,7 +234,6 @@ import {
     adminSections,
     defineAdminSection,
 } from '@authup/client-web-admin';
-import UserOverview from './UserOverview.vue';
 
 const sections = adminSections.map((section) => {
     if (section.name !== AdminSectionName.USERS || !section.pages) {
@@ -242,14 +242,26 @@ const sections = adminSections.map((section) => {
 
     return defineAdminSection({
         ...section,
-        pages: { ...section.pages, overview: async () => UserOverview },
+        pages: { ...section.pages, overview: () => import('./UserOverview.vue') },
     });
 });
 ```
 
-A replaced page takes over the contract of the built-in one. An `overview` receives the record as `entity` and emits `updated` and `failed`. A `list` emits `deleted` and `failed`. An `add` page navigates to the new record itself and emits `failed`.
+A replaced page takes over the contract of the built-in one:
+
+| Page | Receives | Emits | Types |
+|------|----------|-------|-------|
+| `list` | nothing | `deleted`, `failed` | `AdminListPageEmits` |
+| `add` | nothing | `failed`; opens the created record itself | `AdminAddPageEmits` |
+| `overview` | the record as `entity` | `updated`, `failed` | `AdminOverviewPageProps`, `AdminOverviewPageEmits` |
+
+- The `overview` of the realms section also receives the realm's `endpoints` (`AdminRealmOverviewPageProps`).
+- Sessions and events have no page that edits them. Their frames handle `failed` only, so `deleted` and `updated` have no effect there.
+- A `collection` or `record` page is a frame: a replacement renders the pages inside it and handles what they emit. Use `<APageOutlet>` in place of a nested `<RouterView>`. It keeps showing the page's own child while a host such as Nuxt suspends on the next page, where a `<RouterView>` would render the next route's child without its props.
 
 ## Routes and navigation
+
+`admin.routes` and `admin.navigation` are built by two plain functions, which you can also call yourself.
 
 `buildAdminRoutes(options)` returns the routes of every section: the collection with its list and add page, the section's own `routes`, and the record with its overview and view tabs. A section without `pages` gets its own `routes` only. Two sections with the same `name` or `path` are refused with an error.
 
@@ -285,12 +297,12 @@ const route : RouteRecordRaw = {
 };
 ```
 
-The `<RouterView>` of your record page has to pass the record as `entity`.
+The `<APageOutlet>` of your record page has to pass the record as `entity`, and the route has to name its param `id`.
 
-`buildAdminNavigation({ sections, base })` returns one `@vuecs/navigation` link per section, in the order given. Each carries `requireLoggedIn`, the section's `requirePermissions` and its `i18n` label in `meta`, for your navigation to filter and translate. Home entries and separators are yours:
+`buildAdminNavigation({ sections, base })` returns one `@vuecs/navigation` link per section, in the order given. Each carries `requireLoggedIn`, the section's `requirePermissions` and the lookup of its label as `i18n` in `meta`, for your navigation to filter and translate. A plain-text label is the entry's `name`; otherwise `name` is the section's name until you resolve `i18n`. Home entries and separators are yours:
 
 ```ts
-import { adminSections, buildAdminNavigation } from '@authup/client-web-admin';
+import { admin } from './admin.ts';
 
 const items = [
     {
@@ -298,33 +310,33 @@ const items = [
         type: 'link',
         url: '/',
     },
-    ...buildAdminNavigation({ sections: adminSections, base: '/admin' }),
+    ...admin.navigation,
 ];
 ```
 
-## Host context
+## The admin definition
 
-`provideAdminContext(app, options)` stores the context on the app and returns it. `injectAdminContext()` reads it inside `setup()` and throws `The admin context has not been provided.` without one.
+`defineAdmin(options)` returns an immutable object, which is also the Vue plugin. It holds nothing of a request or a session, so one module constant serves every app of a process, server renders included. `injectAdmin()` reads it inside `setup()` and throws `The admin definition has not been installed.` without one.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `sections` | `AdminSection[]` | required | The sections this app mounts |
-| `config.apiUrl` | `string` | required | The Authup API. The client sign-in test calls it |
 | `base` | `string` | `''` | Path prefix of the admin area. `admin`, `/admin` and `/admin/` are the same |
 | `breadcrumbRoot` | `{ label, url, icon? }` | the Home crumb at `base` | First crumb of every breadcrumb |
+| `meta` | `RouteMeta` | none | Merged into the route meta of every page |
 
 | Member | Returns |
 |--------|---------|
-| `base` | The normalized prefix: `''` or `/admin` |
+| `routes` | The routes of every section, for your router |
+| `navigation` | One link per section, as new items on every read |
+| `sections`, `base`, `breadcrumbRoot` | The options, with `base` normalized to `''` or `/admin` |
 | `findSection(name)` | The section, or `undefined` when it is not mounted |
 | `buildSectionURLs(name)` | `{ overviewUrl, addUrl }`. Throws when the section is not mounted |
 | `buildRecordURL(name, id, ...segments)` | `/admin/users/<id>/access`, or `undefined` when the section is not mounted |
 
-The context belongs to one app. Two apps in one process (two server renders, two hosts) each resolve their own urls.
-
 ## Page building blocks
 
-These are what the built-in pages are made of, for pages of your own. The composables (`use*` and `provideRecordLinks`) read the context, the router or the translator through `inject()`, so call them synchronously in `setup()`, before the first `await`. The `build*`, `is*` and `replace*` functions are plain and may run after it.
+These are what the built-in pages are made of, for pages of your own. The composables (`use*` and `provideRecordLinks`) read the admin definition, the router or the translator through `inject()`, so call them synchronously in `setup()`, before the first `await`. The `build*` functions are plain and may run after it.
 
 ```ts
 import { useSectionBreadcrumb, useSectionURLs } from '@authup/client-web-admin';
@@ -349,34 +361,56 @@ With `base: '/admin'` and the `Admin` root crumb of the [quick start](#quick-sta
 | `buildEntityBreadcrumb({ base, entity, path, ancestors?, tabs?, view? })` | Extends a section breadcrumb with the record, its tab and its view. A plain function, safe after an `await` |
 | `usePathAncestors()` | Returns a builder that turns a record's folder path into breadcrumb ancestors |
 | `buildRecordHeading(entity, localizeName?)` | Heading and sub title of a record: the display name where there is one, else the name |
-| `replaceRecordKeyWithId(router, route, id)` | Replaces a record opened by name with its id in the address bar |
-| `useRecordLink(sections)` | A function from section and id to the record url, `undefined` when the session may not open it |
+| `useRecordURL(section)` | A function from id to record url, or `undefined` when no record route is mounted. Checks no permission |
+| `useRecordLink(sections)` | A function from section and id to the record url, `undefined` when the session may not open it or no record route is mounted |
 | `provideRecordLinks()` | Feeds those links to the record views of `@authup/client-web-components` |
-| `useAdminToast()`, `useAdminErrorToast()` | `show(...)` over the `@vuecs/overlays` toaster; the error variant translates the error first |
-| `useEntityStats(options)`, `useEventStats(options)` | The counts behind `AEntityActivity` and the dashboard |
-| `ENTITY_STATS_WINDOWS`, `EVENT_STATS_WINDOWS` | The `24h` / `7d` / `30d` / `90d` windows by name; both are the same table |
-| `buildStatsWindowStart(entry, now)` | The lower bound of a window, given as an entry such as `ENTITY_STATS_WINDOWS['7d']`, snapped to the start of its first hour or day |
-| `isStatsWindowCovered(entry, coverage, now)` | Whether the event retention and rollups answer the whole window of such an entry |
-| `AEntityActivity`, `AStatsWindowSwitch` | The count cards above a collection and their window switch |
 
 ## Record views
 
-A record page has an overview and up to three tabs: `access`, `security` and `activity`. Each tab shows the views the section lists for it, and a view is hidden from a session that lacks its `permissions`.
+A record page has an overview and the tabs `access`, `security` and `activity`, followed by the section's own `tabs`. Each tab shows the views the section lists for it. A view is hidden from a session that lacks its `permissions`, and a tab without a visible view is hidden too.
 
 ```ts
 type RecordView = {
     key: string,                              // url segment and identity: 'roles'
-    tab: 'access' | 'security' | 'activity',
-    label: AdminSectionLabel,
+    tab: string,                              // the key of a tab: 'access'
+    label: AdminLabel,
     permissions?: string[],                   // any of these shows the view
     component: () => Promise<Component>,      // loaded when the view opens
     props?: Record<string, unknown> | ((entity: { id: string }) => Record<string, unknown>),
     aliases?: string[],                       // older url segments that redirect here
     summary?: RecordSummaryLoader,            // the card on the overview
-    summaryLabel?: AdminSectionLabel,
+    summaryLabel?: AdminLabel,
 };
 ```
 
+Adding a view is the lightest way to show your own data on a record. It needs no copy of a page:
+
+```ts
+import {
+    AdminSectionName,
+    adminSections,
+    defineAdminSection,
+    findAdminSection,
+} from '@authup/client-web-admin';
+
+const users = findAdminSection(adminSections, AdminSectionName.USERS)!;
+
+const section = defineAdminSection({
+    ...users,
+    tabs: [{ key: 'billing', label: 'Billing' }],
+    views: [
+        ...(users.views ?? []),
+        {
+            key: 'invoices',
+            tab: 'billing',
+            label: 'Invoices',
+            component: () => import('./UserInvoices.vue'),
+        },
+    ],
+});
+```
+
+- A view component receives the record as `entity`, next to its `props`. A `props` function returns all of its props instead.
 - The routes of the tabs and views come from `buildAdminRoutes`, or from `buildRecordTabRoutes` for your own record route. A tab forwards to its first visible view, and `?view=<key>` as well as each alias redirect to the view's route.
 - The route of a view carries its key under `AdminRouteMetaKey.RECORD_VIEW`. `useRecordViewRoute` and `useRecordViewCrumb` read it.
 - `useRecordTabs(section, entityId)` returns the tab bar items, and `<ARecordSummaries :section :entity-id>` renders the summary cards of the overview. `<ARealmCounts :realm-id>` is the realm overview's count row.
@@ -385,14 +419,14 @@ type RecordView = {
 
 | Group | Exports |
 |-------|---------|
-| Sections | `adminSections`, `AdminSectionName`, `defineAdminSection`, `pickAdminSections`, `omitAdminSections`, `findAdminSection`, `normalizeAdminBase`, `buildAdminSectionURL`, `buildAdminSectionURLs`; types `AdminSection`, `AdminSectionLabel`, `AdminSectionURLs` |
-| Context | `provideAdminContext`, `injectAdminContext`, `AdminContext`; types `IAdminContext`, `AdminContextOptions`, `AdminContextConfig`, `AdminBreadcrumbRoot` |
-| Routes | `buildAdminRoutes`, `buildRecordTabRoutes`, `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `ignoreAuthorizationCode`, `recordView`), `AdminRouteName`; types `AdminRoutesOptions`, `RecordTabRoutesOptions`, `AdminSectionPage`, `AdminSectionPages`, `AdminSectionRoutesContext` |
+| Definition | `defineAdmin`, `injectAdmin`; types `IAdmin`, `AdminOptions`, `AdminBreadcrumbRoot` |
+| Sections | `adminSections`, `AdminSectionName`, `defineAdminSection`, `pickAdminSections`, `omitAdminSections`, `findAdminSection`, `buildAdminSectionURL`; types `AdminSection`, `AdminLabel`, `AdminLabelLookup`, `AdminSectionURLs` |
+| Routes | `buildAdminRoutes`, `buildRecordTabRoutes`, `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `ignoreAuthorizationCode`, `recordView`), `AdminRouteName`; types `AdminRoutesOptions`, `RecordTabRoutesOptions`, `AdminSectionPage`, `AdminSectionPages`, `AdminSectionRoutesContext`, `AdminListPageEmits`, `AdminAddPageEmits`, `AdminOverviewPageProps`, `AdminRealmOverviewPageProps`, `AdminOverviewPageEmits` |
 | Navigation | `buildAdminNavigation`; types `AdminNavigationOptions`, `AdminNavigationItemMeta` |
-| Page building blocks | the values of [Page building blocks](#page-building-blocks); types `SectionBreadcrumbOptions`, `BreadcrumbChild`, `EntityBreadcrumbContext`, `EntityBreadcrumbAncestor`, `RecordNamed`, `RecordHeading`, `ToastShowOptions`, `EntityStatsOptions`, `EntityStats`, `EntityStatsLoadFn`, `EntityStatsLoadQuery`, `EntityStatsResponseLike`, `EntityStatsWindow`, `EntityStatsWindowEntry`, `StatsWindowCoverage`, `EventStatsOptions`, `EventStats`, `EventStatsWindow`, `EventStatsWindowEntry` |
-| Record views | `ARecordViewNav`, `ARecordSummaries`, `ARealmCounts`, `useVisibleViews`, `useRecordTabs`, `useRecordViewRoute`, `useRecordViewCrumb`, `RECORD_VIEW_TABS`; types `RecordView`, `RecordTab`, `RecordViewTab`, `VisibleViews` |
+| Page building blocks | `APageOutlet` and the values of [Page building blocks](#page-building-blocks); types `SectionBreadcrumbOptions`, `BreadcrumbChild`, `EntityBreadcrumbContext`, `EntityBreadcrumbAncestor`, `RecordNamed`, `RecordHeading` |
+| Record views | `ARecordSummaries`, `ARealmCounts`, `useVisibleViews`, `useRecordTabs`, `useRecordViewRoute`, `useRecordViewCrumb`; types `RecordView`, `RecordTab`, `VisibleViews` |
 
-The page components are not exported: they are reached through `section.pages`.
+The page components are not exported: they are reached through `section.pages`. `ENTITY_STATS_WINDOWS`, `useEntityStats`, `useEventStats`, `useAdminErrorToast`, `AStatsWindowSwitch` and the types `EntityStats` and `EntityStatsLoadFn` are exported for Authup's console and are not part of the API.
 
 ## Notes
 
@@ -400,7 +434,7 @@ The page components are not exported: they are reached through `section.pages`.
 - **Heading classes.** `title` and `no-border` on the page headings are styled by [`@authup/client-web-theme`](../client-web-theme) alone. A host that does not import it styles them itself, or the headings render as plain text. The description below (`a-sub-title`) comes with `@authup/client-web-components-theme`.
 - **No icon data.** A host that bundles its icons (`NuxtIconBundle` or its own registration) has to scan this package's `dist/` too, or icons render as empty slots without a build error.
 - **Toasts and dialogs.** Render one `<VCToaster>` and one `<VCAlertDialogProvider>` in your shell. The components here raise toasts and confirmations through `@vuecs/overlays`.
-- **Client sign-in test.** The clients section's authorization view runs a sign-in against your app. `buildAdminRoutes` registers its callback route, `<base>/clients/test/callback`, named `AdminRouteName.CLIENT_TEST_CALLBACK`. It carries `ignoreAuthorizationCode` in its `meta`: a route guard that redeems a `?code=` as a login must skip it. The middleware of `@authup/client-web-nuxt` does. A host that builds its own routes and registers none sees the test disabled, with a hint.
+- **Client sign-in test.** The clients section's authorization view runs a sign-in against your app. It sends the browser to the base url of the kit's HTTP client, so a client you pass to the kit yourself needs a public one. `buildAdminRoutes` registers its callback route, `<base>/clients/test/callback`, named `AdminRouteName.CLIENT_TEST_CALLBACK`. It carries `ignoreAuthorizationCode` in its `meta`: a route guard that redeems a `?code=` as a login must skip it. The middleware of `@authup/client-web-nuxt` does. A host that builds its own routes and registers none sees the test disabled, with a hint.
 - **An unmounted section is not an error for links.** A record link, a breadcrumb ancestor or a summary that points at a section you did not mount renders as plain text.
 - **Realm scope.** Collections follow the realm the kit's store manages (`realmManagementId`). A host without a realm switcher shows the session's own realm.
 

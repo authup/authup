@@ -6,13 +6,10 @@
  */
 
 import type { PermissionName } from '@authup/core-kit';
-import {
-    AdminRouteMetaKey,
-    adminSections,
-    buildAdminRoutes,
-} from '@authup/client-web-admin';
+import { AdminRouteMetaKey } from '@authup/client-web-admin';
 import type { RouteRecordRaw, Router } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
+import { admin } from './admin.ts';
 
 declare module 'vue-router' {
     interface RouteMeta {
@@ -63,7 +60,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth(),
     },
 
-    ...buildAdminRoutes({ sections: adminSections }),
+    ...admin.routes,
 
     // deep links that match nothing land on the start page
     {

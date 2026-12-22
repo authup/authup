@@ -26,7 +26,7 @@ import {
     useRecordTabs,
     useRecordViewCrumb,
 } from '../../record/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import RecordTabBar from '../../record/RecordTabBar.vue';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
@@ -56,7 +56,7 @@ export default defineComponent({
 
         // Resolve through inject(), so they have to run before the record
         // fetch below is awaited.
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.SESSIONS);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.SESSIONS);
         const entityId = ref<string>();
@@ -136,7 +136,7 @@ export default defineComponent({
             base: breadcrumbBase.value,
             entity: {
                 label: subjectName.value,
-                url: context.buildRecordURL(AdminSectionName.SESSIONS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
+                url: admin.buildRecordURL(AdminSectionName.SESSIONS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
             },
             path: route.path,
             tabs: items.value,

@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { APolicyForm, APolicyTypePicker } from '@authup/client-web-components';
 import type { Policy } from '@authup/core-kit';
 import { useSectionURLs } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import { AdminSectionName } from '../../sections/name.ts';
 
 export default defineComponent({
@@ -14,7 +14,7 @@ export default defineComponent({
     },
     emits: ['failed'],
     setup(props, { emit }) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.POLICIES);
         const router = useRouter();
 
@@ -26,7 +26,7 @@ export default defineComponent({
         };
 
         const handleCreated = (e: Policy) => {
-            router.push({ path: context.buildRecordURL(AdminSectionName.POLICIES, e.id) ?? sectionUrls.overviewUrl });
+            router.push({ path: admin.buildRecordURL(AdminSectionName.POLICIES, e.id) ?? sectionUrls.overviewUrl });
         };
 
         const handleFailed = (e: Error) => {

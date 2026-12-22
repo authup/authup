@@ -29,7 +29,7 @@ import {
 } from 'vue';
 import { VCStatCard } from '@vuecs/elements';
 import { VCLink } from '@vuecs/link';
-import { injectAdminContext } from '../context/index.ts';
+import { injectAdmin } from '../admin/inject.ts';
 
 type Count = {
     total: number,
@@ -145,9 +145,9 @@ export default defineComponent({
     },
     setup(props) {
         const client = injectHTTPClient();
-        const context = injectAdminContext();
-        const sectionURL = (name: string) => (context.findSection(name) ?
-            context.buildSectionURLs(name).overviewUrl :
+        const admin = injectAdmin();
+        const sectionURL = (name: string) => (admin.findSection(name) ?
+            admin.buildSectionURLs(name).overviewUrl :
             undefined);
 
         const store = injectStore();

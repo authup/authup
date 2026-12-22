@@ -5,7 +5,7 @@ import type { TrustAnchor } from '@authup/core-kit';
 import { storeToRefs } from 'pinia';
 import { defineComponent } from 'vue';
 import { useRouter } from 'vue-router';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import { useSectionURLs } from '../../composables/index.ts';
 import { AdminSectionName } from '../../sections/name.ts';
 
@@ -13,7 +13,7 @@ export default defineComponent({
     components: { ATrustAnchorForm },
     emits: ['failed'],
     setup(_props, { emit }) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.TRUST_ANCHORS);
         const router = useRouter();
 
@@ -21,7 +21,7 @@ export default defineComponent({
         const { realmManagementId } = storeToRefs(store);
 
         const handleCreated = (entity: TrustAnchor) => {
-            router.push({ path: context.buildRecordURL(AdminSectionName.TRUST_ANCHORS, entity.id) ?? sectionUrls.overviewUrl });
+            router.push({ path: admin.buildRecordURL(AdminSectionName.TRUST_ANCHORS, entity.id) ?? sectionUrls.overviewUrl });
         };
 
         return {

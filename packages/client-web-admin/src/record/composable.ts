@@ -5,23 +5,24 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { usePermissionCheckState, useTranslations } from '@authup/client-web-kit';
+import { usePermissionCheckState } from '@authup/client-web-kit';
 import { TranslatorTranslationCommonKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import type { ComputedRef, Ref } from 'vue';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { injectAdminContext } from '../context/index.ts';
-import { AdminRouteMetaKey } from '../route/index.ts';
-import { RECORD_VIEW_TABS } from './constants.ts';
+import { injectAdmin } from '../admin/inject.ts';
+import { useAdminLabel } from '../composables/label.ts';
+import { AdminRouteMetaKey } from '../route/constants.ts';
+import { RECORD_TABS } from './constants.ts';
 import type { RecordView, VisibleViews } from './types.ts';
 
 /**
  * The record views of a section the actor may see, none for a section that
- * is not mounted. Resolves the context and permissions through `inject()`,
+ * is not mounted. Resolves the definition and permissions through `inject()`,
  * so it has to run synchronously in `setup()`.
  */
 export function useVisibleViews(section: string) : VisibleViews {
-    const views = injectAdminContext().findSection(section)?.views ?? [];
+    const views = injectAdmin().findSection(section)?.views ?? [];
     const names = [...new Set(views.flatMap((view) => view.permissions ?? []))];
     const checks = new Map(names.map((name) => [name, usePermissionCheckState({ name })]));
 
@@ -34,32 +35,32 @@ export function useVisibleViews(section: string) : VisibleViews {
 
 /** The nav items of a record page: Overview plus every tab with a visible view. */
 export function useRecordTabs(section: string, entityId: Ref<string | undefined>) {
-    const context = injectAdminContext();
+    const admin = injectAdmin();
     const { views: visible } = useVisibleViews(section);
-    const translations = useTranslations([
-        { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.OVERVIEW },
-        { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.ACCESS },
-        { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.SECURITY },
-        { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.ACTIVITY },
-    ]);
+    const overview = useAdminLabel({
+        namespace: TranslatorTranslationNamespace.COMMON,
+        key: TranslatorTranslationCommonKey.OVERVIEW,
+    });
+    const tabs = [...RECORD_TABS, ...(admin.findSection(section)?.tabs ?? [])]
+        .map((tab) => ({ key: tab.key, label: useAdminLabel(tab.label) }));
 
     return computed(() => {
         const { value: id } = entityId;
-        const overviewURL = id ? context.buildRecordURL(section, id) : undefined;
+        const overviewURL = id ? admin.buildRecordURL(section, id) : undefined;
 
         if (!id || !overviewURL) {
             return [];
         }
 
         return [
-            { name: translations.overview, url: overviewURL },
-            ...RECORD_VIEW_TABS
-                .filter((tab) => visible.value.some((view) => view.tab === tab))
+            { name: overview.value, url: overviewURL },
+            ...tabs
+                .filter((tab) => visible.value.some((view) => view.tab === tab.key))
                 .map((tab) => {
-                    const url = context.buildRecordURL(section, id, tab);
+                    const url = admin.buildRecordURL(section, id, tab.key);
 
                     return {
-                        name: translations[tab],
+                        name: tab.label.value,
                         url,
                         // a view route sits below its tab, so the tab must outrank
                         // the Overview, whose url is a prefix of every route
@@ -76,7 +77,7 @@ export function useRecordTabs(section: string, entityId: Ref<string | undefined>
  */
 export function useRecordViewRoute(section: string) : ComputedRef<RecordView | undefined> {
     const route = useRoute();
-    const views = injectAdminContext().findSection(section)?.views ?? [];
+    const views = injectAdmin().findSection(section)?.views ?? [];
 
     return computed(() => {
         const key = [...route.matched].reverse()
@@ -96,19 +97,18 @@ export function useRecordViewCrumb(
     section: string,
     entityId: Ref<string | undefined>,
 ) : ComputedRef<{ label: string, url: string } | undefined> {
-    const context = injectAdminContext();
+    const admin = injectAdmin();
     const current = useRecordViewRoute(section);
-    const labels = useTranslations(
-        (context.findSection(section)?.views ?? []).map((view) => ({ ...view.label })),
-    ) as Record<string, string>;
+    const labels = new Map((admin.findSection(section)?.views ?? [])
+        .map((view) => [view.key, useAdminLabel(view.label)]));
 
     return computed(() => {
         const view = current.value;
 
         const url = view && entityId.value ?
-            context.buildRecordURL(section, entityId.value, view.tab, view.key) :
+            admin.buildRecordURL(section, entityId.value, view.tab, view.key) :
             undefined;
 
-        return view && url ? { label: labels[view.label.key], url } : undefined;
+        return view && url ? { label: labels.get(view.key)!.value, url } : undefined;
     });
 }

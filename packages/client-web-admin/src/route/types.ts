@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { RealmEndpoints } from '@authup/core-http-kit';
+import type { Realm } from '@authup/core-kit';
 import type { Component } from 'vue';
 import type { RouteMeta } from 'vue-router';
 import type { AdminSection } from '../sections/types.ts';
@@ -26,6 +28,33 @@ export type AdminSectionPage = {
     component: () => Promise<Component>,
     /** The page opens when the actor holds any of them; none means any signed-in session. */
     permissions: string[],
+};
+
+/** What a `list` page emits to its collection frame. */
+export type AdminListPageEmits<T> = {
+    deleted: [entity: T],
+    failed: [error: Error],
+};
+
+/** What an `add` page emits to its collection frame. It opens the created record itself. */
+export type AdminAddPageEmits = {
+    failed: [error: Error],
+};
+
+/** What an `overview` page receives from its record frame. */
+export type AdminOverviewPageProps<T> = {
+    entity: T,
+};
+
+/** What the `overview` page of the realms section receives. */
+export type AdminRealmOverviewPageProps = AdminOverviewPageProps<Realm> & {
+    endpoints: RealmEndpoints,
+};
+
+/** What an `overview` page emits to its record frame. */
+export type AdminOverviewPageEmits<T> = {
+    updated: [entity: T],
+    failed: [error: Error],
 };
 
 /** The pages of a section, each loaded with its route. */
@@ -52,13 +81,13 @@ export type AdminSectionRoutesContext = {
 
 export type RecordTabRoutesOptions = {
     section: AdminSection,
-    /** Path the admin pages are mounted under, the root by default: the `base` of the admin context. */
+    /** Path the admin pages are mounted under, the root by default like `defineAdmin`. */
     base?: string,
 };
 
 export type AdminRoutesOptions = {
-    sections: AdminSection[],
-    /** Path the admin pages are mounted under, the root by default: the `base` of the admin context. */
+    sections: readonly AdminSection[],
+    /** Path the admin pages are mounted under, the root by default like `defineAdmin`. */
     base?: string,
     /** Merged into the meta of every page. */
     meta?: RouteMeta,

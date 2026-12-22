@@ -2,7 +2,7 @@
 import type { Client } from '@authup/core-kit';
 import { ClientAuthMethod } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
-import { useTranslationsForNamespace } from '@authup/client-web-kit';
+import { injectHTTPClient, useTranslationsForNamespace } from '@authup/client-web-kit';
 import { VCButton } from '@vuecs/button';
 import { extend } from '@vuecs/core';
 import type { DescriptionListItem } from '@vuecs/elements';
@@ -10,7 +10,6 @@ import { VCDescriptionList } from '@vuecs/elements';
 import { VCFormGroup, VCFormInput } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
-import { injectAdminContext } from '../../context/index.ts';
 import { describeClientTestError } from './error.ts';
 import { createTestHTTPClient } from './http.ts';
 import { decodeJWT } from './jwt.ts';
@@ -53,7 +52,7 @@ export default defineComponent({
         },
     },
     setup(props) {
-        const client = createTestHTTPClient(injectAdminContext().config.apiUrl);
+        const client = createTestHTTPClient(injectHTTPClient().getBaseURL() ?? '');
 
         const translations = useTranslationsForNamespace(TranslatorTranslationNamespace.APP, [
             { key: TranslatorTranslationAppKey.CLIENT_TEST_EXCHANGE },

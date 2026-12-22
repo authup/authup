@@ -5,8 +5,8 @@ import { AEntityCollectionPresentationSwitch, ASessionsView } from '@authup/clie
 import { defineComponent } from 'vue';
 import { AEntityActivity } from '../../stats/index.ts';
 import type { EntityStatsLoadFn } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
-import { useSectionURLs } from '../../composables/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
+import { useRecordURL, useSectionURLs } from '../../composables/index.ts';
 import { AdminSectionName } from '../../sections/name.ts';
 
 export default defineComponent({
@@ -17,22 +17,18 @@ export default defineComponent({
     },
     emits: ['failed'],
     setup(_props, { emit }) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.SESSIONS);
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.session.getStats(input);
 
         return {
-            // no link into a section the host does not mount
-            clientTo: context.findSection(AdminSectionName.CLIENTS) ?
-                (id: string) => context.buildRecordURL(AdminSectionName.CLIENTS, id)! :
-                undefined,
+            // no link to a page the host does not mount
+            clientTo: useRecordURL(AdminSectionName.CLIENTS),
             handleFailed: (e: Error) => emit('failed', e),
             loadStats,
-            recordTo: (row: Session) => context.buildRecordURL(AdminSectionName.SESSIONS, row.id) ?? sectionUrls.overviewUrl,
-            userTo: context.findSection(AdminSectionName.USERS) ?
-                (id: string) => context.buildRecordURL(AdminSectionName.USERS, id)! :
-                undefined,
+            recordTo: (row: Session) => admin.buildRecordURL(AdminSectionName.SESSIONS, row.id) ?? sectionUrls.overviewUrl,
+            userTo: useRecordURL(AdminSectionName.USERS),
         };
     },
 });

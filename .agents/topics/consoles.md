@@ -360,7 +360,7 @@ default `admin-console`, `cookieSession`, `features`), same cookie-mode rule.
   marker `<!--admin-config-->` and vite base `/console/admin/` must match the
   bundle: a mismatched vite base serves the shell and 404s every asset with
   no error (the smoke runner follows the first script to catch it).
-- **Routing.** `src/router.ts` is the shell routes plus `buildAdminRoutes`,
+- **Routing.** `src/router.ts` is the shell routes plus `admin.routes`,
   with route `meta` (`requireLoggedIn` / `requireLoggedOut` / `requirePermissions` /
   `layout`). `createRoutingGuard` (`src/guard.ts`) applies gates over
   `route.matched` so children inherit protection. Cookie mode: a failed or

@@ -17,9 +17,10 @@ import type { BreadcrumbItem } from '@vuecs/navigation';
 import type { ComputedRef } from 'vue';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { injectAdminContext } from '../context/index.ts';
+import { injectAdmin } from '../admin/inject.ts';
 import { AdminSectionName } from '../sections/name.ts';
 import { buildAdminSectionURLs } from '../sections/url.ts';
+import { useAdminLabel } from './label.ts';
 import type {
     BreadcrumbChild,
     EntityBreadcrumbAncestor,
@@ -47,7 +48,7 @@ function normalizePath(value: string) : string {
  * the host's `breadcrumbRoot` when given, else Home at the admin base.
  *
  * Route, icon and label of the section crumb come from the mounted section of
- * the admin context, so a page cannot spell them differently than the sidebar.
+ * the admin definition, so a page cannot spell them differently than the sidebar.
  *
  * Detail pages do NOT use this: their trail names resolved entities
  * (`Clients > acme-app > Roles`), which has to be built from the loaded record
@@ -55,24 +56,25 @@ function normalizePath(value: string) : string {
  * `Home > Section` head and extend it with {@see buildEntityBreadcrumb}.
  *
  * MUST be called synchronously during `setup()` (before any `await` in an
- * `async setup`): the context, the label lookups and `useRoute()` resolve through `inject()`,
+ * `async setup`): the definition, the label lookups and `useRoute()` resolve through `inject()`,
  * which no longer sees the component once the setup context is lost.
  */
 export function useSectionBreadcrumb(
     section: string,
     options: SectionBreadcrumbOptions = {},
 ) : ComputedRef<BreadcrumbItem[]> {
-    const context = injectAdminContext();
-    const urls = context.buildSectionURLs(section);
-    const descriptor = context.findSection(section)!;
-    const root = context.breadcrumbRoot;
+    const admin = injectAdmin();
+    const urls = admin.buildSectionURLs(section);
+    const descriptor = admin.findSection(section)!;
+    const root = admin.breadcrumbRoot ?? {
+        label: { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.HOME },
+        url: admin.base || '/',
+        icon: HOME_ICON,
+    };
     const route = useRoute();
 
-    const homeLabel = useTranslation({
-        namespace: TranslatorTranslationNamespace.APP,
-        key: TranslatorTranslationAppKey.HOME,
-    });
-    const sectionLabel = useTranslation(descriptor.label);
+    const rootLabel = useAdminLabel(root.label);
+    const sectionLabel = useAdminLabel(descriptor.label);
     const addLabel = useTranslation({
         namespace: TranslatorTranslationNamespace.ACTION,
         key: TranslatorTranslationActionKey.ADD,
@@ -80,14 +82,10 @@ export function useSectionBreadcrumb(
 
     return computed<BreadcrumbItem[]>(() => {
         const items : BreadcrumbItem[] = [
-            root ? {
-                label: root.label,
+            {
+                label: rootLabel.value,
                 to: root.url,
                 icon: root.icon,
-            } : {
-                label: homeLabel.value,
-                to: context.base || '/',
-                icon: HOME_ICON,
             },
             {
                 label: sectionLabel.value,
@@ -188,9 +186,9 @@ export function buildEntityBreadcrumb(ctx: EntityBreadcrumbContext) : Breadcrumb
  * composable synchronously in `setup()`; the builder itself injects nothing.
  */
 export function usePathAncestors() : (path?: Pick<Path, 'id' | 'path'> | null) => EntityBreadcrumbAncestor[] {
-    const context = injectAdminContext();
-    const section = context.findSection(AdminSectionName.PATHS);
-    const collectionURL = section ? buildAdminSectionURLs(context.base, section).overviewUrl : undefined;
+    const admin = injectAdmin();
+    const section = admin.findSection(AdminSectionName.PATHS);
+    const collectionURL = section ? buildAdminSectionURLs(admin.base, section).overviewUrl : undefined;
 
     return (path) => {
         if (!path) {
@@ -203,7 +201,7 @@ export function usePathAncestors() : (path?: Pick<Path, 'id' | 'path'> | null) =
             let url : string | undefined;
 
             if (index === segments.length - 1) {
-                url = context.buildRecordURL(AdminSectionName.PATHS, path.id);
+                url = admin.buildRecordURL(AdminSectionName.PATHS, path.id);
             } else if (collectionURL) {
                 url = `${collectionURL}?path=${encodeURIComponent(segments.slice(0, index + 1).join(PATH_SEPARATOR))}`;
             }

@@ -5,7 +5,7 @@ import { AClientsView, AEntityCollectionPresentationSwitch } from '@authup/clien
 import { defineComponent } from 'vue';
 import { useSectionURLs } from '../../composables/index.ts';
 import type { EntityStatsLoadFn } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import { AdminSectionName } from '../../sections/name.ts';
 import { AEntityActivity } from '../../stats/index.ts';
 
@@ -17,7 +17,7 @@ export default defineComponent({
     },
     emits: ['deleted'],
     setup(_props, { emit }) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.CLIENTS);
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.client.getStats(input);
@@ -25,7 +25,7 @@ export default defineComponent({
         return {
             handleDeleted: (entity: Client) => emit('deleted', entity),
             loadStats,
-            recordTo: (row: Client) => context.buildRecordURL(AdminSectionName.CLIENTS, row.id) ?? sectionUrls.overviewUrl,
+            recordTo: (row: Client) => admin.buildRecordURL(AdminSectionName.CLIENTS, row.id) ?? sectionUrls.overviewUrl,
         };
     },
 });

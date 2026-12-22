@@ -1,12 +1,10 @@
 <script lang="ts">
-import { useTranslations } from '@authup/client-web-kit';
 import { VCButton } from '@vuecs/button';
 import { VCLink } from '@vuecs/link';
-import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
-import { injectAdminContext } from '../context/index.ts';
+import { injectAdmin } from '../admin/inject.ts';
+import { useAdminLabel } from '../composables/label.ts';
 import { useRecordViewRoute, useVisibleViews } from './composable.ts';
-import type { RecordViewTab } from './types.ts';
 
 /** The view switch of one record tab: a link per view the actor may see, none for a single view. */
 export default defineComponent({
@@ -17,7 +15,7 @@ export default defineComponent({
             required: true,
         },
         tab: {
-            type: String as PropType<RecordViewTab>,
+            type: String,
             required: true,
         },
         entityId: {
@@ -26,21 +24,19 @@ export default defineComponent({
         },
     },
     setup(props) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const { views: visible } = useVisibleViews(props.section);
         const current = useRecordViewRoute(props.section);
 
-        const labels = useTranslations(
-            (context.findSection(props.section)?.views ?? [])
-                .map((view) => ({ ...view.label })),
-        ) as Record<string, string>;
+        const labels = new Map((admin.findSection(props.section)?.views ?? [])
+            .map((view) => [view.key, useAdminLabel(view.label)]));
 
         const items = computed(() => visible.value
             .filter((view) => view.tab === props.tab)
             .map((view) => ({
                 key: view.key,
-                label: labels[view.label.key],
-                to: context.buildRecordURL(props.section, props.entityId, props.tab, view.key),
+                label: labels.get(view.key)!.value,
+                to: admin.buildRecordURL(props.section, props.entityId, props.tab, view.key),
                 active: view.key === current.value?.key,
             })));
 

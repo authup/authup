@@ -29,7 +29,7 @@ import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import RecordTabBar from '../../record/RecordTabBar.vue';
 import PageOutlet from '../../route/PageOutlet.ts';
 
@@ -49,7 +49,7 @@ export default defineComponent({
 
         // These resolve through inject(), so they have to run before the
         // record fetch below is awaited.
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.POLICIES);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.POLICIES);
 
@@ -94,7 +94,7 @@ export default defineComponent({
             {
                 name: translationsDefault.general,
                 icon: 'fa6-solid:bars',
-                url: context.buildRecordURL(AdminSectionName.POLICIES, entity.value.id) ?? sectionUrls.overviewUrl,
+                url: admin.buildRecordURL(AdminSectionName.POLICIES, entity.value.id) ?? sectionUrls.overviewUrl,
             },
         ] : []));
 
@@ -107,7 +107,7 @@ export default defineComponent({
             base: breadcrumbBase.value,
             entity: {
                 label: heading.value.label,
-                url: context.buildRecordURL(AdminSectionName.POLICIES, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
+                url: admin.buildRecordURL(AdminSectionName.POLICIES, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
             },
             path: route.path,
             tabs: items.value,

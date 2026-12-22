@@ -19,7 +19,7 @@ import {
     useSectionBreadcrumb,
     useSectionURLs,
 } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import RecordTabBar from '../../record/RecordTabBar.vue';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
@@ -44,7 +44,7 @@ export default defineComponent({
 
         // These resolve through inject(), so they have to run before the
         // record fetch below is awaited.
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.KEYS);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.KEYS);
 
@@ -89,7 +89,7 @@ export default defineComponent({
             {
                 name: translationsDefault.general,
                 icon: 'fa6-solid:bars',
-                url: context.buildRecordURL(AdminSectionName.KEYS, entity.value.id) ?? sectionUrls.overviewUrl,
+                url: admin.buildRecordURL(AdminSectionName.KEYS, entity.value.id) ?? sectionUrls.overviewUrl,
             },
         ] : []));
 
@@ -99,7 +99,7 @@ export default defineComponent({
             base: breadcrumbBase.value,
             entity: {
                 label: heading.value.label,
-                url: context.buildRecordURL(AdminSectionName.KEYS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
+                url: admin.buildRecordURL(AdminSectionName.KEYS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
             },
             path: route.path,
             tabs: items.value,
