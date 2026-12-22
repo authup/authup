@@ -6,7 +6,7 @@
 
 <p align="center">
     <b>In-memory fakes for testing services built on @authup/server-kit, without a database or HTTP.</b><br>
-    A fake repository, a recording permission evaluator and ready-made actors.
+    A recording permission evaluator and ready-made actors.
 </p>
 
 <p align="center">
@@ -23,28 +23,29 @@
 
 ## Where it fits
 
-[`server-core`](https://github.com/authup/authup/tree/master/apps/server-core)'s service-level tests construct its entity services with these fakes: the service runs its real permission gates, validation and realm defaulting against an array instead of a database. Install it as a development dependency when you test a service of your own that takes an `IEntityRepository` and an `ActorContext` from [`@authup/server-kit`](https://github.com/authup/authup/tree/master/packages/server-kit). The fakes import no test runner, so they work with vitest, jest or `node:test`.
+[`server-core`](https://github.com/authup/authup/tree/master/apps/server-core)'s service-level tests construct its entity services with these fakes: the service runs its real permission gates, validation and realm defaulting against an array instead of a database. Install it as a development dependency when you test a service of your own that takes an `ActorContext` from [`@authup/server-kit`](https://github.com/authup/authup/tree/master/packages/server-kit). The fakes import no test runner, so they work with vitest, jest or `node:test`.
 
 ## Installation
 
 ```shell
-npm install --save-dev @authup/server-test-kit
+npm install --save-dev @authup/server-test-kit @repoly/memory
 ```
 
 The package is ESM only and needs Node.js `>=26.0.0`.
 
 ## Usage
 
-### Fake a repository and an actor
+### Fake an actor
 
 ```typescript
 import type { Role } from '@authup/core-kit';
-import { FakeEntityRepository, createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
+import { createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import { expect, it } from 'vitest';
 import { RoleService } from '../src/role/service';
 
 it('reads a role through the permission gate', async () => {
-    const repository = new FakeEntityRepository<Role>({ defaults: { realmId: null } });
+    const repository = new MemoryEntityRepository<Role>({ defaults: { realmId: null } });
     const role = repository.seed({ name: 'editor' });
 
     const actor = createAllowAllActor();
@@ -55,17 +56,14 @@ it('reads a role through the permission gate', async () => {
 });
 
 it('refuses without permission', async () => {
-    const repository = new FakeEntityRepository<Role>();
+    const repository = new MemoryEntityRepository<Role>();
     const role = repository.seed({ name: 'editor' });
 
     await expect(new RoleService({ repository }).getOne(role.id, createDenyAllActor())).rejects.toThrow();
 });
 ```
 
-- **`seed` adds rows directly**, one or an array, giving each a random `id` and the `defaults` you passed to the constructor. Use `defaults` for nullable columns (`realmId: null`) that a database row would always carry.
-- **`findMany` ignores the query** and returns every row with `meta: { total, offset: 0, limit: 50 }`. Filtering, sorting and paging are the real adapter's job; test them against a database.
-- **`findOneBy` and `findManyBy` match by strict equality** on every key of the `where` object. `findOneByIdOrName` treats a UUID as an id and anything else as a name, optionally within a realm.
-- **`checkUniqueness` is a no-op** and `validateJoinColumns` calls the handler you set with `onValidateJoinColumns`, if any. Subclass the repository to add the extra methods of your entity's port.
+The repository is `MemoryEntityRepository` of [`@repoly/memory`](https://github.com/tada5hi/repoly), the in-memory implementation of the `IEntityRepository` contract the services take. Use its `defaults` for nullable columns (`realmId: null`) that a database row would always carry, and subclass it to add the extra methods of your entity's port.
 
 ### Shape the permission evaluator
 
@@ -90,13 +88,12 @@ actor.permissionEvaluator.setBehavior(({ method, ctx }) => {
 
 | Export | Kind | Purpose |
 |---|---|---|
-| `FakeEntityRepository<T>` | class | In-memory `IEntityRepository`, plus `seed`, `getAll`, `clear`, `onValidateJoinColumns`, `checkUniqueness` |
 | `FakePermissionEvaluator` | class | Recording `IPermissionEvaluator` with `setBehavior`, `deny`, `denyAll`, `setCompileResult` |
 | `createAllowAllActor(identity?)` | function | Every evaluation permitted; no identity unless given one, of any shape (`createAllowAllActor<ActorIdentity>(identity)` for a resource server) |
 | `createDenyAllActor(identity?)` | function | Every evaluation refused; identity as above |
 | `createMasterRealmActor(realmId?)` | function | User actor in a realm named `master`, for realm-defaulting tests |
 | `createNonMasterRealmActor(realmId?)` | function | User actor in a realm named `test-realm` |
-| `FakeActorContext`, `FakeEntityRepositoryOptions`, `EvaluatorBehavior`, `EvaluatorCall`, `EvaluatorMethodName` | type | Shapes of the above |
+| `FakeActorContext`, `EvaluatorBehavior`, `EvaluatorCall`, `EvaluatorMethodName` | type | Shapes of the above |
 
 The realm actors generate a random realm id unless you pass one, and carry no `grants` resolver, so a service delegating the actor's grants sees none.
 

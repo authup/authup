@@ -41,6 +41,7 @@ import {
     OAuth2ScopeAttributesResolver,
     RECORD_QUERY_PARAMETERS,
     STATS_QUERY_PARAMETERS,
+    buildRealmLookupOptions,
     clientSchema,
     describeQuerySchema,
 } from '../../../../../core/index.ts';
@@ -136,7 +137,7 @@ export class ClientController {
 
             const entity = await this.repository.findOneByIdOrName(
                 identity!.id,
-                { realmKey: getRequestRealmId(event) },
+                buildRealmLookupOptions({ realmKey: getRequestRealmId(event) }),
             );
 
             if (!entity) {

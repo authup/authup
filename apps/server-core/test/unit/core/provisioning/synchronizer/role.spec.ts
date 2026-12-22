@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Permission, RolePermission } from '@authup/core-kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import {
     beforeEach,
     describe,
@@ -24,8 +24,8 @@ import { FakeRoleRepository } from '../../entities/role/fake-repository.ts';
 
 describe('core/provisioning/synchronizer/role', () => {
     let roleRepository: FakeRoleRepository;
-    let permissionRepository: FakeEntityRepository<Permission>;
-    let rolePermissionRepository: FakeEntityRepository<RolePermission>;
+    let permissionRepository: MemoryEntityRepository<Permission>;
+    let rolePermissionRepository: MemoryEntityRepository<RolePermission>;
     let policyRepository: FakePolicyRepository;
     let synchronizer: RoleProvisioningSynchronizer;
     const realmId = randomUUID();
@@ -33,16 +33,16 @@ describe('core/provisioning/synchronizer/role', () => {
     beforeEach(() => {
         roleRepository = new FakeRoleRepository();
         policyRepository = new FakePolicyRepository();
-        permissionRepository = new FakeEntityRepository<Permission>();
-        rolePermissionRepository = new FakeEntityRepository<RolePermission>();
+        permissionRepository = new MemoryEntityRepository<Permission>();
+        rolePermissionRepository = new MemoryEntityRepository<RolePermission>();
         synchronizer = new RoleProvisioningSynchronizer({
             repository: roleRepository,
             clientRepository: new FakeClientRepository(),
             policyRepository,
             permissionRepository: permissionRepository as
-                FakeEntityRepository<Permission> & IPermissionRepository,
+                MemoryEntityRepository<Permission> & IPermissionRepository,
             rolePermissionRepository: rolePermissionRepository as
-                FakeEntityRepository<RolePermission> & IRolePermissionRepository,
+                MemoryEntityRepository<RolePermission> & IRolePermissionRepository,
         });
 
         permissionRepository.seed({

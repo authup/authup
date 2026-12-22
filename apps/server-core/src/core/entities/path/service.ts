@@ -32,7 +32,7 @@ import {
     retryOnStaleRow,
 } from '@authup/server-kit';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
-import { isSameRealm } from '../realm/helpers.ts';
+import { buildRealmLookupOptions, isSameRealm } from '../realm/helpers.ts';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import type { IPathRepository, IPathService, PathReadOptions } from './types.ts';
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
@@ -153,7 +153,7 @@ export class PathService extends AbstractEntityService implements IPathService {
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         // no realm is a global folder
         const realmId = validated.realmId ?? null;
@@ -202,7 +202,7 @@ export class PathService extends AbstractEntityService implements IPathService {
                 }
 
                 return repository.save(repository.create(input));
-            });
+            }, { lock: 'write-non-key' });
         });
     }
 
@@ -318,7 +318,7 @@ export class PathService extends AbstractEntityService implements IPathService {
                 });
 
                 return repository.save(merged);
-            });
+            }, { lock: 'write-non-key' });
         });
     }
 
@@ -357,7 +357,7 @@ export class PathService extends AbstractEntityService implements IPathService {
             }
 
             if (options.realmKey) {
-                return this.repository.findOneByName(key, options);
+                return this.repository.findOneByName(key, buildRealmLookupOptions(options));
             }
 
             return this.repository.findOneBy({ path: key, realmId: null });

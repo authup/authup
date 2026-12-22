@@ -5,14 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AttributeValue } from '@authup/core-kit';
+import type { AttributeValue } from 'repoly';
 import {
-    ATTRIBUTE_CUSTOM_KEYS_MAX,
+    ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT,
     ATTRIBUTE_VALUE_LENGTH_MAX,
     AttributeValueType,
     encodeAttributeValue,
     isAttributeKeyValid,
-} from '@authup/core-kit';
+} from 'repoly';
 import type {
     AttributeEditorIssue,
     AttributeEditorRow,
@@ -185,7 +185,7 @@ export function evaluateAttributeEditorRows(
         }
     }
 
-    const tooMany = filled.length > ATTRIBUTE_CUSTOM_KEYS_MAX;
+    const tooMany = filled.length > ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT;
 
     return {
         patch,

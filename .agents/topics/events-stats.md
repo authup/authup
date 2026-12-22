@@ -189,7 +189,7 @@ central PII write boundary.
   - **A database cascade fires no subscriber**, so a delete removes the rows
     an `ON DELETE CASCADE` would take through typeorm first
     (`removeAuditedEntityDependents` over typeorm-extension's
-    `removeEntityDependents`, called by `EntityRepositoryAdapter.remove` and
+    `removeEntityDependents`, called by `EntityRepositoryAdapter.beforeRemove` and
     the policy `deleteFromTree`), in chunks each committed on its own outside
     a transaction: a failed delete leaves the parent with fewer, all audited,
     dependents and a repeat finishes it. Only entities an authup

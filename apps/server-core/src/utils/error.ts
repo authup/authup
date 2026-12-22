@@ -7,12 +7,16 @@
 
 import {
     AuthupError,
+    EntityConflictError,
+    EntityNotFoundError,
     ErrorCode,
+    ValidationError,
     codeFromHttpStatus,
     isAuthupError,
     normalizeError,
 } from '@authup/errors';
 import { isHTTPError } from '@ebec/http';
+import { isEntityConflictError, isEntityNotFoundError, isEntityValidationError } from 'repoly';
 import { isClientError, isClientErrorDueTimeout } from 'hapic';
 import { isBaseError as isQueryError, isParseError as isQueryParseError } from '@rapiq/core';
 import {
@@ -28,6 +32,8 @@ import { isObject } from '@authup/kit';
  *
  * 1. AuthupError instance              → returned as-is
  * 2. EntityRelationLookupError         → BAD_REQUEST AuthupError
+ *    repoly repository error          → ENTITY_CONFLICT, ENTITY_NOT_FOUND, BAD_REQUEST
+ *                                       or ENTITY_RELATION_INVALID AuthupError
  * 3. validup Issue error               → BAD_REQUEST AuthupError carrying issues
  * 4. rapiq ParseError                 → BAD_REQUEST AuthupError (client wire query)
  *    rapiq error with an issue trace   → BAD_REQUEST AuthupError (client-caused)
@@ -51,6 +57,28 @@ export function sanitizeError(input: unknown): AuthupError {
             message: input.message,
             stack: input.stack,
         });
+    }
+
+    /**
+     * The errors of the entity repositories. A reference that names no row
+     * keeps the code of the lookup that failed.
+     */
+    if (isEntityConflictError(input)) {
+        return new EntityConflictError({ message: input.message, stack: input.stack });
+    }
+
+    if (isEntityNotFoundError(input)) {
+        return new EntityNotFoundError({ message: input.message, stack: input.stack });
+    }
+
+    if (isEntityValidationError(input)) {
+        return input.cause instanceof EntityRelationLookupError ?
+            new AuthupError({
+                code: ErrorCode.ENTITY_RELATION_INVALID,
+                message: input.message,
+                stack: input.stack,
+            }) :
+            new ValidationError({ message: input.message, stack: input.stack });
     }
 
     if (isValidupError(input)) {

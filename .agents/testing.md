@@ -53,8 +53,9 @@ Location: `test/unit/core/entities/{entity}/service.spec.ts`
 
 Test business logic in isolation with in-memory fakes and a mock permission evaluator. No HTTP, database or Docker; no global setup needed.
 
+The repository is `MemoryEntityRepository` of `@repoly/memory`. It copies rows like a database (changing a seeded object changes nothing until `save`), filters and pages, and accepts uuid ids only.
+
 Generic fakes from `@authup/server-test-kit`:
-- `FakeEntityRepository<T>`: in-memory `IEntityRepository` backed by an array
 - `FakePermissionEvaluator`: records calls (`evaluateCalls`, `preEvaluateCalls`, ...) and is configurable (`setBehavior(fn)`, `denyAll()`, `deny(method)`). `compile` defaults to `post` so per-row expectations hold; override with `setCompileResult`.
 - `createAllowAllActor()` / `createDenyAllActor()`: `FakeActorContext` for permission testing
 - `createMasterRealmActor(realmId?)` / `createNonMasterRealmActor(realmId?)`: presets with identity for realm defaulting tests

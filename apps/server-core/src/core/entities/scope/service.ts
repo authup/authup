@@ -209,7 +209,7 @@ export class ScopeService extends AbstractEntityService implements IScopeService
 
         const validated = await this.validator.run(data, { group });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         if (entity) {
             await this.evaluateUpdate(

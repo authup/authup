@@ -7,7 +7,6 @@
 
 import type { ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
 import type { Repository } from 'typeorm';
-import { isRowLockSupported } from 'typeorm-extension';
 import type { IClientCertificateIdentityRepository } from '../../../../../core/entities/client-certificate-identity/types.ts';
 import { ClientCertificateIdentityEntity } from '../../../../../adapters/database/domains/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
@@ -24,21 +23,7 @@ export class ClientCertificateIdentityRepositoryAdapter extends EntityRepository
     }
 
     async lockTrustAnchor(id: string): Promise<TrustAnchor | null> {
-        const { manager } = this.repository;
-
-        return new TrustAnchorRepositoryAdapter(manager, { lockRows: isRowLockSupported(manager.connection) })
-            .findOneBy({ id });
-    }
-
-    async transaction<R>(fn: (repository: IClientCertificateIdentityRepository) => Promise<R>): Promise<R> {
-        const dataSource = this.repository.manager.connection;
-
-        if (!isRowLockSupported(dataSource)) {
-            return fn(this);
-        }
-
-        return dataSource.transaction((manager) => fn(
-            new ClientCertificateIdentityRepositoryAdapter(manager.getRepository(ClientCertificateIdentityEntity)),
-        ));
+        return new TrustAnchorRepositoryAdapter(this.repository.manager)
+            .transaction((repository) => repository.findOneBy({ id }), { lock: 'write-non-key' });
     }
 }

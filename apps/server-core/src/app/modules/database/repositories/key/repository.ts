@@ -5,25 +5,21 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { AuthupError, EntityConflictError } from '@authup/errors';
-import type { IQuery } from '@rapiq/core';
+import { AuthupError } from '@authup/errors';
 import type { Key } from '@authup/core-kit';
 import { KeyStatus  } from '@authup/core-kit';
 import { arrayBufferToBase64, createNanoID, isUUID } from '@authup/kit';
 import {
     AsymmetricKey,
     CryptoAsymmetricAlgorithm,
-    type EntityRepositoryLookupOptions,
     type ISymmetricCipher,
     type Logger,
     createAsymmetricKeyPair,
 } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult } from 'repoly';
+import type { EntityRepositoryLockMode } from 'repoly';
 import { JWKType, JWKUse, JWTAlgorithm } from '@authup/specs';
-import type { DataSource, FindOptionsWhere, Repository } from 'typeorm';
+import type { DataSource, EntityManager, Repository } from 'typeorm';
 import { Like } from 'typeorm';
-import { isEntityUnique, validateEntityJoinColumns } from 'typeorm-extension';
-import { applyQuery, fetchMany } from '../query.ts';
 import { getRandomValues } from 'uncrypto';
 import {
     ClientEntity,
@@ -32,17 +28,14 @@ import {
     RealmEntity,
     UserAuthenticatorEntity,
 } from '../../../../../adapters/database/index.ts';
-import type { IKeyRepository, IKeyStore, IRealmRepository } from '../../../../../core/index.ts';
+import type { IKeyRepository, IKeyStore } from '../../../../../core/index.ts';
 import {
     REALM_CIPHER_BLOB_VERSION,
     isWrappedKeyMaterial,
     unwrapKeyMaterial,
     wrapKeyMaterial,
 } from '../../../../../core/index.ts';
-import {
-    hasUnmatchableId,
-    translateWhereConditions,
-} from '../helpers.ts';
+import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
 
 export type KeyRepositoryAdapterOptions = {
@@ -60,12 +53,8 @@ export type KeyRepositoryAdapterOptions = {
  * signer / verifier / realm cipher. Entity reads never select
  * decryptionKey; only the IKeyStore surface hands out (unwrapped) material.
  */
-export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
-    protected dataSource : DataSource;
-
+export class KeyRepositoryAdapter extends EntityRepositoryAdapter<KeyEntity> implements IKeyRepository, IKeyStore {
     protected secretsCipher : ISymmetricCipher | null;
-
-    protected realmRepository : IRealmRepository;
 
     protected logger? : Logger;
 
@@ -74,15 +63,16 @@ export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
      */
     protected mints : Map<string, Promise<Key>> = new Map();
 
-    constructor(dataSource: DataSource, options: KeyRepositoryAdapterOptions = {}) {
-        this.dataSource = dataSource;
+    constructor(dataSource: DataSource | EntityManager, options: KeyRepositoryAdapterOptions = {}) {
+        super(dataSource.getRepository(KeyEntity), {
+            alias: 'keyEntity',
+            target: KeyEntity,
+            entity: 'key',
+            realmRepository: createRealmNameResolver(dataSource.getRepository(RealmEntity)),
+        });
+
         this.secretsCipher = options.secretsCipher ?? null;
         this.logger = options.logger;
-        this.realmRepository = createRealmNameResolver(dataSource.getRepository(RealmEntity));
-    }
-
-    protected get repository() : Repository<KeyEntity> {
-        return this.dataSource.getRepository(KeyEntity);
     }
 
     // ------------------------------------------------------------------
@@ -335,119 +325,34 @@ export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
     // IKeyRepository — entity CRUD surface (key management API)
     // ------------------------------------------------------------------
 
-    async findMany(query: IQuery): Promise<EntityRepositoryFindManyResult<Key>> {
-        const qb = this.repository.createQueryBuilder('keyEntity');
-
-        qb.groupBy('keyEntity.id');
-
-        const { pagination, complete } = applyQuery(qb, query);
-
-
-        const { data: entities, total } = await fetchMany(qb, complete);
-
-        return {
-            data: entities,
-            meta: {
-                total,
-                ...pagination,
-            },
-        };
+    protected override async saveRow(entity: KeyEntity): Promise<KeyEntity> {
+        return this.writeProtected(entity, (row) => super.saveRow(row));
     }
 
-    async findOneById(id: string): Promise<Key | null> {
-        return this.findOneBy({ id });
+    protected override async insertRow(entity: KeyEntity): Promise<KeyEntity> {
+        return this.writeProtected(entity, (row) => super.insertRow(row));
     }
 
-    async findOneByName(name: string, options: EntityRepositoryLookupOptions = {}): Promise<Key | null> {
-        const where : FindOptionsWhere<KeyEntity> = { name };
+    /**
+     * Write a key with its material wrapped, and hand it back usable.
+     */
+    private async writeProtected(
+        entity: KeyEntity,
+        write: (entity: KeyEntity) => Promise<KeyEntity>,
+    ): Promise<KeyEntity> {
+        const material = entity.decryptionKey;
 
-        if (options.realmKey) {
-            const realmId = await this.realmRepository.resolveId(options.realmKey);
-
-            if (!realmId) {
-                return null;
-            }
-
-            where.realmId = realmId;
+        if (!material || isWrappedKeyMaterial(material)) {
+            return write(entity);
         }
 
-        return this.repository.findOneBy(where);
-    }
+        entity.decryptionKey = await this.protect(material);
 
-    async findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<Key | null> {
-        if (isUUID(idOrName)) {
-            const entity = await this.findOneById(idOrName);
+        const saved = await write(entity);
 
-            if (entity) {
-                return entity;
-            }
-        }
+        saved.decryptionKey = material;
 
-        return this.findOneByName(idOrName, options);
-    }
-
-    async findManyBy(where: Record<string, any>): Promise<Key[]> {
-        return this.repository.findBy(translateWhereConditions(where));
-    }
-
-    async findOneBy(where: Record<string, any>): Promise<Key | null> {
-        if (hasUnmatchableId(where)) {
-            return null;
-        }
-
-        return this.repository.findOneBy(translateWhereConditions(where));
-    }
-
-    create(data: Partial<Key>): Key {
-        return this.repository.create(data);
-    }
-
-    merge(entity: Key, data: Partial<Key>): Key {
-        return this.repository.merge(entity as KeyEntity, data);
-    }
-
-    async save(entity: Key): Promise<Key> {
-        if (
-            entity.decryptionKey &&
-            this.secretsCipher &&
-            !isWrappedKeyMaterial(entity.decryptionKey)
-        ) {
-            const material = entity.decryptionKey;
-
-            entity.decryptionKey = await wrapKeyMaterial(this.secretsCipher, material);
-
-            const saved = await this.repository.save(entity as KeyEntity);
-
-            saved.decryptionKey = material;
-
-            return saved;
-        }
-
-        return this.repository.save(entity as KeyEntity);
-    }
-
-    async remove(entity: Key): Promise<void> {
-        await this.repository.remove(entity as KeyEntity);
-    }
-
-    async validateJoinColumns(data: Partial<Key>): Promise<void> {
-        await validateEntityJoinColumns(data, {
-            dataSource: this.dataSource,
-            entityTarget: KeyEntity,
-        });
-    }
-
-    async checkUniqueness(data: Partial<Key>, existing?: Key): Promise<void> {
-        const isUnique = await isEntityUnique({
-            dataSource: this.dataSource,
-            entityTarget: KeyEntity,
-            entity: data,
-            entityExisting: existing,
-        });
-
-        if (!isUnique) {
-            throw new EntityConflictError({ entity: 'key' });
-        }
+        return saved;
     }
 
     async countBlobReferences(keyId: string): Promise<number> {
@@ -456,11 +361,12 @@ export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
         // secrets (the OAuth2 client secret, the LDAP bind password).
         const prefix = `${REALM_CIPHER_BLOB_VERSION}.${keyId}.`;
         const pattern = Like(`${prefix}%`);
+        const { manager } = this.repository;
         const [authenticators, clients, providerAttributes] = await Promise.all([
-            this.dataSource.getRepository(UserAuthenticatorEntity).countBy({ secret: pattern }),
-            this.dataSource.getRepository(ClientEntity).countBy({ secret: pattern }),
+            manager.getRepository(UserAuthenticatorEntity).countBy({ secret: pattern }),
+            manager.getRepository(ClientEntity).countBy({ secret: pattern }),
             // a legacy row (#4004) holds the secret JSON-quoted (#3671)
-            this.dataSource.getRepository(IdentityProviderAttributeEntity)
+            manager.getRepository(IdentityProviderAttributeEntity)
                 .createQueryBuilder('attribute')
                 .where('attribute.value LIKE :raw OR attribute.value LIKE :quoted', {
                     raw: `${prefix}%`,
@@ -474,5 +380,16 @@ export class KeyRepositoryAdapter implements IKeyRepository, IKeyStore {
 
     async findHighestPriority(realmId: string, use: string): Promise<number | null> {
         return this.repository.maximum('priority', { realmId, use: use as `${JWKUse}` });
+    }
+
+    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+        const instance = new KeyRepositoryAdapter(manager, {
+            secretsCipher: this.secretsCipher,
+            logger: this.logger,
+        }) as this;
+
+        instance.options = { ...this.options, lock };
+
+        return instance;
     }
 }

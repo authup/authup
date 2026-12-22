@@ -6,12 +6,10 @@
  */
 
 import type { RoleAttribute } from '@authup/core-kit';
-import type { ActorContext, IEntityRepository } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult } from 'repoly';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 
-export interface IRoleAttributeRepository extends IEntityRepository<RoleAttribute> {
-
-}
+export interface IRoleAttributeRepository extends IEntityRepository<RoleAttribute> {}
 
 export interface IRoleAttributeService {
     getMany(query: Record<string, any>, actor: ActorContext): Promise<EntityRepositoryFindManyResult<RoleAttribute>>;

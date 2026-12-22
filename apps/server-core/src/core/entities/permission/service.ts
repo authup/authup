@@ -244,7 +244,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
 
         const validated = await this.validator.run(data, { group });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         if (entity) {
             if (

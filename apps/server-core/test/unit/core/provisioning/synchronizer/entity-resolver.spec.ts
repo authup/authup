@@ -6,19 +6,21 @@
  */
 
 import type { ObjectLiteral } from '@authup/kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import type { FiltersBuildInput, ICondition } from '@rapiq/core';
+import { MemoryEntityRepository } from '@repoly/memory';
 import {
     beforeEach,
     describe,
     expect,
     it,
 } from 'vitest';
+import { buildColumnConditions } from '../../../../../src/core/entities/conditions.ts';
 import { ProvisioningEntityResolver } from '../../../../../src/core/provisioning/synchronizer/entity-resolver.ts';
 
-class RecordingRepository extends FakeEntityRepository<ObjectLiteral> {
-    public calls: Record<string, any>[] = [];
+class RecordingRepository extends MemoryEntityRepository<ObjectLiteral> {
+    public calls: unknown[] = [];
 
-    async findManyBy(where: Record<string, any>): Promise<ObjectLiteral[]> {
+    override async findManyBy(where: FiltersBuildInput<ObjectLiteral> | ICondition): Promise<ObjectLiteral[]> {
         this.calls.push(where);
 
         return [];
@@ -57,31 +59,31 @@ describe('core/provisioning/synchronizer/entity-resolver', () => {
         it('should pin realm and client for a global lookup', async () => {
             await resolver.resolveGlobal(['foo']);
 
-            expect(repository.calls[0]).toEqual({
-                name: ['foo'],
+            expect(repository.calls[0]).toEqual(buildColumnConditions({
                 realmId: null,
                 clientId: null,
-            });
+                name: ['foo'],
+            }));
         });
 
         it('should pin realm and client for a realm lookup', async () => {
             await resolver.resolveRealm(['foo'], realmId);
 
-            expect(repository.calls[0]).toEqual({
-                name: ['foo'],
+            expect(repository.calls[0]).toEqual(buildColumnConditions({
                 realmId,
                 clientId: null,
-            });
+                name: ['foo'],
+            }));
         });
 
         it('should pin the owning client for a client lookup', async () => {
             await resolver.resolveClient(['foo'], realmId, clientId);
 
-            expect(repository.calls[0]).toEqual({
-                name: ['foo'],
+            expect(repository.calls[0]).toEqual(buildColumnConditions({
                 realmId,
                 clientId,
-            });
+                name: ['foo'],
+            }));
         });
 
         it('should drop the name predicate on a wildcard', async () => {
@@ -90,25 +92,29 @@ describe('core/provisioning/synchronizer/entity-resolver', () => {
             await resolver.resolveClient(['*'], realmId, clientId);
 
             expect(repository.calls).toEqual([
-                {
+                buildColumnConditions({
                     realmId: null,
                     clientId: null,
-                },
-                {
+                }),
+                buildColumnConditions({
                     realmId,
                     clientId: null,
-                },
-                {
+                }),
+                buildColumnConditions({
                     realmId,
                     clientId,
-                },
+                }),
             ]);
         });
 
         it('should canonicalize names', async () => {
             await resolver.resolveGlobal([' Foo ', 'BAR']);
 
-            expect(repository.calls[0].name).toEqual(['foo', 'bar']);
+            expect(repository.calls[0]).toEqual(buildColumnConditions({
+                realmId: null,
+                clientId: null,
+                name: ['foo', 'bar'],
+            }));
         });
     });
 
@@ -127,15 +133,15 @@ describe('core/provisioning/synchronizer/entity-resolver', () => {
             await resolver.resolveGlobal(['*']);
 
             expect(repository.calls).toEqual([
-                {
-                    name: ['foo'],
+                buildColumnConditions({
                     realmId: null,
-                },
-                {
                     name: ['foo'],
+                }),
+                buildColumnConditions({
                     realmId,
-                },
-                { realmId: null },
+                    name: ['foo'],
+                }),
+                buildColumnConditions({ realmId: null }),
             ]);
         });
     });

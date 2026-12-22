@@ -6,19 +6,14 @@
  */
 
 import type { Path } from '@authup/core-kit';
-import type { ActorContext, IEntityRepository } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult } from 'repoly';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import type { IReadScoper } from '../../query/scope.ts';
 import type { RealmReadOptions } from '../realm/types.ts';
 
 export interface IPathRepository extends IEntityRepository<Path> {
-    checkUniqueness(data: Partial<Path>, existing?: Path): Promise<void>;
-
     /** Every folder below `entity` (prefix `entity.path + '/'`) in its realm, or among the global folders. */
     findDescendants(entity: Path): Promise<Path[]>;
-
-    /** The #3526 seam: the callback's repository is bound to one transaction. */
-    transaction<R>(fn: (repository: IPathRepository) => Promise<R>): Promise<R>;
 }
 
 export type PathReadOptions = {

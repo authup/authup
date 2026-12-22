@@ -16,7 +16,9 @@ import {
     ParseError,
     SchemaError,
 } from '@rapiq/core';
+import { EntityConflictError, EntityNotFoundError, EntityValidationError } from 'repoly';
 import { QueryFailedError } from 'typeorm';
+import { EntityRelationLookupError } from 'typeorm-extension';
 import { describeError, sanitizeError } from '../../../src/utils/index.ts';
 
 const UPSTREAM_URL = 'https://upstream.test/token';
@@ -93,6 +95,25 @@ describe('src/utils/error', () => {
 
             expect(error.code).toEqual(ErrorCode.ENTITY_CONFLICT);
             expect(error.message).not.toContain('duplicate key value');
+        });
+
+        it.each([
+            ['a conflict', new EntityConflictError({ entity: 'role' }), ErrorCode.ENTITY_CONFLICT],
+            ['a missing row', new EntityNotFoundError({ entity: 'role' }), ErrorCode.ENTITY_NOT_FOUND],
+            ['a refused value', new EntityValidationError('The value is too long.'), ErrorCode.BAD_REQUEST],
+            [
+                'a reference naming no row',
+                new EntityValidationError({
+                    message: 'The user does not exist.',
+                    cause: EntityRelationLookupError.notFound('user', ['userId']),
+                }),
+                ErrorCode.ENTITY_RELATION_INVALID,
+            ],
+        ])('should map %s of a repository', (_label, input, code) => {
+            const error = sanitizeError(input);
+
+            expect(error.code).toEqual(code);
+            expect(error.message).toEqual(input.message);
         });
 
         it('should map a typeorm query failure by its driver code', () => {

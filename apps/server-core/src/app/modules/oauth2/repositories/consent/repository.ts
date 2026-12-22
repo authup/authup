@@ -14,7 +14,8 @@ import { buildRecordTag, buildScopedTag } from '@rapiq/cache';
 import type { DataSource, Repository } from 'typeorm';
 import type { IQueryCache } from '../../../database/cache/index.ts';
 import { QUERY_CACHE_SCOPED_VALUE_NORMALIZER } from '../../../database/cache/index.ts';
-import { applyQuery, fetchMany } from '../../../database/repositories/query.ts';
+import { fetchMany } from '@repoly/typeorm';
+import { applyQuery } from '../../../database/repositories/query.ts';
 import { ConsentEntity } from '../../../../../adapters/database/domains/index.ts';
 import { isDatabaseUniqueViolationError } from 'typeorm-extension';
 import type {

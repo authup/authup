@@ -6,7 +6,8 @@
  */
 
 import type { Path, Realm } from '@authup/core-kit';
-import type { Repository } from 'typeorm';
+import type { EntityRepositoryLockMode, EntityRepositoryTransactionOptions } from 'repoly';
+import type { EntityManager, Repository } from 'typeorm';
 import type { IPathRepository } from '../../../../../core/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
 import { PathEntity, RealmEntity } from '../../../../../adapters/database/domains/index.ts';
@@ -19,12 +20,8 @@ export type PathRepositoryAdapterContext = {
     realmRepository: Repository<Realm>,
 };
 
-export type PathRepositoryAdapterOptions = {
-    lockRows?: boolean,
-};
-
 export class PathRepositoryAdapter extends EntityRepositoryAdapter<Path> implements IPathRepository {
-    constructor(ctx: PathRepositoryAdapterContext, options: PathRepositoryAdapterOptions = {}) {
+    constructor(ctx: PathRepositoryAdapterContext) {
         super(ctx.repository, {
             alias: 'path',
             target: PathEntity,
@@ -34,11 +31,9 @@ export class PathRepositoryAdapter extends EntityRepositoryAdapter<Path> impleme
             // a folder is addressed by its FULL path, never by the single
             // segment `name`: the name repeats across the tree while the
             // path is unique per realm and among the global folders
-            nameColumn: 'path',
-            lockRows: options.lockRows,
+            nameProperty: 'path',
         });
     }
-
 
     /**
      * ponytail: the whole subtree is loaded with no `take`, and the caller
@@ -53,7 +48,7 @@ export class PathRepositoryAdapter extends EntityRepositoryAdapter<Path> impleme
             .where(...buildPathRealmCondition(entity.realmId))
             .andWhere('path.path LIKE :prefix', { prefix: `${prefix}%` });
 
-        if (this.options.lockRows) {
+        if (this.options.lock && this.options.lock !== 'none') {
             qb.setLock('pessimistic_write');
         }
 
@@ -68,6 +63,8 @@ export class PathRepositoryAdapter extends EntityRepositoryAdapter<Path> impleme
     }
 
     override async remove(entity: Path): Promise<void> {
+        const { id } = entity;
+
         await runPathTransaction(this.repository.manager, async (manager) => {
             // the path as it stands under the lock: a rename committed since
             // the caller's read would otherwise leave its subtree to the
@@ -90,25 +87,44 @@ export class PathRepositoryAdapter extends EntityRepositoryAdapter<Path> impleme
             });
             await manager.getRepository(PathEntity).remove(entity);
         });
+
+        // typeorm clears it, the contract keeps it
+        entity.id = id;
     }
 
-    async transaction<R>(fn: (repository: IPathRepository) => Promise<R>): Promise<R> {
-        if (!isRowLockSupported(this.repository.manager)) {
-            // better-sqlite3: plain unlocked passthrough (the removeGuarded rule)
+    /**
+     * A rename rewrites the folder and every descendant, so the writes ride one
+     * transaction (none on better-sqlite3) whose reads lock: the unique key
+     * catches nothing here, since two renames at different depths of one
+     * chain write different paths (`marketing` and `sales/munich`) and
+     * collide on no constraint, leaving a descendant under a stale prefix.
+     * It is retried on a lock conflict (see `runPathTransaction`).
+     */
+    override async transaction<O>(
+        fn: (repository: this) => Promise<O>,
+        options: EntityRepositoryTransactionOptions = {},
+    ): Promise<O> {
+        if (!isRowLockSupported(this.dataSource)) {
             return fn(this);
         }
 
-        // mysql / postgres: a rename rewrites the folder and every descendant,
-        // so the two writes ride one transaction. The callback gets an adapter
-        // bound to that transaction whose reads take a row lock: the unique key
-        // catches nothing here, since two renames at different depths of one
-        // chain write different paths (`marketing` and `sales/munich`) and
-        // collide on no constraint, leaving a descendant under a stale prefix.
-        // Locking the row, its resolved parent and the descendant set serializes
-        // them, so the second request re-reads what the first committed.
-        return runPathTransaction(this.repository.manager, (manager) => fn(new PathRepositoryAdapter({
+        const { lock = this.options.lock ?? 'none', join } = options;
+
+        if (join === false) {
+            return super.transaction(fn, options);
+        }
+
+        return runPathTransaction(this.repository.manager, (manager) => fn(this.withManager(manager, lock)));
+    }
+
+    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+        const instance = new PathRepositoryAdapter({
             repository: manager.getRepository(PathEntity),
             realmRepository: manager.getRepository(RealmEntity),
-        }, { lockRows: true })));
+        }) as this;
+
+        instance.options = { ...this.options, lock };
+
+        return instance;
     }
 }

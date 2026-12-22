@@ -314,7 +314,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
         const validated = await this.validate(data, ValidatorGroup.CREATE);
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         const parentId = validated.parentId ?? null;
 
@@ -393,7 +393,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
             const validated = await this.validate(data, ValidatorGroup.UPDATE, stored, storedOptions);
 
-            await this.repository.validateJoinColumns(validated);
+            await this.repository.validateRelations(validated);
 
             const parentId = validated.parentId ?? null;
 
@@ -455,7 +455,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 await repository.save(current);
 
                 return current;
-            });
+            }, { lock: 'write-non-key' });
         });
     }
 
@@ -700,7 +700,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 }
 
                 await repository.deleteFromTree(current);
-            });
+            }, { lock: 'write-non-key' });
 
             return stored;
         });

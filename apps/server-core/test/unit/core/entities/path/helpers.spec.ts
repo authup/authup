@@ -6,7 +6,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { EntityConflictError, ErrorCode } from '@authup/errors';
+import { ErrorCode } from '@authup/errors';
+import { EntityConflictError } from 'repoly';
 import { PATH_MAX_DEPTH, PATH_SEGMENT_MAX_LENGTH } from '@authup/core-kit';
 import {
     beforeEach,
@@ -110,20 +111,20 @@ describe('core/entities/path/helpers', () => {
     });
 
     it('should survive losing the unique race', async () => {
-        const spy = vi.spyOn(repository, 'save');
+        // the concurrent caller's row is not visible to the first attempt,
+        // whose insert the adapter reports as a conflict
+        vi.spyOn(repository, 'save').mockRejectedValueOnce(new EntityConflictError({ entity: 'path' }));
 
-        spy.mockImplementationOnce(async () => {
-            // the concurrent caller's row lands between the read and the write,
-            // and the adapter reports the rejected insert as a conflict
-            repository.seed(createFakePath({
-                name: 'sales',
-                path: 'sales',
-                parentId: null,
-                realmId,
-            }));
-
-            throw new EntityConflictError({ entity: 'path' });
-        });
+        repository.beforeTransaction = () => {
+            if (repository.transactionCalls === 2) {
+                repository.seed(createFakePath({
+                    name: 'sales',
+                    path: 'sales',
+                    parentId: null,
+                    realmId,
+                }));
+            }
+        };
 
         const leaf = await ensurePath(repository, realmId, 'sales');
         const winner = await repository.findOneBy({

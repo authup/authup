@@ -26,7 +26,6 @@ import {
     RolePermissionEntity,
     UserEntity,
     UserPermissionEntity,
-    UserRepository,
     UserRoleEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
 import {
@@ -63,7 +62,7 @@ describe('app/modules/database/repositories grant lists (#3688)', () => {
         master = await dataSource.getRepository(RealmEntity).findOneByOrFail({ name: 'master' });
 
         users = new UserRepositoryAdapter({
-            repository: new UserRepository(dataSource),
+            repository: dataSource.getRepository(UserEntity),
             realmRepository: dataSource.getRepository(RealmEntity),
         }, cache);
         clients = new ClientRepositoryAdapter({

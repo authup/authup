@@ -137,7 +137,7 @@ export class RealmService extends AbstractEntityService implements IRealmService
 
         const validated = await this.validator.run(data, { group });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         if (entity) {
             const realmId = entity.id;

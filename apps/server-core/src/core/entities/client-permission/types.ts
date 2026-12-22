@@ -6,8 +6,8 @@
  */
 
 import type { ClientPermission } from '@authup/core-kit';
-import type { ActorContext, IEntityRepository } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult } from 'repoly';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 
 export interface IClientPermissionRepository extends IEntityRepository<ClientPermission> {
 }

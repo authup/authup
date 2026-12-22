@@ -6,7 +6,8 @@
  */
 
 import type { ObjectLiteral } from '@authup/kit';
-import type { IEntityRepository } from '@authup/server-kit';
+import type { IEntityRepository } from 'repoly';
+import { buildColumnConditions } from '../../entities/conditions.ts';
 
 export type ProvisioningJunctionSynchronizerContext<T extends ObjectLiteral = ObjectLiteral> = {
     repository: IEntityRepository<T>,
@@ -35,10 +36,10 @@ export class ProvisioningJunctionSynchronizer<T extends ObjectLiteral = ObjectLi
         extraAttributes?: Record<string, unknown>,
     ): Promise<void> {
         for (const target of targets) {
-            const existing = await this.ctx.repository.findOneBy({
+            const existing = await this.ctx.repository.findOneBy(buildColumnConditions({
                 [this.ctx.ownerKey]: owner.id,
                 [targetKey]: target.id,
-            });
+            }));
 
             if (!existing) {
                 const entity = this.ctx.repository.create({

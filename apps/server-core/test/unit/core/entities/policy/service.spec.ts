@@ -1232,7 +1232,7 @@ describe('core/entities/policy/service', () => {
         const clientRealmId = randomUUID();
 
         beforeEach(() => {
-            repository.onValidateJoinColumns((input) => {
+            repository.onValidateRelations((input) => {
                 if (input.clientId === clientId || input.clientId === otherClientId) {
                     input.client = { id: input.clientId, realmId: clientRealmId } as Policy['client'];
                 }
@@ -1392,14 +1392,14 @@ describe('core/entities/policy/service', () => {
         });
     });
 
-    // validateJoinColumns proves only that the referenced row exists, so the
+    // validateRelations proves only that the referenced row exists, so the
     // realm of the folder is checked here.
     describe('path (folder)', () => {
         const clientId = randomUUID();
         const realmId = randomUUID();
 
         beforeEach(() => {
-            repository.onValidateJoinColumns((input) => {
+            repository.onValidateRelations((input) => {
                 if (input.clientId === clientId) {
                     input.client = { id: clientId, realmId } as Policy['client'];
                 }

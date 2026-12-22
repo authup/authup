@@ -11,9 +11,9 @@ import { REALM_MASTER_NAME } from '@authup/core-kit';
 import { ValidationError } from '@authup/errors';
 import { isUUID } from '@authup/kit';
 import type { IRealmRepository } from '../../../../../src/core/entities/realm/types.ts';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 
-export class FakeRealmRepository extends FakeEntityRepository<Realm> implements IRealmRepository {
+export class FakeRealmRepository extends MemoryEntityRepository<Realm> implements IRealmRepository {
     private masterRealm: Realm;
 
     constructor() {

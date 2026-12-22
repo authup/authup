@@ -6,11 +6,11 @@
  */
 
 import type { Client } from '@authup/core-kit';
-import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
+import type { RealmReadOptions } from '../../entities/realm/types.ts';
 
 export interface IOAuth2ClientRepository {
     /**
      * Find client with realm.
      */
-    findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions) : Promise<Client | null>
+    findOneByIdOrName(idOrName: string, options?: RealmReadOptions) : Promise<Client | null>
 }

@@ -138,7 +138,7 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         if (!validated.client) {
             throw new EntityNotFoundError();
@@ -224,7 +224,7 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
                 assertRowUnchanged(before, current);
 
                 return repository.save(repository.merge(current, patch));
-            });
+            }, { lock: 'write-non-key' });
         });
     }
 

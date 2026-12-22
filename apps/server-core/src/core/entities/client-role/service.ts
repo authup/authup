@@ -18,8 +18,8 @@ import { EntityConflictError, EntityNotFoundError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import { ClientRoleValidator, PermissionName } from '@authup/core-kit';
 import type { ClientRole, Role } from '@authup/core-kit';
-import type { ActorContext, IEntityRepository } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult } from 'repoly';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
 import { loadJunctionOwners, readJunctionOwner } from '../junction-owner/index.ts';
 import type { JunctionDefinition, JunctionOwners } from '../junction-owner/index.ts';
@@ -60,9 +60,9 @@ export class ClientRoleService extends JunctionEntityService implements IClientR
         super();
         this.repository = ctx.repository;
         this.definition = {
-            key: 'roleId', 
-            relation: 'role', 
-            repository: ctx.roleRepository, 
+            key: 'roleId',
+            relation: 'role',
+            repository: ctx.roleRepository,
         };
         this.identityPermissionProvider = ctx.identityPermissionProvider;
         this.validator = new ClientRoleValidator();
@@ -157,7 +157,7 @@ export class ClientRoleService extends JunctionEntityService implements IClientR
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         const existing = await this.repository.findOneBy({
             roleId: validated.roleId,

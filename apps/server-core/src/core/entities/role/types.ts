@@ -7,14 +7,12 @@
 
 import type { Role } from '@authup/core-kit';
 import type { Grant } from '@authup/access';
-import type { ActorContext, IEntityRepository } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult } from 'repoly';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import type { IReadScoper } from '../../query/scope.ts';
 import type { ClientOwnedReadOptions } from '../client/types.ts';
 
 export interface IRoleRepository extends IEntityRepository<Role> {
-    checkUniqueness(data: Partial<Role>, existing?: Role): Promise<void>;
-
     getBoundPermissions(entity: string | Role): Promise<Grant[]>;
 
     getBoundPermissionsForMany(entities: (string | Role)[]): Promise<Grant[]>;

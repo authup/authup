@@ -6,7 +6,8 @@
  */
 
 import type { LdapIdentityProvider, OAuth2IdentityProvider } from '@authup/core-kit';
-import { AttributeKind, AttributeValueType, IdentityProviderProtocol } from '@authup/core-kit';
+import { AttributeKind, AttributeValueType } from 'repoly';
+import { IdentityProviderProtocol } from '@authup/core-kit';
 import type { DataSource } from 'typeorm';
 import {
     afterAll,

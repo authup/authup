@@ -6,40 +6,37 @@
  */
 
 import type { Realm } from '@authup/core-kit';
-import type { IQuery } from '@rapiq/core';
 import { EntityType, REALM_MASTER_NAME } from '@authup/core-kit';
 import { buildRecordTag } from '@rapiq/cache';
 import { InternalError, ValidationError } from '@authup/errors';
 import { isUUID } from '@authup/kit';
-import type { Repository } from 'typeorm';
-import { validateEntityJoinColumns } from 'typeorm-extension';
-import { applyQuery, fetchMany } from '../query.ts';
-import type { EntityRepositoryFindManyResult } from 'repoly';
+import type { EntityManager, Repository } from 'typeorm';
+import { hydrateAttributeStore } from '@repoly/typeorm';
+import type { EntityRepositoryLockMode, EntityRepositoryLookupOptions } from 'repoly';
 import type { IRealmRepository } from '../../../../../core/index.ts';
 import { ClientEntity, RealmEntity } from '../../../../../adapters/database/domains/index.ts';
-import { hasUnmatchableId, translateWhereConditions } from '../helpers.ts';
+import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { runPathTransaction, unwindPaths } from '../path/unwind.ts';
-import {
-    REALM_ATTRIBUTE_STORE,
-    carryAttributeStoreKeys,
-    hydrateAttributeStore,
-    saveWithAttributeStore,
-} from '../attribute/store.ts';
+import { REALM_ATTRIBUTE_STORE } from '../attribute/store.ts';
 import { detachRealmPolicies } from '../policy/detach.ts';
 import { QueryCache } from '../../cache/module.ts';
 import type { IQueryCache } from '../../cache/index.ts';
 
-export class RealmRepositoryAdapter implements IRealmRepository {
-    private readonly repository: Repository<Realm>;
-
+export class RealmRepositoryAdapter extends EntityRepositoryAdapter<Realm> implements IRealmRepository {
     private readonly cache: IQueryCache;
 
     constructor(repository: Repository<Realm>, cache: IQueryCache) {
-        this.repository = repository;
+        super(repository, {
+            alias: 'realm',
+            target: RealmEntity,
+            entity: 'realm',
+            attributes: REALM_ATTRIBUTE_STORE,
+        });
+
         this.cache = cache;
     }
 
-    async findOneById(id: string): Promise<Realm | null> {
+    override async findOneById(id: string): Promise<Realm | null> {
         if (!isUUID(id)) {
             return null;
         }
@@ -57,75 +54,24 @@ export class RealmRepositoryAdapter implements IRealmRepository {
         );
     }
 
-    findOneByName(name: string): Promise<Realm | null> {
-        const qb = this.repository.createQueryBuilder('realm');
-
-        qb.where('realm.name = :name', { name: name.trim().toLowerCase() });
-
-        return qb.getOne();
-    }
-
-    async findMany(query: IQuery): Promise<EntityRepositoryFindManyResult<Realm>> {
-        const qb = this.repository.createQueryBuilder('realm');
-
-        qb.groupBy('realm.id');
-
-        const { pagination, complete } = applyQuery(qb, query);
-
-        const { data: entities, total } = await fetchMany(qb, complete);
-
-        return {
-            data: entities,
-            meta: {
-                total,
-                ...pagination,
-            },
-        };
+    override async findOneByName(name: string, options?: EntityRepositoryLookupOptions): Promise<Realm | null> {
+        return super.findOneByName(name.trim().toLowerCase(), options);
     }
 
     /**
      * A uuid-shaped key is tried as an id first and, on a miss, as a name:
      * a realm name may be shaped like a uuid. An id match wins.
      */
-    async findOneByIdOrName(idOrName: string): Promise<Realm | null> {
-        if (isUUID(idOrName)) {
-            const entity = await this.findOneById(idOrName);
-
-            if (entity) {
-                return entity;
-            }
-        }
-
-        return this.findOneByName(idOrName);
-    }
-
-    async findManyBy(where: Record<string, any>): Promise<Realm[]> {
-        return this.repository.findBy(translateWhereConditions(where));
-    }
-
-    async findOneBy(where: Record<string, any>): Promise<Realm | null> {
-        if (hasUnmatchableId(where)) {
-            return null;
-        }
-
-        return this.repository.findOneBy(translateWhereConditions(where));
-    }
-
-    create(data: Partial<Realm>): Realm {
-        return carryAttributeStoreKeys(this.repository.manager, REALM_ATTRIBUTE_STORE, this.repository.create(data), data);
-    }
-
-    merge(entity: Realm, data: Partial<Realm>): Realm {
-        return carryAttributeStoreKeys(this.repository.manager, REALM_ATTRIBUTE_STORE, this.repository.merge(entity, data), data);
-    }
 
     /**
      * The settings are written with the realm row, in its transaction; the
      * saved realm carries them afterwards. The losing side of two first
      * writes of a setting meets its unique index: a conflict.
      */
-    async save(entity: Realm): Promise<Realm> {
-        return saveWithAttributeStore(this.repository, REALM_ATTRIBUTE_STORE, entity, { entity: 'realm' });
+
+    /** No lookup carries the settings, see `loadSettings`. */
+    protected override async hydrateKeys(): Promise<void> {
+        // left out on purpose
     }
 
     /**
@@ -136,7 +82,9 @@ export class RealmRepositoryAdapter implements IRealmRepository {
         await hydrateAttributeStore(this.repository.manager, REALM_ATTRIBUTE_STORE, entities);
     }
 
-    async remove(entity: Realm): Promise<void> {
+    override async remove(entity: Realm): Promise<void> {
+        const { id } = entity;
+
         // the folder tree goes first: left to the database cascade, a realm
         // holding filed users or deep folders exceeds mysql's cascade limits
         await runPathTransaction(this.repository.manager, async (manager) => {
@@ -149,13 +97,9 @@ export class RealmRepositoryAdapter implements IRealmRepository {
             await manager.getRepository(ClientEntity).delete({ realmId: entity.id });
             await manager.getRepository(RealmEntity).remove(entity);
         });
-    }
 
-    async validateJoinColumns(data: Partial<Realm>): Promise<void> {
-        await validateEntityJoinColumns(data, {
-            dataSource: this.repository.manager.connection,
-            entityTarget: RealmEntity,
-        });
+        // typeorm clears it, the contract keeps it
+        entity.id = id;
     }
 
     async resolveId(key: string): Promise<string | null> {
@@ -198,6 +142,14 @@ export class RealmRepositoryAdapter implements IRealmRepository {
         }
 
         return entity;
+    }
+
+    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+        const instance = new RealmRepositoryAdapter(manager.getRepository(RealmEntity), this.cache) as this;
+
+        instance.options = { ...this.options, lock };
+
+        return instance;
     }
 }
 

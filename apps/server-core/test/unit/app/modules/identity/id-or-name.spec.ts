@@ -20,7 +20,6 @@ import {
     RealmEntity,
     UserEntity,
     UserPermissionEntity,
-    UserRepository,
     UserRoleEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
 import { DatabaseInjectionKey } from '../../../../../src/app/index.ts';
@@ -51,7 +50,7 @@ describe('app/modules (uuid-shaped names on the auth surface)', () => {
         realms = new RealmRepositoryAdapter(dataSource.getRepository(RealmEntity), cache);
         clients = new ClientIdentityRepository(dataSource.getRepository(ClientEntity) as Repository<Client>, cache, realms);
         users = new UserIdentityRepository({
-            repository: new UserRepository(dataSource),
+            repository: dataSource.getRepository(UserEntity),
             userPermissionRepository: dataSource.getRepository(UserPermissionEntity),
             userRoleRepository: dataSource.getRepository(UserRoleEntity),
             cache,
@@ -66,9 +65,9 @@ describe('app/modules (uuid-shaped names on the auth surface)', () => {
 
     async function createClient(name: string) {
         return suite.dataSource.getRepository(ClientEntity).save({
-            ...createFakeClient(), 
-            name, 
-            realmId: realm.id, 
+            ...createFakeClient(),
+            name,
+            realmId: realm.id,
         });
     }
 

@@ -24,7 +24,7 @@ import {
     DatabaseInjectionKey,
     RealmEntity,
     RealmRepositoryAdapter,
-    UserRepository,
+    UserEntity,
     UserRepositoryAdapter,
 } from '../../../../../src/index.ts';
 import { ClientService, ClientTokenExchangeCapabilityService, UserService } from '../../../../../src/core/index.ts';
@@ -61,7 +61,7 @@ describe.skipIf(!rowLockable)('http/controllers/user (concurrency)', () => {
         realm = await realmRepositoryAdapter.resolve('', true);
 
         userRepository = new UserRepositoryAdapter({
-            repository: new UserRepository(suite.dataSource),
+            repository: suite.dataSource.getRepository(UserEntity),
             realmRepository,
         }, queryCache);
         userService = new UserService({

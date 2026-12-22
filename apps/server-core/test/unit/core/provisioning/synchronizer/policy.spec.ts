@@ -16,11 +16,11 @@ import {
 import { PolicyProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/policy/module.ts';
 import type { PolicyProvisioningEntity } from '../../../../../src/core/provisioning/entities/policy/types.ts';
 import { FakePolicyRepository } from '../../entities/policy/fake-repository.ts';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import type { IPermissionPolicyRepository } from '../../../../../src/core/entities/permission-policy/types.ts';
 
 class FakePermissionPolicyRepository
-    extends FakeEntityRepository<PermissionPolicy>
+    extends MemoryEntityRepository<PermissionPolicy>
     implements IPermissionPolicyRepository {}
 
 describe('core/provisioning/synchronizer/policy', () => {

@@ -19,7 +19,8 @@ import { BuiltInPolicyType } from '@authup/access';
 import type { PolicyData } from '@authup/access';
 import type { OAuth2IdentityProvider, Realm, User } from '@authup/core-kit';
 import { IdentityProviderProtocol, buildUserFakeEmail } from '@authup/core-kit';
-import { EntityConflictError, ErrorCode } from '@authup/errors';
+import { ErrorCode } from '@authup/errors';
+import { EntityConflictError } from 'repoly';
 import { createNanoID } from '@authup/kit';
 import type { IdentityProviderAccountManagerContext, IdentityProviderIdentity } from '../../../../../src/core/index.ts';
 import {
@@ -39,9 +40,9 @@ import {
     IdentityProviderAccountRepositoryAdapter,
     IdentityProviderAttributeMappingEntity,
     IdentityProviderAttributeMappingRepository,
+    IdentityProviderEntity,
     IdentityProviderPermissionMappingEntity,
     IdentityProviderPermissionMappingRepository,
-    IdentityProviderRepository,
     IdentityProviderRoleMappingEntity,
     IdentityProviderRoleMappingRepository,
     PathEntity,
@@ -52,7 +53,6 @@ import {
     UserEntity,
     UserIdentityRepository,
     UserPermissionEntity,
-    UserRepository,
     UserRoleEntity,
 } from '../../../../../src/index.ts';
 import { RealmRepositoryAdapter } from '../../../../../src/app/modules/database/repositories/realm/repository.ts';
@@ -84,7 +84,7 @@ describe('core/identity/provider/account', () => {
 
         realm = await realmRepository.resolve('', true);
 
-        const repository = new IdentityProviderRepository(suite.dataSource);
+        const repository = suite.dataSource.getRepository(IdentityProviderEntity);
 
         provider = {
             authorizeUrl: '',
@@ -118,7 +118,7 @@ describe('core/identity/provider/account', () => {
         accountRepository = new IdentityProviderAccountRepositoryAdapter(suite.dataSource);
 
         const userRepository = new UserIdentityRepository({
-            repository: new UserRepository(suite.dataSource),
+            repository: suite.dataSource.getRepository(UserEntity),
             userPermissionRepository: suite.dataSource.getRepository(UserPermissionEntity),
             userRoleRepository: suite.dataSource.getRepository(UserRoleEntity),
             cache: suite.container.resolve(DatabaseInjectionKey.QueryCache),

@@ -1226,7 +1226,7 @@ describe('app/modules/provisioning', () => {
                 } as Record<string, any>),
             ],
         } as Record<string, any>));
-        const child = await policyRepositoryAdapter.findOneByName('doomed-gate-child', { realmKey: realm.id });
+        const child = await policyRepositoryAdapter.findOneByName('doomed-gate-child', { scope: { realmId: realm.id } });
 
         await dataSource.getRepository(ClientEntity).update({ id: client.id }, { accessPolicyId: root.id });
 

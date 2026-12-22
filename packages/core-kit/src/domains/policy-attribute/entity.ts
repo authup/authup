@@ -7,7 +7,7 @@
 
 import type { Policy } from '../policy/index.ts';
 import type { Realm } from '../realm/index.ts';
-import type { AttributeKind, AttributeValue, AttributeValueType } from '../attribute/index.ts';
+import type { AttributeKind, AttributeValue, AttributeValueType } from 'repoly';
 
 export interface PolicyAttribute {
     id: string;

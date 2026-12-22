@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IQuery } from '@rapiq/core';
 import type { IdentityProviderAccount } from '@authup/core-kit';
-import { EntityConflictError } from '@authup/errors';
+import { EntityConflictError } from 'repoly';
 import type { DeepPartial } from 'typeorm';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import type {

@@ -15,7 +15,7 @@ import type {
     UserRole,
 } from '@authup/core-kit';
 import { isBCryptHash } from '@authup/kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import {
     beforeEach,
     describe,
@@ -40,28 +40,28 @@ describe('core/provisioning/synchronizer/user', () => {
 
     let userRepository: FakeUserRepository;
     let pathRepository: FakePathRepository;
-    let roleRepository: FakeEntityRepository<Role>;
-    let userRoleRepository: FakeEntityRepository<UserRole>;
+    let roleRepository: MemoryEntityRepository<Role>;
+    let userRoleRepository: MemoryEntityRepository<UserRole>;
     let synchronizer: UserProvisioningSynchronizer;
 
     beforeEach(() => {
         userRepository = new FakeUserRepository();
         pathRepository = new FakePathRepository();
-        roleRepository = new FakeEntityRepository<Role>();
-        userRoleRepository = new FakeEntityRepository<UserRole>();
+        roleRepository = new MemoryEntityRepository<Role>();
+        userRoleRepository = new MemoryEntityRepository<UserRole>();
         synchronizer = new UserProvisioningSynchronizer({
             userRepository,
             pathRepository,
             userRoleRepository: userRoleRepository as
-                FakeEntityRepository<UserRole> & IUserRoleRepository,
-            userPermissionRepository: new FakeEntityRepository<UserPermission>() as
-                FakeEntityRepository<UserPermission> & IUserPermissionRepository,
-            clientRepository: new FakeEntityRepository<Client>() as
-                FakeEntityRepository<Client> & IClientRepository,
+                MemoryEntityRepository<UserRole> & IUserRoleRepository,
+            userPermissionRepository: new MemoryEntityRepository<UserPermission>() as
+                MemoryEntityRepository<UserPermission> & IUserPermissionRepository,
+            clientRepository: new MemoryEntityRepository<Client>() as
+                MemoryEntityRepository<Client> & IClientRepository,
             roleRepository: roleRepository as
-                FakeEntityRepository<Role> & IRoleRepository,
-            permissionRepository: new FakeEntityRepository<Permission>() as
-                FakeEntityRepository<Permission> & IPermissionRepository,
+                MemoryEntityRepository<Role> & IRoleRepository,
+            permissionRepository: new MemoryEntityRepository<Permission>() as
+                MemoryEntityRepository<Permission> & IPermissionRepository,
         });
     });
 

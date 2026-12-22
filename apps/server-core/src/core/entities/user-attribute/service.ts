@@ -185,7 +185,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
     ): Promise<UserAttribute> {
         // A body may name the owner through the `user` relation, but only its
         // ID is taken and the object itself is dropped before anything reads
-        // it: with no join column to resolve it from, `validateJoinColumns`
+        // it: with no join column to resolve it from, `validateRelations`
         // keeps such an object VERBATIM, and its `realmId` would then gate
         // USER_UPDATE against a realm of the caller's choosing. Reduced to the
         // id, the realm comes from the row the join-column validation loads,
@@ -220,7 +220,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         assertNoPropertyName(data.name);
 
-        await this.repository.validateJoinColumns(data);
+        await this.repository.validateRelations(data);
 
         if (data.user) {
             data.realmId = data.user.realmId;
@@ -266,7 +266,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         assertNoPropertyName(data.name);
 
-        await this.repository.validateJoinColumns(data);
+        await this.repository.validateRelations(data);
 
         let entity = await this.repository.findOneBy({ id });
 

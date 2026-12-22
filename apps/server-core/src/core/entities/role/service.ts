@@ -219,7 +219,7 @@ export class RoleService extends AbstractEntityService implements IRoleService {
 
         const validated = await this.validator.run(data, { group });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         if (entity) {
             await this.evaluateUpdate(

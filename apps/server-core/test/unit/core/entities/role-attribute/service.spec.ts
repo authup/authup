@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { defineEntityQuery } from 'repoly';
 import { PermissionName } from '@authup/core-kit';
 import type { RoleAttribute } from '@authup/core-kit';
 import { eq } from '@rapiq/core';
@@ -21,11 +22,12 @@ import { ErrorCode } from '@authup/errors';
 import { BuiltInPolicyType, PermissionError } from '@authup/access';
 import { ValidupError } from 'validup';
 import { RoleAttributeService } from '../../../../../src/core/entities/role-attribute/service.ts';
-import { FakeEntityRepository, createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import { createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
 import { createFakeRoleAttribute } from '../../../../utils/domains/index.ts';
 
 describe('core/entities/role-attribute/service', () => {
-    let repository: FakeEntityRepository<RoleAttribute>;
+    let repository: MemoryEntityRepository<RoleAttribute>;
     let service: RoleAttributeService;
 
     let roles: Map<string, { id: string, realmId: string | null }>;
@@ -40,8 +42,8 @@ describe('core/entities/role-attribute/service', () => {
 
     beforeEach(() => {
         roles = new Map();
-        repository = new FakeEntityRepository<RoleAttribute>({ defaults: { realmId: null } });
-        repository.onValidateJoinColumns((data: Record<string, any>) => {
+        repository = new MemoryEntityRepository<RoleAttribute>({ defaults: { realmId: null } });
+        repository.onValidateRelations((data: Record<string, any>) => {
             if (typeof data.roleId === 'string' && roles.has(data.roleId)) {
                 data.role = roles.get(data.roleId);
             }
@@ -122,9 +124,9 @@ describe('core/entities/role-attribute/service', () => {
 
             await service.getMany({}, actor);
 
-            // the fake repository does not apply filters — replay the query the
+            // replay the query the
             // service built over the seeded rows instead
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const applied = applyQuery(query, [inRealm, outOfRealm]);
 
             expect(applied.data.map((row) => row.id)).toEqual([inRealm.id]);
@@ -143,7 +145,7 @@ describe('core/entities/role-attribute/service', () => {
 
             await service.getMany({}, actor);
 
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const applied = applyQuery(query, seeded);
 
             expect(applied.data).toHaveLength(0);

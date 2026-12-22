@@ -6,19 +6,15 @@
  */
 
 import type { ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
-import type { ActorContext, IEntityRepository } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult } from 'repoly';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 
 export interface IClientCertificateIdentityRepository extends IEntityRepository<ClientCertificateIdentity> {
-    checkUniqueness(data: Partial<ClientCertificateIdentity>, existing?: ClientCertificateIdentity): Promise<void>;
-
     /**
      * The trust anchor, locked until the transaction ends: deleting it takes
      * the same lock. To be called on the repository of a `transaction`.
      */
     lockTrustAnchor(id: string): Promise<TrustAnchor | null>;
-
-    transaction<R>(fn: (repository: IClientCertificateIdentityRepository) => Promise<R>): Promise<R>;
 }
 
 export interface IClientCertificateIdentityService {

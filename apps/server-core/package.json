@@ -96,6 +96,7 @@
         "@rapiq/codec-url": "^2.12.0",
         "@rapiq/core": "^2.12.0",
         "@rapiq/parser-mongo": "^2.12.0",
+        "@repoly/typeorm": "^0.1.0",
         "@routup/basic": "^3.3.0",
         "@routup/cors": "^2.3.0",
         "@routup/decorators": "^5.6.0",
@@ -139,6 +140,7 @@
     },
     "devDependencies": {
         "@authup/server-test-kit": "^1.0.0-beta.82",
+        "@repoly/memory": "^0.1.0",
         "@faker-js/faker": "^10.6.0",
         "@trapi/cli": "^2.3.1",
         "@trapi/core": "^2.3.1",

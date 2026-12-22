@@ -6,16 +6,15 @@
  */
 
 import type { Scope } from '@authup/core-kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import type { IScopeRepository } from '../../../../../src/core/entities/scope/types.ts';
 
-export class FakeScopeRepository extends FakeEntityRepository<Scope> implements IScopeRepository {
+export class FakeScopeRepository extends MemoryEntityRepository<Scope> implements IScopeRepository {
     constructor() {
         // a loaded row carries every column: an unset realm is null, not absent
-        super({ defaults: { realmId: null } });
-    }
-
-    async checkUniqueness(): Promise<void> {
-        // no-op
+        super({
+            defaults: { realmId: null },
+            scopeProperties: ['realmId'],
+        });
     }
 }

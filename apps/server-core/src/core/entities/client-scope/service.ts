@@ -134,7 +134,7 @@ export class ClientScopeService extends JunctionEntityService implements IClient
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         const existing = await this.repository.findOneBy({
             clientId: validated.clientId,

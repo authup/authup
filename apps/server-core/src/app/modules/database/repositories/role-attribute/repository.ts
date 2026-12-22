@@ -7,28 +7,36 @@
 
 import type { RoleAttribute } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
+import { TypeormAttributeRepository } from '@repoly/typeorm';
+import { EntityValidationError } from 'repoly';
 import type { Repository } from 'typeorm';
 import { EntityRelationLookupError } from 'typeorm-extension';
 import type { IRoleAttributeRepository } from '../../../../../core/index.ts';
 import { RoleAttributeEntity } from '../../../../../adapters/database/domains/index.ts';
-import { AttributeRepositoryAdapter } from '../attribute/index.ts';
+import { ROLE_ATTRIBUTE_STORE } from '../attribute/index.ts';
+import { buildQueryOptions } from '../query.ts';
 
-export class RoleAttributeRepositoryAdapter extends AttributeRepositoryAdapter<RoleAttribute> implements IRoleAttributeRepository {
+export class RoleAttributeRepositoryAdapter extends TypeormAttributeRepository<RoleAttribute> implements IRoleAttributeRepository {
     constructor(repository: Repository<RoleAttribute>) {
         super(repository, {
             alias: 'roleAttribute',
             target: RoleAttributeEntity,
             entity: 'role attribute',
-        }, 'roleId');
+            store: ROLE_ATTRIBUTE_STORE,
+            query: buildQueryOptions(RoleAttributeEntity),
+        });
     }
 
-    override async validateJoinColumns(data: Partial<RoleAttribute>): Promise<void> {
+    override async validateRelations(data: Partial<RoleAttribute>): Promise<void> {
         // a non-uuid owner can reference no row: refuse it the way the lookup
         // does on every dialect, before postgres fails to parse the bind
         if (typeof data.roleId === 'string' && !isUUID(data.roleId)) {
-            throw EntityRelationLookupError.notFound('role', ['roleId']);
+            throw new EntityValidationError({
+                message: 'The role of the role attribute does not exist.',
+                cause: EntityRelationLookupError.notFound('role', ['roleId']),
+            });
         }
 
-        await super.validateJoinColumns(data);
+        await super.validateRelations(data);
     }
 }

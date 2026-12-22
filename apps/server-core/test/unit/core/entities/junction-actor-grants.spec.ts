@@ -7,7 +7,8 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Permission, Role } from '@authup/core-kit';
-import { FakeEntityRepository, createMasterRealmActor } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import { createMasterRealmActor } from '@authup/server-test-kit';
 import { describe, expect, it } from 'vitest';
 import { ClientPermissionService } from '../../../../src/core/entities/client-permission/service.ts';
 import { ClientRoleService } from '../../../../src/core/entities/client-role/service.ts';
@@ -36,25 +37,25 @@ describe('core/entities (junction delegation checks the actor grants)', () => {
         owner: 'user' | 'client' | 'role',
     ) : Case[] => [
         [`${owner}-permission create`, async (provider) => {
-            const repository = new FakeEntityRepository<any>();
+            const repository = new MemoryEntityRepository<any>();
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.permission = { name: 'custom_perm', realmId: null };
                 data[owner] = { realmId: null };
             });
 
             const service = new Service({
                 repository,
-                permissionRepository: new FakeEntityRepository<Permission>(),
-                roleRepository: new FakeEntityRepository<Role>(),
+                permissionRepository: new MemoryEntityRepository<Permission>(),
+                roleRepository: new MemoryEntityRepository<Role>(),
                 identityPermissionProvider: provider,
             });
 
             return service.create({ [`${owner}Id`]: randomUUID(), permissionId: randomUUID() }, actor());
         }],
         [`${owner}-permission update`, async (provider) => {
-            const repository = new FakeEntityRepository<any>();
-            const permissionRepository = new FakeEntityRepository<Permission>();
+            const repository = new MemoryEntityRepository<any>();
+            const permissionRepository = new MemoryEntityRepository<Permission>();
             const permission = permissionRepository.seed({ name: 'custom_perm', realmId: null });
             const entity = repository.seed({
                 permissionId: permission.id,
@@ -64,7 +65,7 @@ describe('core/entities (junction delegation checks the actor grants)', () => {
             const service = new Service({
                 repository,
                 permissionRepository,
-                roleRepository: new FakeEntityRepository<Role>(),
+                roleRepository: new MemoryEntityRepository<Role>(),
                 identityPermissionProvider: provider,
             });
 
@@ -75,16 +76,16 @@ describe('core/entities (junction delegation checks the actor grants)', () => {
     const roleJunction = (Service: typeof UserRoleService | typeof ClientRoleService, owner: 'user' | 'client') : Case => [
         `${owner}-role create`,
         async (provider) => {
-            const repository = new FakeEntityRepository<any>();
+            const repository = new MemoryEntityRepository<any>();
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.role = { realmId: null, clientId: null };
                 data[owner] = { realmId: null };
             });
 
             const service = new Service({
                 repository,
-                roleRepository: new FakeEntityRepository<Role>(),
+                roleRepository: new MemoryEntityRepository<Role>(),
                 identityPermissionProvider: provider,
             });
 
@@ -99,24 +100,24 @@ describe('core/entities (junction delegation checks the actor grants)', () => {
         roleJunction(UserRoleService, 'user'),
         roleJunction(ClientRoleService, 'client'),
         ['identity-provider-role-mapping create', async (provider) => {
-            const repository = new FakeEntityRepository<any>();
+            const repository = new MemoryEntityRepository<any>();
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.provider = { realmId: null };
                 data.role = { realmId: null, clientId: null };
             });
 
             const service = new IdentityProviderRoleMappingService({
                 repository,
-                roleRepository: new FakeEntityRepository<Role>(),
+                roleRepository: new MemoryEntityRepository<Role>(),
                 identityPermissionProvider: provider,
             });
 
             return service.create({ providerId: randomUUID(), roleId: randomUUID() }, actor());
         }],
         ['identity-provider-role-mapping update', async (provider) => {
-            const repository = new FakeEntityRepository<any>();
-            const roleRepository = new FakeEntityRepository<Role>();
+            const repository = new MemoryEntityRepository<any>();
+            const roleRepository = new MemoryEntityRepository<Role>();
             const role = roleRepository.seed({ clientId: null } as Partial<Role>);
             const entity = repository.seed({
                 providerId: randomUUID(),

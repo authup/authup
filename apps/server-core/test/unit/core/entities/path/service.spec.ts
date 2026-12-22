@@ -374,17 +374,14 @@ describe('core/entities/path/service', () => {
 
             await service.update(berlin.id, { name: 'bremen' }, createAllowAllActor());
 
-            // the instance the callback received is the locking one, and every
-            // read the rewrite depends on ran on it: the row itself, the
-            // resolved parent and the descendant set (issue I1). A rename of an
-            // ANCESTOR is the race the transaction's own re-read cannot see.
-            const locked = repository.transactionRepository;
-
-            expect(locked).toBeDefined();
-            expect(locked!.lockRows).toBe(true);
-            expect(locked!.reads).toContain('findOneBy');
-            expect(locked!.reads).toContain('findOneById');
-            expect(locked!.reads).toContain('findDescendants');
+            // every read the rewrite depends on ran in the locking
+            // transaction: the row itself, the resolved parent and the
+            // descendant set (issue I1). A rename of an ANCESTOR is the race
+            // the transaction's own re-read cannot see.
+            expect(repository.transactionOptions).toEqual({ lock: 'write-non-key' });
+            expect(repository.transactionReads).toContain('findOneBy');
+            expect(repository.transactionReads).toContain('findOneById');
+            expect(repository.transactionReads).toContain('findDescendants');
             expect(repository.reads).not.toContain('findDescendants');
         });
 

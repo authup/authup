@@ -28,6 +28,7 @@ import { findOneByIdOrNameKey } from '../id-or-name.ts';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import { identityProviderSchema } from './schema.ts';
 import type { IIdentityProviderRepository, IIdentityProviderService } from './types.ts';
+import { buildRealmLookupOptions } from '../realm/helpers.ts';
 
 export type IdentityProviderServiceContext = {
     repository: IIdentityProviderRepository,
@@ -78,7 +79,7 @@ export class IdentityProviderService extends AbstractEntityService implements II
         actor: ActorContext,
         options?: RealmReadOptions,
     ): Promise<IdentityProvider> {
-        const entity = await this.repository.findOneByIdOrName(idOrName, options);
+        const entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -198,7 +199,7 @@ export class IdentityProviderService extends AbstractEntityService implements II
             delete input.realmId;
         }
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         if (entity) {
             const protocolSwitch = entity.protocol !== validated.protocol;

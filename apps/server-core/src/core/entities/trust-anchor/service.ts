@@ -50,6 +50,7 @@ import { assertTokenExchangeAuthority } from '../client-token-exchange-capabilit
 import type { IClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/types.ts';
 import { trustAnchorSchema } from './schema.ts';
 import type { RealmReadOptions } from '../realm/types.ts';
+import { buildRealmLookupOptions } from '../realm/helpers.ts';
 
 export type TrustAnchorServiceContext = {
     repository: ITrustAnchorRepository,
@@ -143,7 +144,7 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
     ): Promise<TrustAnchor> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName, options);
+        const entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -178,7 +179,7 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
             throw new ValidationError('A realm must be specified.');
         }
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.KEY_CREATE,
@@ -217,7 +218,7 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
     ): Promise<TrustAnchor> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.KEY_UPDATE });
 
-        let entity = await this.repository.findOneByIdOrName(idOrName, options);
+        let entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -270,7 +271,7 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
                 assertRowUnchanged(before, current);
 
                 return repository.save(repository.merge(current, validated));
-            });
+            }, { lock: 'write-non-key' });
         });
 
         await this.recordEvent(EventName.UPDATED, entity, actor, previous);

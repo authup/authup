@@ -7,8 +7,8 @@
 
 import type { PolicyTypeDescription } from '@authup/core-http-kit';
 import type { Policy } from '@authup/core-kit';
-import type { ActorContext, IEntityRepository } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult } from 'repoly';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import type { IReadScoper } from '../../query/scope.ts';
 import type { ClientOwnedReadOptions } from '../client/types.ts';
 
@@ -20,8 +20,6 @@ export type PolicyGetOneOptions = ClientOwnedReadOptions & {
 };
 
 export interface IPolicyRepository extends IEntityRepository<Policy> {
-    checkUniqueness(data: Partial<Policy>, existing?: Policy): Promise<void>;
-
     /**
      * Every policy below the given one, at any depth, the given one excluded.
      */
@@ -40,12 +38,6 @@ export interface IPolicyRepository extends IEntityRepository<Policy> {
     countUses(ids: string[]): Promise<number>;
 
     deleteFromTree(entity: Policy): Promise<void>;
-
-    /**
-     * Run fn with a repository whose reads lock the rows they return
-     * (mysql / postgres); a plain passthrough where rows cannot be locked.
-     */
-    transaction<R>(fn: (repository: IPolicyRepository) => Promise<R>): Promise<R>;
 }
 
 export interface IPolicyService extends IReadScoper {

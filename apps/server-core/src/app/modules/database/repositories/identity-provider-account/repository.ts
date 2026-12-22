@@ -6,16 +6,17 @@
  */
 
 import type { IdentityProviderAccount } from '@authup/core-kit';
-import { EntityConflictError } from '@authup/errors';
 import { isUUID } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
 import type { EntityRepositoryFindManyResult } from 'repoly';
+import { EntityConflictError } from 'repoly';
 import type {
     DataSource,
     DeepPartial,
     Repository,
 } from 'typeorm';
-import { applyQuery, fetchMany } from '../query.ts';
+import { fetchMany } from '@repoly/typeorm';
+import { applyQuery } from '../query.ts';
 import { IdentityProviderAccountEntity } from '../../../../../adapters/database/domains/index.ts';
 import { isDatabaseUniqueViolationError, isRowLockSupported } from 'typeorm-extension';
 import type {

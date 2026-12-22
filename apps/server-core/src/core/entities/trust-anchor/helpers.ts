@@ -83,5 +83,5 @@ export async function removeUnusedTrustAnchor(
         await locked.remove(current);
 
         return output;
-    });
+    }, { lock: 'write-non-key' });
 }

@@ -10,7 +10,7 @@ Per-entity folders follow `{entity}/types.ts` (ports), `{entity}/service.ts`,
 
 ```text
 packages/server-kit/src/core/
-  types.ts, service.ts, actor/       : IEntityRepository, AbstractEntityService, ActorContext
+  types.ts, service.ts, actor/       : AbstractEntityService, ActorContext
 
 packages/server-console-kit/src/
   html.ts                           : the shell helpers. replaceTemplateMarker is the ONLY way to splice a
@@ -42,7 +42,7 @@ apps/server-core/src/
   core/oauth2/console-login/        : IConsoleLoginStore, pending-login TTL and cookie name. Adapter:
                                       app/modules/oauth2/repositories/console-login/ (cache blob)
   core/oauth2/session-credential/   : createSessionSecret, session cookie name, secret length, refresh throttle
-  app/modules/database/repositories/entity/ : EntityRepositoryAdapter + its options
+  app/modules/database/repositories/entity/ : EntityRepositoryAdapter over TypeormEntityRepository (@repoly/typeorm)
   adapters/database/subscriber/     : EntitySubscriber base + buildEntityDestinations
   adapters/http/controllers/workflows/
     auth-console.ts                 : redirectToAuthConsole, the one hop every hosted page GET takes

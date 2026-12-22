@@ -158,7 +158,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
 
         // A body may name the owner through the `role` relation, but only its
         // ID is taken: with no join column to resolve it from,
-        // `validateJoinColumns` keeps such an object VERBATIM, and its
+        // `validateRelations` keeps such an object VERBATIM, and its
         // `realmId` would then gate ROLE_UPDATE against a realm of the
         // caller's choosing. Reduced to the id, the realm comes from the row
         // the join-column validation loads. A `roleId` alongside it wins.
@@ -177,7 +177,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
 
         Object.assign(data, await this.validator.run(data, { group: ValidatorGroup.CREATE }));
 
-        await this.repository.validateJoinColumns(data);
+        await this.repository.validateRelations(data);
 
         if (!isObject(data.role)) {
             throw new EntityNotFoundError();
@@ -212,7 +212,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
 
         Object.assign(data, await this.validator.run(data, { group: ValidatorGroup.UPDATE }));
 
-        await this.repository.validateJoinColumns(data);
+        await this.repository.validateRelations(data);
 
         let entity = await this.repository.findOneBy({ id });
 

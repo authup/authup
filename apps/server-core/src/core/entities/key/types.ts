@@ -6,14 +6,12 @@
  */
 
 import type { Key } from '@authup/core-kit';
-import type { ActorContext, IEntityRepository } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult } from 'repoly';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import type { IReadScoper } from '../../query/scope.ts';
 import type { RealmReadOptions } from '../realm/types.ts';
 
 export interface IKeyRepository extends IEntityRepository<Key> {
-    checkUniqueness(data: Partial<Key>, existing?: Key): Promise<void>;
-
     /**
      * Count cipher blobs (v1.<key_id>.…) still referencing the key —
      * today the MFA authenticator seeds; plan-070 consumers extend this.
