@@ -15,6 +15,8 @@ import {
     buildRecordHeading,
     replaceRecordKeyWithId,
     useErrorToast,
+    useRecordTabs,
+    useRecordViewCrumb,
     useSectionBreadcrumb,
     useToast,
 } from '@authup/client-web-admin';
@@ -22,7 +24,6 @@ import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
-import { useRecordTabs, useRecordViewCrumb } from '../../composables/record-views.ts';
 import { useRoute, useRouter } from 'vue-router';
 
 export default defineComponent({

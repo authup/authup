@@ -12,3 +12,9 @@ export enum AdminRouteMetaKey {
 
     REQUIRED_PERMISSIONS = 'requirePermissions',
 }
+
+/** The names of the routes a component of this package links to. */
+export enum AdminRouteName {
+    /** Where the authorization server sends the result of a client's sign-in test. */
+    CLIENT_TEST_CALLBACK = 'client-test-callback',
+}

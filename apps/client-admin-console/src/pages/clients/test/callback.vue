@@ -3,7 +3,7 @@ import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@au
 import { useTranslationsForNamespace } from '@authup/client-web-kit';
 import { defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { readAttempt, saveResult } from '../../../components/record/client-test/index.ts';
+import { readClientTestAttempt, saveClientTestResult } from '@authup/client-web-admin';
 
 function readQueryValue(value: unknown) : string | undefined {
     return typeof value === 'string' && value.length > 0 ? value : undefined;
@@ -24,11 +24,11 @@ export default defineComponent({
         ]);
 
         const state = readQueryValue(route.query.state);
-        const attempt = state ? readAttempt(state) : undefined;
+        const attempt = state ? readClientTestAttempt(state) : undefined;
         const refused = ref(!attempt);
 
         if (state && attempt) {
-            saveResult(state, {
+            saveClientTestResult(state, {
                 code: readQueryValue(route.query.code),
                 error: readQueryValue(route.query.error),
                 errorDescription: readQueryValue(route.query.error_description),

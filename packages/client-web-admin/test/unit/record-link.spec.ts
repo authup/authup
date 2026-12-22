@@ -5,7 +5,15 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { describe, expect, it } from 'vitest';
+import { PermissionEvaluator } from '@authup/access';
+import type { PermissionEvaluationContext } from '@authup/access';
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import { defineComponent, h } from 'vue';
 import { useRecordLink } from '../../src/composables/record-link.ts';
 import { adminSections, pickAdminSections } from '../../src/sections/index.ts';
@@ -27,6 +35,10 @@ async function createLink(options: MountWithAdminContextOptions) {
 }
 
 describe('src/composables/record-link', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
     it('links a record under the base', async () => {
         const link = await createLink({ base: '/admin', routes: [{ path: '/admin/users/:id', component: {} }] });
 
@@ -58,5 +70,34 @@ describe('src/composables/record-link', () => {
 
         expect(link('users', 'u1')).toBeUndefined();
         expect(link('roles', 'r1')).toBe('/admin/roles/r1');
+    });
+
+    it('links a gated record when the session holds the permission', async () => {
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockImplementation(async (ctx: PermissionEvaluationContext) => {
+            const requested : string[] = Array.isArray(ctx.name) ? ctx.name : [ctx.name];
+
+            if (!requested.includes('user_update')) {
+                throw new Error('denied');
+            }
+        });
+
+        const link = await createLink({
+            base: '/admin',
+            routes: [
+                {
+                    path: '/admin/users/:id',
+                    component: {},
+                    meta: { requirePermissions: ['user_update'] },
+                },
+                {
+                    path: '/admin/roles/:id',
+                    component: {},
+                    meta: { requirePermissions: ['role_update'] },
+                },
+            ],
+        });
+
+        expect(link('users', 'u1')).toBe('/admin/users/u1');
+        expect(link('roles', 'r1')).toBeUndefined();
     });
 });

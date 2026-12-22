@@ -2,15 +2,14 @@
 
 import type { Client } from '@authup/core-kit';
 import { AClientForm } from '@authup/client-web-components';
-import { AdminSectionName } from '@authup/client-web-admin';
+import { ARecordSummaries, AdminSectionName } from '@authup/client-web-admin';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
-import RecordSummaries from '../../../components/record/RecordSummaries.vue';
 
 export default defineComponent({
     components: {
         AClientForm,
-        RecordSummaries,
+        ARecordSummaries,
     },
     props: {
         entity: {
@@ -38,7 +37,7 @@ export default defineComponent({
 </script>
 <template>
     <div class="flex flex-col gap-6">
-        <RecordSummaries
+        <ARecordSummaries
             :section="section"
             :entity-id="entity.id"
         />

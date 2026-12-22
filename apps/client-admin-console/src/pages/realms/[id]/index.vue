@@ -8,7 +8,7 @@ import {
 } from '@authup/i18n';
 import { useTranslations } from '@authup/client-web-kit';
 import { ARealmForm } from '@authup/client-web-components';
-import RealmCounts from '../../../components/record/RealmCounts.vue';
+import { ARealmCounts } from '@authup/client-web-admin';
 import type { RealmEndpoints } from '@authup/core-http-kit';
 import type { Realm } from '@authup/core-kit';
 import { VCButton } from '@vuecs/button';
@@ -19,7 +19,7 @@ import { defineComponent, ref, watch } from 'vue';
 export default defineComponent({
     components: {
         VCFormSection,
-        RealmCounts,
+        ARealmCounts,
         ARealmForm,
         VCButton,
         VCIcon,
@@ -109,7 +109,7 @@ export default defineComponent({
 </script>
 <template>
     <div class="flex flex-col gap-6">
-        <RealmCounts :realm-id="entity.id" />
+        <ARealmCounts :realm-id="entity.id" />
         <ARealmForm
             :entity="entity"
             @updated="handleUpdated"

@@ -7,13 +7,18 @@
 
 import { PermissionName } from '@authup/core-kit';
 import {
+    ARecordTabPage,
+    ARecordViewPage,
     AdminRouteMetaKey,
+    AdminRouteName,
     AdminSectionName,
+    RECORD_VIEW_TABS,
+    adminSections,
+    findAdminSection,
 } from '@authup/client-web-admin';
 import type { RouteRecordRaw, Router } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
 import { defineComponent } from 'vue';
-import { RECORD_VIEW_TABS, RecordViewSections } from './config/layout/index.ts';
 
 declare module 'vue-router' {
     interface RouteMeta {
@@ -47,7 +52,7 @@ function crud(entity: string) : `${PermissionName}`[] {
     ] as `${PermissionName}`[];
 }
 
-/** The bare tab route: `RecordTabPage` replaces it with the first visible view. */
+/** The bare tab route: `ARecordTabPage` replaces it with the first visible view. */
 const TabIndex = defineComponent({ render: () => null });
 
 /**
@@ -57,7 +62,7 @@ const TabIndex = defineComponent({ render: () => null });
  * bookmarks keep working.
  */
 function recordTabRoutes(section: AdminSectionName) : RouteRecordRaw[] {
-    const views = RecordViewSections[section] ?? [];
+    const views = findAdminSection(adminSections, section)?.views ?? [];
     const tabs = RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
 
     return [
@@ -66,7 +71,7 @@ function recordTabRoutes(section: AdminSectionName) : RouteRecordRaw[] {
 
             return {
                 path: tab,
-                component: () => import('./components/record/RecordTabPage.vue'),
+                component: ARecordTabPage,
                 props: { section, tab },
                 children: [
                     {
@@ -88,7 +93,7 @@ function recordTabRoutes(section: AdminSectionName) : RouteRecordRaw[] {
                     },
                     ...tabViews.map((view) : RouteRecordRaw => ({
                         path: view.key,
-                        component: () => import('./components/record/RecordViewPage.vue'),
+                        component: ARecordViewPage,
                         props: { section, view: view.key },
                         meta: { recordView: view.key },
                     })),
@@ -117,9 +122,9 @@ function recordTabRoutes(section: AdminSectionName) : RouteRecordRaw[] {
  * The route table, one entry per file of `src/pages/` (laid out like the
  * former Nuxt tree): `<section>/index.vue` frames the collection routes
  * (overview + add), `<section>/[id].vue` frames the record routes (the
- * Overview plus one route per tab, whose views live under
- * `components/record/`). Every page is a lazy import, so each keeps its own
- * chunk.
+ * Overview plus one route per tab, whose views the section of
+ * `@authup/client-web-admin` names). Every page is a lazy import, so each
+ * keeps its own chunk.
  */
 export const routes : RouteRecordRaw[] = [
     {
@@ -165,6 +170,7 @@ export const routes : RouteRecordRaw[] = [
     },
     {
         path: '/clients/test/callback',
+        name: AdminRouteName.CLIENT_TEST_CALLBACK,
         component: () => import('./pages/clients/test/callback.vue'),
         meta: auth(),
     },

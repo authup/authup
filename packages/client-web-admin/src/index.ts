@@ -7,5 +7,7 @@
 
 export * from './composables/index.ts';
 export * from './context/index.ts';
+export * from './record/index.ts';
 export * from './route/index.ts';
 export * from './sections/index.ts';
+export * from './stats/index.ts';

@@ -17,7 +17,10 @@ import {
 } from 'vitest';
 import { mountPage } from '../utils/index.ts';
 
-vi.mock('../../../../packages/client-web-admin/src/composables/toast.ts', () => ({ useToast: () => ({ show: vi.fn() }) }));
+vi.mock('@vuecs/overlays', async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useToast: () => ({ add: vi.fn() }),
+}));
 
 const USER_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
 

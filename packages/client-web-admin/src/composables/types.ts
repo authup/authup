@@ -93,9 +93,7 @@ export type RecordHeading = {
     subTitle: string
 };
 
-export type LegacyVariant = 'success' | 'danger' | 'warning' | 'info' | 'primary' | 'secondary' | 'light' | 'dark';
-
-export type VuecsColor = 'neutral' | 'primary' | 'info' | 'success' | 'warning' | 'error';
+type LegacyVariant = 'success' | 'danger' | 'warning' | 'info' | 'primary' | 'secondary' | 'light' | 'dark';
 
 export type ToastShowOptions = {
     body?: string;

@@ -3,14 +3,14 @@ import type { Client } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
 import { AClientsView, AEntityCollectionPresentationSwitch } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
-import EntityActivity from '../../../components/stats/EntityActivity.vue';
+import { AEntityActivity } from '@authup/client-web-admin';
 import type { EntityStatsLoadFn } from '@authup/client-web-admin';
 
 export default defineComponent({
     components: {
         AEntityCollectionPresentationSwitch,
         AClientsView,
-        EntityActivity,
+        AEntityActivity,
     },
     emits: ['deleted'],
     setup(_props, { emit }) {
@@ -31,14 +31,14 @@ export default defineComponent({
         @deleted="handleDeleted"
     >
         <template #header>
-            <EntityActivity
+            <AEntityActivity
                 type="client"
                 :load="loadStats"
             >
                 <template #aside>
                     <AEntityCollectionPresentationSwitch />
                 </template>
-            </EntityActivity>
+            </AEntityActivity>
         </template>
     </AClientsView>
 </template>

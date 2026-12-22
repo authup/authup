@@ -19,6 +19,8 @@ import {
     AdminSectionName,
     buildEntityBreadcrumb,
     useErrorToast,
+    useRecordTabs,
+    useRecordViewCrumb,
     useSectionBreadcrumb,
 } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
@@ -27,7 +29,6 @@ import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useRecordTabs, useRecordViewCrumb } from '../../composables/record-views.ts';
 
 /**
  * The record shell of a session: its subject as the heading, whether it is

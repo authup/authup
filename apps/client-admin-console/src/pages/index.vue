@@ -26,6 +26,7 @@ import type {
     EntityStatsLoadFn,
 } from '@authup/client-web-admin';
 import {
+    AStatsWindowSwitch,
     AdminSectionName,
     ENTITY_STATS_WINDOWS,
     adminSections,
@@ -51,7 +52,6 @@ import {
     sumEventStats,
     sumStats,
 } from '../components/dashboard/stats.ts';
-import StatsWindowSwitch from '../components/stats/StatsWindowSwitch.vue';
 
 const RANK_LIMIT = 10;
 
@@ -92,7 +92,7 @@ type EntityTileGroup = {
 export default defineComponent({
     components: {
         EventVolumeChart,
-        StatsWindowSwitch,
+        AStatsWindowSwitch,
         VCAlert,
         VCEmptyState,
         VCIcon,
@@ -421,7 +421,7 @@ export default defineComponent({
                     {{ translations.dashboardDescription }}
                 </p>
             </div>
-            <StatsWindowSwitch
+            <AStatsWindowSwitch
                 v-model="window"
                 :coverage="coverage"
                 :disabled-title="retentionTitle"
