@@ -40,7 +40,8 @@ export type SectionBreadcrumbOptions = {
 /** A crumb between the section and the record, one folder of its path. */
 export type EntityBreadcrumbAncestor = {
     label: string,
-    url: string
+    /** Absent when no mounted page shows the folder. */
+    url?: string
 };
 
 export type EntityBreadcrumbContext = {
@@ -48,7 +49,7 @@ export type EntityBreadcrumbContext = {
     base: BreadcrumbItem[],
     /**
      * The folder trail of a record filed under a path, from
-     * {@see buildPathAncestors}. A record without a folder passes none.
+     * {@see usePathAncestors}. A record without a folder passes none.
      */
     ancestors?: EntityBreadcrumbAncestor[],
     /** The record: its display label and its own route. */

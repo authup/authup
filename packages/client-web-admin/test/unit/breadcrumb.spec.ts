@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { ComputedRef } from 'vue';
 import type { SectionBreadcrumbOptions } from '../../src/composables/types.ts';
-import { buildEntityBreadcrumb, buildPathAncestors, useSectionBreadcrumb } from '../../src/composables/breadcrumb.ts';
+import { buildEntityBreadcrumb, usePathAncestors, useSectionBreadcrumb } from '../../src/composables/breadcrumb.ts';
+import { adminSections, pickAdminSections } from '../../src/sections/index.ts';
 import { mountWithAdminContext } from '../utils/index.ts';
 import type { MountWithAdminContextOptions } from '../utils/index.ts';
 
@@ -181,21 +182,41 @@ describe('src/composables/breadcrumb', () => {
     });
 });
 
-describe('src/composables/breadcrumb -> buildPathAncestors', () => {
-    it('should link every segment but the leaf to the scoped collection', () => {
+async function createPathAncestors(options: MountWithAdminContextOptions = {}) {
+    let build : ReturnType<typeof usePathAncestors> | undefined;
+
+    await mountWithAdminContext(defineComponent({
+        setup() {
+            build = usePathAncestors();
+
+            return () => h('div');
+        },
+    }), options);
+
+    return build!;
+}
+
+describe('src/composables/breadcrumb -> usePathAncestors', () => {
+    it('should link every segment but the leaf to the scoped collection', async () => {
+        const buildPathAncestors = await createPathAncestors();
+
         expect(buildPathAncestors({ id: PATH_ID, path: 'sales/berlin' })).toEqual([
             { label: 'sales', url: '/paths?path=sales' },
             { label: 'berlin', url: `/paths/${PATH_ID}` },
         ]);
     });
 
-    it('should link a root folder to its own record', () => {
+    it('should link a root folder to its own record', async () => {
+        const buildPathAncestors = await createPathAncestors();
+
         expect(buildPathAncestors({ id: PATH_ID, path: 'sales' })).toEqual([
             { label: 'sales', url: `/paths/${PATH_ID}` },
         ]);
     });
 
-    it('should encode the separator of a nested prefix', () => {
+    it('should encode the separator of a nested prefix', async () => {
+        const buildPathAncestors = await createPathAncestors();
+
         const items = buildPathAncestors({ id: PATH_ID, path: 'sales/berlin/west' });
 
         expect(items.map((item) => item.url)).toEqual([
@@ -205,8 +226,39 @@ describe('src/composables/breadcrumb -> buildPathAncestors', () => {
         ]);
     });
 
-    it('should yield no ancestors for a record without a folder', () => {
+    it('should yield no ancestors for a record without a folder', async () => {
+        const buildPathAncestors = await createPathAncestors();
+
         expect(buildPathAncestors(null)).toEqual([]);
         expect(buildPathAncestors(undefined)).toEqual([]);
+    });
+
+    it('prefixes path ancestors with the base', async () => {
+        const buildPathAncestors = await createPathAncestors({ base: '/admin' });
+
+        expect(buildPathAncestors({ id: PATH_ID, path: 'sales/berlin' }).map((item) => item.url)).toEqual([
+            '/admin/paths?path=sales',
+            `/admin/paths/${PATH_ID}`,
+        ]);
+    });
+
+    it('drops the urls when the paths section is not mounted', async () => {
+        const buildPathAncestors = await createPathAncestors({ sections: pickAdminSections(adminSections, ['users']) });
+        const ancestors = buildPathAncestors({ id: PATH_ID, path: 'sales/berlin' });
+
+        expect(ancestors.map((item) => item.label)).toEqual(['sales', 'berlin']);
+        expect(ancestors.map((item) => item.url)).toEqual([undefined, undefined]);
+
+        const items = buildEntityBreadcrumb({
+            base: [],
+            ancestors,
+            entity: { label: 'alice', url: '/users/1' },
+        });
+
+        expect(items).toStrictEqual([
+            { label: 'sales' },
+            { label: 'berlin' },
+            { label: 'alice', to: '/users/1' },
+        ]);
     });
 });

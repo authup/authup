@@ -18,6 +18,7 @@ import type { ComputedRef } from 'vue';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { injectAdminContext } from '../context/index.ts';
+import { AdminSectionName, buildAdminSectionURLs } from '../sections/index.ts';
 import type {
     BreadcrumbChild,
     EntityBreadcrumbAncestor,
@@ -128,7 +129,7 @@ export function buildEntityBreadcrumb(ctx: EntityBreadcrumbContext) : Breadcrumb
         ...ctx.base,
         ...(ctx.ancestors ?? []).map((ancestor) => ({
             label: ancestor.label,
-            to: ancestor.url,
+            ...(ancestor.url ? { to: ancestor.url } : {}),
         })),
         {
             label: ctx.entity.label,
@@ -173,29 +174,40 @@ export function buildEntityBreadcrumb(ctx: EntityBreadcrumbContext) : Breadcrumb
 }
 
 /**
- * The folder trail of a record filed under a path, as the ancestor crumbs
- * {@see buildEntityBreadcrumb} places between the section and the record.
+ * Builds the folder trail of a record filed under a path, as the ancestor
+ * crumbs {@see buildEntityBreadcrumb} places between the section and the record.
  *
  * Only the leaf is a folder the record names, so it is the only segment
  * whose own record route is known; every segment above it links to the
- * folder collection scoped to that prefix instead.
+ * folder collection scoped to that prefix instead. Without a mounted paths
+ * section the crumbs keep their labels and link nowhere.
  *
- * Takes the two columns it reads rather than the whole record, so a caller
- * may hand over a `Path` relation or just its projection.
+ * The builder takes the two columns it reads rather than the whole record, so
+ * a caller may hand over a `Path` relation or just its projection. Call the
+ * composable synchronously in `setup()`; the builder itself injects nothing.
  */
-export function buildPathAncestors(
-    path?: Pick<Path, 'id' | 'path'> | null,
-) : EntityBreadcrumbAncestor[] {
-    if (!path) {
-        return [];
-    }
+export function usePathAncestors() : (path?: Pick<Path, 'id' | 'path'> | null) => EntityBreadcrumbAncestor[] {
+    const context = injectAdminContext();
+    const section = context.findSection(AdminSectionName.PATHS);
+    const collectionURL = section ? buildAdminSectionURLs(context.base, section).overviewUrl : undefined;
 
-    const segments = splitPath(path.path);
+    return (path) => {
+        if (!path) {
+            return [];
+        }
 
-    return segments.map((segment, index) => ({
-        label: segment,
-        url: index === segments.length - 1 ?
-            `/paths/${path.id}` :
-            `/paths?path=${encodeURIComponent(segments.slice(0, index + 1).join(PATH_SEPARATOR))}`,
-    }));
+        const segments = splitPath(path.path);
+
+        return segments.map((segment, index) => {
+            let url : string | undefined;
+
+            if (index === segments.length - 1) {
+                url = context.buildRecordURL(AdminSectionName.PATHS, path.id);
+            } else if (collectionURL) {
+                url = `${collectionURL}?path=${encodeURIComponent(segments.slice(0, index + 1).join(PATH_SEPARATOR))}`;
+            }
+
+            return { label: segment, url };
+        });
+    };
 }

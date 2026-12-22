@@ -11,10 +11,10 @@ import { extendObject } from '@authup/kit';
 import {
     AdminSectionName,
     buildEntityBreadcrumb,
-    buildPathAncestors,
     buildRecordHeading,
     replaceRecordKeyWithId,
     useErrorToast,
+    usePathAncestors,
     useSectionBreadcrumb,
     useToast,
 } from '@authup/client-web-admin';
@@ -37,6 +37,7 @@ export default defineComponent({
         // Resolves through inject(), so it has to run before the record fetch
         // below is awaited.
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.USERS);
+        const buildPathAncestors = usePathAncestors();
 
         const translate = useTranslate();
 
