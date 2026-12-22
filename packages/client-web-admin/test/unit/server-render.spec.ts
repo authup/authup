@@ -172,12 +172,13 @@ describe('server render', () => {
     });
 
     it.each<[string, string[]]>([
-        ['/admin/users', ['href="/admin/users/add"']],
+        // the table's own markup: no server-side loads, so no rows
+        ['/admin/users', ['href="/admin/users/add"', 'data-presentation="grid"']],
         ['/admin/users/add', ['<form']],
-        ['/admin/users/u1', ['Alpha Record</h1>', 'data-password-open']],
-        ['/admin/events', ['href="/admin"', 'Events']],
+        ['/admin/users/u1', ['Alpha Record</h1>', 'data-password-open', 'href="/admin/users/u1"']],
+        ['/admin/events', ['href="/admin"', 'IP address', 'aria-label="Filters"']],
         ['/admin/events/u1', ['href="/admin/events"', 'Alpha Record</h1>']],
-        ['/admin/sessions', ['href="/admin"', 'Sessions']],
+        ['/admin/sessions', ['href="/admin"', 'IP address', 'Expires within 24 hours']],
         ['/admin/sessions/u1', ['href="/admin/sessions"', 'data-session-status']],
         ['/admin/trust-anchors/u1', ['href="/admin/trust-anchors"', 'Alpha Record</h1>']],
         ['/admin/trust-anchors', ['href="/admin/trust-anchors/add"']],

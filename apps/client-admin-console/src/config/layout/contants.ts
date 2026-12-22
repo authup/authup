@@ -6,32 +6,12 @@
  */
 
 import type { NavigationItem } from '@vuecs/navigation';
-import type { AdminSection } from '@authup/client-web-admin';
-import { AdminRouteMetaKey, adminSections, buildAdminSectionURLs } from '@authup/client-web-admin';
+import { AdminRouteMetaKey, adminSections, buildAdminNavigation } from '@authup/client-web-admin';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import type { NavigationItemMeta } from './types.ts';
-
-/**
- * Build a sidebar link for one entity section. Route, icon, label and
- * permissions come from the section, so the sidebar and the page breadcrumbs
- * can never disagree about them.
- */
-function defineSectionNavigationItem(section: AdminSection) : NavigationItem<NavigationItemMeta> {
-    return {
-        name: section.fallbackLabel,
-        type: 'link',
-        url: buildAdminSectionURLs('', section).overviewUrl,
-        icon: section.icon,
-        meta: {
-            [AdminRouteMetaKey.REQUIRED_LOGGED_IN]: true,
-            [AdminRouteMetaKey.REQUIRED_PERMISSIONS]: section.permissions,
-            i18n: section.label,
-        },
-    };
-}
 
 export const LayoutTopNavigation : NavigationItem<NavigationItemMeta>[] = [
     {
@@ -57,5 +37,5 @@ export const LayoutSideDefaultNavigation : NavigationItem<NavigationItemMeta>[] 
             i18n: { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.RESOURCES },
         },
     },
-    ...adminSections.map((section) => defineSectionNavigationItem(section)),
+    ...buildAdminNavigation({ sections: adminSections }),
 ];

@@ -16,6 +16,8 @@ import {
     it,
     vi,
 } from 'vitest';
+import { adminSections, pickAdminSections } from '../../../src/index.ts';
+import type { AdminSection } from '../../../src/index.ts';
 import { mountAdminPage } from '../../utils/index.ts';
 
 const SESSION_ID = '01a23130-faa7-7e6f-9a17-778bc7664143';
@@ -46,7 +48,8 @@ const clientSession = {
     user: null,
 };
 
-const mountPage = (path: string, fails = false) => mountAdminPage(path, {
+const mountPage = (path: string, fails = false, sections?: AdminSection[]) => mountAdminPage(path, {
+    sections,
     base: '/admin',
     breadcrumbRoot: { label: 'Admin', url: '/' },
     handlers: {
@@ -92,6 +95,19 @@ describe('sessions pages', () => {
         ])), WAIT);
         expect(wrapper.find('h1').text()).toContain('Sessions');
         expect(hrefs().filter((href) => href && !href.startsWith('/admin') && href !== '/')).toEqual([]);
+
+        wrapper.unmount();
+    });
+
+    it('names the user and the client without a link when their sections are not mounted', async () => {
+        const { wrapper } = await mountPage('/admin/sessions', false, pickAdminSections(adminSections, ['sessions']));
+        const hrefs = () => wrapper.findAll('a').map((el) => el.attributes('href'));
+
+        // the record link shows that the rows are rendered
+        await vi.waitFor(() => expect(hrefs()).toContain(`/admin/sessions/${SESSION_ID}`), WAIT);
+        expect(wrapper.text()).toContain('alice');
+        expect(wrapper.text()).toContain('app');
+        expect(hrefs().filter((href) => href?.includes(USER_ID) || href?.includes(CLIENT_ID))).toEqual([]);
 
         wrapper.unmount();
     });
