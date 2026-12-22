@@ -42,15 +42,6 @@ export function provideTestAdminConsoleConfig() {
     });
 }
 
-/** The shell the console boots with, for a page that injects its runtime config (`options.root`). */
-export const ConfigRoot = defineComponent({
-    setup() {
-        provideTestAdminConsoleConfig();
-
-        return () => h(RouterView);
-    },
-});
-
 /**
  * Mount the page a path resolves to, behind a memory-history router over the
  * real route table. No routing guard and no layout: the page, its

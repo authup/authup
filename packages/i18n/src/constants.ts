@@ -440,6 +440,7 @@ export enum TranslatorTranslationAppKey {
     CLIENT_TEST_ENABLE_HINT = 'clientTestEnableHint',
     CLIENT_TEST_COVERED_HINT = 'clientTestCoveredHint',
     CLIENT_TEST_BUILT_IN_HINT = 'clientTestBuiltInHint',
+    CLIENT_TEST_UNAVAILABLE_HINT = 'clientTestUnavailableHint',
     CLIENT_TEST_RUN = 'clientTestRun',
     CLIENT_TEST_RUN_NEW_TAB = 'clientTestRunNewTab',
     CLIENT_TEST_SCOPE_REQUIRED = 'clientTestScopeRequired',

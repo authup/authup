@@ -231,7 +231,6 @@ function recordTabRoutes(section: string) : RouteRecordRaw[] {
 | Routes | `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `recordView`), `AdminRouteName` |
 | Pages | the composables and components of [Pages](#pages) |
 | Record views | `ARecordTabPage`, `ARecordViewPage`, `ARecordViewNav`, `ARecordSummaries`, `ARealmCounts`, `useVisibleViews`, `useRecordTabs`, `useRecordViewRoute`, `useRecordViewCrumb`, `RECORD_VIEW_TABS`; types `RecordView`, `RecordTab`, `RecordViewTab`, `VisibleViews` |
-| Client sign-in test | `readClientTestAttempt`, `saveClientTestResult`, consumed by the console's callback page; they stay public only while that page lives outside the package |
 
 ## Notes
 

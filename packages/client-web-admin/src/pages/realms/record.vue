@@ -10,23 +10,30 @@ import { useTranslate } from '@ilingo/vue';
 import type { RealmEndpoints } from '@authup/core-http-kit';
 import type { Realm } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
+import { VCIcon } from '@vuecs/icon';
+import { VCBreadcrumb } from '@vuecs/navigation';
+import type { Ref } from 'vue';
+import { computed, defineComponent, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import {
-    AdminSectionName,
     buildEntityBreadcrumb,
     buildRecordHeading,
     replaceRecordKeyWithId,
     useAdminErrorToast,
     useAdminToast,
     useSectionBreadcrumb,
-} from '@authup/client-web-admin';
-import { VCIcon } from '@vuecs/icon';
-import { VCBreadcrumb } from '@vuecs/navigation';
-import type { Ref } from 'vue';
-import { computed, defineComponent, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+    useSectionURLs,
+} from '../../composables/index.ts';
+import { injectAdminContext } from '../../context/index.ts';
+import RecordTabBar from '../../record/RecordTabBar.vue';
+import { AdminSectionName } from '../../sections/name.ts';
 
 export default defineComponent({
-    components: { VCBreadcrumb, VCIcon },
+    components: {
+        RecordTabBar,
+        VCBreadcrumb,
+        VCIcon,
+    },
     async setup() {
         const toast = useAdminToast();
         const errorToast = useAdminErrorToast();
@@ -34,8 +41,10 @@ export default defineComponent({
         const route = useRoute();
         const router = useRouter();
 
-        // Resolves through inject(), so it has to run before the record fetch
-        // below is awaited.
+        // These resolve through inject(), so they have to run before the
+        // record fetch below is awaited.
+        const context = injectAdminContext();
+        const sectionUrls = useSectionURLs(AdminSectionName.REALMS);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.REALMS);
 
         const translationsDefault = useTranslations(
@@ -51,7 +60,6 @@ export default defineComponent({
                 },
             ],
         );
-
 
         const translate = useTranslate();
 
@@ -70,7 +78,7 @@ export default defineComponent({
             entity = ref(response.data);
             endpoints = ref(response.meta.endpoints);
         } catch {
-            await router.replace({ path: '/realms' });
+            await router.replace({ path: sectionUrls.overviewUrl });
         }
 
         await replaceRecordKeyWithId(router, route, entity.value?.id);
@@ -79,12 +87,12 @@ export default defineComponent({
             {
                 name: '',
                 icon: 'fa6-solid:arrow-left',
-                url: '/realms',
+                url: sectionUrls.overviewUrl,
             },
             {
                 name: translationsDefault.general,
                 icon: 'fa6-solid:bars',
-                url: `/realms/${entity.value.id}`,
+                url: context.buildRecordURL(AdminSectionName.REALMS, entity.value.id) ?? sectionUrls.overviewUrl,
             },
         ] : []));
 
@@ -94,7 +102,7 @@ export default defineComponent({
             base: breadcrumbBase.value,
             entity: {
                 label: heading.value.label,
-                url: `/realms/${entity.value?.id}`,
+                url: context.buildRecordURL(AdminSectionName.REALMS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
             },
             path: route.path,
             tabs: items.value,
@@ -167,12 +175,7 @@ export default defineComponent({
                 {{ heading.subTitle }}
             </p>
         </div>
-        <div class="mb-2">
-            <VCNavItems
-                :data="items"
-                variant="pills"
-            />
-        </div>
+        <RecordTabBar :items="items" />
         <div>
             <RouterView
                 :entity="entity"

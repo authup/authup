@@ -8,7 +8,6 @@
 import { PermissionName } from '@authup/core-kit';
 import {
     AdminRouteMetaKey,
-    AdminRouteName,
     AdminSectionName,
     adminSections,
     buildAdminRoutes,
@@ -91,35 +90,6 @@ export const routes : RouteRecordRaw[] = [
     // ------------------------------------------------------------
 
     {
-        path: '/clients',
-        component: () => import('./pages/clients/index.vue'),
-        meta: auth(crud('client')),
-        children: [
-            { path: '', component: () => import('./pages/clients/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/clients/index/add.vue'),
-                meta: auth([PermissionName.CLIENT_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/clients/test/callback',
-        name: AdminRouteName.CLIENT_TEST_CALLBACK,
-        component: () => import('./pages/clients/test/callback.vue'),
-        meta: auth(),
-    },
-    {
-        path: '/clients/:id',
-        component: () => import('./pages/clients/[id].vue'),
-        meta: auth([PermissionName.CLIENT_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/clients/[id]/index.vue') },
-            ...recordTabRoutes(AdminSectionName.CLIENTS),
-        ],
-    },
-
-    {
         path: '/events',
         component: () => import('./pages/events/index.vue'),
         meta: auth([PermissionName.EVENT_READ]),
@@ -131,29 +101,6 @@ export const routes : RouteRecordRaw[] = [
         path: '/events/:id',
         component: () => import('./pages/events/[id]/index.vue'),
         meta: auth([PermissionName.EVENT_READ]),
-    },
-
-    {
-        path: '/identity-providers',
-        component: () => import('./pages/identity-providers/index.vue'),
-        meta: auth(crud('identity_provider')),
-        children: [
-            { path: '', component: () => import('./pages/identity-providers/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/identity-providers/index/add.vue'),
-                meta: auth([PermissionName.IDENTITY_PROVIDER_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/identity-providers/:id',
-        component: () => import('./pages/identity-providers/[id].vue'),
-        meta: auth([PermissionName.IDENTITY_PROVIDER_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/identity-providers/[id]/index.vue') },
-            ...recordTabRoutes(AdminSectionName.IDENTITY_PROVIDERS),
-        ],
     },
 
     {
@@ -201,28 +148,6 @@ export const routes : RouteRecordRaw[] = [
     },
 
     {
-        path: '/realms',
-        component: () => import('./pages/realms/index.vue'),
-        meta: auth(crud('realm')),
-        children: [
-            { path: '', component: () => import('./pages/realms/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/realms/index/add.vue'),
-                meta: auth([PermissionName.REALM_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/realms/:id',
-        component: () => import('./pages/realms/[id].vue'),
-        meta: auth([PermissionName.REALM_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/realms/[id]/index.vue') },
-        ],
-    },
-
-    {
         path: '/sessions',
         component: () => import('./pages/sessions/index.vue'),
         meta: auth([PermissionName.SESSION_READ]),
@@ -261,6 +186,9 @@ export const routes : RouteRecordRaw[] = [
 
     ...buildAdminRoutes({
         sections: pickAdminSections(adminSections, [
+            AdminSectionName.REALMS,
+            AdminSectionName.CLIENTS,
+            AdminSectionName.IDENTITY_PROVIDERS,
             AdminSectionName.USERS,
             AdminSectionName.ROLES,
             AdminSectionName.PERMISSIONS,

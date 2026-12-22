@@ -36,4 +36,6 @@ export type SectionPagesFixture = {
     form: Component,
     /** Chosen before the add page renders its form. */
     picker?: Component,
+    /** The `meta` of the record response. */
+    recordMeta?: Record<string, unknown>,
 };

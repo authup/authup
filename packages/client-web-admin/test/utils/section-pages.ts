@@ -44,6 +44,7 @@ export function describeSectionPages(fixture: SectionPagesFixture) {
         createPermission,
         form,
         picker,
+        recordMeta = {},
     } = fixture;
 
     const listPath = `/admin/${section}`;
@@ -67,7 +68,7 @@ export function describeSectionPages(fixture: SectionPagesFixture) {
                 offset: 0,
             },
         }),
-        [`GET /${section}/${RECORD_ID}`]: () => ({ data: record, meta: {} }),
+        [`GET /${section}/${RECORD_ID}`]: () => ({ data: record, meta: recordMeta }),
         '*': () => ({ data: [], meta: { total: 0 } }),
     };
 

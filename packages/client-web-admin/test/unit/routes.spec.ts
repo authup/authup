@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+    AdminRouteName,
     adminSections,
     buildAdminRoutes,
     defineAdminSection,
@@ -118,6 +119,29 @@ describe('admin routes', () => {
             requirePermissions: ['user_create'],
             navigationId: 'admin',
         });
+    });
+
+    it('registers the callback route of the clients section by name under the base', async () => {
+        const routes = buildAdminRoutes({
+            sections: adminSections,
+            base: '/admin',
+            meta: { navigationId: 'admin' },
+        });
+        const paths = routes.map((route) => route.path);
+        const index = paths.indexOf('/admin/clients/test/callback');
+
+        expect(routes[index]).toMatchObject({
+            name: AdminRouteName.CLIENT_TEST_CALLBACK,
+            meta: { requireLoggedIn: true, navigationId: 'admin' },
+        });
+        expect(routes[index].meta).not.toHaveProperty('requirePermissions');
+        expect(index).toBeGreaterThan(paths.indexOf('/admin/clients'));
+        expect(index).toBeLessThan(paths.indexOf('/admin/clients/:id'));
+
+        const resolved = routerOf(routes).resolve('/admin/clients/test/callback');
+
+        expect(resolved.name).toBe(AdminRouteName.CLIENT_TEST_CALLBACK);
+        expect(resolved.params).toEqual({});
     });
 
     it('refuses an overview page without a record page', () => {

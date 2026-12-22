@@ -23,8 +23,8 @@ import {
     vi,
 } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { routes } from '../../src/router.ts';
-import { ConfigRoot, mountPage, warmRecordViews } from '../utils/index.ts';
+import { adminSections, buildAdminRoutes } from '../../src/index.ts';
+import { mountAdminPage, warmRecordViews } from '../utils/index.ts';
 
 const CLIENT_ID = '3f5a1c2e-7d4b-4e8a-9c0f-1a2b3c4d5e6f';
 const CAPABILITY_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -32,9 +32,9 @@ const CAPABILITIES_URL = `/clients/${CLIENT_ID}/token-exchange-capabilities`;
 
 const Probe = defineComponent({ render: () => h('p', { class: 'probe' }, 'probe') });
 
-// The real table, plus a neutral tab: the nav is what is under test there, and
+// The built table, plus a neutral tab: the nav is what is under test there, and
 // the capability tab would otherwise gate itself out of sight.
-const testRoutes : RouteRecordRaw[] = routes.map((route) => {
+const testRoutes : RouteRecordRaw[] = buildAdminRoutes({ sections: adminSections }).map((route) => {
     if (route.path === '/clients/:id') {
         return {
             ...route,
@@ -69,7 +69,7 @@ function allow(...names: string[]) {
     });
 }
 
-type Mounted = Awaited<ReturnType<typeof mountPage>>;
+type Mounted = Awaited<ReturnType<typeof mountAdminPage>>;
 
 /** What the mount waits for: by default the capability table. */
 type Ready = (mounted: Mounted) => void;
@@ -77,32 +77,35 @@ type Ready = (mounted: Mounted) => void;
 const tableReady : Ready = (mounted) => expect(mounted.wrapper.find('table').exists()).toBe(true);
 
 async function mountCapabilities(path: string = CAPABILITIES_URL, ready: Ready = tableReady) {
-    const mounted = await mountPage(path, {
-        [`GET /clients/${CLIENT_ID}`]: () => ({
-            data: {
-                id: CLIENT_ID,
-                name: 'hub',
-                displayName: null,
-            },
-            meta: {},
-        }),
-        'GET /client-token-exchange-capabilities': () => ({
-            data: [capability],
-            meta: {
-                total: 1,
-                limit: 10,
-                offset: 0,
-            },
-        }),
-        'POST /client-token-exchange-capabilities': (request: FakeRequest) => ({
-            data: {
-                ...capability,
-                ...(request.body as Record<string, unknown>),
-                id: 'b3b1f9e4-6e0c-4f31-8a0e-5a4f3c2d1e0f',
-            },
-            meta: {},
-        }),
-    }, testRoutes, { root: ConfigRoot });
+    const mounted = await mountAdminPage(path, {
+        routes: testRoutes,
+        handlers: {
+            [`GET /clients/${CLIENT_ID}`]: () => ({
+                data: {
+                    id: CLIENT_ID,
+                    name: 'hub',
+                    displayName: null,
+                },
+                meta: {},
+            }),
+            'GET /client-token-exchange-capabilities': () => ({
+                data: [capability],
+                meta: {
+                    total: 1,
+                    limit: 10,
+                    offset: 0,
+                },
+            }),
+            'POST /client-token-exchange-capabilities': (request: FakeRequest) => ({
+                data: {
+                    ...capability,
+                    ...(request.body as Record<string, unknown>),
+                    id: 'b3b1f9e4-6e0c-4f31-8a0e-5a4f3c2d1e0f',
+                },
+                meta: {},
+            }),
+        },
+    });
 
     await vi.waitFor(() => ready(mounted), { timeout: 10_000 });
     await flushPromises();

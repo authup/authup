@@ -2,9 +2,10 @@
 
 import type { Client } from '@authup/core-kit';
 import { AClientForm } from '@authup/client-web-components';
-import { ARecordSummaries, AdminSectionName } from '@authup/client-web-admin';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
+import { ARecordSummaries } from '../../record/index.ts';
+import { AdminSectionName } from '../../sections/name.ts';
 
 export default defineComponent({
     components: {

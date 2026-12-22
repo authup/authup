@@ -48,11 +48,14 @@ async function render(
     const pinia = createPinia();
     const router = createRouter({
         history: createMemoryHistory(),
-        routes: [...(options.routes ?? []), {
-            path: '/clients/test/callback',
-            name: AdminRouteName.CLIENT_TEST_CALLBACK,
-            component: {},
-        }, { path: '/:path(.*)*', component: {} }],
+        routes: [
+            ...(options.routes ?? [{
+                path: '/clients/test/callback',
+                name: AdminRouteName.CLIENT_TEST_CALLBACK,
+                component: {},
+            }]),
+            { path: '/:path(.*)*', component: {} },
+        ],
     });
 
     await router.push(options.path ?? '/');
@@ -151,14 +154,33 @@ describe('server render', () => {
         expect(html).not.toContain('/clients/test/callback');
     });
 
+    it('renders the sign-in test callback without a verdict, leaving the stored test to the browser', async () => {
+        const html = await render(RouterView, {}, {
+            base: '/admin',
+            path: '/admin/clients/test/callback?state=s1&code=c1',
+            routes: buildAdminRoutes({ sections: adminSections, base: '/admin' }),
+        });
+
+        expect(html).toBe('<!---->');
+    });
+
     it.each<[string, string[]]>([
         ['/admin/users', ['href="/admin/users/add"']],
         ['/admin/users/add', ['<form']],
         ['/admin/users/u1', ['Alpha Record</h1>', 'data-password-open']],
-        ...['roles', 'permissions', 'scopes', 'policies'].flatMap((name) : [string, string[]][] => [
+        ...[
+            ['roles', '<form'],
+            ['permissions', '<form'],
+            ['scopes', '<form'],
+            ['realms', '<form'],
+            // a form without a form element
+            ['clients', 'type="submit"'],
+            // the form waits for a picked type or protocol
+            ['policies', 'a-picker-item'],
+            ['identity-providers', 'a-picker-item'],
+        ].flatMap(([name, content]) : [string, string[]][] => [
             [`/admin/${name}`, [`href="/admin/${name}/add"`]],
-            // the policy form waits for a picked type
-            [`/admin/${name}/add`, [`href="/admin/${name}"`, ...(name === 'policies' ? [] : ['<form'])]],
+            [`/admin/${name}/add`, [`href="/admin/${name}"`, content]],
             [`/admin/${name}/u1`, [`href="/admin/${name}"`, 'Alpha Record</h1>']],
         ]),
     ])('renders the page at %s without a DOM', async (path, expected) => {
@@ -176,7 +198,14 @@ describe('server render', () => {
                     displayName: 'Alpha Record',
                     type: 'identity',
                 },
-                meta: {},
+                meta: {
+                    // read by the realm page only
+                    endpoints: {
+                        issuer: 'http://fake.test',
+                        openidConfiguration: 'http://fake.test/openid',
+                        jwks: 'http://fake.test/jwks',
+                    },
+                },
             })])),
         });
 

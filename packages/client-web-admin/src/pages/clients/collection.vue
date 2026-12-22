@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Realm } from '@authup/core-kit';
+import type { Client } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,
@@ -13,16 +13,16 @@ import {
 } from '@authup/client-web-kit';
 import { useTranslate } from '@ilingo/vue';
 import { AContentAction } from '@authup/client-web-components';
+import { VCIcon } from '@vuecs/icon';
+import { VCBreadcrumb } from '@vuecs/navigation';
+import { defineComponent } from 'vue';
 import {
-    AdminSectionName,
     useAdminErrorToast,
     useAdminToast,
     useSectionBreadcrumb,
     useSectionURLs,
-} from '@authup/client-web-admin';
-import { VCIcon } from '@vuecs/icon';
-import { VCBreadcrumb } from '@vuecs/navigation';
-import { defineComponent } from 'vue';
+} from '../../composables/index.ts';
+import { AdminSectionName } from '../../sections/name.ts';
 
 export default defineComponent({
     components: {
@@ -31,20 +31,20 @@ export default defineComponent({
         VCIcon,
     },
     setup() {
-        const breadcrumbItems = useSectionBreadcrumb(AdminSectionName.REALMS, { add: true });
-        const sectionUrls = useSectionURLs(AdminSectionName.REALMS);
+        const breadcrumbItems = useSectionBreadcrumb(AdminSectionName.CLIENTS, { add: true });
+        const sectionUrls = useSectionURLs(AdminSectionName.CLIENTS);
 
         const toast = useAdminToast();
         const errorToast = useAdminErrorToast();
         const handleFailed = (e: Error) => errorToast.show(e);
 
-        const hasAddPermission = usePermissionCheck({ name: PermissionName.REALM_CREATE });
+        const hasAddPermission = usePermissionCheck({ name: PermissionName.CLIENT_CREATE });
 
         const translationsDefault = useTranslations(
             [
                 {
                     namespace: TranslatorTranslationNamespace.ENTITY,
-                    key: TranslatorTranslationEntityKey.REALM,
+                    key: TranslatorTranslationEntityKey.CLIENT,
                     count: 2,
                 },
             ],
@@ -53,28 +53,30 @@ export default defineComponent({
         const translationsApp = useTranslationsForNamespace(
             TranslatorTranslationNamespace.APP,
             [
-                { key: TranslatorTranslationAppKey.REALM_DESCRIPTION },
+                { key: TranslatorTranslationAppKey.CLIENT_DESCRIPTION },
             ],
         );
 
         const translate = useTranslate();
 
-        const handleDeleted = async (e: Realm) => {
-            toast.show({
-                variant: 'success',
-                body: await translate({
-                    namespace: TranslatorTranslationNamespace.APP,
-                    key: TranslatorTranslationAppKey.ENTITY_DELETED,
-                    data: {
-                        entity: await translate({
-                            namespace: TranslatorTranslationNamespace.ENTITY,
-                            key: TranslatorTranslationEntityKey.REALM,
-                            count: 1,
-                        }),
-                        name: e.name,
-                    },
-                }),
-            });
+        const handleDeleted = async (e: Client) => {
+            if (toast) {
+                toast.show({
+                    variant: 'success',
+                    body: await translate({
+                        namespace: TranslatorTranslationNamespace.APP,
+                        key: TranslatorTranslationAppKey.ENTITY_DELETED,
+                        data: {
+                            entity: await translate({
+                                namespace: TranslatorTranslationNamespace.ENTITY,
+                                key: TranslatorTranslationEntityKey.CLIENT,
+                                count: 1,
+                            }),
+                            name: e.name,
+                        },
+                    }),
+                });
+            }
         };
 
         return {
@@ -99,12 +101,12 @@ export default defineComponent({
             <div>
                 <h1 class="title no-border mb-0">
                     <VCIcon
-                        name="fa6-solid:building"
+                        name="fa6-solid:cube"
                         class="me-1"
-                    /> {{ translationsDefault.realm }}
+                    /> {{ translationsDefault.client }}
                 </h1>
                 <p class="sub-title">
-                    {{ translationsApp.realmDescription }}
+                    {{ translationsApp.clientDescription }}
                 </p>
             </div>
             <AContentAction
