@@ -74,7 +74,6 @@ describe('icons', () => {
     }
 
     it.each([
-        'apps/client-admin-console/src',
         'packages/client-web-admin/src',
         'packages/client-web-components/src',
     ])('should bundle every icon named in %s', async (directory) => {

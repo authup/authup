@@ -22,7 +22,7 @@ const css = fs.readFileSync(
 );
 
 const mountIds = Array.from(
-    new Set(Array.from(main.matchAll(/app\.mount\(\s*'#([\w-]+)'\s*\)/g)).map((match) => match[1])),
+    new Set(Array.from(main.matchAll(/\.mount\(\s*'#([\w-]+)'\s*\)/g)).map((match) => match[1])),
 );
 
 /**
@@ -48,7 +48,7 @@ describe('the mount element', () => {
     it('reads the files it is asserting on', () => {
         // A wrong root would leave every assertion below vacuously true.
         expect(html).toContain('<div id=');
-        expect(main).toContain('app.mount(');
+        expect(main).toContain('.mount(');
         expect(css).toMatch(/height\s*:\s*100%/);
     });
 
