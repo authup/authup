@@ -6,7 +6,7 @@
  */
 
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
-import type { RecordHeading, RecordNamed } from './types.ts';
+import type { AdminRecordNamed, RecordHeading } from './types.ts';
 
 /**
  * How a record names itself on its detail page.
@@ -39,8 +39,8 @@ import type { RecordHeading, RecordNamed } from './types.ts';
  * unchanged for those.
  */
 export function buildRecordHeading(
-    entity: RecordNamed,
-    localizeName?: (entity: RecordNamed) => string,
+    entity: AdminRecordNamed,
+    localizeName?: (entity: AdminRecordNamed) => string,
 ) : RecordHeading {
     const name = entity.name || '';
     const displayName = (entity.displayName || '').trim() ||

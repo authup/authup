@@ -7,12 +7,12 @@
 
 import { describe, expect, it } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import type { RecordNamed } from '../../src/composables/types.ts';
+import type { AdminRecordNamed } from '../../src/composables/types.ts';
 import { buildRecordHeading, replaceRecordKeyWithId } from '../../src/composables/record.ts';
 
 const ID = '4f0f6f2c-4a0b-4f4a-9a3f-4b7d4b4a1f11';
 
-const localizeName = (entity: RecordNamed) => (entity.name === 'client_create' && entity.builtIn ?
+const localizeName = (entity: AdminRecordNamed) => (entity.name === 'client_create' && entity.builtIn ?
     'Create clients' :
     entity.name || '');
 

@@ -17,10 +17,10 @@ import type { RouteRecordRaw } from 'vue-router';
 import { RouterView, useRoute } from 'vue-router';
 import { useAdminErrorToast } from '../../src/composables/index.ts';
 import {
+    ADMIN_RECORD_VIEW_TABS,
     ARecordSummaries,
     ARecordTabPage,
     ARecordViewPage,
-    RECORD_VIEW_TABS,
     useRecordTabs,
 } from '../../src/record/index.ts';
 import { AdminRouteMetaKey, AdminRouteName } from '../../src/route/index.ts';
@@ -64,7 +64,7 @@ function createRecordRoutes(section: AdminSection) : RouteRecordRaw {
         component: createRecordFrame(section.name),
         children: [
             { path: '', component: createRecordOverview(section.name) },
-            ...RECORD_VIEW_TABS
+            ...ADMIN_RECORD_VIEW_TABS
                 .filter((tab) => views.some((view) => view.tab === tab))
                 .map((tab) : RouteRecordRaw => ({
                     path: tab,

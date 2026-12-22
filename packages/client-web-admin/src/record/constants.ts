@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { RecordViewTab } from './types.ts';
+import type { AdminRecordViewTab } from './types.ts';
 
 /** The tabs holding views, in render order after Overview. */
-export const RECORD_VIEW_TABS : RecordViewTab[] = ['access', 'security', 'activity'];
+export const ADMIN_RECORD_VIEW_TABS : AdminRecordViewTab[] = ['access', 'security', 'activity'];
