@@ -30,9 +30,9 @@ export type AdminSection = {
     permissions: string[],
     /** The views of the section's record page; without any the page has no tabs. */
     views?: RecordView[],
-    /** The pages `buildAdminRoutes` mounts; a section without any gets no routes. */
+    /** The pages `buildAdminRoutes` mounts; a section without any gets its `routes` only. */
     pages?: AdminSectionPages,
-    /** Extra absolute routes of the section, mounted together with its `pages`. */
+    /** Extra absolute routes of the section, mounted after its collection and before its record. */
     routes?: (ctx: AdminSectionRoutesContext) => RouteRecordRaw[],
 };
 

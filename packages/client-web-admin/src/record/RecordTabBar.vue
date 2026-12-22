@@ -8,7 +8,7 @@ export default defineComponent({
     components: {
         // widened: its props name a type @vuecs/navigation does not export,
         // which the declaration of this component could not reference (TS2883)
-        // Upstream: tada5hi/vuecs (NavigationThemeClasses is not exported from @vuecs/navigation)
+        // Upstream: tada5hi/vuecs#1885 (NavigationThemeClasses is not exported from @vuecs/navigation)
         VCNavItems: VCNavItems as Component,
     },
     props: {

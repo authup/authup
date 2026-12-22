@@ -11,8 +11,6 @@ import { install } from '@authup/client-web-kit';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { Client } from '@authup/core-kit';
-import vuecs from '@vuecs/core';
-import installOverlays from '@vuecs/overlays';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import type { Component } from 'vue';
@@ -33,6 +31,8 @@ import { ARealmCounts, ARecordSummaries, ARecordViewNav } from '../../src/record
 import { AdminRouteName, buildAdminRoutes } from '../../src/route/index.ts';
 import { adminSections } from '../../src/sections/index.ts';
 import { AEntityActivity, AStatsWindowSwitch } from '../../src/stats/index.ts';
+import { routerOf } from '../utils/routes.ts';
+import { installVuecsPlugins } from '../utils/vuecs.ts';
 
 const noop = () => undefined;
 
@@ -62,11 +62,9 @@ async function render(
 
     const app = createSSRApp({ render: () => h(component, props) });
 
-    app.component('VCIcon', { render: () => null });
     app.use(pinia);
     app.use(router);
-    app.use(vuecs, {});
-    app.use(installOverlays);
+    installVuecsPlugins(app);
     app.use({ install }, {
         baseURL: 'http://fake.test',
         httpClient: createFakeClient({
@@ -155,21 +153,40 @@ describe('server render', () => {
     });
 
     it('renders the sign-in test callback without a verdict, leaving the stored test to the browser', async () => {
+        const path = '/admin/clients/test/callback?state=s1&code=c1';
+        const routes = buildAdminRoutes({ sections: adminSections, base: '/admin' });
+
+        // an unmatched path would render the same empty comment
+        expect(routerOf(routes).resolve(path).name).toBe(AdminRouteName.CLIENT_TEST_CALLBACK);
+
         const html = await render(RouterView, {}, {
             base: '/admin',
-            path: '/admin/clients/test/callback?state=s1&code=c1',
-            routes: buildAdminRoutes({ sections: adminSections, base: '/admin' }),
+            path,
+            routes,
         });
 
         expect(html).toBe('<!---->');
     });
 
     it.each<[string, string[]]>([
-        ['/admin/users', ['href="/admin/users/add"']],
+        // the table's own markup: no server-side loads, so no rows
+        ['/admin/users', ['href="/admin/users/add"', 'data-presentation="grid"']],
         ['/admin/users/add', ['<form']],
-        ['/admin/users/u1', ['Alpha Record</h1>', 'data-password-open']],
+        ['/admin/users/u1', ['Alpha Record</h1>', 'data-password-open', 'href="/admin/users/u1"']],
+        ['/admin/events', ['href="/admin"', 'IP address', 'aria-label="Filters"']],
+        ['/admin/events/u1', ['href="/admin/events"', 'Alpha Record</h1>']],
+        ['/admin/sessions', ['href="/admin"', 'IP address', 'Expires within 24 hours']],
+        ['/admin/sessions/u1', ['href="/admin/sessions"', 'data-session-status']],
+        ['/admin/trust-anchors/u1', ['href="/admin/trust-anchors"', 'Alpha Record</h1>']],
+        ['/admin/trust-anchors', ['href="/admin/trust-anchors/add"']],
+        ['/admin/trust-anchors/add', ['href="/admin/trust-anchors"', '<form']],
+        // the path heading carries a badge slot after the name
+        ['/admin/paths', ['href="/admin/paths/add"']],
+        ['/admin/paths/add', ['href="/admin/paths"', '<form']],
+        ['/admin/paths/u1', ['href="/admin/paths"', 'Alpha Record <!---->']],
         ...[
             ['roles', '<form'],
+            ['keys', '<form'],
             ['permissions', '<form'],
             ['scopes', '<form'],
             ['realms', '<form'],

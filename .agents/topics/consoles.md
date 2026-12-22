@@ -320,8 +320,10 @@ Second static console (`apps/client-admin-console`, served by
 default `admin-console`, `cookieSession`, `features`), same cookie-mode rule.
 
 - **The bundle is a host of `@authup/client-web-admin`**, which holds the
-  sections, their record views (`record/registry.ts`) and the record and stats
-  components; the bundle holds pages, router, guard, layouts and dashboard.
+  sections with their pages and record views (`record/registry.ts`) and the
+  route and navigation builders; the bundle holds the shell (router, guard,
+  layouts, sidebar, dashboard, login, logout, settings hand-over). Pages are
+  reached through `section.pages`, never exported, so each stays a lazy chunk.
   A url spelled in the package or a browser global in `setup` breaks another
   host (mounted under a base, or server-rendering) while this console works.
 - **One serving factory**: `defineStaticConsole({ packageName, marker,
@@ -358,12 +360,13 @@ default `admin-console`, `cookieSession`, `features`), same cookie-mode rule.
   marker `<!--admin-config-->` and vite base `/console/admin/` must match the
   bundle: a mismatched vite base serves the shell and 404s every asset with
   no error (the smoke runner follows the first script to catch it).
-- **Routing.** `src/router.ts` is an explicit table with route `meta`
-  (`requireLoggedIn` / `requireLoggedOut` / `requirePermissions` /
+- **Routing.** `src/router.ts` is the shell routes plus `buildAdminRoutes`,
+  with route `meta` (`requireLoggedIn` / `requireLoggedOut` / `requirePermissions` /
   `layout`). `createRoutingGuard` (`src/guard.ts`) applies gates over
   `route.matched` so children inherit protection. Cookie mode: a failed or
   settled-`RESTORING` resolve logs out with `revoke: false`; a `?code=` is
-  never exchanged. **The gates never call `logout()`**: in cookie mode that
+  never exchanged, nor is the one on `AdminRouteName.CLIENT_TEST_CALLBACK` in
+  either mode. **The gates never call `logout()`**: in cookie mode that
   is `DELETE /sessions/@me` on the row every surface shares. A permission
   denial goes back, or home when that would loop.
 - **Chunk-load recovery** (`installChunkLoadRecovery`,

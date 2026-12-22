@@ -5,15 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { PermissionName } from '@authup/core-kit';
+import type { PermissionName } from '@authup/core-kit';
 import {
     AdminRouteMetaKey,
-    AdminSectionName,
     adminSections,
     buildAdminRoutes,
-    buildRecordTabRoutes,
-    findAdminSection,
-    pickAdminSections,
 } from '@authup/client-web-admin';
 import type { RouteRecordRaw, Router } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
@@ -35,30 +31,10 @@ function auth(permissions?: `${PermissionName}`[]) {
     };
 }
 
-/** The four CRUD permissions of an entity family. */
-function crud(entity: string) : `${PermissionName}`[] {
-    return [
-        `${entity}_read`,
-        `${entity}_update`,
-        `${entity}_delete`,
-        `${entity}_create`,
-    ] as `${PermissionName}`[];
-}
-
-/** The tab routes of a section whose pages this app still owns. */
-function recordTabRoutes(name: AdminSectionName) : RouteRecordRaw[] {
-    const section = findAdminSection(adminSections, name);
-
-    return section ? buildRecordTabRoutes(section, '') : [];
-}
-
 /**
- * The route table. A section whose pages `@authup/client-web-admin` owns
- * comes from its route builder; the others have one entry per file of
- * `src/pages/` (laid out like the former Nuxt tree): `<section>/index.vue`
- * frames the collection routes (overview + add), `<section>/[id].vue` frames
- * the record routes (the Overview plus one route per tab, whose views the
- * section names). Every page is a lazy import, so each keeps its own chunk.
+ * The route table: the console's own shell pages, then the pages of every
+ * section, which `@authup/client-web-admin` owns and its route builder mounts.
+ * Every page is a lazy import, so each keeps its own chunk.
  */
 export const routes : RouteRecordRaw[] = [
     {
@@ -87,115 +63,7 @@ export const routes : RouteRecordRaw[] = [
         meta: auth(),
     },
 
-    // ------------------------------------------------------------
-
-    {
-        path: '/events',
-        component: () => import('./pages/events/index.vue'),
-        meta: auth([PermissionName.EVENT_READ]),
-        children: [
-            { path: '', component: () => import('./pages/events/index/index.vue') },
-        ],
-    },
-    {
-        path: '/events/:id',
-        component: () => import('./pages/events/[id]/index.vue'),
-        meta: auth([PermissionName.EVENT_READ]),
-    },
-
-    {
-        path: '/keys',
-        component: () => import('./pages/keys/index.vue'),
-        meta: auth(crud('key')),
-        children: [
-            { path: '', component: () => import('./pages/keys/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/keys/index/add.vue'),
-                meta: auth([PermissionName.KEY_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/keys/:id',
-        component: () => import('./pages/keys/[id].vue'),
-        meta: auth([PermissionName.KEY_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/keys/[id]/index.vue') },
-        ],
-    },
-
-    {
-        path: '/paths',
-        component: () => import('./pages/paths/index.vue'),
-        meta: auth(crud('path')),
-        children: [
-            { path: '', component: () => import('./pages/paths/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/paths/index/add.vue'),
-                meta: auth([PermissionName.PATH_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/paths/:id',
-        component: () => import('./pages/paths/[id].vue'),
-        meta: auth([PermissionName.PATH_UPDATE]),
-        children: [
-            { path: '', component: () => import('./pages/paths/[id]/index.vue') },
-        ],
-    },
-
-    {
-        path: '/sessions',
-        component: () => import('./pages/sessions/index.vue'),
-        meta: auth([PermissionName.SESSION_READ]),
-        children: [
-            { path: '', component: () => import('./pages/sessions/index/index.vue') },
-        ],
-    },
-    {
-        path: '/sessions/:id',
-        component: () => import('./pages/sessions/[id].vue'),
-        meta: auth([PermissionName.SESSION_READ]),
-        children: [
-            { path: '', component: () => import('./pages/sessions/[id]/index.vue') },
-            ...recordTabRoutes(AdminSectionName.SESSIONS),
-        ],
-    },
-
-    {
-        path: '/trust-anchors',
-        component: () => import('./pages/trust-anchors/index.vue'),
-        meta: auth(crud('key')),
-        children: [
-            { path: '', component: () => import('./pages/trust-anchors/index/index.vue') },
-            {
-                path: 'add',
-                component: () => import('./pages/trust-anchors/index/add.vue'),
-                meta: auth([PermissionName.KEY_CREATE]),
-            },
-        ],
-    },
-    {
-        path: '/trust-anchors/:id',
-        component: () => import('./pages/trust-anchors/[id].vue'),
-        meta: auth([PermissionName.KEY_UPDATE]),
-    },
-
-    ...buildAdminRoutes({
-        sections: pickAdminSections(adminSections, [
-            AdminSectionName.REALMS,
-            AdminSectionName.CLIENTS,
-            AdminSectionName.IDENTITY_PROVIDERS,
-            AdminSectionName.USERS,
-            AdminSectionName.ROLES,
-            AdminSectionName.PERMISSIONS,
-            AdminSectionName.SCOPES,
-            AdminSectionName.POLICIES,
-        ]),
-    }),
+    ...buildAdminRoutes({ sections: adminSections }),
 
     // deep links that match nothing land on the start page
     {

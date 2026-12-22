@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { RECORD_VIEW_TABS } from '../record/constants.ts';
 import type { AdminSection } from './types.ts';
 
 /** A view key or alias is the path segment of a route. */
@@ -28,11 +29,25 @@ export function defineAdminSection(input: AdminSection) : AdminSection {
         throw new Error(`The admin section ${input.name} has an overview page but no record page.`);
     }
 
+    const tabs = new Set<string>(RECORD_VIEW_TABS);
+    const keys = new Set<string>();
+
     for (const view of input.views ?? []) {
         for (const key of [view.key, ...(view.aliases ?? [])]) {
             if (!VIEW_KEY_REGEX.test(key)) {
                 throw new Error(`The view key "${key}" of the admin section ${input.name} must only contain a-z, 0-9 and dashes.`);
             }
+
+            // the tab route would shadow the redirect `:id/<key>`
+            if (tabs.has(key)) {
+                throw new Error(`The view key "${key}" of the admin section ${input.name} is the name of a tab.`);
+            }
+
+            if (keys.has(key)) {
+                throw new Error(`The admin section ${input.name} uses the view key "${key}" more than once.`);
+            }
+
+            keys.add(key);
         }
     }
 

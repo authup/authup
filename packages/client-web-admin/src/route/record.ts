@@ -9,9 +9,9 @@ import { defineComponent } from 'vue';
 import type { RouteLocation, RouteRecordRaw } from 'vue-router';
 import { RECORD_VIEW_TABS } from '../record/constants.ts';
 import type { RecordView } from '../record/types.ts';
-import type { AdminSection } from '../sections/types.ts';
-import { buildAdminSectionURL } from '../sections/url.ts';
+import { buildAdminSectionURL, normalizeAdminBase } from '../sections/url.ts';
 import { AdminRouteMetaKey } from './constants.ts';
+import type { RecordTabRoutesOptions } from './types.ts';
 
 /** The bare tab route: the tab page replaces it with the first visible view. */
 const TabIndex = defineComponent({ render: () => null });
@@ -22,7 +22,9 @@ const TabIndex = defineComponent({ render: () => null });
  * per-relation route and every `?view=` link onto its tab and view, so
  * bookmarks keep working.
  */
-export function buildRecordTabRoutes(section: AdminSection, base: string) : RouteRecordRaw[] {
+export function buildRecordTabRoutes(options: RecordTabRoutesOptions) : RouteRecordRaw[] {
+    const { section } = options;
+    const base = normalizeAdminBase(options.base);
     const views = section.views ?? [];
     const tabs = RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
 

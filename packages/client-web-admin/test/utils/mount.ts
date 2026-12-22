@@ -8,11 +8,7 @@
 import { provideEntityCollectionViewStore } from '@authup/client-web-components';
 import { install } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
-import vuecs from '@vuecs/core';
 import { createRouteFilterStore } from '@vuecs/filters/router';
-import installNavigation from '@vuecs/navigation';
-import installOverlays from '@vuecs/overlays';
-import installTable from '@vuecs/table';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import type { App, Component } from 'vue';
@@ -20,6 +16,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { provideAdminContext } from '../../src/context/index.ts';
 import { adminSections } from '../../src/sections/index.ts';
 import type { MountWithAdminContextOptions } from './types.ts';
+import { installVuecsPlugins } from './vuecs.ts';
 
 const noop = () => undefined;
 
@@ -51,10 +48,7 @@ export async function mountWithAdminContext(
                 pinia,
                 router,
                 { install: (app: App) => provideEntityCollectionViewStore(createRouteFilterStore(router), app) },
-                [vuecs, {}],
-                installOverlays,
-                installNavigation,
-                installTable,
+                installVuecsPlugins,
                 [{ install }, {
                     baseURL: 'http://fake.test',
                     httpClient,

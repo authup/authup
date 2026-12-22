@@ -292,6 +292,6 @@ and reversing it fails `assertSchemaMatchesEntity` at boot.
   (the callback has no actor); `identityProviderUnlinked` on delete. Metadata
   only, never tokens.
 - **UI**: account console `/connected-accounts` (strips `linkHandle` /
-  `linkError` after use); admin console tab
-  `users/[id]/identity-provider-accounts` (`AIdentityProviderAccounts`, gated
+  `linkError` after use); the users section's
+  `identity-provider-accounts` record view in `client-web-admin` (gated
   on `IDENTITY_PROVIDER_ACCOUNT_READ`).
