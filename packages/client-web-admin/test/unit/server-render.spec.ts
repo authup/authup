@@ -11,8 +11,6 @@ import { install } from '@authup/client-web-kit';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { Client } from '@authup/core-kit';
-import vuecs from '@vuecs/core';
-import installOverlays from '@vuecs/overlays';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import type { Component } from 'vue';
@@ -34,6 +32,7 @@ import { AdminRouteName, buildAdminRoutes } from '../../src/route/index.ts';
 import { adminSections } from '../../src/sections/index.ts';
 import { AEntityActivity, AStatsWindowSwitch } from '../../src/stats/index.ts';
 import { routerOf } from '../utils/routes.ts';
+import { installVuecsPlugins } from '../utils/vuecs.ts';
 
 const noop = () => undefined;
 
@@ -63,11 +62,9 @@ async function render(
 
     const app = createSSRApp({ render: () => h(component, props) });
 
-    app.component('VCIcon', { render: () => null });
     app.use(pinia);
     app.use(router);
-    app.use(vuecs, {});
-    app.use(installOverlays);
+    installVuecsPlugins(app);
     app.use({ install }, {
         baseURL: 'http://fake.test',
         httpClient: createFakeClient({

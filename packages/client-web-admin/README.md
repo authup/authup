@@ -97,6 +97,7 @@ import clientWebComponentsTheme from '@authup/client-web-components-theme';
 import { install } from '@authup/client-web-kit';
 import vuecs from '@vuecs/core';
 import { createRouteFilterStore } from '@vuecs/filters/router';
+import installForms from '@vuecs/forms';
 import installIcon from '@vuecs/icon';
 import installNavigation from '@vuecs/navigation';
 import installOverlays from '@vuecs/overlays';
@@ -115,16 +116,17 @@ export function installHostPlugins(app: App, router: Router) {
     install(app, { baseURL: 'https://auth.example.com', pinia });
 
     app.use(vuecs, { themes: [clientWebComponentsTheme()] });
+    app.use(installForms);
     app.use(installOverlays);
-    app.use(installNavigation);
     app.use(installTable);
-    app.use(installTree);
     app.use(installIcon);
+    app.use(installNavigation);
+    app.use(installTree);
 }
 ```
 
 - **One writer for the route query.** With `provideEntityCollectionViewStore`, every collection keeps its filters, sort and folder in the route query, so a filtered list survives a reload and can be linked. Without it they live in memory. Do not write the query from a second place: spreading `route.query` drops keys the store has just written.
-- **Global components.** The record views resolve `VCTable`, the folder tree `VCTree` and some titles `VCIcon` by name. Without `installTable`, `installTree` and `installIcon` they render as unknown elements.
+- **Global components.** Some components are resolved by name, so a missing install renders an unknown element: `VCFormGroup`, `VCFormInput`, `VCFormSelect` and `VCFormTextarea` in the client form, `VCTable` in the record views, `VCIcon` in titles, navigation items and breadcrumbs, `VCNavItems` in the record tabs, `VCDropdownMenuItem` in delete menus and `VCTree` in the folder tree.
 
 ### Route access
 
