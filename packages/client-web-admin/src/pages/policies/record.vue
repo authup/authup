@@ -156,7 +156,7 @@ export default defineComponent({
             class="mb-2"
         />
         <div class="mb-3">
-            <h1 class="title no-border mb-0">
+            <h1 class="a-title title no-border mb-0">
                 <VCIcon
                     name="fa6-solid:scale-balanced"
                     class="me-1"
