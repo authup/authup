@@ -23,7 +23,7 @@ import {
     RECORD_VIEW_TABS,
     useRecordTabs,
 } from '../../src/record/index.ts';
-import { AdminRouteName } from '../../src/route/index.ts';
+import { AdminRouteMetaKey, AdminRouteName } from '../../src/route/index.ts';
 import type { AdminSection } from '../../src/sections/index.ts';
 import { adminSections } from '../../src/sections/index.ts';
 import { mountWithAdminContext } from './mount.ts';
@@ -76,7 +76,7 @@ function createRecordRoutes(section: AdminSection) : RouteRecordRaw {
                             path: view.key,
                             component: ARecordViewPage,
                             props: { section: section.name, view: view.key },
-                            meta: { recordView: view.key },
+                            meta: { [AdminRouteMetaKey.RECORD_VIEW]: view.key },
                         })),
                     ],
                 })),

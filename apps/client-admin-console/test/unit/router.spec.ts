@@ -8,7 +8,7 @@
 import { PermissionName } from '@authup/core-kit';
 import type { RouteRecordRaw } from 'vue-router';
 import { describe, expect, it } from 'vitest';
-import { AdminRouteMetaKey } from '@authup/client-web-admin';
+import { AdminRouteMetaKey, AdminRouteName } from '@authup/client-web-admin';
 import { routes } from '../../src/router.ts';
 
 function walk(records: RouteRecordRaw[], prefix = '') : { path: string, permissions: string[] }[] {
@@ -47,5 +47,13 @@ describe('src/router', () => {
         for (const record of top) {
             expect(record.meta?.[AdminRouteMetaKey.REQUIRED_LOGGED_IN], record.path).toBe(true);
         }
+    });
+
+    // The guard exempts the route by this name; without it, the guard would
+    // consume the sign-in test's `?code=` as a login code.
+    it('should name the callback of the client sign-in test', () => {
+        const record = routes.find((entry) => entry.path === '/clients/test/callback');
+
+        expect(record?.name).toBe(AdminRouteName.CLIENT_TEST_CALLBACK);
     });
 });

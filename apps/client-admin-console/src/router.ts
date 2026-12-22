@@ -27,7 +27,7 @@ declare module 'vue-router' {
         [AdminRouteMetaKey.REQUIRED_PERMISSIONS]?: string[],
         layout?: 'default' | 'auth',
         /** The key of the record view a route opens. */
-        recordView?: string,
+        [AdminRouteMetaKey.RECORD_VIEW]?: string,
     }
 }
 
@@ -95,7 +95,7 @@ function recordTabRoutes(section: AdminSectionName) : RouteRecordRaw[] {
                         path: view.key,
                         component: ARecordViewPage,
                         props: { section, view: view.key },
-                        meta: { recordView: view.key },
+                        meta: { [AdminRouteMetaKey.RECORD_VIEW]: view.key },
                     })),
                     ...tabViews.flatMap((view) => (view.aliases ?? []).map((alias) : RouteRecordRaw => ({
                         path: alias,

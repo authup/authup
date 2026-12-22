@@ -11,6 +11,7 @@ import type { ComputedRef, Ref } from 'vue';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { injectAdminContext } from '../context/index.ts';
+import { AdminRouteMetaKey } from '../route/index.ts';
 import { RECORD_VIEW_TABS } from './constants.ts';
 import type { RecordView, VisibleViews } from './types.ts';
 
@@ -71,7 +72,7 @@ export function useRecordTabs(section: string, entityId: Ref<string | undefined>
 
 /**
  * The record view the current route opens, read from the deepest matched
- * route's `meta.recordView`.
+ * route's `AdminRouteMetaKey.RECORD_VIEW` meta.
  */
 export function useRecordViewRoute(section: string) : ComputedRef<RecordView | undefined> {
     const route = useRoute();
@@ -79,7 +80,7 @@ export function useRecordViewRoute(section: string) : ComputedRef<RecordView | u
 
     return computed(() => {
         const key = [...route.matched].reverse()
-            .map((record) => record.meta.recordView)
+            .map((record) => record.meta[AdminRouteMetaKey.RECORD_VIEW])
             .find((value) => typeof value === 'string');
 
         return key ? views.find((view) => view.key === key) : undefined;
