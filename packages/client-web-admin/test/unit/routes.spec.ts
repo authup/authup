@@ -120,6 +120,12 @@ describe('admin routes', () => {
         });
     });
 
+    it('refuses an overview page without a record page', () => {
+        const users = findAdminSection(adminSections, 'users')!;
+
+        expect(() => defineAdminSection({ ...users, pages: { ...users.pages!, record: undefined } })).toThrow();
+    });
+
     it.each(['a/b', 'A', ''])('refuses the view key "%s", which is not a url segment', (key) => {
         const users = findAdminSection(adminSections, 'users')!;
         const view = users.views![0];

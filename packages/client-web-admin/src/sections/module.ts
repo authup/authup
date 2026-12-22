@@ -23,6 +23,11 @@ export function defineAdminSection(input: AdminSection) : AdminSection {
         throw new Error(`The path of the admin section ${input.name} must not contain a slash.`);
     }
 
+    // the overview fills the record frame: without one it would get no route
+    if (input.pages?.overview && !input.pages.record) {
+        throw new Error(`The admin section ${input.name} has an overview page but no record page.`);
+    }
+
     for (const view of input.views ?? []) {
         for (const key of [view.key, ...(view.aliases ?? [])]) {
             if (!VIEW_KEY_REGEX.test(key)) {

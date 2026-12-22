@@ -9,8 +9,8 @@ import { useTranslate } from '@ilingo/vue';
 import type { User } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
 import { VCIcon } from '@vuecs/icon';
-import { VCBreadcrumb, VCNavItems } from '@vuecs/navigation';
-import type { Component, Ref } from 'vue';
+import { VCBreadcrumb } from '@vuecs/navigation';
+import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -24,16 +24,15 @@ import {
     useSectionURLs,
 } from '../../composables/index.ts';
 import { injectAdminContext } from '../../context/index.ts';
+import RecordTabBar from '../../record/RecordTabBar.vue';
 import { useRecordTabs, useRecordViewCrumb } from '../../record/index.ts';
 import { AdminSectionName } from '../../sections/name.ts';
 
 export default defineComponent({
     components: {
+        RecordTabBar,
         VCBreadcrumb,
         VCIcon,
-        // widened: its props name a type @vuecs/navigation does not export,
-        // which the declaration of this page could not reference (TS2883)
-        VCNavItems: VCNavItems as Component,
     },
     async setup() {
         const toast = useAdminToast();
@@ -144,15 +143,10 @@ export default defineComponent({
                 {{ heading.subTitle }}
             </p>
         </div>
-        <div
-            class="mb-2"
+        <RecordTabBar
+            :items="items"
             data-record-tabs
-        >
-            <VCNavItems
-                :data="items"
-                variant="pills"
-            />
-        </div>
+        />
 
         <div>
             <RouterView
