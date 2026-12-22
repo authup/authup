@@ -21,7 +21,7 @@ const SESSION_ID = '3c2b1a09-8f7e-4d6c-8b5a-493827161504';
 
 const show = vi.hoisted(() => vi.fn());
 
-vi.mock('../../src/composables/toast.ts', () => ({ useToast: () => ({ show }) }));
+vi.mock('../../src/composables/toast.ts', () => ({ useAdminToast: () => ({ show }) }));
 
 vi.mock('@vuecs/overlays', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),

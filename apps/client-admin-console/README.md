@@ -23,7 +23,7 @@
 
 ## Where it fits
 
-The package ships `dist/` and nothing else: no server, no binary. [`@authup/server-admin-console`](https://github.com/authup/authup/tree/master/apps/server-admin-console) depends on it and serves it at `<publicUrl>/console/admin`, which is what `authup start` does. The landing page is a dashboard over the security event log; the sections cover realms, users, clients, paths, roles, permissions, policies, scopes, identity providers, keys, trusted CAs, sessions and events. Self-service (profile, password, second factors) lives in the account console, which this console links to.
+The package ships `dist/` and nothing else: no server, no binary. [`@authup/server-admin-console`](https://github.com/authup/authup/tree/master/apps/server-admin-console) depends on it and serves it at `<publicUrl>/console/admin`, which is what `authup start` does. The landing page is a dashboard over the security event log; the sections cover realms, users, clients, paths, roles, permissions, policies, scopes, identity providers, keys, trusted CAs, sessions and events. Self-service (profile, password, second factors) lives in the account console, which this console links to. The section registry, record views and statistics components come from [`@authup/client-web-admin`](https://github.com/authup/authup/tree/master/packages/client-web-admin), for apps that mount them into their own shell.
 
 Install it directly only to host the console on another static host, or to substitute a fork of it through `adminConsole.path`.
 

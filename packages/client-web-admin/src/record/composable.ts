@@ -11,15 +11,16 @@ import type { ComputedRef, Ref } from 'vue';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { injectAdminContext } from '../context/index.ts';
-import { RECORD_VIEW_TABS } from './constants.ts';
-import type { RecordView, VisibleViews } from './types.ts';
+import { AdminRouteMetaKey } from '../route/index.ts';
+import { ADMIN_RECORD_VIEW_TABS } from './constants.ts';
+import type { AdminRecordView, AdminVisibleViews } from './types.ts';
 
 /**
  * The record views of a section the actor may see, none for a section that
  * is not mounted. Resolves the context and permissions through `inject()`,
  * so it has to run synchronously in `setup()`.
  */
-export function useVisibleViews(section: string) : VisibleViews {
+export function useVisibleViews(section: string) : AdminVisibleViews {
     const views = injectAdminContext().findSection(section)?.views ?? [];
     const names = [...new Set(views.flatMap((view) => view.permissions ?? []))];
     const checks = new Map(names.map((name) => [name, usePermissionCheckState({ name })]));
@@ -52,7 +53,7 @@ export function useRecordTabs(section: string, entityId: Ref<string | undefined>
 
         return [
             { name: translations.overview, url: overviewURL },
-            ...RECORD_VIEW_TABS
+            ...ADMIN_RECORD_VIEW_TABS
                 .filter((tab) => visible.value.some((view) => view.tab === tab))
                 .map((tab) => {
                     const url = context.buildRecordURL(section, id, tab);
@@ -71,15 +72,15 @@ export function useRecordTabs(section: string, entityId: Ref<string | undefined>
 
 /**
  * The record view the current route opens, read from the deepest matched
- * route's `meta.recordView`.
+ * route's `AdminRouteMetaKey.RECORD_VIEW` meta.
  */
-export function useRecordViewRoute(section: string) : ComputedRef<RecordView | undefined> {
+export function useRecordViewRoute(section: string) : ComputedRef<AdminRecordView | undefined> {
     const route = useRoute();
     const views = injectAdminContext().findSection(section)?.views ?? [];
 
     return computed(() => {
         const key = [...route.matched].reverse()
-            .map((record) => record.meta.recordView)
+            .map((record) => record.meta[AdminRouteMetaKey.RECORD_VIEW])
             .find((value) => typeof value === 'string');
 
         return key ? views.find((view) => view.key === key) : undefined;

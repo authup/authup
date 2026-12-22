@@ -31,7 +31,7 @@
 npm install @authup/client-web-components-theme @vuecs/core @vuecs/design @vuecs/theme-tailwind @vuecs/tree tailwindcss
 ```
 
-The `@vuecs/*` packages and `tailwindcss` (`^4.3.2`) are peer dependencies. `@authup/client-web-kit` is an optional peer, declared so a pnpm install places it next to this package where the stylesheet looks for its class strings. You need a Tailwind v4 build step, for example `@tailwindcss/vite`. The package is ESM-only; build tooling needs Node.js `>=26.0.0`.
+The `@vuecs/*` packages and `tailwindcss` (`^4.3.2`) are peer dependencies. `@authup/client-web-components` and `@authup/client-web-admin` are optional peers, declared so a pnpm install places them next to this package where the stylesheet looks for their class strings. You need a Tailwind v4 build step, for example `@tailwindcss/vite`. The package is ESM-only; build tooling needs Node.js `>=26.0.0`.
 
 ## Usage
 
@@ -67,7 +67,7 @@ export default defineConfig({
 - The bare import resolves through the package's `style` export condition to `assets/css/index.css`; `@authup/client-web-components-theme/index.css` names the same file for a CSS array (Vite, Nuxt `css`).
 - That one file pulls in `tailwindcss`, `@vuecs/design` (the `--vc-color-*` tokens), `@vuecs/theme-tailwind` (which binds Tailwind's colors onto them) and `@vuecs/tree/style.css`.
 - **It must go through Tailwind.** The CSS ships as source with `@import`, `@source` and `@custom-variant` directives; linked directly into a page, nothing in it resolves.
-- It scans this package, the installed `@authup/client-web-kit` and `@vuecs/*` for class names. Add `@source` lines for your own templates in your CSS entry.
+- It scans this package, the installed `@authup/client-web-components`, `@authup/client-web-admin` and `@vuecs/*` for class names. Add `@source` lines for your own templates in your CSS entry.
 
 ### Override a token
 

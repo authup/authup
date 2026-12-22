@@ -5,16 +5,19 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-/** The route meta keys the routing guard and the record links read. */
+/** The route meta keys the routing guard, the record links and the record views read. */
 export enum AdminRouteMetaKey {
     REQUIRED_LOGGED_IN = 'requireLoggedIn',
     REQUIRED_LOGGED_OUT = 'requireLoggedOut',
 
     REQUIRED_PERMISSIONS = 'requirePermissions',
+
+    /** The key of the record view a route opens. */
+    RECORD_VIEW = 'recordView',
 }
 
 /** The names of the routes a component of this package links to. */
 export enum AdminRouteName {
     /** Where the authorization server sends the result of a client's sign-in test. */
-    CLIENT_TEST_CALLBACK = 'client-test-callback',
+    CLIENT_TEST_CALLBACK = 'authup-admin:client-test-callback',
 }

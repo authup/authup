@@ -39,7 +39,7 @@ function variantToColor(variant?: ToastShowOptions['variant']): VuecsColor {
     }
 }
 
-export function useToast() : { show(el: string | ToastShowOptions, options?: ToastShowOptions): void } {
+export function useAdminToast() : { show(el: string | ToastShowOptions, options?: ToastShowOptions): void } {
     const toast = useVuecsToast();
 
     function showImpl(opts: ToastShowOptions) {

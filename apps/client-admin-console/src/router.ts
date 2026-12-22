@@ -7,12 +7,12 @@
 
 import { PermissionName } from '@authup/core-kit';
 import {
+    ADMIN_RECORD_VIEW_TABS,
     ARecordTabPage,
     ARecordViewPage,
     AdminRouteMetaKey,
     AdminRouteName,
     AdminSectionName,
-    RECORD_VIEW_TABS,
     adminSections,
     findAdminSection,
 } from '@authup/client-web-admin';
@@ -27,7 +27,7 @@ declare module 'vue-router' {
         [AdminRouteMetaKey.REQUIRED_PERMISSIONS]?: string[],
         layout?: 'default' | 'auth',
         /** The key of the record view a route opens. */
-        recordView?: string,
+        [AdminRouteMetaKey.RECORD_VIEW]?: string,
     }
 }
 
@@ -63,7 +63,7 @@ const TabIndex = defineComponent({ render: () => null });
  */
 function recordTabRoutes(section: AdminSectionName) : RouteRecordRaw[] {
     const views = findAdminSection(adminSections, section)?.views ?? [];
-    const tabs = RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
+    const tabs = ADMIN_RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
 
     return [
         ...tabs.map((tab) : RouteRecordRaw => {
@@ -95,7 +95,7 @@ function recordTabRoutes(section: AdminSectionName) : RouteRecordRaw[] {
                         path: view.key,
                         component: ARecordViewPage,
                         props: { section, view: view.key },
-                        meta: { recordView: view.key },
+                        meta: { [AdminRouteMetaKey.RECORD_VIEW]: view.key },
                     })),
                     ...tabViews.flatMap((view) => (view.aliases ?? []).map((alias) : RouteRecordRaw => ({
                         path: alias,

@@ -7,21 +7,21 @@
 
 import type { RecordSummaryLoader } from '@authup/client-web-components';
 import type { Component, Ref } from 'vue';
-import type { NavigationItemTranslation } from '../sections/types.ts';
+import type { AdminSectionLabel } from '../sections/types.ts';
 
 /** The tabs a record detail page may carry, in render order after Overview. */
-export type RecordTab = 'overview' | 'access' | 'security' | 'activity';
+export type AdminRecordTab = 'overview' | 'access' | 'security' | 'activity';
 
 /** The tabs that hold record views (everything but Overview). */
-export type RecordViewTab = Exclude<RecordTab, 'overview'>;
+export type AdminRecordViewTab = Exclude<AdminRecordTab, 'overview'>;
 
-export type RecordView = {
+export type AdminRecordView = {
     /** The path segment of the view's route under its tab. */
     key: string,
     /** Retired keys of the view: their links redirect to it. */
     aliases?: string[],
-    tab: RecordViewTab,
-    label: NavigationItemTranslation,
+    tab: AdminRecordViewTab,
+    label: AdminSectionLabel,
     /** The view is visible when the actor holds any of them; none means always. */
     permissions?: string[],
     /** Receives the record as `entity`. */
@@ -32,13 +32,13 @@ export type RecordView = {
      */
     props?: Record<string, unknown> | ((entity: { id: string }) => Record<string, unknown>),
     /** Titles the Overview panel when it differs from the view's own label. */
-    summaryLabel?: NavigationItemTranslation,
+    summaryLabel?: AdminSectionLabel,
     /** Feeds the Overview panel; a view without one gets no panel. */
     summary?: RecordSummaryLoader,
 };
 
-export type VisibleViews = {
-    views: Ref<RecordView[]>,
+export type AdminVisibleViews = {
+    views: Ref<AdminRecordView[]>,
     /** Whether every permission check has answered, so `views` is final. */
     settled: Ref<boolean>,
 };

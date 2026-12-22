@@ -6,7 +6,7 @@
  */
 
 import { injectAdminContext } from '../context/index.ts';
-import type { AdminSectionURLs } from '../sections/index.ts';
+import type { AdminSectionURLs } from '../sections/types.ts';
 
 /**
  * The collection urls of a mounted section, under the admin base. Resolves

@@ -12,7 +12,7 @@ import type { Ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { injectAdminContext } from '../context/index.ts';
 import { AdminRouteMetaKey } from '../route/index.ts';
-import { AdminSectionName } from '../sections/index.ts';
+import { AdminSectionName } from '../sections/name.ts';
 
 /** The section whose record page shows a record of the type. */
 const RECORD_SECTIONS : Partial<Record<`${EntityType}`, AdminSectionName>> = {

@@ -35,7 +35,7 @@ import {
 } from 'vue';
 import { omitRecord } from '@authup/kit';
 import { useRoute, useRouter } from 'vue-router';
-import { useErrorToast } from '../composables/index.ts';
+import { useAdminErrorToast } from '../composables/index.ts';
 import { injectAdminContext } from '../context/index.ts';
 import { AdminRouteName } from '../route/index.ts';
 import {
@@ -86,7 +86,7 @@ export default defineComponent({
         const { config } = injectAdminContext();
         const router = useRouter();
         const route = useRoute();
-        const errorToast = useErrorToast();
+        const errorToast = useAdminErrorToast();
 
         const translateEntityName = useEntityNameTranslator();
         const scopeLabel = (scope: Scope) => translateEntityName(EntityType.SCOPE, scope);

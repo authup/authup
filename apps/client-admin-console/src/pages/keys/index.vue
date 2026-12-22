@@ -15,10 +15,10 @@ import { useTranslate } from '@ilingo/vue';
 import { AContentAction } from '@authup/client-web-components';
 import {
     AdminSectionName,
-    useErrorToast,
+    useAdminErrorToast,
+    useAdminToast,
     useSectionBreadcrumb,
     useSectionURLs,
-    useToast,
 } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
@@ -34,8 +34,8 @@ export default defineComponent({
         const breadcrumbItems = useSectionBreadcrumb(AdminSectionName.KEYS, { add: true });
         const sectionUrls = useSectionURLs(AdminSectionName.KEYS);
 
-        const toast = useToast();
-        const errorToast = useErrorToast();
+        const toast = useAdminToast();
+        const errorToast = useAdminErrorToast();
         const handleFailed = (e: Error) => errorToast.show(e);
 
         const hasAddPermission = usePermissionCheck({ name: PermissionName.KEY_CREATE });

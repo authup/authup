@@ -6,10 +6,10 @@
  */
 
 import { useErrorTranslator } from '@authup/client-web-kit';
-import { useToast } from './toast.ts';
+import { useAdminToast } from './toast.ts';
 
 /**
- * Sibling of `useToast()` for errors: returns `{ show }`, where
+ * Sibling of `useAdminToast()` for errors: returns `{ show }`, where
  * `show(error)` surfaces a caught error as a localized warning toast.
  * Centralizes the `toast.show({ variant: 'warning', body: e.message })`
  * block every entity page repeated, now routed through
@@ -18,11 +18,11 @@ import { useToast } from './toast.ts';
  * MUST be called synchronously during `setup()` (before any `await` in an
  * `async setup`): `useErrorTranslator()` resolves the ilingo instance via
  * `inject()`, which throws once the setup context is lost after an await.
- * `useToast()` is captured here too so the returned `show` injects nothing.
+ * `useAdminToast()` is captured here too so the returned `show` injects nothing.
  */
-export function useErrorToast() : { show(error: unknown): Promise<void> } {
+export function useAdminErrorToast() : { show(error: unknown): Promise<void> } {
     const translateError = useErrorTranslator();
-    const toast = useToast();
+    const toast = useAdminToast();
 
     return {
         show: async (error: unknown) => {

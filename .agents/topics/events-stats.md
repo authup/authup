@@ -242,7 +242,7 @@ central PII write boundary.
   always from raw events.
 - **Admin UI** (`apps/client-admin-console`).
   - The dashboard (`src/pages/index.vue`) reads `useEventStats` /
-    `useEntityStats` (`src/composables/entity-stats.ts`), scoped by the realm
+    `useEntityStats` (both `@authup/client-web-admin`), scoped by the realm
     switcher (`realmId: [<realm>, null]`), with `ENTITY_STATS_WINDOWS`. The
     chart (`components/dashboard/EventVolumeChart.vue`) colours series with
     theme tokens read by `readThemeToken` (a canvas cannot read CSS), re-read
@@ -254,11 +254,11 @@ central PII write boundary.
     raises `forbidden` on 403 instead of `onError`. Tiles render only once
     answered (never a fabricated 0).
   - Entity list pages open their `#header` slot with
-    `components/stats/EntityActivity.vue` (as the first child, not a sibling
+    `client-web-admin`'s `AEntityActivity` (as the first child, not a sibling
     root, so `@failed` falls through): Total from the entity's `@stats`, plus
     Created / Updated / Deleted from the entity-CRUD audit rows. These follow
     the realm switcher only, need `event_read` (else dropped and paused), and
-    use `StatsWindowSwitch.vue`, which disables a window the event read does
+    use `AStatsWindowSwitch`, which disables a window the event read does
     not cover (`isStatsWindowCovered`) instead of under-counting.
 - **Retention sweep.** `components/event-cleaner` deletes
   `expiring = true AND expiresAt < now` in batches

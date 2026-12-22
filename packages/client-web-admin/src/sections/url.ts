@@ -14,9 +14,8 @@ export function normalizeAdminBase(base: string = '') : string {
     return segments.length > 0 ? `/${segments.join('/')}` : '';
 }
 
-/** `base` is expected in the form {@see normalizeAdminBase} returns. */
 export function buildAdminSectionURL(base: string, section: AdminSection, ...segments: string[]) : string {
-    return `${base}/${[section.path, ...segments].join('/')}`;
+    return `${normalizeAdminBase(base)}/${[section.path, ...segments].join('/')}`;
 }
 
 /**

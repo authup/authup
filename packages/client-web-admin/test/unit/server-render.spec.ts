@@ -15,10 +15,12 @@ import installOverlays from '@vuecs/overlays';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import type { Component } from 'vue';
-import { createSSRApp, h } from 'vue';
+import { createSSRApp, defineComponent, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { createMemoryHistory, createRouter } from 'vue-router';
+import { useSectionBreadcrumb } from '../../src/composables/index.ts';
 import { provideAdminContext } from '../../src/context/index.ts';
+import type { AdminContextOptions } from '../../src/context/index.ts';
 import ClientSignInTest from '../../src/record/ClientSignInTest.vue';
 import { ARealmCounts, ARecordSummaries, ARecordViewNav } from '../../src/record/index.ts';
 import { AdminRouteName } from '../../src/route/index.ts';
@@ -27,7 +29,11 @@ import { AEntityActivity, AStatsWindowSwitch } from '../../src/stats/index.ts';
 
 const noop = () => undefined;
 
-async function render(component: Component, props: Record<string, unknown>) {
+async function render(
+    component: Component,
+    props: Record<string, unknown>,
+    options: Partial<Pick<AdminContextOptions, 'base' | 'sections'>> & { path?: string } = {},
+) {
     const pinia = createPinia();
     const router = createRouter({
         history: createMemoryHistory(),
@@ -35,10 +41,10 @@ async function render(component: Component, props: Record<string, unknown>) {
             path: '/clients/test/callback',
             name: AdminRouteName.CLIENT_TEST_CALLBACK,
             component: {},
-        }, { path: '/', component: {} }],
+        }, { path: '/:path(.*)*', component: {} }],
     });
 
-    await router.push('/');
+    await router.push(options.path ?? '/');
 
     const app = createSSRApp({ render: () => h(component, props) });
 
@@ -67,7 +73,11 @@ async function render(component: Component, props: Record<string, unknown>) {
         cookieSet: noop,
         cookieUnset: noop,
     });
-    provideAdminContext(app, { sections: adminSections, config: { apiUrl: 'http://fake.test' } });
+    provideAdminContext(app, {
+        sections: options.sections ?? adminSections,
+        config: { apiUrl: 'http://fake.test' },
+        base: options.base,
+    });
 
     return renderToString(app);
 }
@@ -86,6 +96,34 @@ describe('server render', () => {
     ])('renders %s without a DOM', async (_name, component, props) => {
         expect(typeof window).toBe('undefined');
         await expect(render(component, props)).resolves.toBeTypeOf('string');
+    });
+
+    it('renders record summaries on the server with prefixed urls', async () => {
+        // a server render has no permission verdict yet, so a gated view stays hidden
+        const sections = adminSections.map((section) => ({
+            ...section,
+            views: section.views?.map((view) => ({ ...view, permissions: undefined })),
+        }));
+
+        const html = await render(ARecordSummaries, { section: 'users', entityId: 'u1' }, { base: '/admin', sections });
+
+        expect(html).toContain('href="/admin/users/u1/access/roles"');
+        expect(html).not.toContain('"/users/u1');
+    });
+
+    it('renders the breadcrumb on the server', async () => {
+        const Probe = defineComponent({
+            setup() {
+                const items = useSectionBreadcrumb('roles');
+
+                return () => h('nav', items.value.map((item) => h('a', { href: item.to as string }, item.label)));
+            },
+        });
+
+        const html = await render(Probe, {}, { base: '/admin', path: '/admin/roles' });
+
+        expect(html).toContain('href="/admin"');
+        expect(html).toContain('href="/admin/roles"');
     });
 
     it('renders the sign-in test without a DOM, leaving the callback to the browser', async () => {

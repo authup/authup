@@ -21,7 +21,7 @@ import { VCAlert } from '@vuecs/elements';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import LogoSVG from '../../components/svg/LogoSVG.ts';
-import { useErrorToast } from '@authup/client-web-admin';
+import { useAdminErrorToast } from '@authup/client-web-admin';
 import { injectAdminConsoleConfig } from '../../di.ts';
 import { LOGIN_REDIRECT_OPTIONS } from '../../redirect.ts';
 
@@ -32,7 +32,7 @@ export default defineComponent({
         VCAlert,
     },
     setup() {
-        const errorToast = useErrorToast();
+        const errorToast = useAdminErrorToast();
         const config = injectAdminConsoleConfig();
         const route = useRoute();
 

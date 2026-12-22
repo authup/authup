@@ -14,9 +14,9 @@ import {
     buildEntityBreadcrumb,
     buildRecordHeading,
     replaceRecordKeyWithId,
-    useErrorToast,
+    useAdminErrorToast,
+    useAdminToast,
     useSectionBreadcrumb,
-    useToast,
 } from '@authup/client-web-admin';
 import { VCBadge } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
@@ -32,8 +32,8 @@ export default defineComponent({
         VCIcon,
     },
     async setup() {
-        const toast = useToast();
-        const errorToast = useErrorToast();
+        const toast = useAdminToast();
+        const errorToast = useAdminErrorToast();
         const handleFailed = (e: Error) => errorToast.show(e);
         const route = useRoute();
         const router = useRouter();

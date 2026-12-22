@@ -7,13 +7,13 @@
 
 import type { App } from 'vue';
 import { inject } from 'vue';
-import type { AdminSection, AdminSectionURLs } from '../sections/index.ts';
+import type { AdminSection, AdminSectionURLs } from '../sections/types.ts';
+import { findAdminSection } from '../sections/module.ts';
 import {
     buildAdminSectionURL,
     buildAdminSectionURLs,
-    findAdminSection,
     normalizeAdminBase,
-} from '../sections/index.ts';
+} from '../sections/url.ts';
 import type {
     AdminBreadcrumbRoot,
     AdminContextConfig,

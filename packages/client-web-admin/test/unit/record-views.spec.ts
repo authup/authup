@@ -19,7 +19,7 @@ import {
     vi,
 } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import type { VisibleViews } from '../../src/record/index.ts';
+import type { AdminVisibleViews } from '../../src/record/index.ts';
 import { useRecordTabs, useVisibleViews } from '../../src/record/index.ts';
 import { adminSections, defineAdminSection, findAdminSection } from '../../src/sections/index.ts';
 import type { MountWithAdminContextOptions } from '../utils/index.ts';
@@ -315,7 +315,7 @@ describe('src/record/composable', () => {
         const users = findAdminSection(adminSections, 'users')!;
         const trimmed = defineAdminSection({ ...users, views: users.views!.filter((view) => view.key !== 'authenticators') });
 
-        const { views } = await withSetup<VisibleViews>(() => useVisibleViews('users'), { sections: [trimmed] });
+        const { views } = await withSetup<AdminVisibleViews>(() => useVisibleViews('users'), { sections: [trimmed] });
         const security = views.value.filter((view) => view.tab === 'security').map((view) => view.key);
 
         expect(security).toEqual(['sessions', 'identity-provider-accounts']);

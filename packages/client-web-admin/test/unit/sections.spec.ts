@@ -57,6 +57,12 @@ describe('sections', () => {
         expect(buildAdminSectionURL('/admin', users, 'abc', 'access')).toBe('/admin/users/abc/access');
     });
 
+    it.each(['/admin/', 'admin'])('normalizes the base "%s" of a section url', (base) => {
+        const users = findAdminSection(adminSections, 'users')!;
+
+        expect(buildAdminSectionURL(base, users, 'abc')).toBe('/admin/users/abc');
+    });
+
     it('refuses a path with a slash and an empty name', () => {
         const users = findAdminSection(adminSections, 'users')!;
 

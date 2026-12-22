@@ -7,12 +7,12 @@
 
 import { describe, expect, it } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import type { RecordNamed } from '../../src/composables/types.ts';
+import type { AdminRecordNamed } from '../../src/composables/types.ts';
 import { buildRecordHeading, replaceRecordKeyWithId } from '../../src/composables/record.ts';
 
 const ID = '4f0f6f2c-4a0b-4f4a-9a3f-4b7d4b4a1f11';
 
-const localizeName = (entity: RecordNamed) => (entity.name === 'client_create' && entity.builtIn ?
+const localizeName = (entity: AdminRecordNamed) => (entity.name === 'client_create' && entity.builtIn ?
     'Create clients' :
     entity.name || '');
 
@@ -64,5 +64,18 @@ describe('replaceRecordKeyWithId', () => {
         await replaceRecordKeyWithId(router, router.currentRoute.value, ID);
 
         expect(router.currentRoute.value.fullPath).toBe(`${base}/users/${ID}/access?page=2`);
+    });
+
+    it.each([':id()', ':id([^/]+)'])('replaces the key when the route declares %s', async (param) => {
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: `/admin/users/${param}/access`, component: {} }],
+        });
+
+        await router.push('/admin/users/users/access?page=2');
+
+        await replaceRecordKeyWithId(router, router.currentRoute.value, ID);
+
+        expect(router.currentRoute.value.fullPath).toBe(`/admin/users/${ID}/access?page=2`);
     });
 });

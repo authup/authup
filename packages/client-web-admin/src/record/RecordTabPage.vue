@@ -4,7 +4,7 @@ import { computed, defineComponent, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { injectAdminContext } from '../context/index.ts';
 import { useRecordViewRoute, useVisibleViews } from './composable.ts';
-import type { RecordViewTab } from './types.ts';
+import type { AdminRecordViewTab } from './types.ts';
 import RecordViewNav from './RecordViewNav.vue';
 
 /**
@@ -21,7 +21,7 @@ export default defineComponent({
             required: true,
         },
         tab: {
-            type: String as PropType<RecordViewTab>,
+            type: String as PropType<AdminRecordViewTab>,
             required: true,
         },
         entity: {

@@ -21,7 +21,7 @@ import type { MaybeRefOrGetter, Ref } from 'vue';
  * the current path is appended, so a page may declare several and let the
  * router decide.
  */
-export type BreadcrumbChild = {
+export type AdminBreadcrumbChild = {
     url: string,
     label: string,
     icon?: string
@@ -34,7 +34,7 @@ export type SectionBreadcrumbOptions = {
      */
     add?: boolean,
     /** Further leaf crumbs, each shown only on its own route. */
-    children?: BreadcrumbChild[]
+    children?: AdminBreadcrumbChild[]
 };
 
 /** A crumb between the section and the record, one folder of its path. */
@@ -75,7 +75,7 @@ export type EntityBreadcrumbContext = {
     }
 };
 
-export type RecordNamed = {
+export type AdminRecordNamed = {
     id?: string | null,
     name?: string | null,
     displayName?: string | null,
