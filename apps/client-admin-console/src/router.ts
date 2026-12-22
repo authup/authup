@@ -6,17 +6,20 @@
  */
 
 import { PermissionName } from '@authup/core-kit';
-import { AdminSectionName } from '@authup/client-web-admin';
+import {
+    AdminRouteMetaKey,
+    AdminSectionName,
+} from '@authup/client-web-admin';
 import type { RouteRecordRaw, Router } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
 import { defineComponent } from 'vue';
-import { LayoutKey, RECORD_VIEW_TABS, RecordViewSections } from './config/layout/index.ts';
+import { RECORD_VIEW_TABS, RecordViewSections } from './config/layout/index.ts';
 
 declare module 'vue-router' {
     interface RouteMeta {
-        [LayoutKey.REQUIRED_LOGGED_IN]?: boolean,
-        [LayoutKey.REQUIRED_LOGGED_OUT]?: boolean,
-        [LayoutKey.REQUIRED_PERMISSIONS]?: string[],
+        [AdminRouteMetaKey.REQUIRED_LOGGED_IN]?: boolean,
+        [AdminRouteMetaKey.REQUIRED_LOGGED_OUT]?: boolean,
+        [AdminRouteMetaKey.REQUIRED_PERMISSIONS]?: string[],
         layout?: 'default' | 'auth',
         /** The key of the record view a route opens. */
         recordView?: string,
@@ -29,8 +32,8 @@ declare module 'vue-router' {
  */
 function auth(permissions?: `${PermissionName}`[]) {
     return {
-        [LayoutKey.REQUIRED_LOGGED_IN]: true,
-        ...(permissions ? { [LayoutKey.REQUIRED_PERMISSIONS]: permissions } : {}),
+        [AdminRouteMetaKey.REQUIRED_LOGGED_IN]: true,
+        ...(permissions ? { [AdminRouteMetaKey.REQUIRED_PERMISSIONS]: permissions } : {}),
     };
 }
 
@@ -127,7 +130,7 @@ export const routes : RouteRecordRaw[] = [
     {
         path: '/login',
         component: () => import('./pages/login/index.vue'),
-        meta: { [LayoutKey.REQUIRED_LOGGED_OUT]: true, layout: 'auth' },
+        meta: { [AdminRouteMetaKey.REQUIRED_LOGGED_OUT]: true, layout: 'auth' },
     },
     {
         path: '/login/callback',

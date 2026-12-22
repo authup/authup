@@ -19,16 +19,14 @@
  * matching field (`duration`, etc.).
  *
  * Per-toast `position` is intentionally dropped — the new vuecs toast
- * model puts position on the `<VCToaster>` viewport (see
- * `apps/client-admin-console/components/footer.vue`).
+ * model puts position on the `<VCToaster>` viewport,
+ * which the host's shell renders.
  */
 import { isObject } from '@authup/kit';
 import { useToast as useVuecsToast } from '@vuecs/overlays';
+import type { LegacyVariant, ToastShowOptions, VuecsColor } from './types.ts';
 
-type LegacyVariant = 'success' | 'danger' | 'warning' | 'info' | 'primary' | 'secondary' | 'light' | 'dark';
-type VuecsColor = 'neutral' | 'primary' | 'info' | 'success' | 'warning' | 'error';
-
-function variantToColor(variant?: string): VuecsColor {
+function variantToColor(variant?: LegacyVariant): VuecsColor {
     switch (variant) {
         case 'success': return 'success';
         case 'warning': return 'warning';
@@ -39,15 +37,7 @@ function variantToColor(variant?: string): VuecsColor {
     }
 }
 
-type ToastShowOptions = {
-    body?: string;
-    title?: string;
-    variant?: LegacyVariant;
-    position?: string;
-    [key: string]: unknown;
-};
-
-export function useToast() {
+export function useToast() : { show(el: string | ToastShowOptions, options?: ToastShowOptions): void } {
     const toast = useVuecsToast();
 
     function showImpl(opts: ToastShowOptions) {

@@ -21,7 +21,7 @@ import type {
     EntityStats,
     EntityStatsResponseLike,
     EntityStatsWindowEntry,
-} from '../../src/composables/entity-stats.ts';
+} from '../../src/composables/types.ts';
 import {
     ENTITY_STATS_WINDOWS,
     buildStatsWindowStart,

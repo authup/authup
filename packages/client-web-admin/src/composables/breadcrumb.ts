@@ -13,37 +13,20 @@ import {
     TranslatorTranslationAppKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
-import type { AdminSectionName } from '@authup/client-web-admin';
-import { adminSections, buildAdminSectionURLs, findAdminSection } from '@authup/client-web-admin';
-import type { BreadcrumbItem, NavigationItem } from '@vuecs/navigation';
+import type { BreadcrumbItem } from '@vuecs/navigation';
 import type { ComputedRef } from 'vue';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import { injectAdminContext } from '../context/index.ts';
+import type {
+    BreadcrumbChild,
+    EntityBreadcrumbAncestor,
+    EntityBreadcrumbContext,
+    SectionBreadcrumbOptions,
+} from './types.ts';
 
-const HOME_URL = '/';
 const HOME_ICON = 'fa6-solid:house';
 const ADD_ICON = 'fa6-solid:plus';
-
-/**
- * A leaf crumb shown only on its own route. Only the entry whose `url` matches
- * the current path is appended, so a page may declare several and let the
- * router decide.
- */
-export type BreadcrumbChild = {
-    url: string,
-    label: string,
-    icon?: string
-};
-
-export type SectionBreadcrumbOptions = {
-    /**
-     * Append the section's `add` route as a leaf crumb while it is open.
-     * Set on the ten sections that carry a `pages/<section>/index/add.vue`.
-     */
-    add?: boolean,
-    /** Further leaf crumbs, each shown only on its own route. */
-    children?: BreadcrumbChild[]
-};
 
 /**
  * A trailing slash is a distinct `route.path` but the same page.
@@ -57,12 +40,12 @@ function normalizePath(value: string) : string {
 /**
  * The `Home > Section [> Leaf]` trail shared by every collection page.
  *
- * Home is always the root crumb: the sections are top level, so without it a
+ * A root crumb always comes first: the sections are top level, so without it a
  * collection page would carry a single crumb, which is no trail at all. It is
- * the same route the sidebar's first entry points at.
+ * the host's `breadcrumbRoot` when given, else Home at the admin base.
  *
- * Route, icon and label of the section crumb come from the section descriptor
- * (`adminSections`), so a page cannot spell them differently than the sidebar.
+ * Route, icon and label of the section crumb come from the mounted section of
+ * the admin context, so a page cannot spell them differently than the sidebar.
  *
  * Detail pages do NOT use this: their trail names resolved entities
  * (`Clients > acme-app > Roles`), which has to be built from the loaded record
@@ -70,15 +53,17 @@ function normalizePath(value: string) : string {
  * `Home > Section` head and extend it with {@see buildEntityBreadcrumb}.
  *
  * MUST be called synchronously during `setup()` (before any `await` in an
- * `async setup`): the label lookups and `useRoute()` resolve through `inject()`,
+ * `async setup`): the context, the label lookups and `useRoute()` resolve through `inject()`,
  * which no longer sees the component once the setup context is lost.
  */
 export function useSectionBreadcrumb(
-    section: `${AdminSectionName}`,
+    section: string,
     options: SectionBreadcrumbOptions = {},
 ) : ComputedRef<BreadcrumbItem[]> {
-    const descriptor = findAdminSection(adminSections, section)!;
-    const urls = buildAdminSectionURLs('', descriptor);
+    const context = injectAdminContext();
+    const urls = context.buildSectionURLs(section);
+    const descriptor = context.findSection(section)!;
+    const root = context.breadcrumbRoot;
     const route = useRoute();
 
     const homeLabel = useTranslation({
@@ -93,9 +78,13 @@ export function useSectionBreadcrumb(
 
     return computed<BreadcrumbItem[]>(() => {
         const items : BreadcrumbItem[] = [
-            {
+            root ? {
+                label: root.label,
+                to: root.url,
+                icon: root.icon,
+            } : {
                 label: homeLabel.value,
-                to: HOME_URL,
+                to: context.base || '/',
                 icon: HOME_ICON,
             },
             {
@@ -124,43 +113,6 @@ export function useSectionBreadcrumb(
         return items;
     });
 }
-
-/** A crumb between the section and the record, one folder of its path. */
-export type EntityBreadcrumbAncestor = {
-    label: string,
-    url: string
-};
-
-export type EntityBreadcrumbContext = {
-    /** The `Home > Section` head, from {@see useSectionBreadcrumb}. */
-    base: BreadcrumbItem[],
-    /**
-     * The folder trail of a record filed under a path, from
-     * {@see buildPathAncestors}. A record without a folder passes none.
-     */
-    ancestors?: EntityBreadcrumbAncestor[],
-    /** The record: its display label and its own route. */
-    entity: {
-        label: string,
-        url: string
-    },
-    /** The current path (`route.path`), which selects the tab crumb. */
-    path?: string,
-    /**
-     * The detail page's tab rail. Only the tab matching `path` is appended, and
-     * only when it is a real sibling tab: the back arrow (no label) and the tab
-     * that IS the record route are skipped, since neither adds a level.
-     */
-    tabs?: NavigationItem[],
-    /**
-     * The record view the route opens inside the tab. When set, the tab crumb
-     * links to the tab and the view becomes the last crumb.
-     */
-    view?: {
-        label: string,
-        url: string
-    }
-};
 
 /**
  * Extend a section trail into the `Home > Section > <record> [> Tab]` trail a

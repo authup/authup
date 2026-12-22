@@ -4,15 +4,17 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { NavigationItemTranslation } from '@authup/client-web-admin';
+import type {
+    AdminRouteMetaKey,
+    NavigationItemTranslation,
+} from '@authup/client-web-admin';
 import type { RecordSummaryLoader } from '@authup/client-web-components';
 import type { Component } from 'vue';
-import type { LayoutKey } from './contants.ts';
 
 export type NavigationItemMeta = {
-    [LayoutKey.REQUIRED_LOGGED_IN]?: boolean,
-    [LayoutKey.REQUIRED_LOGGED_OUT]?: boolean,
-    [LayoutKey.REQUIRED_PERMISSIONS]?: string | string[],
+    [AdminRouteMetaKey.REQUIRED_LOGGED_IN]?: boolean,
+    [AdminRouteMetaKey.REQUIRED_LOGGED_OUT]?: boolean,
+    [AdminRouteMetaKey.REQUIRED_PERMISSIONS]?: string | string[],
     i18n?: NavigationItemTranslation,
 };
 

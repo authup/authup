@@ -6,24 +6,24 @@
  */
 
 import { extractErrorContext } from '@authup/client-web-kit';
-import type { EntityStatsMeta, EntityStatsQuery, StatsBucketUnit } from '@authup/core-http-kit';
 import { buildQueryString } from '@authup/core-http-kit';
-import type { IGroups } from '@rapiq/core';
 import {
     and,
     defineFilters,
     defineGroups,
     gte,
 } from '@rapiq/core';
-import type { MaybeRefOrGetter, Ref } from 'vue';
+import type { Ref } from 'vue';
 import { ref, toValue, watch } from 'vue';
-
-export type EntityStatsWindow = '24h' | '7d' | '30d' | '90d';
-
-export type EntityStatsWindowEntry = {
-    days: number,
-    unit: StatsBucketUnit,
-};
+import type {
+    EntityStats,
+    EntityStatsLoadQuery,
+    EntityStatsOptions,
+    EntityStatsResponseLike,
+    EntityStatsWindow,
+    EntityStatsWindowEntry,
+    StatsWindowCoverage,
+} from './types.ts';
 
 /**
  * The windows the dashboard offers: hours for a day, days for the rest.
@@ -59,15 +59,6 @@ export function buildStatsWindowStart(entry: EntityStatsWindowEntry, now: Date):
 }
 
 /**
- * What the server reports about how far back a statistic reaches: the raw
- * retention in days (0 = forever) and the oldest day the daily rollups hold.
- */
-export type StatsWindowCoverage = {
-    retentionDays: number,
-    aggregateFrom?: string | null,
-};
-
-/**
  * Whether a window is answered in full: an hour window by the raw rows
  * alone, a day window by the raw rows or the rollups.
  */
@@ -82,71 +73,6 @@ export function isStatsWindowCovered(entry: EntityStatsWindowEntry, coverage: St
 
     return coverage.aggregateFrom <= buildStatsWindowStart(entry, now).slice(0, 10);
 }
-
-/**
- * What any `GET /<collection>/@stats` answers, stated structurally so the
- * event read (whose buckets carry `scope` and `name`, and whose meta carries
- * `enabled`) and the plain entity reads fit the same composable.
- */
-export type EntityStatsResponseLike = {
-    data: { createdAt: string, count: number }[],
-    meta: EntityStatsMeta,
-};
-
-/**
- * The query the composable builds. The groups are already defined, so the
- * same query fits every entity's typed `getStats`.
- */
-export type EntityStatsLoadQuery = Omit<EntityStatsQuery, 'groups'> & { groups: IGroups };
-
-/**
- * One entity's statistics read, `client.<entity>.getStats` bound to its
- * client. A parameter rather than the client itself, so the composable
- * knows no entity and a page hands it whichever facet it lists.
- */
-export type EntityStatsLoadFn<R extends EntityStatsResponseLike = EntityStatsResponseLike> = (query: EntityStatsLoadQuery) => Promise<R>;
-
-export type EntityStatsOptions<R extends EntityStatsResponseLike = EntityStatsResponseLike> = {
-    load: EntityStatsLoadFn<R>,
-    /**
-     * The rows to count, in the entity's own filter vocabulary: the header
-     * realm switcher's scope, a list page's folder scope. The window's lower
-     * bound is appended to them from `window`.
-     */
-    filters?: MaybeRefOrGetter<EntityStatsQuery['filters']>,
-    /**
-     * The `{ days, unit }` pair: one of `ENTITY_STATS_WINDOWS` for a
-     * dashboard window, or a caller's own fixed one.
-     */
-    window: MaybeRefOrGetter<EntityStatsWindowEntry>,
-    /**
-     * The columns each bucket is grouped by next to its time bucket.
-     */
-    groups?: string[],
-    /**
-     * While true, a scope change waits instead of reloading: a caller whose
-     * filters are still being resolved (a folder scope looking up its
-     * subtree) would otherwise count the unresolved, wider scope first.
-     */
-    paused?: MaybeRefOrGetter<boolean>,
-    /**
-     * Called for a failed read the caller should surface. A 403 is not one
-     * of them: it sets `forbidden` instead, since a control the actor may
-     * not see hides itself rather than complaining.
-     */
-    onError?: (error: unknown) => void,
-};
-
-export type EntityStats<R extends EntityStatsResponseLike = EntityStatsResponseLike> = {
-    response: Ref<R | null>,
-    busy: Ref<boolean>,
-    /**
-     * The last read answered 403: the actor may not read this entity's
-     * list, so nothing derived from the read should render.
-     */
-    forbidden: Ref<boolean>,
-    load: () => Promise<void>,
-};
 
 /**
  * One statistics read, reloaded when its filters or its window change.

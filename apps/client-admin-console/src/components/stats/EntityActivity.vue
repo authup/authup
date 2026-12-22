@@ -20,8 +20,14 @@ import { VCStatCard } from '@vuecs/elements';
 import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
-import type { EntityStatsLoadFn, EntityStatsWindow } from '../../composables/entity-stats.ts';
-import { ENTITY_STATS_WINDOWS, useEntityStats } from '../../composables/entity-stats.ts';
+import type {
+    EntityStatsLoadFn,
+    EntityStatsWindow,
+} from '@authup/client-web-admin';
+import {
+    ENTITY_STATS_WINDOWS,
+    useEntityStats,
+} from '@authup/client-web-admin';
 import StatsWindowSwitch from './StatsWindowSwitch.vue';
 
 type Box = {

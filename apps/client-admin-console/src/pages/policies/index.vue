@@ -15,16 +15,14 @@ import { useTranslate } from '@ilingo/vue';
 import { AContentAction } from '@authup/client-web-components';
 import {
     AdminSectionName,
-    adminSections,
-    buildAdminSectionURLs,
-    findAdminSection,
+    useErrorToast,
+    useSectionBreadcrumb,
+    useSectionURLs,
+    useToast,
 } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import { defineComponent } from 'vue';
-import { useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
-import { useErrorToast } from '../../composables/error.ts';
-import { useToast } from '../../composables/toast.ts';
 
 export default defineComponent({
     components: {
@@ -34,7 +32,7 @@ export default defineComponent({
     },
     setup() {
         const breadcrumbItems = useSectionBreadcrumb(AdminSectionName.POLICIES, { add: true });
-        const sectionUrls = buildAdminSectionURLs('', findAdminSection(adminSections, AdminSectionName.POLICIES)!);
+        const sectionUrls = useSectionURLs(AdminSectionName.POLICIES);
 
         const toast = useToast();
         const errorToast = useErrorToast();

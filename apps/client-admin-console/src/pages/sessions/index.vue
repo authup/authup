@@ -5,12 +5,14 @@ import {
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { useTranslations, useTranslationsForNamespace } from '@authup/client-web-kit';
-import { AdminSectionName } from '@authup/client-web-admin';
+import {
+    AdminSectionName,
+    useErrorToast,
+    useSectionBreadcrumb,
+} from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import { defineComponent } from 'vue';
-import { useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
-import { useErrorToast } from '../../composables/error.ts';
 
 export default defineComponent({
     components: { VCBreadcrumb, VCIcon },

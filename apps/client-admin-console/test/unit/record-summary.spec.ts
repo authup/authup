@@ -22,7 +22,7 @@ import { mountPage, warmRecordViews } from '../utils/index.ts';
 
 const show = vi.hoisted(() => vi.fn());
 
-vi.mock('../../src/composables/toast.ts', () => ({ useToast: () => ({ show }) }));
+vi.mock('../../../../packages/client-web-admin/src/composables/toast.ts', () => ({ useToast: () => ({ show }) }));
 
 const USER_ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
 

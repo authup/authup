@@ -64,7 +64,7 @@ vi.mock('@ilingo/vue', async (importOriginal) => {
     };
 });
 
-vi.mock('../../src/composables/toast.ts', () => ({ useToast: () => ({ show }) }));
+vi.mock('../../../../packages/client-web-admin/src/composables/toast.ts', () => ({ useToast: () => ({ show }) }));
 
 const confirmDialog = vi.hoisted(() => vi.fn(async (_options: Record<string, unknown>) => true));
 

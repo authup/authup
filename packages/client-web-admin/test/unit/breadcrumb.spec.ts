@@ -7,7 +7,12 @@
 
 import type { BreadcrumbItem } from '@vuecs/navigation';
 import { describe, expect, it } from 'vitest';
-import { buildEntityBreadcrumb, buildPathAncestors } from '../../src/composables/breadcrumb.ts';
+import { defineComponent, h } from 'vue';
+import type { ComputedRef } from 'vue';
+import type { SectionBreadcrumbOptions } from '../../src/composables/types.ts';
+import { buildEntityBreadcrumb, buildPathAncestors, useSectionBreadcrumb } from '../../src/composables/breadcrumb.ts';
+import { mountWithAdminContext } from '../utils/index.ts';
+import type { MountWithAdminContextOptions } from '../utils/index.ts';
 
 const PATH_ID = '4f0f6f2c-4a0b-4f4a-9a3f-4b7d4b4a1f11';
 
@@ -23,6 +28,57 @@ const base : BreadcrumbItem[] = [
         icon: 'fa6-solid:user',
     },
 ];
+
+async function renderBreadcrumb(
+    section: string,
+    options: SectionBreadcrumbOptions,
+    mountOptions: MountWithAdminContextOptions,
+) : Promise<BreadcrumbItem[]> {
+    let items : ComputedRef<BreadcrumbItem[]> | undefined;
+
+    await mountWithAdminContext(defineComponent({
+        setup() {
+            items = useSectionBreadcrumb(section, options);
+
+            return () => h('div');
+        },
+    }), mountOptions);
+
+    return items!.value;
+}
+
+describe('src/composables/breadcrumb -> useSectionBreadcrumb', () => {
+    it('roots the trail at Home', async () => {
+        const items = await renderBreadcrumb('roles', {}, { path: '/roles' });
+
+        expect(items.map((i) => i.to)).toEqual(['/', '/roles']);
+        expect(items[0]).toMatchObject({ icon: 'fa6-solid:house' });
+    });
+
+    it('prefixes the section and add crumbs with the base', async () => {
+        const items = await renderBreadcrumb('roles', { add: true }, { base: '/admin', path: '/admin/roles/add' });
+
+        expect(items.map((i) => i.to)).toEqual(['/admin', '/admin/roles', undefined]);
+    });
+
+    it('uses the host breadcrumb root when one is given', async () => {
+        const items = await renderBreadcrumb('roles', {}, {
+            base: '/admin',
+            path: '/admin/roles',
+            breadcrumbRoot: {
+                label: 'Admin',
+                url: '/admin',
+                icon: 'fa6-solid:gear',
+            },
+        });
+
+        expect(items[0]).toMatchObject({
+            label: 'Admin',
+            to: '/admin',
+            icon: 'fa6-solid:gear',
+        });
+    });
+});
 
 describe('src/composables/breadcrumb', () => {
     it('should place the folder ancestors between the section and the record', () => {

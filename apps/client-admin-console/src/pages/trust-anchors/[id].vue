@@ -5,16 +5,20 @@ import { ATrustAnchorForm } from '@authup/client-web-components';
 import type { TrustAnchor } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationEntityKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { extendObject } from '@authup/kit';
-import { AdminSectionName } from '@authup/client-web-admin';
+import {
+    AdminSectionName,
+    buildEntityBreadcrumb,
+    buildRecordHeading,
+    replaceRecordKeyWithId,
+    useErrorToast,
+    useSectionBreadcrumb,
+    useToast,
+} from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
-import { buildRecordHeading, replaceRecordKeyWithId } from '../../composables/record.ts';
 import { useRoute, useRouter } from 'vue-router';
-import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
-import { useErrorToast } from '../../composables/error.ts';
-import { useToast } from '../../composables/toast.ts';
 
 export default defineComponent({
     components: {

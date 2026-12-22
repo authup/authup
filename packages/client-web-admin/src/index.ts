@@ -5,5 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+export * from './composables/index.ts';
 export * from './context/index.ts';
+export * from './route/index.ts';
 export * from './sections/index.ts';
