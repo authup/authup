@@ -133,7 +133,7 @@ describe('event page', () => {
 
         await vi.waitFor(() => expect(wrapper.find('h1').exists()).toBe(true), { timeout: 10_000 });
 
-        expect(wrapper.find('.sub-title').text()).toEqual('User · admin');
+        expect(wrapper.find('.a-sub-title').text()).toEqual('User · admin');
 
         wrapper.unmount();
     });

@@ -135,7 +135,7 @@ export default defineComponent({
             </h1>
             <p
                 v-if="heading.subTitle"
-                class="sub-title"
+                class="a-sub-title"
             >
                 {{ heading.subTitle }}
             </p>

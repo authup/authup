@@ -29,7 +29,7 @@ import type { RecordHeading, RecordNamed } from './types.ts';
  * a record with neither a description nor a display name (the provisioned
  * `master` realm, for one) got a line that told the reader nothing.
  *
- * A description is free text and can run long, so `.sub-title` clamps it. The
+ * A description is free text and can run long, so `.a-sub-title` clamps it. The
  * heading block sits above the tab rail, and an unclamped paragraph would push
  * the rail down the page.
  *

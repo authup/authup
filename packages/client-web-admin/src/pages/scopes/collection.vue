@@ -105,7 +105,7 @@ export default defineComponent({
                         class="me-1"
                     /> {{ translationsDefault.scope }}
                 </h1>
-                <p class="sub-title">
+                <p class="a-sub-title">
                     {{ translationsApp.scopeDescription }}
                 </p>
             </div>

@@ -107,7 +107,7 @@ export default defineComponent({
                         class="me-1"
                     /> {{ translationsDefault.client }}
                 </h1>
-                <p class="sub-title">
+                <p class="a-sub-title">
                     {{ translationsApp.clientDescription }}
                 </p>
             </div>

@@ -195,7 +195,7 @@ export default defineComponent({
                         {{ translations.sessionCurrent }}
                     </span>
                 </h1>
-                <p class="sub-title">
+                <p class="a-sub-title">
                     {{ device ?? sessionLabel }}
                 </p>
             </div>

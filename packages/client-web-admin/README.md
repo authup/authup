@@ -28,7 +28,7 @@ npm install @authup/client-web-admin @authup/client-web-components @authup/clien
 - ESM only, Vue 3. Every module renders on a server (no `window` or `document` at setup).
 - Peer dependencies: `vue`, `vue-router`, `pinia`, `@ilingo/vue` and the vuecs packages `@vuecs/core`, `@vuecs/button`, `@vuecs/elements`, `@vuecs/forms`, `@vuecs/icon`, `@vuecs/link`, `@vuecs/navigation`, `@vuecs/overlays`.
 - The package reads the store, HTTP client and translator of [`@authup/client-web-kit`](../client-web-kit), and its pages render the views of [`@authup/client-web-components`](../client-web-components). [Host plugins](#host-plugins) lists what your app installs for both.
-- The page headings use the classes `title`, `no-border` and `sub-title`, which `@authup/client-web-components-theme` does not style. Import the stylesheet of [`@authup/client-web-theme`](../client-web-theme) as well, or style these three classes yourself.
+- The page headings use the classes `title` and `no-border`, which `@authup/client-web-components-theme` does not style. Import the stylesheet of [`@authup/client-web-theme`](../client-web-theme) as well, or style these two classes yourself.
 
 ## Quick start
 
@@ -397,7 +397,7 @@ The page components are not exported: they are reached through `section.pages`.
 ## Notes
 
 - **No styles.** The package ships no CSS. The stylesheet of [`@authup/client-web-components-theme`](../client-web-components-theme) scans it for class names.
-- **Heading classes.** `title`, `no-border` and `sub-title` on the page headings are styled by [`@authup/client-web-theme`](../client-web-theme) alone. A host that does not import it styles them itself, or the headings and descriptions render as plain text.
+- **Heading classes.** `title` and `no-border` on the page headings are styled by [`@authup/client-web-theme`](../client-web-theme) alone. A host that does not import it styles them itself, or the headings render as plain text. The description below (`a-sub-title`) comes with `@authup/client-web-components-theme`.
 - **No icon data.** A host that bundles its icons (`NuxtIconBundle` or its own registration) has to scan this package's `dist/` too, or icons render as empty slots without a build error.
 - **Toasts and dialogs.** Render one `<VCToaster>` and one `<VCAlertDialogProvider>` in your shell. The components here raise toasts and confirmations through `@vuecs/overlays`.
 - **Client sign-in test.** The clients section's authorization view runs a sign-in against your app. `buildAdminRoutes` registers its callback route, `<base>/clients/test/callback`, named `AdminRouteName.CLIENT_TEST_CALLBACK`. It carries `ignoreAuthorizationCode` in its `meta`: a route guard that redeems a `?code=` as a login must skip it. The middleware of `@authup/client-web-nuxt` does. A host that builds its own routes and registers none sees the test disabled, with a hint.

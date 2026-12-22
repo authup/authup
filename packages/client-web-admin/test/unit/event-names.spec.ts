@@ -112,6 +112,6 @@ describe('event names', () => {
         });
 
         expect(wrapper.find('h1').text()).toEqual('Failed sign-in');
-        expect(wrapper.find('.sub-title').text()).toEqual(EventName.LOGIN_FAILED);
+        expect(wrapper.find('.a-sub-title').text()).toEqual(EventName.LOGIN_FAILED);
     });
 });
