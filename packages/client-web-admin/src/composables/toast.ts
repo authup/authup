@@ -24,9 +24,11 @@
  */
 import { isObject } from '@authup/kit';
 import { useToast as useVuecsToast } from '@vuecs/overlays';
-import type { LegacyVariant, ToastShowOptions, VuecsColor } from './types.ts';
+import type { ToastShowOptions } from './types.ts';
 
-function variantToColor(variant?: LegacyVariant): VuecsColor {
+type VuecsColor = 'neutral' | 'primary' | 'info' | 'success' | 'warning' | 'error';
+
+function variantToColor(variant?: ToastShowOptions['variant']): VuecsColor {
     switch (variant) {
         case 'success': return 'success';
         case 'warning': return 'warning';

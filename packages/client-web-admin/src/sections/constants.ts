@@ -10,6 +10,15 @@ import {
     TranslatorTranslationEntityKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
+import {
+    CLIENTS_VIEWS,
+    IDENTITY_PROVIDERS_VIEWS,
+    PERMISSIONS_VIEWS,
+    ROLES_VIEWS,
+    SCOPES_VIEWS,
+    SESSIONS_VIEWS,
+    USERS_VIEWS,
+} from '../record/registry.ts';
 import { defineAdminSection } from './module.ts';
 import type { AdminSection } from './types.ts';
 
@@ -68,6 +77,7 @@ export const adminSections : AdminSection[] = [
             PermissionName.CLIENT_UPDATE,
             PermissionName.CLIENT_DELETE,
         ],
+        views: CLIENTS_VIEWS,
     }),
     defineAdminSection({
         name: AdminSectionName.SCOPES,
@@ -85,6 +95,7 @@ export const adminSections : AdminSection[] = [
             PermissionName.SCOPE_UPDATE,
             PermissionName.SCOPE_DELETE,
         ],
+        views: SCOPES_VIEWS,
     }),
     defineAdminSection({
         name: AdminSectionName.IDENTITY_PROVIDERS,
@@ -102,6 +113,7 @@ export const adminSections : AdminSection[] = [
             PermissionName.IDENTITY_PROVIDER_UPDATE,
             PermissionName.IDENTITY_PROVIDER_DELETE,
         ],
+        views: IDENTITY_PROVIDERS_VIEWS,
     }),
     defineAdminSection({
         name: AdminSectionName.KEYS,
@@ -153,6 +165,7 @@ export const adminSections : AdminSection[] = [
             PermissionName.USER_UPDATE,
             PermissionName.USER_DELETE,
         ],
+        views: USERS_VIEWS,
     }),
     defineAdminSection({
         name: AdminSectionName.PATHS,
@@ -190,6 +203,7 @@ export const adminSections : AdminSection[] = [
             PermissionName.ROLE_PERMISSION_CREATE,
             PermissionName.ROLE_PERMISSION_DELETE,
         ],
+        views: ROLES_VIEWS,
     }),
     defineAdminSection({
         name: AdminSectionName.POLICIES,
@@ -224,6 +238,7 @@ export const adminSections : AdminSection[] = [
             PermissionName.PERMISSION_UPDATE,
             PermissionName.PERMISSION_DELETE,
         ],
+        views: PERMISSIONS_VIEWS,
     }),
     defineAdminSection({
         name: AdminSectionName.SESSIONS,
@@ -238,6 +253,7 @@ export const adminSections : AdminSection[] = [
         permissions: [
             PermissionName.SESSION_READ,
         ],
+        views: SESSIONS_VIEWS,
     }),
     defineAdminSection({
         name: AdminSectionName.EVENTS,

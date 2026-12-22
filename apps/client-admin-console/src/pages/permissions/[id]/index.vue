@@ -2,13 +2,12 @@
 
 import { APermissionForm } from '@authup/client-web-components';
 import type { Permission } from '@authup/core-kit';
-import { AdminSectionName } from '@authup/client-web-admin';
+import { ARecordSummaries, AdminSectionName } from '@authup/client-web-admin';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
-import RecordSummaries from '../../../components/record/RecordSummaries.vue';
 
 export default defineComponent({
-    components: { APermissionForm, RecordSummaries },
+    components: { APermissionForm, ARecordSummaries },
     props: {
         entity: {
             type: Object as PropType<Permission>,
@@ -35,7 +34,7 @@ export default defineComponent({
 </script>
 <template>
     <div class="flex flex-col gap-6">
-        <RecordSummaries
+        <ARecordSummaries
             :section="section"
             :entity-id="entity.id"
         />

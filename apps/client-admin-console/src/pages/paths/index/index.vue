@@ -3,14 +3,14 @@ import type { Path } from '@authup/core-kit';
 import { injectHTTPClient } from '@authup/client-web-kit';
 import { AEntityCollectionPresentationSwitch, APathsView } from '@authup/client-web-components';
 import { defineComponent } from 'vue';
-import EntityActivity from '../../../components/stats/EntityActivity.vue';
+import { AEntityActivity } from '@authup/client-web-admin';
 import type { EntityStatsLoadFn } from '@authup/client-web-admin';
 
 export default defineComponent({
     components: {
         AEntityCollectionPresentationSwitch,
         APathsView,
-        EntityActivity,
+        AEntityActivity,
     },
     emits: ['deleted', 'failed'],
     setup(_props, { emit }) {
@@ -33,14 +33,14 @@ export default defineComponent({
         @failed="handleFailed"
     >
         <template #header>
-            <EntityActivity
+            <AEntityActivity
                 type="path"
                 :load="loadStats"
             >
                 <template #aside>
                     <AEntityCollectionPresentationSwitch />
                 </template>
-            </EntityActivity>
+            </AEntityActivity>
         </template>
     </APathsView>
 </template>

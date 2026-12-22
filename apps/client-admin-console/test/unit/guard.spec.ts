@@ -22,8 +22,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { AdminRouteMetaKey } from '@authup/client-web-admin';
-import { CLIENT_TEST_CALLBACK_PATH } from '../../src/components/record/client-test/index.ts';
+import { AdminRouteMetaKey, AdminRouteName } from '@authup/client-web-admin';
 import { createRoutingGuard } from '../../src/guard.ts';
 import { ADMIN_LOGIN_REDIRECT_STORAGE_KEY, LOGIN_REDIRECT_OPTIONS } from '../../src/redirect.ts';
 import { routes } from '../../src/router.ts';
@@ -259,7 +258,11 @@ describe('src/guard', () => {
             });
 
             const result = await guard(
-                createRoute({ path: CLIENT_TEST_CALLBACK_PATH, query: { code: 'test-code', state: 'test-state' } }),
+                createRoute({
+                    name: AdminRouteName.CLIENT_TEST_CALLBACK,
+                    path: '/clients/test/callback',
+                    query: { code: 'test-code', state: 'test-state' },
+                }),
                 createRoute({ path: '/' }),
             );
 

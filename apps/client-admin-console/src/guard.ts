@@ -19,9 +19,8 @@ import {
 } from '@authup/client-web-kit';
 import { hasOwnProperty, omitRecord } from '@authup/kit';
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router';
-import { CLIENT_TEST_CALLBACK_PATH } from './components/record/client-test/constants.ts';
 import type { AdminConsoleConfig } from './config.ts';
-import { AdminRouteMetaKey } from '@authup/client-web-admin';
+import { AdminRouteMetaKey, AdminRouteName } from '@authup/client-web-admin';
 import { LOGIN_REDIRECT_OPTIONS } from './redirect.ts';
 
 export type RoutingGuardContext = {
@@ -138,7 +137,7 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
         // foreign origin, where the cookie can never be presented.
         // A client sign-in test's code belongs to its own callback page.
         const code = !ctx.config.cookieSession &&
-            to.path !== CLIENT_TEST_CALLBACK_PATH &&
+            to.name !== AdminRouteName.CLIENT_TEST_CALLBACK &&
             typeof to.query.code === 'string' ?
             to.query.code :
             undefined;

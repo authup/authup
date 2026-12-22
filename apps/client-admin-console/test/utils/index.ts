@@ -21,7 +21,6 @@ import type { App } from 'vue';
 import { Suspense, defineComponent, h } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
-import { RecordViewSections } from '../../src/config/layout/record-views.ts';
 import { provideAdminConsoleConfig } from '../../src/di.ts';
 import { routes as appRoutes } from '../../src/router.ts';
 import type { MountPageOptions } from './types.ts';
@@ -127,7 +126,7 @@ export async function mountPage(
  * hook with a generous timeout instead of inside a 1s `vi.waitFor`.
  */
 export async function warmRecordViews() {
-    await Promise.all(Object.values(RecordViewSections)
-        .flat()
-        .map((view) => view?.component()));
+    await Promise.all(adminSections
+        .flatMap((section) => section.views ?? [])
+        .map((view) => view.component()));
 }

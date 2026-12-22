@@ -5,15 +5,18 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import type { RouteRecordRaw } from 'vue-router';
 import type { AdminBreadcrumbRoot } from '../../src/context/index.ts';
 import type { AdminSection } from '../../src/sections/index.ts';
 
 export type MountWithAdminContextOptions = {
     base?: string,
+    apiUrl?: string,
     sections?: AdminSection[],
     routes?: RouteRecordRaw[],
     /** Navigated to before the mount. */
     path?: string,
     breadcrumbRoot?: AdminBreadcrumbRoot,
+    handlers?: FakeHandlerMap,
 };
