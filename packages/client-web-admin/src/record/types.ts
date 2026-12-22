@@ -10,17 +10,17 @@ import type { Component, Ref } from 'vue';
 import type { AdminSectionLabel } from '../sections/types.ts';
 
 /** The tabs a record detail page may carry, in render order after Overview. */
-export type AdminRecordTab = 'overview' | 'access' | 'security' | 'activity';
+export type RecordTab = 'overview' | 'access' | 'security' | 'activity';
 
 /** The tabs that hold record views (everything but Overview). */
-export type AdminRecordViewTab = Exclude<AdminRecordTab, 'overview'>;
+export type RecordViewTab = Exclude<RecordTab, 'overview'>;
 
-export type AdminRecordView = {
+export type RecordView = {
     /** The path segment of the view's route under its tab. */
     key: string,
     /** Retired keys of the view: their links redirect to it. */
     aliases?: string[],
-    tab: AdminRecordViewTab,
+    tab: RecordViewTab,
     label: AdminSectionLabel,
     /** The view is visible when the actor holds any of them; none means always. */
     permissions?: string[],
@@ -37,8 +37,8 @@ export type AdminRecordView = {
     summary?: RecordSummaryLoader,
 };
 
-export type AdminVisibleViews = {
-    views: Ref<AdminRecordView[]>,
+export type VisibleViews = {
+    views: Ref<RecordView[]>,
     /** Whether every permission check has answered, so `views` is final. */
     settled: Ref<boolean>,
 };

@@ -21,7 +21,7 @@ import { injectAdminContext } from '../context/index.ts';
 import { AdminSectionName } from '../sections/name.ts';
 import { buildAdminSectionURLs } from '../sections/url.ts';
 import type {
-    AdminBreadcrumbChild,
+    BreadcrumbChild,
     EntityBreadcrumbAncestor,
     EntityBreadcrumbContext,
     SectionBreadcrumbOptions,
@@ -96,7 +96,7 @@ export function useSectionBreadcrumb(
             },
         ];
 
-        const children : AdminBreadcrumbChild[] = [
+        const children : BreadcrumbChild[] = [
             ...(options.add ? [{
                 url: urls.addUrl,
                 label: addLabel.value,

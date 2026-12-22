@@ -7,12 +7,12 @@
 
 import { PermissionName } from '@authup/core-kit';
 import {
-    ADMIN_RECORD_VIEW_TABS,
     ARecordTabPage,
     ARecordViewPage,
     AdminRouteMetaKey,
     AdminRouteName,
     AdminSectionName,
+    RECORD_VIEW_TABS,
     adminSections,
     findAdminSection,
 } from '@authup/client-web-admin';
@@ -63,7 +63,7 @@ const TabIndex = defineComponent({ render: () => null });
  */
 function recordTabRoutes(section: AdminSectionName) : RouteRecordRaw[] {
     const views = findAdminSection(adminSections, section)?.views ?? [];
-    const tabs = ADMIN_RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
+    const tabs = RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
 
     return [
         ...tabs.map((tab) : RouteRecordRaw => {

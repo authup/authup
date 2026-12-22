@@ -94,7 +94,7 @@ type AdminSection = {
     label: AdminSectionLabel,     // a lookup in the @authup/i18n catalogs
     fallbackLabel: string,        // shown until the label resolves
     permissions: string[],        // any of these shows the navigation entry
-    views?: AdminRecordView[],    // the tabs of the record page
+    views?: RecordView[],         // the tabs of the record page
 };
 ```
 
@@ -170,7 +170,7 @@ These composables are what a collection or record page of the console is built f
 A record page has an overview and up to three tabs: `access`, `security` and `activity`. Each tab shows the views the section lists for it, and a view is hidden from a session that lacks its `permissions`.
 
 ```ts
-type AdminRecordView = {
+type RecordView = {
     key: string,                              // url segment and identity: 'roles'
     tab: 'access' | 'security' | 'activity',
     label: AdminSectionLabel,
@@ -187,7 +187,7 @@ Mount the two page components below your record route. `ARecordTabPage` renders 
 
 ```ts
 import {
-    ADMIN_RECORD_VIEW_TABS,
+    RECORD_VIEW_TABS,
     ARecordTabPage,
     ARecordViewPage,
     AdminRouteMetaKey,
@@ -199,7 +199,7 @@ import type { RouteRecordRaw } from 'vue-router';
 function recordTabRoutes(section: string) : RouteRecordRaw[] {
     const views = findAdminSection(adminSections, section)?.views ?? [];
 
-    return ADMIN_RECORD_VIEW_TABS
+    return RECORD_VIEW_TABS
         .filter((tab) => views.some((view) => view.tab === tab))
         .map((tab) : RouteRecordRaw => ({
             path: tab,
@@ -230,7 +230,7 @@ function recordTabRoutes(section: string) : RouteRecordRaw[] {
 | Context | `provideAdminContext`, `injectAdminContext`; types `IAdminContext`, `AdminContextOptions`, `AdminContextConfig`, `AdminBreadcrumbRoot` |
 | Routes | `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `recordView`), `AdminRouteName` |
 | Pages | the composables and components of [Pages](#pages) |
-| Record views | `ARecordTabPage`, `ARecordViewPage`, `ARecordViewNav`, `ARecordSummaries`, `ARealmCounts`, `useVisibleViews`, `useRecordTabs`, `useRecordViewRoute`, `useRecordViewCrumb`, `ADMIN_RECORD_VIEW_TABS`; types `AdminRecordView`, `AdminRecordTab`, `AdminRecordViewTab`, `AdminVisibleViews` |
+| Record views | `ARecordTabPage`, `ARecordViewPage`, `ARecordViewNav`, `ARecordSummaries`, `ARealmCounts`, `useVisibleViews`, `useRecordTabs`, `useRecordViewRoute`, `useRecordViewCrumb`, `RECORD_VIEW_TABS`; types `RecordView`, `RecordTab`, `RecordViewTab`, `VisibleViews` |
 | Client sign-in test | `readClientTestAttempt`, `saveClientTestResult`, consumed by the console's callback page; they stay public only while that page lives outside the package |
 
 ## Notes

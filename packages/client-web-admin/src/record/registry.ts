@@ -42,11 +42,11 @@ import {
     summarizeUserSessions,
 } from '@authup/client-web-components';
 import type { JunctionDefinition } from '@authup/client-web-components';
-import type { AdminRecordView } from './types.ts';
+import type { RecordView } from './types.ts';
 
 type EntityKeyName = keyof typeof TranslatorTranslationEntityKey;
 
-function entityLabel(key: EntityKeyName): AdminRecordView['label'] {
+function entityLabel(key: EntityKeyName): RecordView['label'] {
     return {
         namespace: TranslatorTranslationNamespace.ENTITY,
         key: TranslatorTranslationEntityKey[key],
@@ -61,7 +61,7 @@ function assignedView(
     definition: JunctionDefinition,
     permissions: PermissionName[],
     checkSubject?: 'user' | 'client',
-): AdminRecordView {
+): RecordView {
     return {
         key,
         tab: 'access',
@@ -74,7 +74,7 @@ function assignedView(
 }
 
 /** The activity view and its Overview panel of a section's entity type. */
-function activityView(entityType: EntityType): AdminRecordView {
+function activityView(entityType: EntityType): RecordView {
     return {
         key: 'events',
         tab: 'activity',
@@ -133,7 +133,7 @@ const IDENTITY_PROVIDER_ROLE_PERMISSIONS = [
 // The views of each built-in section's record page, grouped by tab. A bare tab
 // route opens its first visible view.
 
-export const USERS_VIEWS : AdminRecordView[] = [
+export const USERS_VIEWS : RecordView[] = [
     assignedView('roles', 'ROLE', USER_ROLE_JUNCTION, USER_ROLE_PERMISSIONS),
     assignedView('permissions', 'PERMISSION', USER_PERMISSION_JUNCTION, USER_PERMISSION_PERMISSIONS, 'user'),
     {
@@ -168,7 +168,7 @@ export const USERS_VIEWS : AdminRecordView[] = [
     activityView(EntityType.USER),
 ];
 
-export const CLIENTS_VIEWS : AdminRecordView[] = [
+export const CLIENTS_VIEWS : RecordView[] = [
     assignedView('roles', 'ROLE', CLIENT_ROLE_JUNCTION, CLIENT_ROLE_PERMISSIONS),
     assignedView('permissions', 'PERMISSION', CLIENT_PERMISSION_JUNCTION, CLIENT_PERMISSION_PERMISSIONS, 'client'),
     assignedView('scopes', 'SCOPE', CLIENT_SCOPE_JUNCTION, CLIENT_SCOPE_PERMISSIONS),
@@ -208,14 +208,14 @@ export const CLIENTS_VIEWS : AdminRecordView[] = [
     activityView(EntityType.CLIENT),
 ];
 
-export const ROLES_VIEWS : AdminRecordView[] = [
+export const ROLES_VIEWS : RecordView[] = [
     assignedView('permissions', 'PERMISSION', ROLE_PERMISSION_JUNCTION, ROLE_PERMISSION_PERMISSIONS),
     assignedView('users', 'USER', ROLE_USER_JUNCTION, USER_ROLE_PERMISSIONS),
     assignedView('clients', 'CLIENT', ROLE_CLIENT_JUNCTION, CLIENT_ROLE_PERMISSIONS),
     activityView(EntityType.ROLE),
 ];
 
-export const PERMISSIONS_VIEWS : AdminRecordView[] = [
+export const PERMISSIONS_VIEWS : RecordView[] = [
     assignedView('policies', 'POLICY', PERMISSION_POLICY_JUNCTION, PERMISSION_POLICY_PERMISSIONS),
     assignedView('roles', 'ROLE', PERMISSION_ROLE_JUNCTION, ROLE_PERMISSION_PERMISSIONS),
     assignedView('users', 'USER', PERMISSION_USER_JUNCTION, USER_PERMISSION_PERMISSIONS),
@@ -223,12 +223,12 @@ export const PERMISSIONS_VIEWS : AdminRecordView[] = [
     activityView(EntityType.PERMISSION),
 ];
 
-export const SCOPES_VIEWS : AdminRecordView[] = [
+export const SCOPES_VIEWS : RecordView[] = [
     assignedView('clients', 'CLIENT', SCOPE_CLIENT_JUNCTION, CLIENT_SCOPE_PERMISSIONS),
     activityView(EntityType.SCOPE),
 ];
 
-export const IDENTITY_PROVIDERS_VIEWS : AdminRecordView[] = [
+export const IDENTITY_PROVIDERS_VIEWS : RecordView[] = [
     {
         // Not the assigned view: a mapping carries a claim condition it cannot edit.
         key: 'roles',
@@ -242,7 +242,7 @@ export const IDENTITY_PROVIDERS_VIEWS : AdminRecordView[] = [
     activityView(EntityType.IDENTITY_PROVIDER),
 ];
 
-export const SESSIONS_VIEWS : AdminRecordView[] = [
+export const SESSIONS_VIEWS : RecordView[] = [
     {
         key: 'tokens',
         tab: 'security',

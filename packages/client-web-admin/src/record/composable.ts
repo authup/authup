@@ -12,15 +12,15 @@ import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { injectAdminContext } from '../context/index.ts';
 import { AdminRouteMetaKey } from '../route/index.ts';
-import { ADMIN_RECORD_VIEW_TABS } from './constants.ts';
-import type { AdminRecordView, AdminVisibleViews } from './types.ts';
+import { RECORD_VIEW_TABS } from './constants.ts';
+import type { RecordView, VisibleViews } from './types.ts';
 
 /**
  * The record views of a section the actor may see, none for a section that
  * is not mounted. Resolves the context and permissions through `inject()`,
  * so it has to run synchronously in `setup()`.
  */
-export function useVisibleViews(section: string) : AdminVisibleViews {
+export function useVisibleViews(section: string) : VisibleViews {
     const views = injectAdminContext().findSection(section)?.views ?? [];
     const names = [...new Set(views.flatMap((view) => view.permissions ?? []))];
     const checks = new Map(names.map((name) => [name, usePermissionCheckState({ name })]));
@@ -53,7 +53,7 @@ export function useRecordTabs(section: string, entityId: Ref<string | undefined>
 
         return [
             { name: translations.overview, url: overviewURL },
-            ...ADMIN_RECORD_VIEW_TABS
+            ...RECORD_VIEW_TABS
                 .filter((tab) => visible.value.some((view) => view.tab === tab))
                 .map((tab) => {
                     const url = context.buildRecordURL(section, id, tab);
@@ -74,7 +74,7 @@ export function useRecordTabs(section: string, entityId: Ref<string | undefined>
  * The record view the current route opens, read from the deepest matched
  * route's `AdminRouteMetaKey.RECORD_VIEW` meta.
  */
-export function useRecordViewRoute(section: string) : ComputedRef<AdminRecordView | undefined> {
+export function useRecordViewRoute(section: string) : ComputedRef<RecordView | undefined> {
     const route = useRoute();
     const views = injectAdminContext().findSection(section)?.views ?? [];
 
