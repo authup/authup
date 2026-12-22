@@ -10,9 +10,9 @@ import {
     buildEntityBreadcrumb,
     buildRecordHeading,
     replaceRecordKeyWithId,
-    useErrorToast,
+    useAdminErrorToast,
+    useAdminToast,
     useSectionBreadcrumb,
-    useToast,
 } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
@@ -36,10 +36,10 @@ export default defineComponent({
 
         // Same rule, and the reason this page used to answer 500 on a server
         // render: these sat below the await, where `inject()` no longer
-        // resolves, so `useToast()` threw "No ToastManager available". Every
+        // resolves, so `useAdminToast()` threw "No ToastManager available". Every
         // sibling detail page already resolves them here.
-        const toast = useToast();
-        const errorToast = useErrorToast();
+        const toast = useAdminToast();
+        const errorToast = useAdminErrorToast();
 
         const translate = useTranslate();
         const translations = useTranslations([

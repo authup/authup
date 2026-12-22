@@ -7,7 +7,7 @@ import {
 import { useTranslations, useTranslationsForNamespace } from '@authup/client-web-kit';
 import {
     AdminSectionName,
-    useErrorToast,
+    useAdminErrorToast,
     useSectionBreadcrumb,
 } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
@@ -19,7 +19,7 @@ export default defineComponent({
     setup() {
         const breadcrumbItems = useSectionBreadcrumb(AdminSectionName.EVENTS);
 
-        const errorToast = useErrorToast();
+        const errorToast = useAdminErrorToast();
         const handleFailed = (e: Error) => errorToast.show(e);
 
         const translationsDefault = useTranslations([

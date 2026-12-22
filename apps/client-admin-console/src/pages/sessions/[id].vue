@@ -18,7 +18,7 @@ import { AEntityDelete, describeUserAgent } from '@authup/client-web-components'
 import {
     AdminSectionName,
     buildEntityBreadcrumb,
-    useErrorToast,
+    useAdminErrorToast,
     useRecordTabs,
     useRecordViewCrumb,
     useSectionBreadcrumb,
@@ -44,7 +44,7 @@ export default defineComponent({
         const route = useRoute();
         const router = useRouter();
         const httpClient = injectHTTPClient();
-        const errorToast = useErrorToast();
+        const errorToast = useAdminErrorToast();
 
         // Resolve through inject(), so they have to run before the record
         // fetch below is awaited.

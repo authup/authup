@@ -14,11 +14,11 @@ import {
     buildEntityBreadcrumb,
     buildRecordHeading,
     replaceRecordKeyWithId,
-    useErrorToast,
+    useAdminErrorToast,
+    useAdminToast,
     useRecordTabs,
     useRecordViewCrumb,
     useSectionBreadcrumb,
-    useToast,
 } from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
@@ -29,8 +29,8 @@ import { useRoute, useRouter } from 'vue-router';
 export default defineComponent({
     components: { VCBreadcrumb, VCIcon },
     async setup() {
-        const toast = useToast();
-        const errorToast = useErrorToast();
+        const toast = useAdminToast();
+        const errorToast = useAdminErrorToast();
         const handleFailed = (e: Error) => errorToast.show(e);
         const route = useRoute();
         const router = useRouter();

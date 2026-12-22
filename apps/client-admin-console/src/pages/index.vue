@@ -31,8 +31,8 @@ import {
     ENTITY_STATS_WINDOWS,
     adminSections,
     findAdminSection,
+    useAdminErrorToast,
     useEntityStats,
-    useErrorToast,
     useEventStats,
     useSectionURLs,
 } from '@authup/client-web-admin';
@@ -103,7 +103,7 @@ export default defineComponent({
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
         const locale = injectTranslatorLocale();
-        const errorToast = useErrorToast();
+        const errorToast = useAdminErrorToast();
         const client = injectHTTPClient();
 
         const translations = useTranslationsForNamespace(

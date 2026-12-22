@@ -15,7 +15,7 @@ import {
 } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import { RouterView, useRoute } from 'vue-router';
-import { useErrorToast } from '../../src/composables/index.ts';
+import { useAdminErrorToast } from '../../src/composables/index.ts';
 import {
     ARecordSummaries,
     ARecordTabPage,
@@ -33,7 +33,7 @@ function createRecordFrame(section: string) {
     return defineComponent({
         setup() {
             const entity = { id: useRoute().params.id as string };
-            const errorToast = useErrorToast();
+            const errorToast = useAdminErrorToast();
             const tabs = useRecordTabs(section, ref(entity.id));
 
             return () => h('div', [
