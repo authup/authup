@@ -27,8 +27,8 @@ npm install @authup/client-web-admin @authup/client-web-components @authup/clien
 
 - ESM only, Vue 3. Every module renders on a server (no `window` or `document` at setup).
 - Peer dependencies: `vue`, `vue-router`, `pinia`, `@ilingo/vue` and the vuecs packages `@vuecs/core`, `@vuecs/button`, `@vuecs/elements`, `@vuecs/forms`, `@vuecs/icon`, `@vuecs/link`, `@vuecs/navigation`, `@vuecs/overlays`.
-- Install [`@authup/client-web-kit`](../client-web-kit) (`install()`) and vuecs in your app first. The package reads the kit's store, HTTP client and translator.
-- The pages render the views of [`@authup/client-web-components`](../client-web-components), so install the vuecs plugins and theme those need.
+- The package reads the store, HTTP client and translator of [`@authup/client-web-kit`](../client-web-kit), and its pages render the views of [`@authup/client-web-components`](../client-web-components). [Host plugins](#host-plugins) lists what your app installs for both.
+- The page headings use the classes `title`, `no-border` and `sub-title`, which `@authup/client-web-components-theme` does not style. Import the stylesheet of [`@authup/client-web-theme`](../client-web-theme) as well, or style these three classes yourself.
 
 ## Quick start
 
@@ -87,10 +87,52 @@ export default defineComponent({
 });
 ```
 
-Then guard the routes:
+### Host plugins
 
-- **Page permissions are your guard's job.** The package writes `requireLoggedIn` and `requirePermissions` (any of the listed names) into the route meta, next to your own `meta`.
+The pages need these on the app before it mounts. Call it after the `app.use(router)` of the quick start:
+
+```ts
+import { provideEntityCollectionViewStore } from '@authup/client-web-components';
+import clientWebComponentsTheme from '@authup/client-web-components-theme';
+import { install } from '@authup/client-web-kit';
+import vuecs from '@vuecs/core';
+import { createRouteFilterStore } from '@vuecs/filters/router';
+import installIcon from '@vuecs/icon';
+import installNavigation from '@vuecs/navigation';
+import installOverlays from '@vuecs/overlays';
+import installTable from '@vuecs/table';
+import installTree from '@vuecs/tree';
+import { createPinia } from 'pinia';
+import type { App } from 'vue';
+import type { Router } from 'vue-router';
+
+export function installHostPlugins(app: App, router: Router) {
+    const pinia = createPinia();
+
+    app.use(pinia);
+    provideEntityCollectionViewStore(createRouteFilterStore(router), app);
+
+    install(app, { baseURL: 'https://auth.example.com', pinia });
+
+    app.use(vuecs, { themes: [clientWebComponentsTheme()] });
+    app.use(installOverlays);
+    app.use(installNavigation);
+    app.use(installTable);
+    app.use(installTree);
+    app.use(installIcon);
+}
+```
+
+- **One writer for the route query.** With `provideEntityCollectionViewStore`, every collection keeps its filters, sort and folder in the route query, so a filtered list survives a reload and can be linked. Without it they live in memory. Do not write the query from a second place: spreading `route.query` drops keys the store has just written.
+- **Global components.** The record views resolve `VCTable`, the folder tree `VCTree` and some titles `VCIcon` by name. Without `installTable`, `installTree` and `installIcon` they render as unknown elements.
+
+### Route access
+
+- **Page access is your guard's job.** The package writes `requireLoggedIn` and `requirePermissions` into the meta of the page routes, next to your own `meta`, and enforces neither.
+- **Check every matched route, not `to.meta`.** The collection route and its `add` child each carry a list. Vue Router merges the meta of all matched routes into `to.meta`, so a guard reading that sees the deepest list only.
 - **Record view permissions are checked by the package.** A view route carries its key as `recordView`, and a view the session may not see hands over to its tab.
+
+Authup's console applies this rule: a session is required when any route in `to.matched` carries `requireLoggedIn`. Then every route in `to.matched` with a non-empty `requirePermissions` must pass, and a list passes when the session holds any one of its permissions. It evaluates each list with `store.permissionEvaluator.preEvaluateOneOf({ name: permissions, data })`, where `data` is a `PolicyData` of `@authup/access` carrying the signed-in user as `identity`. The call throws on a denial. It names no record, so the pages and the API still decide about the single record.
 
 ## Sections
 
@@ -284,8 +326,8 @@ With `base: '/admin'` and the `Admin` root crumb of the [quick start](#quick-sta
 | `useAdminToast()`, `useAdminErrorToast()` | `show(...)` over the `@vuecs/overlays` toaster; the error variant translates the error first |
 | `useEntityStats(options)`, `useEventStats(options)` | The counts behind `AEntityActivity` and the dashboard |
 | `ENTITY_STATS_WINDOWS`, `EVENT_STATS_WINDOWS` | The `24h` / `7d` / `30d` / `90d` windows by name; both are the same table |
-| `buildStatsWindowStart(window, now)` | The lower bound of a window, snapped to the start of its first hour or day |
-| `isStatsWindowCovered(window, coverage, now)` | Whether the event retention and rollups answer the whole window |
+| `buildStatsWindowStart(entry, now)` | The lower bound of a window, given as an entry such as `ENTITY_STATS_WINDOWS['7d']`, snapped to the start of its first hour or day |
+| `isStatsWindowCovered(entry, coverage, now)` | Whether the event retention and rollups answer the whole window of such an entry |
 | `AEntityActivity`, `AStatsWindowSwitch` | The count cards above a collection and their window switch |
 
 ## Record views
@@ -326,6 +368,7 @@ The page components are not exported: they are reached through `section.pages`.
 ## Notes
 
 - **No styles.** The package ships no CSS. The stylesheet of [`@authup/client-web-components-theme`](../client-web-components-theme) scans it for class names.
+- **Heading classes.** `title`, `no-border` and `sub-title` on the page headings are styled by [`@authup/client-web-theme`](../client-web-theme) alone. A host that does not import it styles them itself, or the headings and descriptions render as plain text.
 - **No icon data.** A host that bundles its icons (`NuxtIconBundle` or its own registration) has to scan this package's `dist/` too, or icons render as empty slots without a build error.
 - **Toasts and dialogs.** Render one `<VCToaster>` and one `<VCAlertDialogProvider>` in your shell. The components here raise toasts and confirmations through `@vuecs/overlays`.
 - **Client sign-in test.** The clients section's authorization view runs a sign-in against your app. `buildAdminRoutes` registers its callback route, `<base>/clients/test/callback`, named `AdminRouteName.CLIENT_TEST_CALLBACK`. A route guard that treats `?code=` as a login must skip that route. A host that builds its own routes and registers none sees the test disabled, with a hint.
