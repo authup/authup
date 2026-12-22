@@ -18,7 +18,8 @@ import type { ComputedRef } from 'vue';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { injectAdminContext } from '../context/index.ts';
-import { AdminSectionName, buildAdminSectionURLs } from '../sections/index.ts';
+import { AdminSectionName } from '../sections/name.ts';
+import { buildAdminSectionURLs } from '../sections/url.ts';
 import type {
     BreadcrumbChild,
     EntityBreadcrumbAncestor,

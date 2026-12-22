@@ -74,8 +74,9 @@ export async function replaceRecordKeyWithId(
 ) : Promise<void> {
     const key = route.params.id;
     const segments = route.path.split('/');
-    // where the record route has `:id`, whatever the admin base in front of it
-    const index = route.matched.at(-1)?.path.split('/').indexOf(':id') ?? -1;
+    // where the record route has `:id`, with or without a param pattern, whatever the admin base in front of it
+    const index = route.matched.at(-1)?.path.split('/')
+        .findIndex((segment) => segment === ':id' || segment.startsWith(':id(')) ?? -1;
 
     if (!id || typeof key !== 'string' || key === id || segments[index] !== encodeURIComponent(key)) {
         return;

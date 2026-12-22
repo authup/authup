@@ -7,5 +7,6 @@
 
 export * from './constants.ts';
 export * from './module.ts';
+export * from './name.ts';
 export * from './types.ts';
 export * from './url.ts';

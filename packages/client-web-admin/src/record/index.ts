@@ -12,6 +12,7 @@ export { default as ARecordViewNav } from './RecordViewNav.vue';
 export { default as ARecordViewPage } from './RecordViewPage.vue';
 
 // What the route named `AdminRouteName.CLIENT_TEST_CALLBACK` hands a sign-in test's result over with.
+// Consumed by the admin console's callback page; public only while that page lives outside this package.
 export {
     readAttempt as readClientTestAttempt,
     saveResult as saveClientTestResult,

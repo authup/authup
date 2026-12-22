@@ -65,4 +65,17 @@ describe('replaceRecordKeyWithId', () => {
 
         expect(router.currentRoute.value.fullPath).toBe(`${base}/users/${ID}/access?page=2`);
     });
+
+    it.each([':id()', ':id([^/]+)'])('replaces the key when the route declares %s', async (param) => {
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: `/admin/users/${param}/access`, component: {} }],
+        });
+
+        await router.push('/admin/users/users/access?page=2');
+
+        await replaceRecordKeyWithId(router, router.currentRoute.value, ID);
+
+        expect(router.currentRoute.value.fullPath).toBe(`/admin/users/${ID}/access?page=2`);
+    });
 });
