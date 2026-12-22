@@ -37,6 +37,7 @@ import {
     OAuth2OpenIDClaimsResolver,
     OAuth2OpenIDTokenIssuer,
     OAuth2RefreshTokenIssuer,
+    OAuth2TokenClaimsResolver,
     OAuth2TokenRevoker,
     OAuth2TokenSigner,
     OAuth2TokenVerifier,
@@ -244,12 +245,20 @@ export class OAuth2Module implements IModule {
             },
         });
 
+        // token claims resolver
+        container.register(OAuth2InjectionToken.TokenClaimsResolver, {
+            useFactory: (c) => new OAuth2TokenClaimsResolver({
+                identityResolver: c.resolve(IdentityInjectionKey.Resolver),
+                realmRepository: new RealmRepositoryAdapter(c.resolve(RealmEntity), c.resolve(DatabaseInjectionKey.QueryCache)),
+                identityRoleProvider: c.resolve(IdentityInjectionKey.RoleProvider),
+            }),
+        });
+
         // access token issuer
         container.register(OAuth2InjectionToken.AccessTokenIssuer, {
             useFactory: (c) => {
                 const tokenRepository = c.resolve(OAuth2InjectionToken.TokenRepository);
                 const tokenSigner = c.resolve(OAuth2InjectionToken.TokenSigner);
-                const identityRoleProvider = c.resolve(IdentityInjectionKey.RoleProvider);
                 const sessionTokenRepository = c.resolve(OAuth2InjectionToken.SessionTokenRepository);
 
                 return new OAuth2AccessTokenIssuer(
@@ -259,9 +268,8 @@ export class OAuth2Module implements IModule {
                         maxAge: config.tokenAccessMaxAge,
                         issuer: config.publicUrl,
                     },
-                    identityRoleProvider,
                     sessionTokenRepository,
-                    c.resolve(IdentityInjectionKey.Resolver),
+                    c.resolve(OAuth2InjectionToken.TokenClaimsResolver),
                 );
             },
         });
@@ -307,7 +315,7 @@ export class OAuth2Module implements IModule {
                         issuer: config.publicUrl,
                     },
                     sessionTokenRepository,
-                    c.resolve(IdentityInjectionKey.Resolver),
+                    c.resolve(OAuth2InjectionToken.TokenClaimsResolver),
                 );
             },
         });

@@ -14,6 +14,7 @@ export * from './fake-identity-resolver.ts';
 export * from './fake-identity-role-provider.ts';
 export * from './fake-key-store.ts';
 export * from './fake-oauth2-openid-token-issuer.ts';
+export * from './fake-oauth2-token-claims-resolver.ts';
 export * from './fake-oauth2-token-issuer.ts';
 export * from './fake-oauth2-token-repository.ts';
 export * from './fake-oauth2-token-signer.ts';
