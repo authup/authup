@@ -319,6 +319,11 @@ Second static console (`apps/client-admin-console`, served by
 `src/config.ts` (`apiUrl`, `basePath` default `/console/admin`, `clientId`
 default `admin-console`, `cookieSession`, `features`), same cookie-mode rule.
 
+- **The bundle is a host of `@authup/client-web-admin`**, which holds the
+  sections, their record views (`record/registry.ts`) and the record and stats
+  components; the bundle holds pages, router, guard, layouts and dashboard.
+  A url spelled in the package or a browser global in `setup` breaks another
+  host (mounted under a base, or server-rendering) while this console works.
 - **One serving factory**: `defineStaticConsole({ packageName, marker,
   viteBase, cwd, distPath? })`. All state is instance-scoped and the
   substitution is a definition field, never a mutator, so two handlers never
