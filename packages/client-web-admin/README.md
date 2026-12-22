@@ -41,10 +41,11 @@ import {
     pickAdminSections,
     provideAdminContext,
 } from '@authup/client-web-admin';
-import { createApp, defineComponent } from 'vue';
+import { createApp } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
+import App from './App.ts';
 
-const app = createApp(defineComponent({ template: '<RouterView />' }));
+const app = createApp(App);
 const sections = pickAdminSections(adminSections, ['users', 'roles', 'permissions']);
 
 const router = createRouter({
@@ -70,22 +71,26 @@ provideAdminContext(app, {
 });
 ```
 
-Give `buildAdminRoutes` and `provideAdminContext` the same `sections` and `base`. Then, in your shell:
-
-1. Call `provideRecordLinks()` in the `setup()` of your root component, so the kit's record views link to the sections you mounted.
-2. Guard the routes. The package only writes `requireLoggedIn` and `requirePermissions` (any of the listed names) into the route meta.
-3. Wrap the `<RouterView>` in `<Suspense>`, since the record pages use `async setup()`.
+Give `buildAdminRoutes` and `provideAdminContext` the same `sections` and `base`. Your root component, `App.ts` here, calls `provideRecordLinks()`, so the kit's record views link to the sections you mounted, and wraps the `<RouterView>` in `<Suspense>`, since the record pages use `async setup()`:
 
 ```ts
 import { provideRecordLinks } from '@authup/client-web-admin';
-import { defineComponent } from 'vue';
+import { Suspense, defineComponent, h } from 'vue';
+import { RouterView } from 'vue-router';
 
 export default defineComponent({
     setup() {
         provideRecordLinks();
+
+        return () => h(Suspense, null, { default: () => h(RouterView) });
     },
 });
 ```
+
+Then guard the routes:
+
+- **Page permissions are your guard's job.** The package writes `requireLoggedIn` and `requirePermissions` (any of the listed names) into the route meta, next to your own `meta`.
+- **Record view permissions are checked by the package.** A view route carries its key as `recordView`, and a view the session may not see hands over to its tab.
 
 ## Sections
 
@@ -248,7 +253,7 @@ The context belongs to one app. Two apps in one process (two server renders, two
 
 ## Page building blocks
 
-These are what the built-in pages are made of, for pages of your own. All of them read the context, the router or the translator through `inject()`, so call them synchronously in `setup()`, before the first `await`.
+These are what the built-in pages are made of, for pages of your own. The composables (`use*` and `provideRecordLinks`) read the context, the router or the translator through `inject()`, so call them synchronously in `setup()`, before the first `await`. The `build*`, `is*` and `replace*` functions are plain and may run after it.
 
 ```ts
 import { useSectionBreadcrumb, useSectionURLs } from '@authup/client-web-admin';
@@ -277,7 +282,10 @@ With `base: '/admin'` and the `Admin` root crumb of the [quick start](#quick-sta
 | `useRecordLink(sections)` | A function from section and id to the record url, `undefined` when the session may not open it |
 | `provideRecordLinks()` | Feeds those links to the record views of `@authup/client-web-components` |
 | `useAdminToast()`, `useAdminErrorToast()` | `show(...)` over the `@vuecs/overlays` toaster; the error variant translates the error first |
-| `useEntityStats(options)`, `useEventStats(options)` | The counts behind `AEntityActivity` and the dashboard, with the `24h` / `7d` / `30d` / `90d` windows |
+| `useEntityStats(options)`, `useEventStats(options)` | The counts behind `AEntityActivity` and the dashboard |
+| `ENTITY_STATS_WINDOWS`, `EVENT_STATS_WINDOWS` | The `24h` / `7d` / `30d` / `90d` windows by name; both are the same table |
+| `buildStatsWindowStart(window, now)` | The lower bound of a window, snapped to the start of its first hour or day |
+| `isStatsWindowCovered(window, coverage, now)` | Whether the event retention and rollups answer the whole window |
 | `AEntityActivity`, `AStatsWindowSwitch` | The count cards above a collection and their window switch |
 
 ## Record views
@@ -310,7 +318,7 @@ type RecordView = {
 | Context | `provideAdminContext`, `injectAdminContext`, `AdminContext`; types `IAdminContext`, `AdminContextOptions`, `AdminContextConfig`, `AdminBreadcrumbRoot` |
 | Routes | `buildAdminRoutes`, `buildRecordTabRoutes`, `AdminRouteMetaKey` (`requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `recordView`), `AdminRouteName`; types `AdminRoutesOptions`, `AdminSectionPage`, `AdminSectionPages`, `AdminSectionRoutesContext` |
 | Navigation | `buildAdminNavigation`; types `AdminNavigationOptions`, `AdminNavigationItemMeta` |
-| Page building blocks | the composables and components of [Page building blocks](#page-building-blocks) |
+| Page building blocks | the values of [Page building blocks](#page-building-blocks); types `SectionBreadcrumbOptions`, `BreadcrumbChild`, `EntityBreadcrumbContext`, `EntityBreadcrumbAncestor`, `RecordNamed`, `RecordHeading`, `ToastShowOptions`, `EntityStatsOptions`, `EntityStats`, `EntityStatsLoadFn`, `EntityStatsLoadQuery`, `EntityStatsResponseLike`, `EntityStatsWindow`, `EntityStatsWindowEntry`, `StatsWindowCoverage`, `EventStatsOptions`, `EventStats`, `EventStatsWindow`, `EventStatsWindowEntry` |
 | Record views | `ARecordViewNav`, `ARecordSummaries`, `ARealmCounts`, `useVisibleViews`, `useRecordTabs`, `useRecordViewRoute`, `useRecordViewCrumb`, `RECORD_VIEW_TABS`; types `RecordView`, `RecordTab`, `RecordViewTab`, `VisibleViews` |
 
 The page components are not exported: they are reached through `section.pages`.
