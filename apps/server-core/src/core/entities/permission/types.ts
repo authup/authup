@@ -6,7 +6,8 @@
  */
 
 import type { Permission } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
+import type { ActorContext, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IReadScoper } from '../../query/scope.ts';
 import type { ClientOwnedReadOptions } from '../client/types.ts';
 

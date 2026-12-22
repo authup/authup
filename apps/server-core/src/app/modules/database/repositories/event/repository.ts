@@ -11,7 +11,7 @@ import { isUUID } from '@authup/kit';
 import type { Repository } from 'typeorm';
 import { EntityManager, LessThan } from 'typeorm';
 import { applyQuery, fetchMany } from '../query.ts';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type {
     EventCountRecentFilter,
     EventCreateInput,

@@ -41,12 +41,8 @@ import {
     compare,
     hash,
 } from '@authup/server-kit';
-import type {
-    ActorContext,
-    EntityRepositoryFindManyResult,
-    ICache,
-    Logger,
-} from '@authup/server-kit';
+import type { ActorContext, ICache, Logger } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { OAuth2MfaRequiredError } from '@authup/specs';
 import { Secret, TOTP } from 'otpauth';
 import QRCode from 'qrcode';

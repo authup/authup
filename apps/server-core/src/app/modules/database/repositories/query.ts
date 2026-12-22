@@ -10,7 +10,7 @@ import { Query } from '@rapiq/core';
 import type { TypeormAdapterOptions, TypeormGroupedOutput } from '@rapiq/adapter-typeorm';
 import { TypeormAdapter } from '@rapiq/adapter-typeorm';
 import type { EntityTarget, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
-import type { EntityRepositoryPaginationMeta } from '@authup/server-kit';
+import type { EntityRepositoryPaginationMeta } from 'repoly';
 import { schemaRegistry } from '../../../../core/index.ts';
 import { ATTRIBUTE_KEY_RESOLVERS } from './attribute/store.ts';
 import { SCHEMA_ENTITY_TARGETS } from './schema-validation.ts';

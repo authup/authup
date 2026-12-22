@@ -6,7 +6,8 @@
  */
 
 import type { Realm } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
+import type { ActorContext, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 
 /** Narrows a single-record read of a realm-bound entity by id or name. */
 export type RealmReadOptions = {

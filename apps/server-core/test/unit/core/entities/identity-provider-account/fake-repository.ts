@@ -10,7 +10,7 @@ import type { IQuery } from '@rapiq/core';
 import type { IdentityProviderAccount } from '@authup/core-kit';
 import { EntityConflictError } from '@authup/errors';
 import type { DeepPartial } from 'typeorm';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type {
     IIdentityProviderAccountRepository,
     IdentityProviderAccountFindManyOptions,

@@ -14,7 +14,7 @@ import { isUUID } from '@authup/kit';
 import type { Repository } from 'typeorm';
 import { validateEntityJoinColumns } from 'typeorm-extension';
 import { applyQuery, fetchMany } from '../query.ts';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IRealmRepository } from '../../../../../core/index.ts';
 import { ClientEntity, RealmEntity } from '../../../../../adapters/database/domains/index.ts';
 import { hasUnmatchableId, translateWhereConditions } from '../helpers.ts';

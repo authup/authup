@@ -18,7 +18,8 @@ import { EntityConflictError, EntityNotFoundError, ValidationError } from '@auth
 import { ValidatorGroup } from '@authup/kit';
 import { IdentityProviderRoleMappingValidator, PermissionName } from '@authup/core-kit';
 import type { IdentityProviderRoleMapping, Role } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type { ActorContext, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
 import type { IIdentityPermissionProvider } from '../../identity/permission/types.ts';
 import type { IIdentityProviderRoleMappingRepository, IIdentityProviderRoleMappingService } from './types.ts';

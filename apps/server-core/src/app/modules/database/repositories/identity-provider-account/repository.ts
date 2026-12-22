@@ -9,7 +9,7 @@ import type { IdentityProviderAccount } from '@authup/core-kit';
 import { EntityConflictError } from '@authup/errors';
 import { isUUID } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type {
     DataSource,
     DeepPartial,

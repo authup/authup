@@ -22,7 +22,8 @@ import {
 import type { Permission, Role, RolePermission } from '@authup/core-kit';
 import type { IIdentityPermissionProvider } from '../../identity/permission/types.ts';
 import { authorizePermissionJunctionCreate, authorizePermissionJunctionUpdate } from '../../identity/permission/junction-grant.ts';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type { ActorContext, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import { loadJunctionOwners, readJunctionOwner } from '../junction-owner/index.ts';

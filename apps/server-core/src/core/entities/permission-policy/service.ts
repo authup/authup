@@ -17,7 +17,8 @@ import { EntityConflictError, EntityNotFoundError, ValidationError } from '@auth
 import { ValidatorGroup } from '@authup/kit';
 import { PermissionName, PermissionPolicyValidator } from '@authup/core-kit';
 import type { Permission, PermissionPolicy } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type { ActorContext, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import { loadJunctionOwners, readJunctionOwner } from '../junction-owner/index.ts';

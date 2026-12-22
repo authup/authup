@@ -9,11 +9,8 @@ import { randomUUID } from 'node:crypto';
 import { isUUID } from '@authup/kit';
 import type { ObjectLiteral } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
-import type {
-    EntityRepositoryFindManyResult,
-    EntityRepositoryLookupOptions,
-    IEntityRepository,
-} from '@authup/server-kit';
+import type { EntityRepositoryLookupOptions, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 
 export type FakeEntityRepositoryOptions<T extends ObjectLiteral> = {
     /**

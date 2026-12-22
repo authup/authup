@@ -7,7 +7,8 @@
 
 import type { Session } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
-import type { EntityRepositoryFindManyResult, ICache } from '@authup/server-kit';
+import type { ICache } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { buildCacheKey } from '@authup/server-kit';
 import { isUUID } from '@authup/kit';
 import { JWTError } from '@authup/specs';

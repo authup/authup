@@ -21,7 +21,8 @@ import {
     ScopeValidator,
 } from '@authup/core-kit';
 import type { Scope } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IRealmRepository } from '../realm/types.ts';
 import { AbstractEntityService } from '@authup/server-kit';
 import type { IScopeRepository, IScopeService } from './types.ts';

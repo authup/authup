@@ -23,7 +23,8 @@ import {
     PermissionName,
 } from '@authup/core-kit';
 import type { Path } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import {
     AbstractEntityService,
     StaleRowSignal,

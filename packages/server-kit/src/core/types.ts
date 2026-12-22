@@ -8,22 +8,7 @@
 import type { RecordRealm } from '@authup/access';
 import type { ObjectLiteral } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
-
-/**
- * The pagination actually applied to a list query — mirrors the
- * pagination block a rapiq adapter reports back (limit/offset).
- */
-export type EntityRepositoryPaginationMeta = {
-    limit?: number,
-    offset?: number
-};
-
-export type EntityRepositoryFindManyResult<T> = {
-    data: T[],
-    meta: EntityRepositoryPaginationMeta & {
-        total: number
-    }
-};
+import type { EntityRepositoryFindManyResult } from 'repoly';
 
 /** Narrows a single-record read of `IEntityRepository`. */
 export type EntityRepositoryLookupOptions = {

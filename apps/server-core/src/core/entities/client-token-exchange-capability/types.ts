@@ -6,7 +6,8 @@
  */
 
 import type { ClientTokenExchangeCapability } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type { ActorContext, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 
 export interface IClientTokenExchangeCapabilityRepository extends IEntityRepository<ClientTokenExchangeCapability> {
     checkUniqueness(data: Partial<ClientTokenExchangeCapability>, existing?: ClientTokenExchangeCapability): Promise<void>;

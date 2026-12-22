@@ -6,7 +6,8 @@
  */
 
 import type { UserPermission } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
+import type { ActorContext, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 
 export interface IUserPermissionRepository extends IEntityRepository<UserPermission> {
 }

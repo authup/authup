@@ -22,7 +22,8 @@ import {
     UserValidator,
 } from '@authup/core-kit';
 import type { User } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import { assertPathAssignable } from '../path/helpers.ts';
 import type { IPathRepository } from '../path/types.ts';

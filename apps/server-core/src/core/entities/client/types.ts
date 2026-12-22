@@ -9,12 +9,8 @@ import type { Client, Realm, Role } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
 import type { Grant } from '@authup/access';
-import type {
-    ActorContext,
-    EntityRepositoryFindManyResult,
-    EntityRepositoryLookupOptions,
-    IEntityRepository,
-} from '@authup/server-kit';
+import type { ActorContext, EntityRepositoryLookupOptions, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IRealmProvisioner } from '../../provisioning/types.ts';
 import type { IPermissionRepository } from '../permission/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';

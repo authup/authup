@@ -6,12 +6,8 @@
  */
 
 import type { TrustAnchor } from '@authup/core-kit';
-import type {
-    ActorContext,
-    EntityRepositoryFindManyResult,
-    EntityRepositoryLookupOptions,
-    IEntityRepository,
-} from '@authup/server-kit';
+import type { ActorContext, EntityRepositoryLookupOptions, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { RealmReadOptions } from '../realm/types.ts';
 import type { IReadScoper } from '../../query/scope.ts';
 

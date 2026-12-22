@@ -8,7 +8,7 @@
 import type { SessionToken } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { DataSource, Repository, SelectQueryBuilder } from 'typeorm';
 import { In, LessThan } from 'typeorm';
 import { applyQuery, fetchMany } from '../../../database/repositories/query.ts';

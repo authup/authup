@@ -14,7 +14,8 @@ import {
     RealmValidator,
 } from '@authup/core-kit';
 import type { Realm } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, Logger  } from '@authup/server-kit';
+import type { ActorContext, Logger } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { AbstractEntityService } from '@authup/server-kit';
 import type { IRealmProvisioner } from '../../provisioning/types.ts';
 import type { IRealmRepository, IRealmService } from './types.ts';

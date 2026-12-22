@@ -19,7 +19,8 @@ import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import { BasicConstraintsExtension } from '@peculiar/x509';
 import { inArray } from '@rapiq/core';
-import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { AbstractEntityService } from '@authup/server-kit';
 import {
     assertCertificateDecodable,

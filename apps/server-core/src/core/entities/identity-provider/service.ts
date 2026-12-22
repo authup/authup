@@ -20,7 +20,8 @@ import {
 } from '@authup/core-kit';
 import { EntityNotFoundError } from '@authup/errors';
 import { ValidatorGroup, isUUID } from '@authup/kit';
-import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { AbstractEntityService } from '@authup/server-kit';
 import { decodeQuery } from '../../query/index.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';

@@ -13,12 +13,12 @@ import { arrayBufferToBase64, createNanoID, isUUID } from '@authup/kit';
 import {
     AsymmetricKey,
     CryptoAsymmetricAlgorithm,
-    type EntityRepositoryFindManyResult,
     type EntityRepositoryLookupOptions,
     type ISymmetricCipher,
     type Logger,
     createAsymmetricKeyPair,
 } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { JWKType, JWKUse, JWTAlgorithm } from '@authup/specs';
 import type { DataSource, FindOptionsWhere, Repository } from 'typeorm';
 import { Like } from 'typeorm';

@@ -9,7 +9,7 @@ import type { Consent } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
 import { EntityType, IdentityType } from '@authup/core-kit';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { buildRecordTag, buildScopedTag } from '@rapiq/cache';
 import type { DataSource, Repository } from 'typeorm';
 import type { IQueryCache } from '../../../database/cache/index.ts';

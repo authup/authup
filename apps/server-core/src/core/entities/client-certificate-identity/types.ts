@@ -6,7 +6,8 @@
  */
 
 import type { ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type { ActorContext, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 
 export interface IClientCertificateIdentityRepository extends IEntityRepository<ClientCertificateIdentity> {
     checkUniqueness(data: Partial<ClientCertificateIdentity>, existing?: ClientCertificateIdentity): Promise<void>;

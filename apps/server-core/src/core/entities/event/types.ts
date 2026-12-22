@@ -13,7 +13,8 @@ import type {
     EventScope,
     IdentityType,
 } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IQuery } from '@rapiq/core';
 import type { IReadScoper } from '../../query/scope.ts';
 

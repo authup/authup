@@ -6,7 +6,8 @@
  */
 
 import type { PermissionPolicy } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
+import type { ActorContext, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 
 export interface IPermissionPolicyRepository extends IEntityRepository<PermissionPolicy> {
 }

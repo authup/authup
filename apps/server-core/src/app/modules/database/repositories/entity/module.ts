@@ -8,11 +8,8 @@
 import { isUUID } from '@authup/kit';
 import { EntityConflictError } from '@authup/errors';
 import type { IQuery } from '@rapiq/core';
-import type {
-    EntityRepositoryFindManyResult,
-    EntityRepositoryLookupOptions,
-    IEntityRepository,
-} from '@authup/server-kit';
+import type { EntityRepositoryLookupOptions, IEntityRepository } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type {
     DeepPartial,
     ObjectLiteral,
