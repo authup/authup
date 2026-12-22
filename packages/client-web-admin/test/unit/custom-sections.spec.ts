@@ -115,4 +115,31 @@ describe('sections of a host', () => {
         expect(router.currentRoute.value.path).toBe(`/admin/users/${USER}/billing/invoices`);
         expect(wrapper.findAll('a').find((item) => item.text() === 'Billing')?.attributes('href')).toBe(`/admin/users/${USER}/billing`);
     });
+
+    it.each([
+        'realms',
+        'keys',
+        'paths',
+        'policies',
+        'events',
+        'trust-anchors',
+    ])('shows an own tab on the record page of %s', async (name) => {
+        const section = findAdminSection(adminSections, name)!;
+        const { wrapper } = await mountAdminPage(`/${name}/${USER}/billing/invoices`, {
+            sections: [defineAdminSection({
+                ...section,
+                tabs: [{ key: 'billing', label: 'Billing' }],
+                views: [{
+                    key: 'invoices',
+                    tab: 'billing',
+                    label: 'Invoices',
+                    component: async () => Invoices,
+                }],
+            })],
+            handlers: { [`GET /${name}/${USER}`]: () => ({ data: { id: USER, name: 'ada' }, meta: { endpoints: {} } }) },
+        });
+
+        await vi.waitFor(() => expect(wrapper.text()).toContain(`invoices of ${USER}`));
+        expect(wrapper.findAll('a').find((item) => item.text() === 'Billing')?.attributes('href')).toBe(`/${name}/${USER}/billing`);
+    });
 });

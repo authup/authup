@@ -59,12 +59,13 @@ describe('src/composables/record-link', () => {
         const link = await createLink({
             routes: [
                 { path: '/users/:userId', component: {} },
-                { path: '/roles/:id([0-9a-f-]{36})', component: {} },
+                { path: '/roles/:id(\\d+)', component: {} },
             ],
         });
 
         expect(link('users', 'u1')).toBe('/users/u1');
-        expect(link('roles', 'r1')).toBe('/roles/r1');
+        expect(link('roles', '42')).toBe('/roles/42');
+        expect(link('roles', 'r1')).toBeUndefined();
     });
 
     it('builds record urls for a mounted page only', async () => {
@@ -79,7 +80,7 @@ describe('src/composables/record-link', () => {
         }), { base: '/admin', routes: [{ path: '/admin/users/:id', component: {} }] });
 
         expect(urls[0]?.('u1')).toBe('/admin/users/u1');
-        expect(urls[1]).toBeUndefined();
+        expect(urls[1]?.('r1')).toBeUndefined();
     });
 
     it('answers undefined for a mounted section without a record route', async () => {

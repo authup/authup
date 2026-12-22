@@ -1,7 +1,6 @@
 <script lang="ts">
 import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
 import { useTranslate } from '@ilingo/vue';
-import { ATrustAnchorForm } from '@authup/client-web-components';
 import type { TrustAnchor } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationEntityKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { extendObject } from '@authup/kit';
@@ -16,7 +15,9 @@ import {
     useSectionURLs,
 } from '../../composables/index.ts';
 import { injectAdmin } from '../../admin/inject.ts';
+import { useRecordTabs, useRecordViewCrumb } from '../../record/index.ts';
 import RecordTabBar from '../../record/RecordTabBar.vue';
+import PageOutlet from '../../route/PageOutlet.ts';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
@@ -26,7 +27,7 @@ import { useRoute, useRouter } from 'vue-router';
 export default defineComponent({
     components: {
         RecordTabBar,
-        ATrustAnchorForm,
+        PageOutlet,
         VCBreadcrumb,
         VCIcon,
     },
@@ -39,6 +40,9 @@ export default defineComponent({
         const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.TRUST_ANCHORS);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.TRUST_ANCHORS);
+        const entityId = ref<string>();
+        const tabs = useRecordTabs(AdminSectionName.TRUST_ANCHORS, entityId);
+        const viewCrumb = useRecordViewCrumb(AdminSectionName.TRUST_ANCHORS, entityId);
 
         // Same rule, and the reason this page used to answer 500 on a server
         // render: these sat below the await, where `inject()` no longer
@@ -73,6 +77,7 @@ export default defineComponent({
         }
 
         await replaceRecordKeyWithId(router, route, entity.value?.id);
+        entityId.value = entity.value?.id;
 
         const handleUpdated = async (updated: TrustAnchor) => {
             if (entity.value) {
@@ -91,11 +96,15 @@ export default defineComponent({
             }
         };
 
-        const items = computed(() => [{
-            name: '',
-            icon: 'fa6-solid:arrow-left',
-            url: sectionUrls.overviewUrl,
-        }]);
+        const items = computed(() => [
+            {
+                name: '',
+                icon: 'fa6-solid:arrow-left',
+                url: sectionUrls.overviewUrl,
+            },
+            // the overview alone needs no tab
+            ...(tabs.value.length > 1 ? tabs.value : []),
+        ]);
 
         const heading = computed(() => buildRecordHeading(entity.value ?? {}));
 
@@ -107,6 +116,7 @@ export default defineComponent({
             },
             path: route.path,
             tabs: items.value,
+            view: viewCrumb.value,
         }));
 
         return {
@@ -144,7 +154,7 @@ export default defineComponent({
         <RecordTabBar
             :items="items"
         />
-        <ATrustAnchorForm
+        <PageOutlet
             :entity="entity"
             @updated="handleUpdated"
             @failed="handleFailed"

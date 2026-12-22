@@ -37,8 +37,7 @@ export default defineComponent({
             fields,
             subject: computed(() => ({ type: props.entityType, id: props.entity.id })),
             handleFailed: (e: Error) => emit('failed', e),
-            // no link without a page to open
-            recordTo: buildEventURL && ((row: EventEntity) => buildEventURL(row.id)),
+            recordTo: (row: EventEntity) => buildEventURL(row.id),
         };
     },
 });

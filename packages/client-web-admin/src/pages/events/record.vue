@@ -7,7 +7,6 @@ import {
     useTranslations,
 } from '@authup/client-web-kit';
 import {
-    AEventDetails,
     buildEventReferenceKey,
     listEventReferences,
     loadEventReferenceNames,
@@ -21,6 +20,9 @@ import {
     useSectionURLs,
 } from '../../composables/index.ts';
 import { injectAdmin } from '../../admin/inject.ts';
+import { useRecordTabs, useRecordViewCrumb } from '../../record/index.ts';
+import RecordTabBar from '../../record/RecordTabBar.vue';
+import PageOutlet from '../../route/PageOutlet.ts';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
@@ -33,7 +35,8 @@ import { useRoute, useRouter } from 'vue-router';
  */
 export default defineComponent({
     components: {
-        AEventDetails,
+        PageOutlet,
+        RecordTabBar,
         VCBreadcrumb,
         VCIcon,
     },
@@ -46,6 +49,9 @@ export default defineComponent({
         const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.EVENTS);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.EVENTS);
+        const entityId = ref<string>();
+        const items = useRecordTabs(AdminSectionName.EVENTS, entityId);
+        const viewCrumb = useRecordViewCrumb(AdminSectionName.EVENTS, entityId);
 
         // The entity nouns a reference may carry, by their key.
         const entityLabels = useTranslations(Object.values(TranslatorTranslationEntityKey).map((key) => ({
@@ -89,6 +95,8 @@ export default defineComponent({
             }
         }
 
+        entityId.value = entity.value?.id;
+
         const label = computed(() => (entity.value ? translateEntityName(EntityType.EVENT, entity.value) : ''));
 
         // The record the event is about, else the raw event name.
@@ -111,11 +119,14 @@ export default defineComponent({
                 url: admin.buildRecordURL(AdminSectionName.EVENTS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
             },
             path: route.path,
+            tabs: items.value,
+            view: viewCrumb.value,
         }));
 
         return {
             breadcrumbItems,
             entity,
+            items,
             label,
             names,
             subTitle,
@@ -140,7 +151,11 @@ export default defineComponent({
                 {{ subTitle }}
             </p>
         </div>
-        <AEventDetails
+        <RecordTabBar
+            v-if="items.length > 1"
+            :items="items"
+        />
+        <PageOutlet
             :entity="entity"
             :names="names"
         />

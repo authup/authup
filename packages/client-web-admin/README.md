@@ -361,8 +361,8 @@ With `base: '/admin'` and the `Admin` root crumb of the [quick start](#quick-sta
 | `buildEntityBreadcrumb({ base, entity, path, ancestors?, tabs?, view? })` | Extends a section breadcrumb with the record, its tab and its view. A plain function, safe after an `await` |
 | `usePathAncestors()` | Returns a builder that turns a record's folder path into breadcrumb ancestors |
 | `buildRecordHeading(entity, localizeName?)` | Heading and sub title of a record: the display name where there is one, else the name |
-| `useRecordURL(section)` | A function from id to record url, or `undefined` when no record route is mounted. Checks no permission |
-| `useRecordLink(sections)` | A function from section and id to the record url, `undefined` when the session may not open it or no record route is mounted |
+| `useRecordURL(section)` | A function from id to record url, which answers `undefined` when no mounted route takes the id. Checks no permission |
+| `useRecordLink(sections)` | A function from section and id to the record url, `undefined` when the session may not open it or no mounted route takes the id |
 | `provideRecordLinks()` | Feeds those links to the record views of `@authup/client-web-components` |
 
 ## Record views

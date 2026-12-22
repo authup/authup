@@ -267,6 +267,7 @@ export const adminSections : AdminSection[] = [
                     PermissionName.KEY_UPDATE,
                 ],
             },
+            overview: () => import('../pages/trust-anchors/overview.vue').then((m) => m.default),
         },
     }),
     defineAdminSection({
@@ -530,6 +531,7 @@ export const adminSections : AdminSection[] = [
                     PermissionName.EVENT_READ,
                 ],
             },
+            overview: () => import('../pages/events/overview.vue').then((m) => m.default),
         },
     }),
 ];

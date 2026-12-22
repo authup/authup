@@ -9,7 +9,7 @@ import { usePermissionCheck } from '@authup/client-web-kit';
 import { provideRecordLinkResolver } from '@authup/client-web-components';
 import { EntityType } from '@authup/core-kit';
 import type { Ref } from 'vue';
-import type { RouteLocationResolved, Router } from 'vue-router';
+import type { RouteLocationResolved, RouteMeta, Router } from 'vue-router';
 import { useRouter } from 'vue-router';
 import { injectAdmin } from '../admin/inject.ts';
 import type { IAdmin } from '../admin/types.ts';
@@ -33,29 +33,29 @@ const RECORD_SECTIONS : Partial<Record<`${EntityType}`, AdminSectionName>> = {
     [EntityType.USER]: AdminSectionName.USERS,
 };
 
-// shaped like a real id, since a host may restrict the param to one
-const PROBE_ID = '00000000-0000-7000-8000-000000000000';
-
-/** The route of a section's record page, undefined when the host mounts none. */
-function resolveRecordRoute(admin: IAdmin, router: Router, section: string) : RouteLocationResolved | undefined {
-    const url = admin.buildRecordURL(section, PROBE_ID);
+/** The route of a record's page, undefined when the host mounts none for it. */
+function resolveRecordRoute(admin: IAdmin, router: Router, section: string, id: string) : RouteLocationResolved | undefined {
+    const url = admin.buildRecordURL(section, id);
     const route = url ? router.resolve(url) : undefined;
 
     // a host's catch-all matches any url, only a record route has the id as a param
-    return route && Object.values(route.params).includes(PROBE_ID) ? route : undefined;
+    return route && Object.values(route.params).includes(id) ? route : undefined;
+}
+
+function readRequiredPermissions(meta: RouteMeta) : string[] {
+    return (meta[AdminRouteMetaKey.REQUIRED_PERMISSIONS] as string[] | undefined) ?? [];
 }
 
 /**
- * Builds the record urls of a section, undefined when the host mounts no
- * record page for it. Says nothing about permissions, see `useRecordLink`.
+ * Builds the record urls of a section, undefined for a record the host
+ * mounts no page for. Says nothing about permissions, see `useRecordLink`.
  * Resolves through `inject()`: call it synchronously in `setup()`.
  */
-export function useRecordURL(section: string) : ((id: string) => string) | undefined {
+export function useRecordURL(section: string) : (id: string) => string | undefined {
     const admin = injectAdmin();
+    const router = useRouter();
 
-    return resolveRecordRoute(admin, useRouter(), section) ?
-        (id) => admin.buildRecordURL(section, id)! :
-        undefined;
+    return (id) => (resolveRecordRoute(admin, router, section, id) ? admin.buildRecordURL(section, id) : undefined);
 }
 
 /**
@@ -69,28 +69,33 @@ export function useRecordLink(sections: string[]) : (section: string, id: string
     const admin = injectAdmin();
     const router = useRouter();
 
-    const checks = new Map<string, Ref<boolean>[]>();
+    // The route is known once an id is, but a check has to be set up now: one
+    // for each permission list the route table names.
+    const checks = new Map<string, Ref<boolean>>();
 
-    for (const section of sections) {
-        const route = resolveRecordRoute(admin, router, section);
+    for (const { meta } of router.getRoutes()) {
+        const permissions = readRequiredPermissions(meta);
+        const key = permissions.join();
 
-        if (route) {
-            checks.set(section, route.matched
-                .map((match) => match.meta?.[AdminRouteMetaKey.REQUIRED_PERMISSIONS] as string[] | undefined)
-                .filter((permissions): permissions is string[] => !!permissions && permissions.length > 0)
-                .map((permissions) => usePermissionCheck({ name: permissions })));
+        if (permissions.length > 0 && !checks.has(key)) {
+            checks.set(key, usePermissionCheck({ name: permissions }));
         }
     }
 
     return (section, id) => {
-        const allowed = checks.get(section);
-        const denied = !allowed || allowed.some((check) => !check.value);
+        const route = id && sections.includes(section) ?
+            resolveRecordRoute(admin, router, section, id) :
+            undefined;
 
-        if (!id || denied) {
+        if (!id || !route) {
             return undefined;
         }
 
-        return admin.buildRecordURL(section, id);
+        const denied = route.matched
+            .map((match) => readRequiredPermissions(match.meta))
+            .some((permissions) => permissions.length > 0 && !checks.get(permissions.join())?.value);
+
+        return denied ? undefined : admin.buildRecordURL(section, id);
     };
 }
 
