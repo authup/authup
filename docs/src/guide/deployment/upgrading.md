@@ -7,6 +7,30 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.80)
 
+### A blank `USER_ADMIN_PASSWORD` or `CLIENT_SYSTEM_SECRET` refuses the start
+
+Set but blank (`USER_ADMIN_PASSWORD=`), either variable counted as not set, and the process started
+on the default `start123` without a word. It now refuses to start and names the variable. The same
+holds for `authup config validate`. A variable that is absent keeps the default as before.
+
+Both variables, and `SECRETS_ENCRYPTION_KEY`, `REDIS` and `SMTP`, can also be read from a mounted
+secret through a `_FILE` variable, see
+[Configuration](./configuration-server-core.md).
+
+**Action required:** only if your deployment passes one of the two variables with an empty value
+(an unset compose substitution, an empty key of a Kubernetes secret). Give it a value or remove the
+variable.
+
+### One error for every unreadable environment variable
+
+A malformed environment variable stopped the read at the first one. Every variable that cannot be
+read is now reported in one error, on start and in `authup config validate`, which lists them next
+to the values the file gets wrong. An invalid value handed to a console service is reported with
+its variable name and document path (`ADMIN_CONSOLE_PORT / "adminConsole.port": is invalid`).
+
+**Action required:** only if your code catches the error of `resolveConfig` of a console service
+package: it is confinity's `ConfigError` (with `issues`) where it was a `ValidupError`.
+
 ### Only a refused refresh ends a session of `@authup/client-web-kit`
 
 A refresh answered with a 403, a 404, or a 400 that carries no OAuth error code ended the session, in

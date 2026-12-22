@@ -931,6 +931,19 @@ PERMISSIONS_DEFAULT_POLICY_ASSIGNMENT=true
 ```
 :::
 
+::: tip Secrets from files
+`USER_ADMIN_PASSWORD`, `CLIENT_SYSTEM_SECRET`, `SECRETS_ENCRYPTION_KEY`, `REDIS` and `SMTP` can
+each be read from a mounted secret instead: set the variable with a `_FILE` suffix to the path of
+a file holding the value (`USER_ADMIN_PASSWORD_FILE=/run/secrets/admin-password`). One trailing
+line break is dropped, the rest of the file is the value as written. Use an absolute path: a relative one is
+resolved against the working directory of the process. Setting a variable together with its
+`_FILE` variable, or naming a file that cannot be read, refuses the start. The `DB_*` variables
+have no `_FILE` form.
+
+`USER_ADMIN_PASSWORD` and `CLIENT_SYSTEM_SECRET` also refuse the start when they are set but
+blank, so an empty secret never falls back to the default.
+:::
+
 ::: tip File-only options
 `rootPath`, `logger` and the `middleware*` options have no environment
 variable: set them in a configuration file. Middleware *options objects*

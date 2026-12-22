@@ -6,6 +6,7 @@
  */
 
 import type { ObjectLiteral } from '@authup/kit';
+import type { ConfigIssue } from 'confinity';
 
 export type ConfigReadFsOptions<T extends ObjectLiteral = ObjectLiteral> = {
     cwd?: string,
@@ -15,6 +16,11 @@ export type ConfigReadFsOptions<T extends ObjectLiteral = ObjectLiteral> = {
 
 export type ConfigReadEvnOptions<T extends ObjectLiteral = ObjectLiteral> = {
     fn?: (config: Partial<T>) => void
+};
+
+export type ConfigEnvReadResult<T extends ObjectLiteral = ObjectLiteral> = {
+    data: Partial<T>,
+    issues: ConfigIssue[]
 };
 
 export type ConfigRawReadOptions<T extends ObjectLiteral = ObjectLiteral> = {

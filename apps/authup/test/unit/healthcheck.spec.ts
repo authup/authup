@@ -92,6 +92,13 @@ describe('defineCLIHealthCheckCommand', () => {
         });
     });
 
+    it('should still probe when a variable the server would refuse cannot be read', async () => {
+        vi.stubEnv('USER_ADMIN_PASSWORD', '');
+        vi.stubEnv('PORT', '4010');
+
+        expect((await probe(directory)).port).toEqual('4010');
+    });
+
     it('should honour HOST from the environment', async () => {
         vi.stubEnv('HOST', '10.0.0.6');
 

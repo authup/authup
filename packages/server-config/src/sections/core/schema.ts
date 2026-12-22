@@ -459,6 +459,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             'SECURITY: setting it later wraps rows lazily on read, and removing it while wrapped rows exist fails loud at first use.',
             env: EnvironmentVariable.SECRETS_ENCRYPTION_KEY,
             readEnv: readEnvString,
+            envFile: true,
             // Validated where it is declared: a key that does not decode to 32
             // bytes is a boot failure, not a runtime surprise inside the
             // cipher.
@@ -525,6 +526,8 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             description: 'Secret of the system client.',
             env: EnvironmentVariable.CLIENT_SYSTEM_SECRET,
             readEnv: readEnvString,
+            envFile: true,
+            rejectEmpty: true,
         },
         clientSystemSecretReset: {
             validator: createValidator(booleanType),
@@ -554,6 +557,8 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             description: 'Password of the default admin user.',
             env: EnvironmentVariable.USER_ADMIN_PASSWORD,
             readEnv: readEnvString,
+            envFile: true,
+            rejectEmpty: true,
         },
         userAdminPasswordReset: {
             validator: createValidator(booleanType),

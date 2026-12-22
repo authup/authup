@@ -13,8 +13,8 @@ import { SCHEMA, readConfigFileTree  } from '@authup/server-config';
 import {
     buildSchemaDefaults,
     mergeSchemaData,
-    readSchemaFromEnv,
     readSchemaFromFileTree,
+    safeReadSchemaFromEnv,
 } from 'confinity';
 import { buildInternalUrl } from '../console/api-url.ts';
 
@@ -33,7 +33,9 @@ export function defineCLIHealthCheckCommand(options: ConfigReadFsOptions<AuthupC
                 SCHEMA,
                 buildSchemaDefaults<AuthupConfig>(SCHEMA),
                 readSchemaFromFileTree<AuthupConfig>(tree, SCHEMA),
-                readSchemaFromEnv<AuthupConfig>(SCHEMA),
+                // A variable that cannot be read (a blank secret, a missing
+                // `*_FILE`) is the server's to refuse, not the probe's.
+                safeReadSchemaFromEnv<AuthupConfig>(SCHEMA).data,
             ) as AuthupConfig;
 
             // `core.host` inherits the deployment-wide `host` (HOST) through
