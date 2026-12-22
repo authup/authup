@@ -7,6 +7,16 @@
 
 @layer components {
     /*
+     * The heading of a page, at the size the app themes give an `h1`. It
+     * carries `title` too, which a host styles on its own.
+     */
+    .a-title {
+        font-size: 2.25rem;
+        line-height: 2.5rem;
+        font-weight: 700;
+    }
+
+    /*
      * The descriptive line under a page heading. An absolute size, since `em`
      * would resolve against the body, and muted, so it recedes behind the
      * heading.

@@ -172,7 +172,7 @@ export default defineComponent({
         />
         <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
-                <h1 class="title no-border mb-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h1 class="a-title title no-border mb-0 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span>
                         <VCIcon
                             name="fa6-solid:desktop"
