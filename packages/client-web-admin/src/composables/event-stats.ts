@@ -5,36 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EventStatsResponse, IClient } from '@authup/core-http-kit';
-import type { Ref } from 'vue';
+import type { EventStatsResponse } from '@authup/core-http-kit';
 import { computed, ref } from 'vue';
-import type { EntityStatsWindow, EntityStatsWindowEntry } from './entity-stats.ts';
 import { ENTITY_STATS_WINDOWS, useEntityStats } from './entity-stats.ts';
-
-export type EventStatsWindow = EntityStatsWindow;
-
-export type EventStatsWindowEntry = EntityStatsWindowEntry;
+import type { EventStats, EventStatsOptions, EventStatsWindow } from './types.ts';
 
 export const EVENT_STATS_WINDOWS = ENTITY_STATS_WINDOWS;
-
-export type EventStatsOptions = {
-    client: IClient,
-    /**
-     * The header realm switcher's realm; the read counts its rows plus the
-     * global ones, the scope every list page applies.
-     */
-    realmId: Ref<string | null | undefined>,
-    window?: EventStatsWindow,
-    onError?: (error: unknown) => void,
-};
-
-export type EventStats = {
-    window: Ref<EventStatsWindow>,
-    response: Ref<EventStatsResponse | null>,
-    busy: Ref<boolean>,
-    forbidden: Ref<boolean>,
-    load: () => Promise<void>,
-};
 
 /**
  * The dashboard's event read: `GET /events/@stats` for the selected window,

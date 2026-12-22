@@ -8,17 +8,22 @@ import { injectHTTPClient, useTranslation } from '@authup/client-web-kit';
 import { useTranslate } from '@ilingo/vue';
 import type { User } from '@authup/core-kit';
 import { extendObject } from '@authup/kit';
-import { AdminSectionName } from '@authup/client-web-admin';
+import {
+    AdminSectionName,
+    buildEntityBreadcrumb,
+    buildRecordHeading,
+    replaceRecordKeyWithId,
+    useErrorToast,
+    usePathAncestors,
+    useSectionBreadcrumb,
+    useToast,
+} from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRecordTabs, useRecordViewCrumb } from '../../composables/record-views.ts';
-import { buildRecordHeading, replaceRecordKeyWithId } from '../../composables/record.ts';
 import { useRoute, useRouter } from 'vue-router';
-import { buildEntityBreadcrumb, buildPathAncestors, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
-import { useErrorToast } from '../../composables/error.ts';
-import { useToast } from '../../composables/toast.ts';
 
 export default defineComponent({
     components: { VCBreadcrumb, VCIcon },
@@ -32,6 +37,7 @@ export default defineComponent({
         // Resolves through inject(), so it has to run before the record fetch
         // below is awaited.
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.USERS);
+        const buildPathAncestors = usePathAncestors();
 
         const translate = useTranslate();
 

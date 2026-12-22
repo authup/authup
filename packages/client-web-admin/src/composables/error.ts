@@ -20,7 +20,7 @@ import { useToast } from './toast.ts';
  * `inject()`, which throws once the setup context is lost after an await.
  * `useToast()` is captured here too so the returned `show` injects nothing.
  */
-export function useErrorToast() {
+export function useErrorToast() : { show(error: unknown): Promise<void> } {
     const translateError = useErrorTranslator();
     const toast = useToast();
 

@@ -7,19 +7,12 @@
 
 import type { NavigationItem } from '@vuecs/navigation';
 import type { AdminSection } from '@authup/client-web-admin';
-import { adminSections, buildAdminSectionURLs } from '@authup/client-web-admin';
+import { AdminRouteMetaKey, adminSections, buildAdminSectionURLs } from '@authup/client-web-admin';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import type { NavigationItemMeta } from './types.ts';
-
-export enum LayoutKey {
-    REQUIRED_LOGGED_IN = 'requireLoggedIn',
-    REQUIRED_LOGGED_OUT = 'requireLoggedOut',
-
-    REQUIRED_PERMISSIONS = 'requirePermissions',
-}
 
 /**
  * Build a sidebar link for one entity section. Route, icon, label and
@@ -33,8 +26,8 @@ function defineSectionNavigationItem(section: AdminSection) : NavigationItem<Nav
         url: buildAdminSectionURLs('', section).overviewUrl,
         icon: section.icon,
         meta: {
-            [LayoutKey.REQUIRED_LOGGED_IN]: true,
-            [LayoutKey.REQUIRED_PERMISSIONS]: section.permissions,
+            [AdminRouteMetaKey.REQUIRED_LOGGED_IN]: true,
+            [AdminRouteMetaKey.REQUIRED_PERMISSIONS]: section.permissions,
             i18n: section.label,
         },
     };
@@ -60,7 +53,7 @@ export const LayoutSideDefaultNavigation : NavigationItem<NavigationItemMeta>[] 
         name: 'Resources',
         type: 'separator',
         meta: {
-            [LayoutKey.REQUIRED_LOGGED_IN]: true,
+            [AdminRouteMetaKey.REQUIRED_LOGGED_IN]: true,
             i18n: { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.RESOURCES },
         },
     },

@@ -6,7 +6,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { LayoutKey, LayoutSideDefaultNavigation } from '../../src/config/layout/contants.ts';
+import { AdminRouteMetaKey } from '@authup/client-web-admin';
+import { LayoutSideDefaultNavigation } from '../../src/config/layout/contants.ts';
 
 describe('config/layout/navigation', () => {
     it('gates every sidebar link on the same permissions', () => {
@@ -14,7 +15,7 @@ describe('config/layout/navigation', () => {
             .filter((item) => item.type === 'link')
             .map((item) => ({
                 url: item.url,
-                permissions: item.meta?.[LayoutKey.REQUIRED_PERMISSIONS],
+                permissions: item.meta?.[AdminRouteMetaKey.REQUIRED_PERMISSIONS],
             }));
 
         expect(links).toMatchInlineSnapshot(`

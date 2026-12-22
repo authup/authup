@@ -6,6 +6,7 @@
  */
 
 import { provideEntityCollectionViewStore } from '@authup/client-web-components';
+import { adminSections, provideAdminContext, provideRecordLinks } from '@authup/client-web-admin';
 import { install } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
@@ -21,7 +22,6 @@ import { Suspense, defineComponent, h } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
 import { RecordViewSections } from '../../src/config/layout/record-views.ts';
-import { provideRecordLinks } from '../../src/composables/record-link.ts';
 import { provideAdminConsoleConfig } from '../../src/di.ts';
 import { routes as appRoutes } from '../../src/router.ts';
 import type { MountPageOptions } from './types.ts';
@@ -95,6 +95,10 @@ export async function mountPage(
                 // `VCTable` is generic, so a page renders it through the
                 // global registration.
                 installTable,
+                // as main.ts provides it
+                (app: App) => {
+                    provideAdminContext(app, { sections: adminSections, config: { apiUrl: 'http://fake.test' } });
+                },
                 [{ install }, {
                     baseURL: 'http://fake.test',
                     httpClient,

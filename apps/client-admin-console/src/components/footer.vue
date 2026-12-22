@@ -41,7 +41,7 @@ export default defineComponent({
             </div>
         </div>
         <!--
-            Old composables/toast.ts wrapper defaulted bvnext's per-toast
+            Old `useToast()` wrapper defaulted bvnext's per-toast
             position to 'top-center'; preserve that across the migration
             by setting it once on the viewport.
             <VCToaster> renders Reka's <ToastViewport>, which requires a

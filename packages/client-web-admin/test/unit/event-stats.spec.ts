@@ -10,7 +10,7 @@ import { createFakeClient } from '@authup/core-http-kit/testing';
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
 import { describe, expect, it } from 'vitest';
-import type { EventStats } from '../../src/composables/event-stats.ts';
+import type { EventStats } from '../../src/composables/types.ts';
 import { useEventStats } from '../../src/composables/event-stats.ts';
 
 const REALM_ID = '4f0f6f2c-4a0b-4f4a-9a3f-4b7d4b4a1f11';

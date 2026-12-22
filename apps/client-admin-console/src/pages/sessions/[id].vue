@@ -15,15 +15,18 @@ import {
     useTranslations,
 } from '@authup/client-web-kit';
 import { AEntityDelete, describeUserAgent } from '@authup/client-web-components';
-import { AdminSectionName } from '@authup/client-web-admin';
+import {
+    AdminSectionName,
+    buildEntityBreadcrumb,
+    useErrorToast,
+    useSectionBreadcrumb,
+} from '@authup/client-web-admin';
 import { VCIcon } from '@vuecs/icon';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { buildEntityBreadcrumb, useSectionBreadcrumb } from '../../composables/breadcrumb.ts';
-import { useErrorToast } from '../../composables/error.ts';
 import { useRecordTabs, useRecordViewCrumb } from '../../composables/record-views.ts';
 
 /**

@@ -1,0 +1,19 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import type { RouteRecordRaw } from 'vue-router';
+import type { AdminBreadcrumbRoot } from '../../src/context/index.ts';
+import type { AdminSection } from '../../src/sections/index.ts';
+
+export type MountWithAdminContextOptions = {
+    base?: string,
+    sections?: AdminSection[],
+    routes?: RouteRecordRaw[],
+    /** Navigated to before the mount. */
+    path?: string,
+    breadcrumbRoot?: AdminBreadcrumbRoot,
+};

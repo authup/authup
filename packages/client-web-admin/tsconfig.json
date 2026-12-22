@@ -9,7 +9,12 @@
         ],
         "strict": true,
         "paths": {
+            "@authup/access": ["./packages/access/src"],
+            "@authup/client-web-components": ["./packages/client-web-components/src"],
+            "@authup/client-web-kit": ["./packages/client-web-kit/src"],
+            "@authup/core-http-kit": ["./packages/core-http-kit/src"],
             "@authup/core-kit": ["./packages/core-kit/src"],
+            "@authup/core-realtime-kit": ["./packages/core-realtime-kit/src"],
             "@authup/errors": ["./packages/errors/src"],
             "@authup/i18n": ["./packages/i18n/src"],
             "@authup/kit": ["./packages/kit/src"],

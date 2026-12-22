@@ -10,8 +10,14 @@ import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@au
 import { VCFormRadio, VCFormRadioGroup } from '@vuecs/forms';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
-import type { EntityStatsWindow, StatsWindowCoverage } from '../../composables/entity-stats.ts';
-import { ENTITY_STATS_WINDOWS, isStatsWindowCovered } from '../../composables/entity-stats.ts';
+import type {
+    EntityStatsWindow,
+    StatsWindowCoverage,
+} from '@authup/client-web-admin';
+import {
+    ENTITY_STATS_WINDOWS,
+    isStatsWindowCovered,
+} from '@authup/client-web-admin';
 
 const WINDOW_LABELS = {
     '24h': TranslatorTranslationAppKey.DASHBOARD_WINDOW_24H,

@@ -6,24 +6,7 @@
  */
 
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
-
-export type RecordNamed = {
-    id?: string | null,
-    name?: string | null,
-    displayName?: string | null,
-    description?: string | null,
-    builtIn?: boolean | null
-};
-
-export type RecordHeading = {
-    /**
-     * The page `<h1>` AND the record's breadcrumb crumb. One value, so the
-     * two cannot disagree.
-     */
-    label: string,
-    /** The line under the heading. Empty when there is nothing left to say. */
-    subTitle: string
-};
+import type { RecordHeading, RecordNamed } from './types.ts';
 
 /**
  * How a record names itself on its detail page.
@@ -90,14 +73,15 @@ export async function replaceRecordKeyWithId(
     id: string | undefined,
 ) : Promise<void> {
     const key = route.params.id;
-    // `/<section>/:id/...`: the key is the second segment
     const segments = route.path.split('/');
+    // where the record route has `:id`, whatever the admin base in front of it
+    const index = route.matched.at(-1)?.path.split('/').indexOf(':id') ?? -1;
 
-    if (!id || typeof key !== 'string' || key === id || segments[2] !== encodeURIComponent(key)) {
+    if (!id || typeof key !== 'string' || key === id || segments[index] !== encodeURIComponent(key)) {
         return;
     }
 
-    segments[2] = id;
+    segments[index] = id;
 
     await router.replace({
         path: segments.join('/'),

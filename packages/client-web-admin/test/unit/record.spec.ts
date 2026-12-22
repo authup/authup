@@ -6,8 +6,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { RecordNamed } from '../../src/composables/record.ts';
-import { buildRecordHeading } from '../../src/composables/record.ts';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import type { RecordNamed } from '../../src/composables/types.ts';
+import { buildRecordHeading, replaceRecordKeyWithId } from '../../src/composables/record.ts';
 
 const ID = '4f0f6f2c-4a0b-4f4a-9a3f-4b7d4b4a1f11';
 
@@ -44,5 +45,24 @@ describe('buildRecordHeading', () => {
             label: 'Onboard apps',
             subTitle: 'client_create',
         });
+    });
+});
+
+describe('replaceRecordKeyWithId', () => {
+    it.each(['', '/admin'])('replaces the key of the record route under the base "%s"', async (base) => {
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{
+                path: `${base}/users/:id`,
+                component: {},
+                children: [{ path: 'access', component: {} }],
+            }],
+        });
+
+        await router.push(`${base}/users/users/access?page=2`);
+
+        await replaceRecordKeyWithId(router, router.currentRoute.value, ID);
+
+        expect(router.currentRoute.value.fullPath).toBe(`${base}/users/${ID}/access?page=2`);
     });
 });

@@ -35,7 +35,7 @@ import {
 import { omitRecord } from '@authup/kit';
 import { useRoute, useRouter } from 'vue-router';
 import { injectAdminConsoleConfig } from '../../di.ts';
-import { useErrorToast } from '../../composables/error.ts';
+import { useErrorToast } from '@authup/client-web-admin';
 import {
     CLIENT_TEST_CALLBACK_PATH,
     createPKCE,

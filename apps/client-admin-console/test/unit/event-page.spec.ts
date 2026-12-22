@@ -17,7 +17,7 @@ import {
 } from 'vitest';
 import { mountPage } from '../utils/index.ts';
 
-vi.mock('../../src/composables/toast.ts', () => ({ useToast: () => ({ show: vi.fn() }) }));
+vi.mock('../../../../packages/client-web-admin/src/composables/toast.ts', () => ({ useToast: () => ({ show: vi.fn() }) }));
 
 const EVENT_ID = '01a23142-3eca-7c60-9ad7-d730af719b16';
 const USER_ID = '3efde245-0b3d-4179-995a-a8cdde64827a';

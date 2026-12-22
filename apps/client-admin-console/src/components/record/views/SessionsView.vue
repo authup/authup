@@ -10,7 +10,7 @@ import { AIdentitySessionsView } from '@authup/client-web-components';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
-import { useToast } from '../../../composables/toast.ts';
+import { useToast } from '@authup/client-web-admin';
 
 /** The package's sessions view, confirming a "log out everywhere" with a toast. */
 export default defineComponent({

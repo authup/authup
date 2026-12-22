@@ -21,7 +21,7 @@ import { hasOwnProperty, omitRecord } from '@authup/kit';
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router';
 import { CLIENT_TEST_CALLBACK_PATH } from './components/record/client-test/constants.ts';
 import type { AdminConsoleConfig } from './config.ts';
-import { LayoutKey } from './config/layout/index.ts';
+import { AdminRouteMetaKey } from '@authup/client-web-admin';
 import { LOGIN_REDIRECT_OPTIONS } from './redirect.ts';
 
 export type RoutingGuardContext = {
@@ -80,7 +80,7 @@ function backTo(route: RouteLocationNormalized) : RouteLocationRaw {
     };
 }
 
-function hasMeta(route: RouteLocationNormalized, key: LayoutKey) : boolean {
+function hasMeta(route: RouteLocationNormalized, key: AdminRouteMetaKey) : boolean {
     return route.matched.some((matched) => !!matched.meta[key]);
 }
 
@@ -108,11 +108,11 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
         }
 
         for (const match of route.matched) {
-            if (!match.meta || !hasOwnProperty(match.meta, LayoutKey.REQUIRED_PERMISSIONS)) {
+            if (!match.meta || !hasOwnProperty(match.meta, AdminRouteMetaKey.REQUIRED_PERMISSIONS)) {
                 continue;
             }
 
-            const permissions = match.meta[LayoutKey.REQUIRED_PERMISSIONS] ?? [];
+            const permissions = match.meta[AdminRouteMetaKey.REQUIRED_PERMISSIONS] ?? [];
 
             if (permissions.length === 0) {
                 continue;
@@ -215,7 +215,7 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
                     path: loginRoute,
                     query: {
                         ...(
-                            !hasMeta(to, LayoutKey.REQUIRED_LOGGED_OUT) && !to.query.redirect ?
+                            !hasMeta(to, AdminRouteMetaKey.REQUIRED_LOGGED_OUT) && !to.query.redirect ?
                                 { redirect: to.fullPath } :
                                 {}
                         ),
@@ -228,7 +228,7 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
             return toRouteLocation(pendingRedirect);
         }
 
-        if (hasMeta(to, LayoutKey.REQUIRED_LOGGED_IN) && !isAuthenticated()) {
+        if (hasMeta(to, AdminRouteMetaKey.REQUIRED_LOGGED_IN) && !isAuthenticated()) {
             return {
                 path: loginRoute,
                 query: { ...(!to.query.redirect ? { redirect: to.fullPath } : {}) },
@@ -241,16 +241,16 @@ export function createRoutingGuard(ctx: RoutingGuardContext) : RoutingGuard {
         // surface on the origin shares, so a Back press onto `/login` after
         // signing in would sign the user out of the account console too. A
         // signed-in visitor on a logged-out-only page is simply sent home.
-        if (hasMeta(to, LayoutKey.REQUIRED_LOGGED_OUT) && isAuthenticated()) {
+        if (hasMeta(to, AdminRouteMetaKey.REQUIRED_LOGGED_OUT) && isAuthenticated()) {
             return { path: homeRoute };
         }
 
-        if (hasMeta(to, LayoutKey.REQUIRED_PERMISSIONS) && !(await validatePermissions(to))) {
+        if (hasMeta(to, AdminRouteMetaKey.REQUIRED_PERMISSIONS) && !(await validatePermissions(to))) {
             // Denied the route they are already on (a reload after a
             // permission was withdrawn), or coming from a logged-out-only
             // page: `backTo` would bounce straight back into the denial, so
             // land on the home route instead.
-            if (from.path === to.path || hasMeta(from, LayoutKey.REQUIRED_LOGGED_OUT)) {
+            if (from.path === to.path || hasMeta(from, AdminRouteMetaKey.REQUIRED_LOGGED_OUT)) {
                 return { path: homeRoute };
             }
 

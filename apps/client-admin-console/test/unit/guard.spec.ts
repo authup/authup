@@ -22,7 +22,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { LayoutKey } from '../../src/config/layout/index.ts';
+import { AdminRouteMetaKey } from '@authup/client-web-admin';
 import { CLIENT_TEST_CALLBACK_PATH } from '../../src/components/record/client-test/index.ts';
 import { createRoutingGuard } from '../../src/guard.ts';
 import { ADMIN_LOGIN_REDIRECT_STORAGE_KEY, LOGIN_REDIRECT_OPTIONS } from '../../src/redirect.ts';
@@ -96,7 +96,7 @@ describe('src/guard', () => {
             const result = await guard(
                 createRoute({
                     path: '/users',
-                    matched: [{ meta: { [LayoutKey.REQUIRED_LOGGED_IN]: true } }] as never,
+                    matched: [{ meta: { [AdminRouteMetaKey.REQUIRED_LOGGED_IN]: true } }] as never,
                 }),
                 createRoute({ path: '/' }),
             );
@@ -314,7 +314,7 @@ describe('src/guard', () => {
             const result = await guard(
                 createRoute({
                     path: '/login',
-                    matched: [{ meta: { [LayoutKey.REQUIRED_LOGGED_OUT]: true } }] as never,
+                    matched: [{ meta: { [AdminRouteMetaKey.REQUIRED_LOGGED_OUT]: true } }] as never,
                 }),
                 createRoute({ path: '/users' }),
             );
@@ -335,7 +335,7 @@ describe('src/guard', () => {
             const result = await guard(
                 createRoute({
                     path: '/users',
-                    matched: [{ meta: { [LayoutKey.REQUIRED_PERMISSIONS]: ['user_read'] } }] as never,
+                    matched: [{ meta: { [AdminRouteMetaKey.REQUIRED_PERMISSIONS]: ['user_read'] } }] as never,
                 }),
                 createRoute({ path: '/roles', query: { page: '2' } }),
             );
@@ -350,7 +350,7 @@ describe('src/guard', () => {
             createRoute({ path: '/users' }),
             createRoute({
                 path: '/login',
-                matched: [{ meta: { [LayoutKey.REQUIRED_LOGGED_OUT]: true } }] as never,
+                matched: [{ meta: { [AdminRouteMetaKey.REQUIRED_LOGGED_OUT]: true } }] as never,
             }),
         ])('should send a denied visitor home instead of looping (from %s)', async (from) => {
             const { guard, store } = createGuard({
@@ -364,7 +364,7 @@ describe('src/guard', () => {
             const result = await guard(
                 createRoute({
                     path: '/users',
-                    matched: [{ meta: { [LayoutKey.REQUIRED_PERMISSIONS]: ['user_read'] } }] as never,
+                    matched: [{ meta: { [AdminRouteMetaKey.REQUIRED_PERMISSIONS]: ['user_read'] } }] as never,
                 }),
                 from,
             );
@@ -385,7 +385,7 @@ describe('src/guard', () => {
             const result = await guard(
                 createRoute({
                     path: '/users',
-                    matched: [{ meta: { [LayoutKey.REQUIRED_PERMISSIONS]: ['user_read'] } }] as never,
+                    matched: [{ meta: { [AdminRouteMetaKey.REQUIRED_PERMISSIONS]: ['user_read'] } }] as never,
                 }),
                 createRoute({ path: '/login/callback', query: { code: 'spent' } }),
             );

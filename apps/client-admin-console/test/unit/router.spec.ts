@@ -8,13 +8,13 @@
 import { PermissionName } from '@authup/core-kit';
 import type { RouteRecordRaw } from 'vue-router';
 import { describe, expect, it } from 'vitest';
-import { LayoutKey } from '../../src/config/layout/index.ts';
+import { AdminRouteMetaKey } from '@authup/client-web-admin';
 import { routes } from '../../src/router.ts';
 
 function walk(records: RouteRecordRaw[], prefix = '') : { path: string, permissions: string[] }[] {
     return records.flatMap((record) => {
         const path = record.path.startsWith('/') ? record.path : `${prefix}/${record.path}`;
-        const permissions = (record.meta?.[LayoutKey.REQUIRED_PERMISSIONS] ?? []) as string[];
+        const permissions = (record.meta?.[AdminRouteMetaKey.REQUIRED_PERMISSIONS] ?? []) as string[];
 
         return [
             { path: path.replace(/\/$/, '') || '/', permissions },
@@ -45,7 +45,7 @@ describe('src/router', () => {
             !record.path.startsWith('/:'));
 
         for (const record of top) {
-            expect(record.meta?.[LayoutKey.REQUIRED_LOGGED_IN], record.path).toBe(true);
+            expect(record.meta?.[AdminRouteMetaKey.REQUIRED_LOGGED_IN], record.path).toBe(true);
         }
     });
 });

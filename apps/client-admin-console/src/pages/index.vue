@@ -21,11 +21,19 @@ import {
     useTranslations,
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
+import type {
+    EntityStats,
+    EntityStatsLoadFn,
+} from '@authup/client-web-admin';
 import {
     AdminSectionName,
+    ENTITY_STATS_WINDOWS,
     adminSections,
-    buildAdminSectionURLs,
     findAdminSection,
+    useEntityStats,
+    useErrorToast,
+    useEventStats,
+    useSectionURLs,
 } from '@authup/client-web-admin';
 import { and, gt, inArray } from '@rapiq/core';
 import { VCAlert, VCEmptyState, VCStatCard } from '@vuecs/elements';
@@ -43,11 +51,7 @@ import {
     sumEventStats,
     sumStats,
 } from '../components/dashboard/stats.ts';
-import type { EntityStats, EntityStatsLoadFn } from '../composables/entity-stats.ts';
-import { ENTITY_STATS_WINDOWS, useEntityStats } from '../composables/entity-stats.ts';
-import { useEventStats } from '../composables/event-stats.ts';
 import StatsWindowSwitch from '../components/stats/StatsWindowSwitch.vue';
-import { useErrorToast } from '../composables/error.ts';
 
 const RANK_LIMIT = 10;
 
@@ -251,7 +255,7 @@ export default defineComponent({
                 key: section,
                 label,
                 icon: descriptor.icon,
-                url: buildAdminSectionURLs('', descriptor).overviewUrl,
+                url: useSectionURLs(section).overviewUrl,
                 stats,
                 growth: (options.growth ?? useWindowGrowth)(count),
             };

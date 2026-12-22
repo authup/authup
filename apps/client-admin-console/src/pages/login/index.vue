@@ -21,7 +21,7 @@ import { VCAlert } from '@vuecs/elements';
 import { computed, defineComponent, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import LogoSVG from '../../components/svg/LogoSVG.ts';
-import { useErrorToast } from '../../composables/error.ts';
+import { useErrorToast } from '@authup/client-web-admin';
 import { injectAdminConsoleConfig } from '../../di.ts';
 import { LOGIN_REDIRECT_OPTIONS } from '../../redirect.ts';
 

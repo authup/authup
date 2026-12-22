@@ -23,7 +23,7 @@ import { defineComponent, h, ref } from 'vue';
 import RealmCounts from '../../src/components/record/RealmCounts.vue';
 import { mountPage } from '../utils/index.ts';
 
-vi.mock('../../src/composables/toast.ts', () => ({ useToast: () => ({ show: vi.fn() }) }));
+vi.mock('../../../../packages/client-web-admin/src/composables/toast.ts', () => ({ useToast: () => ({ show: vi.fn() }) }));
 
 const REALM_ID = '9b2da478-4e64-43f7-899d-06f3b717e3a9';
 
