@@ -5,7 +5,7 @@ import { AEntityCollectionPresentationSwitch, AKeysView } from '@authup/client-w
 import { defineComponent } from 'vue';
 import { AEntityActivity } from '../../stats/index.ts';
 import type { EntityStatsLoadFn } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import { useSectionURLs } from '../../composables/index.ts';
 import { AdminSectionName } from '../../sections/name.ts';
 
@@ -17,7 +17,7 @@ export default defineComponent({
     },
     emits: ['deleted', 'failed'],
     setup(_props, { emit }) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.KEYS);
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.key.getStats(input);
@@ -26,7 +26,7 @@ export default defineComponent({
             handleDeleted: (entity: Key) => emit('deleted', entity),
             handleFailed: (e: Error) => emit('failed', e),
             loadStats,
-            recordTo: (row: Key) => context.buildRecordURL(AdminSectionName.KEYS, row.id) ?? sectionUrls.overviewUrl,
+            recordTo: (row: Key) => admin.buildRecordURL(AdminSectionName.KEYS, row.id) ?? sectionUrls.overviewUrl,
         };
     },
 });

@@ -77,6 +77,8 @@ export async function mountRecord(path: string, handlers: FakeHandlerMap = {}) {
                 name: AdminRouteName.CLIENT_TEST_CALLBACK,
                 component: {},
             },
+            // an event has no views, only a page to link to
+            { path: '/events/:id', component: {} },
             ...adminSections.filter((section) => section.views).map((section) => createRecordRoutes(section)),
         ],
     });

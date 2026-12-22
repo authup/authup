@@ -24,7 +24,7 @@ describe('admin navigation', () => {
 
         expect(items.map((item) => item.url)).toEqual(['/admin/users', '/admin/sessions']);
         expect(items[0]).toEqual({
-            name: 'Users',
+            name: 'users',
             type: 'link',
             url: '/admin/users',
             icon: users.icon,
@@ -35,6 +35,14 @@ describe('admin navigation', () => {
             },
         });
         expect(items[1]!.meta![AdminRouteMetaKey.REQUIRED_PERMISSIONS]).toEqual([PermissionName.SESSION_READ]);
+    });
+
+    it('names a section labelled with plain text by that text', () => {
+        const [users] = pickAdminSections(adminSections, ['users']);
+        const [item] = buildAdminNavigation({ sections: [{ ...users!, label: 'People' }] });
+
+        expect(item!.name).toBe('People');
+        expect(item!.meta).not.toHaveProperty('i18n');
     });
 
     it('mounts at the root without a base', () => {

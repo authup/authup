@@ -116,7 +116,7 @@ const props = withDefaults(defineProps<{
      */
     subject?: EventSubject,
     /** The details link of a row; without it the row has none. */
-    recordTo?: (row: EventEntity) => string,
+    recordTo?: (row: EventEntity) => string | undefined,
     /**
      * The panel's fields; a field left out is neither shown nor read.
      * Read once: they shape the view's filter state, so a change needs a
@@ -444,12 +444,12 @@ const handleFailed = (e: Error) => emit('failed', e);
                         <dt>{{ translations.createdAt }}</dt>
                         <dd><VCTimeago :datetime="row.createdAt" /></dd>
                         <template
-                            v-if="recordTo"
+                            v-if="recordTo?.(row)"
                             #actions
                         >
                             <VCButton
                                 :as="VCLink"
-                                :to="recordTo(row)"
+                                :to="recordTo(row)!"
                                 :aria-label="translations.details"
                                 :title="translations.details"
                                 size="sm"
@@ -518,9 +518,9 @@ const handleFailed = (e: Error) => emit('failed', e);
                 </template>
                 <template #cell-options="{ row }">
                     <VCButton
-                        v-if="recordTo"
+                        v-if="recordTo?.(row)"
                         :as="VCLink"
-                        :to="recordTo(row)"
+                        :to="recordTo(row)!"
                         :aria-label="translations.details"
                         :title="translations.details"
                         size="sm"

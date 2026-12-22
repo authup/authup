@@ -7,7 +7,7 @@
 
 import { defineComponent } from 'vue';
 import type { RouteLocation, RouteRecordRaw } from 'vue-router';
-import { RECORD_VIEW_TABS } from '../record/constants.ts';
+import { RECORD_TABS } from '../record/constants.ts';
 import type { RecordView } from '../record/types.ts';
 import { buildAdminSectionURL, normalizeAdminBase } from '../sections/url.ts';
 import { AdminRouteMetaKey } from './constants.ts';
@@ -26,7 +26,9 @@ export function buildRecordTabRoutes(options: RecordTabRoutesOptions) : RouteRec
     const { section } = options;
     const base = normalizeAdminBase(options.base);
     const views = section.views ?? [];
-    const tabs = RECORD_VIEW_TABS.filter((tab) => views.some((view) => view.tab === tab));
+    const tabs = [...RECORD_TABS, ...(section.tabs ?? [])]
+        .map((tab) => tab.key)
+        .filter((tab) => views.some((view) => view.tab === tab));
 
     // params are decoded, a path is not
     const buildViewURL = (to: RouteLocation, view: RecordView) => buildAdminSectionURL(

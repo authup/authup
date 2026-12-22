@@ -2,9 +2,8 @@
 import type { PropType } from 'vue';
 import { computed, defineComponent, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { injectAdminContext } from '../context/index.ts';
+import { injectAdmin } from '../admin/inject.ts';
 import { useRecordViewRoute, useVisibleViews } from './composable.ts';
-import type { RecordViewTab } from './types.ts';
 import RecordViewNav from './RecordViewNav.vue';
 import PageOutlet from '../route/PageOutlet.ts';
 
@@ -22,7 +21,7 @@ export default defineComponent({
             required: true,
         },
         tab: {
-            type: String as PropType<RecordViewTab>,
+            type: String,
             required: true,
         },
         entity: {
@@ -31,7 +30,7 @@ export default defineComponent({
         },
     },
     setup(props) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const route = useRoute();
         const router = useRouter();
         const { views: visible, settled } = useVisibleViews(props.section);
@@ -45,8 +44,8 @@ export default defineComponent({
             }
 
             const url = list.length > 0 ?
-                context.buildRecordURL(props.section, props.entity.id, props.tab, list[0].key) :
-                context.buildRecordURL(props.section, props.entity.id);
+                admin.buildRecordURL(props.section, props.entity.id, props.tab, list[0].key) :
+                admin.buildRecordURL(props.section, props.entity.id);
 
             if (url) {
                 router.replace(list.length > 0 ? { path: url, query: route.query } : url);

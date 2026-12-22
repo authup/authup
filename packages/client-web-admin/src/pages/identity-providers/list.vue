@@ -5,7 +5,7 @@ import { AEntityCollectionPresentationSwitch, AIdentityProvidersView } from '@au
 import { defineComponent } from 'vue';
 import { useSectionURLs } from '../../composables/index.ts';
 import type { EntityStatsLoadFn } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import { AdminSectionName } from '../../sections/name.ts';
 import { AEntityActivity } from '../../stats/index.ts';
 
@@ -17,7 +17,7 @@ export default defineComponent({
     },
     emits: ['deleted'],
     setup(_props, { emit }) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.IDENTITY_PROVIDERS);
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.identityProvider.getStats(input);
@@ -25,7 +25,7 @@ export default defineComponent({
         return {
             handleDeleted: (entity: IdentityProvider) => emit('deleted', entity),
             loadStats,
-            recordTo: (row: IdentityProvider) => context.buildRecordURL(AdminSectionName.IDENTITY_PROVIDERS, row.id) ?? sectionUrls.overviewUrl,
+            recordTo: (row: IdentityProvider) => admin.buildRecordURL(AdminSectionName.IDENTITY_PROVIDERS, row.id) ?? sectionUrls.overviewUrl,
         };
     },
 });

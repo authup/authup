@@ -13,7 +13,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import type { App, Component } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { provideAdminContext } from '../../src/context/index.ts';
+import { defineAdmin } from '../../src/admin/index.ts';
 import { adminSections } from '../../src/sections/index.ts';
 import type { MountWithAdminContextOptions } from './types.ts';
 import { installVuecsPlugins } from './vuecs.ts';
@@ -23,14 +23,18 @@ const noop = () => undefined;
 /**
  * Mount a component with what a host app provides: the kit over a fake
  * client, vuecs, a memory-history router (the entity views keep their state
- * in its query) and the admin context.
+ * in its query) and the admin definition.
  */
 export async function mountWithAdminContext(
     component: Component,
     options: MountWithAdminContextOptions = {},
 ) {
     const pinia = createPinia();
+    const baseURL = options.apiUrl ?? 'http://fake.test';
     const httpClient = createFakeClient({ handlers: options.handlers ?? {} });
+
+    httpClient.setBaseURL(baseURL);
+
     const router = createRouter({
         history: createMemoryHistory(),
         routes: options.routes ?? [{ path: '/:path(.*)*', component: {} }],
@@ -50,7 +54,7 @@ export async function mountWithAdminContext(
                 { install: (app: App) => provideEntityCollectionViewStore(createRouteFilterStore(router), app) },
                 installVuecsPlugins,
                 [{ install }, {
-                    baseURL: 'http://fake.test',
+                    baseURL,
                     httpClient,
                     pinia,
                     isServer: true,
@@ -59,14 +63,11 @@ export async function mountWithAdminContext(
                     cookieSet: noop,
                     cookieUnset: noop,
                 }],
-                (app) => {
-                    provideAdminContext(app, {
-                        sections: options.sections ?? adminSections,
-                        config: { apiUrl: options.apiUrl ?? 'http://fake.test' },
-                        base: options.base,
-                        breadcrumbRoot: options.breadcrumbRoot,
-                    });
-                },
+                defineAdmin({
+                    sections: options.sections ?? adminSections,
+                    base: options.base,
+                    breadcrumbRoot: options.breadcrumbRoot,
+                }),
             ],
         },
     });

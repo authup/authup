@@ -432,7 +432,7 @@ describe('src/record/ClientSignInTest.vue', () => {
         expect(readAttempt('s1')).toBeDefined();
     });
 
-    it('calls the api url of the context', async () => {
+    it('calls the base url of the kit client', async () => {
         saveAttempt(attemptFor('s1'));
         saveResult('s1', { code: 'c1' });
 
@@ -441,7 +441,7 @@ describe('src/record/ClientSignInTest.vue', () => {
         expect(testHTTP.baseURL).toBe('http://api.example');
     });
 
-    it('sends the sign-in to the api url of the context and back to the callback under the base', async () => {
+    it('sends the sign-in to the base url of the kit client and back to the callback under the base', async () => {
         const open = vi.spyOn(window, 'open').mockImplementation(() => null);
         const { wrapper } = await mountTest(
             buildClient({ redirectUri: callbackURI('/admin') }),

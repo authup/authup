@@ -5,7 +5,7 @@ import { AEntityCollectionPresentationSwitch, ATrustAnchorsView } from '@authup/
 import { defineComponent } from 'vue';
 import { AEntityActivity } from '../../stats/index.ts';
 import type { EntityStatsLoadFn } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import { useSectionURLs } from '../../composables/index.ts';
 import { AdminSectionName } from '../../sections/name.ts';
 
@@ -17,7 +17,7 @@ export default defineComponent({
     },
     emits: ['deleted', 'failed'],
     setup(_props, { emit }) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.TRUST_ANCHORS);
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.trustAnchor.getStats(input);
@@ -26,7 +26,7 @@ export default defineComponent({
             handleDeleted: (entity: TrustAnchor) => emit('deleted', entity),
             handleFailed: (e: Error) => emit('failed', e),
             loadStats,
-            recordTo: (row: TrustAnchor) => context.buildRecordURL(AdminSectionName.TRUST_ANCHORS, row.id) ?? sectionUrls.overviewUrl,
+            recordTo: (row: TrustAnchor) => admin.buildRecordURL(AdminSectionName.TRUST_ANCHORS, row.id) ?? sectionUrls.overviewUrl,
         };
     },
 });

@@ -6,7 +6,7 @@ import { defineComponent } from 'vue';
 import { useSectionURLs } from '../../composables/index.ts';
 import { AEntityActivity } from '../../stats/index.ts';
 import type { EntityStatsLoadFn } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import { AdminSectionName } from '../../sections/name.ts';
 
 export default defineComponent({
@@ -17,7 +17,7 @@ export default defineComponent({
     },
     emits: ['deleted'],
     setup(_props, { emit }) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.SCOPES);
         const httpClient = injectHTTPClient();
         const loadStats : EntityStatsLoadFn = (input) => httpClient.scope.getStats(input);
@@ -25,7 +25,7 @@ export default defineComponent({
         return {
             handleDeleted: (entity: Scope) => emit('deleted', entity),
             loadStats,
-            recordTo: (row: Scope) => context.buildRecordURL(AdminSectionName.SCOPES, row.id) ?? sectionUrls.overviewUrl,
+            recordTo: (row: Scope) => admin.buildRecordURL(AdminSectionName.SCOPES, row.id) ?? sectionUrls.overviewUrl,
         };
     },
 });

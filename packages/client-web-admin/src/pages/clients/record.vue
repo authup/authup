@@ -23,7 +23,7 @@ import {
     useSectionBreadcrumb,
     useSectionURLs,
 } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import RecordTabBar from '../../record/RecordTabBar.vue';
 import { useRecordTabs, useRecordViewCrumb } from '../../record/index.ts';
 import { AdminSectionName } from '../../sections/name.ts';
@@ -45,7 +45,7 @@ export default defineComponent({
 
         // These resolve through inject(), so they have to run before the
         // record fetch below is awaited.
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.CLIENTS);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.CLIENTS);
         const buildPathAncestors = usePathAncestors();
@@ -89,7 +89,7 @@ export default defineComponent({
             ancestors: buildPathAncestors(entity.value?.path),
             entity: {
                 label: heading.value.label,
-                url: context.buildRecordURL(AdminSectionName.CLIENTS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
+                url: admin.buildRecordURL(AdminSectionName.CLIENTS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
             },
             path: route.path,
             tabs: items.value,

@@ -15,7 +15,7 @@ import {
     vi,
 } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { useRecordLink } from '../../src/composables/record-link.ts';
+import { useRecordLink, useRecordURL } from '../../src/composables/record-link.ts';
 import { adminSections, pickAdminSections } from '../../src/sections/index.ts';
 import { mountWithAdminContext } from '../utils/index.ts';
 import type { MountWithAdminContextOptions } from '../utils/index.ts';
@@ -53,6 +53,46 @@ describe('src/composables/record-link', () => {
 
         expect(link('roles', 'r1')).toBeUndefined();
         expect(link('users', 'u1')).toBe('/users/u1');
+    });
+
+    it('links a record route that names or restricts its param differently', async () => {
+        const link = await createLink({
+            routes: [
+                { path: '/users/:userId', component: {} },
+                { path: '/roles/:id(\\d+)', component: {} },
+            ],
+        });
+
+        expect(link('users', 'u1')).toBe('/users/u1');
+        expect(link('roles', '42')).toBe('/roles/42');
+        expect(link('roles', 'r1')).toBeUndefined();
+    });
+
+    it('builds record urls for a mounted page only', async () => {
+        let urls : ReturnType<typeof useRecordURL>[] = [];
+
+        await mountWithAdminContext(defineComponent({
+            setup() {
+                urls = [useRecordURL('users'), useRecordURL('roles')];
+
+                return () => h('div');
+            },
+        }), { base: '/admin', routes: [{ path: '/admin/users/:id', component: {} }] });
+
+        expect(urls[0]?.('u1')).toBe('/admin/users/u1');
+        expect(urls[1]?.('r1')).toBeUndefined();
+    });
+
+    it('answers undefined for a mounted section without a record route', async () => {
+        const link = await createLink({
+            routes: [
+                { path: '/roles/:id()', component: {} },
+                { path: '/:id(.*)*', component: {} },
+            ],
+        });
+
+        expect(link('users', 'u1')).toBeUndefined();
+        expect(link('roles', 'r1')).toBe('/roles/r1');
     });
 
     it('answers undefined when the record route requires a permission the session lacks', async () => {

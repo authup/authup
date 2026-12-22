@@ -5,11 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { RECORD_VIEW_TABS } from '../record/constants.ts';
+import { RECORD_TABS } from '../record/constants.ts';
 import type { AdminSection } from './types.ts';
 
-/** A view key or alias is the path segment of a route. */
-const VIEW_KEY_REGEX = /^[a-z0-9-]+$/;
+/** The key of a tab or view is the path segment of a route. */
+const KEY_REGEX = /^[a-z0-9-]+$/;
 
 export function defineAdminSection(input: AdminSection) : AdminSection {
     if (!input.name) {
@@ -29,12 +29,30 @@ export function defineAdminSection(input: AdminSection) : AdminSection {
         throw new Error(`The admin section ${input.name} has an overview page but no record page.`);
     }
 
-    const tabs = new Set<string>(RECORD_VIEW_TABS);
+    // `overview` names the record route itself
+    const tabs = new Set<string>(['overview', ...RECORD_TABS.map((tab) => tab.key)]);
+
+    for (const { key } of input.tabs ?? []) {
+        if (!KEY_REGEX.test(key)) {
+            throw new Error(`The tab key "${key}" of the admin section ${input.name} must only contain a-z, 0-9 and dashes.`);
+        }
+
+        if (tabs.has(key)) {
+            throw new Error(`The admin section ${input.name} uses the tab key "${key}", which is taken.`);
+        }
+
+        tabs.add(key);
+    }
+
     const keys = new Set<string>();
 
     for (const view of input.views ?? []) {
+        if (view.tab === 'overview' || !tabs.has(view.tab)) {
+            throw new Error(`The view "${view.key}" of the admin section ${input.name} names the unknown tab "${view.tab}".`);
+        }
+
         for (const key of [view.key, ...(view.aliases ?? [])]) {
-            if (!VIEW_KEY_REGEX.test(key)) {
+            if (!KEY_REGEX.test(key)) {
                 throw new Error(`The view key "${key}" of the admin section ${input.name} must only contain a-z, 0-9 and dashes.`);
             }
 
@@ -54,14 +72,14 @@ export function defineAdminSection(input: AdminSection) : AdminSection {
     return input;
 }
 
-export function pickAdminSections(sections: AdminSection[], names: string[]) : AdminSection[] {
+export function pickAdminSections(sections: readonly AdminSection[], names: string[]) : AdminSection[] {
     return sections.filter((section) => names.includes(section.name));
 }
 
-export function omitAdminSections(sections: AdminSection[], names: string[]) : AdminSection[] {
+export function omitAdminSections(sections: readonly AdminSection[], names: string[]) : AdminSection[] {
     return sections.filter((section) => !names.includes(section.name));
 }
 
-export function findAdminSection(sections: AdminSection[], name: string) : AdminSection | undefined {
+export function findAdminSection(sections: readonly AdminSection[], name: string) : AdminSection | undefined {
     return sections.find((section) => section.name === name);
 }

@@ -24,7 +24,8 @@ import {
     useSectionBreadcrumb,
     useSectionURLs,
 } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
+import { useRecordTabs, useRecordViewCrumb } from '../../record/index.ts';
 import RecordTabBar from '../../record/RecordTabBar.vue';
 import { AdminSectionName } from '../../sections/name.ts';
 import PageOutlet from '../../route/PageOutlet.ts';
@@ -45,9 +46,12 @@ export default defineComponent({
 
         // These resolve through inject(), so they have to run before the
         // record fetch below is awaited.
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.REALMS);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.REALMS);
+        const entityId = ref<string>();
+        const tabs = useRecordTabs(AdminSectionName.REALMS, entityId);
+        const viewCrumb = useRecordViewCrumb(AdminSectionName.REALMS, entityId);
 
         const translationsDefault = useTranslations(
             [
@@ -84,6 +88,7 @@ export default defineComponent({
         }
 
         await replaceRecordKeyWithId(router, route, entity.value?.id);
+        entityId.value = entity.value?.id;
 
         const items = computed(() => (entity.value ? [
             {
@@ -94,8 +99,10 @@ export default defineComponent({
             {
                 name: translationsDefault.general,
                 icon: 'fa6-solid:bars',
-                url: context.buildRecordURL(AdminSectionName.REALMS, entity.value.id) ?? sectionUrls.overviewUrl,
+                url: admin.buildRecordURL(AdminSectionName.REALMS, entity.value.id) ?? sectionUrls.overviewUrl,
             },
+            // the overview is General here
+            ...tabs.value.slice(1),
         ] : []));
 
         const heading = computed(() => buildRecordHeading(entity.value ?? {}));
@@ -104,10 +111,11 @@ export default defineComponent({
             base: breadcrumbBase.value,
             entity: {
                 label: heading.value.label,
-                url: context.buildRecordURL(AdminSectionName.REALMS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
+                url: admin.buildRecordURL(AdminSectionName.REALMS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
             },
             path: route.path,
             tabs: items.value,
+            view: viewCrumb.value,
         }));
 
         const handleUpdated = async (e: Realm) => {

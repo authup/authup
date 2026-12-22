@@ -257,6 +257,10 @@ describe('src/router', () => {
               ],
             },
             {
+              "path": "/events/:id",
+              "redirect": false,
+            },
+            {
               "path": "/identity-providers",
               "redirect": false,
               "requireLoggedIn": true,
@@ -807,6 +811,10 @@ describe('src/router', () => {
               "requirePermissions": [
                 "key_update",
               ],
+            },
+            {
+              "path": "/trust-anchors/:id",
+              "redirect": false,
             },
             {
               "path": "/trust-anchors/add",

@@ -6,11 +6,12 @@
  */
 
 import type { NavigationItem } from '@vuecs/navigation';
-import { AdminRouteMetaKey, adminSections, buildAdminNavigation } from '@authup/client-web-admin';
+import { AdminRouteMetaKey } from '@authup/client-web-admin';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
+import { admin } from '../../admin.ts';
 import type { NavigationItemMeta } from './types.ts';
 
 export const LayoutTopNavigation : NavigationItem<NavigationItemMeta>[] = [
@@ -37,5 +38,5 @@ export const LayoutSideDefaultNavigation : NavigationItem<NavigationItemMeta>[] 
             i18n: { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.RESOURCES },
         },
     },
-    ...buildAdminNavigation({ sections: adminSections }),
+    ...admin.navigation,
 ];

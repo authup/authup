@@ -4,7 +4,7 @@ import { useTranslationsForNamespace } from '@authup/client-web-kit';
 import { defineComponent, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSectionURLs } from '../../composables/index.ts';
-import { injectAdminContext } from '../../context/index.ts';
+import { injectAdmin } from '../../admin/inject.ts';
 import { readAttempt, saveResult } from '../../record/client-test/index.ts';
 import { AdminSectionName } from '../../sections/name.ts';
 
@@ -19,7 +19,7 @@ function readQueryValue(value: unknown) : string | undefined {
  */
 export default defineComponent({
     setup() {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const sectionUrls = useSectionURLs(AdminSectionName.CLIENTS);
         const route = useRoute();
         const router = useRouter();
@@ -47,11 +47,11 @@ export default defineComponent({
                 errorDescription: readQueryValue(route.query.error_description),
             });
 
-            const view = context.findSection(AdminSectionName.CLIENTS)?.views
+            const view = admin.findSection(AdminSectionName.CLIENTS)?.views
                 ?.find((entry) => entry.key === 'authorization');
 
             router.replace({
-                path: context.buildRecordURL(
+                path: admin.buildRecordURL(
                     AdminSectionName.CLIENTS,
                     encodeURIComponent(attempt.clientId),
                     ...(view ? [view.tab, view.key] : []),

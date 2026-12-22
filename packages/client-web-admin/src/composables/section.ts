@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { injectAdminContext } from '../context/index.ts';
+import { injectAdmin } from '../admin/inject.ts';
 import type { AdminSectionURLs } from '../sections/types.ts';
 
 /**
@@ -13,5 +13,5 @@ import type { AdminSectionURLs } from '../sections/types.ts';
  * through `inject()`: call it synchronously in `setup()`.
  */
 export function useSectionURLs(name: string) : AdminSectionURLs {
-    return injectAdminContext().buildSectionURLs(name);
+    return injectAdmin().buildSectionURLs(name);
 }

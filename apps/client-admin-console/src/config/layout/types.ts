@@ -5,15 +5,15 @@
  */
 
 import type {
+    AdminLabelLookup,
     AdminRouteMetaKey,
-    AdminSectionLabel,
 } from '@authup/client-web-admin';
 
 export type NavigationItemMeta = {
     [AdminRouteMetaKey.REQUIRED_LOGGED_IN]?: boolean,
     [AdminRouteMetaKey.REQUIRED_LOGGED_OUT]?: boolean,
     [AdminRouteMetaKey.REQUIRED_PERMISSIONS]?: string | string[],
-    i18n?: AdminSectionLabel,
+    i18n?: AdminLabelLookup,
 };
 
 /**
@@ -21,4 +21,4 @@ export type NavigationItemMeta = {
  * Supplied by the sidebar component (which has the Vue injection
  * context the imperative translator needs).
  */
-export type NavigationTranslate = (input: AdminSectionLabel) => Promise<string>;
+export type NavigationTranslate = (input: AdminLabelLookup) => Promise<string>;

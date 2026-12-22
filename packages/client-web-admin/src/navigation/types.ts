@@ -6,10 +6,10 @@
  */
 
 import type { AdminRouteMetaKey } from '../route/constants.ts';
-import type { AdminSection, AdminSectionLabel } from '../sections/types.ts';
+import type { AdminLabelLookup, AdminSection } from '../sections/types.ts';
 
 export type AdminNavigationOptions = {
-    sections: AdminSection[],
+    sections: readonly AdminSection[],
     /** Path the admin pages are mounted under, the root by default. */
     base?: string,
 };
@@ -18,5 +18,6 @@ export type AdminNavigationOptions = {
 export type AdminNavigationItemMeta = {
     [AdminRouteMetaKey.REQUIRED_LOGGED_IN]: boolean,
     [AdminRouteMetaKey.REQUIRED_PERMISSIONS]: string[],
-    i18n: AdminSectionLabel,
+    /** Absent for a section labelled with plain text. */
+    i18n?: AdminLabelLookup,
 };

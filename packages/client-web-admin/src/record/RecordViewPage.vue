@@ -8,7 +8,7 @@ import {
     watch,
 } from 'vue';
 import { useRouter } from 'vue-router';
-import { injectAdminContext } from '../context/index.ts';
+import { injectAdmin } from '../admin/inject.ts';
 import { useVisibleViews } from './composable.ts';
 
 /**
@@ -34,11 +34,11 @@ export default defineComponent({
         },
     },
     setup(props) {
-        const context = injectAdminContext();
+        const admin = injectAdmin();
         const router = useRouter();
         const { views: visible, settled } = useVisibleViews(props.section);
 
-        const definition = context.findSection(props.section)?.views
+        const definition = admin.findSection(props.section)?.views
             ?.find((view) => view.key === props.view);
 
         const component = definition ? defineAsyncComponent(definition.component) : undefined;
@@ -57,7 +57,7 @@ export default defineComponent({
                 return;
             }
 
-            const url = context.buildRecordURL(props.section, props.entity.id, definition.tab);
+            const url = admin.buildRecordURL(props.section, props.entity.id, definition.tab);
 
             if (url) {
                 router.replace(url);

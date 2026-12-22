@@ -24,8 +24,8 @@ import { renderToString } from 'vue/server-renderer';
 import type { RouteRecordRaw } from 'vue-router';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
 import { useSectionBreadcrumb } from '../../src/composables/index.ts';
-import { provideAdminContext } from '../../src/context/index.ts';
-import type { AdminContextOptions } from '../../src/context/index.ts';
+import { defineAdmin } from '../../src/admin/index.ts';
+import type { AdminOptions } from '../../src/admin/index.ts';
 import ClientSignInTest from '../../src/record/ClientSignInTest.vue';
 import { ARealmCounts, ARecordSummaries, ARecordViewNav } from '../../src/record/index.ts';
 import { AdminRouteName, buildAdminRoutes } from '../../src/route/index.ts';
@@ -39,7 +39,7 @@ const noop = () => undefined;
 async function render(
     component: Component,
     props: Record<string, unknown>,
-    options: Partial<Pick<AdminContextOptions, 'base' | 'sections'>> & {
+    options: Partial<Pick<AdminOptions, 'base' | 'sections'>> & {
         path?: string,
         routes?: RouteRecordRaw[],
         handlers?: FakeHandlerMap,
@@ -86,11 +86,10 @@ async function render(
         cookieSet: noop,
         cookieUnset: noop,
     });
-    provideAdminContext(app, {
+    app.use(defineAdmin({
         sections: options.sections ?? adminSections,
-        config: { apiUrl: 'http://fake.test' },
         base: options.base,
-    });
+    }));
 
     return renderToString(app);
 }

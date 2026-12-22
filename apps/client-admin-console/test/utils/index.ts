@@ -6,7 +6,7 @@
  */
 
 import { provideEntityCollectionViewStore } from '@authup/client-web-components';
-import { adminSections, provideAdminContext, provideRecordLinks } from '@authup/client-web-admin';
+import { adminSections, provideRecordLinks } from '@authup/client-web-admin';
 import { install } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
@@ -24,6 +24,7 @@ import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
 import { provideAdminConsoleConfig } from '../../src/di.ts';
 import { routes as appRoutes } from '../../src/router.ts';
 import type { MountPageOptions } from './types.ts';
+import { admin } from '../../src/admin.ts';
 
 export type { MountPageOptions } from './types.ts';
 
@@ -86,9 +87,7 @@ export async function mountPage(
                 // global registration.
                 installTable,
                 // as main.ts provides it
-                (app: App) => {
-                    provideAdminContext(app, { sections: adminSections, config: { apiUrl: 'http://fake.test' } });
-                },
+                admin,
                 [{ install }, {
                     baseURL: 'http://fake.test',
                     httpClient,

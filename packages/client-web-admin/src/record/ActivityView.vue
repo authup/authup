@@ -5,7 +5,7 @@ import type { EventViewField } from '@authup/client-web-components';
 import { AEventsView, isEventSubjectActing } from '@authup/client-web-components';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
-import { injectAdminContext } from '../context/index.ts';
+import { useRecordURL } from '../composables/record-link.ts';
 
 /**
  * A record's activity: the events about it and, for a record that acts (a
@@ -27,7 +27,7 @@ export default defineComponent({
     },
     emits: ['failed'],
     setup(props, { emit }) {
-        const context = injectAdminContext();
+        const buildEventURL = useRecordURL('events');
 
         const fields : EventViewField[] = isEventSubjectActing(props.entityType) ?
             ['date', 'involvement', 'event', 'actor', 'performer', 'ref'] :
@@ -37,10 +37,7 @@ export default defineComponent({
             fields,
             subject: computed(() => ({ type: props.entityType, id: props.entity.id })),
             handleFailed: (e: Error) => emit('failed', e),
-            // no link without a mounted events section
-            recordTo: context.findSection('events') ?
-                (row: EventEntity) => context.buildRecordURL('events', row.id)! :
-                undefined,
+            recordTo: (row: EventEntity) => buildEventURL(row.id),
         };
     },
 });

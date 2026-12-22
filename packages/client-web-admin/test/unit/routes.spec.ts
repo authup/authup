@@ -61,7 +61,8 @@ describe('admin routes', () => {
     });
 
     it('mounts a record without an overview as a single page', () => {
-        const [, record] = buildAdminRoutes({ sections: pickAdminSections(adminSections, ['events']) });
+        const events = findAdminSection(adminSections, 'events')!;
+        const [, record] = buildAdminRoutes({ sections: [{ ...events, pages: { ...events.pages!, overview: undefined } }] });
 
         expect(record.path).toBe('/events/:id');
         expect(record.children).toEqual([]);

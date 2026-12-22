@@ -23,9 +23,9 @@ import {
     provideEntityCollectionViewStore,
 } from '@authup/client-web-components';
 import {
-    DEFAULT_LOCALE, 
-    LOCALE_CODES, 
-    TranslatorTranslationCommonKey, 
+    DEFAULT_LOCALE,
+    LOCALE_CODES,
+    TranslatorTranslationCommonKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { createPinia } from 'pinia';
@@ -39,7 +39,6 @@ import vuecs from '@vuecs/core';
 import { createRouteFilterStore } from '@vuecs/filters/router';
 import { installLocale } from '@vuecs/locale';
 import { syncLocale } from '@ilingo/vuecs';
-import { adminSections, provideAdminContext } from '@authup/client-web-admin';
 import clientWebComponentsTheme from '@authup/client-web-components-theme';
 import clientWebTheme from '@authup/client-web-theme';
 import installButton from '@vuecs/button';
@@ -61,6 +60,7 @@ import './tailwind.css';
 // ../vite.config.ts) on `@iconify/vue`, which is what `<VCIcon>` reads.
 import 'virtual:nuxt-icon-bundle/register';
 
+import { admin } from './admin.ts';
 import VApp from './App.vue';
 import { installChunkLoadRecovery } from './chunk-recovery.ts';
 import { resolveAdminConsoleConfig } from './config.ts';
@@ -86,10 +86,7 @@ app.use(router);
 provideEntityCollectionViewStore(createRouteFilterStore(router), app);
 
 provideAdminConsoleConfig(config, app);
-provideAdminContext(app, {
-    sections: adminSections,
-    config: { apiUrl: config.apiUrl },
-});
+app.use(admin);
 
 // Locale persistence via @vuecs/locale: the `vc-locale` cookie (shared with
 // the auth pages and the account console on the IdP origin) backs the

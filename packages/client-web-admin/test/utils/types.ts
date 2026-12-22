@@ -8,7 +8,7 @@
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import type { Component } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
-import type { AdminBreadcrumbRoot } from '../../src/context/index.ts';
+import type { AdminBreadcrumbRoot } from '../../src/admin/index.ts';
 import type { AdminSection } from '../../src/sections/index.ts';
 
 export type MountWithAdminContextOptions = {

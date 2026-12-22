@@ -15,7 +15,7 @@ import {
     normalizeAdminBase,
     omitAdminSections,
     pickAdminSections,
-} from '../../src/index.ts';
+} from '../../src/sections/index.ts';
 
 describe('sections', () => {
     it('lists the thirteen built-in sections in sidebar order', () => {
@@ -74,5 +74,27 @@ describe('sections', () => {
         const users = findAdminSection(adminSections, 'users')!;
 
         expect(() => defineAdminSection({ ...users, path: '' })).toThrow();
+    });
+
+    it('refuses a view on an unknown tab and accepts it on a tab of the section', () => {
+        const users = findAdminSection(adminSections, 'users')!;
+        const views = [{
+            ...users.views![0]!,
+            key: 'invoices',
+            tab: 'billing',
+        }];
+
+        expect(() => defineAdminSection({ ...users, views })).toThrow('unknown tab "billing"');
+        expect(() => defineAdminSection({
+            ...users,
+            views,
+            tabs: [{ key: 'billing', label: 'Billing' }],
+        })).not.toThrow();
+    });
+
+    it.each(['access', 'overview', 'a/b'])('refuses the tab key %s', (key) => {
+        const users = findAdminSection(adminSections, 'users')!;
+
+        expect(() => defineAdminSection({ ...users, tabs: [{ key, label: 'Tab' }] })).toThrow();
     });
 });

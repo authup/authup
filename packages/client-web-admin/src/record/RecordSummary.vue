@@ -1,9 +1,9 @@
 <script lang="ts">
 import { ARecordSummary } from '@authup/client-web-components';
-import { useTranslation } from '@authup/client-web-kit';
 import type { PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
-import { injectAdminContext } from '../context/index.ts';
+import { injectAdmin } from '../admin/inject.ts';
+import { useAdminLabel } from '../composables/label.ts';
 import type { RecordView } from './types.ts';
 
 export default defineComponent({
@@ -23,9 +23,9 @@ export default defineComponent({
         },
     },
     setup(props) {
-        const context = injectAdminContext();
-        const title = useTranslation(props.view.summaryLabel ?? props.view.label);
-        const url = computed(() => context.buildRecordURL(
+        const admin = injectAdmin();
+        const title = useAdminLabel(props.view.summaryLabel ?? props.view.label);
+        const url = computed(() => admin.buildRecordURL(
             props.section,
             props.entityId,
             props.view.tab,

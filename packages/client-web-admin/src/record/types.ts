@@ -7,21 +7,23 @@
 
 import type { RecordSummaryLoader } from '@authup/client-web-components';
 import type { Component, Ref } from 'vue';
-import type { AdminSectionLabel } from '../sections/types.ts';
+import type { AdminLabel } from '../sections/types.ts';
 
-/** The tabs a record detail page may carry, in render order after Overview. */
-export type RecordTab = 'overview' | 'access' | 'security' | 'activity';
-
-/** The tabs that hold record views (everything but Overview). */
-export type RecordViewTab = Exclude<RecordTab, 'overview'>;
+/** A tab of a record page. It shows while the actor may see one of its views. */
+export type RecordTab = {
+    /** The path segment of the tab's route. */
+    key: string,
+    label: AdminLabel,
+};
 
 export type RecordView = {
     /** The path segment of the view's route under its tab. */
     key: string,
     /** Retired keys of the view: their links redirect to it. */
     aliases?: string[],
-    tab: RecordViewTab,
-    label: AdminSectionLabel,
+    /** The key of a tab: `access`, `security`, `activity` or one of the section's own `tabs`. */
+    tab: string,
+    label: AdminLabel,
     /** The view is visible when the actor holds any of them; none means always. */
     permissions?: string[],
     /** Receives the record as `entity`. */
@@ -32,7 +34,7 @@ export type RecordView = {
      */
     props?: Record<string, unknown> | ((entity: { id: string }) => Record<string, unknown>),
     /** Titles the Overview panel when it differs from the view's own label. */
-    summaryLabel?: AdminSectionLabel,
+    summaryLabel?: AdminLabel,
     /** Feeds the Overview panel; a view without one gets no panel. */
     summary?: RecordSummaryLoader,
 };

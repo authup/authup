@@ -36,7 +36,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.REALM,
             count: 2,
         },
-        fallbackLabel: 'Realms',
         permissions: [
             PermissionName.REALM_READ,
             PermissionName.REALM_CREATE,
@@ -74,7 +73,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.CLIENT,
             count: 2,
         },
-        fallbackLabel: 'Clients',
         permissions: [
             PermissionName.CLIENT_READ,
             PermissionName.CLIENT_CREATE,
@@ -123,7 +121,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.SCOPE,
             count: 2,
         },
-        fallbackLabel: 'Scopes',
         permissions: [
             PermissionName.SCOPE_READ,
             PermissionName.SCOPE_CREATE,
@@ -162,7 +159,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.IDENTITY_PROVIDER,
             count: 2,
         },
-        fallbackLabel: 'Identity Providers',
         permissions: [
             PermissionName.IDENTITY_PROVIDER_READ,
             PermissionName.IDENTITY_PROVIDER_CREATE,
@@ -201,7 +197,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.KEY,
             count: 2,
         },
-        fallbackLabel: 'Keys',
         permissions: [
             PermissionName.KEY_READ,
             PermissionName.KEY_CREATE,
@@ -243,7 +238,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.TRUST_ANCHOR,
             count: 2,
         },
-        fallbackLabel: 'Trusted CAs',
         permissions: [
             PermissionName.KEY_READ,
             PermissionName.KEY_CREATE,
@@ -273,6 +267,7 @@ export const adminSections : AdminSection[] = [
                     PermissionName.KEY_UPDATE,
                 ],
             },
+            overview: () => import('../pages/trust-anchors/overview.vue').then((m) => m.default),
         },
     }),
     defineAdminSection({
@@ -284,7 +279,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.USER,
             count: 2,
         },
-        fallbackLabel: 'Users',
         permissions: [
             PermissionName.USER_READ,
             PermissionName.USER_CREATE,
@@ -328,7 +322,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.PATH,
             count: 2,
         },
-        fallbackLabel: 'Paths',
         permissions: [
             PermissionName.PATH_READ,
             PermissionName.PATH_CREATE,
@@ -370,7 +363,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.ROLE,
             count: 2,
         },
-        fallbackLabel: 'Roles',
         permissions: [
             PermissionName.ROLE_READ,
             PermissionName.ROLE_CREATE,
@@ -417,7 +409,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.POLICY,
             count: 2,
         },
-        fallbackLabel: 'Policies',
         permissions: [
             PermissionName.PERMISSION_READ,
             PermissionName.PERMISSION_CREATE,
@@ -455,7 +446,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.PERMISSION,
             count: 2,
         },
-        fallbackLabel: 'Permissions',
         permissions: [
             PermissionName.PERMISSION_READ,
             PermissionName.PERMISSION_CREATE,
@@ -494,7 +484,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.SESSION,
             count: 2,
         },
-        fallbackLabel: 'Sessions',
         permissions: [
             PermissionName.SESSION_READ,
         ],
@@ -525,7 +514,6 @@ export const adminSections : AdminSection[] = [
             key: TranslatorTranslationEntityKey.EVENT,
             count: 2,
         },
-        fallbackLabel: 'Events',
         permissions: [
             PermissionName.EVENT_READ,
         ],
@@ -543,6 +531,7 @@ export const adminSections : AdminSection[] = [
                     PermissionName.EVENT_READ,
                 ],
             },
+            overview: () => import('../pages/events/overview.vue').then((m) => m.default),
         },
     }),
 ];
