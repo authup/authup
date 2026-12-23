@@ -21,7 +21,7 @@ import type {
     UserRole,
 } from '@authup/core-kit';
 import { ValidatorGroup } from '@authup/kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import {
     beforeEach,
     describe,
@@ -304,7 +304,7 @@ type FiledInput = {
 };
 
 type FiledSubject = {
-    repository: FakeEntityRepository<any>,
+    repository: MemoryEntityRepository<any>,
     synchronizer: { synchronize(input: FiledInput): Promise<unknown> },
 };
 
@@ -314,11 +314,11 @@ const passthrough: IProvisioningSynchronizer<any> = {
 };
 
 function createPermissions() {
-    return new FakeEntityRepository<Permission>() as FakeEntityRepository<Permission> & IPermissionRepository;
+    return new MemoryEntityRepository<Permission>() as MemoryEntityRepository<Permission> & IPermissionRepository;
 }
 
 function createRoles() {
-    return new FakeEntityRepository<Role>() as FakeEntityRepository<Role> & IRoleRepository;
+    return new MemoryEntityRepository<Role>() as MemoryEntityRepository<Role> & IRoleRepository;
 }
 
 const subjects: Record<string, (pathRepository?: FakePathRepository) => FiledSubject> = {
@@ -333,8 +333,8 @@ const subjects: Record<string, (pathRepository?: FakePathRepository) => FiledSub
                 clientRepository: new FakeClientRepository(),
                 policyRepository: new FakePolicyRepository(),
                 permissionRepository: createPermissions(),
-                rolePermissionRepository: new FakeEntityRepository<RolePermission>() as
-                    FakeEntityRepository<RolePermission> & IRolePermissionRepository,
+                rolePermissionRepository: new MemoryEntityRepository<RolePermission>() as
+                    MemoryEntityRepository<RolePermission> & IRolePermissionRepository,
             }),
         };
     },
@@ -351,10 +351,10 @@ const subjects: Record<string, (pathRepository?: FakePathRepository) => FiledSub
             synchronizer: new UserProvisioningSynchronizer({
                 userRepository: repository,
                 pathRepository,
-                userRoleRepository: new FakeEntityRepository<UserRole>() as
-                    FakeEntityRepository<UserRole> & IUserRoleRepository,
-                userPermissionRepository: new FakeEntityRepository<UserPermission>() as
-                    FakeEntityRepository<UserPermission> & IUserPermissionRepository,
+                userRoleRepository: new MemoryEntityRepository<UserRole>() as
+                    MemoryEntityRepository<UserRole> & IUserRoleRepository,
+                userPermissionRepository: new MemoryEntityRepository<UserPermission>() as
+                    MemoryEntityRepository<UserPermission> & IUserPermissionRepository,
                 clientRepository: new FakeClientRepository(),
                 roleRepository: createRoles(),
                 permissionRepository: createPermissions(),
@@ -369,16 +369,16 @@ const subjects: Record<string, (pathRepository?: FakePathRepository) => FiledSub
             synchronizer: new ClientProvisioningSynchronizer({
                 clientRepository: repository,
                 pathRepository,
-                clientRoleRepository: new FakeEntityRepository<ClientRole>() as
-                    FakeEntityRepository<ClientRole> & IClientRoleRepository,
-                clientPermissionRepository: new FakeEntityRepository<ClientPermission>() as
-                    FakeEntityRepository<ClientPermission> & IClientPermissionRepository,
-                clientScopeRepository: new FakeEntityRepository<ClientScope>() as
-                    FakeEntityRepository<ClientScope> & IClientScopeRepository,
+                clientRoleRepository: new MemoryEntityRepository<ClientRole>() as
+                    MemoryEntityRepository<ClientRole> & IClientRoleRepository,
+                clientPermissionRepository: new MemoryEntityRepository<ClientPermission>() as
+                    MemoryEntityRepository<ClientPermission> & IClientPermissionRepository,
+                clientScopeRepository: new MemoryEntityRepository<ClientScope>() as
+                    MemoryEntityRepository<ClientScope> & IClientScopeRepository,
                 roleRepository: createRoles(),
                 permissionRepository: createPermissions(),
-                scopeRepository: new FakeEntityRepository<Scope>() as
-                    FakeEntityRepository<Scope> & IScopeRepository,
+                scopeRepository: new MemoryEntityRepository<Scope>() as
+                    MemoryEntityRepository<Scope> & IScopeRepository,
                 roleSynchronizer: passthrough,
                 permissionSynchronizer: passthrough,
                 certificateIdentitySynchronizer: passthrough,
@@ -537,8 +537,8 @@ describe('core/provisioning/synchronizer/policy folder relation', () => {
         return new PolicyProvisioningSynchronizer({
             repository,
             pathRepository: withPaths ? pathRepository : undefined,
-            permissionPolicyRepository: new FakeEntityRepository<PermissionPolicy>() as
-                FakeEntityRepository<PermissionPolicy> & IPermissionPolicyRepository,
+            permissionPolicyRepository: new MemoryEntityRepository<PermissionPolicy>() as
+                MemoryEntityRepository<PermissionPolicy> & IPermissionPolicyRepository,
         });
     }
 

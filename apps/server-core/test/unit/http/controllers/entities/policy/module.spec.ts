@@ -12,13 +12,13 @@ import {
     expect,
     it,
 } from 'vitest';
+import { AttributeKind } from 'repoly';
 import { BuiltInPolicyType } from '@authup/access';
 import type { DataSource } from 'typeorm';
 import { PolicyRepository } from '../../../../../../src/app/modules/database/repositories/policy/index.ts';
 import { DatabaseInjectionKey } from '../../../../../../src/app/index.ts';
-import { AttributeKind } from '@authup/core-kit';
 import { PolicyAttributeEntity } from '../../../../../../src/adapters/database/domains/index.ts';
-import { encodeAttributeColumns } from '../../../../../../src/adapters/database/helpers/index.ts';
+import { encodeAttributeColumns } from '@repoly/typeorm';
 import { createTestApplication } from '../../../../../app/index.ts';
 import { expectClientError } from '../../../../../utils/index.ts';
 import { createFakeTimePolicy } from '../../../../../utils/domains/policy.ts';

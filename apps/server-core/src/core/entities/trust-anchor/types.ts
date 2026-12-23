@@ -6,18 +6,12 @@
  */
 
 import type { TrustAnchor } from '@authup/core-kit';
-import type {
-    ActorContext,
-    EntityRepositoryFindManyResult,
-    EntityRepositoryLookupOptions,
-    IEntityRepository,
-} from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, EntityRepositoryLookupOptions, IEntityRepository } from 'repoly';
 import type { RealmReadOptions } from '../realm/types.ts';
 import type { IReadScoper } from '../../query/scope.ts';
 
 export interface ITrustAnchorRepository extends IEntityRepository<TrustAnchor> {
-    checkUniqueness(data: Partial<TrustAnchor>, existing?: TrustAnchor): Promise<void>;
-
     findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<TrustAnchor | null>;
 
     /**
@@ -25,8 +19,6 @@ export interface ITrustAnchorRepository extends IEntityRepository<TrustAnchor> {
      * cascades, so a delete must refuse a used anchor itself.
      */
     countUses(id: string): Promise<number>;
-
-    transaction<R>(fn: (repository: ITrustAnchorRepository) => Promise<R>): Promise<R>;
 }
 
 export type TrustAnchorAuditFields = Pick<TrustAnchor, 'name' | 'enabled'>;

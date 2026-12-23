@@ -18,7 +18,8 @@ import { EntityConflictError, EntityNotFoundError, ValidationError } from '@auth
 import { ValidatorGroup } from '@authup/kit';
 import { IdentityProviderRoleMappingValidator, PermissionName } from '@authup/core-kit';
 import type { IdentityProviderRoleMapping, Role } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
 import type { IIdentityPermissionProvider } from '../../identity/permission/types.ts';
 import type { IIdentityProviderRoleMappingRepository, IIdentityProviderRoleMappingService } from './types.ts';
@@ -143,7 +144,7 @@ export class IdentityProviderRoleMappingService extends JunctionEntityService im
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         const existing = await this.repository.findOneBy({
             providerId: validated.providerId,
@@ -214,7 +215,7 @@ export class IdentityProviderRoleMappingService extends JunctionEntityService im
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.UPDATE });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         // `roleId` is immutable on update (CREATE-group only in the validator), so the conferred
         // role never changes here — only the attribute-matching criteria do. Still re-verify the

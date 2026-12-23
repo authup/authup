@@ -12,14 +12,13 @@ import {
     expect,
     it,
 } from 'vitest';
-import type { AttributeValue } from '@authup/core-kit';
-import { AttributeKind, AttributeValueType } from '@authup/core-kit';
+import type { AttributeValue } from 'repoly';
+import { AttributeKind, AttributeValueType, isEntityNotFoundError } from 'repoly';
 import {
     IdentityProviderAttributeEntity,
     UserAttributeEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
-import { hashAttributeValue } from '../../../../../src/adapters/database/helpers/index.ts';
-import { ErrorCode } from '@authup/errors';
+import { hashAttributeValue } from '@repoly/typeorm';
 import { convertLegacyAttributes } from '../../../../../src/app/modules/database/repositories/attribute/index.ts';
 import { UserAttributeRepositoryAdapter } from '../../../../../src/app/modules/database/repositories/user-attribute/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
@@ -376,7 +375,7 @@ describe('src/http/controllers (custom attributes)', () => {
 
         stale!.value = 'changed';
 
-        await expect(adapter.save(stale!)).rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+        await expect(adapter.save(stale!)).rejects.toSatisfy(isEntityNotFoundError);
 
         const count = await suite.dataSource.getRepository(UserAttributeEntity).countBy({
             userId: created.id,

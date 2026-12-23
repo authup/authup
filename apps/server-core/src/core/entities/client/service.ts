@@ -30,7 +30,8 @@ import {
     getClientSecretMode,
 } from '@authup/core-kit';
 import type { Client } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import { assertPathAssignable } from '../path/helpers.ts';
 import type { IPathRepository } from '../path/types.ts';
@@ -58,7 +59,7 @@ import {
 import { assertTokenExchangeAuthority } from '../client-token-exchange-capability/helpers.ts';
 import type { IClientTokenExchangeCapabilityRepository } from '../client-token-exchange-capability/types.ts';
 import { clientSchema } from './schema.ts';
-import { isRealmReachable } from '../realm/helpers.ts';
+import { buildRealmLookupOptions, isRealmReachable } from '../realm/helpers.ts';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import type { IQuery } from '@rapiq/core';
 import type { ISessionManager } from '../../authentication/session/types.ts';
@@ -229,7 +230,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             clientSchema,
             ['realmId', 'id'],
         );
-        const entity = await this.repository.findOne(idOrName, parsed, options);
+        const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -426,7 +427,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             assertSecretWritable(entity, validated);
         }
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
         await this.repository.checkUniqueness(validated, entity || undefined);
 
         // Only a changed reference is checked: an edit echoing a binding an
@@ -573,7 +574,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                     }
 
                     return repository.save(merged);
-                });
+                }, { lock: 'write-non-key' });
             });
 
             if (deactivated) {
@@ -652,7 +653,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
         );
     }
 
-    // validateJoinColumns loads the referenced policy onto the input. It may
+    // validateRelations loads the referenced policy onto the input. It may
     // be global or of the client's own realm, never of another realm.
     protected assertAccessPolicyRealm(data: Partial<Client>, realmId: string | null, clientId: string | null): void {
         const policy = data.accessPolicyId ? data.accessPolicy : undefined;
@@ -783,7 +784,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             current.secretEncrypted = flags.secretEncrypted;
 
             return repository.save(current);
-        });
+        }, { lock: 'write-non-key' });
 
         await this.recordSecretRotated(saved, actor, mode);
 

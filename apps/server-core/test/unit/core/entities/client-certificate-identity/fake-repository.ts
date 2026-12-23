@@ -6,12 +6,19 @@
  */
 
 import type { ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
-import { EntityConflictError } from '@authup/errors';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import type { EntityRepositoryTransactionOptions } from 'repoly';
 import type { IClientCertificateIdentityRepository } from '../../../../../src/core/entities/client-certificate-identity/types.ts';
 
-export class FakeClientCertificateIdentityRepository extends FakeEntityRepository<ClientCertificateIdentity>
+export class FakeClientCertificateIdentityRepository extends MemoryEntityRepository<ClientCertificateIdentity>
     implements IClientCertificateIdentityRepository {
+    constructor() {
+        super({
+            entity: 'client certificate identity',
+            uniqueProperties: [['value', 'type', 'trustAnchorId']],
+        });
+    }
+
     /**
      * Anchors deleted since the request read them.
      */
@@ -29,23 +36,17 @@ export class FakeClientCertificateIdentityRepository extends FakeEntityRepositor
      */
     beforeTransaction: (() => Promise<void> | void) | undefined;
 
-    async transaction<R>(fn: (repository: IClientCertificateIdentityRepository) => Promise<R>): Promise<R> {
+    transactionOptions: EntityRepositoryTransactionOptions | undefined;
+
+    override async transaction<R>(
+        fn: (repository: this) => Promise<R>,
+        options?: EntityRepositoryTransactionOptions,
+    ): Promise<R> {
+        this.transactionOptions = options;
         this.transactionCalls += 1;
 
         await this.beforeTransaction?.();
 
-        return fn(this);
-    }
-
-    override async checkUniqueness(data: Partial<ClientCertificateIdentity>): Promise<void> {
-        const match = await this.findOneBy({
-            value: data.value,
-            type: data.type,
-            trustAnchorId: data.trustAnchorId,
-        });
-
-        if (match) {
-            throw new EntityConflictError({ entity: 'client certificate identity' });
-        }
+        return super.transaction(fn, options);
     }
 }

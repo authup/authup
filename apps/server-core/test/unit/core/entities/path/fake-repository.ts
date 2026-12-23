@@ -6,73 +6,23 @@
  */
 
 import type { Path } from '@authup/core-kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
-import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import type { FiltersBuildInput, ICondition } from '@rapiq/core';
+import type { EntityRepositoryTransactionOptions } from 'repoly';
 import type { IPathRepository } from '../../../../../src/core/entities/path/types.ts';
 
-export type FakePathRepositoryOptions = {
-    lockRows?: boolean,
-};
-
-export class FakePathRepository extends FakeEntityRepository<Path> implements IPathRepository {
+export class FakePathRepository extends MemoryEntityRepository<Path> implements IPathRepository {
     transactionCalls = 0;
 
-    /**
-     * Mirrors the adapter's private ctor option: only the instance the
-     * transaction callback receives reads with a row lock, so a spec can
-     * assert that the inner reads ran on the locked repository.
-     */
-    readonly lockRows: boolean;
+    transactionOptions: EntityRepositoryTransactionOptions | undefined;
 
     /**
-     * The read methods this instance served, in call order.
+     * The read methods served, in call order, outside and inside a
+     * transaction: a spec asserts that the reads a write acts on ran inside.
      */
     reads: string[] = [];
 
-    transactionRepository: FakePathRepository | undefined;
-
-    constructor(options: FakePathRepositoryOptions = {}) {
-        // a loaded row carries every column: an unset realm is null, not absent
-        super({ defaults: { realmId: null } });
-        this.lockRows = options.lockRows ?? false;
-    }
-
-    async checkUniqueness(): Promise<void> {
-        // no-op
-    }
-
-    async findOneById(id: string): Promise<Path | null> {
-        this.reads.push('findOneById');
-
-        return super.findOneById(id);
-    }
-
-    async findOneBy(where: Record<string, any>): Promise<Path | null> {
-        this.reads.push('findOneBy');
-
-        return super.findOneBy(where);
-    }
-
-    /**
-     * A folder is addressed by its FULL path, never by the single segment
-     * `name`, so the name lookup the base class offers is re-pointed here
-     * exactly as the repository adapter re-points it onto `path.path`.
-     */
-    async findOneByName(name: string, options: EntityRepositoryLookupOptions = {}): Promise<Path | null> {
-        return this.findOneBy(options.realmKey ? {
-            path: name,
-            realmId: options.realmKey,
-        } : { path: name });
-    }
-
-    async findDescendants(entity: Path): Promise<Path[]> {
-        this.reads.push('findDescendants');
-
-        const prefix = `${entity.path}/`;
-
-        return this.store.filter((item) => item.realmId === entity.realmId &&
-            item.path.startsWith(prefix));
-    }
+    transactionReads: string[] = [];
 
     /**
      * Runs as the transaction opens, before the callback's locked read: a
@@ -80,19 +30,60 @@ export class FakePathRepository extends FakeEntityRepository<Path> implements IP
      */
     beforeTransaction: (() => Promise<void> | void) | undefined;
 
-    async transaction<R>(fn: (repository: IPathRepository) => Promise<R>): Promise<R> {
+    private inTransaction = false;
+
+    constructor() {
+        // a loaded row carries every column: an unset realm is null, not absent
+        super({
+            defaults: { realmId: null },
+            // a folder is addressed by its full path, never by its last segment
+            nameProperty: 'path',
+            scopeProperties: ['realmId'],
+        });
+    }
+
+    override async findOneById(id: string): Promise<Path | null> {
+        this.recordRead('findOneById');
+
+        return super.findOneById(id);
+    }
+
+    override async findOneBy(where: FiltersBuildInput<Path> | ICondition): Promise<Path | null> {
+        this.recordRead('findOneBy');
+
+        return super.findOneBy(where);
+    }
+
+    async findDescendants(entity: Path): Promise<Path[]> {
+        this.recordRead('findDescendants');
+
+        const prefix = `${entity.path}/`;
+
+        return this.getAll().filter((item) => item.realmId === entity.realmId &&
+            item.path.startsWith(prefix));
+    }
+
+    override async transaction<R>(
+        fn: (repository: this) => Promise<R>,
+        options?: EntityRepositoryTransactionOptions,
+    ): Promise<R> {
         this.transactionCalls += 1;
+        this.transactionOptions = options;
 
         await this.beforeTransaction?.();
 
-        // the adapter hands the callback a SECOND instance, bound to the
-        // transaction and locking what it reads; the store is shared by
-        // reference so a write inside is visible outside, as a commit is
-        const locked = new FakePathRepository({ lockRows: true });
+        return super.transaction(async (repository) => {
+            this.inTransaction = true;
 
-        locked.store = this.store;
-        this.transactionRepository = locked;
+            try {
+                return await fn(repository);
+            } finally {
+                this.inTransaction = false;
+            }
+        }, options);
+    }
 
-        return fn(locked);
+    private recordRead(name: string): void {
+        (this.inTransaction ? this.transactionReads : this.reads).push(name);
     }
 }

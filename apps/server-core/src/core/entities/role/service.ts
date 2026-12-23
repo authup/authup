@@ -22,7 +22,8 @@ import {
     RoleValidator,
 } from '@authup/core-kit';
 import type { Role } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { ClientOwnedReadOptions, IClientRepository } from '../client/types.ts';
 import { assertPathAssignable } from '../path/helpers.ts';
 import type { IPathRepository } from '../path/types.ts';
@@ -218,7 +219,7 @@ export class RoleService extends AbstractEntityService implements IRoleService {
 
         const validated = await this.validator.run(data, { group });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         if (entity) {
             await this.evaluateUpdate(

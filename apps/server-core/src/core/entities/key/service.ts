@@ -38,7 +38,8 @@ import {
     base64ToArrayBuffer,
     createNanoID,
 } from '@authup/kit';
-import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { AbstractEntityService, AsymmetricKey, createAsymmetricKeyPair } from '@authup/server-kit';
 import { JWKType, JWKUse, JWTAlgorithm } from '@authup/specs';
 import { getRandomValues } from 'uncrypto';
@@ -60,6 +61,7 @@ import {
 } from '../../query/index.ts';
 import { keySchema } from './schema.ts';
 import type { RealmReadOptions } from '../realm/types.ts';
+import { buildRealmLookupOptions } from '../realm/helpers.ts';
 
 export type KeyServiceContext = {
     repository: IKeyRepository;
@@ -161,7 +163,7 @@ export class KeyService extends AbstractEntityService implements IKeyService {
     ): Promise<Key> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName, options);
+        const entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -192,7 +194,7 @@ export class KeyService extends AbstractEntityService implements IKeyService {
             throw new ValidationError('A key use must be specified.');
         }
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         if (!validated.realmId && actor.identity) {
             const actorRealmId = this.getActorRealmId(actor);
@@ -299,7 +301,7 @@ export class KeyService extends AbstractEntityService implements IKeyService {
     ): Promise<Key> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.KEY_UPDATE });
 
-        let entity = await this.repository.findOneByIdOrName(idOrName, options);
+        let entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();

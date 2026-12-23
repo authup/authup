@@ -9,12 +9,8 @@ import type { Client, Realm, Role } from '@authup/core-kit';
 import type { ObjectLiteral } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
 import type { Grant } from '@authup/access';
-import type {
-    ActorContext,
-    EntityRepositoryFindManyResult,
-    EntityRepositoryLookupOptions,
-    IEntityRepository,
-} from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, EntityRepositoryLookupOptions, IEntityRepository } from 'repoly';
 import type { IRealmProvisioner } from '../../provisioning/types.ts';
 import type { IPermissionRepository } from '../permission/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';
@@ -44,8 +40,6 @@ export interface ISystemClientProvisioner extends IRealmProvisioner {
 }
 
 export interface IClientRepository extends IEntityRepository<Client> {
-    checkUniqueness(data: Partial<Client>, existing?: Client): Promise<void>;
-
     findOne(id: string, query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<Client | null>;
 
     findOneWithSecret(where: Record<string, any>): Promise<Client | null>;
@@ -53,19 +47,6 @@ export interface IClientRepository extends IEntityRepository<Client> {
     getBoundRoles(entity: string | Client): Promise<Role[]>;
 
     getBoundPermissions(entity: string | Client): Promise<Grant[]>;
-
-    /**
-     * Runs `fn` inside one database transaction. Single-row reads on the
-     * handed-in repository (`findOneBy`, `findOneWithSecret`) are taken FOR
-     * UPDATE where the driver supports it and `save` commits with the
-     * callback, so a read-modify-write across the three calls cannot revert
-     * a concurrent write (#3526). Keep the callback to calls on the handed-in repository:
-     * the transaction pins one pooled connection, and anything else that
-     * reaches the DataSource (the permission evaluator, `validateJoinColumns`,
-     * `checkUniqueness`) takes a second one, which exhausts the pool under
-     * concurrent saves.
-     */
-    transaction<R>(fn: (repository: IClientRepository) => Promise<R>): Promise<R>;
 }
 
 /**

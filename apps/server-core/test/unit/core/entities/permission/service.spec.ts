@@ -11,6 +11,7 @@ import {
     ROLE_REALM_ADMIN_NAME,
     SystemPolicyName,
 } from '@authup/core-kit';
+import { defineEntityQuery } from 'repoly';
 import { randomUUID } from 'node:crypto';
 import type {
     Permission,
@@ -34,8 +35,8 @@ import { applyQuery } from '@rapiq/adapter-memory';
 import { permissionSchema } from '../../../../../src/core/entities/permission/schema.ts';
 import { PermissionService } from '../../../../../src/core/entities/permission/service.ts';
 import { decodeQuery } from '../../../../../src/core/query/index.ts';
+import { MemoryEntityRepository } from '@repoly/memory';
 import {
-    FakeEntityRepository,
     createAllowAllActor,
     createDenyAllActor,
     createMasterRealmActor,
@@ -57,9 +58,9 @@ describe('core/entities/permission/service', () => {
     let realmRepository: FakeRealmRepository;
     let pathRepository: FakePathRepository;
     let roleRepository: FakeRoleRepository;
-    let rolePermissionRepository: FakeEntityRepository<RolePermission>;
+    let rolePermissionRepository: MemoryEntityRepository<RolePermission>;
     let policyRepository: FakePolicyRepository;
-    let permissionPolicyRepository: FakeEntityRepository<PermissionPolicy>;
+    let permissionPolicyRepository: MemoryEntityRepository<PermissionPolicy>;
     let service: PermissionService;
 
     beforeEach(() => {
@@ -73,7 +74,7 @@ describe('core/entities/permission/service', () => {
             builtIn: true,
             realmId: null,
         }]);
-        rolePermissionRepository = new FakeEntityRepository<RolePermission>();
+        rolePermissionRepository = new MemoryEntityRepository<RolePermission>();
         policyRepository = new FakePolicyRepository();
         policyRepository.seed([{
             id: defaultPolicyId,
@@ -83,7 +84,7 @@ describe('core/entities/permission/service', () => {
             realmId: null,
             clientId: null,
         }]);
-        permissionPolicyRepository = new FakeEntityRepository<PermissionPolicy>();
+        permissionPolicyRepository = new MemoryEntityRepository<PermissionPolicy>();
         service = new PermissionService({
             repository,
             realmRepository,
@@ -548,7 +549,7 @@ describe('core/entities/permission/service', () => {
             const clientRealmId = randomUUID();
 
             beforeEach(() => {
-                repository.onValidateJoinColumns((input) => {
+                repository.onValidateRelations((input) => {
                     if (input.clientId === clientId) {
                         input.client = { id: clientId, realmId: clientRealmId } as Permission['client'];
                     }
@@ -722,7 +723,7 @@ describe('core/entities/permission/service', () => {
             const clientId = randomUUID();
             const clientRealmId = randomUUID();
 
-            repository.onValidateJoinColumns((input) => {
+            repository.onValidateRelations((input) => {
                 if (input.clientId === clientId) {
                     input.client = { id: clientId, realmId: clientRealmId } as Permission['client'];
                 }
@@ -749,7 +750,7 @@ describe('core/entities/permission/service', () => {
         it('should not look the client up for a caller who may not write', async () => {
             let lookups = 0;
 
-            repository.onValidateJoinColumns(() => {
+            repository.onValidateRelations(() => {
                 lookups++;
             });
 
@@ -783,13 +784,14 @@ describe('core/entities/permission/service', () => {
         let otherRealm: Permission;
 
         beforeEach(() => {
-            repository.onValidateJoinColumns((input) => {
+            repository.onValidateRelations((input) => {
                 if (typeof input.clientId === 'string' && clientRealms[input.clientId]) {
                     input.client = { id: input.clientId, realmId: clientRealms[input.clientId] } as Permission['client'];
                 }
             });
 
-            vi.spyOn(repository, 'findMany').mockImplementation(async (query) => {
+            vi.spyOn(repository, 'findMany').mockImplementation(async (input) => {
+                const query = defineEntityQuery(input);
                 const { data } = applyQuery(query, repository.getAll());
 
                 return {
@@ -949,14 +951,14 @@ describe('core/entities/permission/service', () => {
         });
     });
 
-    // validateJoinColumns proves only that the referenced row exists, so the
+    // validateRelations proves only that the referenced row exists, so the
     // realm of the folder is checked here.
     describe('path (folder)', () => {
         const clientId = randomUUID();
         const realmId = randomUUID();
 
         beforeEach(() => {
-            repository.onValidateJoinColumns((input) => {
+            repository.onValidateRelations((input) => {
                 if (input.clientId === clientId) {
                     input.client = { id: clientId, realmId } as Permission['client'];
                 }

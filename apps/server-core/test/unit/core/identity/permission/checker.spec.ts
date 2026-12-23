@@ -21,15 +21,14 @@ import { createNanoID } from '@authup/kit';
 import { createAllowAllActor } from '@authup/server-test-kit';
 import type { ActorContext } from '@authup/server-kit';
 import type { IAppEvent } from 'routup';
-import type { UserEntity } from '../../../../../src/index.ts';
 import {
     ClientEntity,
     PermissionEntity,
     PermissionPolicyEntity,
     PolicyRepository,
     RealmEntity,
+    UserEntity,
     UserPermissionEntity,
-    UserRepository,
 } from '../../../../../src/index.ts';
 import { PermissionCheckerService, PolicyEngine, PolicyTypeRegistry } from '../../../../../src/core/index.ts';
 import type { IIdentityPermissionProvider } from '../../../../../src/core/index.ts';
@@ -80,7 +79,7 @@ describe('core/identity/permission/checker', () => {
     beforeAll(async () => {
         await suite.setup();
 
-        const userRepository = new UserRepository(suite.dataSource);
+        const userRepository = suite.dataSource.getRepository(UserEntity);
 
         adminUser = await userRepository.findOneByOrFail({ name: 'admin', realm: { name: REALM_MASTER_NAME } }) as unknown as UserEntity;
 
@@ -242,7 +241,7 @@ describe('core/identity/permission/checker', () => {
     });
 
     it('ignores a caller-supplied permissionBinding (#3968)', async () => {
-        const userRepository = new UserRepository(suite.dataSource);
+        const userRepository = suite.dataSource.getRepository(UserEntity);
         const user = await userRepository.save(userRepository.create({
             name: createNanoID(),
             email: `${createNanoID()}@example.com`,
@@ -300,7 +299,7 @@ describe('core/identity/permission/checker', () => {
         // user with realmScope=own. The checker must route body attributes.realmId into the
         // realmScope reach factor (under the realmMatch key) — a cross-realm resource realm
         // is denied, the own realm passes.
-        const userRepository = new UserRepository(suite.dataSource);
+        const userRepository = suite.dataSource.getRepository(UserEntity);
         const user = await userRepository.save(userRepository.create({
             name: createNanoID(),
             email: `${createNanoID()}@example.com`,

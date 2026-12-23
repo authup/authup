@@ -22,7 +22,8 @@ import {
     PermissionName,
 } from '@authup/core-kit';
 import { AbstractEntityService } from '@authup/server-kit';
-import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
     decodeQuery,

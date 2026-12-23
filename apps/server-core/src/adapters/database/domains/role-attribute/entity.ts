@@ -7,34 +7,23 @@
 
 import {
     Column,
-    CreateDateColumn,
     Entity,
     Index,
     JoinColumn,
     ManyToOne,
-    PrimaryGeneratedColumn,
     Unique,
-    UpdateDateColumn,
 } from 'typeorm';
-import { dateToISOStringTransformer } from '../../helpers/index.ts';
 import type { Realm, Role, RoleAttribute } from '@authup/core-kit';
-import { AttributeKind, AttributeValueType } from '@authup/core-kit';
+import { AttributeKind, AttributeValueType } from 'repoly';
+import { BaseAttributeEntity } from '../../entity/index.ts';
 import { RealmEntity } from '../realm/index.ts';
 import { RoleEntity } from '../role/entity.ts';
 
 @Unique(['name', 'roleId', 'kind'])
-@Index(['kind', 'name', 'valueHash'])
+@Index(['createdAt'])
+@Index(['updatedAt'])
 @Entity({ name: 'auth_role_attributes' })
-export class RoleAttributeEntity implements RoleAttribute {
-    @PrimaryGeneratedColumn('uuid')
-    id: string;
-
-    @Column({
-        type: 'varchar',
-        length: 255,
-    })
-    name: string;
-
+export class RoleAttributeEntity extends BaseAttributeEntity implements RoleAttribute {
     @Column({
         type: 'varchar',
         length: 16,
@@ -49,33 +38,6 @@ export class RoleAttributeEntity implements RoleAttribute {
         default: AttributeValueType.LEGACY,
     })
     valueType: `${AttributeValueType}`;
-
-    /**
-     * The canonical text of `valueType` (`encodeAttributeValue`): the
-     * repository adapters encode on write and decode on read.
-     */
-    @Column({
-        type: 'text',
-        nullable: true,
-    })
-    value: string | null;
-
-    /**
-     * SHA-256 of the lowercased `value`, computed in node
-     * (`hashAttributeValue`): what a filter on the attribute compares,
-     * since `value` has no length bound an index could hold. `NULL` for a
-     * row a filter never reads (a secret).
-     */
-    @Column({
-        name: 'value_hash',
-        type: 'varchar',
-        length: 64,
-        nullable: true,
-        select: false,
-    })
-    valueHash?: string | null;
-
-    // ------------------------------------------------------------------
 
     @Index()
     @Column({ name: 'realm_id', nullable: true })
@@ -95,14 +57,4 @@ export class RoleAttributeEntity implements RoleAttribute {
     @ManyToOne(() => RoleEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'role_id' })
     role: RoleEntity;
-
-    // ------------------------------------------------------------------
-
-    @Index()
-    @CreateDateColumn({ name: 'created_at', transformer: dateToISOStringTransformer })
-    createdAt: string;
-
-    @Index()
-    @UpdateDateColumn({ name: 'updated_at', transformer: dateToISOStringTransformer })
-    updatedAt: string;
 }

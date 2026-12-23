@@ -91,12 +91,12 @@ and decoding, adapters only execute.
   `GET /client-permissions?fields[client]=secret`).
 - Enforcement has two parts. The rapiq SQL adapter force-selects every column
   a condition reads. Every `findMany` adapter reads through `fetchMany(qb,
-  query)` (`repositories/query.ts`), which redacts failing values; rows never
+  query)` (`@repoly/typeorm`), which redacts failing values; rows never
   drop and totals stay exact.
 - Redaction is fail-open by construction (a fetch that skips it ships the
   value), so it is structural (#3329): `fetchMany` is the only exported
   fetch, and `eslint.config.js` refuses `getManyAndCount` under every
-  `repositories/` directory except `query.ts`.
+  `repositories/` directory.
 - Author conditions fail-closed over missing columns (positive legs plus a
   presence guard like `ne('realmId', null)`): `@rapiq/adapter-memory` treats a
   missing column as `null`, so a negated or null-inclusive leg would match an

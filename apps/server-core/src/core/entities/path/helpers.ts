@@ -5,7 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { ValidationError, isEntityConflictError } from '@authup/errors';
+import { ValidationError } from '@authup/errors';
+import { isEntityConflictError } from 'repoly';
 import type { Path } from '@authup/core-kit';
 import {
     PATH_MAX_DEPTH,
@@ -21,7 +22,7 @@ import type { IPathRepository } from './types.ts';
 /**
  * Whether a row of `realmId` may be filed in the folder: a folder of its own
  * realm or a global one, so a global row accepts global folders only.
- * `validateJoinColumns` proves only that the folder exists, and the `path`
+ * `validateRelations` proves only that the folder exists, and the `path`
  * relation is ungated, so a foreign folder would show up in the reads of the
  * row's realm.
  */
@@ -91,7 +92,6 @@ async function walkPath(
     for (const segment of splitPath(path)) {
         current = joinPath(current, segment);
 
-
         let entity = await repository.findOneBy({
             realmId,
             path: current,
@@ -106,7 +106,6 @@ async function walkPath(
                 displayName: null,
                 description: null,
             });
-
 
             entity = await repository.save(draft);
         }
@@ -157,6 +156,7 @@ export async function ensurePath(
         try {
             return await repository.transaction(
                 (bound) => walkPath(bound, realmId, path),
+                { lock: 'write-non-key' },
             );
         } catch (e) {
             if (!isEntityConflictError(e)) {

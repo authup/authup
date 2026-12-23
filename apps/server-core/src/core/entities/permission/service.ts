@@ -25,7 +25,8 @@ import type { IQuery } from '@rapiq/core';
 import { ValidatorGroup, isPropertySet, isUUID } from '@authup/kit';
 import { AuthupError, EntityNotFoundError, ValidationError } from '@authup/errors';
 import type { Permission } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IPermissionPolicyRepository } from '../permission-policy/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';
 import { isRealmReachable } from '../realm/helpers.ts';
@@ -243,7 +244,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
 
         const validated = await this.validator.run(data, { group });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         if (entity) {
             if (

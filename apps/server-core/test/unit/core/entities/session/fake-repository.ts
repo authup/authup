@@ -10,7 +10,7 @@ import type { IQuery } from '@rapiq/core';
 import { Query } from '@rapiq/core';
 import { applyQuery, compileFilters } from '@rapiq/adapter-memory';
 import type { Session } from '@authup/core-kit';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { JWTError } from '@authup/specs';
 import type {
     ISessionRepository,

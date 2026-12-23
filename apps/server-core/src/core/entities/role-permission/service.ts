@@ -22,7 +22,8 @@ import {
 import type { Permission, Role, RolePermission } from '@authup/core-kit';
 import type { IIdentityPermissionProvider } from '../../identity/permission/types.ts';
 import { authorizePermissionJunctionCreate, authorizePermissionJunctionUpdate } from '../../identity/permission/junction-grant.ts';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import { loadJunctionOwners, readJunctionOwner } from '../junction-owner/index.ts';
@@ -65,9 +66,9 @@ export class RolePermissionService extends JunctionEntityService implements IRol
         super();
         this.repository = ctx.repository;
         this.definition = {
-            key: 'roleId', 
-            relation: 'role', 
-            repository: ctx.roleRepository, 
+            key: 'roleId',
+            relation: 'role',
+            repository: ctx.roleRepository,
         };
         this.permissionRepository = ctx.permissionRepository;
         this.identityPermissionProvider = ctx.identityPermissionProvider;
@@ -163,7 +164,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         assertPolicyReachableByOwner(validated.policy, validated.permission?.clientId ?? null);
 
@@ -236,7 +237,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
             permission,
         }, validated, entity.realmScope);
 
-        await this.repository.validateJoinColumns(updateData);
+        await this.repository.validateRelations(updateData);
 
         if (updateData.policyId && updateData.policyId !== entity.policyId) {
             assertPolicyReachableByOwner(updateData.policy, permission?.clientId ?? null);

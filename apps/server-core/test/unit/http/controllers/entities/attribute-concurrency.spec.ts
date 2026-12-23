@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { ATTRIBUTE_CUSTOM_KEYS_MAX, AttributeKind } from '@authup/core-kit';
 import { isClientError } from 'hapic';
+import { ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT, AttributeKind } from 'repoly';
 import {
     afterAll,
     beforeAll,
@@ -24,7 +24,7 @@ import { createFakeRole, createFakeUser } from '../../../../utils/index.ts';
 // interleaving between the count and the insert can pass the bound there.
 const rowLockable = ['mysql', 'postgres'].includes(process.env.DB_TYPE ?? '');
 
-const PREFILLED = ATTRIBUTE_CUSTOM_KEYS_MAX - 5;
+const PREFILLED = ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT - 5;
 
 describe.skipIf(!rowLockable)('http/controllers/attribute (concurrency)', () => {
     const suite = createTestApplication();
@@ -73,7 +73,7 @@ describe.skipIf(!rowLockable)('http/controllers/attribute (concurrency)', () => 
 
         const count = await countAttributes(userId);
 
-        expect(count).toBeLessThanOrEqual(ATTRIBUTE_CUSTOM_KEYS_MAX);
+        expect(count).toBeLessThanOrEqual(ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT);
         expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(count - PREFILLED);
     });
 
@@ -84,7 +84,7 @@ describe.skipIf(!rowLockable)('http/controllers/attribute (concurrency)', () => 
 
         expectRefusedAsBound(results);
 
-        expect(await countAttributes(userId)).toBeLessThanOrEqual(ATTRIBUTE_CUSTOM_KEYS_MAX);
+        expect(await countAttributes(userId)).toBeLessThanOrEqual(ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT);
         expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     });
 
@@ -101,7 +101,7 @@ describe.skipIf(!rowLockable)('http/controllers/attribute (concurrency)', () => 
             kind: AttributeKind.CUSTOM,
         });
 
-        expect(count).toBeLessThanOrEqual(ATTRIBUTE_CUSTOM_KEYS_MAX);
+        expect(count).toBeLessThanOrEqual(ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT);
         expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     });
 });

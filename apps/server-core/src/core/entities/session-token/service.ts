@@ -27,7 +27,8 @@ import {
 import { PermissionName } from '@authup/core-kit';
 import type { Session, SessionToken } from '@authup/core-kit';
 import { AbstractEntityService } from '@authup/server-kit';
-import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IOAuth2TokenRepository, ISessionTokenRepository  } from '../../oauth2/index.ts';
 import {
     decodeQuery,

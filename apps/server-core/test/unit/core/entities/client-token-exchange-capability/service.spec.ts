@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { isEntityConflictError } from 'repoly';
 import { BuiltInPolicyType, PermissionError } from '@authup/access';
 import type { PermissionCompileResult } from '@authup/access';
 import { PermissionName } from '@authup/core-kit';
@@ -53,7 +54,7 @@ describe('core/entities/client-token-exchange-capability/service', () => {
 
     beforeEach(() => {
         repository = new FakeClientTokenExchangeCapabilityRepository();
-        repository.onValidateJoinColumns((data) => {
+        repository.onValidateRelations((data) => {
             data.client = { realmId: clientRealmId } as Client;
         });
         service = new ClientTokenExchangeCapabilityService({ repository });
@@ -169,7 +170,7 @@ describe('core/entities/client-token-exchange-capability/service', () => {
         });
 
         it('should answer not found when the client did not load', async () => {
-            repository.onValidateJoinColumns(() => {});
+            repository.onValidateRelations(() => {});
 
             await expect(service.create(buildPayload(), createAllowAllActor())).rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
         });
@@ -180,7 +181,7 @@ describe('core/entities/client-token-exchange-capability/service', () => {
             await service.create(buildPayload({ clientId }), createAllowAllActor());
 
             await expect(service.create(buildPayload({ clientId }), createAllowAllActor()))
-                .rejects.toMatchObject({ code: ErrorCode.ENTITY_CONFLICT });
+                .rejects.toSatisfy(isEntityConflictError);
         });
 
         it('should allow a second audience for the same client', async () => {
@@ -303,7 +304,7 @@ describe('core/entities/client-token-exchange-capability/service', () => {
             const entity = seed({ clientId, audience: 'free' });
 
             await expect(service.update(entity.id, { audience: 'taken' }, createAllowAllActor()))
-                .rejects.toMatchObject({ code: ErrorCode.ENTITY_CONFLICT });
+                .rejects.toSatisfy(isEntityConflictError);
         });
 
         it('should not conflict with itself', async () => {

@@ -67,7 +67,7 @@ export class RegistrationService implements IRegistrationService {
 
         const validated = await validator.run(data, { group: 'create' });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         // the realm may narrow what the deployment allows (#4002)
         const realm = await this.realmRepository.resolve(validated.realmId, true);

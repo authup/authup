@@ -7,14 +7,19 @@
 
 import { randomUUID } from 'node:crypto';
 import type { TrustAnchor } from '@authup/core-kit';
-import { EntityConflictError } from '@authup/errors';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import type { EntityRepositoryTransactionOptions } from 'repoly';
 import type { ITrustAnchorRepository } from '../../../../../src/core/entities/trust-anchor/types.ts';
 
-export class FakeTrustAnchorRepository extends FakeEntityRepository<TrustAnchor> implements ITrustAnchorRepository {
+export class FakeTrustAnchorRepository extends MemoryEntityRepository<TrustAnchor> implements ITrustAnchorRepository {
     constructor() {
         // a loaded row carries every column: a realm-bound row always has a realm
-        super({ defaults: { realmId: randomUUID() } });
+        super({
+            defaults: { realmId: randomUUID() },
+            entity: 'trust anchor',
+            scopeProperties: ['realmId'],
+            uniqueProperties: [['name', 'realmId']],
+        });
     }
 
     /**
@@ -32,34 +37,15 @@ export class FakeTrustAnchorRepository extends FakeEntityRepository<TrustAnchor>
      */
     beforeTransaction: (() => Promise<void> | void) | undefined;
 
-    async transaction<R>(fn: (repository: ITrustAnchorRepository) => Promise<R>): Promise<R> {
+    transactionOptions: EntityRepositoryTransactionOptions | undefined;
+
+    override async transaction<R>(
+        fn: (repository: this) => Promise<R>,
+        options?: EntityRepositoryTransactionOptions,
+    ): Promise<R> {
+        this.transactionOptions = options;
         await this.beforeTransaction?.();
 
-        return fn(this);
-    }
-
-    /**
-     * A copy, as a database read is: merging onto it must not reach the row.
-     */
-    override async findOneBy(where: Record<string, any>): Promise<TrustAnchor | null> {
-        const row = await super.findOneBy(where);
-
-        return row ? { ...row } : null;
-    }
-
-    override async checkUniqueness(data: Partial<TrustAnchor>, existing?: TrustAnchor): Promise<void> {
-        // A column the input does not define keeps its stored value, like
-        // the adapter's check.
-        const name = data.name !== undefined ? data.name : existing?.name;
-        const realmId = data.realmId !== undefined ? data.realmId : existing?.realmId;
-        const conflict = this.getAll().find(
-            (entity) => entity.name === name &&
-                entity.realmId === realmId &&
-                (!existing || entity.id !== existing.id),
-        );
-
-        if (conflict) {
-            throw new EntityConflictError();
-        }
+        return super.transaction(fn, options);
     }
 }

@@ -57,7 +57,7 @@ and index-leading but deliberately NOT sortable.
 - **Filing rule:** a folder of the row's own realm or a global one, so a global
   row takes global folders only. `assertPathAssignable`
   (`core/entities/path/helpers.ts`) is its one assertion: every service write
-  taking a `pathId` and `saveUser` below call it, since `validateJoinColumns`
+  taking a `pathId` and `saveUser` below call it, since `validateRelations`
   checks existence only. It runs after the permission gate, per node of a
   policy tree (a child inherits no folder).
 - On a policy `pathId` is a COLUMN: it stays in `POLICY_KEYS`, else it lands in
@@ -77,7 +77,7 @@ folder tree and subtree lookups need `PATH_READ`.
 
 - Rename (`{ name }`) and move (`{ parentId }`) recompute the folder's `path`
   and rewrite every descendant's by prefix in ONE transaction with row locks
-  (`lockRows`). A new parent must share the realm value and not the folder or a
+  (`lock: 'write-non-key'`). A new parent must share the realm value and not the folder or a
   descendant.
 - Two renames at different depths of one chain take locks in opposite orders
   and the database aborts one side. The adapter retries on

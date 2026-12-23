@@ -6,12 +6,8 @@
  */
 
 import type { IdentityProvider, IdentityProviderProtocol } from '@authup/core-kit';
-import type {
-    ActorContext,
-    EntityRepositoryFindManyResult,
-    EntityRepositoryLookupOptions,
-    IEntityRepository,
-} from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import type { RealmReadOptions } from '../realm/types.ts';
 
 export type IdentityProviderSaveOptions = {
@@ -24,11 +20,9 @@ export type IdentityProviderSaveOptions = {
 };
 
 export interface IIdentityProviderRepository extends IEntityRepository<IdentityProvider> {
-    checkUniqueness(data: Partial<IdentityProvider>, existing?: IdentityProvider): Promise<void>;
-
     save(entity: IdentityProvider, options?: IdentityProviderSaveOptions): Promise<IdentityProvider>;
 
-    findByProtocol(protocol: IdentityProviderProtocol, options?: EntityRepositoryLookupOptions): Promise<IdentityProvider[]>;
+    findByProtocol(protocol: IdentityProviderProtocol, options?: RealmReadOptions): Promise<IdentityProvider[]>;
 }
 
 export interface IIdentityProviderService {

@@ -7,19 +7,16 @@
 
 import { BuiltInPolicyType, PolicyData } from '@authup/access';
 import type {
-    AttributeValue,
     IdentityProvider,
     IdentityProviderAccount,
     IdentityProviderEnrollmentAttributes,
     User,
 } from '@authup/core-kit';
 import {
-    ATTRIBUTE_CUSTOM_KEYS_MAX,
     UserAttributeName,
     UserValidator,
     buildUserFakeEmail,
     createAttributeValueSchema,
-    isAttributeKeyValid,
     isUserFakeEmail,
     joinPath,
 } from '@authup/core-kit';
@@ -29,7 +26,9 @@ import {
     extendObject,
     hasOwnProperty,
 } from '@authup/kit';
-import { ValidationError, isEntityConflictError } from '@authup/errors';
+import { ValidationError } from '@authup/errors';
+import type { AttributeValue } from 'repoly';
+import { ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT, isAttributeKeyValid, isEntityConflictError } from 'repoly';
 import { isValidupError, stringifyPath } from 'validup';
 import type { Logger } from '@authup/server-kit';
 import { describeError } from '../../../../utils/index.ts';
@@ -396,7 +395,7 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
 
         const stored = current?.attributes ?? {};
         const custom : Record<string, AttributeValue> = {};
-        let capacity = ATTRIBUTE_CUSTOM_KEYS_MAX - Object.keys(stored).length;
+        let capacity = ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT - Object.keys(stored).length;
 
         for (const [key, value] of Object.entries(candidates)) {
             if (hasOwnProperty(stored, key)) {
@@ -405,7 +404,7 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
                 custom[key] = value;
                 capacity -= 1;
             } else {
-                this.logger?.warn(`The mapped attribute ${JSON.stringify(key)} of identity provider ${identity.provider.name} was dropped: the user holds ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.`);
+                this.logger?.warn(`The mapped attribute ${JSON.stringify(key)} of identity provider ${identity.provider.name} was dropped: the user holds ${ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT} custom attributes.`);
             }
         }
 

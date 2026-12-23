@@ -9,7 +9,8 @@ import { randomUUID } from 'node:crypto';
 import { BuiltInPolicyType } from '@authup/access';
 import type { Permission, Policy, Role } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
-import { FakeEntityRepository, createAllowAllActor } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import { createAllowAllActor } from '@authup/server-test-kit';
 import {
     beforeEach,
     describe,
@@ -35,7 +36,7 @@ type OwnedRow = {
 };
 
 type Subject = {
-    repository: FakeEntityRepository<any>,
+    repository: MemoryEntityRepository<any>,
     getOne(key: string, realm: string | undefined, clientId?: string): Promise<OwnedRow>,
 };
 
@@ -52,9 +53,9 @@ const subjects : Record<string, (ctx: SubjectContext) => Subject> = {
             realmRepository,
             clientRepository,
             roleRepository: new FakeRoleRepository(),
-            rolePermissionRepository: new FakeEntityRepository(),
+            rolePermissionRepository: new MemoryEntityRepository(),
             policyRepository: new FakePolicyRepository(),
-            permissionPolicyRepository: new FakeEntityRepository(),
+            permissionPolicyRepository: new MemoryEntityRepository(),
         });
 
         return {
@@ -214,15 +215,15 @@ describe('core/entities/client/owned-name-key (#4059)', () => {
     });
 
     describe('findClientOwnedRowByKey', () => {
-        let repository: FakeEntityRepository<OwnedRow>;
+        let repository: MemoryEntityRepository<OwnedRow>;
         let ctx: {
-            repository: FakeEntityRepository<OwnedRow>,
+            repository: MemoryEntityRepository<OwnedRow>,
             realmRepository: FakeRealmRepository,
             clientRepository: FakeClientRepository,
         };
 
         beforeEach(() => {
-            repository = new FakeEntityRepository<OwnedRow>({ defaults: { realmId: null, clientId: null } });
+            repository = new MemoryEntityRepository<OwnedRow>({ defaults: { realmId: null, clientId: null } });
             ctx = {
                 repository,
                 realmRepository: new FakeRealmRepository(),

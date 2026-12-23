@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { defineEntityQuery, isEntityConflictError } from 'repoly';
 import { readFileSync } from 'node:fs';
 import { BuiltInPolicyType, PermissionError } from '@authup/access';
 import { PermissionName, buildClientCertificateURI } from '@authup/core-kit';
@@ -124,7 +125,7 @@ describe('core/entities/client-certificate-identity/service', () => {
         capabilityRepository = new FakeClientTokenExchangeCapabilityRepository();
 
         repository = new FakeClientCertificateIdentityRepository();
-        repository.onValidateJoinColumns(async (data) => {
+        repository.onValidateRelations(async (data) => {
             data.client = (await clientRepository.findOneBy({ id: data.clientId })) as Client;
             data.trustAnchor = { id: data.trustAnchorId, realmId: anchorRealmId } as TrustAnchor;
         });
@@ -183,7 +184,8 @@ describe('core/entities/client-certificate-identity/service', () => {
             const reached = seed();
 
             seed({ realmId: randomUUID() });
-            vi.spyOn(repository, 'findMany').mockImplementation(async (query) => {
+            vi.spyOn(repository, 'findMany').mockImplementation(async (input) => {
+                const query = defineEntityQuery(input);
                 const { data } = applyQuery(query, repository.getAll());
 
                 return {
@@ -376,7 +378,7 @@ describe('core/entities/client-certificate-identity/service', () => {
             const payload = buildPayload({ type: 'uri', value: 'a:b' });
 
             await service.create(payload, createAllowAllActor());
-            await expect(service.create(payload, createAllowAllActor())).rejects.toMatchObject({ code: ErrorCode.ENTITY_CONFLICT });
+            await expect(service.create(payload, createAllowAllActor())).rejects.toSatisfy(isEntityConflictError);
             await expect(service.create({
                 ...payload,
                 type: 'subject',
@@ -483,7 +485,7 @@ describe('core/entities/client-certificate-identity/service', () => {
             await service.create(payload, createAllowAllActor());
 
             await expect(service.create({ ...payload, value: 'cn = etl' }, createAllowAllActor()))
-                .rejects.toMatchObject({ code: ErrorCode.ENTITY_CONFLICT });
+                .rejects.toSatisfy(isEntityConflictError);
         });
     });
 

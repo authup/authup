@@ -6,11 +6,10 @@
  */
 
 import type { UserAttribute } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 
-export interface IUserAttributeRepository extends IEntityRepository<UserAttribute> {
-
-}
+export interface IUserAttributeRepository extends IEntityRepository<UserAttribute> {}
 
 export interface IUserAttributeService {
     getMany(query: Record<string, any>, actor: ActorContext): Promise<EntityRepositoryFindManyResult<UserAttribute>>;

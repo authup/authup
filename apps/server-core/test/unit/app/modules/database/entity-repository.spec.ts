@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Policy, Realm } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
-import { isEntityConflictError } from '@authup/errors';
+import { isEntityConflictError } from 'repoly';
 import {
     afterAll,
     beforeAll,
@@ -23,7 +23,6 @@ import {
     RoleEntity,
     UserAttributeEntity,
     UserEntity,
-    UserRepository,
     UserRoleEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
 import { PolicyRepository } from '../../../../../src/app/modules/database/repositories/policy/index.ts';
@@ -69,7 +68,7 @@ describe('app/modules/database/repositories/entity', () => {
             realmRepository: dataSource.getRepository(RealmEntity),
         });
         users = new UserRepositoryAdapter({
-            repository: new UserRepository(dataSource),
+            repository: dataSource.getRepository(UserEntity),
             realmRepository: dataSource.getRepository(RealmEntity),
         }, queryCache);
         userRoles = new UserRoleRepositoryAdapter(dataSource.getRepository(UserRoleEntity));
@@ -111,8 +110,8 @@ describe('app/modules/database/repositories/entity', () => {
 
             expect((await roles.findOneByIdOrName(role.id))?.id).toEqual(role.id);
             expect((await roles.findOneByIdOrName(role.name))?.id).toEqual(role.id);
-            expect((await roles.findOneByIdOrName(role.name, { realmKey: realm.id }))?.id).toEqual(role.id);
-            expect((await roles.findOneByIdOrName(role.name, { realmKey: realm.name }))?.id).toEqual(role.id);
+            expect((await roles.findOneByIdOrName(role.name, { scope: { realmId: realm.id } }))?.id).toEqual(role.id);
+            expect((await roles.findOneByIdOrName(role.name, { scope: { realmId: realm.name } }))?.id).toEqual(role.id);
         });
 
         it('should fall back to a uuid-shaped name when no row has that id', async () => {
@@ -122,7 +121,7 @@ describe('app/modules/database/repositories/entity', () => {
                 created.push({ target: RoleEntity, id: role.id });
 
                 expect((await roles.findOneByIdOrName(name))?.id).toEqual(role.id);
-                expect((await roles.findOneByIdOrName(name, { realmKey: realm.id }))?.id).toEqual(role.id);
+                expect((await roles.findOneByIdOrName(name, { scope: { realmId: realm.id } }))?.id).toEqual(role.id);
                 await expect(roles.findOneById(name)).resolves.toBeNull();
             }
         });
@@ -134,14 +133,14 @@ describe('app/modules/database/repositories/entity', () => {
             created.push({ target: RoleEntity, id: byName.id });
 
             expect((await roles.findOneByIdOrName(byId.id))?.id).toEqual(byId.id);
-            expect((await roles.findOneByIdOrName(byId.id, { realmKey: realm.id }))?.id).toEqual(byId.id);
+            expect((await roles.findOneByIdOrName(byId.id, { scope: { realmId: realm.id } }))?.id).toEqual(byId.id);
         });
 
         it('should match nothing within a realm key that resolves to no realm', async () => {
             const role = await createRole();
 
-            await expect(roles.findOneByName(role.name, { realmKey: randomUUID() })).resolves.toBeNull();
-            await expect(roles.findOneByName(role.name, { realmKey: 'no-such-realm' })).resolves.toBeNull();
+            await expect(roles.findOneByName(role.name, { scope: { realmId: randomUUID() } })).resolves.toBeNull();
+            await expect(roles.findOneByName(role.name, { scope: { realmId: 'no-such-realm' } })).resolves.toBeNull();
         });
 
         it('should answer null for a non-uuid id without querying', async () => {
@@ -163,6 +162,49 @@ describe('app/modules/database/repositories/entity', () => {
 
             await expect(userRoles.findOneByName('anything')).resolves.toBeNull();
             expect((await userRoles.findOneByIdOrName(userRole.id))?.id).toEqual(userRole.id);
+        });
+    });
+
+    describe('joined lists', () => {
+        it('should count and page the rows, not the joined ones', async () => {
+            const prefix = `joined-${randomUUID().slice(0, 8)}`;
+            const names = [0, 1, 2].map((i) => `${prefix}-${i}`);
+
+            for (const name of names) {
+                const parent = await policies.save(policies.create({
+                    name,
+                    type: 'composite',
+                    realmId: realm.id,
+                    children: Array.from({ length: 2 }, (_, j) => policies.create({
+                        name: `${name}-child-${j}`,
+                        type: 'composite',
+                        realmId: realm.id,
+                    })),
+                } as Partial<Policy>));
+
+                created.push({ target: PolicyEntity, id: parent.id });
+            }
+
+            const pages = await Promise.all([0, 2].map(async (offset) => policies.findMany(await decodeQuery(
+                {
+                    include: ['children', 'realm'],
+                    filter: { name: names },
+                    sort: 'name',
+                    page: { limit: 2, offset },
+                },
+                { schema: EntityType.POLICY },
+            ))));
+
+            expect(pages.map(({ meta }) => meta.total)).toEqual([3, 3]);
+            expect(pages.map(({ data }) => data.map((row) => row.name))).toEqual([
+                names.slice(0, 2),
+                names.slice(2),
+            ]);
+
+            for (const row of pages.flatMap(({ data }) => data)) {
+                expect(row.realm?.id).toEqual(realm.id);
+                expect((row as Policy & { children: Policy[] }).children).toHaveLength(2);
+            }
         });
     });
 
@@ -231,7 +273,7 @@ describe('app/modules/database/repositories/entity', () => {
             created.push({ target: UserAttributeEntity, id: property.id });
 
             const byId = await users.findOneById(user.id);
-            const byName = await users.findOneByName(user.name, { realmKey: realm.id });
+            const byName = await users.findOneByName(user.name, { scope: { realmId: realm.id } });
             const list = await users.findMany(await decodeQuery(
                 { filter: { id: user.id } },
                 { schema: EntityType.USER },
@@ -348,9 +390,9 @@ describe('app/modules/database/repositories/entity', () => {
         });
 
         it('should refuse a join column that references no row', async () => {
-            await expect(userRoles.validateJoinColumns({ userId: randomUUID(), roleId: randomUUID() }))
+            await expect(userRoles.validateRelations({ userId: randomUUID(), roleId: randomUUID() }))
                 .rejects.toThrow();
-            await expect(userAttributes.validateJoinColumns({ userId: 'not-a-uuid' }))
+            await expect(userAttributes.validateRelations({ userId: 'not-a-uuid' }))
                 .rejects.toThrow();
         });
     });

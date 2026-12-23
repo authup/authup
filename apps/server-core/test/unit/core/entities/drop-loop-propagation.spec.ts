@@ -14,7 +14,8 @@ import {
     it,
 } from 'vitest';
 import type { FakeActorContext } from '@authup/server-test-kit';
-import { FakeEntityRepository, FakePermissionEvaluator } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import { FakePermissionEvaluator } from '@authup/server-test-kit';
 import { SessionManager } from '../../../../src/core/authentication/session/module.ts';
 import { ClientPermissionService } from '../../../../src/core/entities/client-permission/service.ts';
 import { ClientService } from '../../../../src/core/entities/client/service.ts';
@@ -189,13 +190,13 @@ const cases: Case[] = [
         return (actor) => service.getMany({}, actor);
     }],
     ['client-permission getMany', () => {
-        const repository = new FakeEntityRepository<ClientPermission>();
+        const repository = new MemoryEntityRepository<ClientPermission>();
 
         repository.seed({ clientRealmId: realmId } as Partial<ClientPermission>);
 
         const service = new ClientPermissionService({
             repository,
-            permissionRepository: new FakeEntityRepository<Permission>(),
+            permissionRepository: new MemoryEntityRepository<Permission>(),
             identityPermissionProvider: new FakeIdentityPermissionProvider(),
         });
 

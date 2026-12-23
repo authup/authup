@@ -21,7 +21,8 @@ import {
     TreeRepositoryUtils,
 } from 'typeorm';
 import { PolicyEntity } from '../../../../../adapters/database/domains/index.ts';
-import { POLICY_ATTRIBUTE_STORE, hydrateAttributeStore } from '../attribute/store.ts';
+import { hydrateAttributeStore } from '@repoly/typeorm';
+import { POLICY_ATTRIBUTE_STORE } from '../attribute/store.ts';
 
 /**
  * The descendants query carries no ORDER BY, so the database decides the

@@ -53,8 +53,7 @@
         "@authup/access": "^1.0.0-beta.82",
         "@authup/core-kit": "^1.0.0-beta.82",
         "@authup/kit": "^1.0.0-beta.82",
-        "@authup/server-kit": "^1.0.0-beta.82",
-        "@rapiq/core": "^2.12.0"
+        "@authup/server-kit": "^1.0.0-beta.82"
     },
     "devDependencies": {
         "vitest": "^5.1.1"

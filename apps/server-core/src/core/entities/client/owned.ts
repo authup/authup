@@ -35,7 +35,7 @@ export async function removeClientOwnedDefinitions(
                 if (row) {
                     await repository.save(repository.merge(row, detached));
                 }
-            });
+            }, { lock: 'write-non-key' });
 
             Object.assign(client, detached);
         }

@@ -5,8 +5,4 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AttributeStoredValue } from '@authup/core-kit';
-
-export type AttributeColumns = AttributeStoredValue & {
-    valueHash: string | null,
-};
+export * from './attribute.ts';

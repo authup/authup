@@ -16,7 +16,7 @@ import type {
 } from '@authup/core-kit';
 import { isBCryptHash } from '@authup/kit';
 import { hash } from '@authup/server-kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import { ErrorCode } from '@authup/errors';
 import {
     beforeEach,
@@ -53,8 +53,8 @@ import { createFakeRealmCipher } from '../../helpers/realm-cipher.ts';
 describe('core/provisioning/synchronizer/client', () => {
     let clientRepository: FakeClientRepository;
     let pathRepository: FakePathRepository;
-    let roleRepository: FakeEntityRepository<Role>;
-    let clientRoleRepository: FakeEntityRepository<ClientRole>;
+    let roleRepository: MemoryEntityRepository<Role>;
+    let clientRoleRepository: MemoryEntityRepository<ClientRole>;
     let certificateIdentityRepository: FakeClientCertificateIdentityRepository;
     let trustAnchorRepository: FakeTrustAnchorRepository;
     let synchronizer: ClientProvisioningSynchronizer;
@@ -65,8 +65,8 @@ describe('core/provisioning/synchronizer/client', () => {
     beforeEach(() => {
         clientRepository = new FakeClientRepository();
         pathRepository = new FakePathRepository();
-        roleRepository = new FakeEntityRepository<Role>();
-        clientRoleRepository = new FakeEntityRepository<ClientRole>();
+        roleRepository = new MemoryEntityRepository<Role>();
+        clientRoleRepository = new MemoryEntityRepository<ClientRole>();
         certificateIdentityRepository = new FakeClientCertificateIdentityRepository();
         trustAnchorRepository = new FakeTrustAnchorRepository();
         trustAnchorRepository.seed({ name: 'partner-ca', realmId });
@@ -75,17 +75,17 @@ describe('core/provisioning/synchronizer/client', () => {
             pathRepository,
             cipher,
             clientRoleRepository: clientRoleRepository as
-                FakeEntityRepository<ClientRole> & IClientRoleRepository,
-            clientPermissionRepository: new FakeEntityRepository<ClientPermission>() as
-                FakeEntityRepository<ClientPermission> & IClientPermissionRepository,
-            clientScopeRepository: new FakeEntityRepository<ClientScope>() as
-                FakeEntityRepository<ClientScope> & IClientScopeRepository,
+                MemoryEntityRepository<ClientRole> & IClientRoleRepository,
+            clientPermissionRepository: new MemoryEntityRepository<ClientPermission>() as
+                MemoryEntityRepository<ClientPermission> & IClientPermissionRepository,
+            clientScopeRepository: new MemoryEntityRepository<ClientScope>() as
+                MemoryEntityRepository<ClientScope> & IClientScopeRepository,
             roleRepository: roleRepository as
-                FakeEntityRepository<Role> & IRoleRepository,
-            permissionRepository: new FakeEntityRepository<Permission>() as
-                FakeEntityRepository<Permission> & IPermissionRepository,
-            scopeRepository: new FakeEntityRepository<Scope>() as
-                FakeEntityRepository<Scope> & IScopeRepository,
+                MemoryEntityRepository<Role> & IRoleRepository,
+            permissionRepository: new MemoryEntityRepository<Permission>() as
+                MemoryEntityRepository<Permission> & IPermissionRepository,
+            scopeRepository: new MemoryEntityRepository<Scope>() as
+                MemoryEntityRepository<Scope> & IScopeRepository,
             roleSynchronizer: {
                 synchronize: async (input) => input,
                 synchronizeMany: async (inputs) => inputs,
@@ -553,16 +553,16 @@ describe('core/provisioning/synchronizer/client', () => {
         const owned = new ClientProvisioningSynchronizer({
             clientRepository,
             clientRoleRepository: clientRoleRepository as
-                FakeEntityRepository<ClientRole> & IClientRoleRepository,
-            clientPermissionRepository: new FakeEntityRepository<ClientPermission>() as
-                FakeEntityRepository<ClientPermission> & IClientPermissionRepository,
-            clientScopeRepository: new FakeEntityRepository<ClientScope>() as
-                FakeEntityRepository<ClientScope> & IClientScopeRepository,
-            roleRepository: roleRepository as FakeEntityRepository<Role> & IRoleRepository,
-            permissionRepository: new FakeEntityRepository<Permission>() as
-                FakeEntityRepository<Permission> & IPermissionRepository,
-            scopeRepository: new FakeEntityRepository<Scope>() as
-                FakeEntityRepository<Scope> & IScopeRepository,
+                MemoryEntityRepository<ClientRole> & IClientRoleRepository,
+            clientPermissionRepository: new MemoryEntityRepository<ClientPermission>() as
+                MemoryEntityRepository<ClientPermission> & IClientPermissionRepository,
+            clientScopeRepository: new MemoryEntityRepository<ClientScope>() as
+                MemoryEntityRepository<ClientScope> & IClientScopeRepository,
+            roleRepository: roleRepository as MemoryEntityRepository<Role> & IRoleRepository,
+            permissionRepository: new MemoryEntityRepository<Permission>() as
+                MemoryEntityRepository<Permission> & IPermissionRepository,
+            scopeRepository: new MemoryEntityRepository<Scope>() as
+                MemoryEntityRepository<Scope> & IScopeRepository,
             roleSynchronizer: {
                 synchronize: async (input) => input,
                 synchronizeMany: async (inputs) => inputs,

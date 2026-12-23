@@ -6,8 +6,9 @@
  */
 
 import type { ObjectLiteral } from '@authup/kit';
-import type { IEntityRepository } from '@authup/server-kit';
+import type { IEntityRepository } from 'repoly';
 import type { IClientRepository } from '../../entities/index.ts';
+import { buildColumnConditions } from '../../entities/conditions.ts';
 import type { ProvisioningEntityResolverOptions } from './types.ts';
 
 export class ProvisioningEntityResolver<T extends ObjectLiteral = ObjectLiteral> {
@@ -64,7 +65,7 @@ export class ProvisioningEntityResolver<T extends ObjectLiteral = ObjectLiteral>
 
     protected async resolve(
         names: string[] | undefined,
-        where: Record<string, any>,
+        where: Record<string, string | null>,
         clientId: string | null = null,
     ): Promise<T[]> {
         if (!names || names.length === 0) {
@@ -84,12 +85,12 @@ export class ProvisioningEntityResolver<T extends ObjectLiteral = ObjectLiteral>
             where;
 
         if (names.includes('*')) {
-            return this.repository.findManyBy(conditions);
+            return this.repository.findManyBy(buildColumnConditions(conditions));
         }
 
-        return this.repository.findManyBy({
+        return this.repository.findManyBy(buildColumnConditions({
             ...conditions,
             name: names,
-        });
+        }));
     }
 }

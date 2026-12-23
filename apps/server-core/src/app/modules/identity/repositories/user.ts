@@ -9,23 +9,25 @@ import type { User, UserPermission, UserRole } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
 import { buildCollectionTag, buildRecordTag } from '@rapiq/cache';
-import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { Repository } from 'typeorm';
 import { In } from 'typeorm';
-import type { IRealmRepository, IUserIdentityRepository, IdentityProviderMapperElement } from '../../../../core/index.ts';
+import type {
+    IRealmRepository,
+    IUserIdentityRepository,
+    IdentityProviderMapperElement,
+    RealmReadOptions,
+} from '../../../../core/index.ts';
 import { IdentityProviderMapperOperation } from '../../../../core/index.ts';
-import type { UserEntity, UserRepository } from '../../../../adapters/database/domains/index.ts';
+import type { UserEntity } from '../../../../adapters/database/domains/index.ts';
 import type { IQueryCache } from '../../database/index.ts';
-import {
-    USER_ATTRIBUTE_STORE,
-    carryAttributeStoreKeys,
-    hydrateAttributeStore,
-    saveWithAttributeStore,
-} from '../../database/repositories/attribute/store.ts';
+import { carryAttributeStoreKeys, hydrateAttributeStore, saveWithAttributeStore } from '@repoly/typeorm';
+import { EntityConflictError } from 'repoly';
+import { isDatabaseUniqueViolationError } from 'typeorm-extension';
+import { USER_ATTRIBUTE_STORE } from '../../database/repositories/attribute/store.ts';
 import { buildIdentityQuery, findIdentityByName } from './helpers.ts';
 
 export type UserIdentityRepositoryContext = {
-    repository: UserRepository,
+    repository: Repository<User>,
     userPermissionRepository: Repository<UserPermission>,
     userRoleRepository: Repository<UserRole>,
     cache: IQueryCache,
@@ -33,7 +35,7 @@ export type UserIdentityRepositoryContext = {
 };
 
 export class UserIdentityRepository implements IUserIdentityRepository {
-    private readonly repository: UserRepository;
+    private readonly repository: Repository<User>;
 
     private readonly userPermissionRepository: Repository<UserPermission>;
 
@@ -55,7 +57,7 @@ export class UserIdentityRepository implements IUserIdentityRepository {
         return isUUID(id) ? this.findById(id) : null;
     }
 
-    async findOneByName(name: string, options?: EntityRepositoryLookupOptions): Promise<User | null> {
+    async findOneByName(name: string, options?: RealmReadOptions): Promise<User | null> {
         return this.findByName(name, options);
     }
 
@@ -63,7 +65,7 @@ export class UserIdentityRepository implements IUserIdentityRepository {
      * A uuid-shaped key is tried as an id first and, on a miss, as a name:
      * a name may be shaped like a uuid. An id match wins.
      */
-    async findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<User | null> {
+    async findOneByIdOrName(idOrName: string, options?: RealmReadOptions): Promise<User | null> {
         if (isUUID(idOrName)) {
             const entity = await this.findById(idOrName);
 
@@ -99,7 +101,7 @@ export class UserIdentityRepository implements IUserIdentityRepository {
         return entity ? this.hydrate(entity) : null;
     }
 
-    private async findByName(name: string, options?: EntityRepositoryLookupOptions) : Promise<User | null> {
+    private async findByName(name: string, options?: RealmReadOptions) : Promise<User | null> {
         const entity = await findIdentityByName({
             repository: this.repository,
             alias: 'user',
@@ -115,7 +117,7 @@ export class UserIdentityRepository implements IUserIdentityRepository {
      * and the policy data on the next read.
      */
     private async hydrate(entity: User) : Promise<User> {
-        await hydrateAttributeStore(this.repository.manager, USER_ATTRIBUTE_STORE, [entity], { attributes: true });
+        await hydrateAttributeStore(this.repository.manager, USER_ATTRIBUTE_STORE, [entity], { custom: true });
 
         return entity;
     }
@@ -127,7 +129,11 @@ export class UserIdentityRepository implements IUserIdentityRepository {
     async save(user: Partial<User>): Promise<User> {
         const entity = carryAttributeStoreKeys(this.repository.manager, USER_ATTRIBUTE_STORE, this.repository.create(user), user);
 
-        return saveWithAttributeStore(this.repository, USER_ATTRIBUTE_STORE, entity, { entity: 'user' });
+        try {
+            return await saveWithAttributeStore(this.repository, USER_ATTRIBUTE_STORE, entity);
+        } catch (e) {
+            throw isDatabaseUniqueViolationError(e) ? new EntityConflictError({ entity: 'user', cause: e }) : e;
+        }
     }
 
     async remove(user: User): Promise<void> {

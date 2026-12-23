@@ -9,26 +9,17 @@ import { randomUUID } from 'node:crypto';
 import type { Client, Role } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
 import type { Grant } from '@authup/access';
-import { FakeEntityRepository } from '@authup/server-test-kit';
-import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import type { EntityRepositoryLookupOptions, EntityRepositoryTransactionOptions } from 'repoly';
 import type { IClientRepository } from '../../../../../src/core/entities/client/types.ts';
 
-export class FakeClientRepository extends FakeEntityRepository<Client> implements IClientRepository {
+export class FakeClientRepository extends MemoryEntityRepository<Client> implements IClientRepository {
     constructor() {
         // a loaded row carries every column: a realm-bound row always has a realm
-        super({ defaults: { realmId: randomUUID() } });
-    }
-
-    async checkUniqueness(): Promise<void> {
-        // no-op
-    }
-
-    // A database read hands out a fresh object, never the stored one, so a
-    // merge onto a read row changes nothing until it is saved.
-    async findOneBy(where: Record<string, any>): Promise<Client | null> {
-        const entity = await super.findOneBy(where);
-
-        return entity ? { ...entity } : null;
+        super({
+            defaults: { realmId: randomUUID() },
+            scopeProperties: ['realmId'],
+        });
     }
 
     async findOne(id: string, _query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<Client | null> {
@@ -55,11 +46,17 @@ export class FakeClientRepository extends FakeEntityRepository<Client> implement
      */
     beforeTransaction: (() => Promise<void> | void) | undefined;
 
-    async transaction<R>(fn: (repository: IClientRepository) => Promise<R>): Promise<R> {
+    transactionOptions: EntityRepositoryTransactionOptions | undefined;
+
+    override async transaction<R>(
+        fn: (repository: this) => Promise<R>,
+        options?: EntityRepositoryTransactionOptions,
+    ): Promise<R> {
+        this.transactionOptions = options;
         this.transactionCalls += 1;
 
         await this.beforeTransaction?.();
 
-        return fn(this);
+        return super.transaction(fn, options);
     }
 }

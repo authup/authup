@@ -6,8 +6,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { AttributeKind, defineEntityQuery } from 'repoly';
 import {
-    AttributeKind,
     EntityType,
     IdentityType,
     PermissionName,
@@ -148,7 +148,7 @@ describe('core/entities/user/service', () => {
 
             const result = await service.getMany({ fields: 'displayName' }, actor);
 
-            const loaded = spy.mock.calls[0]![0].fields.value.map((field) => field.name);
+            const loaded = defineEntityQuery(spy.mock.calls[0]![0]).fields.value.map((field) => field.name);
 
             // the default row plus the column declared for the check
             expect([...loaded].sort()).toEqual([...readDefaultFieldNames(userSchema)!, 'email'].sort());
@@ -226,9 +226,9 @@ describe('core/entities/user/service', () => {
 
             await service.getMany({}, actor);
 
-            // the fake repository does not apply filters — replay the query the
+            // replay the query the
             // service built over the seeded rows instead
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const applied = applyQuery(query, [selfUser, foreignSameRealm, foreignOtherRealm]);
 
             expect(applied.data.map((row) => row.id).sort())
@@ -251,7 +251,7 @@ describe('core/entities/user/service', () => {
 
             await service.getMany({}, actor);
 
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const applied = applyQuery(query, [selfUser, foreign]);
 
             expect(applied.data.map((row) => row.id)).toEqual([selfUser.id]);
@@ -291,7 +291,7 @@ describe('core/entities/user/service', () => {
 
             await service.getMany(input, createAllowAllActor());
 
-            return replayWithAttributeRows(spy.mock.lastCall![0], repository.getAll(), {
+            return replayWithAttributeRows(defineEntityQuery(spy.mock.lastCall![0]), repository.getAll(), {
                 schema: EntityType.USER,
                 store: USER_ATTRIBUTE_STORE,
                 rows,
@@ -784,7 +784,7 @@ describe('core/entities/user/service', () => {
         });
     });
 
-    // validateJoinColumns proves only that the referenced row exists, so the
+    // validateRelations proves only that the referenced row exists, so the
     // realm of the folder is checked here.
     describe('path (folder)', () => {
         let pathRepository: FakePathRepository;

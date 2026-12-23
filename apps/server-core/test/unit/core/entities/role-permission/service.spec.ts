@@ -21,12 +21,8 @@ import {
 import { ErrorCode, ValidationError } from '@authup/errors';
 import { BuiltInPolicyType, PermissionError, RealmScope } from '@authup/access';
 import { RolePermissionService } from '../../../../../src/core/entities/role-permission/service.ts';
-import {
-    FakeEntityRepository,
-    createAllowAllActor,
-    createDenyAllActor,
-    createNonMasterRealmActor,
-} from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import { createAllowAllActor, createDenyAllActor, createNonMasterRealmActor } from '@authup/server-test-kit';
 import {
     FakeIdentityPermissionProvider,
     createClientMatchActor,
@@ -36,22 +32,22 @@ import {
 } from '../../helpers/index.ts';
 
 describe('core/entities/role-permission/service', () => {
-    let repository: FakeEntityRepository<RolePermission>;
-    let permissionRepository: FakeEntityRepository<Permission>;
+    let repository: MemoryEntityRepository<RolePermission>;
+    let permissionRepository: MemoryEntityRepository<Permission>;
     let service: RolePermissionService;
 
     beforeEach(() => {
         // a stored junction row always carries its owner realm column, and a
         // create stamps it from the join-loaded owner
-        repository = new FakeEntityRepository<RolePermission>({ defaults: { roleRealmId: null } });
-        repository.onValidateJoinColumns((data: any) => {
+        repository = new MemoryEntityRepository<RolePermission>({ defaults: { roleRealmId: null } });
+        repository.onValidateRelations((data: any) => {
             data.role = { realmId: null };
         });
-        permissionRepository = new FakeEntityRepository<Permission>();
+        permissionRepository = new MemoryEntityRepository<Permission>();
         service = new RolePermissionService({
             repository,
             permissionRepository,
-            roleRepository: new FakeEntityRepository<Role>(),
+            roleRepository: new MemoryEntityRepository<Role>(),
             identityPermissionProvider: new FakeIdentityPermissionProvider(),
         });
     });
@@ -100,7 +96,7 @@ describe('core/entities/role-permission/service', () => {
             const roleRealmId = randomUUID();
             const permissionRealmId = randomUUID();
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.role = { realmId: roleRealmId };
                 data.permission = { realmId: permissionRealmId, name: 'test-perm' };
             });
@@ -128,7 +124,7 @@ describe('core/entities/role-permission/service', () => {
         });
 
         it('should preCheck permission name when permission is provided', async () => {
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.role = { realmId: null };
                 data.permission = { name: 'custom-perm', realmId: null };
             });
@@ -148,7 +144,7 @@ describe('core/entities/role-permission/service', () => {
         });
 
         it('should run the permission name preCheck uniformly for the admin role (no bypass)', async () => {
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.role = { name: ROLE_ADMIN_NAME, realmId: null };
                 data.permission = { name: 'custom-perm', realmId: null };
             });
@@ -176,11 +172,11 @@ describe('core/entities/role-permission/service', () => {
             const scopedService = new RolePermissionService({
                 repository,
                 permissionRepository,
-                roleRepository: new FakeEntityRepository<Role>(),
+                roleRepository: new MemoryEntityRepository<Role>(),
                 identityPermissionProvider: provider,
             });
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.role = { realmId: null };
                 data.permission = { name: 'custom-perm', realmId: null };
             });
@@ -205,11 +201,11 @@ describe('core/entities/role-permission/service', () => {
             const scopedService = new RolePermissionService({
                 repository,
                 permissionRepository,
-                roleRepository: new FakeEntityRepository<Role>(),
+                roleRepository: new MemoryEntityRepository<Role>(),
                 identityPermissionProvider: provider,
             });
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.role = { realmId: null };
                 data.permission = { name: 'custom-perm', realmId: null };
             });
@@ -284,6 +280,8 @@ describe('core/entities/role-permission/service', () => {
         it('should evaluate the stored and the updated row in the owner realm', async () => {
             const ownerRealmId = randomUUID();
             const entity = repository.seed({
+                roleId: randomUUID(),
+                permissionId: randomUUID(),
                 roleRealmId: ownerRealmId,
                 permissionRealmId: randomUUID(),
                 policyId: null,
@@ -296,19 +294,31 @@ describe('core/entities/role-permission/service', () => {
         });
 
         it('should refuse moving an unreachable row into reach', async () => {
-            const entity = repository.seed({ policyId: '22222222-2222-4222-8222-222222222222' });
+            const entity = repository.seed({
+                roleId: randomUUID(),
+                permissionId: randomUUID(),
+                policyId: '22222222-2222-4222-8222-222222222222',
+            });
 
             await expect(service.update(entity.id, { policyId: '11111111-1111-4111-8111-111111111111' }, restrict())).rejects.toBeInstanceOf(PermissionError);
         });
 
         it('should allow updating a row that stays in reach', async () => {
-            const entity = repository.seed({ policyId: '11111111-1111-4111-8111-111111111111' });
+            const entity = repository.seed({
+                roleId: randomUUID(),
+                permissionId: randomUUID(),
+                policyId: '11111111-1111-4111-8111-111111111111',
+            });
 
             await expect(service.update(entity.id, { policyId: '11111111-1111-4111-8111-111111111111' }, restrict())).resolves.toBeDefined();
         });
 
         it('should refuse moving a reachable row out of reach', async () => {
-            const entity = repository.seed({ policyId: '11111111-1111-4111-8111-111111111111' });
+            const entity = repository.seed({
+                roleId: randomUUID(),
+                permissionId: randomUUID(),
+                policyId: '11111111-1111-4111-8111-111111111111',
+            });
 
             await expect(service.update(entity.id, { policyId: '22222222-2222-4222-8222-222222222222' }, restrict())).rejects.toBeInstanceOf(PermissionError);
         });
@@ -316,7 +326,11 @@ describe('core/entities/role-permission/service', () => {
 
     describe('update', () => {
         it('should update policyId on an existing entity', async () => {
-            const entity = repository.seed({ policyId: null });
+            const entity = repository.seed({
+                roleId: randomUUID(),
+                permissionId: randomUUID(),
+                policyId: null,
+            });
             const policyId = randomUUID();
 
             const result = await service.update(entity.id, { policyId }, createAllowAllActor());
@@ -326,7 +340,11 @@ describe('core/entities/role-permission/service', () => {
 
         it('should clear policyId when set to null', async () => {
             const policyId = randomUUID();
-            const entity = repository.seed({ policyId });
+            const entity = repository.seed({
+                roleId: randomUUID(),
+                permissionId: randomUUID(),
+                policyId,
+            });
 
             const result = await service.update(entity.id, { policyId: null }, createAllowAllActor());
 
@@ -340,7 +358,7 @@ describe('core/entities/role-permission/service', () => {
         });
 
         it('should call preCheck with ROLE_PERMISSION_UPDATE', async () => {
-            const entity = repository.seed({});
+            const entity = repository.seed({ roleId: randomUUID(), permissionId: randomUUID() });
             const actor = createAllowAllActor();
 
             await service.update(entity.id, { policyId: null }, actor);
@@ -348,7 +366,7 @@ describe('core/entities/role-permission/service', () => {
         });
 
         it('should throw when actor lacks permission', async () => {
-            const entity = repository.seed({});
+            const entity = repository.seed({ roleId: randomUUID(), permissionId: randomUUID() });
 
             await expect(
                 service.update(entity.id, { policyId: randomUUID() }, createDenyAllActor()),
@@ -357,7 +375,11 @@ describe('core/entities/role-permission/service', () => {
 
         it('should only update policyId and not other fields', async () => {
             const originalRoleId = randomUUID();
-            const entity = repository.seed({ roleId: originalRoleId, policyId: null });
+            const entity = repository.seed({
+                roleId: originalRoleId,
+                permissionId: randomUUID(),
+                policyId: null,
+            });
             const policyId = randomUUID();
 
             const result = await service.update(
@@ -373,7 +395,7 @@ describe('core/entities/role-permission/service', () => {
 
     describe('delete', () => {
         it('should delete an existing entity', async () => {
-            const entity = repository.seed({});
+            const entity = repository.seed({ roleId: randomUUID(), permissionId: randomUUID() });
 
             const result = await service.delete(entity.id, createAllowAllActor());
 
@@ -385,7 +407,7 @@ describe('core/entities/role-permission/service', () => {
         });
 
         it('should call preCheck with ROLE_PERMISSION_DELETE', async () => {
-            const entity = repository.seed({});
+            const entity = repository.seed({ roleId: randomUUID(), permissionId: randomUUID() });
             const actor = createAllowAllActor();
 
             await service.delete(entity.id, actor);
@@ -406,9 +428,9 @@ describe('core/entities/role-permission/service: owning client (clientMatch)', (
         PermissionName.ROLE_PERMISSION_DELETE,
     ];
 
-    let repository: FakeEntityRepository<RolePermission>;
-    let permissionRepository: FakeEntityRepository<Permission>;
-    let roleRepository: FakeEntityRepository<Role>;
+    let repository: MemoryEntityRepository<RolePermission>;
+    let permissionRepository: MemoryEntityRepository<Permission>;
+    let roleRepository: MemoryEntityRepository<Role>;
     let service: RolePermissionService;
 
     let permission: Permission;
@@ -417,9 +439,9 @@ describe('core/entities/role-permission/service: owning client (clientMatch)', (
     let global: Role;
 
     beforeEach(() => {
-        repository = new FakeEntityRepository<RolePermission>();
-        permissionRepository = new FakeEntityRepository<Permission>();
-        roleRepository = new FakeEntityRepository<Role>();
+        repository = new MemoryEntityRepository<RolePermission>();
+        permissionRepository = new MemoryEntityRepository<Permission>();
+        roleRepository = new MemoryEntityRepository<Role>();
         service = new RolePermissionService({
             repository,
             permissionRepository,
@@ -428,30 +450,30 @@ describe('core/entities/role-permission/service: owning client (clientMatch)', (
         });
 
         permission = permissionRepository.seed({
-            name: 'owned', 
-            realmId, 
-            clientId, 
+            name: 'owned',
+            realmId,
+            clientId,
         });
 
         [owned, foreign, global] = roleRepository.seed([
             {
-                name: 'owned', 
-                realmId, 
-                clientId, 
+                name: 'owned',
+                realmId,
+                clientId,
             },
             {
-                name: 'foreign', 
-                realmId, 
-                clientId: otherClientId, 
+                name: 'foreign',
+                realmId,
+                clientId: otherClientId,
             },
             {
-                name: 'global', 
-                realmId: null, 
-                clientId: null, 
+                name: 'global',
+                realmId: null,
+                clientId: null,
             },
         ]);
 
-        repository.onValidateJoinColumns((data: any) => {
+        repository.onValidateRelations((data: any) => {
             data.role = roleRepository.getAll().find((role) => role.id === data.roleId);
             data.permission = permissionRepository.getAll().find((entry) => entry.id === data.permissionId);
         });
@@ -459,9 +481,9 @@ describe('core/entities/role-permission/service: owning client (clientMatch)', (
 
     const createActor = async () => withHeldPermissions(
         await createClientMatchActor({
-            clientId, 
-            realmId, 
-            names, 
+            clientId,
+            realmId,
+            names,
         }),
         names,
     );
@@ -555,9 +577,9 @@ describe('core/entities/role-permission/service: a manager delegates owned permi
         PermissionName.PERMISSION_UPDATE,
     ];
 
-    let repository: FakeEntityRepository<RolePermission>;
-    let permissionRepository: FakeEntityRepository<Permission>;
-    let roleRepository: FakeEntityRepository<Role>;
+    let repository: MemoryEntityRepository<RolePermission>;
+    let permissionRepository: MemoryEntityRepository<Permission>;
+    let roleRepository: MemoryEntityRepository<Role>;
     let service: RolePermissionService;
 
     let owned: Permission;
@@ -567,9 +589,9 @@ describe('core/entities/role-permission/service: a manager delegates owned permi
     let foreignRole: Role;
 
     beforeEach(() => {
-        repository = new FakeEntityRepository<RolePermission>();
-        permissionRepository = new FakeEntityRepository<Permission>();
-        roleRepository = new FakeEntityRepository<Role>();
+        repository = new MemoryEntityRepository<RolePermission>();
+        permissionRepository = new MemoryEntityRepository<Permission>();
+        roleRepository = new MemoryEntityRepository<Role>();
         service = new RolePermissionService({
             repository,
             permissionRepository,
@@ -608,7 +630,7 @@ describe('core/entities/role-permission/service: a manager delegates owned permi
             },
         ]);
 
-        repository.onValidateJoinColumns((data: any) => {
+        repository.onValidateRelations((data: any) => {
             data.role = roleRepository.getAll().find((entry) => entry.id === data.roleId);
             data.permission = permissionRepository.getAll().find((entry) => entry.id === data.permissionId);
         });
@@ -703,15 +725,15 @@ describe('core/entities/role-permission/service: client-owned policies', () => {
     const ownClientId = randomUUID();
     const otherClientId = randomUUID();
 
-    let repository: FakeEntityRepository<RolePermission>;
-    let permissionRepository: FakeEntityRepository<Permission>;
+    let repository: MemoryEntityRepository<RolePermission>;
+    let permissionRepository: MemoryEntityRepository<Permission>;
     let service: RolePermissionService;
     let policy: { clientId: string | null };
 
     beforeEach(() => {
         policy = { clientId: otherClientId };
-        repository = new FakeEntityRepository<RolePermission>({ defaults: { roleRealmId: null } });
-        repository.onValidateJoinColumns((data: any) => {
+        repository = new MemoryEntityRepository<RolePermission>({ defaults: { roleRealmId: null } });
+        repository.onValidateRelations((data: any) => {
             data.role = { realmId: null };
             data.permission = {
                 realmId: null,
@@ -720,11 +742,11 @@ describe('core/entities/role-permission/service: client-owned policies', () => {
             };
             data.policy = policy;
         });
-        permissionRepository = new FakeEntityRepository<Permission>();
+        permissionRepository = new MemoryEntityRepository<Permission>();
         service = new RolePermissionService({
             repository,
             permissionRepository,
-            roleRepository: new FakeEntityRepository<Role>(),
+            roleRepository: new MemoryEntityRepository<Role>(),
             identityPermissionProvider: new FakeIdentityPermissionProvider(),
         });
     });

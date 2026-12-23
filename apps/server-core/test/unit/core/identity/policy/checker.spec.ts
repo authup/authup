@@ -18,12 +18,11 @@ import { EntityNotFoundError } from '@authup/errors';
 import { createNanoID } from '@authup/kit';
 import { createAllowAllActor } from '@authup/server-test-kit';
 import type { ActorContext } from '@authup/server-kit';
-import type { UserEntity } from '../../../../../src/index.ts';
 import {
     ClientEntity,
     PolicyRepository,
     RealmEntity,
-    UserRepository,
+    UserEntity,
 } from '../../../../../src/index.ts';
 import { PolicyCheckerService, PolicyTypeRegistry } from '../../../../../src/core/index.ts';
 import type { IIdentityPermissionProvider } from '../../../../../src/core/index.ts';
@@ -43,7 +42,7 @@ describe('core/identity/policy/checker', () => {
     beforeAll(async () => {
         await suite.setup();
 
-        const userRepository = new UserRepository(suite.dataSource);
+        const userRepository = suite.dataSource.getRepository(UserEntity);
 
         adminUser = await userRepository.findOneByOrFail({ name: 'admin', realm: { name: REALM_MASTER_NAME } }) as unknown as UserEntity;
 

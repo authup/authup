@@ -29,7 +29,8 @@ import {
     PolicyValidator,
 } from '@authup/core-kit';
 import type { Policy } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { assertPathAssignable } from '../path/helpers.ts';
 import type { IPathRepository } from '../path/types.ts';
 import type { IRealmRepository } from '../realm/types.ts';
@@ -313,7 +314,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
         const validated = await this.validate(data, ValidatorGroup.CREATE);
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         const parentId = validated.parentId ?? null;
 
@@ -392,7 +393,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
 
             const validated = await this.validate(data, ValidatorGroup.UPDATE, stored, storedOptions);
 
-            await this.repository.validateJoinColumns(validated);
+            await this.repository.validateRelations(validated);
 
             const parentId = validated.parentId ?? null;
 
@@ -454,7 +455,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 await repository.save(current);
 
                 return current;
-            });
+            }, { lock: 'write-non-key' });
         });
     }
 
@@ -699,7 +700,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 }
 
                 await repository.deleteFromTree(current);
-            });
+            }, { lock: 'write-non-key' });
 
             return stored;
         });

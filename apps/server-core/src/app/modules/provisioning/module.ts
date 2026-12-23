@@ -41,7 +41,7 @@ import {
 } from '../../../adapters/database/index.ts';
 import {
     PermissionPolicyEntity,
-    UserRepository,
+    UserEntity,
 } from '../../../adapters/database/domains/index.ts';
 import { PolicyRepository } from '../database/repositories/policy/index.ts';
 import { convertLegacyAttributes } from '../database/repositories/attribute/index.ts';
@@ -314,7 +314,7 @@ export class ProvisionerModule implements IModule {
 
         const userSynchronizer = new UserProvisioningSynchronizer({
             userRepository: new UserRepositoryAdapter({
-                repository: new UserRepository(dataSource),
+                repository: dataSource.getRepository(UserEntity),
                 realmRepository,
             }, queryCache),
             userRoleRepository: new UserRoleRepositoryAdapter(

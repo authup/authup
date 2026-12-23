@@ -8,5 +8,4 @@
  */
 
 export * from './actor.ts';
-export * from './fake-entity-repository.ts';
 export * from './fake-permission-evaluator.ts';

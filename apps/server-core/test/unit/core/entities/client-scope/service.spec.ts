@@ -16,17 +16,18 @@ import {
 } from 'vitest';
 import { ErrorCode } from '@authup/errors';
 import { ClientScopeService } from '../../../../../src/core/entities/client-scope/service.ts';
-import { FakeEntityRepository, createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import { createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
 
 describe('core/entities/client-scope/service', () => {
-    let repository: FakeEntityRepository<ClientScope>;
+    let repository: MemoryEntityRepository<ClientScope>;
     let service: ClientScopeService;
 
     beforeEach(() => {
         // a stored junction row always carries its owner realm column, and a
         // create stamps it from the join-loaded owner
-        repository = new FakeEntityRepository<ClientScope>({ defaults: { clientRealmId: null } });
-        repository.onValidateJoinColumns((data: any) => {
+        repository = new MemoryEntityRepository<ClientScope>({ defaults: { clientRealmId: null } });
+        repository.onValidateRelations((data: any) => {
             data.client = { realmId: null };
         });
         service = new ClientScopeService({ repository });
@@ -70,7 +71,7 @@ describe('core/entities/client-scope/service', () => {
             const clientRealmId = randomUUID();
             const scopeRealmId = randomUUID();
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.client = { realmId: clientRealmId };
                 data.scope = { realmId: scopeRealmId };
             });

@@ -7,7 +7,8 @@
 
 import type { IdentityProviderAccount } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
-import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { DeepPartial } from 'typeorm';
 import type { IdentityProviderIdentity } from '../../identity/provider/types.ts';
 

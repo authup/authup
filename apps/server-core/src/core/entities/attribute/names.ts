@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { ATTRIBUTE_CUSTOM_KEYS_MAX, ATTRIBUTE_VALUE_LENGTH_MAX } from '@authup/core-kit';
 import { ValidationError } from '@authup/errors';
 import { isObject } from '@authup/kit';
+import { ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT, ATTRIBUTE_VALUE_LENGTH_MAX } from 'repoly';
 
 /**
  * The most dotted segments one path may have: nested keys carry no key
@@ -20,7 +20,7 @@ const NAME_SEGMENTS_MAX = 32;
  * The most characters all names of one write may hold together: as many
  * attributes as an entity holds, each the longest value it may store.
  */
-const NAMES_LENGTH_MAX = ATTRIBUTE_CUSTOM_KEYS_MAX * ATTRIBUTE_VALUE_LENGTH_MAX;
+const NAMES_LENGTH_MAX = ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT * ATTRIBUTE_VALUE_LENGTH_MAX;
 
 type NameBudget = { length: number };
 

@@ -560,7 +560,7 @@ Defaults (declared in `app/modules/provisioning/sources/default/module.ts`):
   self-edit.
 - **The update WRITE (only) runs in a row-locking transaction (#3526)** via
   `transaction<R>(fn)` on `IUserRepository` / `IClientRepository`:
-  - Pre-work (lookup, gates, validation, `validateJoinColumns`, `checkUniqueness`,
+  - Pre-work (lookup, gates, validation, `validateRelations`, `checkUniqueness`,
     derivations) stays outside. It acquires second pooled connections; inside a
     transaction ten concurrent saves deadlock the pool.
   - The request produces a PATCH (validated + derived fields, minus fields echoed back
@@ -576,10 +576,8 @@ Defaults (declared in `app/modules/provisioning/sources/default/module.ts`):
   - Nothing inside the callback may use a pool-bound repository (same rule for the entity
     audit row, which rides `event.manager`, #3539).
   - On sqlite the seam is an unlocked passthrough (no `FOR UPDATE`, one shared query
-    runner). The lock is a private adapter option `lockRows` set only on the instance
-    inside the transaction.
-  - Not on the base `IEntityRepository` (32 implementers). Deliberately unlocked:
-    registration, password recovery, the federated account manager's user writes.
+    runner). The caller names the lock (`{ lock: 'write-non-key' }`): repoly's
+    `transaction` takes none by default. Deliberately unlocked: registration, password recovery, the federated account manager's user writes.
   - The lost-update regression only reproduces on mysql/postgres (testing.md).
 
 ### preEvaluate is derived from data availability (tri-state, issue #3286)

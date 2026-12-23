@@ -6,63 +6,14 @@
  */
 
 import type { ActorIdentity } from '@authup/server-kit/core';
-import { Query } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
 import {
-    FakeEntityRepository,
     FakePermissionEvaluator,
     createAllowAllActor,
     createDenyAllActor,
     createMasterRealmActor,
     createNonMasterRealmActor,
 } from '../../src/index.ts';
-
-describe('FakeEntityRepository', () => {
-    it('seeds and retrieves entities', async () => {
-        const repo = new FakeEntityRepository<{ id: string; name: string }>();
-
-        repo.seed({ id: 'a', name: 'foo' });
-        repo.seed({ id: 'b', name: 'bar' });
-
-        const found = await repo.findOneById('a');
-
-        expect(found).toEqual({ id: 'a', name: 'foo' });
-
-        const byName = await repo.findOneByName('bar');
-
-        expect(byName).toEqual({ id: 'b', name: 'bar' });
-
-        const all = repo.getAll();
-
-        expect(all).toHaveLength(2);
-    });
-
-    it('returns null for missing entities', async () => {
-        const repo = new FakeEntityRepository<{ id: string }>();
-        const result = await repo.findOneById('missing');
-
-        expect(result).toBeNull();
-    });
-
-    it('paginates findMany with total count', async () => {
-        const repo = new FakeEntityRepository<{ id: string }>();
-
-        repo.seed([{ id: '1' }, { id: '2' }, { id: '3' }]);
-
-        const { data, meta } = await repo.findMany(new Query({}));
-
-        expect(data).toHaveLength(3);
-        expect(meta.total).toBe(3);
-    });
-
-    it('removes entities', async () => {
-        const repo = new FakeEntityRepository<{ id: string }>();
-        const seeded = repo.seed({ id: 'x' });
-
-        await repo.remove(seeded);
-        expect(await repo.findOneById('x')).toBeNull();
-    });
-});
 
 describe('FakePermissionEvaluator', () => {
     it('records evaluation calls', async () => {

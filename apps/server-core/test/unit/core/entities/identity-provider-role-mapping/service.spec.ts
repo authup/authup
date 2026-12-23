@@ -17,18 +17,14 @@ import {
 import { ErrorCode } from '@authup/errors';
 import { BuiltInPolicyType, PermissionError } from '@authup/access';
 import { IdentityProviderRoleMappingService } from '../../../../../src/core/entities/identity-provider-role-mapping/service.ts';
-import {
-    FakeEntityRepository,
-    createAllowAllActor,
-    createDenyAllActor,
-    createMasterRealmActor,
-} from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import { createAllowAllActor, createDenyAllActor, createMasterRealmActor } from '@authup/server-test-kit';
 import { FakeIdentityPermissionProvider } from '../../helpers/fake-identity-permission-provider.ts';
 import { readEvaluatedRecordRealms } from '../../helpers/record-realm.ts';
 
 describe('core/entities/identity-provider-role-mapping/service', () => {
-    let repository: FakeEntityRepository<IdentityProviderRoleMapping>;
-    let roleRepository: FakeEntityRepository<Role>;
+    let repository: MemoryEntityRepository<IdentityProviderRoleMapping>;
+    let roleRepository: MemoryEntityRepository<Role>;
     let identityPermissionProvider: FakeIdentityPermissionProvider;
     let service: IdentityProviderRoleMappingService;
 
@@ -37,11 +33,11 @@ describe('core/entities/identity-provider-role-mapping/service', () => {
     beforeEach(() => {
         // a stored junction row always carries its owner realm column, and a
         // create stamps it from the join-loaded owner
-        repository = new FakeEntityRepository<IdentityProviderRoleMapping>({ defaults: { providerRealmId: providerRealmIdDefault } });
-        repository.onValidateJoinColumns((data: any) => {
+        repository = new MemoryEntityRepository<IdentityProviderRoleMapping>({ defaults: { providerRealmId: providerRealmIdDefault } });
+        repository.onValidateRelations((data: any) => {
             data.provider = { realmId: providerRealmIdDefault };
         });
-        roleRepository = new FakeEntityRepository<Role>();
+        roleRepository = new MemoryEntityRepository<Role>();
         identityPermissionProvider = new FakeIdentityPermissionProvider();
         service = new IdentityProviderRoleMappingService({
             repository,
@@ -87,7 +83,7 @@ describe('core/entities/identity-provider-role-mapping/service', () => {
         it('should create entity and propagate realm ids', async () => {
             const realmId = randomUUID();
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.provider = { realmId };
                 data.role = { realmId, clientId: null };
             });
@@ -105,7 +101,7 @@ describe('core/entities/identity-provider-role-mapping/service', () => {
         });
 
         it('should run the superset check with the actor\'s evaluator', async () => {
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.provider = { realmId: null };
                 data.role = { realmId: null, clientId: null };
             });
@@ -123,7 +119,7 @@ describe('core/entities/identity-provider-role-mapping/service', () => {
         });
 
         it('should call preEvaluate with IDENTITY_PROVIDER_ROLE_CREATE', async () => {
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.provider = { realmId: null };
                 data.role = { realmId: null, clientId: null };
             });
@@ -150,7 +146,7 @@ describe('core/entities/identity-provider-role-mapping/service', () => {
             const providerId = randomUUID();
             const roleId = randomUUID();
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.provider = { realmId: null };
                 data.role = { realmId: null, clientId: null };
             });
@@ -169,7 +165,7 @@ describe('core/entities/identity-provider-role-mapping/service', () => {
             const providerRealmId = randomUUID();
             const roleRealmId = randomUUID();
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.provider = { realmId: providerRealmId };
                 data.role = { realmId: roleRealmId, clientId: null };
             });
@@ -203,7 +199,7 @@ describe('core/entities/identity-provider-role-mapping/service', () => {
         it('should throw ForbiddenError when superset check fails', async () => {
             const realmId = randomUUID();
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.provider = { realmId };
                 data.role = { realmId, clientId: null };
             });
@@ -307,7 +303,7 @@ describe('core/entities/identity-provider-role-mapping/service', () => {
         });
 
         it('should call preEvaluate with IDENTITY_PROVIDER_ROLE_UPDATE', async () => {
-            const entity = repository.seed({});
+            const entity = repository.seed({ providerId: randomUUID(), roleId: randomUUID() });
             const actor = createAllowAllActor();
 
             await service.update(entity.id, { name: 'test' }, actor);
