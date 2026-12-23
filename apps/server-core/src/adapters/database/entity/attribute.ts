@@ -18,12 +18,6 @@ import { dateToISOStringTransformer } from '../helpers/index.ts';
 /**
  * The columns every attribute table shares, under their snake_case names. An
  * entity declares `kind` and `valueType` itself, since the defaults differ.
- *
- * Not the `AttributeEntity` of `@repoly/typeorm`: typeorm keeps the column of
- * the base class when an entity declares it again, so its camelCase names
- * can not be changed.
- *
- * Upstream: tada5hi/repoly#11 (own columns until a redeclared one counts)
  */
 @Index(['kind', 'name', 'valueHash'])
 export abstract class BaseAttributeEntity {

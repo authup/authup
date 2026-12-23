@@ -67,6 +67,11 @@ export class FakePathRepository extends MemoryEntityRepository<Path> implements 
         fn: (repository: this) => Promise<R>,
         options?: EntityRepositoryTransactionOptions,
     ): Promise<R> {
+        // a bulk write inside a transaction joins it
+        if (this.inTransaction) {
+            return super.transaction(fn, options);
+        }
+
         this.transactionCalls += 1;
         this.transactionOptions = options;
 

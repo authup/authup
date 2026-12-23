@@ -43,9 +43,7 @@ export async function removeClientOwnedDefinitions(
 
     const permissions = await ctx.permissionRepository.findManyBy({ clientId: client.id });
 
-    for (const permission of permissions) {
-        await ctx.permissionRepository.remove(permission);
-    }
+    await ctx.permissionRepository.removeMany(permissions);
 
     const roots = await ctx.policyRepository.findManyBy({ clientId: client.id, parentId: null });
 

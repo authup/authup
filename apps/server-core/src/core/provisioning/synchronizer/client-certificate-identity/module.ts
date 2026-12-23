@@ -112,9 +112,7 @@ export class ClientCertificateIdentityProvisioningSynchronizer
     }
 
     protected async replace(removals: ClientCertificateIdentity[], additions: Attributes[]): Promise<void> {
-        for (const entity of removals) {
-            await this.repository.remove(entity);
-        }
+        await this.repository.removeMany(removals);
 
         const errors: unknown[] = [];
 

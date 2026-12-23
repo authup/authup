@@ -6,7 +6,7 @@
  */
 
 import type { EntityRepositoryLookupOptions } from 'repoly';
-import type { ObjectLiteral, Repository } from 'typeorm';
+import type { EntityManager, ObjectLiteral, Repository } from 'typeorm';
 import { TypeormEntityRepository } from '@repoly/typeorm';
 import type { IRealmRepository } from '../../../../../core/index.ts';
 import { buildQueryOptions } from '../query.ts';
@@ -53,11 +53,12 @@ export abstract class EntityRepositoryAdapter<
 
     /**
      * The rows the database would cascade to go first, through typeorm, so
-     * each of them is audited (see `removeAuditedEntityDependents`).
+     * each of them is audited (see `removeAuditedEntityDependents`). In the
+     * transaction of the removal: a refused one brings them back.
      */
-    protected override async beforeRemove(entity: T): Promise<void> {
+    protected override async beforeRemove(entity: T, manager: EntityManager): Promise<void> {
         if (typeof entity.id === 'string') {
-            await removeAuditedEntityDependents(this.repository.manager, this.options.target, entity.id);
+            await removeAuditedEntityDependents(manager, this.options.target, entity.id);
         }
     }
 }

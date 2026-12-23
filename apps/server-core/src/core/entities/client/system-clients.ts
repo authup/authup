@@ -12,7 +12,7 @@ import {
     ClientTokenBindingMethod,
     ScopeName,
 } from '@authup/core-kit';
-import type { Client, Realm } from '@authup/core-kit';
+import type { Client, ClientScope, Realm } from '@authup/core-kit';
 import type { Logger } from '@authup/server-kit';
 import type { IClientScopeRepository } from '../client-scope/types.ts';
 import type { IScopeRepository } from '../scope/types.ts';
@@ -214,6 +214,8 @@ export class SystemClientProvisioner implements ISystemClientProvisioner {
      * by hand is left in place.
      */
     protected async ensureScopes(definition: SystemClientDefinition, client: Client): Promise<void> {
+        const entries: ClientScope[] = [];
+
         for (const name of definition.scopeNames) {
             const scope = await this.scopeRepository.findOneBy({
                 name,
@@ -239,12 +241,14 @@ export class SystemClientProvisioner implements ISystemClientProvisioner {
                 continue;
             }
 
-            await this.clientScopeRepository.save(this.clientScopeRepository.create({
+            entries.push(this.clientScopeRepository.create({
                 clientId: client.id,
                 clientRealmId: client.realmId,
                 scopeId: scope.id,
                 scopeRealmId: scope.realmId,
             }));
         }
+
+        await this.clientScopeRepository.saveMany(entries);
     }
 }

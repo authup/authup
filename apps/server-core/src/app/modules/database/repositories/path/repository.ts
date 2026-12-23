@@ -6,7 +6,7 @@
  */
 
 import type { Path, Realm } from '@authup/core-kit';
-import type { EntityRepositoryLockMode, EntityRepositoryTransactionOptions } from 'repoly';
+import type { EntityRepositoryChunkOptions, EntityRepositoryLockMode, EntityRepositoryTransactionOptions } from 'repoly';
 import type { EntityManager, Repository } from 'typeorm';
 import type { IPathRepository } from '../../../../../core/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
@@ -63,33 +63,42 @@ export class PathRepositoryAdapter extends EntityRepositoryAdapter<Path> impleme
     }
 
     override async remove(entity: Path): Promise<void> {
-        const { id } = entity;
+        await this.removeMany([entity]);
+    }
 
-        await runPathTransaction(this.repository.manager, async (manager) => {
-            // the path as it stands under the lock: a rename committed since
-            // the caller's read would otherwise leave its subtree to the
-            // database cascade
-            const current = await manager.getRepository(PathEntity).findOne({
-                where: { id: entity.id },
-                ...(isRowLockSupported(manager) ?
-                    { lock: { mode: 'pessimistic_write' } } :
-                    {}),
-            });
+    /** One transaction, retried on a lock conflict (see `runPathTransaction`). */
+    override async removeMany(entities: Path[], options?: EntityRepositoryChunkOptions): Promise<void> {
+        await runPathTransaction(
+            this.repository.manager,
+            (manager) => this.withManager(manager, 'none').removeBound(entities, options),
+        );
+    }
 
-            if (!current) {
-                return;
-            }
+    private async removeBound(entities: Path[], options?: EntityRepositoryChunkOptions): Promise<void> {
+        await super.removeMany(entities, options);
+    }
 
-            await unwindPaths(manager, {
-                realmId: current.realmId,
-                path: current.path,
-                keepRoot: true,
-            });
-            await manager.getRepository(PathEntity).remove(entity);
+    /** The folders below go first, see `unwindPaths`. */
+    protected override async beforeRemove(entity: Path, manager: EntityManager): Promise<void> {
+        // the path as it stands under the lock: a rename committed since
+        // the caller's read would otherwise leave its subtree to the
+        // database cascade
+        const current = await manager.getRepository(PathEntity).findOne({
+            where: { id: entity.id },
+            ...(isRowLockSupported(manager) ?
+                { lock: { mode: 'pessimistic_write' } } :
+                {}),
         });
 
-        // typeorm clears it, the contract keeps it
-        entity.id = id;
+        if (!current) {
+            return;
+        }
+
+        await unwindPaths(manager, {
+            realmId: current.realmId,
+            path: current.path,
+            keepRoot: true,
+        });
     }
 
     /**

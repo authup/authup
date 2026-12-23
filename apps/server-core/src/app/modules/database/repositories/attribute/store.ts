@@ -30,7 +30,7 @@ import {
  * existed may exceed it, and a write that leaves its value alone still
  * hands it over: refusing it here would freeze that row.
  *
- * Upstream: tada5hi/repoly#12 (check the bound for a changed value only)
+ * Upstream: tada5hi/repoly#26 (an unchanged value of a legacy row is refused)
  */
 const CUSTOM_VALUE_LENGTH_MAX = Number.MAX_SAFE_INTEGER;
 

@@ -49,8 +49,15 @@ function readRootTarget(queryBuilder: SelectQueryBuilder<any>) : EntityTarget<Ob
  * the value a field condition denies, which is why `getManyAndCount` is
  * refused by lint in this directory (#3329).
  */
-export function applyQuery(queryBuilder: SelectQueryBuilder<any>, query?: IQuery) : ApplyQueryOutput {
-    return applyTypeormQuery(queryBuilder, query, buildQueryOptions(readRootTarget(queryBuilder)));
+export function applyQuery(
+    queryBuilder: SelectQueryBuilder<any>,
+    query?: IQuery,
+    options: Pick<TypeormQueryOptions, 'caseSensitive'> = {},
+) : ApplyQueryOutput {
+    return applyTypeormQuery(queryBuilder, query, {
+        ...buildQueryOptions(readRootTarget(queryBuilder)),
+        ...options,
+    });
 }
 
 /**

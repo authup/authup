@@ -78,8 +78,6 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
      * settings no key of the new protocol names.
      */
     override async save(entity: IdentityProvider, options: IdentityProviderSaveOptions = {}): Promise<IdentityProvider> {
-        await this.protect(entity);
-
         let replace : ((name: string) => boolean) | undefined;
 
         if (options.protocolSwitch) {
@@ -88,22 +86,36 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
             replace = (name) => !names.includes(name);
         }
 
-        const saved = await this.persist(() => saveWithAttributeStore(
-            this.repository,
-            IDENTITY_PROVIDER_ATTRIBUTE_STORE,
-            entity,
-            { replace },
-        ));
-
-        await this.reveal(saved);
-
-        return saved;
+        return this.persist(() => this.saveRow(entity, replace));
     }
 
-    override async insert(entity: IdentityProvider): Promise<IdentityProvider> {
+    protected override async saveRow(
+        entity: IdentityProvider,
+        replace?: (name: string) => boolean,
+    ): Promise<IdentityProvider> {
+        return this.writeProtected(entity, (row) => saveWithAttributeStore(
+            this.repository,
+            IDENTITY_PROVIDER_ATTRIBUTE_STORE,
+            row,
+            { replace },
+        ));
+    }
+
+    protected override async insertRow(entity: IdentityProvider): Promise<IdentityProvider> {
+        return this.writeProtected(entity, (row) => super.insertRow(row));
+    }
+
+    /**
+     * Every write of a row passes here, the bulk ones included, so no secret
+     * is stored as given.
+     */
+    private async writeProtected(
+        entity: IdentityProvider,
+        write: (entity: IdentityProvider) => Promise<IdentityProvider>,
+    ): Promise<IdentityProvider> {
         await this.protect(entity);
 
-        const saved = await super.insert(entity);
+        const saved = await write(entity);
 
         await this.reveal(saved);
 

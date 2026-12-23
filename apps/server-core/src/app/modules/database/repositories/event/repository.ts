@@ -24,6 +24,12 @@ import type {
 import { EVENT_RETENTION_SWEEP_BATCH_SIZE } from '../../../../../core/index.ts';
 import { deleteInBatches, resolveSweepBatchSize } from '../helpers.ts';
 
+/**
+ * Ids, stored in lower case: compared as they are, so that postgres can use
+ * their index (a folded comparison reads the whole table).
+ */
+const CASE_SENSITIVE_PATHS = ['refId', 'references.refId'];
+
 export class EventRepositoryAdapter implements IEventRepository {
     private readonly repository: Repository<Event>;
 
@@ -104,7 +110,7 @@ export class EventRepositoryAdapter implements IEventRepository {
     ): Promise<EntityRepositoryFindManyResult<Event>> {
         const qb = this.repository.createQueryBuilder('event');
 
-        const { pagination, complete } = applyQuery(qb, query);
+        const { pagination, complete } = applyQuery(qb, query, { caseSensitive: CASE_SENSITIVE_PATHS });
 
         if (options.owner) {
             // mandatory constraint — not overridable by a rapiq filter
