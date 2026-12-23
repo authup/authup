@@ -234,6 +234,25 @@ describe('src/http/controllers/entities/event (stats)', () => {
         ]);
     });
 
+    it('counts the events the list answers for the same refId, whatever its case', async () => {
+        const refId = randomUUID();
+
+        await dataSource.getRepository<Event>(EventEntity).save({
+            id: randomUUID(),
+            scope: EventScope.OAUTH2,
+            name: EventName.LOGOUT,
+            refType: 'case',
+            refId,
+        });
+
+        for (const value of [refId, refId.toUpperCase()]) {
+            const { meta: { total } } = await suite.client.event.getMany({ filters: { refId: value } });
+            const { data } = await suite.client.event.getStats(buildQuery('day', since(DAY_IN_MS), eq('refId', value)));
+
+            expect(data.reduce((sum, row) => sum + Number(row.count), 0)).toEqual(total);
+        }
+    });
+
     it('decodes the filter through the event schema: the realm switcher scope', async () => {
         const { data, meta } = await suite.client.event.getStats(
             buildQuery('day', since(30 * DAY_IN_MS), inArray('realmId', [realmBId, null])),

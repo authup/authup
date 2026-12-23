@@ -16,9 +16,10 @@ import { EntitySubscriber } from '../../../../../adapters/database/subscriber/in
  * entities an authup subscriber observes are walked: typeorm-extension's
  * default also counts the cache invalidation subscriber, which listens to
  * every entity, and would walk sessions, session tokens and authenticators
- * too. Inside a transaction the chunks ride it; otherwise each commits on its
- * own, so a failed delete leaves the parent with fewer, all audited,
- * dependents and a repeat finishes it. The caller removes the parent last.
+ * too. The chunks ride the transaction of the caller, so a failed delete
+ * keeps them. Without one (a policy tree on better-sqlite3) each commits on
+ * its own, and a repeat finishes the delete. The caller removes the parent
+ * last.
  */
 export async function removeAuditedEntityDependents(
     manager: EntityManager,

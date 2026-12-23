@@ -17,8 +17,8 @@ exports the attribute helpers (`AttributeKind`, `AttributeValueType`, `encodeAtt
 `MemoryEntityRepository` of `@repoly/memory`.
 
 The contract differs in a few points: `validateJoinColumns` is `validateRelations`, a lookup by name
-takes `{ scope: { realmId } }` instead of `{ realmKey }`, and `insert`, `checkUniqueness` and
-`transaction` belong to it. `ATTRIBUTE_CUSTOM_KEYS_MAX` is `ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT`. The
+takes `{ scope: { realmId } }` instead of `{ realmKey }`, and `insert`, `saveMany`,
+`removeMany`, `checkUniqueness` and `transaction` belong to it. `ATTRIBUTE_CUSTOM_KEYS_MAX` is `ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT`. The
 database schema and the HTTP API do not change.
 
 **Action required:** only if your code imports one of these: import it from `repoly` or

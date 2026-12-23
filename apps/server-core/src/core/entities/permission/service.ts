@@ -24,7 +24,7 @@ import {
 import type { IQuery } from '@rapiq/core';
 import { ValidatorGroup, isPropertySet, isUUID } from '@authup/kit';
 import { AuthupError, EntityNotFoundError, ValidationError } from '@authup/errors';
-import type { Permission } from '@authup/core-kit';
+import type { Permission, RolePermission } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IPermissionPolicyRepository } from '../permission-policy/types.ts';
@@ -478,6 +478,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
             RealmScope.OWN_OR_NULL;
 
         const realmAdminRoles = await this.roleRepository.findManyBy({ name: ROLE_REALM_ADMIN_NAME, clientId: null });
+        const entries: RolePermission[] = [];
 
         for (const role of realmAdminRoles) {
             if (!isRealmReachable(permission.realmId, role.realmId)) {
@@ -493,15 +494,15 @@ export class PermissionService extends AbstractEntityService implements IPermiss
                 continue;
             }
 
-            const entry = this.rolePermissionRepository.create({
+            entries.push(this.rolePermissionRepository.create({
                 roleId: role.id,
                 roleRealmId: role.realmId,
                 permissionId: permission.id,
                 permissionRealmId: permission.realmId,
                 realmScope,
-            });
-
-            await this.rolePermissionRepository.save(entry);
+            }));
         }
+
+        await this.rolePermissionRepository.saveMany(entries);
     }
 }

@@ -12,7 +12,7 @@ import { InternalError, ValidationError } from '@authup/errors';
 import { isUUID } from '@authup/kit';
 import type { EntityManager, Repository } from 'typeorm';
 import { hydrateAttributeStore } from '@repoly/typeorm';
-import type { EntityRepositoryLockMode, EntityRepositoryLookupOptions } from 'repoly';
+import type { EntityRepositoryChunkOptions, EntityRepositoryLockMode, EntityRepositoryLookupOptions } from 'repoly';
 import type { IRealmRepository } from '../../../../../core/index.ts';
 import { ClientEntity, RealmEntity } from '../../../../../adapters/database/domains/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
@@ -83,23 +83,31 @@ export class RealmRepositoryAdapter extends EntityRepositoryAdapter<Realm> imple
     }
 
     override async remove(entity: Realm): Promise<void> {
-        const { id } = entity;
+        await this.removeMany([entity]);
+    }
 
+    /** One transaction, retried on a lock conflict (see `runPathTransaction`). */
+    override async removeMany(entities: Realm[], options?: EntityRepositoryChunkOptions): Promise<void> {
+        await runPathTransaction(
+            this.repository.manager,
+            (manager) => this.withManager(manager, 'none').removeBound(entities, options),
+        );
+    }
+
+    private async removeBound(entities: Realm[], options?: EntityRepositoryChunkOptions): Promise<void> {
+        await super.removeMany(entities, options);
+    }
+
+    protected override async beforeRemove(entity: Realm, manager: EntityManager): Promise<void> {
         // the folder tree goes first: left to the database cascade, a realm
         // holding filed users or deep folders exceeds mysql's cascade limits
-        await runPathTransaction(this.repository.manager, async (manager) => {
-            await unwindPaths(manager, { realmId: entity.id });
-            await detachRealmPolicies(manager, entity.id);
-            // the clients go before the realm: a row a client owns is also a
-            // row of its realm, and reached through both cascades in one
-            // statement mysql deletes the client's rows and skips realm rows
-            // of the same table, leaving them behind with a dangling realm_id
-            await manager.getRepository(ClientEntity).delete({ realmId: entity.id });
-            await manager.getRepository(RealmEntity).remove(entity);
-        });
-
-        // typeorm clears it, the contract keeps it
-        entity.id = id;
+        await unwindPaths(manager, { realmId: entity.id });
+        await detachRealmPolicies(manager, entity.id);
+        // the clients go before the realm: a row a client owns is also a
+        // row of its realm, and reached through both cascades in one
+        // statement mysql deletes the client's rows and skips realm rows
+        // of the same table, leaving them behind with a dangling realm_id
+        await manager.getRepository(ClientEntity).delete({ realmId: entity.id });
     }
 
     async resolveId(key: string): Promise<string | null> {

@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { EntityType } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
 import type { TypeormGroupedOutput } from '@rapiq/adapter-typeorm';
 import { TypeormAdapter } from '@rapiq/adapter-typeorm';
@@ -14,6 +15,13 @@ import type { EntityTarget, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { schemaRegistry } from '../../../../core/index.ts';
 import { ATTRIBUTE_KEY_RESOLVERS } from './attribute/store.ts';
 import { SCHEMA_ENTITY_TARGETS } from './schema-validation.ts';
+
+/**
+ * Ids in a text column, stored in lower case: compared as they are, so that
+ * postgres can use their index (a folded comparison reads the whole table).
+ * Every read of the entity compares alike, the grouped ones included.
+ */
+const CASE_SENSITIVE_PATHS : Record<string, string[] | undefined> = { [EntityType.EVENT]: ['refId', 'references.refId'] };
 
 /**
  * The schema of an entity, its relations resolved through the registry: the
@@ -31,6 +39,7 @@ export function buildQueryOptions(target: EntityTarget<ObjectLiteral> | undefine
         schema: entry[0],
         registry: schemaRegistry,
         keyResolvers: ATTRIBUTE_KEY_RESOLVERS,
+        caseSensitive: CASE_SENSITIVE_PATHS[entry[0]],
     };
 }
 
@@ -49,7 +58,10 @@ function readRootTarget(queryBuilder: SelectQueryBuilder<any>) : EntityTarget<Ob
  * the value a field condition denies, which is why `getManyAndCount` is
  * refused by lint in this directory (#3329).
  */
-export function applyQuery(queryBuilder: SelectQueryBuilder<any>, query?: IQuery) : ApplyQueryOutput {
+export function applyQuery(
+    queryBuilder: SelectQueryBuilder<any>,
+    query?: IQuery,
+) : ApplyQueryOutput {
     return applyTypeormQuery(queryBuilder, query, buildQueryOptions(readRootTarget(queryBuilder)));
 }
 
@@ -64,10 +76,8 @@ export function applyGroupedQuery(
     queryBuilder: SelectQueryBuilder<any>,
     query: IQuery,
 ) : TypeormGroupedOutput {
-    const adapter = new TypeormAdapter({
-        queryBuilder,
-        ...buildQueryOptions(readRootTarget(queryBuilder)),
-    });
+    const { caseSensitive, ...options } = buildQueryOptions(readRootTarget(queryBuilder));
+    const adapter = new TypeormAdapter({ queryBuilder, ...options });
 
-    return adapter.executeGrouped(query);
+    return adapter.executeGrouped(query, { caseSensitive });
 }

@@ -190,9 +190,9 @@ central PII write boundary.
     an `ON DELETE CASCADE` would take through typeorm first
     (`removeAuditedEntityDependents` over typeorm-extension's
     `removeEntityDependents`, called by `EntityRepositoryAdapter.beforeRemove` and
-    the policy `deleteFromTree`), in chunks each committed on its own outside
-    a transaction: a failed delete leaves the parent with fewer, all audited,
-    dependents and a repeat finishes it. Only entities an authup
+    the policy `deleteFromTree`), in the transaction of the delete: a failed
+    one keeps them (`deleteFromTree` opens none on better-sqlite3, where the
+    chunks removed so far stay removed). Only entities an authup
     `EntitySubscriber` observes are walked (the library default also counts
     the cache invalidation subscriber, which listens to every entity); the
     rest (sessions, session tokens,

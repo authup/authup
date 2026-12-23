@@ -307,8 +307,9 @@ export class PathService extends AbstractEntityService implements IPathService {
                 // touched.
                 for (const item of rewritten) {
                     item.descendant.path = item.path;
-                    await repository.save(item.descendant);
                 }
+
+                await repository.saveMany(rewritten.map((item) => item.descendant));
 
                 const merged = repository.merge(current, {
                     ...validated,

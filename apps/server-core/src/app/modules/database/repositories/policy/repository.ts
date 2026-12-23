@@ -219,9 +219,14 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
 
     /**
      * Removes the subtree deepest first, each policy after its own
-     * dependents, so no row of it is left to the database cascade.
+     * dependents, so no row of it is left to the database cascade. In one
+     * transaction (none on better-sqlite3): a refused policy keeps the tree.
      */
     async deleteFromTree(entity: Policy): Promise<void> {
+        await this.transaction((repository) => repository.removeTree(entity));
+    }
+
+    private async removeTree(entity: Policy): Promise<void> {
         const { manager } = this.repository;
         const treeRepository = manager.getTreeRepository(PolicyEntity);
         const descendants = await this.findDescendants(entity);
