@@ -191,7 +191,8 @@ central PII write boundary.
     (`removeAuditedEntityDependents` over typeorm-extension's
     `removeEntityDependents`, called by `EntityRepositoryAdapter.beforeRemove` and
     the policy `deleteFromTree`), in the transaction of the delete: a failed
-    one keeps them. Only entities an authup
+    one keeps them (`deleteFromTree` opens none on better-sqlite3, where the
+    chunks removed so far stay removed). Only entities an authup
     `EntitySubscriber` observes are walked (the library default also counts
     the cache invalidation subscriber, which listens to every entity); the
     rest (sessions, session tokens,
