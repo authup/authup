@@ -31,7 +31,7 @@ describe('IdentityProvider LDAP tls options', () => {
         ['a key the schema does not name', { host: '10.0.0.1' }],
         ['a non-boolean rejectUnauthorized', { rejectUnauthorized: 'false' }],
         ['a numeric ca', { ca: 1 }],
-        ['an empty servername', { servername: '' }],
+        ['an empty certificate entry', { ca: [''] }],
         ['an oversized ciphers list', { ciphers: 'a'.repeat(1025) }],
         ['a string', 'yes'],
         ['a number', 1],
@@ -43,6 +43,12 @@ describe('IdentityProvider LDAP tls options', () => {
 
     it.each([
         ['an empty object', {}],
+        ['an empty servername and empty certificate lists', {
+            servername: '',
+            ca: [],
+            cert: [],
+            key: [],
+        }],
         ['the validation switch and a version floor', { rejectUnauthorized: false, minVersion: 'TLSv1.2' }],
         ['certificate material', {
             ca: [PEM, PEM],

@@ -11,12 +11,12 @@ import type { LdapTlsOptions } from './types.ts';
 const PEM_LENGTH_MAX = 65_536;
 
 const pem = z.string().min(1).max(PEM_LENGTH_MAX);
-const pemList = z.union([pem, z.array(pem).min(1).max(32)]);
+const pemList = z.union([pem, z.array(pem).max(32)]);
 const version = z.enum(['TLSv1.2', 'TLSv1.3']);
 
 export const ldapTlsOptionsSchema = z.strictObject({
     rejectUnauthorized: z.boolean().optional(),
-    servername: z.string().min(1).max(253).optional(),
+    servername: z.string().max(253).optional(),
     ca: pemList.optional(),
     cert: pemList.optional(),
     key: pemList.optional(),
