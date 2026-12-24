@@ -73,7 +73,10 @@ class FakeClientRepository implements IOAuth2ClientRepository {
     }
 }
 
-const emptyScopeRepository: IOAuth2ScopeRepository = { findByClientId: async (): Promise<Scope[]> => [] };
+const emptyScopeRepository: IOAuth2ScopeRepository = {
+    findByClientId: async (): Promise<Scope[]> => [],
+    findBuiltInByNames: async (): Promise<Scope[]> => [],
+};
 
 describe('OAuth2AuthorizationCodeRequestVerifier', () => {
     let clientRepository: FakeClientRepository;

@@ -87,6 +87,45 @@ describe('src/http/controllers/workflows/authorize (info)', () => {
         expect(body.features.registration).toEqual(true);
     });
 
+    it('should list a granted scope the client is not bound to', async () => {
+        const { data: openid } = await suite.client.scope.getOne(ScopeName.OPEN_ID);
+        const { data: created } = await suite.client.client.create(createFakeClient());
+
+        await suite.client.clientScope.create({ scopeId: openid.id, clientId: created.id });
+
+        const response = await request(buildQuery({
+            client_id: created.id,
+            scope: `${ScopeName.OPEN_ID} ${ScopeName.GLOBAL} unknown-scope`,
+        }));
+
+        expect(response.status).toEqual(200);
+
+        const body = await response.json();
+
+        expect(body.error).toBeUndefined();
+        expect(body.codeRequest.scope).toEqual(`${ScopeName.OPEN_ID} ${ScopeName.GLOBAL} unknown-scope`);
+
+        const names : string[] = body.scopes.map((scope: { name: string }) => scope.name);
+
+        expect([...names].sort()).toEqual([ScopeName.GLOBAL, ScopeName.OPEN_ID].sort());
+    });
+
+    it('should not list an unbound scope that is not granted', async () => {
+        const { data: openid } = await suite.client.scope.getOne(ScopeName.OPEN_ID);
+        const { data: created } = await suite.client.client.create(createFakeClient());
+
+        await suite.client.clientScope.create({ scopeId: openid.id, clientId: created.id });
+
+        const response = await request(buildQuery({
+            client_id: created.id,
+            scope: `${ScopeName.OPEN_ID} ${ScopeName.EMAIL}`,
+        }));
+        const body = await response.json();
+
+        expect(body.codeRequest.scope).toEqual(ScopeName.OPEN_ID);
+        expect(body.scopes.map((scope: { name: string }) => scope.name)).toEqual([ScopeName.OPEN_ID]);
+    });
+
     it('should carry only the trimmed client summary', async () => {
         const body = await (await request(buildQuery())).json();
 

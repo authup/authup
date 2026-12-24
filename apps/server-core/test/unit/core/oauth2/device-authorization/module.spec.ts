@@ -197,6 +197,7 @@ const createScopeRepository = () : FakeScopeRepository => {
     const repository : FakeScopeRepository = {
         scopes: [],
         findByClientId: async () => repository.scopes,
+        findBuiltInByNames: async () => [],
     };
 
     return repository;

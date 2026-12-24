@@ -121,8 +121,9 @@ export type DeviceAuthorizationInfo = {
     realm: RealmSummary,
     scope: string,
     /**
-     * The scopes bound to the client, resolved like `AuthorizeInfo.scopes`,
-     * so the page can label a built-in one. A requested name without a row
+     * The scopes bound to the client plus the built-in row of every granted
+     * one it is not bound to, resolved like `AuthorizeInfo.scopes`, so the
+     * page can label a built-in one. A requested name without a row
      * appears in `scope` only. Absent from a server that predates it.
      */
     scopes?: Scope[],
@@ -183,6 +184,11 @@ export type AuthorizeInfo = {
     codeRequest?: OAuth2AuthorizationCodeRequest,
     error?: AuthorizeInfoError,
     client?: ClientSummary,
+    /**
+     * The scopes bound to the client, plus the built-in row of every granted
+     * scope (`codeRequest.scope`) it is not bound to. A granted name without
+     * a row appears in `codeRequest.scope` only.
+     */
     scopes?: Scope[],
     realm?: RealmSummary,
     /**

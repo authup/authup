@@ -9,4 +9,9 @@ import type { Scope } from '@authup/core-kit';
 
 export interface IOAuth2ScopeRepository {
     findByClientId(clientId: string) : Promise<Scope[]>;
+
+    /**
+     * The built-in rows of the global realm carrying one of `names`.
+     */
+    findBuiltInByNames(names: string[]) : Promise<Scope[]>;
 }

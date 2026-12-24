@@ -18,6 +18,10 @@ export type OAuth2AuthorizationCodeRequestVerificationResult = {
     data: OAuth2AuthorizationCodeRequest,
 
     client: Client,
+    /**
+     * The scopes bound to the client, plus the built-in row of every granted
+     * scope it is not bound to.
+     */
     scopes: Scope[],
 
     /**
