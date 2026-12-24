@@ -66,7 +66,8 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
     }
 
     protected isOwnedBy(entity: IdentityProviderAccount, actor: ActorContext): boolean {
-        return !!actor.identity &&
+        return this.mayActOnOwnAccount(actor) &&
+            !!actor.identity &&
             actor.identity.type === IdentityType.USER &&
             entity.userId === actor.identity.data.id;
     }
@@ -85,7 +86,11 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         } catch (e) {
             // Rows are always user-owned, so only a user identity has a
             // self-service scope to fall back to.
-            if (!actor.identity || actor.identity.type !== IdentityType.USER) {
+            if (
+                !this.mayActOnOwnAccount(actor) ||
+                !actor.identity ||
+                actor.identity.type !== IdentityType.USER
+            ) {
                 throw e;
             }
 
@@ -112,7 +117,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         });
 
         if (compiled.verdict !== 'post') {
-            const self = actor.identity && actor.identity.type === IdentityType.USER ?
+            const self = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
                 eq('userId', actor.identity.data.id) :
                 null;
 

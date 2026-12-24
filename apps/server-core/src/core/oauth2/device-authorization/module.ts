@@ -19,6 +19,7 @@ import {
     OAuth2SubKind,
     OAuth2TokenGrant,
     isOAuth2AccessDeniedError,
+    unwrapOAuth2Scope,
 } from '@authup/specs';
 import { classifyAuthorizeFailure } from '../authorization/helpers.ts';
 import type { IOAuth2AuthorizationGate, OAuth2AuthorizationGateResult } from '../authorization/types.ts';
@@ -140,6 +141,16 @@ export class OAuth2DeviceAuthorizationService implements IOAuth2DeviceAuthorizat
     async lookup(userCode: unknown, identity: Identity) : Promise<DeviceAuthorizationInfo> {
         const { code, client } = await this.resolve(userCode, identity);
         const scopes = await this.scopeRepository.findByClientId(client.id);
+
+        // A request naming `global` is granted as requested, so the granted
+        // set can exceed the bound rows: the page labels those too.
+        const bound = scopes.map((scope) => scope.name);
+        const unbound = unwrapOAuth2Scope(code.scope ?? '')
+            .filter((name) => !bound.includes(name));
+
+        if (unbound.length > 0) {
+            scopes.push(...await this.scopeRepository.findBuiltInByNames(unbound));
+        }
 
         return {
             client: {

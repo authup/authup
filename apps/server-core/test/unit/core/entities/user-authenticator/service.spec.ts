@@ -1215,6 +1215,18 @@ describe('UserAuthenticatorService', () => {
             expect(await repository.findAllByUser(userId)).toHaveLength(0);
         });
 
+        it('hands a scope-restricted actor nothing through ownership', async () => {
+            const enrolled = await service.enroll({ kind: UserAuthenticatorKind.TOTP }, makeActor());
+
+            const actor = { ...makeActor({ allow: false }), scopeRestricted: true };
+
+            await expect(service.getMany({}, actor, { userId })).rejects.toBeDefined();
+            await expect(service.getOne(enrolled.data.id, actor, { userId })).rejects.toBeDefined();
+            await expect(service.enroll({ kind: UserAuthenticatorKind.TOTP }, actor)).rejects.toBeDefined();
+            await expect(service.delete(enrolled.data.id, actor, { userId })).rejects.toBeDefined();
+            expect(await repository.findAllByUser(userId)).toHaveLength(1);
+        });
+
         it('composes ownership with a compiled conditional as WHERE and skips per-row evaluation', async () => {
             // the own device lives OUTSIDE the compiled realm condition — only
             // the ownership OR-term can include it

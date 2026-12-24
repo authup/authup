@@ -7,9 +7,14 @@
 
 import { randomUUID } from 'node:crypto';
 import { BuiltInPolicyType, PermissionError } from '@authup/access';
-import type { Session, SessionToken } from '@authup/core-kit';
-import { PermissionName } from '@authup/core-kit';
-import { createMasterRealmActor } from '@authup/server-test-kit';
+import type {
+    Identity,
+    Session,
+    SessionToken,
+    User,
+} from '@authup/core-kit';
+import { IdentityType, PermissionName } from '@authup/core-kit';
+import { createDenyAllActor, createMasterRealmActor } from '@authup/server-test-kit';
 import {
     beforeEach,
     describe,
@@ -70,6 +75,20 @@ describe('core/entities/session-token/service', () => {
 
         await expect(service.getOne(token.id, createMasterRealmActor()))
             .rejects.toBeInstanceOf(PermissionError);
+    });
+
+    it('hands a scope-restricted actor nothing through ownership', async () => {
+        const sub = randomUUID();
+        const token = await seedToken(repository, { sub });
+        const actor = {
+            ...createDenyAllActor<Identity>({ type: IdentityType.USER, data: { id: sub } as User }),
+            scopeRestricted: true,
+        };
+
+        await expect(service.getMany({}, actor)).rejects.toBeDefined();
+        await expect(service.getOne(token.id, actor)).rejects.toBeDefined();
+        await expect(service.delete(token.id, actor)).rejects.toBeDefined();
+        await expect(service.deleteMany({ filter: { id: token.id } }, actor)).rejects.toBeDefined();
     });
 
     it('drops a listed token whose session did not load and keeps the candidate total', async () => {

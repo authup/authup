@@ -14,6 +14,7 @@ import {
     OAuth2GrantError,
     OAuth2RequestError,
     OAuth2TokenGrant,
+    unwrapOAuth2Scope,
 } from '@authup/specs';
 import type { IOAuth2ClientRepository } from '../../../client/index.ts';
 import { assertClientGrantAllowed } from '../../../client/index.ts';
@@ -110,6 +111,15 @@ export class OAuth2AuthorizationCodeRequestVerifier implements IOAuth2Authorizat
         const scopeNames = scopes.map((scope) => scope.name);
 
         data.scope = resolveGrantedScope(scopeNames, data.scope);
+
+        // A request naming `global` is granted as requested, so the granted
+        // set can exceed the bound rows: the consent page must show those too.
+        const unbound = unwrapOAuth2Scope(data.scope)
+            .filter((name) => !scopeNames.includes(name));
+
+        if (unbound.length > 0) {
+            scopes.push(...await this.scopeRepository.findBuiltInByNames(unbound));
+        }
 
         // Verified only when the request's redirect_uri matched a registered
         // pattern (pattern-less clients were rejected above). A request without

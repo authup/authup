@@ -12,15 +12,14 @@ import { OAuth2InjectionToken } from '../../src/app/modules/oauth2/constants.ts'
 import type { TestHTTPApplication } from '../app/index.ts';
 
 /**
- * A client bearing the admin's own access token re-signed with `scope`, which
- * by default withholds `global`, so it is answered as a scope-restricted bearer:
- * its identity, holding no grant. `payload` names the subject, `token` is the
+ * A client bearing `accessToken` re-signed with `scope`, which by default
+ * withholds `global`, so it is answered as a scope-restricted bearer: its
+ * identity, holding no grant. `payload` names the subject, `token` is the
  * re-signed access token itself.
  */
-export async function createScopeRestrictedClient(suite: TestHTTPApplication, scope = 'openid') {
-    const grant = await suite.client.token.createWithPassword({ username: 'admin', password: 'start123' });
+export async function restrictTokenScope(suite: TestHTTPApplication, accessToken: string, scope = 'openid') {
     const payload = await suite.client.token.introspect(
-        { token: grant.access_token },
+        { token: accessToken },
         { authorizationHeaderInherit: true },
     );
 
@@ -47,4 +46,13 @@ export async function createScopeRestrictedClient(suite: TestHTTPApplication, sc
         payload,
         token,
     };
+}
+
+/**
+ * {@link restrictTokenScope} over a fresh access token of the admin.
+ */
+export async function createScopeRestrictedClient(suite: TestHTTPApplication, scope = 'openid') {
+    const grant = await suite.client.token.createWithPassword({ username: 'admin', password: 'start123' });
+
+    return restrictTokenScope(suite, grant.access_token, scope);
 }

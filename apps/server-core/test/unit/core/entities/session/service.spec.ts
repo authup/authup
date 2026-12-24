@@ -185,6 +185,17 @@ describe('SessionService', () => {
             expect((actor.permissionEvaluator as FakePermissionEvaluator).preEvaluateCalls).toHaveLength(0);
         });
 
+        it('hands a scope-restricted actor nothing through ownership', async () => {
+            const session = seedOwn();
+            const actor = { ...makeActor({ allow: false }), scopeRestricted: true };
+
+            await expect(service.getMany({}, actor)).rejects.toBeDefined();
+            await expect(service.getOne(session.id, actor)).rejects.toBeDefined();
+            await expect(service.delete(session.id, actor)).rejects.toBeDefined();
+            await expect(service.deleteMany(actor)).rejects.toBeDefined();
+            expect(await repository.findOneById(session.id)).not.toBeNull();
+        });
+
         it("denies reading another subject's session without permission", async () => {
             const session = seedOther();
             const actor = makeActor({ allow: false });

@@ -10,11 +10,16 @@ import { deserializeOAuth2Scope } from '@authup/specs';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { ITranslateT } from '@ilingo/vue';
+import { VCIcon } from '@vuecs/icon';
 import { injectHTTPClient } from '@authup/client-web-kit';
 import AuthorizeScope from './AuthorizeScope.vue';
 
 export default defineComponent({
-    components: { AuthorizeScope, ITranslateT },
+    components: {
+        AuthorizeScope,
+        ITranslateT,
+        VCIcon,
+    },
     props: {
         client: {
             type: Object as PropType<Client>,
@@ -60,15 +65,25 @@ export default defineComponent({
         Promise.resolve()
             .then(() => resolveScopesAvailable());
 
+        // A granted scope without a row (one the client is not bound to and
+        // no built-in row names) is still part of what the user approves.
+        const scopesUnresolved = computed<string[]>(() => {
+            const known = new Set(scopesAvailableNormalized.value.map((scope) => scope.name));
+
+            return Array.from(new Set(scopesRequestedNormalized.value))
+                .filter((name) => name.length > 0 && !known.has(name));
+        });
+
         return {
             scopesRequestedNormalized,
             scopesAvailableNormalized,
+            scopesUnresolved,
         };
     },
 });
 </script>
 <template>
-    <div v-if="scopesAvailableNormalized.length > 0">
+    <div v-if="scopesAvailableNormalized.length > 0 || scopesUnresolved.length > 0">
         <div>
             <ITranslateT path="authupClient.scopeGrantIntro">
                 <template #client>
@@ -86,6 +101,22 @@ export default defineComponent({
                     class="flex flex-row gap-1"
                     :requested="scopesRequestedNormalized"
                 />
+            </template>
+            <template
+                v-for="name in scopesUnresolved"
+                :key="name"
+            >
+                <div class="flex flex-row gap-1">
+                    <div class="text-center">
+                        <VCIcon
+                            name="fa6-solid:check"
+                            class="text-success-600"
+                        />
+                    </div>
+                    <div>
+                        <strong>{{ name }}</strong>
+                    </div>
+                </div>
             </template>
         </div>
     </div>

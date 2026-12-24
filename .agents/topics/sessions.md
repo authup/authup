@@ -13,7 +13,8 @@ creation.
 identity.type`. The subject is polymorphic (user or client), which is why
 `SESSION_READ` / `SESSION_DELETE` exist instead of reusing `USER_*` /
 `CLIENT_*`. `admin` holds both at `any`, `realm_admin` read at `ownOrNull` and
-delete at `own`.
+delete at `own`. "Own" below needs a token with `global`
+(authorization.md -> *The grants*).
 
 - `GET /sessions`: without `SESSION_READ` the caller is force-scoped to its
   own sessions through a repository `andWhere` a filter cannot override. With

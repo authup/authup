@@ -6,7 +6,9 @@
  */
 
 import type { ClientScope, Scope } from '@authup/core-kit';
+import { In, IsNull } from 'typeorm';
 import type { Repository } from 'typeorm';
+import { ScopeEntity } from '../../../../../adapters/database/domains/index.ts';
 import type { IOAuth2ScopeRepository } from '../../../../../core/index.ts';
 
 export class OAuth2ScopeRepository implements IOAuth2ScopeRepository {
@@ -25,5 +27,19 @@ export class OAuth2ScopeRepository implements IOAuth2ScopeRepository {
         });
 
         return clientScopes.map((clientScope) => clientScope.scope);
+    }
+
+    async findBuiltInByNames(names: string[]): Promise<Scope[]> {
+        if (names.length === 0) {
+            return [];
+        }
+
+        return this.repository.manager.getRepository(ScopeEntity).find({
+            where: {
+                name: In(names),
+                realmId: IsNull(),
+                builtIn: true,
+            },
+        });
     }
 }

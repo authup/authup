@@ -26,6 +26,7 @@ import {
     createFakeRealm,
     createFakeUser,
     httpRequest,
+    restrictTokenScope,
 } from '../../../../../utils/index.ts';
 import { createTestApplication } from '../../../../../app/index.ts';
 
@@ -295,6 +296,31 @@ describe('identity-provider link flow', () => {
         const response = await httpRequest(suite, 'POST', `identity-providers/${provider.id}/link-request`, { headers: { 'user-agent': USER_AGENT } });
 
         expect(response.status).toEqual(401);
+    });
+
+    it('refuses a link-request from a token without the global scope', async () => {
+        const { token } = await restrictTokenScope(suite, userToken, 'openid');
+
+        const response = await httpRequest(suite, 'POST', `identity-providers/${provider.id}/link-request`, {
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'user-agent': USER_AGENT,
+            },
+        });
+
+        expect(response.status).toEqual(403);
+    });
+
+    it('refuses a confirmation from a token without the global scope', async () => {
+        const { token } = await restrictTokenScope(suite, userToken, 'openid');
+        const { state } = await requestLink(userToken);
+        const target = await completeCallback(state);
+
+        // the same user and external identity as the link above, which a
+        // confirmation with the global scope answers 200 for
+        const response = await confirmLink(handleOf(target), token);
+
+        expect(response.status).toEqual(403);
     });
 
     it('rejects a link-request for a provider of another realm', async () => {

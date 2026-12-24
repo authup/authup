@@ -620,6 +620,22 @@ describe('src/http/controllers/workflows/device-authorization', () => {
         expect(body.scope.split(' ').sort()).toEqual([ScopeName.GLOBAL, ScopeName.OPEN_ID]);
     });
 
+    it('should answer the lookup with the record of a granted scope the client is not bound to', async () => {
+        const client = await createPublicClient({}, [ScopeName.OPEN_ID]);
+        const response = await request({ client_id: client.id, scope: `${ScopeName.OPEN_ID} ${ScopeName.GLOBAL}` });
+        const { user_code: userCode } = await response.json();
+        const { accessToken } = await createUserBearer();
+
+        const lookup = await verify('lookup', accessToken, { user_code: userCode });
+
+        expect(lookup.status).toEqual(200);
+
+        const body = await lookup.json();
+
+        expect(body.scope.split(' ').sort()).toEqual([ScopeName.GLOBAL, ScopeName.OPEN_ID]);
+        expect(body.scopes.map((scope: Scope) => scope.name).sort()).toEqual([ScopeName.GLOBAL, ScopeName.OPEN_ID]);
+    });
+
     it('should answer the lookup with the scope records bound to the client and keep an unknown name in the scope string', async () => {
         const client = await createPublicClient();
         const response = await request({ client_id: client.id, scope: `${ScopeName.GLOBAL} ${ScopeName.OPEN_ID} reports` });

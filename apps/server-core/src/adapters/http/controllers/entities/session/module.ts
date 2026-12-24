@@ -137,7 +137,11 @@ export class SessionController {
             return { active: false };
         }
 
-        const actor = buildActorContext(event);
+        // The session the credential itself names, read to describe that
+        // credential (like `POST /token/introspect` of the own token), so a
+        // bearer without `global` is answered too: its claims are narrowed
+        // by its scopes and it reports no grant.
+        const actor = { ...buildActorContext(event), scopeRestricted: false };
         const session = await this.service.getOne(sessionId, actor);
 
         if (!session) {

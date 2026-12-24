@@ -172,7 +172,8 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
     }
 
     protected isOwnedBy(entity: UserAuthenticator, actor: ActorContext): boolean {
-        return !!actor.identity &&
+        return this.mayActOnOwnAccount(actor) &&
+            !!actor.identity &&
             actor.identity.type === IdentityType.USER &&
             entity.userId === actor.identity.data.id;
     }
@@ -197,6 +198,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         options: { userId?: string } = {},
     ): Promise<EntityRepositoryFindManyResult<UserAuthenticator>> {
         const isSelf = !!options.userId &&
+            this.mayActOnOwnAccount(actor) &&
             !!actor.identity &&
             actor.identity.type === IdentityType.USER &&
             actor.identity.data.id === options.userId;
@@ -218,7 +220,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             await actor.permissionEvaluator.compile({ name: PermissionName.USER_AUTHENTICATOR_READ });
 
         if (compiled.verdict !== 'post') {
-            const ownership = actor.identity && actor.identity.type === IdentityType.USER ?
+            const ownership = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
                 eq('userId', actor.identity.data.id) :
                 null;
 
@@ -333,7 +335,8 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         // signed). Those are self-enrollment only (Keycloak/Okta/Authentik don't
         // hand a user's factor secret to an admin either); an admin resets another
         // user's MFA by DELETING it, and the user re-enrolls.
-        const isSelfEnrollment = !!actor.identity &&
+        const isSelfEnrollment = this.mayActOnOwnAccount(actor) &&
+            !!actor.identity &&
             actor.identity.type === IdentityType.USER &&
             actor.identity.data.id === user.id;
 
@@ -486,15 +489,19 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             actor.identity.data as User :
             undefined;
 
-        if (!userId || (actorUser && actorUser.id === userId)) {
-            if (!actorUser) {
-                throw new AuthupError({ code: ErrorCode.IDENTITY_UNAUTHORIZED, message: 'Authentication required.' });
-            }
+        if (!userId && !actorUser) {
+            throw new AuthupError({ code: ErrorCode.IDENTITY_UNAUTHORIZED, message: 'Authentication required.' });
+        }
 
+        if (
+            actorUser &&
+            (!userId || actorUser.id === userId) &&
+            this.mayActOnOwnAccount(actor)
+        ) {
             return actorUser;
         }
 
-        const target = await this.userRepository.findOneById(userId);
+        const target = await this.userRepository.findOneById(userId || actorUser!.id);
 
         if (!target) {
             throw new EntityNotFoundError();

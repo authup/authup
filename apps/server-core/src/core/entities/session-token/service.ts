@@ -74,7 +74,8 @@ export class SessionTokenService extends AbstractEntityService implements ISessi
     protected isOwnedBy(entity: SessionToken, actor: ActorContext): boolean {
         const session = entity.session as Session | undefined;
 
-        return !!actor.identity &&
+        return this.mayActOnOwnAccount(actor) &&
+            !!actor.identity &&
             !!session &&
             session.sub === actor.identity.data.id &&
             session.subKind === actor.identity.type;
@@ -138,7 +139,7 @@ export class SessionTokenService extends AbstractEntityService implements ISessi
         try {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.SESSION_READ });
         } catch (e) {
-            if (!actor.identity) {
+            if (!this.mayActOnOwnAccount(actor)) {
                 throw e;
             }
 
@@ -237,7 +238,11 @@ export class SessionTokenService extends AbstractEntityService implements ISessi
 
         try {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.SESSION_DELETE });
-        } catch {
+        } catch (e) {
+            if (!this.mayActOnOwnAccount(actor)) {
+                throw e;
+            }
+
             canDeleteAll = false;
         }
 

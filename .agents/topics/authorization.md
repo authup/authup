@@ -141,6 +141,11 @@ the endpoints cannot drift.
   path (`useRequestPolicyGrants`, #3723). Rejected: reporting the full set and leaving the
   scope rule to consumers (a consumer forgetting it allows what the server denies).
 - No foreign-subject form exists; an admin lens over another identity needs its own gate.
+- Without `global` the own-ACCOUNT shortcuts deny too (403, lists included): the own-row
+  branches of sessions, session tokens, consents, linked accounts, events and authenticators
+  ask `mayActOnOwnAccount` over `ActorContext.scopeRestricted`, and the link routes carry
+  `ForceGlobalScopeMiddleware`. Deliberately open: the own user and client record reads,
+  `/userinfo`, and `GET /sessions/@me/introspect` (it describes the request's own token) (#4199).
 
 **`createAuthorizationEvaluator({ catalog, grants?, identity? }, { validators?, evaluators? })`**
 rebuilds the server's raw `Grant` model and runs the same aggregation and

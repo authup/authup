@@ -376,6 +376,15 @@ describe('ConsentService', () => {
             expect((actor.permissionEvaluator as FakePermissionEvaluator).preEvaluateCalls).toHaveLength(0);
         });
 
+        it('hands a scope-restricted actor nothing through ownership', async () => {
+            const consent = seedOwn();
+            const actor = { ...withIdentity(createDenyAllActor()), scopeRestricted: true };
+
+            await expect(service.getMany({}, actor)).rejects.toBeDefined();
+            await expect(service.getOne(consent.id, actor)).rejects.toBeDefined();
+            await expect(service.delete(consent.id, actor)).rejects.toBeDefined();
+        });
+
         it("denies reading another subject's consent without permission", async () => {
             const consent = seedOther();
             const actor = withIdentity(createDenyAllActor());
