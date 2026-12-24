@@ -58,10 +58,10 @@ function readDefinitionOwner(options: ScopeQueryOptions): Pick<ScopeQueryOptions
 }
 
 /**
- * The pre-gate of a collection read. `false` means it failed and the read
- * narrows to the ownership term instead of refusing.
+ * The pre-gate of a collection read. It answers the ownership term a failed
+ * pre-gate narrows the read to instead of refusing, `null` when it passed.
  */
-async function passesPreGate(evaluator: IPermissionEvaluator, options: ScopeQueryOptions): Promise<boolean> {
+async function runPreGate(evaluator: IPermissionEvaluator, options: ScopeQueryOptions): Promise<ICondition | null> {
     try {
         // The definition owner goes to both calls: a pre-gate looking up the
         // global definition would refuse a grant of an owned one.
@@ -71,23 +71,23 @@ async function passesPreGate(evaluator: IPermissionEvaluator, options: ScopeQuer
             throw e;
         }
 
-        return false;
+        return options.ownership;
     }
 
-    return true;
+    return null;
 }
 
 async function lowerScope(
     query: IQuery,
     evaluator: IPermissionEvaluator,
     options: ScopeQueryOptions,
-    passed: boolean,
+    narrowed: ICondition | null,
 ): Promise<ScopedQuery> {
     const ownership = options.ownership ?? null;
 
-    if (!passed) {
+    if (narrowed) {
         return {
-            query: appendQueryConditions(query, ...(ownership ? [ownership] : [])),
+            query: appendQueryConditions(query, narrowed),
             post: false,
             ownership,
         };
@@ -159,7 +159,7 @@ export async function scopeQuery(
     evaluator: IPermissionEvaluator,
     options: ScopeQueryOptions,
 ): Promise<ScopedQuery> {
-    return lowerScope(query, evaluator, options, await passesPreGate(evaluator, options));
+    return lowerScope(query, evaluator, options, await runPreGate(evaluator, options));
 }
 
 /**
@@ -173,20 +173,20 @@ export async function readScoped<R extends ScopedReadPage, C = undefined>(
     evaluator: IPermissionEvaluator,
     options: ScopedReadOptions<R, C>,
 ): Promise<R> {
-    const passed = await passesPreGate(evaluator, options);
+    const narrowed = await runPreGate(evaluator, options);
     const scope = await lowerScope(
         typeof query === 'function' ? await query() : query,
         evaluator,
         options,
-        passed,
+        narrowed,
     );
 
-    const page = await options.find(scope.query, scope);
+    const page = await options.find(scope.query);
 
     let { data } = page;
 
     if (scope.post) {
-        const context = options.prepare ? await options.prepare(data, scope) : undefined;
+        const context = options.prepare ? await options.prepare(data) : undefined;
         const reached: ScopedReadRow<R>[] = [];
 
         for (const row of data) {

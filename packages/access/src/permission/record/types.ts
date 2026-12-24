@@ -155,16 +155,20 @@ export type ScopedReadPage<T = unknown> = {
 
 export type ScopedReadRow<R extends ScopedReadPage> = R['data'][number];
 
-export type ScopedReadOptions<R extends ScopedReadPage, C = undefined> = ScopeQueryOptions & {
+/**
+ * No ownership term: the per-row check of a `post` verdict has no notion of
+ * the actor's own rows and would drop them.
+ */
+export type ScopedReadOptions<R extends ScopedReadPage, C = undefined> = Omit<ScopeQueryOptions, 'ownership' | 'selfService'> & {
     /**
      * Run the scoped query.
      */
-    find: (query: IQuery, scope: ScopedQuery) => Promise<R>,
+    find: (query: IQuery) => Promise<R>,
     /**
      * Runs once per fetched page before its rows are checked, on a `post`
      * verdict only. What it answers is handed to every `record` call.
      */
-    prepare?: (rows: ScopedReadRow<R>[], scope: ScopedQuery) => Promise<C>,
+    prepare?: (rows: ScopedReadRow<R>[]) => Promise<C>,
     /**
      * How the per-row check of a `post` verdict reads one row. The check
      * evaluates `names` as a disjunction.

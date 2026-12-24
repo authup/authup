@@ -472,7 +472,11 @@ describe('readScoped', () => {
         { id: 'c', realmId: 'r1' },
     ];
 
-    function read(evaluator: IPermissionEvaluator, query: IQuery | (() => Promise<IQuery>) = new Query({})) {
+    function read(
+        evaluator: IPermissionEvaluator,
+        query: IQuery | (() => Promise<IQuery>) = new Query({}),
+        owner: { realmId?: string | null, clientId?: string | null } = {},
+    ) {
         const calls = {
             found: [] as IQuery[],
             prepared: [] as Row[][],
@@ -481,6 +485,7 @@ describe('readScoped', () => {
 
         const result = readScoped(query, evaluator, {
             names: NAMES,
+            ...owner,
             find: async (scoped) => {
                 calls.found.push(scoped);
 
@@ -544,9 +549,26 @@ describe('readScoped', () => {
 
         expect(await result).toEqual({ data: [rows[0], rows[2]], meta: { total: 3 } });
         expect(calls.prepared).toEqual([rows]);
-        expect(calls.finished).toEqual([[rows[0], rows[2]]]);
         expect(evaluator.evaluateOneOfCalls.map((call) => call.name)).toEqual([NAMES, NAMES, NAMES]);
         expect(evaluator.evaluateOneOfCalls[1]!.data?.get('attributes')).toEqual({ ...rows[1], context: 'context' });
+    });
+
+    it('finishes only the rows a post verdict reached', async () => {
+        const { calls, result } = read(createRowEvaluator({ verdict: 'post' }));
+
+        await result;
+
+        expect(calls.finished).toEqual([[rows[0], rows[2]]]);
+    });
+
+    it('checks each row under the owner of the permission definition', async () => {
+        const evaluator = createRowEvaluator({ verdict: 'post' });
+        const { result } = read(evaluator, new Query({}), { realmId: 'r9', clientId: 'c9' });
+
+        await result;
+
+        expect(evaluator.evaluateOneOfCalls.map((call) => [call.realmId, call.clientId]))
+            .toEqual([['r9', 'c9'], ['r9', 'c9'], ['r9', 'c9']]);
     });
 
     it('refuses before a query given as a function is resolved', async () => {
