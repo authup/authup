@@ -271,7 +271,7 @@ export class ProvisionerModule implements IModule {
             policyRepository,
             permissionRepository,
             pathRepository,
-            declaredGlobalPermissions: (data.permissions ?? [])
+            globalPermissions: (data.permissions ?? [])
                 .filter((entry) => !entry.attributes.realmId &&
                     !entry.attributes.clientId &&
                     !!entry.attributes.name)

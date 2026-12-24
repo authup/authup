@@ -31,7 +31,7 @@ export type RoleProvisioningSynchronizerContext = {
      * `relations.globalPermissionsDeclaredOnly`; without it that wildcard
      * covers nothing.
      */
-    declaredGlobalPermissions?: string[],
+    globalPermissions?: string[],
 
     /**
      * Resolves the clients a `relations.clientPermissions` entry names.

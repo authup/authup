@@ -1121,9 +1121,12 @@ This creates a `realm_admin` role that:
 ### Limiting what `realm_admin` receives
 
 The built-in `realm_admin` role is declared with `globalPermissions: ['*']` and
-`globalPermissionsDeclaredOnly: true`. It therefore receives the built-in
-permissions and every global permission a provisioning file declares, and none
-that was created through the API.
+`globalPermissionsDeclaredOnly: true`. A start therefore binds it to the
+built-in permissions and to every global permission a provisioning file
+declares, and to none that only exists because it was created through the API.
+A permission created through the API is bound once a file declares its name,
+and a binding that already exists is kept: the wildcard adds bindings and takes
+none away.
 
 A file that declares `realm_admin` again is merged with the built-in
 declaration, so it only names what differs:
@@ -1148,7 +1151,9 @@ roles:
 
 Both keys are applied to a binding that already exists: an excluded permission
 is taken away from the role on the next start, and a permission named in
-`globalPermissionsRealmScopeOverrides` gets the reach declared there. This
+`globalPermissionsRealmScopeOverrides` gets the reach declared there, also when
+the wildcard would not bind that permission. An exclusion names permissions;
+`'*'` is refused there. This
 holds for every role whose relations are applied (see
 [Strategies](#strategies)), not only for `realm_admin`. A binding that no key
 names is left as it is.

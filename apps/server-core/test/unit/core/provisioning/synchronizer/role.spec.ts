@@ -192,7 +192,7 @@ describe('core/provisioning/synchronizer/role', () => {
     });
 
     describe('declared-only wildcard', () => {
-        function buildSynchronizer(declaredGlobalPermissions?: string[]) {
+        function buildSynchronizer(globalPermissions?: string[]) {
             return new RoleProvisioningSynchronizer({
                 repository: roleRepository,
                 clientRepository: new FakeClientRepository(),
@@ -201,7 +201,7 @@ describe('core/provisioning/synchronizer/role', () => {
                     FakeEntityRepository<Permission> & IPermissionRepository,
                 rolePermissionRepository: rolePermissionRepository as
                     FakeEntityRepository<RolePermission> & IRolePermissionRepository,
-                declaredGlobalPermissions,
+                globalPermissions,
             });
         }
 
@@ -238,6 +238,39 @@ describe('core/provisioning/synchronizer/role', () => {
 
             expect(rolePermissionRepository.getAll()).toEqual([
                 expect.objectContaining({ permissionId: undeclared.id }),
+            ]);
+        });
+
+        it('should correct the reach of an existing binding of an undeclared permission an override names', async () => {
+            const role = roleRepository.seed({
+                name: 'ops',
+                realmId,
+                clientId: null,
+            });
+            const undeclared = permissionRepository.seed({
+                name: 'created_by_api',
+                realmId: null,
+                clientId: null,
+            });
+
+            rolePermissionRepository.seed({
+                roleId: role.id,
+                permissionId: undeclared.id,
+                realmScope: 'any',
+            });
+
+            await buildSynchronizer([]).synchronize({
+                strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                attributes: { name: 'ops', realmId },
+                relations: {
+                    globalPermissions: ['*'],
+                    globalPermissionsDeclaredOnly: true,
+                    globalPermissionsRealmScopeOverrides: { own: ['Created_By_API'] },
+                },
+            } as RoleProvisioningEntity);
+
+            expect(rolePermissionRepository.getAll()).toEqual([
+                expect.objectContaining({ permissionId: undeclared.id, realmScope: 'own' }),
             ]);
         });
 

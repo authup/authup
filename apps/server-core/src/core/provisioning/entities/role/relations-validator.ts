@@ -35,7 +35,10 @@ export class RoleProvisioningRelationsValidator extends Container<RoleProvisioni
         ));
 
         this.mount('globalPermissionsExclude', { optional: true }, createValidator(
-            z.array(z.string()),
+            z.array(z.string().refine(
+                (name) => name.trim() !== '*',
+                { error: 'An exclusion names a permission; the wildcard is not one.' },
+            )),
         ));
 
         this.mount('globalPermissionsDeclaredOnly', { optional: true }, createValidator(
