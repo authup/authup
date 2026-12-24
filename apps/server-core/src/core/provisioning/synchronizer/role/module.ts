@@ -197,12 +197,18 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
         }
 
         if (relations.globalPermissionsExclude && relations.globalPermissionsExclude.length > 0) {
-            const excludeSet = new Set(relations.globalPermissionsExclude);
+            // names only: `*` is no exclusion, and resolving it here would
+            // take every binding of the role away
+            const excludeSet = new Set(
+                relations.globalPermissionsExclude
+                    .map((name) => name.trim().toLowerCase())
+                    .filter((name) => name !== '*'),
+            );
 
             globalPermissions = globalPermissions.filter((p) => !excludeSet.has(p.name));
 
             // an exclusion declared after the binding was written takes it away
-            for (const permission of await this.permissionResolver.resolveGlobal(relations.globalPermissionsExclude)) {
+            for (const permission of await this.permissionResolver.resolveGlobal([...excludeSet])) {
                 const existing = await this.rolePermissionRepository.findOneBy({
                     roleId: attributes.id,
                     permissionId: permission.id,
@@ -225,13 +231,14 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
             for (const permission of permissions) {
                 const extra: Record<string, unknown> = {};
 
-                if (defaultScope) {
-                    extra.realmScope = overrides.get(permission.name) ?? defaultScope;
-                }
-
                 // a reach declared for this permission by name is reasserted on
                 // a binding that exists; the role's default reach is not
                 const override = overrides.get(permission.name);
+                const realmScope = override ?? defaultScope;
+
+                if (realmScope) {
+                    extra.realmScope = realmScope;
+                }
 
                 if (override) {
                     const existing = await this.rolePermissionRepository.findOneBy({

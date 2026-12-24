@@ -271,6 +271,48 @@ describe('core/provisioning/synchronizer/role', () => {
             expect(rolePermissionRepository.getAll()).toHaveLength(0);
         });
 
+        it('should keep every binding when the exclusion names the wildcard', async () => {
+            const role = roleRepository.seed({
+                name: 'ops',
+                realmId,
+                clientId: null,
+            });
+            const permission = await permissionRepository.findOneBy({ name: 'realm_update' });
+
+            rolePermissionRepository.seed({
+                roleId: role.id,
+                permissionId: permission!.id,
+                realmScope: 'any',
+            });
+
+            await synchronizer.synchronize({
+                strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                attributes: { name: 'ops', realmId },
+                relations: {
+                    globalPermissions: ['*'],
+                    globalPermissionsExclude: ['*'],
+                },
+            } as RoleProvisioningEntity);
+
+            expect(rolePermissionRepository.getAll()).toEqual([
+                expect.objectContaining({ realmScope: 'any' }),
+            ]);
+        });
+
+        it('should stamp an overridden reach on a new binding when the role declares no default', async () => {
+            await synchronizer.synchronize({
+                attributes: { name: 'ops', realmId },
+                relations: {
+                    globalPermissions: ['*'],
+                    globalPermissionsRealmScopeOverrides: { ownOrNull: ['realm_update'] },
+                },
+            } as RoleProvisioningEntity);
+
+            expect(rolePermissionRepository.getAll()).toEqual([
+                expect.objectContaining({ realmScope: 'ownOrNull' }),
+            ]);
+        });
+
         it('should keep the binding of an excluded permission under createOnly', async () => {
             const role = roleRepository.seed({
                 name: 'ops',
