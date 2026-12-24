@@ -6,5 +6,6 @@
  */
 
 export * from './check.ts';
+export * from './tls.ts';
 export * from './types.ts';
 export * from './validator.ts';
