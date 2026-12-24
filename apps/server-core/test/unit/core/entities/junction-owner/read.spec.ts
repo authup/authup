@@ -97,7 +97,7 @@ describe('core/entities/junction-owner/read', () => {
             .toEqual([clientId, clientId]);
     });
 
-    it('names no owner for a junction that binds no owned definition', async () => {
+    it('names no client for a junction that binds no owned definition', async () => {
         const actor = createAllowAllActor();
 
         repository.seed({ roleId });

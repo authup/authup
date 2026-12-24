@@ -144,7 +144,7 @@ export class IdentityPermissionProvider implements IIdentityPermissionProvider {
             const reached = await reachesRecord(actor.permissionEvaluator.narrowGrants([manager.binding]), {
                 name: PermissionName.PERMISSION_UPDATE,
                 realm: permission.realmId ?? null,
-                owner: permission.clientId ?? null,
+                client: permission.clientId ?? null,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: permission },
             });
 

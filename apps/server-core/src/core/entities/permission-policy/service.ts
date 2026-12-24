@@ -88,7 +88,7 @@ export class PermissionPolicyService extends JunctionEntityService implements IP
         await evaluateRecordOneOf(actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realm: this.junctionResourceRealm(entity),
-            owner: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
+            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
         });
 
@@ -132,7 +132,7 @@ export class PermissionPolicyService extends JunctionEntityService implements IP
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.PERMISSION_UPDATE,
             realm: this.junctionResourceRealm(validated),
-            owner: this.junctionOwner(validated),
+            client: this.junctionOwner(validated),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(validated) },
         });
 
@@ -159,7 +159,7 @@ export class PermissionPolicyService extends JunctionEntityService implements IP
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.PERMISSION_UPDATE,
             realm: this.junctionResourceRealm(entity),
-            owner: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
+            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
         });
 

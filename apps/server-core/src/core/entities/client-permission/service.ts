@@ -96,7 +96,7 @@ export class ClientPermissionService extends JunctionEntityService implements IC
         await evaluateRecordOneOf(actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realm: this.junctionResourceRealm(entity),
-            owner: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
+            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
         });
 
@@ -142,7 +142,7 @@ export class ClientPermissionService extends JunctionEntityService implements IC
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.CLIENT_PERMISSION_CREATE,
             realm: this.junctionResourceRealm(validated),
-            owner: this.junctionOwner(validated),
+            client: this.junctionOwner(validated),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(validated) },
         });
 
@@ -193,7 +193,7 @@ export class ClientPermissionService extends JunctionEntityService implements IC
             this.junctionAttributes(merged),
             {
                 realm: (row) => this.junctionResourceRealm(row),
-                owner: () => permission?.clientId ?? null,
+                client: () => permission?.clientId ?? null,
             },
         );
 
@@ -215,7 +215,7 @@ export class ClientPermissionService extends JunctionEntityService implements IC
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.CLIENT_PERMISSION_DELETE,
             realm: this.junctionResourceRealm(entity),
-            owner: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
+            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
         });
 

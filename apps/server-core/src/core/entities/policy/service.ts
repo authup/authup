@@ -168,7 +168,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             execute: (scoped) => this.repository.findMany(scoped),
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
-                owner: row.clientId ?? null,
+                client: row.clientId ?? null,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
                     [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, scope.query),
@@ -199,7 +199,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         await evaluateRecordOneOf(actor.permissionEvaluator, {
             name: PERMISSION_NAMES,
             realm: entity.realmId,
-            owner: entity.clientId ?? null,
+            client: entity.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
         });
 
@@ -212,7 +212,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                     await evaluateRecordOneOf(actor.permissionEvaluator, {
                         name: PERMISSION_NAMES,
                         realm: node.realmId,
-                        owner: node.clientId ?? null,
+                        client: node.clientId ?? null,
                         data: { [BuiltInPolicyType.ATTRIBUTES]: node },
                     });
 
@@ -323,7 +323,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.PERMISSION_CREATE,
             realm: validated.realmId ?? null,
-            owner: validated.clientId ?? null,
+            client: validated.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: validated },
         });
 
@@ -408,7 +408,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 applyUpdate({ ...stored }, validated),
                 {
                     realm: (row) => row.realmId,
-                    owner: (row) => row.clientId ?? null,
+                    client: (row) => row.clientId ?? null,
                 },
             );
 
@@ -483,7 +483,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.PERMISSION_UPDATE,
             realm: parent.realmId ?? null,
-            owner: parent.clientId ?? null,
+            client: parent.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: parent },
         });
 
@@ -512,7 +512,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             await evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.PERMISSION_CREATE,
                 realm: child.realmId,
-                owner: child.clientId,
+                client: child.clientId,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: child },
             });
 
@@ -617,7 +617,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             await evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.PERMISSION_DELETE,
                 realm: stored.realmId,
-                owner: stored.clientId ?? null,
+                client: stored.clientId ?? null,
                 data: { [BuiltInPolicyType.ATTRIBUTES]: stored },
             });
 
@@ -633,7 +633,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 await evaluateRecord(actor.permissionEvaluator, {
                     name: PermissionName.PERMISSION_DELETE,
                     realm: descendant.realmId ?? null,
-                    owner: descendant.clientId ?? null,
+                    client: descendant.clientId ?? null,
                     data: { [BuiltInPolicyType.ATTRIBUTES]: descendant },
                 });
             }

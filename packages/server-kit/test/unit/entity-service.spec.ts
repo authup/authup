@@ -55,7 +55,7 @@ describe('AbstractEntityService.evaluateUpdate (#3654)', () => {
         expect(calls.map((c) => c.data?.get(BuiltInPolicyType.REALM_MATCH))).toEqual(['stored', 'next']);
     });
 
-    it('should forward the owner resolver to each row, and leave it absent without one', async () => {
+    it('should forward the client resolver to each row, and leave it absent without one', async () => {
         const calls: PermissionEvaluationContext[] = [];
 
         await new Service().run(
@@ -63,7 +63,7 @@ describe('AbstractEntityService.evaluateUpdate (#3654)', () => {
             'client_update',
             { clientId: 'stored', realmId: null },
             { clientId: 'next', realmId: null },
-            { realm: (row) => row.realmId, owner: (row) => row.clientId },
+            { realm: (row) => row.realmId, client: (row) => row.clientId },
         );
         await new Service().run(
             createActor(calls),

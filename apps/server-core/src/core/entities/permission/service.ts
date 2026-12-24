@@ -123,7 +123,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
             execute: (scoped) => this.repository.findMany(scoped),
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
-                owner: row.clientId ?? null,
+                client: row.clientId ?? null,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
                     [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, scope.query),
@@ -154,7 +154,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
         await evaluateRecordOneOf(actor.permissionEvaluator, {
             name: PERMISSION_NAMES,
             realm: entity.realmId,
-            owner: entity.clientId ?? null,
+            client: entity.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
         });
 
@@ -241,7 +241,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
                 { ...entity, ...validated },
                 {
                     realm: (row) => row.realmId,
-                    owner: (row) => row.clientId ?? null,
+                    client: (row) => row.clientId ?? null,
                 },
             );
 
@@ -271,7 +271,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.PERMISSION_CREATE,
             realm,
-            owner: validated.clientId ?? null,
+            client: validated.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: { ...validated, realmId: realm } },
         });
 
@@ -336,7 +336,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.PERMISSION_DELETE,
             realm: entity.realmId,
-            owner: entity.clientId ?? null,
+            client: entity.clientId ?? null,
             data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
         });
 

@@ -44,7 +44,7 @@ export type JunctionReadOptions<T extends Record<string, any>> = {
     ownerRealmKey: string,
     /**
      * Set when the junction binds a definition a client can own: its owner
-     * is then the owner of each row's check.
+     * is then the `client` of each row's check.
      */
     definition?: JunctionDefinition,
     realm: (row: T) => string | null | false,

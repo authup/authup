@@ -170,7 +170,7 @@ describe('src/permission/record', () => {
         })).rejects.toThrow('event_read');
     });
 
-    describe('owner', () => {
+    describe('client', () => {
         const ownerA = 'c641912c-21e5-4cb4-84b6-169e2b2bb031';
         const ownerB = 'c641912c-21e5-4cb4-84b6-169e2b2bb032';
 
@@ -185,18 +185,18 @@ describe('src/permission/record', () => {
             return { calls, evaluator };
         }
 
-        it('sets clientMatch from the owner, null included, and leaves it absent without one', async () => {
+        it('sets clientMatch from the owning client, null included, and leaves it absent without one', async () => {
             const { calls, evaluator } = recorder();
 
             await evaluateRecord(evaluator, {
                 name: 'event_read',
                 realm: realmA,
-                owner: ownerA,
+                client: ownerA,
             });
             await evaluateRecord(evaluator, {
                 name: 'event_read',
                 realm: realmA,
-                owner: null,
+                client: null,
             });
             await evaluateRecord(evaluator, { name: 'event_read', realm: realmA });
 
@@ -212,18 +212,18 @@ describe('src/permission/record', () => {
             await expect(evaluateRecord(evaluator, {
                 name: 'event_read',
                 realm: realmA,
-                owner: ownerA,
+                client: ownerA,
                 data: { [BuiltInPolicyType.CLIENT_MATCH]: ownerB },
             })).rejects.toThrow('must not carry clientMatch');
         });
 
-        it('applies each update target its own owner', async () => {
+        it('applies each update target its own client', async () => {
             const { calls, evaluator } = recorder();
 
             await evaluateRecordUpdate(evaluator, {
                 name: 'event_read',
-                current: { realm: realmA, owner: ownerA },
-                next: { realm: realmA, owner: ownerB },
+                current: { realm: realmA, client: ownerA },
+                next: { realm: realmA, client: ownerB },
             });
 
             expect(calls.map((d) => d?.get(BuiltInPolicyType.CLIENT_MATCH))).toEqual([ownerA, ownerB]);

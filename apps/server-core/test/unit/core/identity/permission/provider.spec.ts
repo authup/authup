@@ -560,7 +560,7 @@ describe('core/identity/permission — IdentityPermissionProvider disjunction (#
                 await expect(reachesRecord(actor.permissionEvaluator, {
                     name: PermissionName.PERMISSION_UPDATE,
                     realm: realmId,
-                    owner: otherClientId,
+                    client: otherClientId,
                     data: { [BuiltInPolicyType.ATTRIBUTES]: permission(otherClientId) },
                 })).resolves.toBe(true);
 

@@ -38,12 +38,13 @@ export type RecordTarget = {
      */
     data?: PolicyData | PolicyInput;
     /**
-     * The client OWNING the record (`null` = no client owns it). Sets
-     * `clientMatch`, which a `clientMatch` policy compares with the acting
-     * client. Absent = unknown: the key stays unset and such a policy fails
-     * closed. `data` must not carry `clientMatch`.
+     * The client the RECORD belongs to (`null` = no client owns it), never
+     * the client acting on it. Sets `clientMatch`, which a `clientMatch`
+     * policy compares with the acting client. Absent = unknown: the key
+     * stays unset and such a policy fails closed. `data` must not carry
+     * `clientMatch`.
      */
-    owner?: string | null;
+    client?: string | null;
 };
 
 /** The permission a single-record check evaluates. */

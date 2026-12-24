@@ -100,7 +100,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
         await evaluateRecordOneOf(actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realm: this.junctionResourceRealm(entity),
-            owner: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
+            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
         });
 
@@ -149,7 +149,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.ROLE_PERMISSION_CREATE,
             realm: this.junctionResourceRealm(validated),
-            owner: this.junctionOwner(validated),
+            client: this.junctionOwner(validated),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(validated) },
         });
 
@@ -205,7 +205,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
             this.junctionAttributes(merged),
             {
                 realm: (row) => this.junctionResourceRealm(row),
-                owner: (row) => this.junctionOwner(row, owners),
+                client: (row) => this.junctionOwner(row, owners),
             },
         );
 
@@ -227,7 +227,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.ROLE_PERMISSION_DELETE,
             realm: this.junctionResourceRealm(entity),
-            owner: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
+            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
         });
 

@@ -40,7 +40,7 @@ export async function readJunctionCollection<T extends Record<string, any>>(
             prepare: definition ? (rows) => loadJunctionOwners(rows, definition) : undefined,
             recordTarget: (row, scope, owners) => ({
                 realm: options.realm(row),
-                ...(definition ? { owner: readJunctionOwner(row, definition, owners) } : {}),
+                ...(definition ? { client: readJunctionOwner(row, definition, owners) } : {}),
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: options.attributes(row),
                     [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, scope.query),
