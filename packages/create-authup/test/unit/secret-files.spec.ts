@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { SECRET_FILES } from '../../src/constants.ts';
+import { SECRET_FILES, resolveSecretFiles } from '../../src/constants.ts';
 import { RENDERERS } from '../../src/targets/index.ts';
 import type { Answers, Target } from '../../src/types.ts';
 
@@ -16,6 +16,7 @@ import type { Answers, Target } from '../../src/types.ts';
 const ADMIN_PASSWORD = 'marker-admin-password';
 const DB_PASSWORD = 'marker-db-password';
 const SMTP_URL = 'smtps://user:marker-smtp-password@mail.example.com:465';
+const REDIS_URL = 'redis://:marker-redis-password@127.0.0.1:6379';
 
 function buildAnswers(overrides: Partial<Answers> = {}): Answers {
     return {
@@ -88,17 +89,28 @@ const MATRIX: Record<string, Partial<Answers>> = {
         },
     },
     'bare metal, sqlite': { target: 'bare-metal', db: { type: 'better-sqlite3' } },
+    'bare metal, redis with a password': {
+        target: 'bare-metal',
+        db: { type: 'better-sqlite3' },
+        redis: { url: REDIS_URL },
+    },
 };
 
 describe('the files a secret may land in', () => {
     for (const [name, overrides] of Object.entries(MATRIX)) {
-        it(`should keep every answered secret inside SECRET_FILES for ${name}`, () => {
+        it(`should keep every answered secret inside the secret files for ${name}`, () => {
             const answers = buildAnswers(overrides);
             const rendered = RENDERERS[answers.target as Target](answers, '1.0.0-beta.64');
+            const secretFiles = resolveSecretFiles(answers);
             const leaking = Object.entries(rendered)
-                .filter(([, content]) => [ADMIN_PASSWORD, DB_PASSWORD, SMTP_URL].some((secret) => content.includes(secret)))
+                .filter(([, content]) => [
+                    ADMIN_PASSWORD,
+                    DB_PASSWORD,
+                    SMTP_URL,
+                    'marker-redis-password',
+                ].some((secret) => content.includes(secret)))
                 .map(([file]) => file)
-                .filter((file) => !SECRET_FILES.has(file));
+                .filter((file) => !secretFiles.has(file));
 
             expect(leaking, `written world-readable: ${leaking.join(', ')}`).toEqual([]);
         });
@@ -118,5 +130,19 @@ describe('the files a secret may land in', () => {
         for (const file of SECRET_FILES) {
             expect(written, `SECRET_FILES names ${file}, which no target writes`).toContain(file);
         }
+    });
+
+    it('should name authup.yml for bare metal only when its redis url carries a password or a user', () => {
+        const build = (url: string) => resolveSecretFiles(buildAnswers({
+            target: 'bare-metal',
+            db: { type: 'better-sqlite3' },
+            redis: { url },
+        }));
+
+        expect(build('redis://127.0.0.1:6379').has('authup.yml')).toBe(false);
+        expect(build(REDIS_URL).has('authup.yml')).toBe(true);
+        expect(build('rediss://operator@redis.internal:6380').has('authup.yml')).toBe(true);
+        expect(resolveSecretFiles(buildAnswers({ target: 'bare-metal', db: { type: 'better-sqlite3' } })).has('authup.yml')).toBe(false);
+        expect(resolveSecretFiles(buildAnswers({ redis: { url: REDIS_URL } })).has('authup.yml')).toBe(false);
     });
 });

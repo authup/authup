@@ -81,12 +81,17 @@ server {
     server_name [DOMAIN];
     listen 80;
 
-    # The sign-in pair stays on the API set. Exact matches, so they win over
-    # the prefix rules below.
-    location = /console/admin/login/start   { proxy_pass http://authup_api; }
-    location = /console/admin/callback      { proxy_pass http://authup_api; }
-    location = /console/account/login/start { proxy_pass http://authup_api; }
-    location = /console/account/callback    { proxy_pass http://authup_api; }
+    # The sign-in pair stays on the API set. A regex match, so it wins over
+    # the prefix rules below. It sets the same headers as `location /`: the
+    # API counts this proxy as a hop on every request it forwards.
+    location ~ ^/console/(admin|account)/(login/start|callback)$ {
+        proxy_set_header Host               $host;
+        proxy_set_header X-Real-IP          $remote_addr;
+        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto  $scheme;
+        proxy_set_header X-Forwarded-Tls-Client-Cert "";
+        proxy_pass                          http://authup_api;
+    }
 
     location /console/auth/ {
         rewrite ^/console/auth(/.*)$ $1 break;
