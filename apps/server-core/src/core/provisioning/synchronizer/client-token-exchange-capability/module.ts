@@ -7,10 +7,9 @@
 
 import { ClientTokenExchangeRealmScope } from '@authup/core-kit';
 import { AuthupError } from '@authup/errors';
-import { pickRecord } from '@authup/kit';
 import type { IClientTokenExchangeCapabilityRepository } from '../../../entities/index.ts';
 import type { ClientTokenExchangeCapabilityProvisioningEntity } from '../../entities/index.ts';
-import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
+import { ProvisioningEntityStrategyAction, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { ClientTokenExchangeCapabilityProvisioningSynchronizerContext } from './types.ts';
 
@@ -40,7 +39,7 @@ export class ClientTokenExchangeCapabilityProvisioningSynchronizer
     ): Promise<ClientTokenExchangeCapabilityProvisioningEntity> {
         const strategy = normalizeEntityProvisioningStrategy(input.strategy);
 
-        let attributes = await this.repository.findOneBy({
+        let existing = await this.repository.findOneBy({
             clientId: input.attributes.clientId,
             audience: input.attributes.audience,
         });
@@ -48,18 +47,16 @@ export class ClientTokenExchangeCapabilityProvisioningSynchronizer
         // A case-insensitive collation answers a lookup that differs in case;
         // the audience is case-sensitive by contract, so that row is not this
         // declaration's to change. The insert then fails on the unique key.
-        if (attributes && attributes.audience !== input.attributes.audience) {
-            attributes = null;
+        if (existing && existing.audience !== input.attributes.audience) {
+            existing = null;
         }
 
-        if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
-            if (attributes) {
-                await this.repository.remove(attributes);
-            }
+        const plan = this.planStrategy(strategy, existing);
 
+        if (plan.action === ProvisioningEntityStrategyAction.REMOVE) {
             return {
                 ...input,
-                attributes: attributes || input.attributes,
+                attributes: await this.applyRemoval(this.repository, plan) || input.attributes,
             };
         }
 
@@ -70,29 +67,14 @@ export class ClientTokenExchangeCapabilityProvisioningSynchronizer
             ...input.attributes,
         };
 
-        if (attributes) {
-            switch (strategy.type) {
-                case ProvisioningEntityStrategyType.MERGE:
-                    attributes = this.repository.merge(
-                        attributes,
-                        strategy.attributes ?
-                            pickRecord(input.attributes, strategy.attributes) :
-                            input.attributes,
-                    );
+        const whole = plan.action === ProvisioningEntityStrategyAction.CREATE ||
+            plan.action === ProvisioningEntityStrategyAction.REPLACE;
 
-                    attributes = await this.repository.save(attributes);
-
-                    break;
-                case ProvisioningEntityStrategyType.REPLACE:
-                    this.assertComplete(declared);
-                    attributes = await this.repository.save(this.repository.create({ ...declared, id: attributes.id }));
-
-                    break;
-            }
-        } else {
+        if (whole) {
             this.assertComplete(declared);
-            attributes = await this.repository.save(this.repository.create(declared));
         }
+
+        const attributes = await this.applyWrite(this.repository, plan, whole ? declared : input.attributes);
 
         return {
             ...input,

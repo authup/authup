@@ -5,10 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { pickRecord } from '@authup/kit';
 import type { IScopeRepository } from '../../../entities/index.ts';
 import type { ScopeProvisioningEntity } from '../../entities/index.ts';
-import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
+import { ProvisioningEntityStrategyAction, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { ScopeProvisioningSynchronizerContext } from './types.ts';
 
@@ -26,44 +25,19 @@ export class ScopeProvisioningSynchronizer extends BaseProvisioningSynchronizer<
 
         const strategy = normalizeEntityProvisioningStrategy(input.strategy);
 
-        let attributes = await this.repository.findOneBy({
+        const plan = this.planStrategy(strategy, await this.repository.findOneBy({
             name: input.attributes.name,
             realmId: input.attributes.realmId || null,
-        });
+        }));
 
-        if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
-            if (attributes) {
-                await this.repository.remove(attributes);
-            }
-
+        if (plan.action === ProvisioningEntityStrategyAction.REMOVE) {
             return {
                 ...input,
-                attributes: attributes || input.attributes,
+                attributes: await this.applyRemoval(this.repository, plan) || input.attributes,
             };
         }
 
-        if (attributes) {
-            switch (strategy.type) {
-                case ProvisioningEntityStrategyType.MERGE:
-                    attributes = this.repository.merge(
-                        attributes,
-                        strategy.attributes ?
-                            pickRecord(input.attributes, strategy.attributes) :
-                            input.attributes,
-                    );
-
-                    attributes = await this.repository.save(attributes);
-
-                    break;
-                case ProvisioningEntityStrategyType.REPLACE:
-                    input.attributes.id = attributes.id;
-                    attributes = await this.repository.save(this.repository.create(input.attributes));
-
-                    break;
-            }
-        } else {
-            attributes = await this.repository.save(this.repository.create(input.attributes));
-        }
+        const attributes = await this.applyWrite(this.repository, plan, input.attributes);
 
         return {
             ...input,

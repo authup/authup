@@ -5,6 +5,44 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { ObjectLiteral } from '@authup/kit';
+import type { IEntityRepository } from 'repoly';
+import type { ProvisioningEntityStrategyAction } from '../strategy/index.ts';
+
+export type ProvisioningWriteRepository<E extends ObjectLiteral> = Pick<
+    IEntityRepository<E>,
+    'create' | 'merge' | 'save'
+>;
+
+export type ProvisioningRemoveRepository<E extends ObjectLiteral> = Pick<IEntityRepository<E>, 'remove'>;
+
+/**
+ * A plan that leaves a row behind: `existing` is the row it found.
+ */
+export type ProvisioningWritePlan<E extends ObjectLiteral> = {
+    action: ProvisioningEntityStrategyAction.CREATE,
+} | {
+    action: ProvisioningEntityStrategyAction.MERGE,
+    existing: E,
+    /**
+     * The attributes to take from the declaration. All of them when absent.
+     */
+    keys?: (keyof E)[],
+} | {
+    action: ProvisioningEntityStrategyAction.REPLACE,
+    existing: E,
+} | {
+    action: ProvisioningEntityStrategyAction.KEEP,
+    existing: E,
+};
+
+export type ProvisioningRemovePlan<E extends ObjectLiteral> = {
+    action: ProvisioningEntityStrategyAction.REMOVE,
+    existing: E | null,
+};
+
+export type ProvisioningPlan<E extends ObjectLiteral> = ProvisioningWritePlan<E> | ProvisioningRemovePlan<E>;
+
 export type ProvisioningEntityResolverOptions = {
     /**
      * Whether the resolved entity carries a `clientId` column.

@@ -7,7 +7,7 @@
 
 import type { Realm } from '@authup/core-kit';
 import { RealmAttributeName } from '@authup/core-kit';
-import { hasOwnProperty, pickRecord } from '@authup/kit';
+import { hasOwnProperty } from '@authup/kit';
 import type { IRealmRepository } from '../../../entities/index.ts';
 import type { ClientProvisioningEntity, ScopeProvisioningEntity } from '../../entities/index.ts';
 import type { PathProvisioningEntity } from '../../entities/path/index.ts';
@@ -16,7 +16,11 @@ import type { RealmProvisioningEntity } from '../../entities/realm/index.ts';
 import type { RoleProvisioningEntity } from '../../entities/role/index.ts';
 import type { TrustAnchorProvisioningEntity } from '../../entities/trust-anchor/index.ts';
 import type { UserProvisioningEntity } from '../../entities/user/index.ts';
-import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
+import {
+    ProvisioningEntityStrategyAction,
+    ProvisioningEntityStrategyType,
+    normalizeEntityProvisioningStrategy,
+} from '../../strategy/index.ts';
 import type { IProvisioningSynchronizer, ProvisioningSynchronizeContext } from '../../types.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import type { RealmProvisioningSynchronizerContext } from './types.ts';
@@ -58,49 +62,25 @@ export class RealmProvisioningSynchronizer extends BaseProvisioningSynchronizer<
         this.canonicalizeName(input.attributes);
 
         const strategy = normalizeEntityProvisioningStrategy(input.strategy);
-        let attributes = await this.repository.findOneBy({ name: input.attributes.name });
+        const plan = this.planStrategy(strategy, await this.repository.findOneBy({ name: input.attributes.name }));
 
-        if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
-            if (attributes) {
-                await this.repository.remove(attributes);
-            }
-
+        if (plan.action === ProvisioningEntityStrategyAction.REMOVE) {
             return {
                 ...input,
-                attributes: attributes || input.attributes,
+                attributes: await this.applyRemoval(this.repository, plan) || input.attributes,
             };
         }
 
-        if (attributes) {
-            switch (strategy.type) {
-                case ProvisioningEntityStrategyType.MERGE:
-                    attributes = this.repository.merge(
-                        attributes,
-                        strategy.attributes ?
-                            pickRecord(input.attributes, strategy.attributes) :
-                            input.attributes,
-                    );
-
-                    attributes = await this.repository.save(attributes);
-
-                    break;
-                case ProvisioningEntityStrategyType.REPLACE:
-                    input.attributes.id = attributes.id;
-
-                    // a replace clears the settings the file leaves out
-                    for (const name of Object.values(RealmAttributeName)) {
-                        if (!hasOwnProperty(input.attributes, name)) {
-                            (input.attributes as Record<string, unknown>)[name] = null;
-                        }
-                    }
-
-                    attributes = await this.repository.save(this.repository.create(input.attributes));
-
-                    break;
+        if (plan.action === ProvisioningEntityStrategyAction.REPLACE) {
+            // a replace clears the settings the file leaves out
+            for (const name of Object.values(RealmAttributeName)) {
+                if (!hasOwnProperty(input.attributes, name)) {
+                    (input.attributes as Record<string, unknown>)[name] = null;
+                }
             }
-        } else {
-            attributes = await this.repository.save(this.repository.create(input.attributes));
         }
+
+        const attributes = await this.applyWrite(this.repository, plan, input.attributes);
 
         // Entities first, relations after: a relation between two entities
         // of the realm (a client granted a realm permission, a role bound to

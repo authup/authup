@@ -5,17 +5,20 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { pickRecord } from '@authup/kit';
 import type { Permission, PermissionPolicy, Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPermissionRepository, IPolicyRepository } from '../../../entities/index.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
-import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
+import {
+    ProvisioningEntityStrategyAction,
+    ProvisioningEntityStrategyType,
+    normalizeEntityProvisioningStrategy,
+} from '../../strategy/index.ts';
 import type { IProvisioningRealmRepairer } from '../../types.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import { findOwnedEntity } from '../owner.ts';
-import { resolveRelationPath } from '../path/relation.ts';
+import { carryRelationPath, resolveRelationPath } from '../path/relation.ts';
 import type { PermissionProvisioningSynchronizerContext } from './types.ts';
 
 export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchronizer<PermissionProvisioningEntity> {
@@ -45,30 +48,28 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
         const strategy = normalizeEntityProvisioningStrategy(input.strategy);
 
         const lookup = await findOwnedEntity(this.repository, input.attributes);
-        let attributes = lookup.entity;
+        let existing = lookup.entity;
 
         if (
-            attributes &&
+            existing &&
             lookup.realmless &&
             strategy.type !== ProvisioningEntityStrategyType.ABSENT
         ) {
-            attributes = await this.repairRealm(attributes, input.attributes.realmId as string);
+            existing = await this.repairRealm(existing, input.attributes.realmId as string);
         }
 
-        if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
-            if (attributes) {
-                await this.repository.remove(attributes);
-            }
+        const plan = this.planStrategy(strategy, existing);
 
+        if (plan.action === ProvisioningEntityStrategyAction.REMOVE) {
             return {
                 ...input,
-                attributes: attributes || input.attributes,
+                attributes: await this.applyRemoval(this.repository, plan) || input.attributes,
             };
         }
 
         // A folder is created only for a row this pass writes: createOnly
         // leaves an existing one alone.
-        const pathId = !attributes || strategy.type !== ProvisioningEntityStrategyType.CREATE_ONLY ?
+        const pathId = plan.action !== ProvisioningEntityStrategyAction.KEEP ?
             await resolveRelationPath(this.pathRepository, input.relations, input.attributes.realmId || null) :
             undefined;
 
@@ -76,36 +77,7 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
             input.attributes.pathId = pathId;
         }
 
-        if (attributes) {
-            switch (strategy.type) {
-                case ProvisioningEntityStrategyType.MERGE: {
-                    // Declaring the folder IS the ask, so a selective merge
-                    // carries it whether or not its list names `pathId`
-                    // (#3632).
-                    const keys = pathId && strategy.attributes ?
-                        [...strategy.attributes, 'pathId' as const] :
-                        strategy.attributes;
-
-                    attributes = this.repository.merge(
-                        attributes,
-                        keys ?
-                            pickRecord(input.attributes, keys) :
-                            input.attributes,
-                    );
-
-                    attributes = await this.repository.save(attributes);
-
-                    break;
-                }
-                case ProvisioningEntityStrategyType.REPLACE:
-                    input.attributes.id = attributes.id;
-                    attributes = await this.repository.save(this.repository.create(input.attributes));
-
-                    break;
-            }
-        } else {
-            attributes = await this.repository.save(this.repository.create(input.attributes));
-        }
+        const attributes = await this.applyWrite(this.repository, carryRelationPath(plan, pathId), input.attributes);
 
         if (input.relations?.policies && input.relations.policies.length > 0) {
             await this.synchronizePolicies(attributes, input.relations.policies);

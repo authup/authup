@@ -5,7 +5,17 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { pickRecord } from '@authup/kit';
+import { ProvisioningEntityStrategyAction, ProvisioningEntityStrategyType } from '../strategy/index.ts';
+import type { ProvisioningEntityStrategy } from '../strategy/index.ts';
 import type { IProvisioningSynchronizer, ProvisioningSynchronizeContext } from '../types.ts';
+import type {
+    ProvisioningPlan,
+    ProvisioningRemovePlan,
+    ProvisioningRemoveRepository,
+    ProvisioningWritePlan,
+    ProvisioningWriteRepository,
+} from './types.ts';
 
 export abstract class BaseProvisioningSynchronizer<T> implements IProvisioningSynchronizer<T> {
     // Sequential to avoid race conditions on concurrent upserts.
@@ -46,6 +56,75 @@ export abstract class BaseProvisioningSynchronizer<T> implements IProvisioningSy
         }
 
         await task();
+    }
+
+    /**
+     * What the strategy means for the row the lookup found. Nothing is
+     * written here, so a caller can shape its payload by the answer.
+     */
+    protected planStrategy<E extends { id: string }>(
+        strategy: ProvisioningEntityStrategy<E>,
+        existing: E | null,
+    ): ProvisioningPlan<E> {
+        if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
+            return { action: ProvisioningEntityStrategyAction.REMOVE, existing };
+        }
+
+        if (!existing) {
+            return { action: ProvisioningEntityStrategyAction.CREATE };
+        }
+
+        switch (strategy.type) {
+            case ProvisioningEntityStrategyType.MERGE:
+                return {
+                    action: ProvisioningEntityStrategyAction.MERGE,
+                    existing,
+                    keys: strategy.attributes,
+                };
+            case ProvisioningEntityStrategyType.REPLACE:
+                return { action: ProvisioningEntityStrategyAction.REPLACE, existing };
+            case ProvisioningEntityStrategyType.CREATE_ONLY:
+            default:
+                return { action: ProvisioningEntityStrategyAction.KEEP, existing };
+        }
+    }
+
+    protected async applyRemoval<E extends { id: string }>(
+        repository: ProvisioningRemoveRepository<E>,
+        plan: ProvisioningRemovePlan<E>,
+    ): Promise<E | null> {
+        if (plan.existing) {
+            await repository.remove(plan.existing);
+        }
+
+        return plan.existing;
+    }
+
+    /**
+     * A replace stamps the id of the stored row on `attributes`.
+     */
+    protected async applyWrite<E extends { id: string }>(
+        repository: ProvisioningWriteRepository<E>,
+        plan: ProvisioningWritePlan<E>,
+        attributes: Partial<E>,
+    ): Promise<E> {
+        switch (plan.action) {
+            case ProvisioningEntityStrategyAction.CREATE:
+                return repository.save(repository.create(attributes));
+            case ProvisioningEntityStrategyAction.MERGE:
+                return repository.save(repository.merge(
+                    plan.existing,
+                    plan.keys ? pickRecord(attributes, plan.keys) : attributes,
+                ));
+            case ProvisioningEntityStrategyAction.REPLACE:
+                attributes.id = plan.existing.id;
+
+                return repository.save(repository.create(attributes));
+            case ProvisioningEntityStrategyAction.KEEP:
+                break;
+        }
+
+        return plan.existing;
     }
 
     // canonical identifier form: provisioning sources may carry raw names.
