@@ -56,7 +56,7 @@ await app.setup();
 registerShutdownHandlers(app);
 ```
 
-`createApplication()` builds the module graph (config, logger, cache, mail, database, provisioning, LDAP, authentication, identity, OAuth2, background components, HTTP), and `setup()` reads the configuration from `authup.yml` in the current directory and the environment, applies migrations (unless `core.migrationEnabled` is `false`), provisions the `master` realm and listens. `registerShutdownHandlers` tears the application down on `SIGINT` / `SIGTERM`, exits immediately on a second signal and forces the exit after 10 seconds.
+`createApplication()` builds the module graph (config, logger, cache, mail, database, provisioning, LDAP, authentication, identity, OAuth2, background components, HTTP), and `setup()` reads the configuration from `authup.yml` in the current directory and the environment, applies migrations (unless `core.migrationEnabled` is `false`), provisions the `master` realm and listens. `registerShutdownHandlers` tears the application down on `SIGINT` / `SIGTERM`, exits immediately on a second signal and forces the exit after 10 seconds. An uncaught exception or an unhandled rejection is written to `options.logger` (stderr without one) and ends the process through the same teardown with exit code `1`.
 
 ### Mount your own routes on the listener
 

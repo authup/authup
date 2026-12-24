@@ -187,6 +187,26 @@ redirect URI:
 
 The provider id is shown on the provider's detail page in the admin console.
 
+### LDAP connection settings
+
+An LDAP provider dials its `url` (`ldap://` or `ldaps://`) on every login.
+
+- `timeout`: milliseconds to wait for the connection and for the first reply
+  to a request, rounded up to a whole number. Unset or `0` means 3000. It does
+  not bound a search that has started to answer or a StartTLS negotiation.
+- `startTls`: upgrade an `ldap://` connection with StartTLS.
+- `tls`: how the TLS connection is made. Only these keys are accepted, and any
+  other key is refused when the provider is saved:
+
+| Key | Value |
+|---|---|
+| `rejectUnauthorized` | `false` accepts a certificate that does not verify. Default `true`. |
+| `servername` | The server name to verify the certificate against. |
+| `ca`, `cert`, `key` | PEM text, or a list of PEM texts. |
+| `passphrase` | The passphrase of `key`. |
+| `minVersion`, `maxVersion` | `TLSv1.2` or `TLSv1.3`. |
+| `ciphers` | An OpenSSL cipher list. |
+
 ## Troubleshooting
 
 **"The login request is unknown or expired."** The browser did not present the

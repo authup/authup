@@ -7,7 +7,8 @@
 
 import type { IdentityProviderAccount, LdapIdentityProvider, User } from '@authup/core-kit';
 import { IdentityProviderProtocol } from '@authup/core-kit';
-import { EntityCredentialsInvalidError } from '@authup/errors';
+import { EntityCredentialsInvalidError, ValidationError } from '@authup/errors';
+import { createNoopLogger } from '@authup/server-kit';
 import {
     describe,
     expect,
@@ -117,5 +118,86 @@ describe('core/identity/provider/ldap-authentication', () => {
         await expect(authenticator.authenticate('alice', 'password')).resolves.toBe(ctx.user);
         expect(ctx.clientFactory.create).toHaveBeenCalledTimes(2);
         expect(ctx.accountManager.save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ provider: enabled }));
+    });
+
+    it('answers a provider whose stored tls value is refused like a wrong password', async () => {
+        const ctx = createContext([createProvider('refused')]);
+        const logger = createNoopLogger();
+        const warn = vi.spyOn(logger, 'warn');
+
+        ctx.clientFactory.create.mockImplementationOnce(() => {
+            throw new ValidationError('The tls options of the ldap connection are invalid.');
+        });
+
+        const refused = new IdentityProviderLdapCollectionAuthenticator({ ...ctx, logger });
+        const refusal = await refused.safeAuthenticate('alice', 'password');
+
+        const wrong = createContext([createProvider('wrong')]);
+
+        wrong.client.bind.mockRejectedValue(new Error('LDAP bind failed'));
+
+        const wrongPassword = await new IdentityProviderLdapCollectionAuthenticator(wrong).safeAuthenticate('alice', 'password');
+
+        expect(refusal.success).toBe(false);
+        expect(wrongPassword.success).toBe(false);
+        expect(!refusal.success && refusal.error).toBeInstanceOf(EntityCredentialsInvalidError);
+        expect(!refusal.success && refusal.error).toEqual(!wrongPassword.success && wrongPassword.error);
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(ctx.accountManager.save).not.toHaveBeenCalled();
+    });
+
+    it('continues to the next enabled provider when a stored tls value is refused', async () => {
+        const enabled = createProvider('enabled');
+        const ctx = createContext([createProvider('refused'), enabled]);
+
+        ctx.clientFactory.create.mockImplementationOnce(() => {
+            throw new ValidationError('The tls options of the ldap connection are invalid.');
+        });
+
+        const authenticator = new IdentityProviderLdapCollectionAuthenticator(ctx);
+
+        await expect(authenticator.authenticate('alice', 'password')).resolves.toBe(ctx.user);
+        expect(ctx.accountManager.save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ provider: enabled }));
+    });
+
+    it('unbinds once when the name lookup rejects', async () => {
+        const provider = createProvider('enabled');
+        const ctx = createContext([provider]);
+        const failure = new Error('LDAP search failed');
+
+        ctx.client.search.mockReset().mockRejectedValue(failure);
+
+        const authenticator = new IdentityProviderLdapAuthenticator({ ...ctx, provider });
+
+        await expect(authenticator.authenticate('alice', 'password')).rejects.toBe(failure);
+        expect(ctx.client.unbind).toHaveBeenCalledTimes(1);
+        expect(ctx.accountManager.save).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a refused bind', (ctx: ReturnType<typeof createContext>) => ctx.client.bind.mockRejectedValue(new Error('LDAP bind failed'))],
+        ['an unknown name', (ctx: ReturnType<typeof createContext>) => ctx.client.search.mockReset().mockResolvedValue([])],
+        ['a successful login', () => undefined],
+        ['an unbind that fails', (ctx: ReturnType<typeof createContext>) => ctx.client.unbind.mockRejectedValue(new Error('LDAP unbind failed'))],
+    ])('unbinds exactly once after %s', async (_label, arrange) => {
+        const provider = createProvider('enabled');
+        const ctx = createContext([provider]);
+
+        arrange(ctx);
+
+        const authenticator = new IdentityProviderLdapAuthenticator({ ...ctx, provider });
+
+        await authenticator.safeAuthenticate('alice', 'password');
+
+        expect(ctx.client.unbind).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands the provider timeout to the client', () => {
+        const provider = { ...createProvider('enabled'), timeout: 1_500 };
+        const ctx = createContext([provider]);
+        const authenticator = new IdentityProviderLdapAuthenticator({ ...ctx, provider });
+
+        expect(authenticator).toBeInstanceOf(IdentityProviderLdapAuthenticator);
+        expect(ctx.clientFactory.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ timeout: 1_500 }));
     });
 });

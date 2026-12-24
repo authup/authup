@@ -10,6 +10,7 @@ import { Container } from 'validup';
 import { z } from 'zod';
 import { IdentityProviderIssueCode, IdentityProviderProtocol } from '../constants.ts';
 import { IdentityProviderEnrollmentAttributesValidator } from '../enrollment/index.ts';
+import { ldapTlsOptionsSchema } from './tls.ts';
 import type { LdapIdentityProvider } from './types.ts';
 
 export class IdentityProviderLDAPAttributesValidator extends Container<LdapIdentityProvider> {
@@ -39,7 +40,7 @@ export class IdentityProviderLDAPAttributesValidator extends Container<LdapIdent
 
         this.mount('startTls', { optional: true }, createValidator(z.boolean().optional().nullable()));
 
-        this.mount('tls', { optional: true }, createValidator(z.any().optional().nullable()));
+        this.mount('tls', { optional: true }, createValidator(ldapTlsOptionsSchema.optional().nullable()));
 
         this.mount(
             'baseDn',

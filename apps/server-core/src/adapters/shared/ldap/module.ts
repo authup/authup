@@ -5,44 +5,100 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { LdapTlsOptions } from '@authup/core-kit';
+import { parseLdapTlsOptions } from '@authup/core-kit';
+import { ValidationError } from '@authup/errors';
 import type { Change, Client, SearchOptions } from 'ldapjs';
 import ldap from 'ldapjs';
 import type { ILdapClient } from '../../../core/index.ts';
 import type { LdapClientOptions } from './types.ts';
 
+const LDAP_TIMEOUT_DEFAULT = 3_000;
+
 export class LdapClient implements ILdapClient {
     protected options : LdapClientOptions;
 
+    protected tls : LdapTlsOptions | undefined;
+
     protected driver : Client;
 
+    protected pending : Set<(error: Error) => void>;
+
+    protected lastError : Error | undefined;
+
     constructor(options: LdapClientOptions) {
+        // ldapjs reads both timeouts with parseInt, so a fraction below one
+        // would read as 0 and disable them: whole milliseconds, rounded up.
+        const timeout = options.timeout && options.timeout > 0 ?
+            Math.ceil(options.timeout) :
+            LDAP_TIMEOUT_DEFAULT;
+
         this.options = options;
+        this.pending = new Set();
+        this.lastError = undefined;
+        this.tls = this.parseTls(options.tls);
         this.driver = ldap.createClient({
             url: options.url,
-            tlsOptions: options.tls,
-            connectTimeout: 3000,
+            tlsOptions: this.tls,
+            timeout,
+            connectTimeout: timeout,
         });
+
+        // ldapjs emits 'error' more than once per connection, and from socket
+        // callbacks no caller can catch: the listener stays for the client's
+        // lifetime and never throws.
+        this.driver.on('error', (error: Error) => this.handleError(error));
+    }
+
+    protected handleError(error: Error) : void {
+        this.lastError = error;
+
+        const pending = [...this.pending];
+
+        this.pending.clear();
+        this.destroy();
+
+        for (const reject of pending) {
+            reject(error);
+        }
     }
 
     async connect() : Promise<void> {
         return new Promise<void>((resolve, reject) => {
+            if (this.lastError) {
+                reject(this.lastError);
+
+                return;
+            }
+
+            const fail = (error: Error) => {
+                this.pending.delete(fail);
+                reject(error);
+            };
+            const succeed = () => {
+                this.pending.delete(fail);
+                resolve();
+            };
+
+            this.pending.add(fail);
+
             const listener = () => {
                 if (this.options.startTLS) {
                     this.driver.starttls(
-                        this.options.tls || {},
+                        this.tls || {},
                         null,
                         (err) => {
                             if (err) {
-                                reject(err);
+                                fail(err);
 
                                 return;
                             }
 
-                            resolve();
+                            succeed();
                         },
                     );
                 } else {
-                    resolve();
+                    succeed();
                 }
             };
 
@@ -54,21 +110,41 @@ export class LdapClient implements ILdapClient {
 
             const errorListener = (error?: Error | null) => {
                 if (error) {
-                    reject(error);
+                    fail(error);
 
                     return;
                 }
 
-                resolve();
+                succeed();
             };
 
             this.driver.connect();
             this.driver.once('connect', listener);
             this.driver.once('timeout', errorListener);
             this.driver.once('connectTimeout', errorListener);
-            this.driver.once('error', errorListener);
             this.driver.once('connectError', errorListener);
         });
+    }
+
+    protected destroy() : void {
+        try {
+            this.driver.destroy();
+        } catch {
+            // the connection is given up either way
+        }
+    }
+
+    /**
+     * ldapjs hands the value to node's tls module inside a timer callback,
+     * where a refusal is an uncaught exception: an invalid one must fail
+     * here, before a driver exists.
+     */
+    protected parseTls(input: unknown) : LdapTlsOptions | undefined {
+        try {
+            return parseLdapTlsOptions(input);
+        } catch {
+            throw new ValidationError('The tls options of the ldap connection are invalid.');
+        }
     }
 
     get connected() : boolean {
@@ -114,6 +190,8 @@ export class LdapClient implements ILdapClient {
         return new Promise<void>((resolve, reject) => {
             this.driver.unbind((err) => {
                 if (err) {
+                    // a peer that never closes would keep the socket open
+                    this.destroy();
                     reject(err);
 
                     return;

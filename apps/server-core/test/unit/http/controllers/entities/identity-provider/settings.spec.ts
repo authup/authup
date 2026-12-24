@@ -192,6 +192,32 @@ describe('src/http/controllers/identity-provider (settings)', () => {
         );
     });
 
+    it.each([
+        ['an unknown protocol version', { minVersion: 'x' }],
+        ['a key the schema does not name', { host: '10.0.0.1' }],
+        ['a string', 'x'],
+    ])('should refuse an ldap tls value carrying %s', async (_label, tls) => {
+        await expectClientError(
+            () => suite.client.identityProvider.create({
+                ...createFakeLdapIdentityProvider(),
+                tls: tls as never,
+            }),
+            { status: 400 },
+        );
+    });
+
+    it('should store and read a valid ldap tls value', async () => {
+        const tls = { rejectUnauthorized: false, minVersion: 'TLSv1.2' as const };
+        const { data: created } = await suite.client.identityProvider.create({
+            ...createFakeLdapIdentityProvider(),
+            tls,
+        });
+
+        const { data: read } = await suite.client.identityProvider.getOne(created.id);
+
+        expect((read as LdapIdentityProvider).tls).toEqual(tls);
+    });
+
     it('should require the settings of the new protocol on a switch', async () => {
         const { data: created } = await suite.client.identityProvider.create(createFakeOAuth2IdentityProvider());
 

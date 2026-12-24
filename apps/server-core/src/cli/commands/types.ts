@@ -5,6 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { Logger } from '@authup/server-kit';
+
 export type CLIConfigArgs = {
     configDirectory?: string,
     configFile?: string,
@@ -24,4 +26,10 @@ export type ShutdownHandlersOptions = {
      * default: 0
      */
     delay?: number,
+    /**
+     * Receives the one line written for an uncaught exception or an
+     * unhandled rejection.
+     * default: stderr
+     */
+    logger?: Logger,
 };

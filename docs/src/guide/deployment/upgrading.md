@@ -7,6 +7,21 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.80)
 
+### The `tls` setting of an LDAP identity provider accepts a fixed set of keys
+
+`tls` takes `rejectUnauthorized`, `servername`, `ca`, `cert`, `key`,
+`passphrase`, `minVersion`, `maxVersion` (`TLSv1.2` or `TLSv1.3`) and
+`ciphers`. A write carrying any other key or value type answers `400`.
+
+- A provider stored with another key keeps its value, and every login through
+  it fails like a wrong password until the provider is saved with a valid
+  `tls` (or with `tls: null`). The server log names the provider.
+- `timeout` is in milliseconds (rounded up to a whole number) and now applies
+  to the connection and to the first reply to a request. Unset or `0` means
+  3000.
+
+See [Identity Providers](../user/identity-providers.md#ldap-connection-settings).
+
 ### `realm_admin` no longer receives permissions created through the API
 
 A start granted the built-in `realm_admin` role every global permission in the

@@ -9,6 +9,20 @@ import type { IdentityProvider } from '../entity.ts';
 import type { IdentityProviderProtocol } from '../constants.ts';
 import type { IdentityProviderEnrollmentAttributes } from '../enrollment/index.ts';
 
+export type LdapTlsVersion = 'TLSv1.2' | 'TLSv1.3';
+
+export type LdapTlsOptions = {
+    rejectUnauthorized?: boolean,
+    servername?: string,
+    ca?: string | string[],
+    cert?: string | string[],
+    key?: string | string[],
+    passphrase?: string,
+    minVersion?: LdapTlsVersion,
+    maxVersion?: LdapTlsVersion,
+    ciphers?: string,
+};
+
 export interface LdapIdentityProvider extends IdentityProvider, IdentityProviderEnrollmentAttributes {
     protocol: IdentityProviderProtocol.LDAP | `${IdentityProviderProtocol.LDAP}`;
 
@@ -19,9 +33,9 @@ export interface LdapIdentityProvider extends IdentityProvider, IdentityProvider
     url: string,
 
     /**
-     * The timeout for dialing an LDAP connection.
+     * Milliseconds to wait for the LDAP connection and for each reply.
      *
-     * @default infinity
+     * @default 3000
      */
     timeout?: number,
 
@@ -33,7 +47,7 @@ export interface LdapIdentityProvider extends IdentityProvider, IdentityProvider
     /**
      * Controls the TLS connection validation process.
      */
-    tls?: Record<string, any>,
+    tls?: LdapTlsOptions | null,
 
     /**
      * Sets the base distinguished name container for all LDAP queries.
