@@ -62,6 +62,19 @@ has no entry under `scopes`. A consumer that lists what is granted reads the
 names from the granted scope string and uses `scopes` for their descriptions,
 as the consent page does.
 
+### A password changed through provisioning ends that user's sessions
+
+A start that writes a new password for an existing user, from a provisioning
+file under `merge` or `replace` or through `userAdminPasswordReset`, now ends
+every session of that user, as a change through the API does. A declared
+plaintext password the stored hash already stands for is not a change, so
+leaving `userAdminPasswordReset` on signs nobody out. A password declared as a
+bcrypt hash cannot be compared with another hash of the same password: unless
+it equals the stored hash it counts as a change.
+
+`userAdminPassword` is read like a provisioned password: a value that is a
+bcrypt hash is stored as it is instead of being hashed again.
+
 ### `realm_admin` no longer receives permissions created through the API
 
 A start granted the built-in `realm_admin` role every global permission in the

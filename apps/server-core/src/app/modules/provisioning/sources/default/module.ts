@@ -27,9 +27,6 @@ import type {
     User,
 } from '@authup/core-kit';
 import type { IContainer } from 'eldin';
-import {
-    UserCredentialsService,
-} from '../../../../../core/index.ts';
 import type { Config } from '../../../config/index.ts';
 import { ConfigInjectionKey } from '../../../config/index.ts';
 import type { PermissionProvisioningEntity } from '../../../../../core/provisioning/entities/permission/index.ts';
@@ -292,7 +289,6 @@ export class DefaultProvisioningSource implements IProvisioningSource {
             relations: {},
         };
 
-        const userCredentialsService = new UserCredentialsService();
 
         // Disabling the admin is re-asserted on every boot, enabling is not:
         // an admin deactivated through the API stays deactivated.
@@ -316,7 +312,11 @@ export class DefaultProvisioningSource implements IProvisioningSource {
                 strategy: userStrategy,
                 attributes: {
                     name: 'admin',
-                    password: await userCredentialsService.protect(config.userAdminPassword),
+                    // the configured value as it is: the synchronizer hashes
+                    // it, and leaves a password the stored hash already
+                    // stands for unwritten, so a reset repeated on every boot
+                    // is a write only when the password changed
+                    password: config.userAdminPassword,
                     email: buildUserFakeEmail('admin'),
                     active: config.userAdminEnabled,
                 },

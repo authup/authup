@@ -39,7 +39,12 @@ import type {
     RolePermission,
 } from '@authup/core-kit';
 import type { DataSource, Repository } from 'typeorm';
-import { In, IsNull, Like } from 'typeorm';
+import {
+    In,
+    IsNull,
+    Like,
+    Not,
+} from 'typeorm';
 import {
     afterAll,
     beforeAll,
@@ -49,8 +54,9 @@ import {
     it,
     vi,
 } from 'vitest';
-import { FakeIdentityResolver } from '../core/helpers/index.ts';
+import { FakeIdentityResolver, FakeSessionManager } from '../core/helpers/index.ts';
 import {
+    AuthenticationInjectionKey,
     CacheModule,
     ClientCertificateIdentityEntity,
     ClientEntity,
@@ -287,6 +293,44 @@ describe('app/modules/provisioning', () => {
         });
 
         expect(clientScopes.map((row) => row.scope.name).sort()).toEqual(['foo', 'realm-scope']);
+    });
+
+    it('should end the admin sessions once when the reset flag rotates the password, and never for an unchanged one', async () => {
+        const settings = di.resolve(ConfigInjectionKey);
+        const initial = settings.userAdminPassword;
+        const sessionManager = new FakeSessionManager();
+
+        di.register(AuthenticationInjectionKey.SessionManager, { useValue: sessionManager });
+
+        const boot = () => new ProvisionerModule([new DefaultProvisioningSource()]).setup(di);
+
+        await boot();
+
+        const admin = await di.resolve<Repository<UserEntity>>(UserEntity)
+            .findOneByOrFail({ name: 'admin', realmId: Not(IsNull()) });
+
+        settings.userAdminPasswordReset = true;
+
+        try {
+            await boot();
+            await boot();
+
+            expect(sessionManager.revokeByOwnerCalls).toHaveLength(0);
+
+            settings.userAdminPassword = 'rotated-admin-password';
+
+            await boot();
+            await boot();
+
+            expect(sessionManager.revokeByOwnerCalls).toEqual([{ sub: admin.id, subKind: 'user' }]);
+        } finally {
+            settings.userAdminPassword = initial;
+
+            await boot();
+
+            settings.userAdminPasswordReset = false;
+            di.unregister(AuthenticationInjectionKey.SessionManager);
+        }
     });
 
     it('should bind realm_admin to the global permissions provisioning declares and to none created otherwise (#4191)', async () => {
