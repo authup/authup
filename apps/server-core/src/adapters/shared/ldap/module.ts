@@ -5,6 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { LdapTlsOptions } from '@authup/core-kit';
+import { parseLdapTlsOptions } from '@authup/core-kit';
+import { ValidationError } from '@authup/errors';
 import type { Change, Client, SearchOptions } from 'ldapjs';
 import ldap from 'ldapjs';
 import type { ILdapClient } from '../../../core/index.ts';
@@ -13,13 +16,16 @@ import type { LdapClientOptions } from './types.ts';
 export class LdapClient implements ILdapClient {
     protected options : LdapClientOptions;
 
+    protected tls : LdapTlsOptions | undefined;
+
     protected driver : Client;
 
     constructor(options: LdapClientOptions) {
         this.options = options;
+        this.tls = this.parseTls(options.tls);
         this.driver = ldap.createClient({
             url: options.url,
-            tlsOptions: options.tls,
+            tlsOptions: this.tls,
             connectTimeout: 3000,
         });
     }
@@ -29,7 +35,7 @@ export class LdapClient implements ILdapClient {
             const listener = () => {
                 if (this.options.startTLS) {
                     this.driver.starttls(
-                        this.options.tls || {},
+                        this.tls || {},
                         null,
                         (err) => {
                             if (err) {
@@ -69,6 +75,19 @@ export class LdapClient implements ILdapClient {
             this.driver.once('error', errorListener);
             this.driver.once('connectError', errorListener);
         });
+    }
+
+    /**
+     * ldapjs hands the value to node's tls module inside a timer callback,
+     * where a refusal is an uncaught exception: an invalid one must fail
+     * here, before a driver exists.
+     */
+    protected parseTls(input: unknown) : LdapTlsOptions | undefined {
+        try {
+            return parseLdapTlsOptions(input);
+        } catch {
+            throw new ValidationError('The tls options of the ldap connection are invalid.');
+        }
     }
 
     get connected() : boolean {

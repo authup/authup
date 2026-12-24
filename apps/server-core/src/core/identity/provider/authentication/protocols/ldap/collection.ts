@@ -45,11 +45,26 @@ export class IdentityProviderLdapCollectionAuthenticator extends BaseCredentials
                 continue;
             }
 
-            const authenticator = new IdentityProviderLdapAuthenticator({
-                provider,
-                accountManager: this.accountManager,
-                clientFactory: this.clientFactory,
-            });
+            let authenticator : IdentityProviderLdapAuthenticator;
+
+            try {
+                authenticator = new IdentityProviderLdapAuthenticator({
+                    provider,
+                    accountManager: this.accountManager,
+                    clientFactory: this.clientFactory,
+                });
+            } catch (e) {
+                // A stored connection setting the client refuses: a failed
+                // login of this provider, never a failure of the request.
+                this.logger?.warn(describeError(
+                    e,
+                    `The identity provider (${provider.id}) connection could not be set up.`,
+                ));
+
+                error = new EntityCredentialsInvalidError({ entity: 'user' });
+
+                continue;
+            }
 
             const response = await authenticator.safeAuthenticate(name, password);
 

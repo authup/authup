@@ -35,7 +35,9 @@ const secrets : readonly string[] = IDENTITY_PROVIDER_SECRET_ATTRIBUTES;
  * The secrets are never filterable, nor is the JSON `tls`, which no
  * operand matches.
  */
-const FILTER_SETTINGS = IDENTITY_PROVIDER_PROPERTY_NAMES_ALL.filter((name) => !secrets.includes(name) && name !== 'tls');
+const FILTER_SETTINGS = IDENTITY_PROVIDER_PROPERTY_NAMES_ALL.filter(
+    (name) : name is Exclude<typeof name, 'tls'> => !secrets.includes(name) && name !== 'tls',
+);
 
 const attributeFiltersGate = createAttributeFiltersGate(FILTER_SETTINGS);
 const configFiltersGate = createConfigFiltersGate();
