@@ -22,6 +22,37 @@ either requires operator action or deliberately changes behavior.
 
 See [Identity Providers](../user/identity-providers.md#ldap-connection-settings).
 
+### A token without the `global` scope no longer manages its own account
+
+**Breaking.** A token whose scope lacks `global` already held none of its
+subject's permissions. It now also loses the access a subject has to its own
+account without a permission, and is answered `403` like any caller without the
+permission:
+
+- reading or revoking its own sessions and session tokens
+  (`/sessions`, `/session-tokens`, `GET` and `DELETE /sessions/@me` included),
+- reading or deleting its own consents and linked external accounts,
+- reading its own events,
+- reading, enrolling, confirming or deleting its own authenticators,
+- linking an external identity (`POST /identity-providers/:id/link-request` and
+  `link-confirm`).
+
+Unchanged: reading its own user or client record (`GET /users/@me`,
+`GET /clients/@me`), `GET /userinfo`, `POST /token/introspect`,
+`POST /token/revoke` and `GET /sessions/@me/introspect` keep answering such a
+token. A token carrying `global` and the console session behave as before.
+
+An application that manages these for the user must request the `global` scope.
+An application that only signs users in (`openid`, `profile`, `email`, ...) reads
+the profile from `GET /userinfo` or the id token.
+
+### The consent and device pages list every granted scope
+
+A request naming `global` is granted the scopes it asks for, also those the
+application is not bound to. The consent page now lists them too, and
+`GET /authorize/info` and the device lookup carry the built-in row of each
+under `scopes`.
+
 ### `realm_admin` no longer receives permissions created through the API
 
 A start granted the built-in `realm_admin` role every global permission in the
