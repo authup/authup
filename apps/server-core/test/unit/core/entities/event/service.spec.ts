@@ -493,6 +493,14 @@ describe('EventService', () => {
             expect((actor.permissionEvaluator as FakePermissionEvaluator).preEvaluateCalls).toHaveLength(0);
         });
 
+        it('hands a scope-restricted actor nothing through ownership', async () => {
+            const row = seedOwn();
+            const actor = { ...makeActor({ allow: false }), scopeRestricted: true };
+
+            await expect(service.getMany({}, actor)).rejects.toBeDefined();
+            await expect(service.getOne(row.id, actor)).rejects.toBeDefined();
+        });
+
         it("denies reading another actor's row without permission", async () => {
             const row = seedForeign();
             const actor = makeActor({ allow: false });

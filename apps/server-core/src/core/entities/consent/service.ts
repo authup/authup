@@ -55,7 +55,8 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
     }
 
     protected isOwnedBy(consent: Consent, actor: ActorContext): boolean {
-        return !!actor.identity &&
+        return this.mayActOnOwnAccount(actor) &&
+            !!actor.identity &&
             consent.sub === actor.identity.data.id &&
             consent.subKind === actor.identity.type;
     }
@@ -84,7 +85,7 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
         try {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.CONSENT_READ });
         } catch (e) {
-            if (!actor.identity) {
+            if (!this.mayActOnOwnAccount(actor)) {
                 throw e;
             }
 
@@ -109,7 +110,7 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
         const compiled = await actor.permissionEvaluator.compile({ name: PermissionName.CONSENT_READ });
 
         if (compiled.verdict !== 'post') {
-            const ownership = actor.identity ?
+            const ownership = actor.identity && this.mayActOnOwnAccount(actor) ?
                 and(eq('sub', actor.identity.data.id), eq('subKind', actor.identity.type)) :
                 null;
 

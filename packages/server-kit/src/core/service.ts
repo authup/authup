@@ -14,6 +14,16 @@ import type { EntityUpdateEvaluationResolvers } from './types.ts';
 
 export abstract class AbstractEntityService {
     /**
+     * Whether the actor may reach its own account without a permission: it
+     * has an identity and its credential is not scope-restricted. Every
+     * ownership shortcut asks this first, so a token without the `global`
+     * scope falls through to the permission gate like a stranger.
+     */
+    protected mayActOnOwnAccount(actor: ActorContext<unknown>): boolean {
+        return !!actor.identity && actor.scopeRestricted !== true;
+    }
+
+    /**
      * The actor's grants, or none: an actor whose grants were not resolved can
      * delegate nothing, so a missing resolver denies rather than widens.
      */

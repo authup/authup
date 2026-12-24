@@ -46,4 +46,10 @@ export type ActorContext<TIdentity = ActorIdentity> = {
      * these, so it checks exactly what the actor's gates evaluated.
      */
     grants?: () => Promise<Grant[]>;
+    /**
+     * True when the credential delegates none of the identity's authority (a
+     * token without the `global` scope). Grants are already empty then;
+     * ownership shortcuts must not apply either.
+     */
+    scopeRestricted?: boolean;
 };

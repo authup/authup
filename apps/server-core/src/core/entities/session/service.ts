@@ -8,6 +8,7 @@
 import type { ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
+    PermissionError,
     appendQueryConditions,
     evaluateRecord,
     reachesRecord,
@@ -60,7 +61,8 @@ export class SessionService extends AbstractEntityService implements ISessionSer
     }
 
     protected isOwnedBy(session: Session, actor: ActorContext): boolean {
-        return !!actor.identity &&
+        return this.mayActOnOwnAccount(actor) &&
+            !!actor.identity &&
             session.sub === actor.identity.data.id &&
             session.subKind === actor.identity.type;
     }
@@ -68,7 +70,7 @@ export class SessionService extends AbstractEntityService implements ISessionSer
     async scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery> {
         return scopeQuery(query, actor.permissionEvaluator, {
             names: [PermissionName.SESSION_READ],
-            ownership: actor.identity ?
+            ownership: actor.identity && this.mayActOnOwnAccount(actor) ?
                 and(eq('sub', actor.identity.data.id), eq('subKind', actor.identity.type)) :
                 null,
             selfService: true,
@@ -178,6 +180,10 @@ export class SessionService extends AbstractEntityService implements ISessionSer
 
         if (this.hasTargetFilter(options.query)) {
             return this.deleteManyByQuery(actor, options.query!);
+        }
+
+        if (!this.mayActOnOwnAccount(actor)) {
+            throw new PermissionError();
         }
 
         return this.deleteManyForSelf(actor, options.currentSessionId, options.query);

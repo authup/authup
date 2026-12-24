@@ -154,6 +154,15 @@ describe('IdentityProviderAccountService', () => {
             expect(result.id).toEqual(entity.id);
         });
 
+        it('hands a scope-restricted actor nothing through ownership', async () => {
+            const entity = seedOwn();
+            const actor = { ...withIdentity(createDenyAllActor()), scopeRestricted: true };
+
+            await expect(service.getMany({}, actor)).rejects.toBeDefined();
+            await expect(service.getOne(entity.id, actor)).rejects.toBeDefined();
+            await expect(service.delete(entity.id, actor)).rejects.toBeDefined();
+        });
+
         it('requires the read permission for a foreign row', async () => {
             const entity = seedForeign();
 

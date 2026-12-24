@@ -81,7 +81,8 @@ export class EventService extends AbstractEntityService implements IEventService
     }
 
     protected isOwnedBy(entity: Event, actor: ActorContext): boolean {
-        return !!actor.identity &&
+        return this.mayActOnOwnAccount(actor) &&
+            !!actor.identity &&
             !!entity.actorId &&
             entity.actorId === actor.identity.data.id &&
             entity.actorType === actor.identity.type;
@@ -196,7 +197,7 @@ export class EventService extends AbstractEntityService implements IEventService
     async scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery> {
         return scopeQuery(query, actor.permissionEvaluator, {
             names: [PermissionName.EVENT_READ],
-            ownership: actor.identity ?
+            ownership: actor.identity && this.mayActOnOwnAccount(actor) ?
                 and(eq('actorId', actor.identity.data.id), eq('actorType', actor.identity.type)) :
                 null,
             selfService: true,
