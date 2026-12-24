@@ -147,3 +147,32 @@ export type ScopedQuery = {
      */
     reach?: ICondition,
 };
+
+/** What the fetch of a gated collection read answers: its rows, plus whatever else the caller returns. */
+export type ScopedReadPage<T = unknown> = {
+    data: T[],
+};
+
+export type ScopedReadRow<R extends ScopedReadPage> = R['data'][number];
+
+export type ScopedReadOptions<R extends ScopedReadPage, C = undefined> = ScopeQueryOptions & {
+    /**
+     * Run the scoped query.
+     */
+    find: (query: IQuery, scope: ScopedQuery) => Promise<R>,
+    /**
+     * Runs once per fetched page before its rows are checked, on a `post`
+     * verdict only. What it answers is handed to every `record` call.
+     */
+    prepare?: (rows: ScopedReadRow<R>[], scope: ScopedQuery) => Promise<C>,
+    /**
+     * How the per-row check of a `post` verdict reads one row. The check
+     * evaluates `names` as a disjunction.
+     */
+    record: (row: ScopedReadRow<R>, scope: ScopedQuery, context: C | undefined) => RecordTarget,
+    /**
+     * Runs last on the rows the read answers, on every verdict. It changes
+     * the rows in place; what it returns is awaited and dropped.
+     */
+    finish?: (rows: ScopedReadRow<R>[], scope: ScopedQuery) => unknown,
+};
