@@ -34,8 +34,21 @@ export class RoleProvisioningRelationsValidator extends Container<RoleProvisioni
             z.array(z.string()),
         ));
 
+        this.mount('globalPermissionsExcluded', { optional: true }, createValidator(
+            z.array(z.string().refine(
+                (name) => name.trim() !== '*',
+                { error: 'An exclusion names a permission; the wildcard is not one.' },
+            )),
+        ));
+
+        // unmounted keys are stripped, so the old name would drop its
+        // exclusions and bind what the file meant to keep away
         this.mount('globalPermissionsExclude', { optional: true }, createValidator(
-            z.array(z.string()),
+            z.never({ error: 'The key was renamed, use globalPermissionsExcluded.' }),
+        ));
+
+        this.mount('globalPermissionsDeclaredOnly', { optional: true }, createValidator(
+            z.boolean(),
         ));
 
         this.mount('globalPermissionsRealmScope', { optional: true }, createValidator(

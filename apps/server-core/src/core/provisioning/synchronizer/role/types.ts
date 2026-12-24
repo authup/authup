@@ -26,6 +26,14 @@ export type RoleProvisioningSynchronizerContext = {
     rolePermissionRepository: IRolePermissionRepository,
 
     /**
+     * Names of the global permissions the provisioning data declares, which
+     * is what `*` covers for a role declaring
+     * `relations.globalPermissionsDeclaredOnly`; without it that wildcard
+     * covers nothing.
+     */
+    globalPermissions?: string[],
+
+    /**
      * Resolves the clients a `relations.clientPermissions` entry names.
      */
     clientRepository: IClientRepository,

@@ -271,6 +271,11 @@ export class ProvisionerModule implements IModule {
             policyRepository,
             permissionRepository,
             pathRepository,
+            globalPermissions: (data.permissions ?? [])
+                .filter((entry) => !entry.attributes.realmId &&
+                    !entry.attributes.clientId &&
+                    !!entry.attributes.name)
+                .map((entry) => entry.attributes.name as string),
             rolePermissionRepository: new RolePermissionRepositoryAdapter(
                 container.resolve<Repository<RolePermission>>(RolePermissionEntity),
             ),

@@ -7,6 +7,32 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.80)
 
+### `realm_admin` no longer receives permissions created through the API
+
+A start granted the built-in `realm_admin` role every global permission in the
+database. It now grants the built-in permissions and the global permissions a
+provisioning file declares. A global permission created through the API is
+bound to `realm_admin` only by a role-permission its creator writes.
+
+- Bindings that exist are kept. Remove one with `DELETE /role-permissions/:id`,
+  or list the permission under `globalPermissionsExcluded` of `realm_admin` in a
+  provisioning file.
+- `globalPermissionsExcluded` and `globalPermissionsRealmScopeOverrides` are now
+  applied to existing bindings of a role whose relations provisioning applies:
+  an excluded permission is unbound and an overridden reach is rewritten on
+  every start. For `realm_admin` this includes the built-in lists, so a reach
+  changed by hand on one of its create, update or delete permissions returns to
+  `own`.
+
+See [Provisioning](./provisioning.md#limiting-what-realm_admin-receives).
+
+### `globalPermissionsExclude` is renamed to `globalPermissionsExcluded`
+
+The role relation of a provisioning file that keeps permissions out of a `'*'`
+wildcard is now `globalPermissionsExcluded`. A file that still uses the old key
+is refused at start with a message naming the new one. It also refuses `'*'` as
+an entry: an exclusion names permissions.
+
 ### The repository contract and the attribute helpers come from `repoly`
 
 `@authup/server-kit` no longer exports `IEntityRepository`, `EntityRepositoryFindManyResult`,

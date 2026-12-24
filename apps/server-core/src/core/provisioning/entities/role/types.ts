@@ -18,7 +18,14 @@ export type RoleProvisioningRelations = PathProvisioningRelations & {
     /**
      * Exclude these permission names from globalPermissions wildcard resolution.
      */
-    globalPermissionsExclude?: string[],
+    globalPermissionsExcluded?: string[],
+
+    /**
+     * Narrow the `*` wildcard of globalPermissions to the global permissions
+     * the provisioning data declares, so a permission created through the API
+     * is bound only when it is named.
+     */
+    globalPermissionsDeclaredOnly?: boolean,
 
     /**
      * Default realmScope (own | ownOrNull | any) to stamp on each

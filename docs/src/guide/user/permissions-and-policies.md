@@ -118,7 +118,14 @@ A policy created with a `parentId` and no `realmId` is global, like any other po
 
 A child changes what its parent decides, so attaching a policy to a parent, moving it to another one, detaching it and deleting it each need the update permission on the parent, in the parent's realm. Through the API, a child can never be attached to a built-in policy; provisioning maintains the children a built-in policy declares. Detaching or deleting a child found under one needs the update permission in the built-in policy's realm.
 
-A custom permission created without a realm and without a `clientId` is global. The built-in `realm_admin` role is not granted it on create, but picks it up at `ownOrNull` reach on the next start, when provisioning grants it every global permission that no client owns (realm create, update and delete excepted). From then on every realm admin can use it inside its own realm. A permission with a realm, which includes every client-owned one, is not granted to the built-in `realm_admin`.
+A custom permission created without a realm and without a `clientId` is global. What the built-in `realm_admin` role receives depends on where the permission comes from:
+
+- **Declared in provisioning** (the built-in ones and every global permission a provisioning file declares): a start binds it at `ownOrNull` reach, unless the file excludes it or names another reach for it. A binding that exists keeps its reach unless the file names one for that permission. See [Provisioning](../deployment/provisioning.md#limiting-what-realm_admin-receives).
+- **Created through the API**: not bound, on create or on a later start, as long as no provisioning file declares a permission of that name. Whoever creates it binds it to `realm_admin` with a role-permission and chooses the reach there. A binding an earlier release wrote on start is kept.
+
+A permission with a realm, which includes every client-owned one, is not granted to the built-in `realm_admin`.
+
+A resource server should not treat holding a permission as reach over a resource without a realm. A check without a record realm (`preEvaluate`) only says the permission is held, and a record realm of `null` admits `ownOrNull`. Managing a deployment-wide resource needs `hasUnboundedReach` from `@authup/access`, which holds for a grant at `any` reach with no narrowing policy. The check relies on the `system.default` policy being bound to the permission, which Authup does by default: without it the reach of a grant is not evaluated, and a grant at `own` passes as well.
 
 ### Realm reach (`realmScope`)
 

@@ -221,7 +221,10 @@ export class DefaultProvisioningSource implements IProvisioningSource {
                 },
                 relations: {
                     globalPermissions: ['*'],
-                    globalPermissionsExclude: REALM_ADMIN_EXCLUDED_PERMISSIONS,
+                    // a global permission created through the API is bound by
+                    // whoever creates it, never by a later boot (#4191)
+                    globalPermissionsDeclaredOnly: true,
+                    globalPermissionsExcluded: REALM_ADMIN_EXCLUDED_PERMISSIONS,
                     // realm_admin: own realm + null/global by default (so it can
                     // read/assign global building blocks), but strictly own-realm for
                     // direct entity CUD (cannot create/modify global entities).

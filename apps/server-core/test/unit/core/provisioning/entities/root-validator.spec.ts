@@ -166,7 +166,7 @@ describe('core/provisioning/entities/root-validator', () => {
                     attributes: { name: 'realm_admin' },
                     relations: {
                         globalPermissions: ['*'],
-                        globalPermissionsExclude: ['realm_create'],
+                        globalPermissionsExcluded: ['realm_create'],
                         globalPermissionsRealmScope: RealmScope.OWN,
                         globalPermissionsRealmScopeOverrides: { [RealmScope.OWN_OR_NULL]: ['realm_read'] },
                     },
@@ -176,9 +176,46 @@ describe('core/provisioning/entities/root-validator', () => {
 
         const { relations } = output.roles![0];
 
-        expect(relations!.globalPermissionsExclude).toEqual(['realm_create']);
+        expect(relations!.globalPermissionsExcluded).toEqual(['realm_create']);
         expect(relations!.globalPermissionsRealmScope).toEqual(RealmScope.OWN);
         expect(relations!.globalPermissionsRealmScopeOverrides).toEqual({ [RealmScope.OWN_OR_NULL]: ['realm_read'] });
+    });
+
+    it('should preserve the declared-only wildcard flag of a role', async () => {
+        const output = await run({
+            roles: [
+                {
+                    attributes: { name: 'ops' },
+                    relations: { globalPermissions: ['*'], globalPermissionsDeclaredOnly: true },
+                },
+            ],
+        });
+
+        expect(output.roles![0].relations!.globalPermissionsDeclaredOnly).toBe(true);
+    });
+
+    it('should refuse the old name of the role permission exclusion and name the new one', async () => {
+        const issues = await readIssues(run({
+            roles: [
+                {
+                    attributes: { name: 'ops' },
+                    relations: { globalPermissions: ['*'], globalPermissionsExclude: ['realm_create'] },
+                },
+            ],
+        }));
+
+        expect(issues.map((issue) => issue.message).join(' ')).toContain('globalPermissionsExcluded');
+    });
+
+    it('should reject the wildcard as a role permission exclusion', async () => {
+        await expect(run({
+            roles: [
+                {
+                    attributes: { name: 'ops' },
+                    relations: { globalPermissions: ['*'], globalPermissionsExcluded: ['*'] },
+                },
+            ],
+        })).rejects.toThrow();
     });
 
     it('should refuse a policy under the old name of a built-in one and name the new one', async () => {

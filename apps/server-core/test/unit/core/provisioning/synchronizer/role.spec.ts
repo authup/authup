@@ -190,4 +190,238 @@ describe('core/provisioning/synchronizer/role', () => {
             expect.objectContaining({ policyId: policy.id }),
         ]);
     });
+
+    describe('declared-only wildcard', () => {
+        function buildSynchronizer(globalPermissions?: string[]) {
+            return new RoleProvisioningSynchronizer({
+                repository: roleRepository,
+                clientRepository: new FakeClientRepository(),
+                policyRepository,
+                permissionRepository: permissionRepository as
+                    MemoryEntityRepository<Permission> & IPermissionRepository,
+                rolePermissionRepository: rolePermissionRepository as
+                    MemoryEntityRepository<RolePermission> & IRolePermissionRepository,
+                globalPermissions,
+            });
+        }
+
+        function buildDeclaredOnlyInput(globalPermissions: string[] = ['*']) : RoleProvisioningEntity {
+            return {
+                attributes: { name: 'ops', realmId },
+                relations: { globalPermissions, globalPermissionsDeclaredOnly: true },
+            } as RoleProvisioningEntity;
+        }
+
+        it('should bind only the permissions provisioning declares', async () => {
+            const undeclared = permissionRepository.seed({
+                name: 'created_by_api',
+                realmId: null,
+                clientId: null,
+            });
+
+            await buildSynchronizer(['realm_update']).synchronize(buildDeclaredOnlyInput());
+
+            const bound = rolePermissionRepository.getAll().map((entry) => entry.permissionId);
+
+            expect(bound).toHaveLength(1);
+            expect(bound).not.toContain(undeclared.id);
+        });
+
+        it('should still bind an undeclared permission the role names itself', async () => {
+            const undeclared = permissionRepository.seed({
+                name: 'created_by_api',
+                realmId: null,
+                clientId: null,
+            });
+
+            await buildSynchronizer([]).synchronize(buildDeclaredOnlyInput(['*', 'Created_By_API']));
+
+            expect(rolePermissionRepository.getAll()).toEqual([
+                expect.objectContaining({ permissionId: undeclared.id }),
+            ]);
+        });
+
+        it('should correct the reach of an existing binding of an undeclared permission an override names', async () => {
+            const role = roleRepository.seed({
+                name: 'ops',
+                realmId,
+                clientId: null,
+            });
+            const undeclared = permissionRepository.seed({
+                name: 'created_by_api',
+                realmId: null,
+                clientId: null,
+            });
+
+            rolePermissionRepository.seed({
+                roleId: role.id,
+                permissionId: undeclared.id,
+                realmScope: 'any',
+            });
+
+            await buildSynchronizer([]).synchronize({
+                strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                attributes: { name: 'ops', realmId },
+                relations: {
+                    globalPermissions: ['*'],
+                    globalPermissionsDeclaredOnly: true,
+                    globalPermissionsRealmScopeOverrides: { own: ['Created_By_API'] },
+                },
+            } as RoleProvisioningEntity);
+
+            expect(rolePermissionRepository.getAll()).toEqual([
+                expect.objectContaining({ permissionId: undeclared.id, realmScope: 'own' }),
+            ]);
+        });
+
+        it('should bind nothing through the wildcard when no declared names are known', async () => {
+            await buildSynchronizer().synchronize(buildDeclaredOnlyInput());
+
+            expect(rolePermissionRepository.getAll()).toHaveLength(0);
+        });
+    });
+
+    describe('bindings a role already holds', () => {
+        it('should remove the binding of an excluded permission', async () => {
+            const role = roleRepository.seed({
+                name: 'ops',
+                realmId,
+                clientId: null,
+            });
+            const permission = await permissionRepository.findOneBy({ name: 'realm_update' });
+
+            rolePermissionRepository.seed({ roleId: role.id, permissionId: permission!.id });
+
+            await synchronizer.synchronize({
+                strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                attributes: { name: 'ops', realmId },
+                relations: {
+                    globalPermissions: ['*'],
+                    globalPermissionsExcluded: ['realm_update'],
+                },
+            } as RoleProvisioningEntity);
+
+            expect(rolePermissionRepository.getAll()).toHaveLength(0);
+        });
+
+        it('should keep every binding when the exclusion names the wildcard', async () => {
+            const role = roleRepository.seed({
+                name: 'ops',
+                realmId,
+                clientId: null,
+            });
+            const permission = await permissionRepository.findOneBy({ name: 'realm_update' });
+
+            rolePermissionRepository.seed({
+                roleId: role.id,
+                permissionId: permission!.id,
+                realmScope: 'any',
+            });
+
+            await synchronizer.synchronize({
+                strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                attributes: { name: 'ops', realmId },
+                relations: {
+                    globalPermissions: ['*'],
+                    globalPermissionsExcluded: ['*'],
+                },
+            } as RoleProvisioningEntity);
+
+            expect(rolePermissionRepository.getAll()).toEqual([
+                expect.objectContaining({ realmScope: 'any' }),
+            ]);
+        });
+
+        it('should stamp an overridden reach on a new binding when the role declares no default', async () => {
+            await synchronizer.synchronize({
+                attributes: { name: 'ops', realmId },
+                relations: {
+                    globalPermissions: ['*'],
+                    globalPermissionsRealmScopeOverrides: { ownOrNull: ['realm_update'] },
+                },
+            } as RoleProvisioningEntity);
+
+            expect(rolePermissionRepository.getAll()).toEqual([
+                expect.objectContaining({ realmScope: 'ownOrNull' }),
+            ]);
+        });
+
+        it('should keep the binding of an excluded permission under createOnly', async () => {
+            const role = roleRepository.seed({
+                name: 'ops',
+                realmId,
+                clientId: null,
+            });
+            const permission = await permissionRepository.findOneBy({ name: 'realm_update' });
+
+            rolePermissionRepository.seed({ roleId: role.id, permissionId: permission!.id });
+
+            await synchronizer.synchronize({
+                attributes: { name: 'ops', realmId },
+                relations: {
+                    globalPermissions: ['*'],
+                    globalPermissionsExcluded: ['realm_update'],
+                },
+            } as RoleProvisioningEntity);
+
+            expect(rolePermissionRepository.getAll()).toHaveLength(1);
+        });
+
+        it('should correct the reach of a binding an override names', async () => {
+            const role = roleRepository.seed({
+                name: 'ops',
+                realmId,
+                clientId: null,
+            });
+            const permission = await permissionRepository.findOneBy({ name: 'realm_update' });
+
+            rolePermissionRepository.seed({
+                roleId: role.id,
+                permissionId: permission!.id,
+                realmScope: 'ownOrNull',
+            });
+
+            await synchronizer.synchronize({
+                strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                attributes: { name: 'ops', realmId },
+                relations: {
+                    globalPermissions: ['*'],
+                    globalPermissionsRealmScope: 'ownOrNull',
+                    globalPermissionsRealmScopeOverrides: { own: ['realm_update'] },
+                },
+            } as RoleProvisioningEntity);
+
+            expect(rolePermissionRepository.getAll()).toEqual([
+                expect.objectContaining({ realmScope: 'own' }),
+            ]);
+        });
+
+        it('should leave the reach of a binding no override names', async () => {
+            const role = roleRepository.seed({
+                name: 'ops',
+                realmId,
+                clientId: null,
+            });
+            const permission = await permissionRepository.findOneBy({ name: 'realm_update' });
+
+            rolePermissionRepository.seed({
+                roleId: role.id,
+                permissionId: permission!.id,
+                realmScope: 'any',
+            });
+
+            await synchronizer.synchronize({
+                strategy: { type: ProvisioningEntityStrategyType.MERGE },
+                attributes: { name: 'ops', realmId },
+                relations: {
+                    globalPermissions: ['*'],
+                    globalPermissionsRealmScope: 'ownOrNull',
+                },
+            } as RoleProvisioningEntity);
+
+            expect(rolePermissionRepository.getAll()).toEqual([
+                expect.objectContaining({ realmScope: 'any' }),
+            ]);
+        });
+    });
 });
