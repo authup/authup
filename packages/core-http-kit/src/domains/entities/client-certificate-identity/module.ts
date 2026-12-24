@@ -9,7 +9,7 @@ import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { ClientCertificateIdentity } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
 import {
-    createEntityVerbatim,
+    createEntity,
     deleteEntity,
     getEntity,
     getEntityCollection,
@@ -50,6 +50,6 @@ export class ClientCertificateIdentityAPI extends BaseAPI implements IClientCert
         data: ClientCertificateIdentityCreatePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<ClientCertificateIdentity>> {
-        return createEntityVerbatim(this.client, 'client-certificate-identities', data, options);
+        return createEntity(this.client, 'client-certificate-identities', data, options);
     }
 }

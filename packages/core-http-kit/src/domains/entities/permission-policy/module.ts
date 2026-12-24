@@ -9,7 +9,7 @@ import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { PermissionPolicy } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
 import {
-    createEntityVerbatim,
+    createEntity,
     deleteEntity,
     getEntity,
     getEntityCollection,
@@ -40,6 +40,6 @@ export class PermissionPolicyAPI extends BaseAPI implements IPermissionPolicyAPI
     }
 
     create(data: PermissionPolicyCreatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<PermissionPolicy>> {
-        return createEntityVerbatim(this.client, 'permission-policies', data, options);
+        return createEntity(this.client, 'permission-policies', data, options);
     }
 }

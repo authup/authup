@@ -9,7 +9,7 @@ import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { ClientScope } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
 import {
-    createEntityVerbatim,
+    createEntity,
     deleteEntity,
     getEntity,
     getEntityCollection,
@@ -40,6 +40,6 @@ export class ClientScopeAPI extends BaseAPI implements IClientScopeAPI {
     }
 
     create(data: ClientScopeCreatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<ClientScope>> {
-        return createEntityVerbatim(this.client, 'client-scopes', data, options);
+        return createEntity(this.client, 'client-scopes', data, options);
     }
 }

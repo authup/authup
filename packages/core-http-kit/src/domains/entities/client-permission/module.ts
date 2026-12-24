@@ -9,12 +9,12 @@ import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { ClientPermission } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
 import {
-    createEntityVerbatim,
+    createEntity,
     deleteEntity,
     getEntity,
     getEntityCollection,
     getEntitySchema,
-    updateEntityVerbatim,
+    updateEntity,
 } from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
@@ -42,10 +42,10 @@ export class ClientPermissionAPI extends BaseAPI implements IClientPermissionAPI
     }
 
     create(data: ClientPermissionCreatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<ClientPermission>> {
-        return createEntityVerbatim(this.client, 'client-permissions', data, options);
+        return createEntity(this.client, 'client-permissions', data, options);
     }
 
     update(id: ClientPermission['id'], data: ClientPermissionUpdatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<ClientPermission>> {
-        return updateEntityVerbatim(this.client, 'client-permissions', id, data, options);
+        return updateEntity(this.client, 'client-permissions', id, data, options);
     }
 }

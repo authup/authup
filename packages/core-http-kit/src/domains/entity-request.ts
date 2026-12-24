@@ -87,19 +87,7 @@ export async function createEntity<T extends ObjectLiteral>(
     data: ObjectLiteral,
     options?: APIRequestOptions,
 ): Promise<EntityRecordResponse<T>> {
-    return createEntityVerbatim(client, path, nullifyEmptyObjectProperties(data), options);
-}
-
-/**
- * Sends an empty string as is, where {@link createEntity} sends `null`.
- */
-export async function createEntityVerbatim<T extends ObjectLiteral>(
-    client: ApiTransport,
-    path: string,
-    data: ObjectLiteral,
-    options?: APIRequestOptions,
-): Promise<EntityRecordResponse<T>> {
-    const response = await client.post(path, data, buildRequestConfig(options));
+    const response = await client.post(path, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
 
     return response.data;
 }
@@ -111,20 +99,7 @@ export async function updateEntity<T extends ObjectLiteral>(
     data: ObjectLiteral,
     options?: APIRequestOptions,
 ): Promise<EntityRecordResponse<T>> {
-    return updateEntityVerbatim(client, path, id, nullifyEmptyObjectProperties(data), options);
-}
-
-/**
- * Sends an empty string as is, where {@link updateEntity} sends `null`.
- */
-export async function updateEntityVerbatim<T extends ObjectLiteral>(
-    client: ApiTransport,
-    path: string,
-    id: string,
-    data: ObjectLiteral,
-    options?: APIRequestOptions,
-): Promise<EntityRecordResponse<T>> {
-    const response = await client.post(`${path}/${encodePathSegment(id)}`, data, buildRequestConfig(options));
+    const response = await client.post(`${path}/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
 
     return response.data;
 }

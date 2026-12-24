@@ -14,7 +14,7 @@ import {
     getEntity,
     getEntityCollection,
     getEntitySchema,
-    updateEntityVerbatim,
+    updateEntity,
 } from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
@@ -56,6 +56,6 @@ export class IdentityProviderRoleMappingAPI extends BaseAPI implements IIdentity
         data: IdentityProviderRoleMappingUpdatePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<IdentityProviderRoleMapping>> {
-        return updateEntityVerbatim(this.client, 'identity-provider-role-mappings', id, data, options);
+        return updateEntity(this.client, 'identity-provider-role-mappings', id, data, options);
     }
 }

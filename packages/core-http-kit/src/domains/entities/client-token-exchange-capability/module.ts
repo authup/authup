@@ -9,12 +9,12 @@ import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { ClientTokenExchangeCapability } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
 import {
-    createEntityVerbatim,
+    createEntity,
     deleteEntity,
     getEntity,
     getEntityCollection,
     getEntitySchema,
-    updateEntityVerbatim,
+    updateEntity,
 } from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
@@ -52,7 +52,7 @@ export class ClientTokenExchangeCapabilityAPI extends BaseAPI implements IClient
         data: ClientTokenExchangeCapabilityCreatePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
-        return createEntityVerbatim(this.client, 'client-token-exchange-capabilities', data, options);
+        return createEntity(this.client, 'client-token-exchange-capabilities', data, options);
     }
 
     update(
@@ -60,6 +60,6 @@ export class ClientTokenExchangeCapabilityAPI extends BaseAPI implements IClient
         data: ClientTokenExchangeCapabilityUpdatePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
-        return updateEntityVerbatim(this.client, 'client-token-exchange-capabilities', id, data, options);
+        return updateEntity(this.client, 'client-token-exchange-capabilities', id, data, options);
     }
 }

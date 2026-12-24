@@ -9,7 +9,7 @@ import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { ClientRole } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
 import {
-    createEntityVerbatim,
+    createEntity,
     deleteEntity,
     getEntity,
     getEntityCollection,
@@ -40,6 +40,6 @@ export class ClientRoleAPI extends BaseAPI implements IClientRoleAPI {
     }
 
     create(data: ClientRoleCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<ClientRole>> {
-        return createEntityVerbatim(this.client, 'client-roles', data, options);
+        return createEntity(this.client, 'client-roles', data, options);
     }
 }

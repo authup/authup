@@ -9,12 +9,12 @@ import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { RolePermission } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
 import {
-    createEntityVerbatim,
+    createEntity,
     deleteEntity,
     getEntity,
     getEntityCollection,
     getEntitySchema,
-    updateEntityVerbatim,
+    updateEntity,
 } from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
@@ -42,10 +42,10 @@ export class RolePermissionAPI extends BaseAPI implements IRolePermissionAPI {
     }
 
     create(data: RolePermissionCreatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<RolePermission>> {
-        return createEntityVerbatim(this.client, 'role-permissions', data, options);
+        return createEntity(this.client, 'role-permissions', data, options);
     }
 
     update(id: RolePermission['id'], data: RolePermissionUpdatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<RolePermission>> {
-        return updateEntityVerbatim(this.client, 'role-permissions', id, data, options);
+        return updateEntity(this.client, 'role-permissions', id, data, options);
     }
 }
