@@ -92,7 +92,7 @@ import {
     UserRoleRepositoryAdapter,
 } from '../database/repositories/index.ts';
 import { DATABASE_LOCK_OPTIONS, DatabaseInjectionKey } from '../database/index.ts';
-import type { IModule } from 'orkos';
+import type { IModule, ModuleDependency } from 'orkos';
 import { ModuleName } from '../constants.ts';
 import fs from 'node:fs';
 import { ConfigInjectionKey, getAppOrigins } from '../config/index.ts';
@@ -102,19 +102,27 @@ import { SystemClientProvisioner } from '../../../core/entities/client/index.ts'
 import { KeyProvisioner } from '../../../core/key/index.ts';
 import type { IKeyStore, IRealmCipher } from '../../../core/key/index.ts';
 import { RealmCipher } from '../../../core/key/realm-cipher.ts';
+import { AuthenticationInjectionKey } from '../authentication/constants.ts';
 import { OAuth2InjectionToken } from '../oauth2/constants.ts';
 import { CompositeProvisioningSource, FileProvisioningSource } from './sources/index.ts';
 
 export class ProvisionerModule implements IModule {
     readonly name: string;
 
-    readonly dependencies: string[];
+    readonly dependencies: (string | ModuleDependency)[];
 
     protected sources: IProvisioningSource[];
 
     constructor(sources: IProvisioningSource[] = []) {
         this.name = ModuleName.PROVISIONING;
-        this.dependencies = [ModuleName.CONFIG, ModuleName.DATABASE];
+        // AUTHENTICATION for the session manager a rewritten password ends
+        // the user's sessions through. Optional: a graph without it still
+        // provisions, and revokes nothing.
+        this.dependencies = [
+            ModuleName.CONFIG,
+            ModuleName.DATABASE,
+            { name: ModuleName.AUTHENTICATION, optional: true },
+        ];
         this.sources = sources;
     }
 
@@ -332,6 +340,9 @@ export class ProvisionerModule implements IModule {
             clientRepository,
             roleRepository,
             permissionRepository,
+            sessionManager: container.has(AuthenticationInjectionKey.SessionManager) ?
+                container.resolve(AuthenticationInjectionKey.SessionManager) :
+                undefined,
             pathRepository,
         });
 
