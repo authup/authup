@@ -166,6 +166,20 @@ a bare `*` is an alias token.
   code-owned (MERGE-reasserted), template data operator-owned (`createOnly`,
   admin edits survive).
 
+### What `realm_admin` receives (#4191)
+
+The default source declares it with `globalPermissions: ['*']` plus
+`globalPermissionsDeclaredOnly`, which narrows `*` to the global permission
+names of the merged provisioning data (`declaredGlobalPermissions`, handed to
+the role synchronizer by `ProvisionerModule`). A global permission created
+through the API is therefore bound by its creator, never by a boot, which is
+also what `PermissionService.assignToRealmAdminRoles` does on create. A
+permission-side flag was rejected: the rule would spread over every entry and
+need a column for the API path. `globalPermissionsExclude` removes an existing
+binding and a `globalPermissionsRealmScopeOverrides` name rewrites its reach;
+the role's default reach is never reasserted, so a binding no key names keeps
+what an administrator set.
+
 ## Provisioning Permissions With Policies
 
 `PermissionProvisioningEntity.relations.policies` lists policy names attached

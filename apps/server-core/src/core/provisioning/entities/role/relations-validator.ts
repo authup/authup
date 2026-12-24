@@ -38,6 +38,10 @@ export class RoleProvisioningRelationsValidator extends Container<RoleProvisioni
             z.array(z.string()),
         ));
 
+        this.mount('globalPermissionsDeclaredOnly', { optional: true }, createValidator(
+            z.boolean(),
+        ));
+
         this.mount('globalPermissionsRealmScope', { optional: true }, createValidator(
             z.enum(RealmScope),
         ));

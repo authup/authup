@@ -5,10 +5,16 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { RealmScope } from '@authup/access';
 import { ValidationError } from '@authup/errors';
 import { pickRecord } from '@authup/kit';
 import type { Permission, Role, RolePermission } from '@authup/core-kit';
-import type { IClientRepository, IPolicyRepository, IRoleRepository } from '../../../entities/index.ts';
+import type {
+    IClientRepository,
+    IPolicyRepository,
+    IRolePermissionRepository,
+    IRoleRepository,
+} from '../../../entities/index.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
 import type { RoleProvisioningEntity, RoleProvisioningRelations } from '../../entities/role/index.ts';
 import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
@@ -33,7 +39,11 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
 
     protected permissionResolver : ProvisioningEntityResolver<Permission>;
 
+    protected rolePermissionRepository: IRolePermissionRepository;
+
     protected permissionJunction: ProvisioningJunctionSynchronizer<RolePermission>;
+
+    protected declaredGlobalPermissions: Set<string>;
 
     constructor(ctx: RoleProvisioningSynchronizerContext) {
         super();
@@ -44,6 +54,10 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
         this.clientRepository = ctx.clientRepository;
         this.policyRepository = ctx.policyRepository;
         this.permissionResolver = new ProvisioningEntityResolver(ctx.permissionRepository);
+        this.rolePermissionRepository = ctx.rolePermissionRepository;
+        this.declaredGlobalPermissions = new Set(
+            (ctx.declaredGlobalPermissions ?? []).map((name) => name.trim().toLowerCase()),
+        );
         this.permissionJunction = new ProvisioningJunctionSynchronizer({
             repository: ctx.rolePermissionRepository,
             ownerKey: 'roleId',
@@ -173,10 +187,31 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
     ): Promise<void> {
         let globalPermissions = await this.permissionResolver.resolveGlobal(relations.globalPermissions);
 
+        if (relations.globalPermissionsDeclaredOnly) {
+            const named = new Set(
+                (relations.globalPermissions ?? []).map((name) => name.trim().toLowerCase()),
+            );
+
+            globalPermissions = globalPermissions.filter((p) => named.has(p.name) ||
+                this.declaredGlobalPermissions.has(p.name));
+        }
+
         if (relations.globalPermissionsExclude && relations.globalPermissionsExclude.length > 0) {
             const excludeSet = new Set(relations.globalPermissionsExclude);
 
             globalPermissions = globalPermissions.filter((p) => !excludeSet.has(p.name));
+
+            // an exclusion declared after the binding was written takes it away
+            for (const permission of await this.permissionResolver.resolveGlobal(relations.globalPermissionsExclude)) {
+                const existing = await this.rolePermissionRepository.findOneBy({
+                    roleId: attributes.id,
+                    permissionId: permission.id,
+                });
+
+                if (existing) {
+                    await this.rolePermissionRepository.remove(existing);
+                }
+            }
         }
 
         const realmPermissions = attributes.realmId ?
@@ -192,6 +227,23 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
 
                 if (defaultScope) {
                     extra.realmScope = overrides.get(permission.name) ?? defaultScope;
+                }
+
+                // a reach declared for this permission by name is reasserted on
+                // a binding that exists; the role's default reach is not
+                const override = overrides.get(permission.name);
+
+                if (override) {
+                    const existing = await this.rolePermissionRepository.findOneBy({
+                        roleId: attributes.id,
+                        permissionId: permission.id,
+                    });
+
+                    if (existing && existing.realmScope !== override) {
+                        existing.realmScope = override;
+
+                        await this.rolePermissionRepository.save(existing);
+                    }
                 }
 
                 if (bindPolicy && policyId) {
@@ -247,8 +299,8 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
         return this.repository.save(entity);
     }
 
-    private buildRealmScopeOverrides(input: RoleProvisioningEntity): Map<string, string> {
-        const overrides = new Map<string, string>();
+    private buildRealmScopeOverrides(input: RoleProvisioningEntity): Map<string, RealmScope> {
+        const overrides = new Map<string, RealmScope>();
 
         if (input.relations?.globalPermissionsRealmScopeOverrides) {
             for (const [realmScope, permissionNames] of Object.entries(input.relations.globalPermissionsRealmScopeOverrides)) {
@@ -257,7 +309,7 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
                 }
 
                 for (const permName of permissionNames) {
-                    overrides.set(permName, realmScope);
+                    overrides.set(permName, realmScope as RealmScope);
                 }
             }
         }

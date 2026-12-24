@@ -21,6 +21,13 @@ export type RoleProvisioningRelations = PathProvisioningRelations & {
     globalPermissionsExclude?: string[],
 
     /**
+     * Narrow the `*` wildcard of globalPermissions to the global permissions
+     * the provisioning data declares, so a permission created through the API
+     * is bound only when it is named.
+     */
+    globalPermissionsDeclaredOnly?: boolean,
+
+    /**
      * Default realmScope (own | ownOrNull | any) to stamp on each
      * role-permission junction entry. Realm reach is a coarse, actor-relative
      * enum on the junction (not a policy).

@@ -500,6 +500,7 @@ in addition. List it as well if the permission should still require a grant.
 | `globalPath`                       | `string`                | Full path of a global folder, instead of `path`. |
 | `globalPermissions`                | `string[]`              | Permission names to assign (global scope). `'*'` = all.                             |
 | `globalPermissionsExclude`         | `string[]`              | Permission names to exclude when using `'*'` wildcard in `globalPermissions`.        |
+| `globalPermissionsDeclaredOnly`    | `boolean`               | Narrows the `'*'` wildcard to the global permissions the provisioning data declares. A permission created through the API is then bound only when it is named. |
 | `globalPermissionsRealmScope`      | `string`                | Default `realmScope` (`own`, `ownOrNull`, `any`) stamped on each `globalPermissions` junction entry. |
 | `globalPermissionsRealmScopeOverrides` | `Record<string, string[]>` | Per-permission `realmScope` overrides. Key = `realmScope` value, value = permission names. |
 | `realmPermissions`                 | `string[]`              | Permission names to assign (realm scope). `'*'` = all.                              |
@@ -1116,6 +1117,41 @@ This creates a `realm_admin` role that:
 - Has all permissions except realm management
 - Defaults to `system.realm-or-global`: can read global entities and assign them to own-realm entities
 - Overrides to `system.realm-bound` for entity CUD: cannot create/modify/delete global roles, permissions, or scopes
+
+### Limiting what `realm_admin` receives
+
+The built-in `realm_admin` role is declared with `globalPermissions: ['*']` and
+`globalPermissionsDeclaredOnly: true`. It therefore receives the built-in
+permissions and every global permission a provisioning file declares, and none
+that was created through the API.
+
+A file that declares `realm_admin` again is merged with the built-in
+declaration, so it only names what differs:
+
+```yaml
+permissions:
+  - attributes:
+      name: catalog_manage
+  - attributes:
+      name: document_update
+
+roles:
+  - attributes:
+      name: realm_admin
+    relations:
+      globalPermissionsExclude:
+        - catalog_manage          # never held by realm_admin
+      globalPermissionsRealmScopeOverrides:
+        own:
+          - document_update       # own realm only, no global rows
+```
+
+Both keys are applied to a binding that already exists: an excluded permission
+is taken away from the role on the next start, and a permission named in
+`globalPermissionsRealmScopeOverrides` gets the reach declared there. This
+holds for every role whose relations are applied (see
+[Strategies](#strategies)), not only for `realm_admin`. A binding that no key
+names is left as it is.
 
 ## Merging Behavior
 

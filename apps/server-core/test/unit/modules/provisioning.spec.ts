@@ -13,7 +13,9 @@ import {
     EntityType,
     EventScope,
     REALM_MASTER_NAME,
+    ROLE_ADMIN_NAME,
     ROLE_CLIENT_ADMIN_NAME,
+    ROLE_REALM_ADMIN_NAME,
     SystemPolicyName,
     buildClientCertificateURI,
 } from '@authup/core-kit';
@@ -285,6 +287,45 @@ describe('app/modules/provisioning', () => {
         });
 
         expect(clientScopes.map((row) => row.scope.name).sort()).toEqual(['foo', 'realm-scope']);
+    });
+
+    it('should bind realm_admin to the global permissions provisioning declares and to none created otherwise (#4191)', async () => {
+        const permissionRepository = di.resolve<Repository<Permission>>(PermissionEntity);
+        const roleRepository = di.resolve<Repository<Role>>(RoleEntity);
+        const rolePermissionRepository = di.resolve<Repository<RolePermission>>(RolePermissionEntity);
+
+        const created = await permissionRepository.save(permissionRepository.create({ name: 'created_4191' }));
+
+        const boot = (relations: Record<string, unknown> = {}) => new ProvisionerModule([
+            new DefaultProvisioningSource(),
+            {
+                load: async () => ({
+                    permissions: [{ attributes: { name: 'declared_4191' } }],
+                    roles: [{ attributes: { name: ROLE_REALM_ADMIN_NAME }, relations }],
+                }),
+            },
+        ]).setup(di);
+
+        await boot();
+
+        const declared = await permissionRepository.findOneByOrFail({ name: 'declared_4191', realmId: IsNull() });
+        const admin = await roleRepository.findOneByOrFail({ name: ROLE_ADMIN_NAME, realmId: IsNull() });
+        const realmAdmin = await roleRepository.findOneByOrFail({ name: ROLE_REALM_ADMIN_NAME, realmId: IsNull() });
+
+        const readBinding = (roleId: string, permissionId: string) => rolePermissionRepository
+            .findOneBy({ roleId, permissionId });
+
+        expect(await readBinding(admin.id, created.id)).not.toBeNull();
+        expect(await readBinding(realmAdmin.id, created.id)).toBeNull();
+        expect(await readBinding(realmAdmin.id, declared.id)).toMatchObject({ realmScope: 'ownOrNull' });
+
+        await boot({ globalPermissionsRealmScopeOverrides: { own: ['declared_4191'] } });
+
+        expect(await readBinding(realmAdmin.id, declared.id)).toMatchObject({ realmScope: 'own' });
+
+        await boot({ globalPermissionsExclude: ['declared_4191'] });
+
+        expect(await readBinding(realmAdmin.id, declared.id)).toBeNull();
     });
 
     it('should provision the token exchange capabilities of a file once', async () => {
