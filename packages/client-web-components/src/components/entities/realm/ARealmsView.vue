@@ -19,13 +19,10 @@ import {
 } from '@authup/i18n';
 import type { ICondition } from '@rapiq/core';
 import { and, defineQuery } from '@rapiq/core';
-import { VCButton } from '@vuecs/button';
 import { VCBadge } from '@vuecs/elements';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import { VCFilterChoice, VCFilterField, VCFilterSearch } from '@vuecs/filters';
 import type { FormOption } from '@vuecs/forms';
-import { VCIcon } from '@vuecs/icon';
-import { VCLink } from '@vuecs/link';
 import { VCTimeago } from '@vuecs/timeago';
 import type { TableColumn } from '@vuecs/table';
 import { withSortableColumns } from '@vuecs/table';
@@ -38,6 +35,7 @@ import {
     compactConditions,
 } from '../../../composables/filter-condition/index.ts';
 import AEntityCard from '../../entity-collection-view/AEntityCard.vue';
+import AEntityDetailsLink from '../../entity-collection-view/AEntityDetailsLink.vue';
 import AEntityGrid from '../../entity-collection-view/AEntityGrid.vue';
 import AEntityTable from '../../entity-collection-view/AEntityTable.vue';
 import AEntityCollectionView from '../../entity-collection-view/AEntityCollectionView.vue';
@@ -107,7 +105,6 @@ const canUpdate = usePermissionCheck({ name: PermissionName.REALM_UPDATE });
 const canDelete = usePermissionCheck({ name: PermissionName.REALM_DELETE });
 
 const translations = useTranslations([
-    { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
     { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
     { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
     { namespace: TranslatorTranslationNamespace.COMMON, key: TranslatorTranslationCommonKey.BUILT_IN },
@@ -201,21 +198,11 @@ const handleDeleted = (entity: Realm) => emit('deleted', entity);
                         <dt>{{ translations.updatedAt }}</dt>
                         <dd><VCTimeago :datetime="row.updatedAt" /></dd>
                         <template #actions>
-                            <VCButton
+                            <AEntityDetailsLink
                                 v-if="recordTo"
-                                :as="VCLink"
-                                :to="canUpdate ? recordTo(row) : undefined"
-                                :aria-label="translations.details"
-                                :title="translations.details"
-                                size="sm"
-                                color="primary"
-                                variant="outline"
+                                :to="recordTo(row)"
                                 :disabled="!canUpdate"
-                            >
-                                <template #leading>
-                                    <VCIcon name="fa6-solid:bars" />
-                                </template>
-                            </VCButton>
+                            />
                             <AEntityDelete
                                 v-if="!readOnly"
                                 :entity-id="row.id"
@@ -241,22 +228,12 @@ const handleDeleted = (entity: Realm) => emit('deleted', entity);
                     <VCTimeago :datetime="row.updatedAt" />
                 </template>
                 <template #cell-options="{ row, deleted }">
-                    <VCButton
+                    <AEntityDetailsLink
                         v-if="recordTo"
-                        :as="VCLink"
-                        :to="canUpdate ? recordTo(row) : undefined"
-                        :aria-label="translations.details"
-                        :title="translations.details"
-                        size="sm"
-                        color="primary"
-                        variant="outline"
-                        class="me-1"
+                        :to="recordTo(row)"
                         :disabled="!canUpdate"
-                    >
-                        <template #leading>
-                            <VCIcon name="fa6-solid:bars" />
-                        </template>
-                    </VCButton>
+                        class="me-1"
+                    />
                     <AEntityDelete
                         v-if="!readOnly"
                         :entity-id="row.id"

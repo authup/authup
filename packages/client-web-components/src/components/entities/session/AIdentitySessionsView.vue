@@ -23,12 +23,12 @@ import {
 import type { TableColumn } from '@vuecs/table';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
-import { VCLink } from '@vuecs/link';
 import { useAlertDialog } from '@vuecs/overlays';
 import { VCTimeago } from '@vuecs/timeago';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import { injectRecordLinkResolver } from '../../../composables/record-link/index.ts';
+import AEntityDetailsLink from '../../entity-collection-view/AEntityDetailsLink.vue';
 import { AEntityDelete } from '../../utility/entity/AEntityDelete.ts';
 import { APagination } from '../../utility/pagination/index.ts';
 import { ASessions } from './ASessions.ts';
@@ -41,6 +41,7 @@ import { ASessions } from './ASessions.ts';
 export default defineComponent({
     components: {
         AEntityDelete,
+        AEntityDetailsLink,
         APagination,
         ASessions,
         VCButton,
@@ -80,7 +81,6 @@ export default defineComponent({
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.SESSION_REVOKE_ALL_CONFIRM_TITLE },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.SESSION_REVOKE_ALL_CONFIRM_DESCRIPTION },
             { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.LOGOUT },
-            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
             { namespace: TranslatorTranslationNamespace.ACTION, key: TranslatorTranslationActionKey.ABORT },
         ]);
 
@@ -167,7 +167,6 @@ export default defineComponent({
             revokeAll,
             detailsTo: (id: string) => recordLink(EntityType.SESSION, id),
             handleFailed: (e: Error) => emit('failed', e),
-            VCLink,
         };
     },
 });
@@ -227,21 +226,11 @@ export default defineComponent({
                     <VCTimeago :datetime="row.expiresAt" />
                 </template>
                 <template #cell-options="{ row }">
-                    <VCButton
+                    <AEntityDetailsLink
                         v-if="detailsTo(row.id)"
-                        :as="VCLink"
-                        :to="detailsTo(row.id)"
-                        :aria-label="translations.details"
-                        :title="translations.details"
-                        size="sm"
-                        color="primary"
-                        variant="outline"
+                        :to="detailsTo(row.id)!"
                         class="me-1"
-                    >
-                        <template #leading>
-                            <VCIcon name="fa6-solid:bars" />
-                        </template>
-                    </VCButton>
+                    />
                     <AEntityDelete
                         :entity-id="row.id"
                         entity-type="session"

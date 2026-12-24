@@ -20,7 +20,6 @@ import {
     gte,
     lte,
 } from '@rapiq/core';
-import { VCButton } from '@vuecs/button';
 import { VCBadge } from '@vuecs/elements';
 import { storeParam } from '@vuecs/core';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
@@ -42,6 +41,7 @@ import {
 } from '../../../composables/filter-condition/index.ts';
 import { useClientFilterOptions } from '../../../composables/filter-options/index.ts';
 import AEntityCard from '../../entity-collection-view/AEntityCard.vue';
+import AEntityDetailsLink from '../../entity-collection-view/AEntityDetailsLink.vue';
 import AEntityGrid from '../../entity-collection-view/AEntityGrid.vue';
 import AEntityTable from '../../entity-collection-view/AEntityTable.vue';
 import AEntityCollectionView from '../../entity-collection-view/AEntityCollectionView.vue';
@@ -160,7 +160,6 @@ const translations = useTranslations([
     { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.EXPIRES_AT },
     { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.MFA_AT },
     { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.SESSION_CURRENT },
-    { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
     { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_EXPIRING_SOON },
     {
         namespace: TranslatorTranslationNamespace.ENTITY,
@@ -298,20 +297,10 @@ const handleFailed = (e: Error) => emit('failed', e);
                         <dt>{{ translations.expiresAt }}</dt>
                         <dd><VCTimeago :datetime="row.expiresAt" /></dd>
                         <template #actions>
-                            <VCButton
+                            <AEntityDetailsLink
                                 v-if="recordTo"
-                                :as="VCLink"
                                 :to="recordTo(row)"
-                                :aria-label="translations.details"
-                                :title="translations.details"
-                                size="sm"
-                                color="primary"
-                                variant="outline"
-                            >
-                                <template #leading>
-                                    <VCIcon name="fa6-solid:bars" />
-                                </template>
-                            </VCButton>
+                            />
                             <AEntityDelete
                                 v-if="!readOnly && row.id !== sessionId"
                                 :entity-id="row.id"
@@ -392,20 +381,10 @@ const handleFailed = (e: Error) => emit('failed', e);
                     <VCTimeago :datetime="row.expiresAt" />
                 </template>
                 <template #cell-options="{ row, deleted }">
-                    <VCButton
+                    <AEntityDetailsLink
                         v-if="recordTo"
-                        :as="VCLink"
                         :to="recordTo(row)"
-                        :aria-label="translations.details"
-                        :title="translations.details"
-                        size="sm"
-                        color="primary"
-                        variant="outline"
-                    >
-                        <template #leading>
-                            <VCIcon name="fa6-solid:bars" />
-                        </template>
-                    </VCButton>
+                    />
                     <span
                         v-if="row.id === sessionId"
                         class="ms-2 inline-flex items-center rounded-full bg-primary-600/10 px-2 py-0.5 text-xs font-medium text-primary-600"
