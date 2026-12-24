@@ -47,7 +47,7 @@
         "@nuxt/icon": "^2.6.4",
         "@tailwindcss/vite": "^4.3.5",
         "@validup/vue": "^3.0.1",
-        "@vitejs/plugin-vue": "^6.1.1",
+        "@vitejs/plugin-vue": "^6.1.2",
         "@vue/test-utils": "^2.6.0",
         "@vuecs/button": "^1.6.0",
         "@vuecs/core": "^4.1.0",
@@ -69,13 +69,13 @@
         "@vuecs/timeago": "^2.3.0",
         "cross-env": "^10.1.0",
         "happy-dom": "^21.0.4",
-        "pinia": "^4.1.0",
+        "pinia": "^4.1.1",
         "tailwindcss": "^4.3.5",
-        "vite": "^8.4.3",
+        "vite": "^8.4.4",
         "vitest": "^5.1.1",
         "vue": "^3.5.48",
-        "vue-router": "^5.7.1",
-        "vue-tsc": "^3.4.1"
+        "vue-router": "^5.7.6",
+        "vue-tsc": "^3.4.4"
     },
     "publishConfig": {
         "access": "public"

@@ -65,7 +65,7 @@
     "devDependencies": {
         "@ilingo/vue": "^6.3.0",
         "@types/node": "^26.6.12",
-        "@vitejs/plugin-vue": "^6.1.1",
+        "@vitejs/plugin-vue": "^6.1.2",
         "@vue/test-utils": "^2.6.0",
         "@vuecs/button": "^1.6.0",
         "@vuecs/core": "^4.1.0",
@@ -80,12 +80,12 @@
         "@vuecs/tree": "^1.2.0",
         "cross-env": "^10.1.0",
         "happy-dom": "^21.0.4",
-        "pinia": "^4.1.0",
+        "pinia": "^4.1.1",
         "unplugin-vue": "^8.0.1",
         "vitest": "^5.1.1",
         "vue": "^3.5.48",
-        "vue-router": "^5.7.1",
-        "vue-tsc": "^3.4.1"
+        "vue-router": "^5.7.6",
+        "vue-tsc": "^3.4.4"
     },
     "peerDependencies": {
         "@ilingo/vue": "^6.3.0",
@@ -97,9 +97,9 @@
         "@vuecs/link": "^2.3.0",
         "@vuecs/navigation": "^4.7.0",
         "@vuecs/overlays": "^1.6.0",
-        "pinia": "^4.1.0",
+        "pinia": "^4.1.1",
         "vue": "^3.5.48",
-        "vue-router": "^5.7.1"
+        "vue-router": "^5.7.6"
     },
     "publishConfig": {
         "access": "public"

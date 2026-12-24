@@ -43,22 +43,22 @@
     "devDependencies": {
         "@nuxt/module-builder": "^1.0.4",
         "@nuxt/schema": "^4.7.1",
-        "@pinia/nuxt": "^1.0.3",
+        "@pinia/nuxt": "^1.0.4",
         "cross-env": "^10.1.0",
         "fix-dts-default-cjs-exports": "^1.0.1",
         "mkdist": "^2.4.1",
         "nuxt": "^4.7.1",
-        "pinia": "^4.1.0",
+        "pinia": "^4.1.1",
         "rollup-plugin-dts": "^6.5.1",
         "strip-literal": "^4.0.0",
         "vitest": "^5.1.1",
         "vue": "^3.5.48",
-        "vue-router": "^5.7.1"
+        "vue-router": "^5.7.6"
     },
     "peerDependencies": {
         "@pinia/nuxt": "*",
         "nuxt": "^4.7.1",
-        "pinia": "^4.1.0"
+        "pinia": "^4.1.1"
     },
     "keywords": [
         "auth",
