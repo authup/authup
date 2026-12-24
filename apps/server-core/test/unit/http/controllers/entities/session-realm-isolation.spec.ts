@@ -15,7 +15,12 @@ import {
     it,
 } from 'vitest';
 import { createTestApplication } from '../../../../app/index.ts';
-import { createFakeClient, createFakeRealm, createFakeUser } from '../../../../utils/index.ts';
+import {
+    createFakeClient,
+    createFakeRealm,
+    createFakeUser,
+    httpRequest,
+} from '../../../../utils/index.ts';
 
 /**
  * Regression: a `SESSION_READ` holder scoped to its own realm must not be able
@@ -26,6 +31,9 @@ describe('session (realm isolation)', () => {
     const suite = createTestApplication();
 
     let actor: HTTPClient;
+    let actorToken: string;
+    let foreignRealmId: string;
+    let ownRealmId: string;
     let foreignSessionId: string;
     let ownSessionId: string;
     const knownSecret = 'session-realm-isolation-secret';
@@ -34,6 +42,8 @@ describe('session (realm isolation)', () => {
         await suite.setup();
 
         const { data: realmB } = await suite.client.realm.create(createFakeRealm());
+
+        foreignRealmId = realmB.id;
 
         // a session in the foreign realm (B)
         const passwordB = 'session-iso-foreign-pw';
@@ -80,6 +90,9 @@ describe('session (realm isolation)', () => {
             client_secret: knownSecret,
         });
 
+        actorToken = token.access_token;
+        ownRealmId = cA.realmId!;
+
         actor = new HTTPClient({ baseURL: suite.baseURL });
         actor.setAuthorizationHeader({ type: 'Bearer', token: token.access_token });
     });
@@ -98,5 +111,43 @@ describe('session (realm isolation)', () => {
         const foreign = await actor.session.getMany({ filters: { id: foreignSessionId }, fields: ['id', 'sub'] });
 
         expect(foreign.data.some((s) => s.id === foreignSessionId)).toBe(false);
+    });
+
+    async function countTokens(authorization: string, query: string): Promise<{ total: number, sessionIds: string[] }> {
+        const response = await httpRequest(suite, 'GET', `/session-tokens?${query}`, { headers: { authorization } });
+
+        expect(response.status).toEqual(200);
+
+        const body = await response.json() as { data: { sessionId: string }[], meta: { total: number } };
+
+        return { total: body.meta.total, sessionIds: body.data.map((row) => row.sessionId) };
+    }
+
+    it('counts the listed session tokens within the realm reach', async () => {
+        const admin = `Basic ${Buffer.from('admin:start123').toBase64()}`;
+        const bearer = `Bearer ${actorToken}`;
+
+        // control: the foreign realm holds token rows, and the own-realm
+        // count is known from a reader that reaches every realm
+        const foreign = await countTokens(admin, `filter[session.realmId]=${foreignRealmId}`);
+        const own = await countTokens(admin, `filter[session.realmId]=${ownRealmId}`);
+
+        expect(foreign.total).toBeGreaterThan(0);
+        expect(own.total).toBeGreaterThan(0);
+
+        const listed = await countTokens(bearer, 'page[limit]=50');
+
+        expect(listed.sessionIds).not.toContain(foreignSessionId);
+        expect(listed.total).toEqual(own.total);
+
+        const byRealm = await countTokens(bearer, `filter[session.realmId]=${foreignRealmId}`);
+
+        expect(byRealm.sessionIds).toHaveLength(0);
+        expect(byRealm.total).toEqual(0);
+
+        const bySession = await countTokens(bearer, `filter[sessionId]=${foreignSessionId}`);
+
+        expect(bySession.sessionIds).toHaveLength(0);
+        expect(bySession.total).toEqual(0);
     });
 });

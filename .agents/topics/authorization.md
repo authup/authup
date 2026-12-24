@@ -693,9 +693,9 @@ page may be shorter than `limit` (even empty) while later pages hold rows. Consu
 page to the end and not show `meta.total` as an accessible count. The total and the page
 shape also tell a caller that candidate rows it cannot read match its filter, so `post` is
 a fallback, not a boundary: only a gate that runs as a condition hides them. Ownership-alternative
-services skip the `or(...)` on `post`, widening the fetch further. `SessionTokenService.getMany` has the same
-properties without calling `compile()` (its realm is `session.realmId`, a relation path
-`realmAttributeName` cannot express). Rejected:
+services skip the `or(...)` on `post`, widening the fetch further. `SessionTokenService.getMany`
+lowers its reach onto the joined session (`realmAttributeName: 'session.realmId'`), since a
+token row has no realm column. Rejected:
 
 - Fetching the whole collection before paginating: schemas cap `maxLimit: 50` to bound
   reads; this would make list requests unbounded.
