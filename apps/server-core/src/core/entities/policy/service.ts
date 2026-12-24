@@ -165,8 +165,8 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
         // that lowers runs as WHERE, so pagination and totals stay exact
         return readScoped(await decodeQuery(query, { schema: policySchema, actor }), actor.permissionEvaluator, {
             ...READ_SCOPE,
-            find: (scoped) => this.repository.findMany(scoped),
-            record: (row, scope) => ({
+            execute: (scoped) => this.repository.findMany(scoped),
+            recordTarget: (row, scope) => ({
                 realm: row.realmId,
                 owner: row.clientId ?? null,
                 data: {

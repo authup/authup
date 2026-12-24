@@ -181,7 +181,7 @@ export async function readScoped<R extends ScopedReadPage, C = undefined>(
         narrowed,
     );
 
-    const page = await options.find(scope.query);
+    const page = await options.execute(scope.query);
 
     let { data } = page;
 
@@ -194,7 +194,7 @@ export async function readScoped<R extends ScopedReadPage, C = undefined>(
                 await reachesRecordOneOf(evaluator, {
                     name: options.names,
                     ...readDefinitionOwner(options),
-                    ...options.record(row, scope, context),
+                    ...options.recordTarget(row, scope, context),
                 })
             ) {
                 reached.push(row);

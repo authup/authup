@@ -36,9 +36,9 @@ export async function readJunctionCollection<T extends Record<string, any>>(
             names: options.names,
             realmAttributeName: options.ownerRealmKey,
             widen: widenToSchema(schema),
-            find: (parsed) => options.repository.findMany(parsed),
+            execute: (parsed) => options.repository.findMany(parsed),
             prepare: definition ? (rows) => loadJunctionOwners(rows, definition) : undefined,
-            record: (row, scope, owners) => ({
+            recordTarget: (row, scope, owners) => ({
                 realm: options.realm(row),
                 ...(definition ? { owner: readJunctionOwner(row, definition, owners) } : {}),
                 data: {

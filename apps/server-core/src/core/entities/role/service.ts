@@ -95,8 +95,8 @@ export class RoleService extends AbstractEntityService implements IRoleService {
         // that lowers runs as WHERE, so pagination and totals stay exact
         return readScoped(await decodeQuery(query, { schema: roleSchema, actor }), actor.permissionEvaluator, {
             ...READ_SCOPE,
-            find: (scoped) => this.repository.findMany(scoped),
-            record: (row, scope) => ({
+            execute: (scoped) => this.repository.findMany(scoped),
+            recordTarget: (row, scope) => ({
                 realm: row.realmId,
                 owner: row.clientId ?? null,
                 data: {

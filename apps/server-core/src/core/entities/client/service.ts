@@ -174,8 +174,8 @@ export class ClientService extends AbstractEntityService implements IClientServi
         // that lowers runs as WHERE, so pagination and totals stay exact
         return readScoped(await decodeQuery(query, { schema: clientSchema, actor }), actor.permissionEvaluator, {
             ...READ_SCOPE,
-            find: (scoped) => this.repository.findMany(scoped),
-            record: (row, scope) => ({
+            execute: (scoped) => this.repository.findMany(scoped),
+            recordTarget: (row, scope) => ({
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,

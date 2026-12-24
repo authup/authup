@@ -163,17 +163,17 @@ export type ScopedReadOptions<R extends ScopedReadPage, C = undefined> = Omit<Sc
     /**
      * Run the scoped query.
      */
-    find: (query: IQuery) => Promise<R>,
+    execute: (query: IQuery) => Promise<R>,
     /**
      * Runs once per fetched page before its rows are checked, on a `post`
-     * verdict only. What it answers is handed to every `record` call.
+     * verdict only. What it answers is handed to every `recordTarget` call.
      */
     prepare?: (rows: ScopedReadRow<R>[]) => Promise<C>,
     /**
      * How the per-row check of a `post` verdict reads one row. The check
      * evaluates `names` as a disjunction.
      */
-    record: (row: ScopedReadRow<R>, scope: ScopedQuery, context: C | undefined) => RecordTarget,
+    recordTarget: (row: ScopedReadRow<R>, scope: ScopedQuery, context: C | undefined) => RecordTarget,
     /**
      * Runs last on the rows the read answers, on every verdict. It changes
      * the rows in place; what it returns is awaited and dropped.

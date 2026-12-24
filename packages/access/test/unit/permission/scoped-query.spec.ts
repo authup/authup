@@ -478,7 +478,7 @@ describe('readScoped', () => {
         owner: { realmId?: string | null, clientId?: string | null } = {},
     ) {
         const calls = {
-            found: [] as IQuery[],
+            executed: [] as IQuery[],
             prepared: [] as Row[][],
             finished: [] as Row[][],
         };
@@ -486,8 +486,8 @@ describe('readScoped', () => {
         const result = readScoped(query, evaluator, {
             names: NAMES,
             ...owner,
-            find: async (scoped) => {
-                calls.found.push(scoped);
+            execute: async (scoped) => {
+                calls.executed.push(scoped);
 
                 return { data: [...rows], meta: { total: rows.length } };
             },
@@ -496,7 +496,7 @@ describe('readScoped', () => {
 
                 return 'context';
             },
-            record: (row, _scope, context) => ({
+            recordTarget: (row, _scope, context) => ({
                 realm: row.realmId,
                 data: { attributes: { ...row, context } },
             }),
@@ -514,7 +514,7 @@ describe('readScoped', () => {
         const { calls, result } = read(evaluator, query);
 
         expect(await result).toEqual({ data: rows, meta: { total: 3 } });
-        expect(calls.found).toEqual([query]);
+        expect(calls.executed).toEqual([query]);
         expect(calls.prepared).toEqual([]);
         expect(calls.finished).toEqual([rows]);
         expect(evaluator.evaluateOneOfCalls).toEqual([]);
@@ -528,7 +528,7 @@ describe('readScoped', () => {
 
         await result;
 
-        expect(calls.found).toEqual([appendQueryConditions(query, condition)]);
+        expect(calls.executed).toEqual([appendQueryConditions(query, condition)]);
         expect(evaluator.evaluateOneOfCalls).toEqual([]);
     });
 
@@ -539,7 +539,7 @@ describe('readScoped', () => {
 
         await result;
 
-        expect(calls.found).toEqual([appendQueryConditions(query, inArray('id', []))]);
+        expect(calls.executed).toEqual([appendQueryConditions(query, inArray('id', []))]);
         expect(evaluator.evaluateOneOfCalls).toEqual([]);
     });
 
@@ -582,6 +582,6 @@ describe('readScoped', () => {
 
         await expect(result).rejects.toBeInstanceOf(PermissionError);
         expect(resolved).toBe(false);
-        expect(calls.found).toEqual([]);
+        expect(calls.executed).toEqual([]);
     });
 });

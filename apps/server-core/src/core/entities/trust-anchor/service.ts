@@ -109,8 +109,8 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
         // that lowers runs as WHERE, so pagination and totals stay exact
         return readScoped(parsed, actor.permissionEvaluator, {
             ...READ_SCOPE,
-            find: (scoped) => this.repository.findMany(scoped),
-            record: (row, scope) => ({
+            execute: (scoped) => this.repository.findMany(scoped),
+            recordTarget: (row, scope) => ({
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
