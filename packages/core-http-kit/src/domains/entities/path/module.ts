@@ -6,11 +6,17 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { Path } from '@authup/core-kit';
-import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
-import { buildStatsURL } from '../../stats/index.ts';
+import {
+    createEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    getEntityStats,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
@@ -18,48 +24,33 @@ import type {
     PathCreatePayload,
     PathUpdatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class PathAPI extends BaseAPI implements IPathAPI {
-    async getStats(query: EntityStatsQuery<Path> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        const response = await this.client.get(buildStatsURL('paths', query), buildRequestConfig(options));
-
-        return response.data;
+    getStats(query: EntityStatsQuery<Path> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
+        return getEntityStats(this.client, 'paths', query, options);
     }
 
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('paths/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'paths', options);
     }
 
-    async getMany(data?: EntityQueryInput<Path>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Path>> {
-        const response = await this.client.get(`paths${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<Path>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Path>> {
+        return getEntityCollection(this.client, 'paths', data, options);
     }
 
-    async getOne(id: Path['id'], record?: EntityQueryInput<Path>, options?: APIRequestOptions): Promise<EntityRecordResponse<Path>> {
-        const response = await this.client.get(`paths/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(id: Path['id'], record?: EntityQueryInput<Path>, options?: APIRequestOptions): Promise<EntityRecordResponse<Path>> {
+        return getEntity(this.client, 'paths', id, record, options);
     }
 
-    async delete(id: Path['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Path>> {
-        const response = await this.client.delete(`paths/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: Path['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Path>> {
+        return deleteEntity(this.client, 'paths', id, options);
     }
 
-    async create(data: PathCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Path>> {
-        const response = await this.client.post('paths', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    create(data: PathCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Path>> {
+        return createEntity(this.client, 'paths', data, options);
     }
 
-    async update(id: Path['id'], data: PathUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Path>> {
-        const response = await this.client.post(`paths/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    update(id: Path['id'], data: PathUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Path>> {
+        return updateEntity(this.client, 'paths', id, data, options);
     }
 }

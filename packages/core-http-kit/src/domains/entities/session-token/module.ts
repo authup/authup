@@ -6,41 +6,39 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
+import { buildQueryString } from '../../../helpers/index.ts';
 import type { SessionToken } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
+import {
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type { ISessionTokenAPI, SessionTokenDeleteManyResponse } from './types.ts';
 import { buildRequestConfig } from '../../utils.ts';
 
 export class SessionTokenAPI extends BaseAPI implements ISessionTokenAPI {
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('session-tokens/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'session-tokens', options);
     }
 
-    async getMany(data?: EntityQueryInput<SessionToken>, options?: APIRequestOptions): Promise<EntityCollectionResponse<SessionToken>> {
-        const response = await this.client.get(`session-tokens${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<SessionToken>, options?: APIRequestOptions): Promise<EntityCollectionResponse<SessionToken>> {
+        return getEntityCollection(this.client, 'session-tokens', data, options);
     }
 
-    async getOne(
+    getOne(
         id: SessionToken['id'],
         record?: EntityQueryInput<SessionToken>,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<SessionToken>> {
-        const response = await this.client.get(`session-tokens/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+        return getEntity(this.client, 'session-tokens', id, record, options);
     }
 
-    async delete(id: SessionToken['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<SessionToken>> {
-        const response = await this.client.delete(`session-tokens/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: SessionToken['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<SessionToken>> {
+        return deleteEntity(this.client, 'session-tokens', id, options);
     }
 
     async deleteMany(data: EntityQueryInput<SessionToken>, options?: APIRequestOptions): Promise<SessionTokenDeleteManyResponse> {

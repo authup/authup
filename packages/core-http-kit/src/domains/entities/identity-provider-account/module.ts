@@ -6,43 +6,39 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { IdentityProviderAccount } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
+import {
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type { IIdentityProviderAccountAPI } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class IdentityProviderAccountAPI extends BaseAPI implements IIdentityProviderAccountAPI {
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('identity-provider-accounts/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'identity-provider-accounts', options);
     }
 
-    async getMany(
+    getMany(
         data?: EntityQueryInput<IdentityProviderAccount>,
         options?: APIRequestOptions,
     ): Promise<EntityCollectionResponse<IdentityProviderAccount>> {
-        const response = await this.client.get(`identity-provider-accounts${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+        return getEntityCollection(this.client, 'identity-provider-accounts', data, options);
     }
 
-    async getOne(
+    getOne(
         id: IdentityProviderAccount['id'],
         record?: EntityQueryInput<IdentityProviderAccount>,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<IdentityProviderAccount>> {
-        const response = await this.client.get(`identity-provider-accounts/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+        return getEntity(this.client, 'identity-provider-accounts', id, record, options);
     }
 
-    async delete(id: IdentityProviderAccount['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProviderAccount>> {
-        const response = await this.client.delete(`identity-provider-accounts/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: IdentityProviderAccount['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProviderAccount>> {
+        return deleteEntity(this.client, 'identity-provider-accounts', id, options);
     }
 }

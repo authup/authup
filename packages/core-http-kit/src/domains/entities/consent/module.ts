@@ -6,36 +6,32 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { Consent } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
+import {
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type { IConsentAPI } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class ConsentAPI extends BaseAPI implements IConsentAPI {
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('consents/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'consents', options);
     }
 
-    async getMany(data?: EntityQueryInput<Consent>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Consent>> {
-        const response = await this.client.get(`consents${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<Consent>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Consent>> {
+        return getEntityCollection(this.client, 'consents', data, options);
     }
 
-    async getOne(id: Consent['id'], record?: EntityQueryInput<Consent>, options?: APIRequestOptions): Promise<EntityRecordResponse<Consent>> {
-        const response = await this.client.get(`consents/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(id: Consent['id'], record?: EntityQueryInput<Consent>, options?: APIRequestOptions): Promise<EntityRecordResponse<Consent>> {
+        return getEntity(this.client, 'consents', id, record, options);
     }
 
-    async delete(id: Consent['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Consent>> {
-        const response = await this.client.delete(`consents/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: Consent['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Consent>> {
+        return deleteEntity(this.client, 'consents', id, options);
     }
 }

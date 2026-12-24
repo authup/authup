@@ -6,10 +6,16 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { RoleAttribute } from '@authup/core-kit';
-import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
+import {
+    createEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
@@ -17,42 +23,29 @@ import type {
     RoleAttributeCreatePayload,
     RoleAttributeUpdatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class RoleAttributeAPI extends BaseAPI implements IRoleAttributeAPI {
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('role-attributes/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'role-attributes', options);
     }
 
-    async getMany(data?: EntityQueryInput<RoleAttribute>, options?: APIRequestOptions): Promise<EntityCollectionResponse<RoleAttribute>> {
-        const response = await this.client.get(`role-attributes${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<RoleAttribute>, options?: APIRequestOptions): Promise<EntityCollectionResponse<RoleAttribute>> {
+        return getEntityCollection(this.client, 'role-attributes', data, options);
     }
 
-    async getOne(roleId: RoleAttribute['id'], record?: EntityQueryInput<RoleAttribute>, options?: APIRequestOptions): Promise<EntityRecordResponse<RoleAttribute>> {
-        const response = await this.client.get(`role-attributes/${encodePathSegment(roleId)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(roleId: RoleAttribute['id'], record?: EntityQueryInput<RoleAttribute>, options?: APIRequestOptions): Promise<EntityRecordResponse<RoleAttribute>> {
+        return getEntity(this.client, 'role-attributes', roleId, record, options);
     }
 
-    async delete(roleId: RoleAttribute['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<RoleAttribute>> {
-        const response = await this.client.delete(`role-attributes/${encodePathSegment(roleId)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(roleId: RoleAttribute['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<RoleAttribute>> {
+        return deleteEntity(this.client, 'role-attributes', roleId, options);
     }
 
-    async create(data: RoleAttributeCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<RoleAttribute>> {
-        const response = await this.client.post('role-attributes', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    create(data: RoleAttributeCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<RoleAttribute>> {
+        return createEntity(this.client, 'role-attributes', data, options);
     }
 
-    async update(id: RoleAttribute['id'], data: RoleAttributeUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<RoleAttribute>> {
-        const response = await this.client.post(`role-attributes/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    update(id: RoleAttribute['id'], data: RoleAttributeUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<RoleAttribute>> {
+        return updateEntity(this.client, 'role-attributes', id, data, options);
     }
 }

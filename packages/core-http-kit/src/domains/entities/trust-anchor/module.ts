@@ -7,10 +7,16 @@
 
 import type { TrustAnchor } from '@authup/core-kit';
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
-import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
-import { buildStatsURL } from '../../stats/index.ts';
+import {
+    createEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    getEntityStats,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
@@ -18,48 +24,33 @@ import type {
     TrustAnchorCreatePayload,
     TrustAnchorUpdatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class TrustAnchorAPI extends BaseAPI implements ITrustAnchorAPI {
-    async getStats(query: EntityStatsQuery<TrustAnchor> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        const response = await this.client.get(buildStatsURL('trust-anchors', query), buildRequestConfig(options));
-
-        return response.data;
+    getStats(query: EntityStatsQuery<TrustAnchor> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
+        return getEntityStats(this.client, 'trust-anchors', query, options);
     }
 
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('trust-anchors/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'trust-anchors', options);
     }
 
-    async getMany(data?: EntityQueryInput<TrustAnchor>, options?: APIRequestOptions): Promise<EntityCollectionResponse<TrustAnchor>> {
-        const response = await this.client.get(`trust-anchors${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<TrustAnchor>, options?: APIRequestOptions): Promise<EntityCollectionResponse<TrustAnchor>> {
+        return getEntityCollection(this.client, 'trust-anchors', data, options);
     }
 
-    async getOne(id: TrustAnchor['id'], record?: EntityQueryInput<TrustAnchor>, options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
-        const response = await this.client.get(`trust-anchors/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(id: TrustAnchor['id'], record?: EntityQueryInput<TrustAnchor>, options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
+        return getEntity(this.client, 'trust-anchors', id, record, options);
     }
 
-    async create(data: TrustAnchorCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
-        const response = await this.client.post('trust-anchors', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    create(data: TrustAnchorCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
+        return createEntity(this.client, 'trust-anchors', data, options);
     }
 
-    async update(id: TrustAnchor['id'], data: TrustAnchorUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
-        const response = await this.client.post(`trust-anchors/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    update(id: TrustAnchor['id'], data: TrustAnchorUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
+        return updateEntity(this.client, 'trust-anchors', id, data, options);
     }
 
-    async delete(id: TrustAnchor['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
-        const response = await this.client.delete(`trust-anchors/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: TrustAnchor['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
+        return deleteEntity(this.client, 'trust-anchors', id, options);
     }
 }

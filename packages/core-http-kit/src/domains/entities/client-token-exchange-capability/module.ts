@@ -6,9 +6,16 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { ClientTokenExchangeCapability } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
+import {
+    createEntityVerbatim,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    updateEntityVerbatim,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
@@ -16,56 +23,43 @@ import type {
     ClientTokenExchangeCapabilityUpdatePayload,
     IClientTokenExchangeCapabilityAPI,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class ClientTokenExchangeCapabilityAPI extends BaseAPI implements IClientTokenExchangeCapabilityAPI {
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('client-token-exchange-capabilities/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'client-token-exchange-capabilities', options);
     }
 
-    async getMany(
+    getMany(
         data?: EntityQueryInput<ClientTokenExchangeCapability>,
         options?: APIRequestOptions,
     ): Promise<EntityCollectionResponse<ClientTokenExchangeCapability>> {
-        const response = await this.client.get(`client-token-exchange-capabilities${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+        return getEntityCollection(this.client, 'client-token-exchange-capabilities', data, options);
     }
 
-    async getOne(
+    getOne(
         id: ClientTokenExchangeCapability['id'],
         record?: EntityQueryInput<ClientTokenExchangeCapability>,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
-        const response = await this.client.get(`client-token-exchange-capabilities/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+        return getEntity(this.client, 'client-token-exchange-capabilities', id, record, options);
     }
 
-    async delete(id: ClientTokenExchangeCapability['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
-        const response = await this.client.delete(`client-token-exchange-capabilities/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: ClientTokenExchangeCapability['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
+        return deleteEntity(this.client, 'client-token-exchange-capabilities', id, options);
     }
 
-    async create(
+    create(
         data: ClientTokenExchangeCapabilityCreatePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
-        const response = await this.client.post('client-token-exchange-capabilities', data, buildRequestConfig(options));
-
-        return response.data;
+        return createEntityVerbatim(this.client, 'client-token-exchange-capabilities', data, options);
     }
 
-    async update(
+    update(
         id: ClientTokenExchangeCapability['id'],
         data: ClientTokenExchangeCapabilityUpdatePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
-        const response = await this.client.post(`client-token-exchange-capabilities/${encodePathSegment(id)}`, data, buildRequestConfig(options));
-
-        return response.data;
+        return updateEntityVerbatim(this.client, 'client-token-exchange-capabilities', id, data, options);
     }
 }

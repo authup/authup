@@ -10,7 +10,15 @@ import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { Permission } from '@authup/core-kit';
 import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
-import { buildStatsURL } from '../../stats/index.ts';
+import {
+    createEntity,
+    createOrUpdateEntity,
+    deleteEntity,
+    getEntityCollection,
+    getEntitySchema,
+    getEntityStats,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
 import type {
     APIRequestOptions,
@@ -28,28 +36,20 @@ import type {
 import { appendOwnerClientQuery, buildRequestConfig } from '../../utils.ts';
 
 export class PermissionAPI extends BaseAPI implements IPermissionAPI {
-    async getStats(query: EntityStatsQuery<Permission> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        const response = await this.client.get(buildStatsURL('permissions', query), buildRequestConfig(options));
-
-        return response.data;
+    getStats(query: EntityStatsQuery<Permission> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
+        return getEntityStats(this.client, 'permissions', query, options);
     }
 
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('permissions/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'permissions', options);
     }
 
-    async getMany(data?: EntityQueryInput<Permission>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Permission>> {
-        const response = await this.client.get(`permissions${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<Permission>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Permission>> {
+        return getEntityCollection(this.client, 'permissions', data, options);
     }
 
-    async delete(id: Permission['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Permission>> {
-        const response = await this.client.delete(`permissions/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: Permission['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Permission>> {
+        return deleteEntity(this.client, 'permissions', id, options);
     }
 
     async getOne(id: Permission['id'], record?: EntityQueryInput<Permission>, options?: ClientOwnedRequestOptions): Promise<EntityRecordResponse<Permission>> {
@@ -61,26 +61,20 @@ export class PermissionAPI extends BaseAPI implements IPermissionAPI {
         return response.data;
     }
 
-    async create(data: PermissionCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Permission>> {
-        const response = await this.client.post('permissions', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    create(data: PermissionCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Permission>> {
+        return createEntity(this.client, 'permissions', data, options);
     }
 
-    async update(id: Permission['id'], data: PermissionUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Permission>> {
-        const response = await this.client.post(`permissions/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    update(id: Permission['id'], data: PermissionUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Permission>> {
+        return updateEntity(this.client, 'permissions', id, data, options);
     }
 
-    async createOrUpdate(
+    createOrUpdate(
         idOrName: string,
         data: PermissionSavePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<Permission>> {
-        const response = await this.client.put(`permissions/${encodePathSegment(idOrName)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+        return createOrUpdateEntity(this.client, 'permissions', idOrName, data, options);
     }
 
     async check(

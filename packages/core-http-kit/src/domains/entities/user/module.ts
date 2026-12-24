@@ -6,11 +6,19 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { User } from '@authup/core-kit';
 import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
-import { buildStatsURL } from '../../stats/index.ts';
+import {
+    createEntity,
+    createOrUpdateEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    getEntityStats,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
@@ -29,77 +37,57 @@ import type {
 import { buildRequestConfig } from '../../utils.ts';
 
 export class UserAPI extends BaseAPI implements IUserAPI {
-    async getStats(query: EntityStatsQuery<User> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        const response = await this.client.get(buildStatsURL('users', query), buildRequestConfig(options));
-
-        return response.data;
+    getStats(query: EntityStatsQuery<User> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
+        return getEntityStats(this.client, 'users', query, options);
     }
 
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('users/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'users', options);
     }
 
-    async getMany(
+    getMany(
         options?: EntityQueryInput<User>,
         requestOptions?: APIRequestOptions,
     ): Promise<EntityCollectionResponse<User>> {
-        const response = await this.client
-            .get(`users${buildQueryString(options)}`, buildRequestConfig(requestOptions));
-
-        return response.data;
+        return getEntityCollection(this.client, 'users', options, requestOptions);
     }
 
-    async getOne(
+    getOne(
         id: User['id'],
         options?: EntityQueryInput<User>,
         requestOptions?: APIRequestOptions,
     ): Promise<EntityRecordResponse<User>> {
-        const response = await this.client
-            .get(`users/${encodePathSegment(id)}${buildQueryString(options)}`, buildRequestConfig(requestOptions));
-
-        return response.data;
+        return getEntity(this.client, 'users', id, options, requestOptions);
     }
 
-    async delete(
+    delete(
         id: User['id'],
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<User>> {
-        const response = await this.client
-            .delete(`users/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+        return deleteEntity(this.client, 'users', id, options);
     }
 
-    async create(
+    create(
         data: UserCreatePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<User>> {
-        const response = await this.client
-            .post('users', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+        return createEntity(this.client, 'users', data, options);
     }
 
-    async update(
+    update(
         id: User['id'],
         data: UserUpdatePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<User>> {
-        const response = await this.client.post(`users/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+        return updateEntity(this.client, 'users', id, data, options);
     }
 
-    async createOrUpdate(
+    createOrUpdate(
         idOrName: string,
         data: UserSavePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<User>> {
-        const response = await this.client.put(`users/${encodePathSegment(idOrName)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+        return createOrUpdateEntity(this.client, 'users', idOrName, data, options);
     }
 
     // ---------------------------------------------------------------------------
