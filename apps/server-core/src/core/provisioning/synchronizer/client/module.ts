@@ -14,7 +14,7 @@ import type {
     Role,
     Scope,
 } from '@authup/core-kit';
-import { isBCryptHash, pickRecord } from '@authup/kit';
+import { isBCryptHash } from '@authup/kit';
 import { ClientCredentialsService } from '../../../authentication/credential/entities/client/module.ts';
 import { assertSecretModeExclusive } from '../../../entities/client/service.ts';
 import { removeClientOwnedDefinitions } from '../../../entities/client/owned.ts';
@@ -27,12 +27,16 @@ import type { ClientCertificateIdentityProvisioningEntity } from '../../entities
 import type { ClientTokenExchangeCapabilityProvisioningEntity } from '../../entities/client-token-exchange-capability/index.ts';
 import type { PermissionProvisioningEntity } from '../../entities/permission/index.ts';
 import type { RoleProvisioningEntity } from '../../entities/role/index.ts';
-import { ProvisioningEntityStrategyType, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
+import {
+    ProvisioningEntityStrategyAction,
+    ProvisioningEntityStrategyType,
+    normalizeEntityProvisioningStrategy,
+} from '../../strategy/index.ts';
 import type { IProvisioningSynchronizer, ProvisioningSynchronizeContext } from '../../types.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import { ProvisioningEntityResolver } from '../entity-resolver.ts';
 import { ProvisioningJunctionSynchronizer } from '../junction-synchronizer.ts';
-import { resolveRelationPath } from '../path/relation.ts';
+import { carryRelationPath, resolveRelationPath } from '../path/relation.ts';
 import type { ClientProvisioningSynchronizerContext } from './types.ts';
 
 export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer<ClientProvisioningEntity> {
@@ -164,35 +168,29 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
 
         const strategy = normalizeEntityProvisioningStrategy(input.strategy);
 
-        let attributes = await this.clientRepository.findOneBy({
+        const plan = this.planStrategy(strategy, await this.clientRepository.findOneBy({
             name: input.attributes.name,
             realmId: input.attributes.realmId || null,
-        });
+        }));
 
-        if (strategy.type === ProvisioningEntityStrategyType.ABSENT) {
-            if (attributes) {
-                if (this.policyRepository) {
-                    await removeClientOwnedDefinitions(attributes, {
-                        repository: this.clientRepository,
-                        permissionRepository: this.permissionRepository,
-                        policyRepository: this.policyRepository,
-                    });
-                }
-
-                await this.clientRepository.remove(attributes);
+        if (plan.action === ProvisioningEntityStrategyAction.REMOVE) {
+            if (plan.existing && this.policyRepository) {
+                await removeClientOwnedDefinitions(plan.existing, {
+                    repository: this.clientRepository,
+                    permissionRepository: this.permissionRepository,
+                    policyRepository: this.policyRepository,
+                });
             }
 
             return {
                 ...input,
-                attributes: attributes || input.attributes,
+                attributes: await this.applyRemoval(this.clientRepository, plan) || input.attributes,
             };
         }
 
-        let created = false;
-
         // A folder is created only for a row this pass writes: createOnly
         // leaves an existing one alone.
-        const pathId = !attributes || strategy.type !== ProvisioningEntityStrategyType.CREATE_ONLY ?
+        const pathId = plan.action !== ProvisioningEntityStrategyAction.KEEP ?
             await resolveRelationPath(this.pathRepository, input.relations, input.attributes.realmId || null) :
             undefined;
 
@@ -200,45 +198,15 @@ export class ClientProvisioningSynchronizer extends BaseProvisioningSynchronizer
             input.attributes.pathId = pathId;
         }
 
-        if (attributes) {
-            switch (strategy.type) {
-                case ProvisioningEntityStrategyType.MERGE: {
-                    // Declaring the folder IS the ask, so a selective merge
-                    // carries it whether or not its list names `pathId`
-                    // (#3632).
-                    const keys = pathId && strategy.attributes ?
-                        [...strategy.attributes, 'pathId' as const] :
-                        strategy.attributes;
-
-                    attributes = this.clientRepository.merge(
-                        attributes,
-                        keys ?
-                            pickRecord(input.attributes, keys) :
-                            input.attributes,
-                    );
-                    attributes = await this.clientRepository.save(attributes);
-
-                    break;
-                }
-                case ProvisioningEntityStrategyType.REPLACE:
-                    input.attributes.id = attributes.id;
-                    attributes = await this.clientRepository.save(this.clientRepository.create(input.attributes));
-
-                    break;
-            }
-        } else {
-            created = true;
-            attributes = await this.clientRepository.save(this.clientRepository.create(input.attributes));
-        }
+        const attributes = await this.applyWrite(this.clientRepository, carryRelationPath(plan, pathId), input.attributes);
 
         // createOnly leaves a row it did not create alone, and that includes
         // its role, permission and scope bindings and its certificate
         // identities, unless the row is built in: only provisioning writes
         // one, so its bindings are the file's to extend. The containers below
         // are the client's own roles and permissions and stay in sync.
-        const bindRelations = created ||
-            !!attributes.builtIn ||
-            strategy.type !== ProvisioningEntityStrategyType.CREATE_ONLY;
+        const bindRelations = plan.action !== ProvisioningEntityStrategyAction.KEEP ||
+            !!attributes.builtIn;
 
         // Containers: a row a client owns lives in the client's realm.
 

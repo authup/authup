@@ -11,3 +11,14 @@ export enum ProvisioningEntityStrategyType {
     CREATE_ONLY = 'createOnly',
     ABSENT = 'absent',
 }
+
+/**
+ * What a strategy asks for once it is known whether the row exists.
+ */
+export enum ProvisioningEntityStrategyAction {
+    CREATE = 'create',
+    MERGE = 'merge',
+    REPLACE = 'replace',
+    KEEP = 'keep',
+    REMOVE = 'remove',
+}

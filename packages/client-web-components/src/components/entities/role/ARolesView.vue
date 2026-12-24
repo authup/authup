@@ -21,7 +21,6 @@ import {
 } from '@authup/i18n';
 import type { ICondition } from '@rapiq/core';
 import { defineQuery } from '@rapiq/core';
-import { VCButton } from '@vuecs/button';
 import { VCBadge } from '@vuecs/elements';
 import type { FilterLayoutPlacement } from '@vuecs/filters';
 import {
@@ -32,7 +31,6 @@ import {
 } from '@vuecs/filters';
 import type { FormOption } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
-import { VCLink } from '@vuecs/link';
 import { VCTimeago } from '@vuecs/timeago';
 import type { TableColumn } from '@vuecs/table';
 import { withSortableColumns } from '@vuecs/table';
@@ -49,6 +47,7 @@ import {
 } from '../../../composables/filter-condition/index.ts';
 import { readFiledPath } from '../../../composables/path-scope/index.ts';
 import AEntityCard from '../../entity-collection-view/AEntityCard.vue';
+import AEntityDetailsLink from '../../entity-collection-view/AEntityDetailsLink.vue';
 import AEntityGrid from '../../entity-collection-view/AEntityGrid.vue';
 import AEntityTable from '../../entity-collection-view/AEntityTable.vue';
 import AEntityCollectionView from '../../entity-collection-view/AEntityCollectionView.vue';
@@ -146,7 +145,6 @@ const translations = useTranslations([
     { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ORIGIN },
     { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_CUSTOM },
     { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_OWNER },
-    { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
 ]);
 
 const searchFields = computed<FormOption[]>(() => [
@@ -264,21 +262,11 @@ const { values } = view.filter;
                         <dt>{{ translations.updatedAt }}</dt>
                         <dd><VCTimeago :datetime="row.updatedAt" /></dd>
                         <template #actions>
-                            <VCButton
+                            <AEntityDetailsLink
                                 v-if="recordTo"
-                                :as="VCLink"
-                                :to="canUpdate ? recordTo(row) : undefined"
-                                :aria-label="translations.details"
-                                :title="translations.details"
-                                size="sm"
-                                color="primary"
-                                variant="outline"
+                                :to="recordTo(row)"
                                 :disabled="!canUpdate"
-                            >
-                                <template #leading>
-                                    <VCIcon name="fa6-solid:bars" />
-                                </template>
-                            </VCButton>
+                            />
                             <AEntityDelete
                                 v-if="!readOnly"
                                 :entity-id="row.id"
@@ -316,22 +304,12 @@ const { values } = view.filter;
                     <VCTimeago :datetime="row.updatedAt" />
                 </template>
                 <template #cell-options="{ row, deleted }">
-                    <VCButton
+                    <AEntityDetailsLink
                         v-if="recordTo"
-                        :as="VCLink"
-                        :to="canUpdate ? recordTo(row) : undefined"
-                        :aria-label="translations.details"
-                        :title="translations.details"
-                        size="sm"
-                        color="primary"
-                        variant="outline"
-                        class="me-1"
+                        :to="recordTo(row)"
                         :disabled="!canUpdate"
-                    >
-                        <template #leading>
-                            <VCIcon name="fa6-solid:bars" />
-                        </template>
-                    </VCButton>
+                        class="me-1"
+                    />
                     <AEntityDelete
                         v-if="!readOnly"
                         :entity-id="row.id"

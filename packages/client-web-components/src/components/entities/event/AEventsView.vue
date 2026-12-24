@@ -27,7 +27,6 @@ import {
 } from '@authup/i18n';
 import type { ICondition } from '@rapiq/core';
 import { and, defineQuery, inArray } from '@rapiq/core';
-import { VCButton } from '@vuecs/button';
 import { VCBadge } from '@vuecs/elements';
 import type { StoreParam } from '@vuecs/core';
 import { storeParam } from '@vuecs/core';
@@ -40,8 +39,6 @@ import {
 } from '@vuecs/filters';
 import { VCFormDateRange, VCFormSelectSearch } from '@vuecs/forms';
 import type { FormOption } from '@vuecs/forms';
-import { VCIcon } from '@vuecs/icon';
-import { VCLink } from '@vuecs/link';
 import { VCTimeago } from '@vuecs/timeago';
 import type { TableColumn } from '@vuecs/table';
 import { withSortableColumns } from '@vuecs/table';
@@ -61,6 +58,7 @@ import {
 } from '../../../composables/filter-condition/index.ts';
 import { useClientFilterOptions, usePerformerSearchOptions } from '../../../composables/filter-options/index.ts';
 import AEntityCard from '../../entity-collection-view/AEntityCard.vue';
+import AEntityDetailsLink from '../../entity-collection-view/AEntityDetailsLink.vue';
 import AEntityGrid from '../../entity-collection-view/AEntityGrid.vue';
 import AEntityTable from '../../entity-collection-view/AEntityTable.vue';
 import AEntityCollectionView from '../../entity-collection-view/AEntityCollectionView.vue';
@@ -278,7 +276,6 @@ const translations = useTranslations([
     { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.IP_ADDRESS },
     { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.CREATED_AT },
     { namespace: TranslatorTranslationNamespace.FIELD, key: TranslatorTranslationFieldKey.SCOPE },
-    { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.DETAILS },
     { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ACTIVITY_CHANGES },
     { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.ACTIVITY_ACTIONS },
     { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FILTER_ANY },
@@ -447,19 +444,7 @@ const handleFailed = (e: Error) => emit('failed', e);
                             v-if="recordTo?.(row)"
                             #actions
                         >
-                            <VCButton
-                                :as="VCLink"
-                                :to="recordTo(row)!"
-                                :aria-label="translations.details"
-                                :title="translations.details"
-                                size="sm"
-                                color="primary"
-                                variant="outline"
-                            >
-                                <template #leading>
-                                    <VCIcon name="fa6-solid:bars" />
-                                </template>
-                            </VCButton>
+                            <AEntityDetailsLink :to="recordTo(row)!" />
                         </template>
                     </AEntityCard>
                 </template>
@@ -517,20 +502,10 @@ const handleFailed = (e: Error) => emit('failed', e);
                     <VCTimeago :datetime="row.createdAt" />
                 </template>
                 <template #cell-options="{ row }">
-                    <VCButton
+                    <AEntityDetailsLink
                         v-if="recordTo?.(row)"
-                        :as="VCLink"
                         :to="recordTo(row)!"
-                        :aria-label="translations.details"
-                        :title="translations.details"
-                        size="sm"
-                        color="primary"
-                        variant="outline"
-                    >
-                        <template #leading>
-                            <VCIcon name="fa6-solid:bars" />
-                        </template>
-                    </VCButton>
+                    />
                 </template>
             </AEntityTable>
         </template>
