@@ -53,6 +53,7 @@ describe('cli/commands/shutdown', () => {
     afterEach(() => {
         vi.useRealTimers();
         vi.restoreAllMocks();
+        process.exitCode = undefined;
     });
 
     it('should tear down at once without a delay', async () => {
@@ -116,6 +117,7 @@ describe('cli/commands/shutdown', () => {
         const handlers = captureCrashHandlers();
         const teardown = vi.fn().mockResolvedValue(undefined);
         const onSignal = vi.fn();
+        const write = vi.spyOn(process.stderr, 'write').mockImplementation((() => true) as never);
         const logger = createNoopLogger();
         const error = vi.spyOn(logger, 'error');
 
@@ -133,6 +135,9 @@ describe('cli/commands/shutdown', () => {
 
         expect(error).toHaveBeenCalledTimes(1);
         expect(error.mock.calls[0][0]).toContain('boom');
+        // the registered logger may be the silent one: stderr carries the line too
+        expect(String(write.mock.calls[0][0])).toContain('boom');
+        expect(process.exitCode).toEqual(1);
         expect(onSignal).toHaveBeenCalledTimes(1);
         expect(teardown).toHaveBeenCalledTimes(1);
         expect(exit).toHaveBeenCalledExactlyOnceWith(1);

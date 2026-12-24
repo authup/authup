@@ -191,8 +191,9 @@ The provider id is shown on the provider's detail page in the admin console.
 
 An LDAP provider dials its `url` (`ldap://` or `ldaps://`) on every login.
 
-- `timeout`: milliseconds to wait for the connection and for each reply.
-  Unset or `0` means 3000.
+- `timeout`: milliseconds to wait for the connection and for the first reply
+  to a request, rounded up to a whole number. Unset or `0` means 3000. It does
+  not bound a search that has started to answer or a StartTLS negotiation.
 - `startTls`: upgrade an `ldap://` connection with StartTLS.
 - `tls`: how the TLS connection is made. Only these keys are accepted, and any
   other key is refused when the provider is saved:

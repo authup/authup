@@ -16,8 +16,9 @@ either requires operator action or deliberately changes behavior.
 - A provider stored with another key keeps its value, and every login through
   it fails like a wrong password until the provider is saved with a valid
   `tls` (or with `tls: null`). The server log names the provider.
-- `timeout` is in milliseconds and now applies to the connection and to each
-  reply. Unset or `0` means 3000.
+- `timeout` is in milliseconds (rounded up to a whole number) and now applies
+  to the connection and to the first reply to a request. Unset or `0` means
+  3000.
 
 See [Identity Providers](../user/identity-providers.md#ldap-connection-settings).
 

@@ -74,21 +74,22 @@ export function registerShutdownHandlers(
         }
     };
 
+    // stderr always: the registered logger may be the silent one, and these
+    // handlers replace node's own fatal report.
     const report = (line: string) => {
-        if (options.logger) {
-            try {
-                options.logger.error(line);
-
-                return;
-            } catch {
-                // the line must not be lost with the logger
-            }
-        }
-
         process.stderr.write(`${line}\n`);
+
+        try {
+            options.logger?.error(line);
+        } catch {
+            // stderr has the line
+        }
     };
 
     const fail = (reason: string) => (error: unknown) => {
+        // set first: a teardown that never settles must not end with 0
+        process.exitCode = 1;
+
         report(describeError(error, `The process ends on an ${reason}.`));
 
         return shutdown(reason, true);

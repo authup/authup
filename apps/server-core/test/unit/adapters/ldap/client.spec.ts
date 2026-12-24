@@ -30,6 +30,8 @@ class FakeDriver extends EventEmitter {
     destroy = vi.fn();
 
     starttls = vi.fn();
+
+    unbind = vi.fn();
 }
 
 function mockDriver() {
@@ -57,6 +59,38 @@ describe('adapters/ldap client', () => {
             tls: tls as never,
         })).toThrow(ValidationError);
         expect(createClient).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a fraction below one', 0.5, 1],
+        ['a fraction above one', 1500.2, 1501],
+        ['zero', 0, 3000],
+        ['null', null, 3000],
+    ])('should hand the driver whole milliseconds for %s', (_label, timeout, expected) => {
+        const { createClient } = mockDriver();
+
+        const client = new LdapClient({
+            url: 'ldap://127.0.0.1:1',
+            baseDn: 'dc=example,dc=com',
+            timeout,
+        });
+
+        expect(client).toBeInstanceOf(LdapClient);
+        expect(createClient).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            timeout: expected,
+            connectTimeout: expected,
+        }));
+    });
+
+    it('should release the driver when an unbind fails', async () => {
+        const { driver } = mockDriver();
+
+        driver.unbind.mockImplementation((callback: (error?: Error) => void) => callback(new Error('timeout')));
+
+        const client = new LdapClient({ url: 'ldap://127.0.0.1:1', baseDn: 'dc=example,dc=com' });
+
+        await expect(client.unbind()).rejects.toThrow('timeout');
+        expect(driver.destroy).toHaveBeenCalledTimes(1);
     });
 
     it('should hand a valid tls value to the driver unchanged', () => {

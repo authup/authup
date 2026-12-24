@@ -27,7 +27,11 @@ export class LdapClient implements ILdapClient {
     protected lastError : Error | undefined;
 
     constructor(options: LdapClientOptions) {
-        const timeout = options.timeout || LDAP_TIMEOUT_DEFAULT;
+        // ldapjs reads both timeouts with parseInt, so a fraction below one
+        // would read as 0 and disable them: whole milliseconds, rounded up.
+        const timeout = options.timeout && options.timeout > 0 ?
+            Math.ceil(options.timeout) :
+            LDAP_TIMEOUT_DEFAULT;
 
         this.options = options;
         this.pending = new Set();
@@ -52,12 +56,7 @@ export class LdapClient implements ILdapClient {
         const pending = [...this.pending];
 
         this.pending.clear();
-
-        try {
-            this.driver.destroy();
-        } catch {
-            // the connection is given up either way
-        }
+        this.destroy();
 
         for (const reject of pending) {
             reject(error);
@@ -127,6 +126,14 @@ export class LdapClient implements ILdapClient {
         });
     }
 
+    protected destroy() : void {
+        try {
+            this.driver.destroy();
+        } catch {
+            // the connection is given up either way
+        }
+    }
+
     /**
      * ldapjs hands the value to node's tls module inside a timer callback,
      * where a refusal is an uncaught exception: an invalid one must fail
@@ -183,6 +190,8 @@ export class LdapClient implements ILdapClient {
         return new Promise<void>((resolve, reject) => {
             this.driver.unbind((err) => {
                 if (err) {
+                    // a peer that never closes would keep the socket open
+                    this.destroy();
                     reject(err);
 
                     return;
