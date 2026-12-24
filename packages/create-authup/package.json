@@ -51,7 +51,7 @@
         "@authup/server-config": "^1.0.0-beta.82",
         "@types/node": "^26.6.12",
         "ajv": "^8.20.0",
-        "confinity": "^3.0.0",
+        "confinity": "^3.1.1",
         "cross-env": "^10.1.0",
         "dotenv": "^18.0.10",
         "vitest": "^5.1.1",
