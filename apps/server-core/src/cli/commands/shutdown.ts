@@ -7,7 +7,8 @@
 
 import type { IContainer } from 'eldin';
 import process from 'node:process';
-import { ConfigInjectionKey, HTTPInjectionKey } from '../../app/index.ts';
+import { ConfigInjectionKey, HTTPInjectionKey, LoggerInjectionKey } from '../../app/index.ts';
+import { describeError } from '../../utils/index.ts';
 import type { ShutdownHandlersOptions } from './types.ts';
 
 const FORCE_EXIT_TIMEOUT_MS = 10_000;
@@ -28,15 +29,21 @@ const FORCE_EXIT_TIMEOUT_MS = 10_000;
  * holds the teardown back afterwards: the listener keeps serving while its
  * readiness route already answers 503, so a load balancer stops routing
  * here before the socket closes. The force timeout starts after the delay.
+ *
+ * An uncaught exception and an unhandled rejection write one line, skip the
+ * delay, tear down and exit with 1: the process is not kept alive, its end
+ * is made visible and orderly.
  */
 export function registerShutdownHandlers(
     app: { teardown(): Promise<unknown> },
     options: ShutdownHandlersOptions = {},
 ) : void {
     let shuttingDown = false;
-    const shutdown = async (signal: NodeJS.Signals) => {
+    const shutdown = async (reason: string, failed: boolean) => {
         if (shuttingDown) {
             process.exit(1);
+
+            return;
         }
 
         shuttingDown = true;
@@ -45,14 +52,14 @@ export function registerShutdownHandlers(
             options.onSignal();
         }
 
-        if (options.delay && options.delay > 0) {
+        if (!failed && options.delay && options.delay > 0) {
             await new Promise<void>((resolve) => {
                 setTimeout(resolve, options.delay);
             });
         }
 
         const force = setTimeout(() => {
-            process.stderr.write(`\n${signal} teardown timed out after ${FORCE_EXIT_TIMEOUT_MS}ms — forcing exit.\n`);
+            process.stderr.write(`\n${reason} teardown timed out after ${FORCE_EXIT_TIMEOUT_MS}ms — forcing exit.\n`);
             process.exit(1);
         }, FORCE_EXIT_TIMEOUT_MS);
 
@@ -60,15 +67,37 @@ export function registerShutdownHandlers(
 
         try {
             await app.teardown();
-            process.exit(0);
+            process.exit(failed ? 1 : 0);
         } catch (err) {
-            process.stderr.write(`Error during ${signal} teardown: ${(err as Error).stack ?? String(err)}\n`);
+            process.stderr.write(`Error during ${reason} teardown: ${(err as Error).stack ?? String(err)}\n`);
             process.exit(1);
         }
     };
 
-    process.on('SIGINT', shutdown);
-    process.on('SIGTERM', shutdown);
+    const report = (line: string) => {
+        if (options.logger) {
+            try {
+                options.logger.error(line);
+
+                return;
+            } catch {
+                // the line must not be lost with the logger
+            }
+        }
+
+        process.stderr.write(`${line}\n`);
+    };
+
+    const fail = (reason: string) => (error: unknown) => {
+        report(describeError(error, `The process ends on an ${reason}.`));
+
+        return shutdown(reason, true);
+    };
+
+    process.on('SIGINT', (signal) => shutdown(signal, false));
+    process.on('SIGTERM', (signal) => shutdown(signal, false));
+    process.on('uncaughtException', fail('uncaughtException'));
+    process.on('unhandledRejection', fail('unhandledRejection'));
 }
 
 /**
@@ -78,9 +107,11 @@ export function registerShutdownHandlers(
 export function buildShutdownHandlersOptions(container: IContainer) : ShutdownHandlersOptions {
     const config = container.resolve(ConfigInjectionKey);
     const state = container.tryResolve(HTTPInjectionKey.ShutdownState);
+    const logger = container.tryResolve(LoggerInjectionKey);
 
     return {
         delay: config.shutdownDelay * 1_000,
+        logger: logger.success ? logger.data : undefined,
         onSignal: () => {
             if (state.success) {
                 state.data.active = true;
