@@ -5,13 +5,13 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ScopedQuery } from '@authup/access';
+import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     evaluateRecord,
     evaluateRecordOneOf,
     hasUnboundedReach,
-    reachesRecordOneOf,
+    readScoped,
     scopeQuery,
 } from '@authup/access';
 import { OAuth2TokenGrant } from '@authup/specs';
@@ -111,6 +111,11 @@ export type ClientServiceContext = {
     policyRepository?: IPolicyRepository;
 };
 
+const READ_SCOPE: ScopeQueryOptions = {
+    names: CLIENT_READ_PERMISSIONS,
+    widen: widenToSchema(clientSchema),
+};
+
 export class ClientService extends AbstractEntityService implements IClientService {
     protected repository: IClientRepository;
 
@@ -153,7 +158,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
     }
 
     async scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery> {
-        return scopeQuery(query, actor.permissionEvaluator, { names: CLIENT_READ_PERMISSIONS, widen: widenToSchema(clientSchema) });
+        return scopeQuery(query, actor.permissionEvaluator, READ_SCOPE);
     }
 
     async getMany(
@@ -165,41 +170,25 @@ export class ClientService extends AbstractEntityService implements IClientServi
         // issue #3322), so it also covers the `include=client` paths served
         // by other services. An encrypted value that survived it is one the
         // reader may see.
-        const scope = await this.scopeRead(
-            await decodeQuery(query, { schema: clientSchema, actor }),
-            actor,
-        );
-        const { data: entities, meta } = await this.repository.findMany(scope.query);
-
-        let data = entities;
-
-        if (scope.post) {
-            data = [];
-
-            for (const entity of entities) {
-                const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
-                    name: CLIENT_READ_PERMISSIONS,
-                    realm: entity.realmId,
-                    data: {
-                        [BuiltInPolicyType.ATTRIBUTES]: entity,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, scope.query),
-                    },
-                });
-
-                if (!reached) {
-                    continue;
-                }
-
-                data.push(entity);
-            }
-        }
-
-        // before the trim: the secret is decrypted by the row's encryption
-        // flag, which the read may carry only for the check
-        await Promise.all(data.map((entity) => this.revealSecret(entity)));
-        await redactUnreachedRelations(data, scope.query, clientSchema, actor);
-
-        return { data, meta };
+        // the gate is shared with the entity's statistic (scopeRead): a reach
+        // that lowers runs as WHERE, so pagination and totals stay exact
+        return readScoped(await decodeQuery(query, { schema: clientSchema, actor }), actor.permissionEvaluator, {
+            ...READ_SCOPE,
+            find: (scoped) => this.repository.findMany(scoped),
+            record: (row, scope) => ({
+                realm: row.realmId,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: row,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, scope.query),
+                },
+            }),
+            finish: async (rows, scope) => {
+                // before the trim: the secret is decrypted by the row's encryption
+                // flag, which the read may carry only for the check
+                await Promise.all(rows.map((row) => this.revealSecret(row)));
+                await redactUnreachedRelations(rows, scope.query, clientSchema, actor);
+            },
+        });
     }
 
     async getOne(

@@ -5,12 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ScopedQuery } from '@authup/access';
+import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     evaluateRecord,
     evaluateRecordOneOf,
-    reachesRecordOneOf,
+    readScoped,
     scopeQuery,
 } from '@authup/access';
 import type { IQuery } from '@rapiq/core';
@@ -57,6 +57,12 @@ const PERMISSION_NAMES = [
     PermissionName.ROLE_DELETE,
 ];
 
+const READ_SCOPE: ScopeQueryOptions = {
+    names: PERMISSION_NAMES,
+    widen: widenToSchema(roleSchema),
+    clientAttributeName: 'clientId',
+};
+
 export class RoleService extends AbstractEntityService implements IRoleService {
     protected repository: IRoleRepository;
 
@@ -78,55 +84,28 @@ export class RoleService extends AbstractEntityService implements IRoleService {
     }
 
     async scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery> {
-        return scopeQuery(query, actor.permissionEvaluator, {
-            names: PERMISSION_NAMES,
-            widen: widenToSchema(roleSchema),
-            clientAttributeName: 'clientId',
-        });
+        return scopeQuery(query, actor.permissionEvaluator, READ_SCOPE);
     }
 
     async getMany(
         query: Record<string, any>,
         actor: ActorContext,
     ): Promise<EntityRepositoryFindManyResult<Role>> {
-        const parsed = await decodeQuery(query, { schema: roleSchema, actor });
-
-        // the list's gate, shared with the entity's statistic (scopeRead):
-        // a reach that lowers runs as WHERE, so pagination and totals stay
-        // exact; a non-expressible policy falls back to the per-row loop below
-        const scope = await this.scopeRead(parsed, actor);
-        const { data: entities, meta } = await this.repository.findMany(scope.query);
-
-        if (!scope.post) {
-            return { data: entities, meta };
-        }
-
-        const data: Role[] = [];
-
-        for (const entity of entities) {
-            const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
-                name: PERMISSION_NAMES,
-                realm: entity.realmId,
-                owner: entity.clientId ?? null,
+        // the gate is shared with the entity's statistic (scopeRead): a reach
+        // that lowers runs as WHERE, so pagination and totals stay exact
+        return readScoped(await decodeQuery(query, { schema: roleSchema, actor }), actor.permissionEvaluator, {
+            ...READ_SCOPE,
+            find: (scoped) => this.repository.findMany(scoped),
+            record: (row, scope) => ({
+                realm: row.realmId,
+                owner: row.clientId ?? null,
                 data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTES]: row,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, scope.query),
                 },
-            });
-
-            if (!reached) {
-                continue;
-            }
-
-            data.push(entity);
-        }
-
-        trimReachCheckFields(data, scope.query);
-
-        return {
-            data,
-            meta,
-        };
+            }),
+            finish: (rows, scope) => trimReachCheckFields(rows, scope.query),
+        });
     }
 
     async getOne(
