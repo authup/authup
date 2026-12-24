@@ -35,8 +35,8 @@ import { MailTemplateName } from '../../mail/index.ts';
 import type { IEventService, IRealmRepository, IUserRepository } from '../../entities/index.ts';
 import type { IdentityWorkflowContext } from '../types.ts';
 import type { ISessionManager } from '../../authentication/session/types.ts';
-import { PASSWORD_RESET_EXPIRES_IN_MINUTES } from './constants.ts';
-import type { Realm } from '@authup/core-kit';
+import { PASSWORD_RESET_COOLDOWN_SECONDS, PASSWORD_RESET_EXPIRES_IN_MINUTES } from './constants.ts';
+import type { Realm, User } from '@authup/core-kit';
 import { resolveRealmFeature } from '../../entities/realm/settings.ts';
 
 export class PasswordRecoveryService implements IPasswordRecoveryService {
@@ -97,6 +97,12 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
             return { resetExpires };
         }
 
+        // inside the cooldown nothing is sent or written, and the answer is
+        // the one an unknown account gets.
+        if (this.isResetCoolingDown(entity)) {
+            return { resetExpires };
+        }
+
         // the code is mailed, only its digest is stored, so reading the table
         // yields nothing that resets a password.
         const resetCode = randomBytes(32).toHex();
@@ -152,6 +158,21 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
         });
 
         return { resetExpires: merged.resetExpires! };
+    }
+
+    /**
+     * Whether a code was issued to the account less than the cooldown ago.
+     * The issue time is the stored expiry minus the validity window.
+     */
+    protected isResetCoolingDown(entity: User): boolean {
+        if (!entity.resetHash || !entity.resetExpires) {
+            return false;
+        }
+
+        const issuedAt = new Date(entity.resetExpires).getTime() - (1000 * 60 * PASSWORD_RESET_EXPIRES_IN_MINUTES);
+
+        return Number.isFinite(issuedAt) &&
+            Date.now() - issuedAt < 1000 * PASSWORD_RESET_COOLDOWN_SECONDS;
     }
 
     async resetPassword(data: Record<string, any>): Promise<PasswordResetResult> {

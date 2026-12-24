@@ -8,13 +8,19 @@
 import { createHash } from 'node:crypto';
 import { faker } from '@faker-js/faker';
 import {
+    afterEach,
     beforeEach,
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 import { ErrorCode } from '@authup/errors';
 import { createAllowAllActor } from '@authup/server-test-kit';
+import {
+    PASSWORD_RESET_COOLDOWN_SECONDS,
+    PASSWORD_RESET_EXPIRES_IN_MINUTES,
+} from '../../../../../src/core/identity/password-recovery/constants.ts';
 import { PasswordRecoveryService } from '../../../../../src/core/identity/password-recovery/service.ts';
 import { UserService } from '../../../../../src/core/entities/user/service.ts';
 import { MailTemplateRenderer } from '../../../../../src/core/mail/index.ts';
@@ -193,6 +199,71 @@ describe('core/identity/password-recovery/service', () => {
                 token: code,
                 password: 'newpass12345',
             })).resolves.toBeDefined();
+        });
+
+        describe('cooldown', () => {
+            const startedAt = new Date('2026-01-01T12:00:00.000Z').getTime();
+            const expiry = 1000 * 60 * PASSWORD_RESET_EXPIRES_IN_MINUTES;
+
+            beforeEach(() => {
+                vi.useFakeTimers({ toFake: ['Date'] });
+                vi.setSystemTime(startedAt);
+            });
+
+            afterEach(() => {
+                vi.useRealTimers();
+            });
+
+            it('should send one mail per account within the cooldown and keep the pending code', async () => {
+                const masterRealm = realmRepository.getMasterRealm();
+                const entity = repository.seed(createFakeUser({
+                    name: 'cooldown-user',
+                    realmId: masterRealm.id,
+                }));
+
+                const service = new PasswordRecoveryService({
+                    options: {
+                        passwordRecoveryEnabled: true,
+                        emailVerificationEnabled: true,
+                    },
+                    mailClient,
+                    mailTemplateRenderer,
+                    repository,
+                    realmRepository,
+                });
+
+                const first = await service.forgotPassword({ name: 'cooldown-user' });
+                const issued = await repository.findOneById(entity.id);
+                const { resetHash, resetExpires } = issued!;
+
+                expect(mailClient.sent).toHaveLength(1);
+
+                vi.setSystemTime(startedAt + 10_000);
+
+                const throttled = await service.forgotPassword({ name: 'cooldown-user' });
+                const unknown = await service.forgotPassword({ name: 'cooldown-nobody' });
+
+                expect(mailClient.sent).toHaveLength(1);
+
+                const kept = await repository.findOneById(entity.id);
+
+                expect(kept!.resetHash).toEqual(resetHash);
+                expect(kept!.resetExpires).toEqual(resetExpires);
+
+                expect(Object.keys(throttled)).toEqual(Object.keys(first));
+                expect(throttled).toEqual(unknown);
+                expect(new Date(throttled.resetExpires).getTime()).toEqual(startedAt + 10_000 + expiry);
+
+                vi.setSystemTime(startedAt + ((PASSWORD_RESET_COOLDOWN_SECONDS + 1) * 1000));
+
+                await service.forgotPassword({ name: 'cooldown-user' });
+
+                expect(mailClient.sent).toHaveLength(2);
+
+                const renewed = await repository.findOneById(entity.id);
+
+                expect(renewed!.resetHash).not.toEqual(resetHash);
+            });
         });
 
         it('should accept name instead of email for lookup', async () => {
