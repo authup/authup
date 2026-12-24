@@ -22,7 +22,8 @@ import {
     UserValidator,
 } from '@authup/core-kit';
 import type { User } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult  } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import { assertPathAssignable } from '../path/helpers.ts';
 import type { IPathRepository } from '../path/types.ts';
@@ -46,6 +47,7 @@ import { userSchema } from './schema.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 import { buildSelfWriteAttributeNames } from '../attribute/index.ts';
 import { evaluateUserWrite } from './write.ts';
+import { buildRealmLookupOptions } from '../realm/helpers.ts';
 
 export type UserServiceContext = {
     repository: IUserRepository;
@@ -198,7 +200,7 @@ export class UserService extends AbstractEntityService implements IUserService {
             userSchema,
             ['realmId', 'id'],
         );
-        const entity = await this.repository.findOne(idOrName, parsed, options);
+        const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -341,7 +343,7 @@ export class UserService extends AbstractEntityService implements IUserService {
             delete input.realmId;
         }
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         const credentialsService = new UserCredentialsService();
 
@@ -539,7 +541,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                     }
 
                     return repository.save(merged);
-                });
+                }, { lock: 'write-non-key' });
             });
 
             // A deactivation ends every session of the user, and a new

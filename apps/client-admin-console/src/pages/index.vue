@@ -21,6 +21,21 @@ import {
     useTranslations,
     useTranslationsForNamespace,
 } from '@authup/client-web-kit';
+import type {
+    EntityStats,
+    EntityStatsLoadFn,
+} from '@authup/client-web-admin';
+import {
+    AStatsWindowSwitch,
+    AdminSectionName,
+    ENTITY_STATS_WINDOWS,
+    adminSections,
+    findAdminSection,
+    useAdminErrorToast,
+    useEntityStats,
+    useEventStats,
+    useSectionURLs,
+} from '@authup/client-web-admin';
 import { and, gt, inArray } from '@rapiq/core';
 import { VCAlert, VCEmptyState, VCStatCard } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
@@ -37,12 +52,6 @@ import {
     sumEventStats,
     sumStats,
 } from '../components/dashboard/stats.ts';
-import { LayoutSection, LayoutSections } from '../config/layout/index.ts';
-import type { EntityStats, EntityStatsLoadFn } from '../composables/entity-stats.ts';
-import { ENTITY_STATS_WINDOWS, useEntityStats } from '../composables/entity-stats.ts';
-import { useEventStats } from '../composables/event-stats.ts';
-import StatsWindowSwitch from '../components/stats/StatsWindowSwitch.vue';
-import { useErrorToast } from '../composables/error.ts';
 
 const RANK_LIMIT = 10;
 
@@ -83,7 +92,7 @@ type EntityTileGroup = {
 export default defineComponent({
     components: {
         EventVolumeChart,
-        StatsWindowSwitch,
+        AStatsWindowSwitch,
         VCAlert,
         VCEmptyState,
         VCIcon,
@@ -94,7 +103,7 @@ export default defineComponent({
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
         const locale = injectTranslatorLocale();
-        const errorToast = useErrorToast();
+        const errorToast = useAdminErrorToast();
         const client = injectHTTPClient();
 
         const translations = useTranslationsForNamespace(
@@ -223,7 +232,7 @@ export default defineComponent({
         });
 
         const defineTile = (
-            section: `${LayoutSection}`,
+            section: `${AdminSectionName}`,
             label: ComputedRef<string>,
             load: EntityStatsLoadFn,
             options: {
@@ -240,12 +249,13 @@ export default defineComponent({
                 window: windowEntry,
             });
             const count = computed(() => (stats.response.value ? sumStats(stats.response.value.data) : 0));
+            const descriptor = findAdminSection(adminSections, section)!;
 
             return {
                 key: section,
                 label,
-                icon: LayoutSections[section].icon,
-                url: LayoutSections[section].url,
+                icon: descriptor.icon,
+                url: useSectionURLs(section).overviewUrl,
                 stats,
                 growth: (options.growth ?? useWindowGrowth)(count),
             };
@@ -253,17 +263,17 @@ export default defineComponent({
 
         const identityTiles : EntityTile[] = [
             defineTile(
-                LayoutSection.USERS,
+                AdminSectionName.USERS,
                 computed(() => entityTranslations.user),
                 (query) => client.user.getStats(query),
             ),
             defineTile(
-                LayoutSection.CLIENTS,
+                AdminSectionName.CLIENTS,
                 computed(() => entityTranslations.client),
                 (query) => client.client.getStats(query),
             ),
             defineTile(
-                LayoutSection.SESSIONS,
+                AdminSectionName.SESSIONS,
                 computed(() => translations.sessionsActive),
                 (query) => client.session.getStats(query),
                 {
@@ -275,17 +285,17 @@ export default defineComponent({
 
         const configurationTiles : EntityTile[] = [
             defineTile(
-                LayoutSection.ROLES,
+                AdminSectionName.ROLES,
                 computed(() => entityTranslations.role),
                 (query) => client.role.getStats(query),
             ),
             defineTile(
-                LayoutSection.PERMISSIONS,
+                AdminSectionName.PERMISSIONS,
                 computed(() => entityTranslations.permission),
                 (query) => client.permission.getStats(query),
             ),
             defineTile(
-                LayoutSection.IDENTITY_PROVIDERS,
+                AdminSectionName.IDENTITY_PROVIDERS,
                 computed(() => entityTranslations.identityProvider),
                 (query) => client.identityProvider.getStats(query),
             ),
@@ -401,17 +411,17 @@ export default defineComponent({
     <div>
         <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div>
-                <h1 class="title no-border mb-0">
+                <h1 class="a-title title no-border mb-0">
                     <VCIcon
                         name="fa6-solid:gauge-high"
                         class="me-1"
                     /> {{ translations.dashboard }}
                 </h1>
-                <p class="sub-title">
+                <p class="a-sub-title">
                     {{ translations.dashboardDescription }}
                 </p>
             </div>
-            <StatsWindowSwitch
+            <AStatsWindowSwitch
                 v-model="window"
                 :coverage="coverage"
                 :disabled-title="retentionTitle"

@@ -189,10 +189,10 @@ central PII write boundary.
   - **A database cascade fires no subscriber**, so a delete removes the rows
     an `ON DELETE CASCADE` would take through typeorm first
     (`removeAuditedEntityDependents` over typeorm-extension's
-    `removeEntityDependents`, called by `EntityRepositoryAdapter.remove` and
-    the policy `deleteFromTree`), in chunks each committed on its own outside
-    a transaction: a failed delete leaves the parent with fewer, all audited,
-    dependents and a repeat finishes it. Only entities an authup
+    `removeEntityDependents`, called by `EntityRepositoryAdapter.beforeRemove` and
+    the policy `deleteFromTree`), in the transaction of the delete: a failed
+    one keeps them (`deleteFromTree` opens none on better-sqlite3, where the
+    chunks removed so far stay removed). Only entities an authup
     `EntitySubscriber` observes are walked (the library default also counts
     the cache invalidation subscriber, which listens to every entity); the
     rest (sessions, session tokens,
@@ -242,7 +242,7 @@ central PII write boundary.
   always from raw events.
 - **Admin UI** (`apps/client-admin-console`).
   - The dashboard (`src/pages/index.vue`) reads `useEventStats` /
-    `useEntityStats` (`src/composables/entity-stats.ts`), scoped by the realm
+    `useEntityStats` (both `@authup/client-web-admin`), scoped by the realm
     switcher (`realmId: [<realm>, null]`), with `ENTITY_STATS_WINDOWS`. The
     chart (`components/dashboard/EventVolumeChart.vue`) colours series with
     theme tokens read by `readThemeToken` (a canvas cannot read CSS), re-read
@@ -254,11 +254,11 @@ central PII write boundary.
     raises `forbidden` on 403 instead of `onError`. Tiles render only once
     answered (never a fabricated 0).
   - Entity list pages open their `#header` slot with
-    `components/stats/EntityActivity.vue` (as the first child, not a sibling
+    `client-web-admin`'s `AEntityActivity` (as the first child, not a sibling
     root, so `@failed` falls through): Total from the entity's `@stats`, plus
     Created / Updated / Deleted from the entity-CRUD audit rows. These follow
     the realm switcher only, need `event_read` (else dropped and paused), and
-    use `StatsWindowSwitch.vue`, which disables a window the event read does
+    use `AStatsWindowSwitch`, which disables a window the event read does
     not cover (`isStatsWindowCovered`) instead of under-counting.
 - **Retention sweep.** `components/event-cleaner` deletes
   `expiring = true AND expiresAt < now` in batches

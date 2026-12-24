@@ -6,27 +6,28 @@
  */
 
 import type { IdentityProvider, IdentityProviderProtocol, Realm } from '@authup/core-kit';
-import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
-import type { Repository } from 'typeorm';
+import type { EntityRepositoryLockMode } from 'repoly';
+import type { EntityManager, Repository } from 'typeorm';
 import { IDENTITY_PROVIDER_PROPERTY_NAMES } from '@authup/core-kit';
 import type {
     IIdentityProviderRepository,
     IRealmCipher,
     IdentityProviderSaveOptions,
+    RealmReadOptions,
 } from '../../../../../core/index.ts';
 import {
     IDENTITY_PROVIDER_SECRET_ATTRIBUTES,
     isRealmCipherBlob,
     isRealmCipherBlobError,
 } from '../../../../../core/index.ts';
-import type { IdentityProviderRepository } from '../../../../../adapters/database/domains/index.ts';
-import { IdentityProviderEntity } from '../../../../../adapters/database/domains/index.ts';
-import { IDENTITY_PROVIDER_ATTRIBUTE_STORE, saveWithAttributeStore } from '../attribute/store.ts';
+import { IdentityProviderEntity, RealmEntity } from '../../../../../adapters/database/domains/index.ts';
+import { hydrateAttributeStore, saveWithAttributeStore } from '@repoly/typeorm';
+import { IDENTITY_PROVIDER_ATTRIBUTE_STORE } from '../attribute/store.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
 
 export type IdentityProviderRepositoryAdapterContext = {
-    repository: IdentityProviderRepository,
+    repository: Repository<IdentityProvider>,
     realmRepository: Repository<Realm>,
     /**
      * Encrypts the secret-bearing attributes
@@ -37,7 +38,7 @@ export type IdentityProviderRepositoryAdapterContext = {
     cipher?: IRealmCipher,
 };
 
-export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<IdentityProvider, IdentityProviderRepository>
+export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<IdentityProvider>
     implements IIdentityProviderRepository {
     private readonly cipher?: IRealmCipher;
 
@@ -61,7 +62,6 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
         await this.reveal(entity);
     }
 
-
     /**
      * A list serves the settings a query asked for and the schema gate let
      * through: a secret among them is decrypted.
@@ -78,16 +78,6 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
      * settings no key of the new protocol names.
      */
     override async save(entity: IdentityProvider, options: IdentityProviderSaveOptions = {}): Promise<IdentityProvider> {
-        const record = entity as unknown as Record<string, unknown>;
-
-        for (const name of IDENTITY_PROVIDER_SECRET_ATTRIBUTES) {
-            const value = record[name];
-
-            if (typeof value === 'string' && value.length > 0) {
-                record[name] = await this.protect(value, entity.realmId);
-            }
-        }
-
         let replace : ((name: string) => boolean) | undefined;
 
         if (options.protocolSwitch) {
@@ -96,12 +86,36 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
             replace = (name) => !names.includes(name);
         }
 
-        const saved = await this.persist(() => saveWithAttributeStore(
+        return this.persist(() => this.saveRow(entity, replace));
+    }
+
+    protected override async saveRow(
+        entity: IdentityProvider,
+        replace?: (name: string) => boolean,
+    ): Promise<IdentityProvider> {
+        return this.writeProtected(entity, (row) => saveWithAttributeStore(
             this.repository,
             IDENTITY_PROVIDER_ATTRIBUTE_STORE,
-            entity,
+            row,
             { replace },
         ));
+    }
+
+    protected override async insertRow(entity: IdentityProvider): Promise<IdentityProvider> {
+        return this.writeProtected(entity, (row) => super.insertRow(row));
+    }
+
+    /**
+     * Every write of a row passes here, the bulk ones included, so no secret
+     * is stored as given.
+     */
+    private async writeProtected(
+        entity: IdentityProvider,
+        write: (entity: IdentityProvider) => Promise<IdentityProvider>,
+    ): Promise<IdentityProvider> {
+        await this.protect(entity);
+
+        const saved = await write(entity);
 
         await this.reveal(saved);
 
@@ -110,14 +124,14 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
 
     async findByProtocol(
         protocol: IdentityProviderProtocol,
-        options: EntityRepositoryLookupOptions = {},
+        options: RealmReadOptions = {},
     ): Promise<IdentityProvider[]> {
         const qb = this.repository.createQueryBuilder('provider');
 
         qb.where('provider.protocol = :protocol', { protocol });
 
         if (options.realmKey) {
-            const realmId = await this.options.realmRepository?.resolveId(options.realmKey);
+            const realmId = await this.realmRepository?.resolveId(options.realmKey);
 
             if (!realmId) {
                 return [];
@@ -128,7 +142,7 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
 
         const entities = await qb.getMany();
 
-        await this.hydrateKeyValues(entities);
+        await hydrateAttributeStore(this.repository.manager, IDENTITY_PROVIDER_ATTRIBUTE_STORE, entities);
 
         for (const entity of entities) {
             await this.reveal(entity);
@@ -138,19 +152,27 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
     }
 
     /**
-     * Encrypt a secret for storage. The input is never sniffed: every
+     * Encrypt the secrets of an entity for storage. The input is never sniffed: every
      * value a caller writes is a plaintext (a read reveals, so nothing
      * echoes a blob back), and a secret that happens to start with the
      * blob prefix must round-trip like any other rather than be stored
      * raw and dropped by the next read. Without a cipher the value is
      * stored as given, which is the pre-plan-070 behaviour.
      */
-    private async protect(value: string, realmId: string): Promise<string> {
+    private async protect(entity: IdentityProvider): Promise<void> {
         if (!this.cipher) {
-            return value;
+            return;
         }
 
-        return this.cipher.encrypt(value, realmId);
+        const record = entity as unknown as Record<string, unknown>;
+
+        for (const name of IDENTITY_PROVIDER_SECRET_ATTRIBUTES) {
+            const value = record[name];
+
+            if (typeof value === 'string' && value.length > 0) {
+                record[name] = await this.cipher.encrypt(value, entity.realmId);
+            }
+        }
     }
 
     /**
@@ -188,5 +210,17 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
                 Reflect.deleteProperty(record, name);
             }
         }
+    }
+
+    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+        const instance = new IdentityProviderRepositoryAdapter({
+            repository: manager.getRepository(IdentityProviderEntity),
+            realmRepository: manager.getRepository(RealmEntity),
+            cipher: this.cipher,
+        }) as this;
+
+        instance.options = { ...this.options, lock };
+
+        return instance;
     }
 }

@@ -29,7 +29,8 @@ import type { Event, EventReference } from '@authup/core-kit';
 import { EntityNotFoundError } from '@authup/errors';
 import { buildUUIDv7LowerBound, createUUIDv7 } from '@authup/kit';
 import { AbstractEntityService } from '@authup/server-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, Logger } from '@authup/server-kit';
+import type { ActorContext, Logger } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import {
     EVENT_ACTOR_NAME_MAX_LENGTH,
     EVENT_LOG_FEED_SETTLE_SECONDS_DEFAULT,

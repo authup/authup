@@ -6,12 +6,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import {
-    AttributeKind,
-    EntityType,
-    PermissionName,
-    ROLE_ADMIN_NAME,
-} from '@authup/core-kit';
+import { AttributeKind, defineEntityQuery } from 'repoly';
+import { EntityType, PermissionName, ROLE_ADMIN_NAME } from '@authup/core-kit';
 import type { Role } from '@authup/core-kit';
 import {
     beforeEach,
@@ -92,7 +88,7 @@ describe('core/entities/role/service', () => {
 
             const result = await service.getMany({ fields: 'id,description' }, actor);
 
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const loaded = query.fields.value.map((field) => field.name);
 
             expect([...loaded].sort()).toEqual([...readDefaultFieldNames(roleSchema)!].sort());
@@ -133,7 +129,8 @@ describe('core/entities/role/service', () => {
             ]);
             const denied = new Set([roles[0]!.id, roles[1]!.id]);
 
-            vi.spyOn(repository, 'findMany').mockImplementation(async (query) => {
+            vi.spyOn(repository, 'findMany').mockImplementation(async (input) => {
+                const query = defineEntityQuery(input);
                 const offset = query.pagination?.offset ?? 0;
                 const limit = query.pagination?.limit ?? roles.length;
 
@@ -183,7 +180,7 @@ describe('core/entities/role/service', () => {
 
             await service.getMany({ fields: 'id,description' }, actor);
 
-            expect(spy.mock.calls[0]![0].fields.value.map((field) => field.name)).toEqual(['id', 'description', 'realmId', 'clientId']);
+            expect(defineEntityQuery(spy.mock.calls[0]![0]).fields.value.map((field) => field.name)).toEqual(['id', 'description', 'realmId', 'clientId']);
         });
 
         it('should call preCheckOneOf with read/update/delete permissions', async () => {
@@ -232,7 +229,7 @@ describe('core/entities/role/service', () => {
 
             await service.getMany(input, createAllowAllActor());
 
-            return replayWithAttributeRows(spy.mock.lastCall![0], repository.getAll(), {
+            return replayWithAttributeRows(defineEntityQuery(spy.mock.lastCall![0]), repository.getAll(), {
                 schema: EntityType.ROLE,
                 store: ROLE_ATTRIBUTE_STORE,
                 rows,
@@ -577,7 +574,7 @@ describe('core/entities/role/service', () => {
             const clientRealmId = randomUUID();
 
             beforeEach(() => {
-                repository.onValidateJoinColumns((input) => {
+                repository.onValidateRelations((input) => {
                     if (input.clientId === clientId) {
                         input.client = { id: clientId, realmId: clientRealmId } as Role['client'];
                     }
@@ -763,7 +760,7 @@ describe('core/entities/role/service', () => {
             const clientId = randomUUID();
             const clientRealmId = randomUUID();
 
-            repository.onValidateJoinColumns((input) => {
+            repository.onValidateRelations((input) => {
                 if (input.clientId === clientId) {
                     input.client = { id: clientId, realmId: clientRealmId } as Role['client'];
                 }
@@ -790,7 +787,7 @@ describe('core/entities/role/service', () => {
         it('should not look the client up for a caller who may not write', async () => {
             let lookups = 0;
 
-            repository.onValidateJoinColumns(() => {
+            repository.onValidateRelations(() => {
                 lookups++;
             });
 
@@ -824,13 +821,14 @@ describe('core/entities/role/service', () => {
         let otherRealm: Role;
 
         beforeEach(() => {
-            repository.onValidateJoinColumns((input) => {
+            repository.onValidateRelations((input) => {
                 if (typeof input.clientId === 'string' && clientRealms[input.clientId]) {
                     input.client = { id: input.clientId, realmId: clientRealms[input.clientId] } as Role['client'];
                 }
             });
 
-            vi.spyOn(repository, 'findMany').mockImplementation(async (query) => {
+            vi.spyOn(repository, 'findMany').mockImplementation(async (input) => {
+                const query = defineEntityQuery(input);
                 const { data } = applyQuery(query, repository.getAll());
 
                 return {
@@ -990,14 +988,14 @@ describe('core/entities/role/service', () => {
         });
     });
 
-    // validateJoinColumns proves only that the referenced row exists, so the
+    // validateRelations proves only that the referenced row exists, so the
     // realm of the folder is checked here.
     describe('path (folder)', () => {
         const clientId = randomUUID();
         const realmId = randomUUID();
 
         beforeEach(() => {
-            repository.onValidateJoinColumns((input) => {
+            repository.onValidateRelations((input) => {
                 if (input.clientId === clientId) {
                     input.client = { id: clientId, realmId } as Role['client'];
                 }

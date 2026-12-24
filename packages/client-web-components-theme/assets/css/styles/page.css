@@ -1,0 +1,43 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+@layer components {
+    /*
+     * The heading of a page, at the size the app themes give an `h1`. It
+     * carries `title` too, which a host styles on its own.
+     */
+    .a-title {
+        font-size: 2.25rem;
+        line-height: 2.5rem;
+        font-weight: 700;
+    }
+
+    /*
+     * The descriptive line under a page heading. An absolute size, since `em`
+     * would resolve against the body, and muted, so it recedes behind the
+     * heading.
+     */
+    .a-sub-title {
+        max-width: 65ch;
+        margin-top: .25rem;
+        font-size: .875rem;
+        line-height: 1.25rem;
+        color: var(--vc-color-fg-muted);
+
+        /*
+         * Section descriptions are authored short, but a record's sub title is its
+         * own `description`, which is free text a user typed into a textarea. Two
+         * lines keep short copy wrapping naturally on a narrow viewport while
+         * stopping a paragraph from pushing the detail page's tab rail down.
+         */
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+    }
+}

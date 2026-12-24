@@ -1,45 +1,18 @@
 # Core Types
 
-`@authup/server-kit` exports a small set of shared server-side primitives under its top-level entry. These are the contracts every server-side app built on Authup implements (repositories) or consumes (services). They live in `packages/server-kit/src/core/`.
+`@authup/server-kit` exports a small set of shared server-side primitives under its top-level entry. These are the contracts every server-side app built on Authup consumes. They live in `packages/server-kit/src/core/`.
 
-## `IEntityRepository`
+## Entity repositories
 
-The port interface every entity repository adapter must implement. Per-entity contracts (e.g. `IRoleRepository`, `IUserRepository`) extend it with their own additions.
+The repository contract is `IEntityRepository` of [`repoly`](https://github.com/tada5hi/repoly), which `@authup/server-kit` does not re-export. `@repoly/typeorm` implements it over TypeORM and `@repoly/memory` in memory, for tests. Per-entity contracts (e.g. `IRoleRepository`, `IUserRepository`) extend it with their own additions.
 
-**Type**
 ```ts
-import type { ObjectLiteral } from '@authup/kit';
-import type { PaginationParseOutput } from 'rapiq';
-
-export type EntityRepositoryFindManyResult<T> = {
-    data: T[],
-    meta: PaginationParseOutput & {
-        total: number
-    }
-};
-
-export interface IEntityRepository<T extends ObjectLiteral = ObjectLiteral> {
-    findMany(query: Record<string, any>): Promise<EntityRepositoryFindManyResult<T>>;
-    findOneById(id: string): Promise<T | null>;
-    findOneByName(name: string, options?: { realmKey?: string }): Promise<T | null>;
-    findOneByIdOrName(idOrName: string, options?: { realmKey?: string }): Promise<T | null>;
-    findManyBy(where: Record<string, any>): Promise<T[]>;
-    findOneBy(where: Record<string, any>): Promise<T | null>;
-    create(data: Partial<T>): T;
-    merge(entity: T, data: Partial<T>): T;
-    save(entity: T): Promise<T>;
-    remove(entity: T): Promise<void>;
-    validateJoinColumns(data: Partial<T>): Promise<void>;
-}
-```
-
-**Example**
-```ts
-import type { IEntityRepository } from '@authup/server-kit';
 import type { Role } from '@authup/core-kit';
+import type { Grant } from '@authup/access';
+import type { IEntityRepository } from 'repoly';
 
 export interface IRoleRepository extends IEntityRepository<Role> {
-    checkUniqueness(data: Partial<Role>, existing?: Role): Promise<void>;
+    getBoundPermissions(entity: string | Role): Promise<Grant[]>;
 }
 ```
 

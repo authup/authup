@@ -8,9 +8,11 @@
 import type { Realm, Role } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import type { Grant } from '@authup/access';
-import type { Repository } from 'typeorm';
+import type { EntityRepositoryLockMode } from 'repoly';
+import type { EntityManager, Repository } from 'typeorm';
 import type { IRoleRepository } from '../../../../../core/index.ts';
 import {
+    RealmEntity,
     RoleEntity,
     RolePermissionEntity,
 } from '../../../../../adapters/database/domains/index.ts';
@@ -58,5 +60,16 @@ export class RoleRepositoryAdapter extends EntityRepositoryAdapter<Role> impleme
         const results = await Promise.all(entities.map((entity) => this.getBoundPermissions(entity)));
 
         return results.flat();
+    }
+
+    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+        const instance = new RoleRepositoryAdapter({
+            repository: manager.getRepository(RoleEntity),
+            realmRepository: manager.getRepository(RealmEntity),
+        }, this.cache) as this;
+
+        instance.options = { ...this.options, lock };
+
+        return instance;
     }
 }

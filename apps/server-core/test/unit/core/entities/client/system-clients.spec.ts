@@ -12,7 +12,7 @@ import {
     CLIENT_ADMIN_CONSOLE_NAME,
 } from '@authup/core-kit';
 import type { ClientScope } from '@authup/core-kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import {
     beforeEach,
     describe,
@@ -85,7 +85,7 @@ describe('core/entities/client/system-clients', () => {
     describe('SystemClientProvisioner.ensureForRealm', () => {
         let repository: FakeClientRepository;
         let scopeRepository: FakeScopeRepository;
-        let clientScopeRepository: FakeEntityRepository<ClientScope>;
+        let clientScopeRepository: MemoryEntityRepository<ClientScope>;
         let provisioner: SystemClientProvisioner;
 
         const readScopeNames = async (clientId: string) => {
@@ -100,7 +100,7 @@ describe('core/entities/client/system-clients', () => {
         beforeEach(() => {
             repository = new FakeClientRepository();
             scopeRepository = new FakeScopeRepository();
-            clientScopeRepository = new FakeEntityRepository<ClientScope>();
+            clientScopeRepository = new MemoryEntityRepository<ClientScope>();
 
             // The built-in scopes are provisioned globally (realmId: null).
             scopeRepository.seed(SYSTEM_CLIENT_SCOPE_NAMES.map((name) => ({

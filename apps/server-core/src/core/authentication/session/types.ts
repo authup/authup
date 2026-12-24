@@ -7,7 +7,8 @@
 
 import type { Client, Session } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
-import type { EntityRepositoryFindManyResult, Logger } from '@authup/server-kit';
+import type { Logger } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 
 export type SessionOwner = {
     sub: string,

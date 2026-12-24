@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { defineEntityQuery } from 'repoly';
 import {
     IdentityType,
     PermissionName,
@@ -24,12 +25,8 @@ import { ErrorCode, ValidationError } from '@authup/errors';
 import { BuiltInPolicyType, PermissionError } from '@authup/access';
 import { ValidupError } from 'validup';
 import { UserAttributeService } from '../../../../../src/core/entities/user-attribute/service.ts';
-import {
-    FakeEntityRepository,
-    FakePermissionEvaluator,
-    createAllowAllActor,
-    createDenyAllActor,
-} from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import { FakePermissionEvaluator, createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
 import type { FakeActorContext } from '@authup/server-test-kit';
 import { createFakeUserAttribute } from '../../../../utils/domains/index.ts';
 
@@ -69,16 +66,16 @@ function holdOnly(actor: FakeActorContext, names: string[]) : void {
 }
 
 describe('core/entities/user-attribute/service', () => {
-    let repository: FakeEntityRepository<UserAttribute>;
+    let repository: MemoryEntityRepository<UserAttribute>;
     let service: UserAttributeService;
     // The realm each known user lives in: what the join-column validation
     // loads onto `data.user` from `data.userId`, and nothing else.
     let userRealms: Map<string, string>;
 
     beforeEach(() => {
-        repository = new FakeEntityRepository<UserAttribute>({ defaults: { realmId: randomUUID() } });
+        repository = new MemoryEntityRepository<UserAttribute>({ defaults: { realmId: randomUUID() } });
         userRealms = new Map();
-        repository.onValidateJoinColumns((data: Record<string, any>) => {
+        repository.onValidateRelations((data: Record<string, any>) => {
             if (data.userId) {
                 data.user = {
                     id: data.userId,
@@ -211,9 +208,9 @@ describe('core/entities/user-attribute/service', () => {
                     realmAttributeName: 'realmId',
                 }]);
 
-            // the fake repository does not apply filters — replay the query the
+            // replay the query the
             // service built over the seeded rows instead
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const applied = applyQuery(query, [own, foreignSameRealm, foreignOtherRealm]);
 
             expect(applied.data.map((row) => row.id).sort())
@@ -244,7 +241,7 @@ describe('core/entities/user-attribute/service', () => {
 
             await service.getMany({}, actor);
 
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const applied = applyQuery(query, [own, foreign]);
 
             expect(applied.data.map((row) => row.id)).toEqual([own.id]);

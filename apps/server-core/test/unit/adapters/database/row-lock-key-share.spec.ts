@@ -18,7 +18,7 @@ import {
     DatabaseInjectionKey,
     RealmEntity,
     RealmRepositoryAdapter,
-    UserRepository,
+    UserEntity,
     UserRepositoryAdapter,
 } from '../../../../src/index.ts';
 import { createTestApplication } from '../../../app/index.ts';
@@ -41,7 +41,7 @@ describe.skipIf(process.env.DB_TYPE !== 'postgres')('adapters/database/row-lock 
 
         realm = await new RealmRepositoryAdapter(realmRepository, queryCache).resolve('', true);
         userRepository = new UserRepositoryAdapter({
-            repository: new UserRepository(suite.dataSource),
+            repository: suite.dataSource.getRepository(UserEntity),
             realmRepository,
         }, queryCache);
     });
@@ -87,6 +87,6 @@ describe.skipIf(process.env.DB_TYPE !== 'postgres')('adapters/database/row-lock 
                 'SELECT id FROM auth_users WHERE id = $1 FOR NO KEY UPDATE',
                 [user.id],
             )).rejects.toMatchObject({ driverError: { code: '55P03' } });
-        });
+        }, { lock: 'write-non-key' });
     });
 });

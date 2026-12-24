@@ -15,23 +15,23 @@ import {
 import { PermissionProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/permission/module.ts';
 import type { PermissionProvisioningEntity } from '../../../../../src/core/provisioning/entities/permission/types.ts';
 import { ProvisioningEntityStrategyType } from '../../../../../src/core/provisioning/strategy/index.ts';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import { FakePolicyRepository } from '../../entities/policy/fake-repository.ts';
 import type { IPermissionPolicyRepository } from '../../../../../src/core/entities/permission-policy/types.ts';
 import type { IPermissionRepository } from '../../../../../src/core/entities/index.ts';
 
 describe('core/provisioning/synchronizer/permission', () => {
-    let permissionRepository: FakeEntityRepository<Permission> & IPermissionRepository;
+    let permissionRepository: MemoryEntityRepository<Permission> & IPermissionRepository;
     let policyRepository: FakePolicyRepository;
-    let permissionPolicyRepository: FakeEntityRepository<PermissionPolicy> & IPermissionPolicyRepository;
+    let permissionPolicyRepository: MemoryEntityRepository<PermissionPolicy> & IPermissionPolicyRepository;
     let synchronizer: PermissionProvisioningSynchronizer;
 
     beforeEach(() => {
-        permissionRepository = new FakeEntityRepository<Permission>() as
-            FakeEntityRepository<Permission> & IPermissionRepository;
+        permissionRepository = new MemoryEntityRepository<Permission>() as
+            MemoryEntityRepository<Permission> & IPermissionRepository;
         policyRepository = new FakePolicyRepository();
-        permissionPolicyRepository = new FakeEntityRepository<PermissionPolicy>() as
-            FakeEntityRepository<PermissionPolicy> & IPermissionPolicyRepository;
+        permissionPolicyRepository = new MemoryEntityRepository<PermissionPolicy>() as
+            MemoryEntityRepository<PermissionPolicy> & IPermissionPolicyRepository;
         synchronizer = new PermissionProvisioningSynchronizer({
             repository: permissionRepository,
             policyRepository,

@@ -108,7 +108,7 @@ export default defineComponent({
 
 The global `authup` middleware runs on every navigation:
 
-1. A `?code=` in the URL is exchanged on the client against the saved authorization request, then the user lands on the `redirect` query (site-relative paths only) or on the same route without the OAuth2 parameters.
+1. A `?code=` in the URL is exchanged on the client against the saved authorization request, then the user lands on the `redirect` query (site-relative paths only) or on the same route without the OAuth2 parameters. A route with `ignoreAuthorizationCode` handles its `?code=` itself and is left alone.
 2. Otherwise it awaits `store.resolve()`. On failure it signs out and sends the user to `loginRoute` with `redirect` set to the page they asked for.
 3. `requireLoggedIn` (on the route or any parent) sends a signed-out user to `loginRoute`.
 4. `requireLoggedOut` signs out a signed-in user and lets the navigation continue.
@@ -151,7 +151,7 @@ Set under the `authup` key of `nuxt.config`:
 |---|---|---|
 | default | Nuxt module | Registers `@pinia/nuxt`, the plugins `authup:kit`, `authup:session-expiry` and `authup`, and the global `authup` route middleware |
 | `ModuleOptions` | type | The `authup` options |
-| `RouteMetaKey` (from `#authup/nuxt`) | enum | `requireLoggedIn`, `requireLoggedOut`, `requirePermissions` |
+| `RouteMetaKey` (from `#authup/nuxt`) | enum | `requireLoggedIn`, `requireLoggedOut`, `requirePermissions`, `ignoreAuthorizationCode` |
 | `authup:middleware:start`, `authup:middleware:redirect`, `authup:middleware:end` | runtime hooks | Called by the middleware with `{ to, from }` |
 
 ## Notes

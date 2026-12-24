@@ -53,8 +53,9 @@ Location: `test/unit/core/entities/{entity}/service.spec.ts`
 
 Test business logic in isolation with in-memory fakes and a mock permission evaluator. No HTTP, database or Docker; no global setup needed.
 
+The repository is `MemoryEntityRepository` of `@repoly/memory`. It copies rows like a database (changing a seeded object changes nothing until `save`), filters and pages, and accepts uuid ids only.
+
 Generic fakes from `@authup/server-test-kit`:
-- `FakeEntityRepository<T>`: in-memory `IEntityRepository` backed by an array
 - `FakePermissionEvaluator`: records calls (`evaluateCalls`, `preEvaluateCalls`, ...) and is configurable (`setBehavior(fn)`, `denyAll()`, `deny(method)`). `compile` defaults to `post` so per-row expectations hold; override with `setCompileResult`.
 - `createAllowAllActor()` / `createDenyAllActor()`: `FakeActorContext` for permission testing
 - `createMasterRealmActor(realmId?)` / `createNonMasterRealmActor(realmId?)`: presets with identity for realm defaulting tests
@@ -262,9 +263,11 @@ The shared mechanism is tested once in `packages/server-console-kit`: `html.spec
 
 ## Console Bundle Tests (apps/client-admin-console, apps/client-account-console)
 
-Both bundles have their own suite. The admin console's `test/vitest.config.ts` registers `@vitejs/plugin-vue` because the guard spec imports the kit from source. Notable specs: `config.spec.ts` (runtime-config contract, `cookieSession` capability AND applicability), `guard.spec.ts` (login bounce with `redirect`, route-meta gates, cookie-mode rules), `event-stats.spec.ts` / `entity-stats.spec.ts` (stats composables against the fake client) and `dashboard-stats.spec.ts` (pure helpers).
+Both bundles have their own suite. The admin console's `test/vitest.config.ts` registers `@vitejs/plugin-vue` because the guard spec imports the kit from source. Notable specs: `config.spec.ts` (runtime-config contract, `cookieSession` capability AND applicability), `guard.spec.ts` (login bounce with `redirect`, route-meta gates, cookie-mode rules), `router.spec.ts` / `navigation-permissions.spec.ts` (route table and sidebar snapshots) and `dashboard-stats.spec.ts` (pure helpers).
 
-A composable is tested through a bare component that takes the client as an argument. A whole page is mounted with `mountPage(path, handlers?, routes?)` (`test/utils/index.ts`): pinia, the kit `install` over a `createFakeClient`, vuecs, `installOverlays`, `installNavigation` and a memory-history router over the real `routes`, with `<Suspense>` around `RouterView` (async `setup()` detail pages need it) and `VCIcon` stubbed (iconify would fetch every icon). It installs no guard and no layout; a page reaching another global component adds its plugin there. Swap route records by mapping `routes`, as `test/unit/user-page.spec.ts` does.
+A composable is tested through a bare component that takes the client as an argument. A whole page of the app is mounted with `mountPage(path, handlers?, routes?)` (`test/utils/index.ts`): pinia, the kit `install` over a `createFakeClient`, vuecs, `installOverlays`, `installNavigation` and a memory-history router over the real `routes`, with `<Suspense>` around `RouterView` (async `setup()` detail pages need it) and `VCIcon` stubbed (iconify would fetch every icon). It installs no guard and no layout; a page reaching another global component adds its plugin there.
+
+Section pages are tested in `packages/client-web-admin`: `mountAdminPage(path, options)` mounts them over `buildAdminRoutes`, under a base to catch a url spelled at the root, and `server-render.spec.ts` renders them without a DOM.
 
 The cookie login round-trip stays in server-core: `test/unit/http/controllers/workflows/account/console-session.spec.ts` (a `describe.each` over both consoles). Its "console shell" block asserts server-core answers 404 for every console page.
 

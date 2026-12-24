@@ -5,335 +5,60 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isUUID } from '@authup/kit';
-import { EntityConflictError } from '@authup/errors';
-import type { IQuery } from '@rapiq/core';
-import type {
-    EntityRepositoryFindManyResult,
-    EntityRepositoryLookupOptions,
-    IEntityRepository,
-} from '@authup/server-kit';
-import type {
-    DeepPartial,
-    ObjectLiteral,
-    Repository,
-    SelectQueryBuilder,
-} from 'typeorm';
-import {
-    isDatabaseUniqueViolationError,
-    isEntityUnique,
-    validateEntityJoinColumns,
-} from 'typeorm-extension';
-import {
-    hasUnmatchableId,
-    resolveRowWriteLockMode,
-    translateWhereConditions,
-} from '../helpers.ts';
-import { applyQuery, fetchMany, fetchOne } from '../query.ts';
-import {
-    carryAttributeStoreKeys,
-    hydrateAttributeStore,
-    saveWithAttributeStore,
-} from '../attribute/store.ts';
+import type { EntityRepositoryLookupOptions } from 'repoly';
+import type { EntityManager, ObjectLiteral, Repository } from 'typeorm';
+import { TypeormEntityRepository } from '@repoly/typeorm';
+import type { IRealmRepository } from '../../../../../core/index.ts';
+import { buildQueryOptions } from '../query.ts';
 import { removeAuditedEntityDependents } from './dependents.ts';
 import type { EntityRepositoryAdapterOptions } from './types.ts';
 
 /**
- * The TypeORM implementation of the entity repository port, configured per
- * entity. An adapter extends it with its options and adds only what is
- * bespoke to its entity.
- *
- * Reads that answer a caller (`findMany`, `findOneById`, `findOneByName`)
- * run `extendMany` / `extendOne`; `findOneBy` and `findManyBy` never do,
- * since a write loads through them and must not carry the extension back
- * into the save (the attribute store read/write rule).
+ * The repoly repository of an authup entity: its rapiq schema serves the
+ * query, the `realmId` of a lookup scope is a realm key, and a removal takes
+ * the audited dependents of the row with it. A lookup options object whose
+ * `realmId` names no realm matches nothing (fail closed).
  */
 export abstract class EntityRepositoryAdapter<
     T extends ObjectLiteral,
     R extends Repository<T> = Repository<T>,
-> implements IEntityRepository<T> {
-    protected readonly repository: R;
-
-    protected readonly options: EntityRepositoryAdapterOptions;
+> extends TypeormEntityRepository<T, R> {
+    protected readonly realmRepository?: Pick<IRealmRepository, 'resolveId'>;
 
     protected constructor(repository: R, options: EntityRepositoryAdapterOptions) {
-        this.repository = repository;
-        this.options = options;
-    }
+        const { realmRepository, ...rest } = options;
 
-    async findMany(query: IQuery): Promise<EntityRepositoryFindManyResult<T>> {
-        const { alias } = this.options;
-
-        const qb = this.repository.createQueryBuilder(alias);
-
-        qb.groupBy(`${alias}.id`);
-
-        this.applyScope(qb);
-
-        const { pagination, complete } = applyQuery(qb, query);
-
-        const { data, total } = await fetchMany(qb, complete);
-
-        await this.extendMany(data);
-
-        return {
-            data,
-            meta: {
-                total,
-                ...pagination,
-            },
-        };
-    }
-
-    async findOneById(id: string): Promise<T | null> {
-        const entity = await this.findOneBy({ id });
-
-        if (entity) {
-            await this.hydrateKeyValues([entity], { attributes: true });
-            await this.extendOne(entity);
-        }
-
-        return entity;
-    }
-
-    async findOneByName(name: string, options?: EntityRepositoryLookupOptions): Promise<T | null> {
-        if (!this.options.realmRepository) {
-            return null;
-        }
-
-        const qb = await this.createNameQueryBuilder(name, options);
-
-        if (!qb) {
-            return null;
-        }
-
-        const entity = await qb.getOne();
-
-        if (entity) {
-            await this.hydrateKeyValues([entity], { attributes: true });
-            await this.extendOne(entity);
-        }
-
-        return entity;
-    }
-
-    async findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<T | null> {
-        if (!this.options.realmRepository) {
-            return this.findOneById(idOrName);
-        }
-
-        if (isUUID(idOrName)) {
-            const entity = await this.findOneById(idOrName);
-
-            if (entity) {
-                return entity;
-            }
-        }
-
-        return this.findOneByName(idOrName, options);
-    }
-
-    async findManyBy(where: Record<string, any>): Promise<T[]> {
-        return this.repository.findBy(translateWhereConditions(where));
-    }
-
-    async findOneBy(where: Record<string, any>): Promise<T | null> {
-        if (hasUnmatchableId(where)) {
-            return null;
-        }
-
-        return this.repository.findOne({
-            where: translateWhereConditions(where),
-            ...(this.options.lockRows ? { lock: { mode: resolveRowWriteLockMode(this.repository.manager) } } : {}),
+        super(repository, {
+            ...rest,
+            query: buildQueryOptions(options.target),
+            scopeProperties: realmRepository ? ['realmId'] : [],
         });
+
+        this.realmRepository = realmRepository;
     }
 
-    create(data: Partial<T>): T {
-        return this.carryAttributeStore(this.repository.create(data as DeepPartial<T>), data);
-    }
+    protected override async resolveLookupOptions(
+        options?: EntityRepositoryLookupOptions,
+    ): Promise<EntityRepositoryLookupOptions | undefined> {
+        const key = options?.scope?.realmId;
 
-    merge(entity: T, data: Partial<T>): T {
-        return this.carryAttributeStore(this.repository.merge(entity, data as DeepPartial<T>), data);
-    }
-
-    /**
-     * typeorm's `create` and `merge` copy columns only: the attribute
-     * store's keys ride along to `save` here.
-     */
-    protected carryAttributeStore(entity: T, data: Partial<T>): T {
-        if (this.options.attributes) {
-            return carryAttributeStoreKeys(this.repository.manager, this.options.attributes, entity, data);
+        if (typeof key !== 'string' || !this.realmRepository) {
+            return options;
         }
 
-        return entity;
-    }
+        const realmId = await this.realmRepository.resolveId(key);
 
-    /**
-     * With an attribute store, the parent row and its attribute rows are
-     * written in one transaction (`saveWithAttributeStore`).
-     */
-    async save(entity: T): Promise<T> {
-        const store = this.options.attributes;
-
-        if (!store) {
-            return this.persist(() => this.repository.save(entity));
-        }
-
-        return this.persist(() => saveWithAttributeStore(this.repository, store, entity));
+        return { ...options, scope: { ...options?.scope, realmId: realmId ?? undefined } };
     }
 
     /**
      * The rows the database would cascade to go first, through typeorm, so
-     * each of them is audited (see `removeAuditedEntityDependents`).
+     * each of them is audited (see `removeAuditedEntityDependents`). In the
+     * transaction of the removal: a refused one brings them back.
      */
-    async remove(entity: T): Promise<void> {
+    protected override async beforeRemove(entity: T, manager: EntityManager): Promise<void> {
         if (typeof entity.id === 'string') {
-            await removeAuditedEntityDependents(this.repository.manager, this.options.target, entity.id);
+            await removeAuditedEntityDependents(manager, this.options.target, entity.id);
         }
-
-        await this.repository.remove(entity);
-    }
-
-    async validateJoinColumns(data: Partial<T>): Promise<void> {
-        await validateEntityJoinColumns(data, {
-            dataSource: this.repository.manager.connection,
-            entityTarget: this.options.target,
-        });
-    }
-
-    async checkUniqueness(data: Partial<T>, existing?: T): Promise<void> {
-        const isUnique = await isEntityUnique({
-            dataSource: this.repository.manager.connection,
-            entityTarget: this.options.target,
-            entity: data,
-            entityExisting: existing,
-        });
-
-        if (!isUnique) {
-            throw new EntityConflictError({ entity: this.options.entity });
-        }
-    }
-
-    /**
-     * A single read by id or name that also applies a decoded query
-     * (fields, relations) to the row.
-     */
-    protected async findOneWithQuery(
-        idOrName: string,
-        query?: IQuery,
-        options?: EntityRepositoryLookupOptions,
-    ): Promise<T | null> {
-        const { alias } = this.options;
-
-        if (isUUID(idOrName)) {
-            const qb = this.repository.createQueryBuilder(alias);
-
-            qb.where(`${alias}.id = :id`, { id: idOrName });
-            this.applyScope(qb);
-
-            const entity = await this.fetchOneWithQuery(qb, query);
-
-            // a name may be shaped like a uuid: only an id no row has falls
-            // back to it, since the query may filter an existing row away
-            if (entity || !this.options.realmRepository || await this.findOneBy({ id: idOrName })) {
-                return entity;
-            }
-        }
-
-        const qb = await this.createNameQueryBuilder(idOrName, options);
-
-        if (!qb) {
-            return null;
-        }
-
-        return this.fetchOneWithQuery(qb, query);
-    }
-
-    private async fetchOneWithQuery(qb: SelectQueryBuilder<T>, query?: IQuery): Promise<T | null> {
-        const { complete } = applyQuery(qb, query);
-
-        const entity = await fetchOne(qb, complete);
-
-        if (entity) {
-            await this.extendOne(entity);
-        }
-
-        return entity;
-    }
-
-
-    /**
-     * Undefined when the realm key resolves to no realm: a name lookup
-     * scoped to a realm that does not exist matches nothing (fail closed).
-     */
-    protected async createNameQueryBuilder(
-        name: string,
-        options: EntityRepositoryLookupOptions = {},
-    ): Promise<SelectQueryBuilder<T> | undefined> {
-        const {
-            alias,
-            nameColumn = 'name',
-            realmRepository,
-        } = this.options;
-
-        const qb = this.repository.createQueryBuilder(alias);
-
-        qb.where(`${alias}.${nameColumn} = :name`, { name });
-
-        if (realmRepository && options.realmKey) {
-            const realmId = await realmRepository.resolveId(options.realmKey);
-
-            if (!realmId) {
-                return undefined;
-            }
-
-            qb.andWhere(`${alias}.realmId = :realmId`, { realmId });
-        }
-
-        return qb;
-    }
-
-    /**
-     * Run a write, answering a unique index refusing the row with a conflict
-     * rather than a server error: it is the losing side of a race
-     * `checkUniqueness` can not close. Every write an adapter adds besides
-     * `save` (e.g. a tree save) goes through here too.
-     */
-    protected async persist<O>(write: () => Promise<O>): Promise<O> {
-        try {
-            return await write();
-        } catch (e) {
-            if (isDatabaseUniqueViolationError(e)) {
-                throw new EntityConflictError({ entity: this.options.entity });
-            }
-
-            throw e;
-        }
-    }
-
-    /**
-     * Load the attribute store onto a row read by id or name, outside a
-     * query: every property and the whole `attributes` map.
-     */
-    protected async hydrateKeyValues(entities: T[], options: { attributes?: boolean } = {}): Promise<void> {
-        if (this.options.attributes) {
-            await hydrateAttributeStore(this.repository.manager, this.options.attributes, entities, options);
-        }
-    }
-
-    /**
-     * Narrow a query read to the rows the adapter serves. Every row by
-     * default.
-     */
-    protected applyScope(_qb: SelectQueryBuilder<T>): void {
-        // every row by default
-    }
-
-    protected async extendOne(_entity: T): Promise<void> {
-        // no extension by default
-    }
-
-    protected async extendMany(_entities: T[]): Promise<void> {
-        // no extension by default
     }
 }

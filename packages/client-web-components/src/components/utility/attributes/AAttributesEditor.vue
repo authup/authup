@@ -5,12 +5,8 @@
   - view the LICENSE file that was distributed with this source code.
   -->
 <script lang="ts">
-import type { AttributeValue } from '@authup/core-kit';
-import {
-    ATTRIBUTE_CUSTOM_KEYS_MAX,
-    ATTRIBUTE_VALUE_LENGTH_MAX,
-    AttributeValueType,
-} from '@authup/core-kit';
+import type { AttributeValue } from 'repoly';
+import { ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT, ATTRIBUTE_VALUE_LENGTH_MAX, AttributeValueType } from 'repoly';
 import {
     TranslatorTranslationActionKey,
     TranslatorTranslationAppKey,
@@ -89,7 +85,7 @@ export default defineComponent({
             ctx.emit('change', { patch: next.patch, valid: next.valid });
         });
 
-        const canAdd = computed(() => rows.value.length < ATTRIBUTE_CUSTOM_KEYS_MAX);
+        const canAdd = computed(() => rows.value.length < ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT);
 
         const add = () => {
             if (!canAdd.value) {
@@ -149,7 +145,7 @@ export default defineComponent({
             {
                 namespace: TranslatorTranslationNamespace.APP,
                 key: TranslatorTranslationAppKey.ATTRIBUTES_MAX,
-                data: { max: ATTRIBUTE_CUSTOM_KEYS_MAX },
+                data: { max: ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT },
             },
         ]);
 

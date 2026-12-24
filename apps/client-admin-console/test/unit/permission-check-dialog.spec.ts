@@ -30,7 +30,10 @@ const REALM_ID = '2d4e6f80-1a3b-4c5d-8e7f-9a0b1c2d3e4f';
 
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock('../../src/composables/toast.ts', () => ({ useToast: () => ({ show: toast }) }));
+vi.mock('@vuecs/overlays', async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useToast: () => ({ add: toast }),
+}));
 
 let releaseCheck : (() => void) | undefined;
 let holdChecks = false;

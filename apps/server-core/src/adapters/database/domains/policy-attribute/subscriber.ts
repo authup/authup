@@ -6,7 +6,8 @@
  */
 
 import type { PolicyAttribute } from '@authup/core-kit';
-import { EntityType, decodeAttributeRow } from '@authup/core-kit';
+import { EntityType } from '@authup/core-kit';
+import { decodeAttributeRow } from 'repoly';
 import { EventSubscriber } from 'typeorm';
 import { EntitySubscriber, buildEntityDestinations } from '../../subscriber/index.ts';
 import { PolicyAttributeEntity } from './entity.ts';

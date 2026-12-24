@@ -17,7 +17,8 @@ import { EntityConflictError, EntityNotFoundError, ValidationError } from '@auth
 import { ValidatorGroup } from '@authup/kit';
 import { PermissionName, PermissionPolicyValidator } from '@authup/core-kit';
 import type { Permission, PermissionPolicy } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import { loadJunctionOwners, readJunctionOwner } from '../junction-owner/index.ts';
@@ -55,9 +56,9 @@ export class PermissionPolicyService extends JunctionEntityService implements IP
         super();
         this.repository = ctx.repository;
         this.definition = {
-            key: 'permissionId', 
-            relation: 'permission', 
-            repository: ctx.permissionRepository, 
+            key: 'permissionId',
+            relation: 'permission',
+            repository: ctx.permissionRepository,
         };
         this.validator = new PermissionPolicyValidator();
     }
@@ -151,7 +152,7 @@ export class PermissionPolicyService extends JunctionEntityService implements IP
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         const existing = await this.repository.findOneBy({
             permissionId: validated.permissionId,

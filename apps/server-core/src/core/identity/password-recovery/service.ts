@@ -161,7 +161,7 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
 
         const validated = await this.runResetPasswordValidator(data);
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         const realm = await this.realmRepository.resolve(validated.realmId, true);
 

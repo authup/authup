@@ -12,7 +12,7 @@ import { AAuthApp, AAuthShell, AWorkflowDisabledNotice } from '@authup/client-we
 import { VCIcon } from '@vuecs/icon';
 import { computed, defineComponent } from 'vue';
 import { useRoute } from 'vue-router';
-import { provideRecordLinks } from './composables/record-link.ts';
+import { provideRecordLinks } from '@authup/client-web-admin';
 import { injectAdminConsoleConfig } from './di.ts';
 import AuthLayout from './layouts/auth.vue';
 import DefaultLayout from './layouts/default.vue';

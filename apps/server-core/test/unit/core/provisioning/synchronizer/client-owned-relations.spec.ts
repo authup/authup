@@ -13,7 +13,7 @@ import type {
     RolePermission,
     Scope,
 } from '@authup/core-kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import {
     beforeEach,
     describe,
@@ -49,9 +49,9 @@ describe('core/provisioning/synchronizer client-owned relations', () => {
     let clientRepository: FakeClientRepository;
     let permissionRepository: FakePermissionRepository;
     let roleRepository: FakeRoleRepository;
-    let rolePermissionRepository: FakeEntityRepository<RolePermission>;
-    let clientPermissionRepository: FakeEntityRepository<ClientPermission>;
-    let clientRoleRepository: FakeEntityRepository<ClientRole>;
+    let rolePermissionRepository: MemoryEntityRepository<RolePermission>;
+    let clientPermissionRepository: MemoryEntityRepository<ClientPermission>;
+    let clientRoleRepository: MemoryEntityRepository<ClientRole>;
 
     let roleSynchronizer: RoleProvisioningSynchronizer;
     let clientSynchronizer: ClientProvisioningSynchronizer;
@@ -70,9 +70,9 @@ describe('core/provisioning/synchronizer client-owned relations', () => {
         clientRepository = new FakeClientRepository();
         permissionRepository = new FakePermissionRepository();
         roleRepository = new FakeRoleRepository();
-        rolePermissionRepository = new FakeEntityRepository<RolePermission>();
-        clientPermissionRepository = new FakeEntityRepository<ClientPermission>();
-        clientRoleRepository = new FakeEntityRepository<ClientRole>();
+        rolePermissionRepository = new MemoryEntityRepository<RolePermission>();
+        clientPermissionRepository = new MemoryEntityRepository<ClientPermission>();
+        clientRoleRepository = new MemoryEntityRepository<ClientRole>();
         repairs = [];
 
         roleSynchronizer = new RoleProvisioningSynchronizer({
@@ -82,21 +82,21 @@ describe('core/provisioning/synchronizer client-owned relations', () => {
             policyRepository: new FakePolicyRepository(),
             permissionRepository,
             rolePermissionRepository: rolePermissionRepository as
-                FakeEntityRepository<RolePermission> & IRolePermissionRepository,
+                MemoryEntityRepository<RolePermission> & IRolePermissionRepository,
         });
 
         clientSynchronizer = new ClientProvisioningSynchronizer({
             clientRepository,
             clientRoleRepository: clientRoleRepository as
-                FakeEntityRepository<ClientRole> & IClientRoleRepository,
+                MemoryEntityRepository<ClientRole> & IClientRoleRepository,
             clientPermissionRepository: clientPermissionRepository as
-                FakeEntityRepository<ClientPermission> & IClientPermissionRepository,
-            clientScopeRepository: new FakeEntityRepository<ClientScope>() as
-                FakeEntityRepository<ClientScope> & IClientScopeRepository,
+                MemoryEntityRepository<ClientPermission> & IClientPermissionRepository,
+            clientScopeRepository: new MemoryEntityRepository<ClientScope>() as
+                MemoryEntityRepository<ClientScope> & IClientScopeRepository,
             roleRepository,
             permissionRepository: permissionRepository as FakePermissionRepository & IPermissionRepository,
-            scopeRepository: new FakeEntityRepository<Scope>() as
-                FakeEntityRepository<Scope> & IScopeRepository,
+            scopeRepository: new MemoryEntityRepository<Scope>() as
+                MemoryEntityRepository<Scope> & IScopeRepository,
             roleSynchronizer,
             permissionSynchronizer: new PermissionProvisioningSynchronizer({ repository: permissionRepository, realmRepairer }),
             certificateIdentitySynchronizer: {

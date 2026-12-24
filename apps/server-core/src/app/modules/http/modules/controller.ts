@@ -56,7 +56,6 @@ import {
     UserAuthenticatorEntity,
     UserEntity,
     UserPermissionEntity,
-    UserRepository,
     UserRoleEntity,
 } from '../../../../adapters/database/domains/index.ts';
 import { PolicyRepository } from '../../database/repositories/policy/index.ts';
@@ -542,7 +541,7 @@ export class HTTPControllerModule {
         const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
         const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
         const repository = new UserRepositoryAdapter({
-            repository: new UserRepository(dataSource),
+            repository: dataSource.getRepository(UserEntity),
             realmRepository,
         }, container.resolve(DatabaseInjectionKey.QueryCache));
         const mailClient = container.resolve(MailInjectionKey);
@@ -679,7 +678,7 @@ export class HTTPControllerModule {
         const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
         const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
         const repository = new UserRepositoryAdapter({
-            repository: new UserRepository(dataSource),
+            repository: dataSource.getRepository(UserEntity),
             realmRepository,
         }, container.resolve(DatabaseInjectionKey.QueryCache));
         const mailClient = container.resolve(MailInjectionKey);
@@ -1141,7 +1140,7 @@ export class HTTPControllerModule {
         const service = new IdentityProviderAccountService({
             repository: new IdentityProviderAccountRepositoryAdapter(dataSource),
             userRepository: new UserIdentityRepository({
-                repository: new UserRepository(dataSource),
+                repository: dataSource.getRepository(UserEntity),
                 userPermissionRepository: container.resolve<Repository<UserPermission>>(UserPermissionEntity),
                 userRoleRepository: container.resolve<Repository<UserRole>>(UserRoleEntity),
                 cache: container.resolve(DatabaseInjectionKey.QueryCache),
@@ -1205,7 +1204,7 @@ export class HTTPControllerModule {
             container.resolve<Repository<UserAuthenticatorModel>>(UserAuthenticatorEntity),
         );
         const userRepository = new UserRepositoryAdapter({
-            repository: new UserRepository(dataSource),
+            repository: dataSource.getRepository(UserEntity),
             realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
         }, container.resolve(DatabaseInjectionKey.QueryCache));
 
@@ -1354,7 +1353,7 @@ export class HTTPControllerModule {
         const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
         const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
         const repository = new UserRepositoryAdapter({
-            repository: new UserRepository(dataSource),
+            repository: dataSource.getRepository(UserEntity),
             realmRepository,
         }, container.resolve(DatabaseInjectionKey.QueryCache));
         const realmRepositoryAdapter = new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache));

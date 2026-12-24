@@ -6,25 +6,20 @@
  */
 
 import type { TrustAnchor } from '@authup/core-kit';
+import type { EntityRepositoryLockMode } from 'repoly';
 import type { DataSource, EntityManager, Repository } from 'typeorm';
 import { ClientCertificateIdentityEntity, RealmEntity, TrustAnchorEntity } from '../../../../../adapters/database/index.ts';
-import { isRowLockSupported } from 'typeorm-extension';
 import type { ITrustAnchorRepository } from '../../../../../core/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
 
-export type TrustAnchorRepositoryAdapterOptions = {
-    lockRows?: boolean,
-};
-
 export class TrustAnchorRepositoryAdapter extends EntityRepositoryAdapter<TrustAnchor> implements ITrustAnchorRepository {
-    constructor(dataSource: DataSource | EntityManager, options: TrustAnchorRepositoryAdapterOptions = {}) {
+    constructor(dataSource: DataSource | EntityManager) {
         super(dataSource.getRepository(TrustAnchorEntity) as unknown as Repository<TrustAnchor>, {
             alias: 'trustAnchor',
             target: TrustAnchorEntity,
             entity: 'trust anchor',
             realmRepository: createRealmNameResolver(dataSource.getRepository(RealmEntity)),
-            lockRows: options.lockRows,
         });
     }
 
@@ -34,13 +29,11 @@ export class TrustAnchorRepositoryAdapter extends EntityRepositoryAdapter<TrustA
             .countBy({ trustAnchorId: id });
     }
 
-    async transaction<R>(fn: (repository: ITrustAnchorRepository) => Promise<R>): Promise<R> {
-        const dataSource = this.repository.manager.connection;
+    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+        const instance = new TrustAnchorRepositoryAdapter(manager) as this;
 
-        if (!isRowLockSupported(dataSource)) {
-            return fn(this);
-        }
+        instance.options = { ...this.options, lock };
 
-        return dataSource.transaction((manager) => fn(new TrustAnchorRepositoryAdapter(manager, { lockRows: true })));
+        return instance;
     }
 }

@@ -1,7 +1,7 @@
 {
     "include-component-in-tag": false,
     "release-type": "node",
-    "release-as": "1.0.0-beta.82",
+    "release-as": "1.0.0-beta.83",
     "packages": {
         ".": {"component": "root", "extra-files": ["CITATION.cff"]},
 
@@ -12,6 +12,7 @@
         "apps/server-core": {"component": "server-core"},
 
         "packages/access": {"component": "access"},
+        "packages/client-web-admin": {"component": "client-web-admin"},
         "packages/client-web-components": {"component": "client-web-components"},
         "packages/client-web-components-theme": {"component": "client-web-components-theme"},
         "packages/client-web-kit": {"component": "client-web-kit"},
@@ -60,6 +61,7 @@
                 "server-core",
 
                 "access",
+                "client-web-admin",
                 "client-web-components",
                 "client-web-components-theme",
                 "client-web-kit",

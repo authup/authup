@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AttributeValue } from '@authup/core-kit';
-import { ATTRIBUTE_CUSTOM_KEYS_MAX, ATTRIBUTE_VALUE_LENGTH_MAX } from '@authup/core-kit';
+import type { AttributeValue } from 'repoly';
+import { ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT, ATTRIBUTE_VALUE_LENGTH_MAX } from 'repoly';
 import { flushPromises } from '@vue/test-utils';
 import { VCFormSelect } from '@vuecs/forms';
 import {
@@ -194,7 +194,7 @@ describe('AAttributesEditor', () => {
     it('should not add a key past the limit', async () => {
         const stored : Record<string, AttributeValue> = {};
 
-        for (let i = 0; i < ATTRIBUTE_CUSTOM_KEYS_MAX; i++) {
+        for (let i = 0; i < ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT; i++) {
             stored[`k${i}`] = i;
         }
 
@@ -204,7 +204,7 @@ describe('AAttributesEditor', () => {
 
         await editor.add();
 
-        expect(editor.wrapper.findAll('[data-attribute-row]')).toHaveLength(ATTRIBUTE_CUSTOM_KEYS_MAX);
+        expect(editor.wrapper.findAll('[data-attribute-row]')).toHaveLength(ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT);
     });
 
     it('should ignore a row that is still blank', async () => {

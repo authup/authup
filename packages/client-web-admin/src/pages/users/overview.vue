@@ -1,0 +1,110 @@
+<script lang="ts">
+import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
+import { useTranslations } from '@authup/client-web-kit';
+import { AUserForm, AUserPasswordForm } from '@authup/client-web-components';
+import type { User } from '@authup/core-kit';
+import type { PropType } from 'vue';
+import { VCButton } from '@vuecs/button';
+import { VCFormSection } from '@vuecs/forms';
+import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
+import { defineComponent, ref } from 'vue';
+import { ARecordSummaries } from '../../record/index.ts';
+import { AdminSectionName } from '../../sections/name.ts';
+
+export default defineComponent({
+    components: {
+        VCFormSection,
+        AUserForm,
+        AUserPasswordForm,
+        ARecordSummaries,
+        VCButton,
+        VCModal,
+        VCModalContent,
+        VCModalTitle,
+    },
+    props: {
+        entity: {
+            type: Object as PropType<User>,
+            required: true,
+        },
+    },
+    emits: ['updated', 'failed'],
+    async setup(props, { emit }) {
+        const translationsApp = useTranslations([
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_PASSWORD },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.FORM_SECTION_PASSWORD_HINT },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_PASSWORD_CHANGE },
+            { namespace: TranslatorTranslationNamespace.APP, key: TranslatorTranslationAppKey.USER_PASSWORD_CHANGE_HINT },
+        ]);
+
+        const passwordOpen = ref(false);
+
+        const handleUpdated = (e: User) => {
+            emit('updated', e);
+        };
+
+        const handleFailed = (e: Error) => {
+            emit('failed', e);
+        };
+
+        const handlePasswordUpdated = (e: User) => {
+            passwordOpen.value = false;
+            emit('updated', e);
+        };
+
+        return {
+            handlePasswordUpdated,
+            handleUpdated,
+            passwordOpen,
+            handleFailed,
+            translationsApp,
+            section: AdminSectionName.USERS,
+        };
+    },
+});
+</script>
+<template>
+    <div class="flex flex-col gap-6">
+        <ARecordSummaries
+            :section="section"
+            :entity-id="entity.id"
+        />
+        <AUserForm
+            :entity="entity"
+            :realm-id="entity.realmId"
+            @updated="handleUpdated"
+            @failed="handleFailed"
+        />
+        <!-- below the user form and its Update button: Update never saves the password -->
+        <VCFormSection
+            title-tag="h2"
+            :title="translationsApp.formSectionPassword"
+            :description="translationsApp.formSectionPasswordHint"
+        >
+            <div class="vc-form-section-full flex items-center justify-between gap-4 py-3">
+                <span class="text-xs text-fg-muted">{{ translationsApp.userPasswordChangeHint }}</span>
+                <VCButton
+                    type="button"
+                    size="sm"
+                    color="neutral"
+                    variant="outline"
+                    data-password-open
+                    :label="translationsApp.userPasswordChange"
+                    @click="passwordOpen = true"
+                />
+            </div>
+        </VCFormSection>
+        <VCModal v-model:open="passwordOpen">
+            <VCModalContent>
+                <VCModalTitle class="mb-3">
+                    {{ translationsApp.formSectionPassword }}
+                </VCModalTitle>
+                <AUserPasswordForm
+                    :id="entity.id"
+                    @updated="handlePasswordUpdated"
+                    @failed="handleFailed"
+                />
+            </VCModalContent>
+        </VCModal>
+    </div>
+</template>

@@ -73,16 +73,15 @@ reader.
 
 **UI**
 
-- Admin: `apps/client-admin-console/src/pages/sessions/` (list, subject names
-  via the gated `include=user,client`; `/sessions/:id` shows the token
-  inventory through `<ASessionTokens>` over
-  `GET /session-tokens?filter[sessionId]=`) and `pages/users/[id]/sessions.vue`
+- Admin (`packages/client-web-admin`): `src/pages/sessions/` (list, subject names
+  via the gated `include=user,client`; the record shows the token inventory
+  through `<ASessionTokens>` over `GET /session-tokens?filter[sessionId]=`) and
+  the user and client record's `sessions` view (`record/views/SessionsView.vue`)
   with a "Log out everywhere" action (`SESSION_REVOKE_ALL*`, gated on
   `SESSION_DELETE`).
-- The user tab is gated on `SESSION_READ` in the route meta in
-  `src/router.ts`: without it the server force-scopes the reader to its own
-  sessions and the tab would mislead. The route guard checks every matched
-  record, so direct navigation is covered.
+- That view is gated on `SESSION_READ` (`record/registry.ts`, enforced on direct
+  navigation too): without it the server force-scopes the reader to its own
+  sessions and the view would mislead.
 - Account: `apps/client-account-console/src/pages/sessions.vue`, own sessions,
   each expandable into its token inventory. No per-token ip or user agent:
   server-side renderer refreshes stamp values like `node` that read as an

@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AttributeValue } from '@authup/core-kit';
+import type { AttributeValue } from 'repoly';
 import type { Ref } from 'vue';
 import { ref, watch } from 'vue';
 import type { AttributesRecord } from './types.ts';

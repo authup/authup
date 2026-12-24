@@ -192,7 +192,7 @@ export class TrustAnchorProvisioningSynchronizer extends BaseProvisioningSynchro
             }
 
             return { previous: fields, saved: await repository.save(repository.merge(current, { enabled })) };
-        });
+        }, { lock: 'write-non-key' });
 
         if (previous.enabled !== saved.enabled) {
             await this.eventService.record(buildTrustAnchorEvent(EventName.UPDATED, saved, previous));

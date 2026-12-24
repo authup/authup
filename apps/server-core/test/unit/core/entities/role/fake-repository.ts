@@ -8,16 +8,15 @@
 import type { Role } from '@authup/core-kit';
 import type { Grant } from '@authup/access';
 import type { IRoleRepository } from '../../../../../src/core/entities/role/types.ts';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 
-export class FakeRoleRepository extends FakeEntityRepository<Role> implements IRoleRepository {
+export class FakeRoleRepository extends MemoryEntityRepository<Role> implements IRoleRepository {
     constructor() {
         // a loaded row carries every column: an unset realm is null, not absent
-        super({ defaults: { realmId: null } });
-    }
-
-    async checkUniqueness(_data?: Partial<Role>, _existing?: Role): Promise<void> {
-        // no-op
+        super({
+            defaults: { realmId: null },
+            scopeProperties: ['realmId'],
+        });
     }
 
     async getBoundPermissions(_entity: string | Role): Promise<Grant[]> {

@@ -7,9 +7,8 @@
 
 import type { Client } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
-import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { Repository } from 'typeorm';
-import type { IOAuth2ClientRepository, IRealmRepository } from '../../../../../core/index.ts';
+import type { IOAuth2ClientRepository, IRealmRepository, RealmReadOptions } from '../../../../../core/index.ts';
 
 export class OAuth2ClientRepository implements IOAuth2ClientRepository {
     private readonly repository: Repository<Client>;
@@ -30,7 +29,7 @@ export class OAuth2ClientRepository implements IOAuth2ClientRepository {
      * per realm only). An id match wins. The realm key is resolved once (an
      * id first, then a name) and a key naming no realm matches nothing.
      */
-    async findOneByIdOrName(key: string, options: EntityRepositoryLookupOptions = {}): Promise<Client | null> {
+    async findOneByIdOrName(key: string, options: RealmReadOptions = {}): Promise<Client | null> {
         const { realmKey } = options;
 
         if (isUUID(key)) {

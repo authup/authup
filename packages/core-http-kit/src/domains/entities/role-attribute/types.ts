@@ -12,7 +12,7 @@ import type { RoleAttribute } from '@authup/core-kit';
 
 // `RoleAttribute` has no dedicated validator class — `RoleAttributeService` validates
 // inline. `roleId` is required at runtime: the service sets
-// `data.realmId = data.role.realmId` after `validateJoinColumns` populates `data.role`
+// `data.realmId = data.role.realmId` after `validateRelations` populates `data.role`
 // from the `roleId` FK, so omitting `roleId` causes a TypeError.
 export type RoleAttributeCreatePayload = Pick<RoleAttribute, 'name' | 'roleId'> &
     Partial<Pick<RoleAttribute, 'value'>>;

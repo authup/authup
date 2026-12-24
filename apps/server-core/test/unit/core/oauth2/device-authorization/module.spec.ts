@@ -22,7 +22,7 @@ import {
     SessionAuthMethod,
 } from '@authup/core-kit';
 import { ErrorCode, isDeviceVerificationThrottledError } from '@authup/errors';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { OAuth2ErrorCode, OAuth2SubKind, OAuth2TokenGrant } from '@authup/specs';
 import {
     beforeEach,

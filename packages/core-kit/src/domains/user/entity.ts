@@ -6,7 +6,7 @@
  */
 
 import type { OAuth2UIColorMode } from '@authup/specs';
-import type { AttributeValue } from '../attribute/index.ts';
+import type { AttributeValue } from 'repoly';
 import type { Path } from '../path/index.ts';
 import type { Realm } from '../realm/index.ts';
 

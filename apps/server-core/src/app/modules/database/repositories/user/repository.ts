@@ -8,16 +8,14 @@
 import type { Realm, Role, User } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
-import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
+import type { EntityRepositoryLockMode, EntityRepositoryLookupOptions } from 'repoly';
 import type { Grant } from '@authup/access';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 import type { IUserRepository } from '../../../../../core/index.ts';
-import { isRowLockSupported } from 'typeorm-extension';
 import {
     RealmEntity,
     UserEntity,
     UserPermissionEntity,
-    UserRepository,
     UserRoleEntity,
 } from '../../../../../adapters/database/domains/index.ts';
 import { translateWhereConditions } from '../helpers.ts';
@@ -28,29 +26,22 @@ import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { RealmRepositoryAdapter } from '../realm/repository.ts';
 
 export type UserRepositoryAdapterContext = {
-    repository: UserRepository,
+    repository: Repository<User>,
     realmRepository: Repository<Realm>,
 };
 
-export type UserRepositoryAdapterOptions = {
-    lockRows?: boolean,
-};
-
-export class UserRepositoryAdapter extends EntityRepositoryAdapter<User, UserRepository> implements IUserRepository {
+export class UserRepositoryAdapter extends EntityRepositoryAdapter<User> implements IUserRepository {
     protected cache: IQueryCache;
 
     constructor(
         ctx: UserRepositoryAdapterContext,
         cache: IQueryCache,
-        options: UserRepositoryAdapterOptions = {},
     ) {
         super(ctx.repository, {
             alias: 'user',
             target: UserEntity,
             entity: 'user',
-            // `id` for the self short-circuit of the per-row gate
             realmRepository: new RealmRepositoryAdapter(ctx.realmRepository, cache),
-            lockRows: options.lockRows,
             attributes: USER_ATTRIBUTE_STORE,
         });
 
@@ -60,9 +51,6 @@ export class UserRepositoryAdapter extends EntityRepositoryAdapter<User, UserRep
     async findOne(id: string, query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<User | null> {
         return this.findOneWithQuery(id, query, options);
     }
-
-
-
 
     // Also re-selects the password-recovery columns: they are select:false, so a
     // plain findOneBy never loads them, and a save cannot clear a column it did
@@ -85,26 +73,6 @@ export class UserRepositoryAdapter extends EntityRepositoryAdapter<User, UserRep
             .addSelect('user.password')
             .where(translateWhereConditions(where))
             .getOne();
-    }
-
-    async transaction<R>(fn: (repository: IUserRepository) => Promise<R>): Promise<R> {
-        const dataSource = this.repository.manager.connection;
-
-        if (!isRowLockSupported(dataSource)) {
-            // better-sqlite3: no FOR UPDATE, and the driver shares ONE query
-            // runner, so a transaction here would nest as a savepoint inside
-            // whatever else is running on it. Plain unlocked passthrough,
-            // exactly as the un-guarded path did (the removeGuarded rule).
-            return fn(this);
-        }
-
-        // mysql / postgres: real concurrency. Hand the callback an adapter
-        // bound to the transaction's manager whose single-row reads lock,
-        // so the row loaded by save() cannot change under the merge.
-        return dataSource.transaction((manager) => fn(new UserRepositoryAdapter({
-            repository: new UserRepository(manager),
-            realmRepository: manager.getRepository(RealmEntity),
-        }, this.cache, { lockRows: true })));
     }
 
     async getBoundRoles(entity: string | User): Promise<Role[]> {
@@ -131,5 +99,16 @@ export class UserRepositoryAdapter extends EntityRepositoryAdapter<User, UserRep
             ownerColumn: 'userId',
             ownerId: id,
         });
+    }
+
+    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+        const instance = new UserRepositoryAdapter({
+            repository: manager.getRepository(UserEntity),
+            realmRepository: manager.getRepository(RealmEntity),
+        }, this.cache) as this;
+
+        instance.options = { ...this.options, lock };
+
+        return instance;
     }
 }

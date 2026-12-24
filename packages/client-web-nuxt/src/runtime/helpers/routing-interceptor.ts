@@ -52,7 +52,9 @@ export class RoutingInterceptor {
         to: RouteLocationNormalized,
         from: RouteLocationNormalized,
     ) : Promise<RouteLocationAsPathGeneric | undefined> {
-        const code = typeof to.query.code === 'string' ? to.query.code : undefined;
+        const code = !this.hasIgnoreAuthorizationCodeCondition(to) && typeof to.query.code === 'string' ?
+            to.query.code :
+            undefined;
 
         if (code) {
             // The authorization-code exchange needs the PKCE `code_verifier`
@@ -294,6 +296,12 @@ export class RoutingInterceptor {
             query: route.query,
             hash: route.hash,
         };
+    }
+
+    protected hasIgnoreAuthorizationCodeCondition(route: RouteLocationNormalized) {
+        return route.matched.some(
+            (matched) => !!matched.meta[RouteMetaKey.IGNORE_AUTHORIZATION_CODE],
+        );
     }
 
     protected hasLoggedInCondition(route: RouteLocationNormalized) {

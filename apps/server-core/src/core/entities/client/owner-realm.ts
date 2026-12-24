@@ -9,10 +9,12 @@ import { isUUID } from '@authup/kit';
 import type { ObjectLiteral } from '@authup/kit';
 import { ValidationError } from '@authup/errors';
 import type { Client, Realm } from '@authup/core-kit';
-import type { ActorContext, IEntityRepository } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { IEntityRepository } from 'repoly';
 import type { IRealmRepository } from '../realm/types.ts';
 import type { IdOrNameCondition } from '../id-or-name.ts';
 import type { ClientOwnedReadOptions, ClientOwnedRowKeyContext } from './types.ts';
+import { buildColumnConditions } from '../conditions.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 
 type ClientOwnedInput = {
@@ -25,7 +27,7 @@ type ClientOwnedInput = {
  * Settle the realm of a row a client owns: a missing realm takes the
  * owning client's, a different one is refused.
  *
- * Reads the client relation validateJoinColumns loaded onto the input.
+ * Reads the client relation validateRelations loaded onto the input.
  */
 export function applyOwningClientRealm(input: ClientOwnedInput): void {
     if (!input.clientId) {
@@ -56,7 +58,7 @@ type ClientOwnedRow = {
 };
 
 export type ClientOwnedRowLookupContext<T extends ClientOwnedRow> = {
-    repository: Pick<IEntityRepository<T>, 'findOneBy' | 'validateJoinColumns'>,
+    repository: Pick<IEntityRepository<T>, 'findOneBy' | 'validateRelations'>,
     realmRepository: Pick<IRealmRepository, 'resolveOrFail'>,
     actor: ActorContext,
     /**
@@ -102,22 +104,22 @@ async function findClientOwnedRow<T extends ClientOwnedRow>(
     realm: Realm | undefined,
 ): Promise<T | null> {
     if (realm) {
-        return ctx.repository.findOneBy({
+        return ctx.repository.findOneBy(buildColumnConditions({
             ...where,
             realmId: realm.id,
             ...(where.id ? {} : { clientId: typeof data.clientId === 'string' ? data.clientId : null }),
-        });
+        }));
     }
 
     if (where.id) {
-        return ctx.repository.findOneBy(where);
+        return ctx.repository.findOneBy(buildColumnConditions(where));
     }
 
     if (typeof data.clientId === 'string') {
         // The owning client is looked up only once the caller may write the
         // entity at all, so the lookup is no probe for which clients exist.
         // A malformed client id addresses no row; a well-formed one that
-        // names no client makes validateJoinColumns refuse the request (400).
+        // names no client makes validateRelations refuse the request (400).
         await ctx.actor.permissionEvaluator.preEvaluateOneOf({ name: ctx.permissionNames });
 
         if (!isUUID(data.clientId)) {
@@ -126,24 +128,24 @@ async function findClientOwnedRow<T extends ClientOwnedRow>(
 
         const probe = { clientId: data.clientId } as Partial<T>;
 
-        await ctx.repository.validateJoinColumns(probe);
+        await ctx.repository.validateRelations(probe);
 
         if (!probe.client) {
             return null;
         }
 
-        return ctx.repository.findOneBy({
+        return ctx.repository.findOneBy(buildColumnConditions({
             ...where,
             realmId: probe.client.realmId,
             clientId: data.clientId,
-        });
+        }));
     }
 
-    return ctx.repository.findOneBy({
+    return ctx.repository.findOneBy(buildColumnConditions({
         ...where,
         realmId: null,
         clientId: null,
-    });
+    }));
 }
 
 /**
@@ -162,10 +164,10 @@ export async function findClientOwnedRowByKey<T extends ClientOwnedRow>(
 ): Promise<T | null> {
     return findOneByIdOrNameKey(key, ctx.repository, async (where) => {
         if (where.id) {
-            return ctx.repository.findOneBy(where);
+            return ctx.repository.findOneBy(buildColumnConditions(where));
         }
 
-        const criteria: Record<string, any> = { ...where, clientId: null };
+        const criteria: Record<string, string | null | undefined> = { ...where, clientId: null };
 
         if (typeof options.realmKey === 'string') {
             const realmId = await ctx.realmRepository.resolveId(options.realmKey);
@@ -189,7 +191,7 @@ export async function findClientOwnedRowByKey<T extends ClientOwnedRow>(
             criteria.clientId = clientId;
         }
 
-        return ctx.repository.findOneBy(criteria);
+        return ctx.repository.findOneBy(buildColumnConditions(criteria));
     });
 }
 

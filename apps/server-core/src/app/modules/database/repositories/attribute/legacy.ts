@@ -5,10 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { AttributeValueType, decodeAttributeValue } from '@authup/core-kit';
+import type { AttributeStore } from '@repoly/typeorm';
+import { encodeAttributeColumns } from '@repoly/typeorm';
+import { AttributeValueType, decodeAttributeValue } from 'repoly';
 import type { DataSource } from 'typeorm';
-import { encodeAttributeColumns } from '../../../../../adapters/database/helpers/index.ts';
-import type { AttributeStore } from './store.ts';
 import {
     IDENTITY_PROVIDER_ATTRIBUTE_STORE,
     POLICY_ATTRIBUTE_STORE,

@@ -75,3 +75,13 @@ definePageMeta({
     ],
 });
 ```
+
+## ignoreAuthorizationCode
+
+The middleware redeems a `?code=` in the URL as a login. A route that receives a code for another purpose sets `ignoreAuthorizationCode`, and the middleware leaves the URL alone:
+
+```typescript
+definePageMeta({
+    ignoreAuthorizationCode: true,
+});
+```

@@ -90,41 +90,20 @@ Modules wire together adapters, ports, and core logic. Configure app startup, re
 
 ### Port Interfaces
 
-Defined in `@authup/server-kit` (re-exported from `@authup/server-kit/core`), these are the contracts that adapters must implement:
+The contract is `IEntityRepository` of **repoly** (`github.com/tada5hi/repoly`), imported from there directly; `@authup/server-kit` does not re-export it. Per-entity interfaces extend it with what is bespoke:
 
 ```typescript
-import type { IQuery } from '@rapiq/core';
+import type { IEntityRepository } from 'repoly';
 
-export type EntityRepositoryFindManyResult<T> = {
-    data: T[],
-    meta: EntityRepositoryPaginationMeta & { total: number }
-};
-
-export interface IEntityRepository<T extends ObjectLiteral = ObjectLiteral> {
-    findMany(query: IQuery): Promise<EntityRepositoryFindManyResult<T>>;
-    findOneById(id: string): Promise<T | null>;
-    findOneByName(name: string, options?: { realmKey?: string }): Promise<T | null>;
-    findOneByIdOrName(idOrName: string, options?: { realmKey?: string }): Promise<T | null>;
-    findOneBy(where: Record<string, any>): Promise<T | null>;
-    create(data: Partial<T>): T;
-    merge(entity: T, data: Partial<T>): T;
-    save(entity: T): Promise<T>;
-    remove(entity: T): Promise<void>;
-    validateJoinColumns(data: Partial<T>): Promise<void>;
-}
-```
-
-`findMany` (and the per-entity `findOne`/`findAllByQuery` variants that carry a
-query) take the **rapiq IR** (`IQuery`), never a raw wire query: decoding is
-the service layer's job (see *Query IR flow* below).
-
-Per-entity interfaces extend the base:
-
-```typescript
 export interface IRoleRepository extends IEntityRepository<Role> {
-    checkUniqueness(data: Partial<Role>, existing?: Role): Promise<void>;
+    getBoundPermissions(entity: string | Role): Promise<Grant[]>;
 }
 ```
+
+- `findMany` (and the per-entity `findOne`/`findAllByQuery` variants that carry a query) take the **rapiq IR** (`IQuery`), never a raw wire query: decoding is the service layer's job (see *Query IR flow* below).
+- **`findOneBy` / `findManyBy` read a plain record as conditions**, so an object in it is an operator: never pass an unchecked outside value. An `undefined` operand throws. A generic caller builds its conditions with `buildColumnConditions` (`core/entities/conditions.ts`).
+- **`transaction(fn, { lock })` locks nothing unless told to**: a read-check-write passes `{ lock: 'write-non-key' }`, or the lost update returns silently.
+- A name lookup within a realm passes `buildRealmLookupOptions(options)` (`core/entities/realm/helpers.ts`), never `{ scope: { realmId: undefined } }`, which matches nothing.
 
 Port interface names follow `I{Entity}Repository` (no "HTTP" or "Database" prefix).
 
@@ -132,17 +111,16 @@ Port interface names follow `I{Entity}Repository` (no "HTTP" or "Database" prefi
 
 | Category | Examples | Extra Interface Methods |
 |---|---|---|
-| **Simple CRUD** | realm, scope, role-attribute, user-attribute | None or `checkUniqueness()` |
-| **CRUD + uniqueness** | role, scope | `checkUniqueness()` |
-| **Junction/association** | client-permission, client-role, user-role | None (base is sufficient) |
-| **Complex with secrets** | client | `checkUniqueness()`, `findOneWithSecret()` |
-| **Complex with attribute store** | policy, identity-provider | `checkUniqueness()`, `deleteFromTree()`, `findByProtocol()` |
+| **Simple CRUD** | scope, permission, role-attribute, user-attribute | None |
+| **Junction/association** | client-permission, client-role, user-role | None |
+| **Complex with secrets** | client | `findOneWithSecret()` |
+| **Complex with attribute store** | policy, identity-provider | `deleteFromTree()`, `findByProtocol()` |
 
 Attribute store = key-value rows in a side table (see *Attribute stores*).
 
 ### Adapter Implementation
 
-Adapters live in `app/modules/database/repositories/` and are named `{Entity}RepositoryAdapter`. Most extend **`EntityRepositoryAdapter<T, R = Repository<T>>`** (`repositories/entity/`), the one TypeORM implementation of the port, configured per entity. An adapter declares its options and adds only what is bespoke to its entity:
+Adapters live in `app/modules/database/repositories/` and are named `{Entity}RepositoryAdapter`. Most extend **`EntityRepositoryAdapter<T, R = Repository<T>>`** (`repositories/entity/`), a thin layer over `TypeormEntityRepository` of `@repoly/typeorm`, configured per entity. An adapter declares its options and adds only what is bespoke to its entity:
 
 ```typescript
 export class UserRoleRepositoryAdapter extends EntityRepositoryAdapter<UserRole> implements IUserRoleRepository {
@@ -151,21 +129,20 @@ export class UserRoleRepositoryAdapter extends EntityRepositoryAdapter<UserRole>
             alias: 'userRole',
             target: UserRoleEntity,
             entity: 'user role',                        // the conflict message: "The user role already exists."
-            realmScope: { column: 'userRealmId' },      // columns a `fields=` projection must not strip
         });
     }
 }
 ```
 
-The options (`EntityRepositoryAdapterOptions`): `alias`, `target`, `entity`; `realmRepository` (the entity has names; without it `findOneByName` answers `null` and `findOneByIdOrName` is a lookup by id, which is every junction and attribute table); `nameColumn` (default `name`; the path adapter looks up by `path`); `lockRows` (the instance a `transaction()` hands its callback reads `FOR UPDATE`, on postgres `FOR NO KEY UPDATE` so an FK child insert does not wait, #4064). What the base guarantees, once for all of them:
+authup's layer adds the rapiq schema and key resolvers of the target, the realm key resolution of a name lookup (`resolveLookupOptions` over `realmRepository`, which every entity with a realm-scoped name declares) and the audited dependents of a delete (`beforeRemove`, in the transaction of the removal; its instance comes from `withManager`). An adapter whose constructor takes more than the typeorm repository overrides `withManager`, or its transaction can not be built. What holds for all of them:
 
-- **`findMany`** groups by id, executes the decoded IR through `applyQuery` and reads through `fetchMany` (`findOneWithQuery`: `fetchOne`), whose `complete()` is the only place the field redaction runs (#3329). **The columns the per-row realm gate reads are the schema's `fields.required`** (`realmId` or the junction's owner realm key, plus `id` and any ownership column), so no `fields=` projection strips them: `GET /users/:id?fields=name` otherwise returned a foreign-realm user to a `realm_admin` (pinned in `realm-isolation-field-projection.spec.ts`). A required column outside `fields.allowed` is removed by `complete()` before the service's check runs, so every one must be allowed.
+- **`findMany`** groups by id and reads through `fetchMany` of `@repoly/typeorm` (`findOneWithQuery`: `fetchOne`), whose `complete()` is the only place the field redaction runs (#3329). **The columns the per-row realm gate reads are the schema's `fields.required`** (`realmId` or the junction's owner realm key, plus `id` and any ownership column), so no `fields=` projection strips them: `GET /users/:id?fields=name` otherwise returned a foreign-realm user to a `realm_admin` (pinned in `realm-isolation-field-projection.spec.ts`). A required column outside `fields.allowed` is removed by `complete()` before the service's check runs, so every one must be allowed.
 - **Extension runs on reads that answer a caller, never on the read a write loads through.** `findMany`, `findOneById`, `findOneByName` and the protected `findOneWithQuery` call the overridable `extendMany` / `extendOne` (no-ops by default); `findOneBy` and `findManyBy` never do. That is the attribute read/write rule as structure: an attribute store hydrates there, and identity-provider reveals its decrypted secrets on single reads only (its list is the anonymous login surface).
-- **A name lookup scoped to an unknown realm matches nothing** (`IRealmRepository.resolveId`, fail closed), and a non-uuid id is "no row" before the query (`hasUnmatchableId`, #3650: every by-id lookup returns `null` for it, so every dialect answers 404 where postgres would otherwise refuse the bind with `22P02`; filter operands get the same treatment from the rapiq adapter, #3647).
-- **Every write answers a unique-index refusal with `EntityConflictError` (409)**, the losing side of a race `checkUniqueness` cannot close. `save` runs through the protected `persist(write)`, and so does every write an adapter adds besides it (the policy tree save, which the service and the policy provisioner write through); a new write that skips `persist` answers the race with a 500 again. Recognizable by `isEntityConflictError`, which `ensurePath` and the federated account manager rely on to re-read the winner. `checkUniqueness` throws the same error, so a caller sees one conflict type whichever of the two caught the duplicate.
-- `validateJoinColumns` / `checkUniqueness` run over `target`; an adapter overriding one calls `super` (the attribute adapters refuse a non-uuid owner first). `checkUniqueness` is typeorm-extension's `isEntityUnique`: a column of a unique key the input does not carry takes the stored row's value, so an update (whose payload never carries `realmId`) is checked in the stored row's realm and client, and a global row of the same name does not conflict with a realm row keeping its name.
+- **A name lookup scoped to an unknown realm matches nothing** (`IRealmRepository.resolveId`, fail closed), and a non-uuid id is "no row" before the query (#3650: every by-id lookup returns `null` for it, so every dialect answers 404 where postgres would otherwise refuse the bind with `22P02`; filter operands get the same treatment from the rapiq adapter, #3647).
+- **Every write answers a unique-index refusal with repoly's `EntityConflictError`**, the losing side of a race `checkUniqueness` cannot close, which throws the same error. A bespoke write overrides `saveRow` / `insertRow` (the policy tree, key material, provider secrets) and so runs through `persist`; one that skips it answers the race with a 500. **`saveMany` / `removeMany` never call an override of `save` / `remove`**: what must hold for every row (encryption, unwinding folders) goes into `saveRow` / `insertRow` / `beforeRemove`. **repoly's errors are not authup's**: `sanitizeError` maps them at the HTTP boundary, and core code that catches one (`ensurePath`, the federated account manager) uses the guard of `repoly`, since the one of `@authup/errors` does not match it.
+- `validateRelations` / `checkUniqueness` run over `target`; an adapter overriding one calls `super` (the attribute adapters refuse a non-uuid owner first). In `checkUniqueness` a column of a unique key the input does not carry takes the stored row's value, so an update (whose payload never carries `realmId`) is checked in the stored row's realm and client, and a global row of the same name does not conflict with a realm row keeping its name.
 
-Deliberately NOT on the base: `transaction()` (user, client, path; path runs through its own retrying runner) and everything entity-specific (`getBoundPermissions`, `findOneWithSecret`, `findDescendants`). Key, realm, event, user-authenticator and identity-provider-account do not extend it: they are mostly bespoke (key mints and KEK-wraps material, realm resolves keys, event and user-authenticator are append- or owner-shaped).
+Event, user-authenticator and identity-provider-account do not extend it: they are append- or owner-shaped.
 
 ### Service Pattern (Core Business Logic)
 
@@ -257,7 +234,7 @@ export class RoleService extends AbstractEntityService implements IRoleService {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.ROLE_CREATE });
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         // No realm defaulting: role is global-capable, so no value is a global
         // row (see Realm Defaulting)
@@ -285,7 +262,7 @@ export class RoleService extends AbstractEntityService implements IRoleService {
 Service responsibility:
 - Permission pre-checks and full checks with `PolicyData`
 - Input validation using validators from `@authup/core-kit` (e.g., `RoleValidator`, `UserValidator`)
-- Join column validation via `repository.validateJoinColumns()`
+- Join column validation via `repository.validateRelations()`
 - Uniqueness checks via `repository.checkUniqueness()`
 - Realm defaulting (realm-bound entities only), built-in entity protection, name-lock enforcement
 - Entity creation, merging, and persistence
@@ -314,8 +291,8 @@ at `own` reach writes the actor's own realm only (the delete passes the realm's
 
 | Category | Examples | Service Characteristics |
 |---|---|---|
-| **Simple CRUD** | role, scope, realm, permission | Validator + validateJoinColumns + checkUniqueness + permission checks |
-| **Junction** | client-permission, user-permission, client-scope, role-permission, permission-policy | Validator (UUID fields), validateJoinColumns populates join entities, duplicate check on unique key, realmId extraction from joins |
+| **Simple CRUD** | role, scope, realm, permission | Validator + validateRelations + checkUniqueness + permission checks |
+| **Junction** | client-permission, user-permission, client-scope, role-permission, permission-policy | Validator (UUID fields), validateRelations populates join entities, duplicate check on unique key, realmId extraction from joins |
 | **Junction with superset check** | client-role, user-role, identity-provider-role-mapping | Same as junction + `identityPermissionProvider.isSuperset(await this.getActorGrants(actor), await identityPermissionProvider.getFor(role))` in service to verify the actor's grants (as its request resolved them) cover all permissions in the target role |
 | **Attribute** | role-attribute, user-attribute | Per-record filtering in `getMany`, written under the parent's UPDATE permission; a foreign user-attribute row is read under `USER_READ` or `USER_UPDATE` (#4030) |
 | **Complex with secrets** | client | Uses `{Entity}CredentialsService` for secret handling, per-record secret filtering in `getMany` |
@@ -532,9 +509,9 @@ threads instances through constructor/context args:
 
 ### Attribute stores
 
-User, role, realm, identity provider and policy keep key-value rows in a side table, served by an attribute store (`EntityRepositoryAdapterOptions.attributes`, `repositories/attribute/store.ts`, #3485): rapiq key resolvers serve it to every query, through relations too: properties as fields (`locale`), custom data as the `attributes.*` map. Identity-provider properties are a closed list per protocol (`IDENTITY_PROVIDER_PROPERTY_NAMES`); policy's store is `properties: 'all'` (provisioned custom types carry keys no list names), so every internal row and every non-column key of a write is a property. Realm and identity-provider keys are opt-in fields (`fields.allowed`), the latter only on rows the caller reaches (topics/federation.md); policy's list hydrates every option (`extendMany`), as its record read does. Every table indexes `(kind, name, value_hash)`.
+User, role, realm, identity provider and policy keep key-value rows in a side table, served by an attribute store of `@repoly/typeorm` (declared in `repositories/attribute/store.ts`, #3485): rapiq key resolvers serve it to every query, through relations too: properties as fields (`locale`), custom data as the `attributes.*` map. Identity-provider properties are a closed list per protocol (`IDENTITY_PROVIDER_PROPERTY_NAMES`); policy's store is `properties: 'all'` (provisioned custom types carry keys no list names), so every internal row and every non-column key of a write is a property. Realm and identity-provider keys are opt-in fields (`fields.allowed`), the latter only on rows the caller reaches (topics/federation.md); policy's list hydrates every option (`extendMany`), as its record read does. Every table indexes `(kind, name, value_hash)`.
 
-**A row stores `kind`, `value_type` and the canonical text of its type (#4004).** `kind` is `internal` (a property authup defines) or `custom` (operator data). `value` holds a string as is, a number or boolean as its literal, anything else as JSON (`encodeAttributeValue` / `decodeAttributeValue`, `@authup/core-kit`). Nothing does that implicitly: the attribute store and the user-/role-attribute repository adapters encode on write (`encodeAttributeColumns`, which adds `value_hash`) and decode on read, the subscribers decode the event payload (`present`), and a new reader or writer must call the codec too. A filter compares `value_hash` alone (SHA-256 of the lowercased text, computed in node, never by SQL `lower`; none for IdP secrets), so a row written without it is never found. `value` is `text` (64 KB on mysql); custom values stop at `ATTRIBUTE_VALUE_LENGTH_MAX`. A subscriber encoding rows was rejected: it mutates entities around `save()`. Older rows are `legacy` (the column default), decoded with `deserialize`; provisioning types them at boot through the same codec (`convertLegacyAttributes`), except IdP secrets, so a query on `value` must still accept the JSON-quoted form (`countBlobReferences`). Conversion in SQL was rejected as too much to go wrong.
+**A row stores `kind`, `value_type` and the canonical text of its type (#4004).** `kind` is `internal` (a property authup defines) or `custom` (operator data). `value` holds a string as is, a number or boolean as its literal, anything else as JSON (`encodeAttributeValue` / `decodeAttributeValue`, `repoly`). Nothing does that implicitly: the attribute store and the user-/role-attribute repository adapters encode on write (`encodeAttributeColumns`, which adds `value_hash`) and decode on read, the subscribers decode the event payload (`present`), and a new reader or writer must call the codec too. A filter compares `value_hash` alone (SHA-256 of the lowercased text, computed in node, never by SQL `lower`; none for IdP secrets), so a row written without it is never found. `value` is `text` (64 KB on mysql); custom values stop at `ATTRIBUTE_VALUE_LENGTH_MAX`. A subscriber encoding rows was rejected: it mutates entities around `save()`. Older rows are `legacy` (the column default), decoded with `deserialize`; provisioning types them at boot through the same codec (`convertLegacyAttributes`), except IdP secrets, so a query on `value` must still accept the JSON-quoted form (`countBlobReferences`). Conversion in SQL was rejected as too much to go wrong.
 
 **Column or attribute row.** Storage is a repository detail: either way the field is declared on the entity type. A column when records are looked up, joined or sorted by it, the database must enforce it (unique, FK, NOT NULL, a date or number), or every request reads it. An attribute row (`kind = 'internal'`) when it is usually unset and absent means inherit or no preference, belongs to an open-ended family of settings, or its keys depend on a type or protocol. An attribute cannot be sorted or join a composite index, and costs a query or an `EXISTS` per read.
 

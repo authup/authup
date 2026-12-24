@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IEntityRepository } from '@authup/server-kit';
+import type { IEntityRepository } from 'repoly';
 
 export type OwnedDefinition = {
     id: string,

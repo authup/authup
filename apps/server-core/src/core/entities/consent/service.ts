@@ -22,7 +22,8 @@ import { PermissionName } from '@authup/core-kit';
 import type { Consent } from '@authup/core-kit';
 import { unwrapOAuth2Scope } from '@authup/specs';
 import { AbstractEntityService } from '@authup/server-kit';
-import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import {
     CONSENT_SCOPE_MAX_LENGTH,
 } from './types.ts';

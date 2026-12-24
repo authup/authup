@@ -18,17 +18,13 @@ import {
 import { ErrorCode } from '@authup/errors';
 import { BuiltInPolicyType, PermissionError } from '@authup/access';
 import { ClientRoleService } from '../../../../../src/core/entities/client-role/service.ts';
-import {
-    FakeEntityRepository,
-    createAllowAllActor,
-    createDenyAllActor,
-    createMasterRealmActor,
-} from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import { createAllowAllActor, createDenyAllActor, createMasterRealmActor } from '@authup/server-test-kit';
 import { FakeIdentityPermissionProvider } from '../../helpers/fake-identity-permission-provider.ts';
 import { createClientMatchActor } from '../../helpers/index.ts';
 
 describe('core/entities/client-role/service', () => {
-    let repository: FakeEntityRepository<ClientRole>;
+    let repository: MemoryEntityRepository<ClientRole>;
     let service: ClientRoleService;
 
     let identityPermissionProvider: FakeIdentityPermissionProvider;
@@ -36,15 +32,15 @@ describe('core/entities/client-role/service', () => {
     beforeEach(() => {
         // a stored junction row always carries its owner realm column, and a
         // create stamps it from the join-loaded owner
-        repository = new FakeEntityRepository<ClientRole>({ defaults: { clientRealmId: null } });
-        repository.onValidateJoinColumns((data: any) => {
+        repository = new MemoryEntityRepository<ClientRole>({ defaults: { clientRealmId: null } });
+        repository.onValidateRelations((data: any) => {
             data.client = { realmId: null };
         });
         identityPermissionProvider = new FakeIdentityPermissionProvider();
         service = new ClientRoleService({
-            repository, 
-            roleRepository: new FakeEntityRepository<Role>(), 
-            identityPermissionProvider, 
+            repository,
+            roleRepository: new MemoryEntityRepository<Role>(),
+            identityPermissionProvider,
         });
     });
 
@@ -85,7 +81,7 @@ describe('core/entities/client-role/service', () => {
             const clientRealmId = randomUUID();
             const roleRealmId = randomUUID();
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.client = { realmId: clientRealmId };
                 data.role = { realmId: roleRealmId };
             });
@@ -103,7 +99,7 @@ describe('core/entities/client-role/service', () => {
         });
 
         it('should run the superset check with the actor\'s evaluator', async () => {
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.client = { realmId: null };
                 data.role = { realmId: null, clientId: null };
             });
@@ -163,12 +159,12 @@ describe('core/entities/client-role/service', () => {
             identityPermissionProviderDeny.setSuperset(false);
 
             const svc = new ClientRoleService({
-                repository, 
-                roleRepository: new FakeEntityRepository<Role>(), 
-                identityPermissionProvider: identityPermissionProviderDeny, 
+                repository,
+                roleRepository: new MemoryEntityRepository<Role>(),
+                identityPermissionProvider: identityPermissionProviderDeny,
             });
 
-            repository.onValidateJoinColumns((data: any) => {
+            repository.onValidateRelations((data: any) => {
                 data.role = { realmId: null, clientId: null };
                 data.client = { realmId: null };
             });
@@ -227,8 +223,8 @@ describe('core/entities/client-role/service: owning client (clientMatch)', () =>
         PermissionName.CLIENT_ROLE_DELETE,
     ];
 
-    let repository: FakeEntityRepository<ClientRole>;
-    let roleRepository: FakeEntityRepository<Role>;
+    let repository: MemoryEntityRepository<ClientRole>;
+    let roleRepository: MemoryEntityRepository<Role>;
     let service: ClientRoleService;
 
     let owned: Role;
@@ -236,8 +232,8 @@ describe('core/entities/client-role/service: owning client (clientMatch)', () =>
     let global: Role;
 
     beforeEach(() => {
-        repository = new FakeEntityRepository<ClientRole>({ defaults: { clientRealmId: realmId } });
-        roleRepository = new FakeEntityRepository<Role>();
+        repository = new MemoryEntityRepository<ClientRole>({ defaults: { clientRealmId: realmId } });
+        roleRepository = new MemoryEntityRepository<Role>();
         service = new ClientRoleService({
             repository,
             roleRepository,
@@ -246,32 +242,32 @@ describe('core/entities/client-role/service: owning client (clientMatch)', () =>
 
         [owned, foreign, global] = roleRepository.seed([
             {
-                name: 'owned', 
-                realmId, 
-                clientId, 
+                name: 'owned',
+                realmId,
+                clientId,
             },
             {
-                name: 'foreign', 
-                realmId, 
-                clientId: otherClientId, 
+                name: 'foreign',
+                realmId,
+                clientId: otherClientId,
             },
             {
-                name: 'global', 
-                realmId: null, 
-                clientId: null, 
+                name: 'global',
+                realmId: null,
+                clientId: null,
             },
         ]);
 
-        repository.onValidateJoinColumns((data: any) => {
+        repository.onValidateRelations((data: any) => {
             data.client = { realmId };
             data.role = roleRepository.getAll().find((role) => role.id === data.roleId);
         });
     });
 
     const createActor = () => createClientMatchActor({
-        clientId, 
-        realmId, 
-        names, 
+        clientId,
+        realmId,
+        names,
     });
 
     const bind = (role: Role) => repository.seed({

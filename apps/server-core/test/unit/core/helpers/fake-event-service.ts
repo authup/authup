@@ -7,7 +7,7 @@
 
 import type { ScopedQuery } from '@authup/access';
 import type { Event } from '@authup/core-kit';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IQuery } from '@rapiq/core';
 import type {
     EventRecordInput,

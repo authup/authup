@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { defineEntityQuery } from 'repoly';
 import { eq, isQuery } from '@rapiq/core';
 import { applyQuery } from '@rapiq/adapter-memory';
 import {
@@ -175,7 +176,7 @@ describe('core/entities/client/service', () => {
 
             // secret is not part of the default projection, so the schema gate
             // never fires: the one compile is the row reach, both rows list
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const applied = applyQuery(query, rows);
 
             expect(applied.data).toHaveLength(2);
@@ -229,7 +230,7 @@ describe('core/entities/client/service', () => {
             // the reach rides the decoded query as a row condition, so the
             // foreign rows are not listed at all; the schema's secret gate
             // keeps a covered value and a secret-less row keeps its null
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const applied = applyQuery(query, rows);
 
             expect(applied.data.map((row) => row.name).sort())
@@ -266,7 +267,7 @@ describe('core/entities/client/service', () => {
 
             const result = await service.getMany({ fields: 'id' }, actor);
 
-            const loaded = spy.mock.calls[0]![0].fields.value.map((field) => field.name);
+            const loaded = defineEntityQuery(spy.mock.calls[0]![0]).fields.value.map((field) => field.name);
 
             expect([...loaded].sort()).toEqual([...readDefaultFieldNames(clientSchema)!].sort());
             expect(loaded).not.toContain('secret');
@@ -945,7 +946,7 @@ describe('core/entities/client/service', () => {
         });
     });
 
-    // validateJoinColumns proves only that the referenced row exists, so the
+    // validateRelations proves only that the referenced row exists, so the
     // realm of the folder is checked here.
     describe('path (folder)', () => {
         let pathRepository: FakePathRepository;
@@ -1683,6 +1684,7 @@ describe('core/entities/client/service', () => {
             });
 
             entity.accessPolicyId = root.id;
+            await repository.save(entity);
 
             const order: string[] = [];
             const clientSave = repository.save.bind(repository);
@@ -1746,6 +1748,7 @@ describe('core/entities/client/service', () => {
             });
 
             entity.accessPolicyId = root.id;
+            await repository.save(entity);
             permissionRepository.seed({
                 id: randomUUID(),
                 name: 'app:read',
@@ -1889,7 +1892,7 @@ describe('core/entities/client/service: client-owned access policies', () => {
     beforeEach(() => {
         policy = { realmId: null, clientId: null };
         repository = new FakeClientRepository();
-        repository.onValidateJoinColumns((data: any) => {
+        repository.onValidateRelations((data: any) => {
             if (data.accessPolicyId) {
                 data.accessPolicy = policy;
             }

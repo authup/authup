@@ -6,7 +6,8 @@
  */
 
 import type { ObjectLiteral } from '@authup/kit';
-import type { IEntityRepository } from '@authup/server-kit';
+import type { IEntityRepository } from 'repoly';
+import { buildColumnConditions } from '../../entities/conditions.ts';
 
 export type ProvisioningJunctionSynchronizerContext<T extends ObjectLiteral = ObjectLiteral> = {
     repository: IEntityRepository<T>,
@@ -34,23 +35,26 @@ export class ProvisioningJunctionSynchronizer<T extends ObjectLiteral = ObjectLi
         targetRealmKey: string,
         extraAttributes?: Record<string, unknown>,
     ): Promise<void> {
+        // a target may be listed twice
+        const entries = new Map<string, T>();
+
         for (const target of targets) {
-            const existing = await this.ctx.repository.findOneBy({
+            const existing = await this.ctx.repository.findOneBy(buildColumnConditions({
                 [this.ctx.ownerKey]: owner.id,
                 [targetKey]: target.id,
-            });
+            }));
 
             if (!existing) {
-                const entity = this.ctx.repository.create({
+                entries.set(target.id, this.ctx.repository.create({
                     [this.ctx.ownerKey]: owner.id,
                     [this.ctx.ownerRealmKey]: owner.realmId,
                     [targetKey]: target.id,
                     [targetRealmKey]: target.realmId,
                     ...(extraAttributes || {}),
-                } as Partial<T>);
-
-                await this.ctx.repository.save(entity);
+                } as Partial<T>));
             }
         }
+
+        await this.ctx.repository.saveMany(entries.values().toArray());
     }
 }

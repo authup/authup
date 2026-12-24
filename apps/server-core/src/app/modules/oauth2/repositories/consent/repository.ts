@@ -9,12 +9,13 @@ import type { Consent } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
 import type { IQuery } from '@rapiq/core';
 import { EntityType, IdentityType } from '@authup/core-kit';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { buildRecordTag, buildScopedTag } from '@rapiq/cache';
 import type { DataSource, Repository } from 'typeorm';
 import type { IQueryCache } from '../../../database/cache/index.ts';
 import { QUERY_CACHE_SCOPED_VALUE_NORMALIZER } from '../../../database/cache/index.ts';
-import { applyQuery, fetchMany } from '../../../database/repositories/query.ts';
+import { fetchMany } from '@repoly/typeorm';
+import { applyQuery } from '../../../database/repositories/query.ts';
 import { ConsentEntity } from '../../../../../adapters/database/domains/index.ts';
 import { isDatabaseUniqueViolationError } from 'typeorm-extension';
 import type {

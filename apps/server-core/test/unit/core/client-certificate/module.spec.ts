@@ -21,7 +21,7 @@ import type { JsonGeneralName } from '@peculiar/x509';
 import { IdentityType, buildClientCertificateURI } from '@authup/core-kit';
 import type { Client, ClientCertificateIdentity, TrustAnchor } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import {
     beforeAll,
     beforeEach,
@@ -258,7 +258,7 @@ describe('ClientCertificateValidator with certificate identities', () => {
     let leaf: X509Certificate;
     let otherLeaf: X509Certificate;
 
-    let trustAnchorRepository: FakeEntityRepository<TrustAnchor>;
+    let trustAnchorRepository: MemoryEntityRepository<TrustAnchor>;
     let identityRepository: FakeClientCertificateIdentityRepository;
     let identityResolver: FakeIdentityResolver;
     let validator: ClientCertificateValidator;
@@ -323,7 +323,7 @@ describe('ClientCertificateValidator with certificate identities', () => {
     });
 
     beforeEach(() => {
-        trustAnchorRepository = new FakeEntityRepository<TrustAnchor>();
+        trustAnchorRepository = new MemoryEntityRepository<TrustAnchor>();
         identityRepository = new FakeClientCertificateIdentityRepository();
         identityResolver = new FakeIdentityResolver();
         validator = new ClientCertificateValidator({
@@ -886,15 +886,18 @@ describe('ClientCertificateValidator with certificate identities', () => {
 
             other.type = 'uri';
             other.value = ADDRESS;
+            await identityRepository.save(other);
 
             await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBeNull();
 
             other.type = 'subject';
             other.value = SUBJECT;
+            await identityRepository.save(other);
 
             await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBeNull();
 
             other.value = 'CN=another';
+            await identityRepository.save(other);
 
             await expect(validator.resolveClientId(REALM_ID, certificate)).resolves.toBe(CLIENT_ID);
         });
@@ -973,6 +976,7 @@ describe('ClientCertificateValidator with certificate identities', () => {
             const identity = identify(trust(ca));
 
             Object.assign(identity, { type: 'email' });
+            await identityRepository.save(identity);
 
             await expectRefused(present(leaf));
         });
@@ -1124,6 +1128,7 @@ describe('ClientCertificateValidator with certificate identities', () => {
         await expect(validator.resolveClientId(REALM_ID, present(leaf))).resolves.toBeNull();
 
         identity.clientId = CLIENT_ID;
+        await identityRepository.save(identity);
 
         await expect(validator.resolveClientId(REALM_ID, present(leaf))).resolves.toBe(CLIENT_ID);
     });

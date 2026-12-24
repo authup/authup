@@ -4,26 +4,16 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { RecordSummaryLoader } from '@authup/client-web-components';
-import type { Component } from 'vue';
-import type { LayoutKey } from './contants.ts';
-
-/**
- * Identifies the catalog entry whose value replaces a nav item's
- * `name` at render time. Resolved in `Navigation.reduce()` via the
- * imperative translator supplied by the sidebar component.
- */
-export type NavigationItemTranslation = {
-    namespace: string,
-    key: string,
-    count?: number,
-};
+import type {
+    AdminLabelLookup,
+    AdminRouteMetaKey,
+} from '@authup/client-web-admin';
 
 export type NavigationItemMeta = {
-    [LayoutKey.REQUIRED_LOGGED_IN]?: boolean,
-    [LayoutKey.REQUIRED_LOGGED_OUT]?: boolean,
-    [LayoutKey.REQUIRED_PERMISSIONS]?: string | string[],
-    i18n?: NavigationItemTranslation,
+    [AdminRouteMetaKey.REQUIRED_LOGGED_IN]?: boolean,
+    [AdminRouteMetaKey.REQUIRED_LOGGED_OUT]?: boolean,
+    [AdminRouteMetaKey.REQUIRED_PERMISSIONS]?: string | string[],
+    i18n?: AdminLabelLookup,
 };
 
 /**
@@ -31,32 +21,4 @@ export type NavigationItemMeta = {
  * Supplied by the sidebar component (which has the Vue injection
  * context the imperative translator needs).
  */
-export type NavigationTranslate = (input: NavigationItemTranslation) => Promise<string>;
-
-/** The tabs a record detail page may carry, in render order after Overview. */
-export type RecordTab = 'overview' | 'access' | 'security' | 'activity';
-
-/** The tabs that hold record views (everything but Overview). */
-export type RecordViewTab = Exclude<RecordTab, 'overview'>;
-
-export type RecordView = {
-    /** The path segment of the view's route under its tab. */
-    key: string,
-    /** Retired keys of the view: their links redirect to it. */
-    aliases?: string[],
-    tab: RecordViewTab,
-    label: NavigationItemTranslation,
-    /** The view is visible when the actor holds any of them; none means always. */
-    permissions?: string[],
-    /** Receives the record as `entity`. */
-    component: () => Promise<Component>,
-    /**
-     * Extra props for the component, next to `entity`; or, as a function of
-     * the record, all of its props, for a component that takes ids instead.
-     */
-    props?: Record<string, unknown> | ((entity: { id: string }) => Record<string, unknown>),
-    /** Titles the Overview panel when it differs from the view's own label. */
-    summaryLabel?: NavigationItemTranslation,
-    /** Feeds the Overview panel; a view without one gets no panel. */
-    summary?: RecordSummaryLoader,
-};
+export type NavigationTranslate = (input: AdminLabelLookup) => Promise<string>;

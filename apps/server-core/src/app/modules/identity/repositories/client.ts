@@ -9,9 +9,8 @@ import { isUUID } from '@authup/kit';
 import type { Client } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
 import { buildCollectionTag, buildRecordTag } from '@rapiq/cache';
-import type { EntityRepositoryLookupOptions } from '@authup/server-kit';
 import type { Repository } from 'typeorm';
-import type { IClientIdentityRepository, IRealmRepository } from '../../../../core/index.ts';
+import type { IClientIdentityRepository, IRealmRepository, RealmReadOptions } from '../../../../core/index.ts';
 import type { IQueryCache } from '../../database/index.ts';
 import { buildIdentityQuery, findIdentityByName } from './helpers.ts';
 
@@ -36,7 +35,7 @@ export class ClientIdentityRepository implements IClientIdentityRepository {
         return isUUID(id) ? this.findById(id) : null;
     }
 
-    async findOneByName(name: string, options?: EntityRepositoryLookupOptions): Promise<Client | null> {
+    async findOneByName(name: string, options?: RealmReadOptions): Promise<Client | null> {
         return this.findByName(name, options);
     }
 
@@ -44,7 +43,7 @@ export class ClientIdentityRepository implements IClientIdentityRepository {
      * A uuid-shaped key is tried as an id first and, on a miss, as a name:
      * a name may be shaped like a uuid. An id match wins.
      */
-    async findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<Client | null> {
+    async findOneByIdOrName(idOrName: string, options?: RealmReadOptions): Promise<Client | null> {
         if (isUUID(idOrName)) {
             const entity = await this.findById(idOrName);
 
@@ -78,7 +77,7 @@ export class ClientIdentityRepository implements IClientIdentityRepository {
         );
     }
 
-    private async findByName(name: string, options?: EntityRepositoryLookupOptions) : Promise<Client | null> {
+    private async findByName(name: string, options?: RealmReadOptions) : Promise<Client | null> {
         const entity = await findIdentityByName({
             repository: this.repository,
             alias: 'client',

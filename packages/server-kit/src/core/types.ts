@@ -6,59 +6,6 @@
  */
 
 import type { RecordRealm } from '@authup/access';
-import type { ObjectLiteral } from '@authup/kit';
-import type { IQuery } from '@rapiq/core';
-
-/**
- * The pagination actually applied to a list query — mirrors the
- * pagination block a rapiq adapter reports back (limit/offset).
- */
-export type EntityRepositoryPaginationMeta = {
-    limit?: number,
-    offset?: number
-};
-
-export type EntityRepositoryFindManyResult<T> = {
-    data: T[],
-    meta: EntityRepositoryPaginationMeta & {
-        total: number
-    }
-};
-
-/** Narrows a single-record read of `IEntityRepository`. */
-export type EntityRepositoryLookupOptions = {
-    /**
-     * The realm (id or name) a name is looked up in. Absent leaves the
-     * realm open.
-     */
-    realmKey?: string,
-};
-
-export interface IEntityRepository<
-    T extends ObjectLiteral = ObjectLiteral,
-> {
-    findMany(query: IQuery): Promise<EntityRepositoryFindManyResult<T>>;
-
-    findOneById(id: string) : Promise<T | null>;
-
-    findOneByName(name: string, options?: EntityRepositoryLookupOptions) : Promise<T | null>;
-
-    findOneByIdOrName(idOrName: string, options?: EntityRepositoryLookupOptions): Promise<T | null>;
-
-    findManyBy(where: Record<string, any>): Promise<T[]>;
-
-    findOneBy(where: Record<string, any>): Promise<T | null>;
-
-    create(data: Partial<T>): T;
-
-    merge(entity: T, data: Partial<T>): T;
-
-    save(entity: T): Promise<T>;
-
-    remove(entity: T): Promise<void>;
-
-    validateJoinColumns(data: Partial<T>): Promise<void>;
-}
 
 /** How `AbstractEntityService.evaluateUpdate` reads each evaluated row. */
 export type EntityUpdateEvaluationResolvers = {

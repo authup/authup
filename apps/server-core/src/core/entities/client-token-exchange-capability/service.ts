@@ -21,7 +21,8 @@ import type { ClientTokenExchangeCapability } from '@authup/core-kit';
 import { EntityNotFoundError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import { inArray } from '@rapiq/core';
-import type { ActorContext, EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import {
     AbstractEntityService,
     assertRowUnchanged,
@@ -137,7 +138,7 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         if (!validated.client) {
             throw new EntityNotFoundError();
@@ -223,7 +224,7 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
                 assertRowUnchanged(before, current);
 
                 return repository.save(repository.merge(current, patch));
-            });
+            }, { lock: 'write-non-key' });
         });
     }
 

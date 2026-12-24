@@ -6,13 +6,12 @@
  */
 
 import type { Permission } from '@authup/core-kit';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository  } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import type { IReadScoper } from '../../query/scope.ts';
 import type { ClientOwnedReadOptions } from '../client/types.ts';
 
-export interface IPermissionRepository extends IEntityRepository<Permission> {
-    checkUniqueness(data: Partial<Permission>, existing?: Permission): Promise<void>;
-}
+export interface IPermissionRepository extends IEntityRepository<Permission> {}
 
 export interface IPermissionService extends IReadScoper {
     getMany(query: Record<string, any>, actor: ActorContext): Promise<EntityRepositoryFindManyResult<Permission>>;

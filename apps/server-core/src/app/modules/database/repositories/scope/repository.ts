@@ -6,9 +6,10 @@
  */
 
 import type { Realm, Scope } from '@authup/core-kit';
-import type { Repository } from 'typeorm';
+import type { EntityRepositoryLockMode } from 'repoly';
+import type { EntityManager, Repository } from 'typeorm';
 import type { IScopeRepository } from '../../../../../core/index.ts';
-import { ScopeEntity } from '../../../../../adapters/database/domains/index.ts';
+import { RealmEntity, ScopeEntity } from '../../../../../adapters/database/domains/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { createRealmNameResolver } from '../realm/repository.ts';
 
@@ -26,5 +27,16 @@ export class ScopeRepositoryAdapter extends EntityRepositoryAdapter<Scope> imple
             // the per-row realm gate reads `realmId` (issue #3574)
             realmRepository: createRealmNameResolver(ctx.realmRepository),
         });
+    }
+
+    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+        const instance = new ScopeRepositoryAdapter({
+            repository: manager.getRepository(ScopeEntity),
+            realmRepository: manager.getRepository(RealmEntity),
+        }) as this;
+
+        instance.options = { ...this.options, lock };
+
+        return instance;
     }
 }

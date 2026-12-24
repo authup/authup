@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { AttributeValue, AttributeValueType } from '@authup/core-kit';
+import type { AttributeValue, AttributeValueType } from 'repoly';
 
 /** The value types a row offers: every stored type but `legacy`. */
 export type AttributeEditorType = Exclude<`${AttributeValueType}`, 'legacy'>;

@@ -92,6 +92,6 @@ describe.skipIf(process.env.DB_TYPE !== 'postgres')('adapters/database/policy de
 
             await expect(insertChildWithLockTimeout(root.id)).rejects.toMatchObject({ driverError: { code: '55P03' } });
             await expect(insertChildWithLockTimeout(child.id)).rejects.toMatchObject({ driverError: { code: '55P03' } });
-        });
+        }, { lock: 'write-non-key' });
     });
 });

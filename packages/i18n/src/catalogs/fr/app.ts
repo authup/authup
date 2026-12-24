@@ -87,6 +87,7 @@ export const TranslatorTranslationAppFrench : NamespaceTranslations<`${Translato
     [TranslatorTranslationAppKey.CLIENT_TEST_ENABLE_HINT]: 'Ajoute le callback de la console d\'administration aux URI de redirection de ce client, afin que cette console puisse recevoir des codes de connexion pour le client. Désactivez-le une fois terminé.',
     [TranslatorTranslationAppKey.CLIENT_TEST_COVERED_HINT]: 'Une URI de redirection existante accepte déjà le callback de la console : {{pattern}}',
     [TranslatorTranslationAppKey.CLIENT_TEST_BUILT_IN_HINT]: 'Les URI de redirection d\'un client intégré ne sont pas modifiées ici.',
+    [TranslatorTranslationAppKey.CLIENT_TEST_UNAVAILABLE_HINT]: 'Le test de connexion n\'est pas disponible ici : cette application n\'a pas de page pour recevoir son résultat.',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN]: 'Démarrer la connexion',
     [TranslatorTranslationAppKey.CLIENT_TEST_RUN_NEW_TAB]: 'Ouvrir dans un nouvel onglet',
     [TranslatorTranslationAppKey.CLIENT_TEST_SCOPE_REQUIRED]: 'Choisissez au moins une portée pour lancer une connexion.',

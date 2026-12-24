@@ -12,42 +12,31 @@ npm install @authup/server-test-kit --save-dev
 
 Peer requirements: `@authup/access`, `@authup/core-kit`, `@authup/kit`, `@authup/server-kit`.
 
-## `FakeEntityRepository`
+## Entity repositories
 
-In-memory implementation of `IEntityRepository<T>` backed by a plain array. Useful for service-level tests where you want to exercise business logic without spinning up a database.
+The in-memory repository for service-level tests is `MemoryEntityRepository` of `@repoly/memory`. It implements the whole `IEntityRepository<T>` contract of `repoly`, filters, sorts and pagination included.
 
-**Type**
 ```ts
-import type { ObjectLiteral } from '@authup/kit';
-import type { IEntityRepository } from '@authup/server-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 
-export class FakeEntityRepository<T extends ObjectLiteral> implements IEntityRepository<T> {
-    seed(entity: Partial<T>): T;
-    seed(entities: Partial<T>[]): T[];
-    getAll(): T[];
-    clear(): void;
-    onValidateJoinColumns(handler: (data: Partial<T>) => void | Promise<void>): void;
-}
+const repo = new MemoryEntityRepository<{ id: string; name: string }>();
+const { id } = repo.seed({ name: 'foo' });
+const found = await repo.findOneById(id);
 ```
 
-**Example**
-```ts
-import { FakeEntityRepository } from '@authup/server-test-kit';
-
-const repo = new FakeEntityRepository<{ id: string; name: string }>();
-repo.seed({ id: 'a', name: 'foo' });
-const found = await repo.findOneById('a');
-```
-
-Extend `FakeEntityRepository` to satisfy per-entity ports:
+Extend it to satisfy per-entity ports:
 
 ```ts
-import { FakeEntityRepository } from '@authup/server-test-kit';
-import type { IRoleRepository } from './role/types';
 import type { Role } from '@authup/core-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import type { IRoleRepository } from './role/types';
 
-export class FakeRoleRepository extends FakeEntityRepository<Role> implements IRoleRepository {
-    async checkUniqueness(): Promise<void> { /* no-op */ }
+export class FakeRoleRepository extends MemoryEntityRepository<Role> implements IRoleRepository {
+    constructor() {
+        super({ defaults: { realmId: null }, scopeProperties: ['realmId'] });
+    }
+
+    async getBoundPermissions() { return []; }
 }
 ```
 

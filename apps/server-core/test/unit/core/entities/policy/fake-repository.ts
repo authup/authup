@@ -7,16 +7,28 @@
 
 import type { Policy } from '@authup/core-kit';
 import type { IPolicyRepository } from '../../../../../src/core/entities/policy/types.ts';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
+import type { EntityRepositoryTransactionOptions } from 'repoly';
 
-export class FakePolicyRepository extends FakeEntityRepository<Policy> implements IPolicyRepository {
+export class FakePolicyRepository extends MemoryEntityRepository<Policy> implements IPolicyRepository {
     constructor() {
         // a loaded row carries every column: an unset realm is null, not absent
-        super({ defaults: { realmId: null } });
+        super({
+            defaults: { realmId: null },
+            scopeProperties: ['realmId'],
+        });
     }
 
-    async checkUniqueness(): Promise<void> {
-        // no-op
+    /**
+     * Like the adapter, a save replaces the options: one the entity leaves
+     * out is gone.
+     */
+    override async save(entity: Policy): Promise<Policy> {
+        if (entity.id) {
+            await super.remove(entity);
+        }
+
+        return super.save(entity);
     }
 
     async findDescendantsTree(entity: Policy): Promise<Policy> {
@@ -61,12 +73,18 @@ export class FakePolicyRepository extends FakeEntityRepository<Policy> implement
      */
     beforeTransaction: (() => Promise<void> | void) | undefined;
 
-    async transaction<R>(fn: (repository: IPolicyRepository) => Promise<R>): Promise<R> {
+    transactionOptions: EntityRepositoryTransactionOptions | undefined;
+
+    override async transaction<R>(
+        fn: (repository: this) => Promise<R>,
+        options?: EntityRepositoryTransactionOptions,
+    ): Promise<R> {
+        this.transactionOptions = options;
         this.transactionCalls += 1;
 
         await this.beforeTransaction?.();
 
-        return fn(this);
+        return super.transaction(fn, options);
     }
 
     // the closure table cascades: deleting a node removes its whole subtree

@@ -7,13 +7,15 @@
 
 import type { Session } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
-import type { EntityRepositoryFindManyResult, ICache } from '@authup/server-kit';
+import type { ICache } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { buildCacheKey } from '@authup/server-kit';
 import { isUUID } from '@authup/kit';
 import { JWTError } from '@authup/specs';
 import type { Repository } from 'typeorm';
 import { LessThan } from 'typeorm';
-import { applyQuery, fetchMany } from '../../database/repositories/query.ts';
+import { fetchMany } from '@repoly/typeorm';
+import { applyQuery } from '../../database/repositories/query.ts';
 import { SESSION_EXPIRY_SWEEP_BATCH_SIZE, hashSessionSecret } from '../../../../core/index.ts';
 import type {
     ISessionRepository,

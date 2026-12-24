@@ -5,6 +5,17 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { EntityRepositoryLookupOptions } from 'repoly';
+import type { RealmReadOptions } from './types.ts';
+
+/**
+ * The options of a repository lookup by name in the realm of a read. Without
+ * a realm key the realm stays open.
+ */
+export function buildRealmLookupOptions(options: RealmReadOptions = {}) : EntityRepositoryLookupOptions | undefined {
+    return options.realmKey ? { scope: { realmId: options.realmKey } } : undefined;
+}
+
 /**
  * Whether a resource of `resourceRealmId` may be referenced from `realmId`:
  * a global resource (null) from anywhere, a realm's own resource only from

@@ -6,9 +6,12 @@
  */
 
 import { z } from 'zod';
-import { encodeAttributeValue } from './codec.ts';
-import { ATTRIBUTE_CUSTOM_KEYS_MAX, ATTRIBUTE_VALUE_LENGTH_MAX } from './constants.ts';
-import { isAttributeKeyValid } from './helpers.ts';
+import {
+    ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT,
+    ATTRIBUTE_VALUE_LENGTH_MAX,
+    isAttributeKeyValid,
+    isAttributeValueValid,
+} from 'repoly';
 
 /**
  * One custom attribute value: any JSON value but `null`, whose stored text
@@ -18,7 +21,8 @@ export function createAttributeValueSchema() {
     return z.json()
         .refine((value) => value !== null, { message: 'A custom attribute value cannot be null.' })
         .refine(
-            (value) => encodeAttributeValue(value).value.length <= ATTRIBUTE_VALUE_LENGTH_MAX,
+            // the refusal above names a null
+            (value) => value === null || isAttributeValueValid(value),
             { message: `A custom attribute value is at most ${ATTRIBUTE_VALUE_LENGTH_MAX} characters long.` },
         );
 }
@@ -33,7 +37,7 @@ export function createAttributesSchema() {
         z.union([z.null(), createAttributeValueSchema()]),
     ).refine(
         // a deletion (`null`) adds no key; the store checks the stored total
-        (value) => Object.values(value).filter((item) => item !== null).length <= ATTRIBUTE_CUSTOM_KEYS_MAX,
-        { message: `At most ${ATTRIBUTE_CUSTOM_KEYS_MAX} custom attributes.` },
+        (value) => Object.values(value).filter((item) => item !== null).length <= ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT,
+        { message: `At most ${ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT} custom attributes.` },
     );
 }

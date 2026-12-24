@@ -22,7 +22,8 @@ import {
     authorizePermissionJunctionCreate,
     authorizePermissionJunctionUpdate,
 } from '../../identity/permission/junction-grant.ts';
-import type { ActorContext, EntityRepositoryFindManyResult, IEntityRepository } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import { loadJunctionOwners, readJunctionOwner } from '../junction-owner/index.ts';
@@ -65,9 +66,9 @@ export class UserPermissionService extends JunctionEntityService implements IUse
         super();
         this.repository = ctx.repository;
         this.definition = {
-            key: 'permissionId', 
-            relation: 'permission', 
-            repository: ctx.permissionRepository, 
+            key: 'permissionId',
+            relation: 'permission',
+            repository: ctx.permissionRepository,
         };
         this.permissionRepository = ctx.permissionRepository;
         this.identityPermissionProvider = ctx.identityPermissionProvider;
@@ -163,7 +164,7 @@ export class UserPermissionService extends JunctionEntityService implements IUse
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.CREATE });
 
-        await this.repository.validateJoinColumns(validated);
+        await this.repository.validateRelations(validated);
 
         assertPolicyReachableByOwner(validated.policy, validated.permission?.clientId ?? null);
 
@@ -229,7 +230,7 @@ export class UserPermissionService extends JunctionEntityService implements IUse
             permission,
         }, validated, entity.realmScope);
 
-        await this.repository.validateJoinColumns(updateData);
+        await this.repository.validateRelations(updateData);
 
         if (updateData.policyId && updateData.policyId !== entity.policyId) {
             assertPolicyReachableByOwner(updateData.policy, permission?.clientId ?? null);

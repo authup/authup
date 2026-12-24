@@ -95,6 +95,7 @@
 @import "./styles/realm.css";
 @import "./styles/login.css";
 @import "./styles/entity-collection.css";
+@import "./styles/page.css";
 
 /*
  * Make Tailwind's `dark:` variant key off the `.dark` class on
@@ -175,6 +176,9 @@
  */
 @source "../../../client-web-components/dist";
 @source "../../../client-web-components/src";
+/* @authup/client-web-admin, scanned the same way. */
+@source "../../../client-web-admin/dist";
+@source "../../../client-web-admin/src";
 /*
  * `@vuecs/*` — element class maps applied at runtime via the theme
  * manager (e.g. `formInput.classes.root = "block w-full rounded-md ..."`).

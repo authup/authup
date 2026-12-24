@@ -5,7 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { createAttributeValueSchema, isAttributeKeyValid } from '@authup/core-kit';
+import { createAttributeValueSchema } from '@authup/core-kit';
+import { isAttributeKeyValid } from 'repoly';
 import { ValidatorGroup } from '@authup/kit';
 import { createValidator } from '@validup/zod';
 import { Container } from 'validup';

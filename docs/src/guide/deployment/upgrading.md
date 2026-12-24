@@ -33,6 +33,23 @@ wildcard is now `globalPermissionsExcluded`. A file that still uses the old key
 is refused at start with a message naming the new one. It also refuses `'*'` as
 an entry: an exclusion names permissions.
 
+### The repository contract and the attribute helpers come from `repoly`
+
+`@authup/server-kit` no longer exports `IEntityRepository`, `EntityRepositoryFindManyResult`,
+`EntityRepositoryPaginationMeta` and `EntityRepositoryLookupOptions`, `@authup/core-kit` no longer
+exports the attribute helpers (`AttributeKind`, `AttributeValueType`, `encodeAttributeValue`,
+`isAttributeKeyValid` and their siblings), and `@authup/server-test-kit` no longer exports
+`FakeEntityRepository`. All of them have a counterpart in `repoly`, the last one is
+`MemoryEntityRepository` of `@repoly/memory`.
+
+The contract differs in a few points: `validateJoinColumns` is `validateRelations`, a lookup by name
+takes `{ scope: { realmId } }` instead of `{ realmKey }`, and `insert`, `saveMany`,
+`removeMany`, `checkUniqueness` and `transaction` belong to it. `ATTRIBUTE_CUSTOM_KEYS_MAX` is `ATTRIBUTE_CUSTOM_KEYS_MAX_DEFAULT`. The
+database schema and the HTTP API do not change.
+
+**Action required:** only if your code imports one of these: import it from `repoly` or
+`@repoly/memory` instead.
+
 ### A blank `USER_ADMIN_PASSWORD` or `CLIENT_SYSTEM_SECRET` refuses the start
 
 Set but blank (`USER_ADMIN_PASSWORD=`), either variable counted as not set, and the process started

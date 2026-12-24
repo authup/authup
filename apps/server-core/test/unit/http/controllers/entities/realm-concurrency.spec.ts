@@ -6,7 +6,7 @@
  */
 
 import type { Realm } from '@authup/core-kit';
-import { isEntityConflictError } from '@authup/errors';
+import { isEntityConflictError } from 'repoly';
 import { isClientError } from 'hapic';
 import {
     afterAll,

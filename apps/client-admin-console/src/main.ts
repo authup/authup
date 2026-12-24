@@ -23,9 +23,9 @@ import {
     provideEntityCollectionViewStore,
 } from '@authup/client-web-components';
 import {
-    DEFAULT_LOCALE, 
-    LOCALE_CODES, 
-    TranslatorTranslationCommonKey, 
+    DEFAULT_LOCALE,
+    LOCALE_CODES,
+    TranslatorTranslationCommonKey,
     TranslatorTranslationNamespace,
 } from '@authup/i18n';
 import { createPinia } from 'pinia';
@@ -60,6 +60,7 @@ import './tailwind.css';
 // ../vite.config.ts) on `@iconify/vue`, which is what `<VCIcon>` reads.
 import 'virtual:nuxt-icon-bundle/register';
 
+import { admin } from './admin.ts';
 import VApp from './App.vue';
 import { installChunkLoadRecovery } from './chunk-recovery.ts';
 import { resolveAdminConsoleConfig } from './config.ts';
@@ -85,6 +86,7 @@ app.use(router);
 provideEntityCollectionViewStore(createRouteFilterStore(router), app);
 
 provideAdminConsoleConfig(config, app);
+app.use(admin);
 
 // Locale persistence via @vuecs/locale: the `vc-locale` cookie (shared with
 // the auth pages and the account console on the IdP origin) backs the

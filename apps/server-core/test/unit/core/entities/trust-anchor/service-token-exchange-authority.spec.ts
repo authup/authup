@@ -80,9 +80,9 @@ describe('core/entities/trust-anchor/service token exchange authority', () => {
 
         attachCapability();
 
-        repository.beforeTransaction = () => {
+        repository.beforeTransaction = async () => {
             repository.beforeTransaction = undefined;
-            repository.getAll()[0]!.enabled = false;
+            await repository.save({ ...anchor, enabled: false });
         };
 
         await expect(service.update(anchor.id, { enabled: true, name: 'renamed-anchor' }, buildKeyAdmin())).rejects.toThrow(PermissionError);

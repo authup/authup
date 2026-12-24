@@ -6,7 +6,8 @@
  */
 
 import type { ObjectLiteral } from '@authup/kit';
-import type { IEntityRepository } from '@authup/server-kit';
+import type { IEntityRepository } from 'repoly';
+import { buildColumnConditions } from '../../entities/conditions.ts';
 import type { OwnedEntityAttributes, OwnedEntityLookupResult } from './types.ts';
 
 /**
@@ -24,30 +25,30 @@ export async function findOwnedEntity<T extends ObjectLiteral>(
 ): Promise<OwnedEntityLookupResult<T>> {
     if (!attributes.clientId) {
         return {
-            entity: await repository.findOneBy({
+            entity: await repository.findOneBy(buildColumnConditions({
                 name: attributes.name,
                 realmId: attributes.realmId || null,
                 clientId: null,
-            }),
+            })),
             realmless: false,
         };
     }
 
-    const entity = await repository.findOneBy({
+    const entity = await repository.findOneBy(buildColumnConditions({
         name: attributes.name,
         realmId: attributes.realmId || null,
         clientId: attributes.clientId,
-    });
+    }));
 
     if (entity || !attributes.realmId) {
         return { entity, realmless: false };
     }
 
-    const realmless = await repository.findOneBy({
+    const realmless = await repository.findOneBy(buildColumnConditions({
         name: attributes.name,
         realmId: null,
         clientId: attributes.clientId,
-    });
+    }));
 
     return { entity: realmless, realmless: !!realmless };
 }

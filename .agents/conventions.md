@@ -64,7 +64,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/) via 
 
 ## Testing
 
-- **Service-level tests** use in-memory fakes. Generic fakes (`FakeEntityRepository`, `FakePermissionEvaluator`, `createAllowAllActor()`, ...) come from `@authup/server-test-kit`; domain fakes live at `test/unit/core/entities/<entity>/fake-repository.ts`. No HTTP, no Docker.
+- **Service-level tests** use in-memory fakes. The repository is `MemoryEntityRepository` (`@repoly/memory`); generic fakes (`FakePermissionEvaluator`, `createAllowAllActor()`, ...) come from `@authup/server-test-kit`; domain fakes live at `test/unit/core/entities/<entity>/fake-repository.ts`. No HTTP, no Docker.
 - **HTTP-level tests** boot the real server on a random port: `suite.client` (typed client), `suite.baseURL` (raw `fetch()`).
 - **server-core's loopback client** is faked under `HTTPInjectionKey.InternalHttpClient` (transient lifetime, registered before `suite.setup()`): see testing.md → *The internal HTTP client seam (server-core)*. Production code never imports `@authup/core-http-kit/testing`.
 

@@ -264,7 +264,7 @@ describe.skipIf(!rowLockable)('http/controllers/trust-anchor (concurrency)', () 
 
                 await delay(300);
                 await repository.remove(current!);
-            });
+            }, { lock: 'write-non-key' });
 
             const [result] = await pending!;
 

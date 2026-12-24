@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { defineEntityQuery } from 'repoly';
 import { readFileSync } from 'node:fs';
 import type { Key, User } from '@authup/core-kit';
 import {
@@ -141,9 +142,9 @@ describe('core/entities/key/service', () => {
 
             await service.getMany({}, actor);
 
-            // the fake repository does not apply filters — assert the QUERY carries
+            // assert the QUERY carries
             // the compiled condition by replaying it over the seeded rows
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const applied = applyQuery(query, rows);
 
             expect(applied.data).toHaveLength(1);
@@ -182,7 +183,7 @@ describe('core/entities/key/service', () => {
 
             await service.getMany({}, actor);
 
-            const query = spy.mock.calls[0]![0];
+            const query = defineEntityQuery(spy.mock.calls[0]![0]);
             const applied = applyQuery(query, rows);
 
             expect(applied.data).toHaveLength(0);

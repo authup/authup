@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IQuery } from '@rapiq/core';
 import type { UserAuthenticator, UserAuthenticatorKind } from '@authup/core-kit';
-import type { EntityRepositoryFindManyResult } from '@authup/server-kit';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import type {
     IUserAuthenticatorRepository,
     UserAuthenticatorFindManyOptions,

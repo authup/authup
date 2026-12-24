@@ -6,6 +6,7 @@
  */
 
 import { provideEntityCollectionViewStore } from '@authup/client-web-components';
+import { adminSections, provideRecordLinks } from '@authup/client-web-admin';
 import { install } from '@authup/client-web-kit';
 import { createFakeClient } from '@authup/core-http-kit/testing';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
@@ -20,11 +21,10 @@ import type { App } from 'vue';
 import { Suspense, defineComponent, h } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
-import { RecordViewSections } from '../../src/config/layout/record-views.ts';
-import { provideRecordLinks } from '../../src/composables/record-link.ts';
 import { provideAdminConsoleConfig } from '../../src/di.ts';
 import { routes as appRoutes } from '../../src/router.ts';
 import type { MountPageOptions } from './types.ts';
+import { admin } from '../../src/admin.ts';
 
 export type { MountPageOptions } from './types.ts';
 
@@ -42,15 +42,6 @@ export function provideTestAdminConsoleConfig() {
         enabled: true,
     });
 }
-
-/** The shell the console boots with, for a page that injects its runtime config (`options.root`). */
-export const ConfigRoot = defineComponent({
-    setup() {
-        provideTestAdminConsoleConfig();
-
-        return () => h(RouterView);
-    },
-});
 
 /**
  * Mount the page a path resolves to, behind a memory-history router over the
@@ -95,6 +86,8 @@ export async function mountPage(
                 // `VCTable` is generic, so a page renders it through the
                 // global registration.
                 installTable,
+                // as main.ts provides it
+                admin,
                 [{ install }, {
                     baseURL: 'http://fake.test',
                     httpClient,
@@ -123,7 +116,7 @@ export async function mountPage(
  * hook with a generous timeout instead of inside a 1s `vi.waitFor`.
  */
 export async function warmRecordViews() {
-    await Promise.all(Object.values(RecordViewSections)
-        .flat()
-        .map((view) => view?.component()));
+    await Promise.all(adminSections
+        .flatMap((section) => section.views ?? [])
+        .map((view) => view.component()));
 }

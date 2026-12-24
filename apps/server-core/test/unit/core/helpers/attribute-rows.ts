@@ -6,16 +6,14 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { AttributeKind } from '@authup/core-kit';
+import { AttributeKind } from 'repoly';
 import type { EntityType } from '@authup/core-kit';
 import type { IQuery } from '@rapiq/core';
 import { defineKeyResolvers } from '@rapiq/core';
 import { applyQuery, keyRowsResolver } from '@rapiq/adapter-memory';
 import type { ApplyOutput } from '@rapiq/adapter-memory';
-import { encodeAttributeColumns } from '../../../../src/adapters/database/helpers/index.ts';
-import type { AttributeStoreRow } from '../../../../src/app/modules/database/repositories/attribute/types.ts';
-import type { AttributeStore } from '../../../../src/app/modules/database/repositories/attribute/store.ts';
-import { buildAttributeKeySources } from '../../../../src/app/modules/database/repositories/attribute/store.ts';
+import type { AttributeStore, AttributeStoreRow } from '@repoly/typeorm';
+import { buildAttributeKeySources, encodeAttributeColumns } from '@repoly/typeorm';
 import { schemaRegistry } from '../../../../src/core/query/index.ts';
 
 type StoredAttributeRow = AttributeStoreRow & Record<string, unknown>;

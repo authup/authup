@@ -29,12 +29,12 @@ import {
 } from '../database/index.ts';
 import {
     ClientEntity,
-    IdentityProviderRepository,
+    IdentityProviderEntity,
     PathEntity,
     RealmEntity,
     RoleEntity,
+    UserEntity,
     UserPermissionEntity,
-    UserRepository,
     UserRoleEntity,
 } from '../../../adapters/database/domains/index.ts';
 import { PolicyRepository } from '../database/repositories/policy/index.ts';
@@ -91,7 +91,7 @@ export class IdentityModule implements IModule {
             realmRepositoryAdapter,
         );
         const userRepository = new UserIdentityRepository({
-            repository: new UserRepository(dataSource),
+            repository: dataSource.getRepository(UserEntity),
             userPermissionRepository: container.resolve<Repository<UserPermission>>(UserPermissionEntity),
             userRoleRepository: container.resolve<Repository<UserRole>>(UserRoleEntity),
             cache: queryCache,
@@ -112,7 +112,7 @@ export class IdentityModule implements IModule {
             realmRepository,
         }, queryCache);
         const userRepositoryAdapter = new UserRepositoryAdapter({
-            repository: new UserRepository(dataSource),
+            repository: dataSource.getRepository(UserEntity),
             realmRepository,
         }, queryCache);
         const roleRepositoryAdapter = new RoleRepositoryAdapter({
@@ -190,7 +190,7 @@ export class IdentityModule implements IModule {
         // up after this one, so it can only be looked up on first use.
         container.register(IdentityInjectionKey.ProviderRepository, {
             useFactory: (c) => new IdentityProviderRepositoryAdapter({
-                repository: new IdentityProviderRepository(dataSource),
+                repository: dataSource.getRepository(IdentityProviderEntity),
                 realmRepository: c.resolve<Repository<Realm>>(RealmEntity),
                 cipher: c.has(OAuth2InjectionToken.RealmCipher) ?
                     c.resolve(OAuth2InjectionToken.RealmCipher) :

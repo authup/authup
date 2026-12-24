@@ -7,35 +7,23 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Key } from '@authup/core-kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
-import { EntityConflictError } from '@authup/errors';
+import { MemoryEntityRepository } from '@repoly/memory';
 import type { IKeyRepository } from '../../../../../src/core/entities/key/types.ts';
 
-export class FakeKeyRepository extends FakeEntityRepository<Key> implements IKeyRepository {
+export class FakeKeyRepository extends MemoryEntityRepository<Key> implements IKeyRepository {
     constructor() {
         // a loaded row carries every column: a realm-bound row always has a realm
-        super({ defaults: { realmId: randomUUID() } });
+        super({
+            defaults: { realmId: randomUUID() },
+            entity: 'key',
+            scopeProperties: ['realmId'],
+            uniqueProperties: [['name', 'realmId']],
+        });
     }
 
     public blobReferences = 0;
 
     public countBlobReferencesCalls: string[] = [];
-
-    override async checkUniqueness(data: Partial<Key>, existing?: Key): Promise<void> {
-        // A column the input does not define keeps its stored value, like
-        // the adapter's check.
-        const name = data.name !== undefined ? data.name : existing?.name;
-        const realmId = data.realmId !== undefined ? data.realmId : existing?.realmId;
-        const conflict = this.getAll().find(
-            (entity) => entity.name === name &&
-                entity.realmId === realmId &&
-                (!existing || entity.id !== existing.id),
-        );
-
-        if (conflict) {
-            throw new EntityConflictError();
-        }
-    }
 
     async countBlobReferences(keyId: string): Promise<number> {
         this.countBlobReferencesCalls.push(keyId);

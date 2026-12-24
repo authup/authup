@@ -6,16 +6,15 @@
  */
 
 import type { Permission } from '@authup/core-kit';
-import { FakeEntityRepository } from '@authup/server-test-kit';
+import { MemoryEntityRepository } from '@repoly/memory';
 import type { IPermissionRepository } from '../../../../../src/core/entities/permission/types.ts';
 
-export class FakePermissionRepository extends FakeEntityRepository<Permission> implements IPermissionRepository {
+export class FakePermissionRepository extends MemoryEntityRepository<Permission> implements IPermissionRepository {
     constructor() {
         // a loaded row carries every column: an unset realm is null, not absent
-        super({ defaults: { realmId: null } });
-    }
-
-    async checkUniqueness(): Promise<void> {
-        // no-op
+        super({
+            defaults: { realmId: null },
+            scopeProperties: ['realmId'],
+        });
     }
 }

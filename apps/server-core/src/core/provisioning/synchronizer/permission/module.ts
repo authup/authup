@@ -6,7 +6,7 @@
  */
 
 import { pickRecord } from '@authup/kit';
-import type { Permission, Policy } from '@authup/core-kit';
+import type { Permission, PermissionPolicy, Policy } from '@authup/core-kit';
 import type { IPermissionPolicyRepository } from '../../../entities/permission-policy/types.ts';
 import type { IPermissionRepository, IPolicyRepository } from '../../../entities/index.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
@@ -170,6 +170,9 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
             );
         }
 
+        // two names may resolve to one policy
+        const entries = new Map<string, PermissionPolicy>();
+
         for (const policyName of policyNames) {
             const policy = await this.resolvePolicy(permission, policyName.trim().toLowerCase());
 
@@ -188,14 +191,14 @@ export class PermissionProvisioningSynchronizer extends BaseProvisioningSynchron
                 continue;
             }
 
-            const entry = this.permissionPolicyRepository.create({
+            entries.set(policy.id, this.permissionPolicyRepository.create({
                 permissionId: permission.id,
                 permissionRealmId: permission.realmId,
                 policyId: policy.id,
                 policyRealmId: policy.realmId,
-            });
-
-            await this.permissionPolicyRepository.save(entry);
+            }));
         }
+
+        await this.permissionPolicyRepository.saveMany(entries.values().toArray());
     }
 }

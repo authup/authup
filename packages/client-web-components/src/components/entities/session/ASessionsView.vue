@@ -78,9 +78,9 @@ const props = withDefaults(defineProps<{
     /** The details link of a row; without it the row has none. */
     recordTo?: (row: Session) => string,
     /** The link of a session's user; without it the name is plain text. */
-    userTo?: (id: string) => string,
+    userTo?: (id: string) => string | undefined,
     /** The link of a session's client; without it the name is plain text. */
-    clientTo?: (id: string) => string,
+    clientTo?: (id: string) => string | undefined,
     /** Hide the delete action, whatever the actor may do. */
     readOnly?: boolean,
     placement?: FilterLayoutPlacement,
@@ -338,8 +338,8 @@ const handleFailed = (e: Error) => emit('failed', e);
                     />
                     <template v-if="row.userId">
                         <VCLink
-                            v-if="userTo && canReadUsers"
-                            :to="userTo(row.userId)"
+                            v-if="canReadUsers && userTo?.(row.userId)"
+                            :to="userTo(row.userId)!"
                         >
                             {{ row.user?.name ?? row.sub }}
                         </VCLink>
@@ -350,8 +350,8 @@ const handleFailed = (e: Error) => emit('failed', e);
                     </template>
                     <template v-else-if="row.clientId">
                         <VCLink
-                            v-if="clientTo && canReadClients"
-                            :to="clientTo(row.clientId)"
+                            v-if="canReadClients && clientTo?.(row.clientId)"
+                            :to="clientTo(row.clientId)!"
                         >
                             {{ row.client?.name ?? row.sub }}
                         </VCLink>

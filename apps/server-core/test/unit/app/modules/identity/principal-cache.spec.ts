@@ -21,8 +21,8 @@ import { SelectQueryBuilder } from 'typeorm';
 import {
     ClientEntity,
     RealmEntity,
+    UserEntity,
     UserPermissionEntity,
-    UserRepository,
     UserRoleEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
 import type { IQueryCache } from '../../../../../src/app/index.ts';
@@ -61,7 +61,7 @@ describe('app/modules/identity/repositories (principal cache, #3688)', () => {
 
     function createUserRepository(cache: IQueryCache) {
         return new UserIdentityRepository({
-            repository: new UserRepository(suite.dataSource),
+            repository: suite.dataSource.getRepository(UserEntity),
             userPermissionRepository: suite.dataSource.getRepository(UserPermissionEntity),
             userRoleRepository: suite.dataSource.getRepository(UserRoleEntity),
             cache,

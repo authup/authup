@@ -41,6 +41,7 @@ graph TD
     end
 
     subgraph Application Libraries
+        client-web-admin
         client-web-components
         client-web-components-theme
         client-web-kit
@@ -121,6 +122,13 @@ graph TD
     client-web-kit --> i18n
     client-web-kit --> kit
     client-web-kit --> specs
+    client-web-admin --> access
+    client-web-admin --> client-web-components
+    client-web-admin --> client-web-kit
+    client-web-admin --> core-http-kit
+    client-web-admin --> core-kit
+    client-web-admin --> i18n
+    client-web-admin --> kit
     client-web-components --> access
     client-web-components --> client-web-kit
     client-web-components --> core-http-kit
@@ -129,6 +137,7 @@ graph TD
     client-web-components --> i18n
     client-web-components --> kit
     client-web-components --> specs
+    client-web-components-theme --> client-web-admin
     client-web-components-theme --> client-web-components
     client-web-nuxt --> access
     client-web-nuxt --> client-web-kit
@@ -155,6 +164,7 @@ graph TD
     client-account-console --> kit
     client-account-console --> specs
     client-admin-console --> access
+    client-admin-console --> client-web-admin
     client-admin-console --> client-web-components
     client-admin-console --> client-web-kit
     client-admin-console --> client-web-components-theme
