@@ -6,10 +6,16 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { UserAttribute } from '@authup/core-kit';
-import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
+import {
+    createEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
@@ -17,42 +23,29 @@ import type {
     UserAttributeCreatePayload,
     UserAttributeUpdatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class UserAttributeAPI extends BaseAPI implements IUserAttributeAPI {
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('user-attributes/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'user-attributes', options);
     }
 
-    async getMany(data?: EntityQueryInput<UserAttribute>, options?: APIRequestOptions): Promise<EntityCollectionResponse<UserAttribute>> {
-        const response = await this.client.get(`user-attributes${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<UserAttribute>, options?: APIRequestOptions): Promise<EntityCollectionResponse<UserAttribute>> {
+        return getEntityCollection(this.client, 'user-attributes', data, options);
     }
 
-    async getOne(roleId: UserAttribute['id'], record?: EntityQueryInput<UserAttribute>, options?: APIRequestOptions): Promise<EntityRecordResponse<UserAttribute>> {
-        const response = await this.client.get(`user-attributes/${encodePathSegment(roleId)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(roleId: UserAttribute['id'], record?: EntityQueryInput<UserAttribute>, options?: APIRequestOptions): Promise<EntityRecordResponse<UserAttribute>> {
+        return getEntity(this.client, 'user-attributes', roleId, record, options);
     }
 
-    async delete(roleId: UserAttribute['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<UserAttribute>> {
-        const response = await this.client.delete(`user-attributes/${encodePathSegment(roleId)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(roleId: UserAttribute['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<UserAttribute>> {
+        return deleteEntity(this.client, 'user-attributes', roleId, options);
     }
 
-    async create(data: UserAttributeCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<UserAttribute>> {
-        const response = await this.client.post('user-attributes', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    create(data: UserAttributeCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<UserAttribute>> {
+        return createEntity(this.client, 'user-attributes', data, options);
     }
 
-    async update(id: UserAttribute['id'], data: UserAttributeUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<UserAttribute>> {
-        const response = await this.client.post(`user-attributes/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    update(id: UserAttribute['id'], data: UserAttributeUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<UserAttribute>> {
+        return updateEntity(this.client, 'user-attributes', id, data, options);
     }
 }

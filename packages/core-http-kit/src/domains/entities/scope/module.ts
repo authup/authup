@@ -6,11 +6,18 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { Scope } from '@authup/core-kit';
-import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
-import { buildStatsURL } from '../../stats/index.ts';
+import {
+    createEntity,
+    createOrUpdateEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    getEntityStats,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
@@ -19,58 +26,41 @@ import type {
     ScopeSavePayload,
     ScopeUpdatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class ScopeAPI extends BaseAPI implements IScopeAPI {
-    async getStats(query: EntityStatsQuery<Scope> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        const response = await this.client.get(buildStatsURL('scopes', query), buildRequestConfig(options));
-
-        return response.data;
+    getStats(query: EntityStatsQuery<Scope> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
+        return getEntityStats(this.client, 'scopes', query, options);
     }
 
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('scopes/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'scopes', options);
     }
 
-    async getMany(data?: EntityQueryInput<Scope>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Scope>> {
-        const response = await this.client.get(`scopes${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<Scope>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Scope>> {
+        return getEntityCollection(this.client, 'scopes', data, options);
     }
 
-    async getOne(id: Scope['id'], record?: EntityQueryInput<Scope>, options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
-        const response = await this.client.get(`scopes/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(id: Scope['id'], record?: EntityQueryInput<Scope>, options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
+        return getEntity(this.client, 'scopes', id, record, options);
     }
 
-    async delete(id: Scope['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
-        const response = await this.client.delete(`scopes/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: Scope['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
+        return deleteEntity(this.client, 'scopes', id, options);
     }
 
-    async create(data: ScopeCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
-        const response = await this.client.post('scopes', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    create(data: ScopeCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
+        return createEntity(this.client, 'scopes', data, options);
     }
 
-    async update(id: Scope['id'], data: ScopeUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
-        const response = await this.client.post(`scopes/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    update(id: Scope['id'], data: ScopeUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
+        return updateEntity(this.client, 'scopes', id, data, options);
     }
 
-    async createOrUpdate(
+    createOrUpdate(
         idOrName: string,
         data: ScopeSavePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<Scope>> {
-        const response = await this.client.put(`scopes/${encodePathSegment(idOrName)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+        return createOrUpdateEntity(this.client, 'scopes', idOrName, data, options);
     }
 }

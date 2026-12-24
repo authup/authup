@@ -7,12 +7,9 @@
 
 import {
     BuiltInPolicyType,
-    appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
-    reachesRecordOneOf,
 } from '@authup/access';
-import { inArray } from '@rapiq/core';
 import { EntityConflictError, EntityNotFoundError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import {
@@ -26,15 +23,9 @@ import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
-import { loadJunctionOwners, readJunctionOwner } from '../junction-owner/index.ts';
+import { loadJunctionOwners, readJunctionCollection, readJunctionOwner } from '../junction-owner/index.ts';
 import type { JunctionDefinition, JunctionOwners } from '../junction-owner/index.ts';
 import type { IRolePermissionRepository, IRolePermissionService } from './types.ts';
-import {
-    decodeQuery,
-    readResponseAttributeNames,
-    redactUnreachedRelations,
-    widenSparseRootProjection,
-} from '../../query/index.ts';
 import { rolePermissionSchema } from './schema.ts';
 
 const READ_PERMISSION_NAMES = [
@@ -83,55 +74,15 @@ export class RolePermissionService extends JunctionEntityService implements IRol
         query: Record<string, any>,
         actor: ActorContext,
     ): Promise<EntityRepositoryFindManyResult<RolePermission>> {
-        await actor.permissionEvaluator.preEvaluateOneOf({ name: READ_PERMISSION_NAMES });
-
-        let parsed = await decodeQuery(query, { schema: rolePermissionSchema, actor });
-
-        // The realm reach of the grant, compiled into a row condition and lowered onto
-        // the OWNER realm key — a junction row carries no `realmId` (issue #3594).
-        const compiled = await actor.permissionEvaluator.compile({
-            name: READ_PERMISSION_NAMES,
-            realmAttributeName: this.ownerRealm.key,
+        return readJunctionCollection<RolePermission>(query, actor, {
+            names: READ_PERMISSION_NAMES,
+            schema: rolePermissionSchema,
+            repository: this.repository,
+            ownerRealmKey: this.ownerRealm.key,
+            definition: this.definition,
+            realm: (row) => this.junctionResourceRealm(row),
+            attributes: (row) => this.junctionAttributes(row),
         });
-
-        if (compiled.verdict === 'deny') {
-            parsed = appendQueryConditions(parsed, inArray('id', []));
-        } else if (compiled.verdict === 'conditional') {
-            parsed = appendQueryConditions(parsed, compiled.condition);
-        } else if (compiled.verdict === 'post') {
-            // the rows are evaluated one by one, each on its whole default row
-            parsed = widenSparseRootProjection(parsed, rolePermissionSchema, [this.ownerRealm.key]);
-        }
-
-        const { data: entities, meta } = await this.repository.findMany(parsed);
-
-        if (compiled.verdict !== 'post') {
-            return { data: await redactUnreachedRelations(entities, parsed, rolePermissionSchema, actor), meta };
-        }
-
-        const owners = await loadJunctionOwners(entities, this.definition);
-
-        const data: RolePermission[] = [];
-
-        for (const entity of entities) {
-            const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
-                name: READ_PERMISSION_NAMES,
-                realm: this.junctionResourceRealm(entity),
-                owner: this.junctionOwner(entity, owners),
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity),
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, parsed),
-                },
-            });
-
-            if (!reached) {
-                continue;
-            }
-
-            data.push(entity);
-        }
-
-        return { data: await redactUnreachedRelations(data, parsed, rolePermissionSchema, actor), meta };
     }
 
     async getOne(
@@ -149,7 +100,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
         await evaluateRecordOneOf(actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realm: this.junctionResourceRealm(entity),
-            owner: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
+            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
         });
 
@@ -198,7 +149,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.ROLE_PERMISSION_CREATE,
             realm: this.junctionResourceRealm(validated),
-            owner: this.junctionOwner(validated),
+            client: this.junctionOwner(validated),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(validated) },
         });
 
@@ -254,7 +205,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
             this.junctionAttributes(merged),
             {
                 realm: (row) => this.junctionResourceRealm(row),
-                owner: (row) => this.junctionOwner(row, owners),
+                client: (row) => this.junctionOwner(row, owners),
             },
         );
 
@@ -276,7 +227,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.ROLE_PERMISSION_DELETE,
             realm: this.junctionResourceRealm(entity),
-            owner: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
+            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
             data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
         });
 

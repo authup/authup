@@ -8,12 +8,9 @@
 import {
     BuiltInPolicyType,
     PermissionError,
-    appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
-    reachesRecordOneOf,
 } from '@authup/access';
-import { inArray } from '@rapiq/core';
 import { EntityConflictError, EntityNotFoundError, ValidationError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import { IdentityProviderRoleMappingValidator, PermissionName } from '@authup/core-kit';
@@ -21,14 +18,9 @@ import type { IdentityProviderRoleMapping, Role } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
+import { readJunctionCollection } from '../junction-owner/index.ts';
 import type { IIdentityPermissionProvider } from '../../identity/permission/types.ts';
 import type { IIdentityProviderRoleMappingRepository, IIdentityProviderRoleMappingService } from './types.ts';
-import {
-    decodeQuery,
-    readResponseAttributeNames,
-    redactUnreachedRelations,
-    widenSparseRootProjection,
-} from '../../query/index.ts';
 import { identityProviderRoleMappingSchema } from './schema.ts';
 
 const READ_PERMISSION_NAMES = [
@@ -67,52 +59,14 @@ export class IdentityProviderRoleMappingService extends JunctionEntityService im
         query: Record<string, any>,
         actor: ActorContext,
     ): Promise<EntityRepositoryFindManyResult<IdentityProviderRoleMapping>> {
-        await actor.permissionEvaluator.preEvaluateOneOf({ name: READ_PERMISSION_NAMES });
-
-        let parsed = await decodeQuery(query, { schema: identityProviderRoleMappingSchema, actor });
-
-        // The realm reach of the grant, compiled into a row condition and lowered onto
-        // the OWNER realm key — a junction row carries no `realmId` (issue #3594).
-        const compiled = await actor.permissionEvaluator.compile({
-            name: READ_PERMISSION_NAMES,
-            realmAttributeName: this.ownerRealm.key,
+        return readJunctionCollection<IdentityProviderRoleMapping>(query, actor, {
+            names: READ_PERMISSION_NAMES,
+            schema: identityProviderRoleMappingSchema,
+            repository: this.repository,
+            ownerRealmKey: this.ownerRealm.key,
+            realm: (row) => this.junctionResourceRealm(row),
+            attributes: (row) => this.junctionAttributes(row),
         });
-
-        if (compiled.verdict === 'deny') {
-            parsed = appendQueryConditions(parsed, inArray('id', []));
-        } else if (compiled.verdict === 'conditional') {
-            parsed = appendQueryConditions(parsed, compiled.condition);
-        } else if (compiled.verdict === 'post') {
-            // the rows are evaluated one by one, each on its whole default row
-            parsed = widenSparseRootProjection(parsed, identityProviderRoleMappingSchema, [this.ownerRealm.key]);
-        }
-
-        const { data: entities, meta } = await this.repository.findMany(parsed);
-
-        if (compiled.verdict !== 'post') {
-            return { data: await redactUnreachedRelations(entities, parsed, identityProviderRoleMappingSchema, actor), meta };
-        }
-
-        const data: IdentityProviderRoleMapping[] = [];
-
-        for (const entity of entities) {
-            const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
-                name: READ_PERMISSION_NAMES,
-                realm: this.junctionResourceRealm(entity),
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity),
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, parsed),
-                },
-            });
-
-            if (!reached) {
-                continue;
-            }
-
-            data.push(entity);
-        }
-
-        return { data: await redactUnreachedRelations(data, parsed, identityProviderRoleMappingSchema, actor), meta };
     }
 
     async getOne(

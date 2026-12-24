@@ -38,12 +38,13 @@ export type RecordTarget = {
      */
     data?: PolicyData | PolicyInput;
     /**
-     * The client OWNING the record (`null` = no client owns it). Sets
-     * `clientMatch`, which a `clientMatch` policy compares with the acting
-     * client. Absent = unknown: the key stays unset and such a policy fails
-     * closed. `data` must not carry `clientMatch`.
+     * The client the RECORD belongs to (`null` = no client owns it), never
+     * the client acting on it. Sets `clientMatch`, which a `clientMatch`
+     * policy compares with the acting client. Absent = unknown: the key
+     * stays unset and such a policy fails closed. `data` must not carry
+     * `clientMatch`.
      */
-    owner?: string | null;
+    client?: string | null;
 };
 
 /** The permission a single-record check evaluates. */
@@ -146,4 +147,37 @@ export type ScopedQuery = {
      * from stored rollups and only the actor's own rows outside it raw.
      */
     reach?: ICondition,
+};
+
+/** What the fetch of a gated collection read answers: its rows, plus whatever else the caller returns. */
+export type ScopedReadPage<T = unknown> = {
+    data: T[],
+};
+
+export type ScopedReadRow<R extends ScopedReadPage> = R['data'][number];
+
+/**
+ * No ownership term: the per-row check of a `post` verdict has no notion of
+ * the actor's own rows and would drop them.
+ */
+export type ScopedReadOptions<R extends ScopedReadPage, C = undefined> = Omit<ScopeQueryOptions, 'ownership' | 'selfService'> & {
+    /**
+     * Run the scoped query.
+     */
+    execute: (query: IQuery) => Promise<R>,
+    /**
+     * Runs once per fetched page before its rows are checked, on a `post`
+     * verdict only. What it answers is handed to every `recordTarget` call.
+     */
+    prepare?: (rows: ScopedReadRow<R>[]) => Promise<C>,
+    /**
+     * How the per-row check of a `post` verdict reads one row. The check
+     * evaluates `names` as a disjunction.
+     */
+    recordTarget: (row: ScopedReadRow<R>, scope: ScopedQuery, context: C | undefined) => RecordTarget,
+    /**
+     * Runs last on the rows the read answers, on every verdict. It changes
+     * the rows in place; what it returns is awaited and dropped.
+     */
+    finish?: (rows: ScopedReadRow<R>[], scope: ScopedQuery) => unknown,
 };

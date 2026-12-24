@@ -80,7 +80,7 @@ async function reachesJoinedRow(
     const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
         name: names,
         realm: row.realmId,
-        ...(isOwnedDefinition(target) && typeof row.clientId !== 'undefined' ? { owner: row.clientId } : {}),
+        ...(isOwnedDefinition(target) && typeof row.clientId !== 'undefined' ? { client: row.clientId } : {}),
         data: {
             [BuiltInPolicyType.ATTRIBUTES]: row,
             [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, query, path),

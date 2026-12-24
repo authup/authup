@@ -120,6 +120,19 @@ server or was internal.
 
 `AuthorizationSnapshotValidator` stays exported for a document that stores a snapshot.
 
+### A record check names the client owning the record `client`
+
+The record a check of `@authup/access` is evaluated against (`evaluateRecord`,
+`evaluateRecordOneOf`, `reachesRecord`, `reachesRecordOneOf`, each target of
+`evaluateRecordUpdate`) takes the client owning the record as `client` instead of `owner`. The
+resolver of `AbstractEntityService.evaluateUpdate` in `@authup/server-kit` is renamed the same
+way. The meaning is unchanged: `null` is a record no client owns, and an absent key leaves
+`clientMatch` unset. `realmId` and `clientId`, which name the owner of the permission definition,
+do not change.
+
+**Action required:** only if your code passes `owner` to one of these: pass `client`. An object
+built with a conditional spread is not reported by the compiler, so search for it.
+
 ### `grantDominates` and `isSameGrant` no longer know the fields of a stored policy
 
 To tell whether two policies are the same, `grantDominates` and `isSameGrant` of `@authup/access`

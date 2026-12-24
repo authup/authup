@@ -6,9 +6,16 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { RolePermission } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
+import {
+    createEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
@@ -16,42 +23,29 @@ import type {
     RolePermissionCreatePayload,
     RolePermissionUpdatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class RolePermissionAPI extends BaseAPI implements IRolePermissionAPI {
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('role-permissions/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'role-permissions', options);
     }
 
-    async getMany(data?: EntityQueryInput<RolePermission>, options?: APIRequestOptions) : Promise<EntityCollectionResponse<RolePermission>> {
-        const response = await this.client.get(`role-permissions${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<RolePermission>, options?: APIRequestOptions) : Promise<EntityCollectionResponse<RolePermission>> {
+        return getEntityCollection(this.client, 'role-permissions', data, options);
     }
 
-    async getOne(id: RolePermission['id'], record?: EntityQueryInput<RolePermission>, options?: APIRequestOptions) : Promise<EntityRecordResponse<RolePermission>> {
-        const response = await this.client.get(`role-permissions/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(id: RolePermission['id'], record?: EntityQueryInput<RolePermission>, options?: APIRequestOptions) : Promise<EntityRecordResponse<RolePermission>> {
+        return getEntity(this.client, 'role-permissions', id, record, options);
     }
 
-    async delete(id: RolePermission['id'], options?: APIRequestOptions) : Promise<EntityRecordResponse<RolePermission>> {
-        const response = await this.client.delete(`role-permissions/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: RolePermission['id'], options?: APIRequestOptions) : Promise<EntityRecordResponse<RolePermission>> {
+        return deleteEntity(this.client, 'role-permissions', id, options);
     }
 
-    async create(data: RolePermissionCreatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<RolePermission>> {
-        const response = await this.client.post('role-permissions', data, buildRequestConfig(options));
-
-        return response.data;
+    create(data: RolePermissionCreatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<RolePermission>> {
+        return createEntity(this.client, 'role-permissions', data, options);
     }
 
-    async update(id: RolePermission['id'], data: RolePermissionUpdatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<RolePermission>> {
-        const response = await this.client.post(`role-permissions/${encodePathSegment(id)}`, data, buildRequestConfig(options));
-
-        return response.data;
+    update(id: RolePermission['id'], data: RolePermissionUpdatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<RolePermission>> {
+        return updateEntity(this.client, 'role-permissions', id, data, options);
     }
 }

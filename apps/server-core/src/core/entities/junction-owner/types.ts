@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { Schema } from '@rapiq/core';
 import type { IEntityRepository } from 'repoly';
 
 export type OwnedDefinition = {
@@ -29,3 +30,23 @@ export type JunctionDefinition = {
 };
 
 export type JunctionOwners = Map<string, string | null>;
+
+export type JunctionReadOptions<T extends Record<string, any>> = {
+    /**
+     * The read permissions, as the service declares them.
+     */
+    names: string[],
+    schema: Schema<T>,
+    repository: Pick<IEntityRepository<T>, 'findMany'>,
+    /**
+     * The junction column holding the OWNER entity's realm.
+     */
+    ownerRealmKey: string,
+    /**
+     * Set when the junction binds a definition a client can own: its owner
+     * is then the `client` of each row's check.
+     */
+    definition?: JunctionDefinition,
+    realm: (row: T) => string | null | false,
+    attributes: (row: T) => Record<string, any>,
+};

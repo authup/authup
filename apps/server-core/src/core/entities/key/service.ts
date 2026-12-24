@@ -5,14 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ScopedQuery } from '@authup/access';
+import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import { randomUUID } from 'node:crypto';
 import {
     BuiltInPolicyType,
     appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
-    reachesRecordOneOf,
+    readScoped,
     scopeQuery,
 } from '@authup/access';
 import { eq } from '@rapiq/core';
@@ -76,6 +76,11 @@ const PERMISSION_NAMES = [
     PermissionName.KEY_DELETE,
 ];
 
+const READ_SCOPE: ScopeQueryOptions = {
+    names: PERMISSION_NAMES,
+    widen: widenToSchema(keySchema),
+};
+
 export class KeyService extends AbstractEntityService implements IKeyService {
     protected repository: IKeyRepository;
 
@@ -97,7 +102,7 @@ export class KeyService extends AbstractEntityService implements IKeyService {
     }
 
     async scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery> {
-        return scopeQuery(query, actor.permissionEvaluator, { names: PERMISSION_NAMES, widen: widenToSchema(keySchema) });
+        return scopeQuery(query, actor.permissionEvaluator, READ_SCOPE);
     }
 
     async getMany(
@@ -111,49 +116,29 @@ export class KeyService extends AbstractEntityService implements IKeyService {
             parsed = appendQueryConditions(parsed, eq('realmId', options.realmId));
         }
 
-        // the list's gate, shared with the entity's statistic (scopeRead):
-        // a reach that lowers runs as WHERE, so pagination and totals stay
-        // exact; a non-expressible policy falls back to the per-row loop below
-        const scope = await this.scopeRead(parsed, actor);
-        const { data: entities, meta } = await this.repository.findMany(scope.query);
-
-        if (!scope.post) {
-            for (const entity of entities) {
-                // Belt-and-braces: the read projection never selects private
-                // material, but null it explicitly so no future adapter change
-                // can leak it onto a read surface (cf. authentik CVE-2024-42490).
-                entity.decryptionKey = null;
-            }
-
-            return { data: entities, meta };
-        }
-
-        const data: Key[] = [];
-
-        for (const entity of entities) {
-            const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
-                name: PERMISSION_NAMES,
-                realm: entity.realmId,
+        // the gate is shared with the entity's statistic (scopeRead): a reach
+        // that lowers runs as WHERE, so pagination and totals stay exact
+        return readScoped(parsed, actor.permissionEvaluator, {
+            ...READ_SCOPE,
+            execute: (scoped) => this.repository.findMany(scoped),
+            recordTarget: (row, scope) => ({
+                realm: row.realmId,
                 data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTES]: row,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, scope.query),
                 },
-            });
+            }),
+            finish: (rows, scope) => {
+                for (const row of rows) {
+                    // Belt-and-braces: the read projection never selects private
+                    // material, but null it explicitly so no future adapter change
+                    // can leak it onto a read surface (cf. authentik CVE-2024-42490).
+                    row.decryptionKey = null;
+                }
 
-            if (!reached) {
-                continue;
-            }
-
-            entity.decryptionKey = null;
-            data.push(entity);
-        }
-
-        trimReachCheckFields(data, scope.query);
-
-        return {
-            data,
-            meta,
-        };
+                trimReachCheckFields(rows, scope.query);
+            },
+        });
     }
 
     async getOne(

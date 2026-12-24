@@ -6,45 +6,40 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { UserRole } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
+import {
+    createEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
     IUserRoleAPI,
     UserRoleCreatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class UserRoleAPI extends BaseAPI implements IUserRoleAPI {
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('user-roles/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'user-roles', options);
     }
 
-    async getMany(data: EntityQueryInput<UserRole> = {}, options?: APIRequestOptions): Promise<EntityCollectionResponse<UserRole>> {
-        const response = await this.client.get(`user-roles${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data: EntityQueryInput<UserRole> = {}, options?: APIRequestOptions): Promise<EntityCollectionResponse<UserRole>> {
+        return getEntityCollection(this.client, 'user-roles', data, options);
     }
 
-    async getOne(id: UserRole['id'], record?: EntityQueryInput<UserRole>, options?: APIRequestOptions): Promise<EntityRecordResponse<UserRole>> {
-        const response = await this.client.get(`user-roles/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(id: UserRole['id'], record?: EntityQueryInput<UserRole>, options?: APIRequestOptions): Promise<EntityRecordResponse<UserRole>> {
+        return getEntity(this.client, 'user-roles', id, record, options);
     }
 
-    async delete(id: UserRole['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<UserRole>> {
-        const response = await this.client.delete(`user-roles/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: UserRole['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<UserRole>> {
+        return deleteEntity(this.client, 'user-roles', id, options);
     }
 
-    async create(data: UserRoleCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<UserRole>> {
-        const response = await this.client.post('user-roles', data, buildRequestConfig(options));
-
-        return response.data;
+    create(data: UserRoleCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<UserRole>> {
+        return createEntity(this.client, 'user-roles', data, options);
     }
 }

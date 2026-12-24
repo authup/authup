@@ -30,6 +30,7 @@ import {
     appendQueryConditions,
     createAuthorizationEvaluator,
     narrowScopedQuery,
+    readScoped,
     scopeQuery,
 } from '../../../src/index.ts';
 
@@ -38,17 +39,24 @@ class RecordingEvaluator implements IPermissionEvaluator {
 
     compileCalls: PermissionCompileContext[] = [];
 
+    evaluateOneOfCalls: PermissionEvaluationContext[] = [];
+
     constructor(
         protected result: PermissionCompileResult = { verdict: 'post' },
         protected allow = true,
+        protected reaches: (ctx: PermissionEvaluationContext) => boolean = () => true,
     ) {}
 
     async evaluate(): Promise<void> {
         return Promise.resolve();
     }
 
-    async evaluateOneOf(): Promise<void> {
-        return Promise.resolve();
+    async evaluateOneOf(ctx: PermissionEvaluationContext): Promise<void> {
+        this.evaluateOneOfCalls.push(ctx);
+
+        if (!this.reaches(ctx)) {
+            throw PermissionError.deniedAll(Array.isArray(ctx.name) ? ctx.name : [ctx.name]);
+        }
     }
 
     async preEvaluate(): Promise<void> {
@@ -445,5 +453,135 @@ describe('narrowScopedQuery', () => {
             ownership: null,
         }))
             .toEqual(appendQueryConditions(query, inArray('id', [])));
+    });
+});
+
+type Row = {
+    id: string,
+    realmId: string | null,
+};
+
+function createRowEvaluator(result: PermissionCompileResult, allow = true): RecordingEvaluator {
+    return new RecordingEvaluator(result, allow, (ctx) => ctx.data?.get('realmMatch') === 'r1');
+}
+
+describe('readScoped', () => {
+    const rows: Row[] = [
+        { id: 'a', realmId: 'r1' },
+        { id: 'b', realmId: 'r2' },
+        { id: 'c', realmId: 'r1' },
+    ];
+
+    function read(
+        evaluator: IPermissionEvaluator,
+        query: IQuery | (() => Promise<IQuery>) = new Query({}),
+        owner: { realmId?: string | null, clientId?: string | null } = {},
+    ) {
+        const calls = {
+            executed: [] as IQuery[],
+            prepared: [] as Row[][],
+            finished: [] as Row[][],
+        };
+
+        const result = readScoped(query, evaluator, {
+            names: NAMES,
+            ...owner,
+            execute: async (scoped) => {
+                calls.executed.push(scoped);
+
+                return { data: [...rows], meta: { total: rows.length } };
+            },
+            prepare: async (page) => {
+                calls.prepared.push(page);
+
+                return 'context';
+            },
+            recordTarget: (row, _scope, context) => ({
+                realm: row.realmId,
+                data: { attributes: { ...row, context } },
+            }),
+            finish: (page) => {
+                calls.finished.push([...page]);
+            },
+        });
+
+        return { calls, result };
+    }
+
+    it('answers the fetched page unchecked on allow', async () => {
+        const evaluator = createRowEvaluator({ verdict: 'allow' });
+        const query = new Query({});
+        const { calls, result } = read(evaluator, query);
+
+        expect(await result).toEqual({ data: rows, meta: { total: 3 } });
+        expect(calls.executed).toEqual([query]);
+        expect(calls.prepared).toEqual([]);
+        expect(calls.finished).toEqual([rows]);
+        expect(evaluator.evaluateOneOfCalls).toEqual([]);
+    });
+
+    it('fetches with the lowered reach on a conditional verdict', async () => {
+        const condition = eq('realmId', 'r1');
+        const evaluator = createRowEvaluator({ verdict: 'conditional', condition });
+        const query = new Query({});
+        const { calls, result } = read(evaluator, query);
+
+        await result;
+
+        expect(calls.executed).toEqual([appendQueryConditions(query, condition)]);
+        expect(evaluator.evaluateOneOfCalls).toEqual([]);
+    });
+
+    it('fetches nothing on deny', async () => {
+        const evaluator = createRowEvaluator({ verdict: 'deny' });
+        const query = new Query({});
+        const { calls, result } = read(evaluator, query);
+
+        await result;
+
+        expect(calls.executed).toEqual([appendQueryConditions(query, inArray('id', []))]);
+        expect(evaluator.evaluateOneOfCalls).toEqual([]);
+    });
+
+    it('keeps the rows a post verdict reaches, each checked as its record', async () => {
+        const evaluator = createRowEvaluator({ verdict: 'post' });
+        const { calls, result } = read(evaluator);
+
+        expect(await result).toEqual({ data: [rows[0], rows[2]], meta: { total: 3 } });
+        expect(calls.prepared).toEqual([rows]);
+        expect(evaluator.evaluateOneOfCalls.map((call) => call.name)).toEqual([NAMES, NAMES, NAMES]);
+        expect(evaluator.evaluateOneOfCalls[1]!.data?.get('attributes')).toEqual({ ...rows[1], context: 'context' });
+    });
+
+    it('finishes only the rows a post verdict reached', async () => {
+        const { calls, result } = read(createRowEvaluator({ verdict: 'post' }));
+
+        await result;
+
+        expect(calls.finished).toEqual([[rows[0], rows[2]]]);
+    });
+
+    it('checks each row under the owner of the permission definition', async () => {
+        const evaluator = createRowEvaluator({ verdict: 'post' });
+        const { result } = read(evaluator, new Query({}), { realmId: 'r9', clientId: 'c9' });
+
+        await result;
+
+        expect(evaluator.evaluateOneOfCalls.map((call) => [call.realmId, call.clientId]))
+            .toEqual([['r9', 'c9'], ['r9', 'c9'], ['r9', 'c9']]);
+    });
+
+    it('refuses before a query given as a function is resolved', async () => {
+        const evaluator = createRowEvaluator({ verdict: 'allow' }, false);
+        let resolved = false;
+        const { calls, result } = read(evaluator, async () => {
+            resolved = true;
+
+            return new Query({});
+        });
+
+        await expect(result).rejects.toBeInstanceOf(PermissionError);
+        expect(resolved).toBe(false);
+        expect(calls.executed).toEqual([]);
     });
 });

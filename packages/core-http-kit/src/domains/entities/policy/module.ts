@@ -10,7 +10,14 @@ import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { Policy } from '@authup/core-kit';
 import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
-import { buildStatsURL } from '../../stats/index.ts';
+import {
+    createEntity,
+    createOrUpdateEntity,
+    deleteEntity,
+    getEntitySchema,
+    getEntityStats,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
 import type {
     APIRequestOptions,
@@ -38,16 +45,12 @@ export class PolicyAPI extends BaseAPI implements IPolicyAPI {
         return response.data;
     }
 
-    async getStats(query: EntityStatsQuery<Policy> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        const response = await this.client.get(buildStatsURL('policies', query), buildRequestConfig(options));
-
-        return response.data;
+    getStats(query: EntityStatsQuery<Policy> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
+        return getEntityStats(this.client, 'policies', query, options);
     }
 
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('policies/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'policies', options);
     }
 
     async getMany<
@@ -58,12 +61,10 @@ export class PolicyAPI extends BaseAPI implements IPolicyAPI {
         return response.data;
     }
 
-    async delete<
+    delete<
         OUTPUT extends PolicyResponse = PolicyResponse,
     >(id: Policy['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<OUTPUT>> {
-        const response = await this.client.delete(`policies/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+        return deleteEntity(this.client, 'policies', id, options);
     }
 
     async getOne<
@@ -88,13 +89,11 @@ export class PolicyAPI extends BaseAPI implements IPolicyAPI {
         return response.data;
     }
 
-    async create<
+    create<
         INPUT extends PolicyCreatePayload = PolicyCreatePayload,
         OUTPUT extends PolicyResponse = PolicyResponse,
     >(data: INPUT, options?: APIRequestOptions): Promise<EntityRecordResponse<OUTPUT>> {
-        const response = await this.client.post('policies', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+        return createEntity(this.client, 'policies', data, options);
     }
 
     async createBuiltIn(
@@ -104,13 +103,11 @@ export class PolicyAPI extends BaseAPI implements IPolicyAPI {
         return this.create(data, options);
     }
 
-    async update<
+    update<
         INPUT extends PolicyUpdatePayload = PolicyUpdatePayload,
         OUTPUT extends PolicyResponse = PolicyResponse,
     >(id: Policy['id'], data: INPUT, options?: APIRequestOptions): Promise<EntityRecordResponse<OUTPUT>> {
-        const response = await this.client.post(`policies/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+        return updateEntity(this.client, 'policies', id, data, options);
     }
 
     async updateBuiltIn(
@@ -121,7 +118,7 @@ export class PolicyAPI extends BaseAPI implements IPolicyAPI {
         return this.update(id, data, options);
     }
 
-    async createOrUpdate<
+    createOrUpdate<
         INPUT extends PolicyCreatePayload = PolicyCreatePayload,
         OUTPUT extends PolicyResponse = PolicyResponse,
     >(
@@ -129,9 +126,7 @@ export class PolicyAPI extends BaseAPI implements IPolicyAPI {
         data: INPUT,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<OUTPUT>> {
-        const response = await this.client.put(`policies/${encodePathSegment(idOrName)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+        return createOrUpdateEntity(this.client, 'policies', idOrName, data, options);
     }
 
     async createOrUpdateBuiltin(

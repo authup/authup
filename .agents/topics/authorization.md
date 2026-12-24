@@ -605,7 +605,7 @@ Defaults (declared in `app/modules/provisioning/sources/default/module.ts`):
   - clientMatch (#3907) -> `[IDENTITY]`: passes when the record owner's
     `clientId`, under the `clientMatch` data key, is non-null and equals the acting client's id
     (a global row never matches).
-    Every gated site supplies the key (`RecordTarget.owner`, `EntityUpdateEvaluationResolvers.owner`:
+    Every gated site supplies the key (`RecordTarget.client`, `EntityUpdateEvaluationResolvers.client`:
     a permission, role or policy row's own `clientId`, a junction's definition owner, for role-permission
     the ROLE). Absent in a settled evaluation it is unevaluable and fails, never inverted;
     in a preliminary one it pends. Never matches a user. Backs the built-in `system.client_owned`

@@ -6,10 +6,16 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { IdentityProviderRoleMapping } from '@authup/core-kit';
-import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
+import {
+    createEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
@@ -17,52 +23,39 @@ import type {
     IdentityProviderRoleMappingCreatePayload,
     IdentityProviderRoleMappingUpdatePayload,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class IdentityProviderRoleMappingAPI extends BaseAPI implements IIdentityProviderRoleMappingAPI {
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('identity-provider-role-mappings/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'identity-provider-role-mappings', options);
     }
 
-    async getMany(
+    getMany(
         data: EntityQueryInput<IdentityProviderRoleMapping>,
         options?: APIRequestOptions,
     ): Promise<EntityCollectionResponse<IdentityProviderRoleMapping>> {
-        const response = await this.client.get(`identity-provider-role-mappings${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+        return getEntityCollection(this.client, 'identity-provider-role-mappings', data, options);
     }
 
-    async getOne(id: IdentityProviderRoleMapping['id'], record?: EntityQueryInput<IdentityProviderRoleMapping>, options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProviderRoleMapping>> {
-        const response = await this.client.get(`identity-provider-role-mappings/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(id: IdentityProviderRoleMapping['id'], record?: EntityQueryInput<IdentityProviderRoleMapping>, options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProviderRoleMapping>> {
+        return getEntity(this.client, 'identity-provider-role-mappings', id, record, options);
     }
 
-    async delete(id: IdentityProviderRoleMapping['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProviderRoleMapping>> {
-        const response = await this.client.delete(`identity-provider-role-mappings/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: IdentityProviderRoleMapping['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProviderRoleMapping>> {
+        return deleteEntity(this.client, 'identity-provider-role-mappings', id, options);
     }
 
-    async create(
+    create(
         data: IdentityProviderRoleMappingCreatePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<IdentityProviderRoleMapping>> {
-        const response = await this.client.post('identity-provider-role-mappings', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+        return createEntity(this.client, 'identity-provider-role-mappings', data, options);
     }
 
-    async update(
+    update(
         id: IdentityProviderRoleMapping['id'],
         data: IdentityProviderRoleMappingUpdatePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<IdentityProviderRoleMapping>> {
-        const response = await this.client.post(`identity-provider-role-mappings/${encodePathSegment(id)}`, data, buildRequestConfig(options));
-
-        return response.data;
+        return updateEntity(this.client, 'identity-provider-role-mappings', id, data, options);
     }
 }

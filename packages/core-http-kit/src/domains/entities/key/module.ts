@@ -6,11 +6,17 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
+import { encodePathSegment } from '../../../helpers/index.ts';
 import type { Key } from '@authup/core-kit';
-import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
 import { BaseAPI } from '../../base.ts';
-import { buildStatsURL } from '../../stats/index.ts';
+import {
+    createEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    getEntityStats,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
@@ -22,40 +28,28 @@ import type {
 import { buildRequestConfig } from '../../utils.ts';
 
 export class KeyAPI extends BaseAPI implements IKeyAPI {
-    async getStats(query: EntityStatsQuery<Key> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        const response = await this.client.get(buildStatsURL('keys', query), buildRequestConfig(options));
-
-        return response.data;
+    getStats(query: EntityStatsQuery<Key> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
+        return getEntityStats(this.client, 'keys', query, options);
     }
 
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('keys/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'keys', options);
     }
 
-    async getMany(data?: EntityQueryInput<Key>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Key>> {
-        const response = await this.client.get(`keys${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<Key>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Key>> {
+        return getEntityCollection(this.client, 'keys', data, options);
     }
 
-    async getOne(id: Key['id'], record?: EntityQueryInput<Key>, options?: APIRequestOptions): Promise<EntityRecordResponse<Key>> {
-        const response = await this.client.get(`keys/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(id: Key['id'], record?: EntityQueryInput<Key>, options?: APIRequestOptions): Promise<EntityRecordResponse<Key>> {
+        return getEntity(this.client, 'keys', id, record, options);
     }
 
-    async create(data: KeyCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Key>> {
-        const response = await this.client.post('keys', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    create(data: KeyCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Key>> {
+        return createEntity(this.client, 'keys', data, options);
     }
 
-    async update(id: Key['id'], data: KeyUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Key>> {
-        const response = await this.client.post(`keys/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    update(id: Key['id'], data: KeyUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Key>> {
+        return updateEntity(this.client, 'keys', id, data, options);
     }
 
     async delete(id: Key['id'], options?: KeyDeleteOptions): Promise<EntityRecordResponse<Key>> {

@@ -6,15 +6,24 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
+import { encodePathSegment } from '../../../helpers/index.ts';
 import type { IdentityProvider, IdentityProviderAccount } from '@authup/core-kit';
 import type { OAuth2TokenGrantResponse } from '@authup/specs';
 import { buildIdentityProviderAuthorizePath } from '@authup/core-kit';
 import { base64URLEncode } from '@authup/kit';
-import { cleanDoubleSlashes, nullifyEmptyObjectProperties } from '../../../utils/index.ts';
+import { cleanDoubleSlashes } from '../../../utils/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import { BaseAPI } from '../../base.ts';
-import { buildStatsURL } from '../../stats/index.ts';
+import {
+    createEntity,
+    createOrUpdateEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+    getEntityStats,
+    updateEntity,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
 import type {
     IIdentityProviderAPI,
@@ -28,16 +37,12 @@ import type {
 import { buildRequestConfig } from '../../utils.ts';
 
 export class IdentityProviderAPI extends BaseAPI implements IIdentityProviderAPI {
-    async getStats(query: EntityStatsQuery<IdentityProvider> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        const response = await this.client.get(buildStatsURL('identity-providers', query), buildRequestConfig(options));
-
-        return response.data;
+    getStats(query: EntityStatsQuery<IdentityProvider> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
+        return getEntityStats(this.client, 'identity-providers', query, options);
     }
 
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('identity-providers/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'identity-providers', options);
     }
 
     getAuthorizeUri(id: IdentityProvider['id'], options: IdentityProviderAuthorizeUriOptions = {}): string {
@@ -79,47 +84,35 @@ export class IdentityProviderAPI extends BaseAPI implements IIdentityProviderAPI
         return response.data;
     }
 
-    async getMany(record?: EntityQueryInput<IdentityProvider>, options?: APIRequestOptions): Promise<EntityCollectionResponse<IdentityProvider>> {
-        const response = await this.client.get(`identity-providers${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(record?: EntityQueryInput<IdentityProvider>, options?: APIRequestOptions): Promise<EntityCollectionResponse<IdentityProvider>> {
+        return getEntityCollection(this.client, 'identity-providers', record, options);
     }
 
-    async getOne(
+    getOne(
         id: IdentityProvider['id'],
         record?: EntityQueryInput<IdentityProvider>,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<IdentityProvider>> {
-        const response = await this.client.get(`identity-providers/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+        return getEntity(this.client, 'identity-providers', id, record, options);
     }
 
-    async delete(id: IdentityProvider['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProvider>> {
-        const response = await this.client.delete(`identity-providers/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: IdentityProvider['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProvider>> {
+        return deleteEntity(this.client, 'identity-providers', id, options);
     }
 
-    async create(data: IdentityProviderCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProvider>> {
-        const response = await this.client.post('identity-providers', nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    create(data: IdentityProviderCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProvider>> {
+        return createEntity(this.client, 'identity-providers', data, options);
     }
 
-    async update(id: IdentityProvider['id'], data: IdentityProviderUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProvider>> {
-        const response = await this.client.post(`identity-providers/${encodePathSegment(id)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+    update(id: IdentityProvider['id'], data: IdentityProviderUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProvider>> {
+        return updateEntity(this.client, 'identity-providers', id, data, options);
     }
 
-    async createOrUpdate(
+    createOrUpdate(
         idOrName: string,
         data: IdentityProviderSavePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<IdentityProvider>> {
-        const response = await this.client.put(`identity-providers/${encodePathSegment(idOrName)}`, nullifyEmptyObjectProperties(data), buildRequestConfig(options));
-
-        return response.data;
+        return createOrUpdateEntity(this.client, 'identity-providers', idOrName, data, options);
     }
 }

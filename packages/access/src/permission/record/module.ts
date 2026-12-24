@@ -64,8 +64,8 @@ function buildRecordData(name: string | string[], target: RecordTarget): PolicyD
         throw new Error(`The policy data for permission ${describeName(name)} must not carry ${BuiltInPolicyType.CLIENT_MATCH}.`);
     }
 
-    if (typeof target.owner !== 'undefined') {
-        data.set(BuiltInPolicyType.CLIENT_MATCH, target.owner);
+    if (typeof target.client !== 'undefined') {
+        data.set(BuiltInPolicyType.CLIENT_MATCH, target.client);
     }
 
     return data;
@@ -149,7 +149,7 @@ export async function evaluateRecordUpdate(
     await evaluateRecord(evaluator, {
         realm: ctx.current.realm,
         data: ctx.current.data,
-        owner: ctx.current.owner,
+        client: ctx.current.client,
         name: ctx.name,
         realmId: ctx.realmId,
         clientId: ctx.clientId,
@@ -158,7 +158,7 @@ export async function evaluateRecordUpdate(
     await evaluateRecord(evaluator, {
         realm: ctx.next.realm,
         data: ctx.next.data,
-        owner: ctx.next.owner,
+        client: ctx.next.client,
         name: ctx.name,
         realmId: ctx.realmId,
         clientId: ctx.clientId,

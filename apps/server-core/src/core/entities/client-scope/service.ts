@@ -7,12 +7,9 @@
 
 import {
     BuiltInPolicyType,
-    appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
-    reachesRecordOneOf,
 } from '@authup/access';
-import { inArray } from '@rapiq/core';
 import { EntityConflictError, EntityNotFoundError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import { ClientScopeValidator, PermissionName } from '@authup/core-kit';
@@ -20,13 +17,8 @@ import type { ClientScope } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import { JunctionEntityService } from '@authup/server-kit';
+import { readJunctionCollection } from '../junction-owner/index.ts';
 import type { IClientScopeRepository, IClientScopeService } from './types.ts';
-import {
-    decodeQuery,
-    readResponseAttributeNames,
-    redactUnreachedRelations,
-    widenSparseRootProjection,
-} from '../../query/index.ts';
 import { clientScopeSchema } from './schema.ts';
 
 const READ_PERMISSION_NAMES = [
@@ -57,52 +49,14 @@ export class ClientScopeService extends JunctionEntityService implements IClient
         query: Record<string, any>,
         actor: ActorContext,
     ): Promise<EntityRepositoryFindManyResult<ClientScope>> {
-        await actor.permissionEvaluator.preEvaluateOneOf({ name: READ_PERMISSION_NAMES });
-
-        let parsed = await decodeQuery(query, { schema: clientScopeSchema, actor });
-
-        // The realm reach of the grant, compiled into a row condition and lowered onto
-        // the OWNER realm key — a junction row carries no `realmId` (issue #3594).
-        const compiled = await actor.permissionEvaluator.compile({
-            name: READ_PERMISSION_NAMES,
-            realmAttributeName: this.ownerRealm.key,
+        return readJunctionCollection<ClientScope>(query, actor, {
+            names: READ_PERMISSION_NAMES,
+            schema: clientScopeSchema,
+            repository: this.repository,
+            ownerRealmKey: this.ownerRealm.key,
+            realm: (row) => this.junctionResourceRealm(row),
+            attributes: (row) => this.junctionAttributes(row),
         });
-
-        if (compiled.verdict === 'deny') {
-            parsed = appendQueryConditions(parsed, inArray('id', []));
-        } else if (compiled.verdict === 'conditional') {
-            parsed = appendQueryConditions(parsed, compiled.condition);
-        } else if (compiled.verdict === 'post') {
-            // the rows are evaluated one by one, each on its whole default row
-            parsed = widenSparseRootProjection(parsed, clientScopeSchema, [this.ownerRealm.key]);
-        }
-
-        const { data: entities, meta } = await this.repository.findMany(parsed);
-
-        if (compiled.verdict !== 'post') {
-            return { data: await redactUnreachedRelations(entities, parsed, clientScopeSchema, actor), meta };
-        }
-
-        const data: ClientScope[] = [];
-
-        for (const entity of entities) {
-            const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
-                name: READ_PERMISSION_NAMES,
-                realm: this.junctionResourceRealm(entity),
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity),
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, parsed),
-                },
-            });
-
-            if (!reached) {
-                continue;
-            }
-
-            data.push(entity);
-        }
-
-        return { data: await redactUnreachedRelations(data, parsed, clientScopeSchema, actor), meta };
     }
 
     async getOne(

@@ -62,8 +62,8 @@ permission read other realms' junction rows.
 - A junction row has no `realmId`. Each service passes `this.ownerRealm.key`
   (`ownerRealm` is abstract on `JunctionEntityService`, `packages/server-kit`:
   a column `{ key }` or, for an owner pinned to one realm, `{ realm }`, never
-  both, #3866) as
-  `realmAttributeName` to `compile`, which lowers the reach onto that column.
+  both, #3866) to `readJunctionCollection`, the one junction list read, as
+  `ownerRealmKey`: `compile` lowers the reach onto that column.
   It never changes an `evaluate()` outcome.
 - **A declared `realmAttributeName` refuses to lower the grant's own policy**
   (`PermissionBindingPolicyEvaluator`, `lowerable = false`). A grant

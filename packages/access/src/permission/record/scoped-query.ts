@@ -8,7 +8,14 @@
 import { Query, inArray, or } from '@rapiq/core';
 import type { ICondition, IQuery } from '@rapiq/core';
 import type { IPermissionEvaluator } from '../evaluator/index.ts';
-import type { ScopeQueryOptions, ScopedQuery } from './types.ts';
+import { reachesRecordOneOf } from './module.ts';
+import type {
+    ScopeQueryOptions,
+    ScopedQuery,
+    ScopedReadOptions,
+    ScopedReadPage,
+    ScopedReadRow,
+} from './types.ts';
 
 /**
  * Append server-derived conditions (a route realm, an owner scope, ...)
@@ -43,34 +50,44 @@ export function appendQueryConditions(query: IQuery, ...conditions: ICondition[]
     });
 }
 
-/**
- * The gate a collection read runs, in one place: pre-gate, compile, and the
- * verdict lowered onto the query. A list and a statistic over the same
- * resource call it with the same options, so the two cannot disagree about
- * which rows the actor reaches.
- */
-export async function scopeQuery(
-    query: IQuery,
-    evaluator: IPermissionEvaluator,
-    options: ScopeQueryOptions,
-): Promise<ScopedQuery> {
-    const ownership = options.ownership ?? null;
-    // The definition owner goes to both calls: a pre-gate looking up the
-    // global definition would refuse a grant of an owned one.
-    const owner = {
+function readDefinitionOwner(options: ScopeQueryOptions): Pick<ScopeQueryOptions, 'realmId' | 'clientId'> {
+    return {
         ...(typeof options.realmId !== 'undefined' ? { realmId: options.realmId } : {}),
         ...(typeof options.clientId !== 'undefined' ? { clientId: options.clientId } : {}),
     };
+}
 
+/**
+ * The pre-gate of a collection read. It answers the ownership term a failed
+ * pre-gate narrows the read to instead of refusing, `null` when it passed.
+ */
+async function runPreGate(evaluator: IPermissionEvaluator, options: ScopeQueryOptions): Promise<ICondition | null> {
     try {
-        await evaluator.preEvaluateOneOf({ name: options.names, ...owner });
+        // The definition owner goes to both calls: a pre-gate looking up the
+        // global definition would refuse a grant of an owned one.
+        await evaluator.preEvaluateOneOf({ name: options.names, ...readDefinitionOwner(options) });
     } catch (e) {
-        if (!ownership || !options.selfService) {
+        if (!options.ownership || !options.selfService) {
             throw e;
         }
 
+        return options.ownership;
+    }
+
+    return null;
+}
+
+async function lowerScope(
+    query: IQuery,
+    evaluator: IPermissionEvaluator,
+    options: ScopeQueryOptions,
+    narrowed: ICondition | null,
+): Promise<ScopedQuery> {
+    const ownership = options.ownership ?? null;
+
+    if (narrowed) {
         return {
-            query: appendQueryConditions(query, ownership),
+            query: appendQueryConditions(query, narrowed),
             post: false,
             ownership,
         };
@@ -86,7 +103,7 @@ export async function scopeQuery(
 
     const compiled = await evaluator.compile({
         name: options.names,
-        ...owner,
+        ...readDefinitionOwner(options),
         ...(options.realmAttributeName ? { realmAttributeName: options.realmAttributeName } : {}),
         ...(options.clientAttributeName ? { clientAttributeName: options.clientAttributeName } : {}),
         ...(typeof options.realm !== 'undefined' ? { realm: options.realm } : {}),
@@ -129,6 +146,69 @@ export async function scopeQuery(
             };
         }
     }
+}
+
+/**
+ * The gate a collection read runs, in one place: pre-gate, compile, and the
+ * verdict lowered onto the query. A list and a statistic over the same
+ * resource call it with the same options, so the two cannot disagree about
+ * which rows the actor reaches.
+ */
+export async function scopeQuery(
+    query: IQuery,
+    evaluator: IPermissionEvaluator,
+    options: ScopeQueryOptions,
+): Promise<ScopedQuery> {
+    return lowerScope(query, evaluator, options, await runPreGate(evaluator, options));
+}
+
+/**
+ * A whole gated collection read: the scope of {@link scopeQuery}, the fetch,
+ * and for a reach that did not lower the per-row check of the fetched page.
+ * A query given as a function is resolved after the pre-gate, so an actor
+ * without a grant is refused before its query is decoded.
+ */
+export async function readScoped<R extends ScopedReadPage, C = undefined>(
+    query: IQuery | (() => Promise<IQuery>),
+    evaluator: IPermissionEvaluator,
+    options: ScopedReadOptions<R, C>,
+): Promise<R> {
+    const narrowed = await runPreGate(evaluator, options);
+    const scope = await lowerScope(
+        typeof query === 'function' ? await query() : query,
+        evaluator,
+        options,
+        narrowed,
+    );
+
+    const page = await options.execute(scope.query);
+
+    let { data } = page;
+
+    if (scope.post) {
+        const context = options.prepare ? await options.prepare(data) : undefined;
+        const reached: ScopedReadRow<R>[] = [];
+
+        for (const row of data) {
+            if (
+                await reachesRecordOneOf(evaluator, {
+                    name: options.names,
+                    ...readDefinitionOwner(options),
+                    ...options.recordTarget(row, scope, context),
+                })
+            ) {
+                reached.push(row);
+            }
+        }
+
+        data = reached;
+    }
+
+    if (options.finish) {
+        await options.finish(data, scope);
+    }
+
+    return { ...page, data };
 }
 
 /**

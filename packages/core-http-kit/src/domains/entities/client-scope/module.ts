@@ -6,45 +6,40 @@
  */
 
 import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { ClientScope } from '@authup/core-kit';
 import { BaseAPI } from '../../base.ts';
+import {
+    createEntity,
+    deleteEntity,
+    getEntity,
+    getEntityCollection,
+    getEntitySchema,
+} from '../../entity-request.ts';
 import type { EntitySchemaResponse } from '../../stats/index.ts';
 import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
 import type {
     ClientScopeCreatePayload,
     IClientScopeAPI,
 } from './types.ts';
-import { buildRequestConfig } from '../../utils.ts';
 
 export class ClientScopeAPI extends BaseAPI implements IClientScopeAPI {
-    async getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        const response = await this.client.get('client-scopes/@schema', buildRequestConfig(options));
-
-        return response.data;
+    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
+        return getEntitySchema(this.client, 'client-scopes', options);
     }
 
-    async getMany(data?: EntityQueryInput<ClientScope>, options?: APIRequestOptions) : Promise<EntityCollectionResponse<ClientScope>> {
-        const response = await this.client.get(`client-scopes${buildQueryString(data)}`, buildRequestConfig(options));
-
-        return response.data;
+    getMany(data?: EntityQueryInput<ClientScope>, options?: APIRequestOptions) : Promise<EntityCollectionResponse<ClientScope>> {
+        return getEntityCollection(this.client, 'client-scopes', data, options);
     }
 
-    async getOne(id: ClientScope['id'], record?: EntityQueryInput<ClientScope>, options?: APIRequestOptions) : Promise<EntityRecordResponse<ClientScope>> {
-        const response = await this.client.get(`client-scopes/${encodePathSegment(id)}${buildQueryString(record)}`, buildRequestConfig(options));
-
-        return response.data;
+    getOne(id: ClientScope['id'], record?: EntityQueryInput<ClientScope>, options?: APIRequestOptions) : Promise<EntityRecordResponse<ClientScope>> {
+        return getEntity(this.client, 'client-scopes', id, record, options);
     }
 
-    async delete(id: ClientScope['id'], options?: APIRequestOptions) : Promise<EntityRecordResponse<ClientScope>> {
-        const response = await this.client.delete(`client-scopes/${encodePathSegment(id)}`, buildRequestConfig(options));
-
-        return response.data;
+    delete(id: ClientScope['id'], options?: APIRequestOptions) : Promise<EntityRecordResponse<ClientScope>> {
+        return deleteEntity(this.client, 'client-scopes', id, options);
     }
 
-    async create(data: ClientScopeCreatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<ClientScope>> {
-        const response = await this.client.post('client-scopes', data, buildRequestConfig(options));
-
-        return response.data;
+    create(data: ClientScopeCreatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<ClientScope>> {
+        return createEntity(this.client, 'client-scopes', data, options);
     }
 }
