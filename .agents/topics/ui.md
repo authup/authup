@@ -593,9 +593,9 @@ owns one seam and stays framework-agnostic; each host supplies the bucket:
   be served from a shared cache (no `swr` / `isr` route rules).
 - **The admin console does not participate.** It is a
   client-only SPA: no server render, so the kit performs no server-side
-  loads for it and nothing is handed over. Its record pages
-  (`packages/client-web-admin/src/pages/<section>/record.vue`) fetch their
-  record with a plain `ref(await ...)` in an `async setup()` under the
+  loads for it and nothing is handed over. Its record pages (`RecordShell.vue`
+  in `packages/client-web-admin/src/pages/`, or a section's own `record.vue`)
+  fetch their record with a plain `await` in an `async setup()` under the
   app-level `<Suspense>`; there is no `useAsyncData` dedupe to think about
   without a server pass.
 
