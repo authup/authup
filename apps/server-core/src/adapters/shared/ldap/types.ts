@@ -11,6 +11,11 @@ export type LdapClientOptions = {
     url: string,
     tls?: LdapTlsOptions | null,
     startTLS?: boolean,
+    /**
+     * Milliseconds to wait for the connection and for each reply.
+     * default: 3000
+     */
+    timeout?: number | null,
     user?: string,
     userNameAttribute?: string,
     password?: string,

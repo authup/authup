@@ -78,6 +78,7 @@ export class IdentityProviderLdapAuthenticator extends BaseCredentialsAuthentica
             url: ctx.provider.url,
             tls: ctx.provider.tls,
             startTLS: ctx.provider.startTls,
+            timeout: ctx.provider.timeout,
             baseDn: ctx.provider.baseDn,
             user: ctx.provider.user,
             password: ctx.provider.password,
@@ -90,19 +91,29 @@ export class IdentityProviderLdapAuthenticator extends BaseCredentialsAuthentica
             throw new EntityCredentialsInvalidError({ entity: 'user' });
         }
 
+        let identity : IdentityProviderIdentity;
+
+        try {
+            identity = await this.verify(name, password);
+        } finally {
+            await this.safeUnbind();
+        }
+
+        const account = await this.accountManager.save(identity);
+
+        return account.user;
+    }
+
+    protected async verify(name: string, password: string) : Promise<IdentityProviderIdentity> {
         let bind = await this.safeBind();
 
         if (!bind.success) {
-            await this.safeUnbind();
-
             throw new EntityCredentialsInvalidError({ entity: 'user' });
         }
 
         const entity = await this.findOneByName(name);
 
         if (!entity) {
-            await this.safeUnbind();
-
             throw new EntityCredentialsInvalidError({ entity: 'user' });
         }
 
@@ -128,15 +139,12 @@ export class IdentityProviderLdapAuthenticator extends BaseCredentialsAuthentica
         }
 
         bind = await this.safeBind(identity.id, password);
-        await this.safeUnbind();
 
         if (!bind.success) {
             throw new EntityCredentialsInvalidError({ entity: 'user' });
         }
 
-        const account = await this.accountManager.save(identity);
-
-        return account.user;
+        return identity;
     }
 
     protected async bind(user?: string, password?: string) : Promise<void> {

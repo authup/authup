@@ -33,9 +33,9 @@ export interface LdapIdentityProvider extends IdentityProvider, IdentityProvider
     url: string,
 
     /**
-     * The timeout for dialing an LDAP connection.
+     * Milliseconds to wait for the LDAP connection and for each reply.
      *
-     * @default infinity
+     * @default 3000
      */
     timeout?: number,
 

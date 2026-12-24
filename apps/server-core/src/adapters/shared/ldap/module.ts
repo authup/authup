@@ -13,6 +13,8 @@ import ldap from 'ldapjs';
 import type { ILdapClient } from '../../../core/index.ts';
 import type { LdapClientOptions } from './types.ts';
 
+const LDAP_TIMEOUT_DEFAULT = 3_000;
+
 export class LdapClient implements ILdapClient {
     protected options : LdapClientOptions;
 
@@ -20,18 +22,67 @@ export class LdapClient implements ILdapClient {
 
     protected driver : Client;
 
+    protected pending : Set<(error: Error) => void>;
+
+    protected lastError : Error | undefined;
+
     constructor(options: LdapClientOptions) {
+        const timeout = options.timeout || LDAP_TIMEOUT_DEFAULT;
+
         this.options = options;
+        this.pending = new Set();
+        this.lastError = undefined;
         this.tls = this.parseTls(options.tls);
         this.driver = ldap.createClient({
             url: options.url,
             tlsOptions: this.tls,
-            connectTimeout: 3000,
+            timeout,
+            connectTimeout: timeout,
         });
+
+        // ldapjs emits 'error' more than once per connection, and from socket
+        // callbacks no caller can catch: the listener stays for the client's
+        // lifetime and never throws.
+        this.driver.on('error', (error: Error) => this.handleError(error));
+    }
+
+    protected handleError(error: Error) : void {
+        this.lastError = error;
+
+        const pending = [...this.pending];
+
+        this.pending.clear();
+
+        try {
+            this.driver.destroy();
+        } catch {
+            // the connection is given up either way
+        }
+
+        for (const reject of pending) {
+            reject(error);
+        }
     }
 
     async connect() : Promise<void> {
         return new Promise<void>((resolve, reject) => {
+            if (this.lastError) {
+                reject(this.lastError);
+
+                return;
+            }
+
+            const fail = (error: Error) => {
+                this.pending.delete(fail);
+                reject(error);
+            };
+            const succeed = () => {
+                this.pending.delete(fail);
+                resolve();
+            };
+
+            this.pending.add(fail);
+
             const listener = () => {
                 if (this.options.startTLS) {
                     this.driver.starttls(
@@ -39,16 +90,16 @@ export class LdapClient implements ILdapClient {
                         null,
                         (err) => {
                             if (err) {
-                                reject(err);
+                                fail(err);
 
                                 return;
                             }
 
-                            resolve();
+                            succeed();
                         },
                     );
                 } else {
-                    resolve();
+                    succeed();
                 }
             };
 
@@ -60,19 +111,18 @@ export class LdapClient implements ILdapClient {
 
             const errorListener = (error?: Error | null) => {
                 if (error) {
-                    reject(error);
+                    fail(error);
 
                     return;
                 }
 
-                resolve();
+                succeed();
             };
 
             this.driver.connect();
             this.driver.once('connect', listener);
             this.driver.once('timeout', errorListener);
             this.driver.once('connectTimeout', errorListener);
-            this.driver.once('error', errorListener);
             this.driver.once('connectError', errorListener);
         });
     }

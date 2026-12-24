@@ -159,4 +159,45 @@ describe('core/identity/provider/ldap-authentication', () => {
         await expect(authenticator.authenticate('alice', 'password')).resolves.toBe(ctx.user);
         expect(ctx.accountManager.save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ provider: enabled }));
     });
+
+    it('unbinds once when the name lookup rejects', async () => {
+        const provider = createProvider('enabled');
+        const ctx = createContext([provider]);
+        const failure = new Error('LDAP search failed');
+
+        ctx.client.search.mockReset().mockRejectedValue(failure);
+
+        const authenticator = new IdentityProviderLdapAuthenticator({ ...ctx, provider });
+
+        await expect(authenticator.authenticate('alice', 'password')).rejects.toBe(failure);
+        expect(ctx.client.unbind).toHaveBeenCalledTimes(1);
+        expect(ctx.accountManager.save).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a refused bind', (ctx: ReturnType<typeof createContext>) => ctx.client.bind.mockRejectedValue(new Error('LDAP bind failed'))],
+        ['an unknown name', (ctx: ReturnType<typeof createContext>) => ctx.client.search.mockReset().mockResolvedValue([])],
+        ['a successful login', () => undefined],
+        ['an unbind that fails', (ctx: ReturnType<typeof createContext>) => ctx.client.unbind.mockRejectedValue(new Error('LDAP unbind failed'))],
+    ])('unbinds exactly once after %s', async (_label, arrange) => {
+        const provider = createProvider('enabled');
+        const ctx = createContext([provider]);
+
+        arrange(ctx);
+
+        const authenticator = new IdentityProviderLdapAuthenticator({ ...ctx, provider });
+
+        await authenticator.safeAuthenticate('alice', 'password');
+
+        expect(ctx.client.unbind).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands the provider timeout to the client', () => {
+        const provider = { ...createProvider('enabled'), timeout: 1_500 };
+        const ctx = createContext([provider]);
+        const authenticator = new IdentityProviderLdapAuthenticator({ ...ctx, provider });
+
+        expect(authenticator).toBeInstanceOf(IdentityProviderLdapAuthenticator);
+        expect(ctx.clientFactory.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ timeout: 1_500 }));
+    });
 });

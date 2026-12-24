@@ -8,6 +8,9 @@
 import type { LdapTlsOptions } from '@authup/core-kit';
 import { ValidationError } from '@authup/errors';
 import { EventEmitter } from 'node:events';
+import type { AddressInfo, Socket } from 'node:net';
+import { createServer } from 'node:net';
+import process from 'node:process';
 import type { Client } from 'ldapjs';
 import ldap from 'ldapjs';
 import {
@@ -99,4 +102,154 @@ describe('adapters/ldap client', () => {
         })).not.toThrow();
         expect(createClient).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tlsOptions: undefined }));
     });
+
+    it('should keep an error listener after a pending connect was rejected', async () => {
+        const { driver } = mockDriver();
+        const client = new LdapClient({ url: 'ldap://127.0.0.1:1', baseDn: 'dc=example,dc=com' });
+
+        const connecting = client.connect();
+        const first = new Error('first');
+
+        driver.emit('error', first);
+
+        await expect(connecting).rejects.toBe(first);
+        expect(() => driver.emit('error', new Error('second'))).not.toThrow();
+        expect(driver.listenerCount('error')).toEqual(1);
+        expect(driver.destroy).toHaveBeenCalled();
+    });
+
+    it('should absorb an error raised before and after a connect', async () => {
+        const { driver } = mockDriver();
+        const client = new LdapClient({ url: 'ldap://127.0.0.1:1', baseDn: 'dc=example,dc=com' });
+
+        expect(() => driver.emit('error', new Error('early'))).not.toThrow();
+        expect(driver.destroy).toHaveBeenCalledTimes(1);
+
+        await expect(client.connect()).rejects.toThrow('early');
+        expect(driver.connect).not.toHaveBeenCalled();
+    });
+
+    it('should not rethrow when destroying the driver fails', () => {
+        const { driver } = mockDriver();
+        const client = new LdapClient({ url: 'ldap://127.0.0.1:1', baseDn: 'dc=example,dc=com' });
+
+        driver.destroy.mockImplementation(() => {
+            throw new Error('destroy failed');
+        });
+
+        expect(client).toBeInstanceOf(LdapClient);
+        expect(() => driver.emit('error', new Error('late'))).not.toThrow();
+    });
+
+    it.each([
+        ['the configured value', 1_500, 1_500],
+        ['the default for an unset value', undefined, 3_000],
+        ['the default for zero', 0, 3_000],
+    ])('should dial and wait for a reply with %s', (_label, timeout, expected) => {
+        const { createClient } = mockDriver();
+        const client = new LdapClient({
+            url: 'ldap://127.0.0.1:1',
+            baseDn: 'dc=example,dc=com',
+            timeout,
+        });
+
+        expect(client).toBeInstanceOf(LdapClient);
+        expect(createClient).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            timeout: expected,
+            connectTimeout: expected,
+        }));
+    });
+
+    it('should end a bind a server never answers within the timeout and release the socket', async () => {
+        const sockets : Socket[] = [];
+        const server = createServer((socket) => {
+            sockets.push(socket);
+            socket.on('error', () => undefined);
+            socket.resume();
+        });
+
+        await new Promise<void>((resolve) => {
+            server.listen(0, '127.0.0.1', resolve);
+        });
+
+        try {
+            const { port } = server.address() as AddressInfo;
+            const client = new LdapClient({
+                url: `ldap://127.0.0.1:${port}`,
+                baseDn: 'dc=example,dc=com',
+                timeout: 200,
+            });
+
+            await expect(client.bind('cn=admin,dc=example,dc=com', 'password')).rejects.toThrow();
+            await client.unbind().catch(() => undefined);
+
+            await vi.waitFor(() => {
+                expect(sockets).toHaveLength(1);
+                expect(sockets[0].destroyed || sockets[0].readableEnded).toBeTruthy();
+            }, { timeout: 2_000 });
+        } finally {
+            for (const socket of sockets) {
+                socket.destroy();
+            }
+
+            await new Promise<void>((resolve) => {
+                server.close(() => resolve());
+            });
+        }
+    }, 4_000);
+
+    it('should reject a bind and survive a server that keeps sending an unparseable reply', async () => {
+        const sockets : Socket[] = [];
+        // half open: the server keeps writing after the client ended its side
+        const server = createServer({ allowHalfOpen: true }, (socket) => {
+            sockets.push(socket);
+            socket.on('error', () => undefined);
+            socket.once('data', () => {
+                socket.write(Buffer.from([0x30, 0x80]));
+                setTimeout(() => {
+                    if (socket.writable) {
+                        socket.write(Buffer.from([0x00]));
+                    }
+                }, 50);
+            });
+        });
+        const uncaught : unknown[] = [];
+        const record = (error: unknown) => {
+            uncaught.push(error);
+        };
+
+        process.on('uncaughtException', record);
+
+        await new Promise<void>((resolve) => {
+            server.listen(0, '127.0.0.1', resolve);
+        });
+
+        try {
+            const { port } = server.address() as AddressInfo;
+            const client = new LdapClient({
+                url: `ldap://127.0.0.1:${port}`,
+                baseDn: 'dc=example,dc=com',
+                timeout: 500,
+            });
+
+            await expect(client.bind('cn=admin,dc=example,dc=com', 'password')).rejects.toThrow();
+
+            await new Promise<void>((resolve) => {
+                setTimeout(resolve, 200);
+            });
+
+            expect(uncaught).toEqual([]);
+            await expect(client.bind('cn=admin,dc=example,dc=com', 'password')).rejects.toThrow();
+        } finally {
+            process.off('uncaughtException', record);
+
+            for (const socket of sockets) {
+                socket.destroy();
+            }
+
+            await new Promise<void>((resolve) => {
+                server.close(() => resolve());
+            });
+        }
+    }, 4_000);
 });
