@@ -104,7 +104,7 @@ import {
     useRequestParamID,
 } from '../../../request/index.ts';
 import { DQuerySchema } from '../../../decorators/index.ts';
-import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
+import { ForceGlobalScopeMiddleware, ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import type { IdentityProviderControllerContext, IdentityProviderControllerOptions } from './types.ts';
 import { serveEntityStats } from '../stats.ts';
 
@@ -356,7 +356,7 @@ export class IdentityProviderController {
         return sendRedirect(event, authenticator.buildRedirectURL({ state }));
     }
 
-    @DPost('/:id/link-request', [ForceLoggedInMiddleware])
+    @DPost('/:id/link-request', [ForceLoggedInMiddleware, ForceGlobalScopeMiddleware])
     async linkRequest(
         @DPath('id') _id: string,
         @DContext() event: IAppEvent,
@@ -622,7 +622,7 @@ export class IdentityProviderController {
      * The bearer-authenticated half of the link (issue #3439): the account
      * row is written here, for the AUTHENTICATED user, never in the callback.
      */
-    @DPost('/:id/link-confirm', [ForceLoggedInMiddleware])
+    @DPost('/:id/link-confirm', [ForceLoggedInMiddleware, ForceGlobalScopeMiddleware])
     async confirmLink(
         @DPath('id') _id: string,
         @DBody() _data: IdentityProviderLinkConfirmPayload,
