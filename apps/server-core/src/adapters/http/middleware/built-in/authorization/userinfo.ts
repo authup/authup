@@ -8,6 +8,23 @@
 import { readRequestBody } from '@routup/basic/body';
 import type { IAppEvent } from 'routup';
 
+const USERINFO_PATH = '/userinfo';
+
+/**
+ * Whether the path is the userinfo endpoint, trailing slashes aside. A scan
+ * from the end, never a pattern: the path is unauthenticated input and a
+ * pattern over its slashes is quadratic in their number.
+ */
+export function isUserinfoPath(path: string): boolean {
+    let end = path.length;
+
+    while (end > 0 && path.charCodeAt(end - 1) === 47) {
+        end -= 1;
+    }
+
+    return end === USERINFO_PATH.length && path.startsWith(USERINFO_PATH);
+}
+
 /**
  * RFC 6750 §2.2: the access token as a form parameter. Only the userinfo
  * endpoint takes it, where OpenID Connect Core 5.3.1 names it.
@@ -15,8 +32,8 @@ import type { IAppEvent } from 'routup';
 export async function readUserInfoBodyToken(event: IAppEvent): Promise<string | undefined> {
     if (
         event.request.method !== 'POST' ||
-        event.path.replace(/\/+$/, '') !== '/userinfo' ||
-        !event.headers.get('content-type')?.toLowerCase().startsWith('application/x-www-form-urlencoded')
+        !event.headers.get('content-type')?.toLowerCase().startsWith('application/x-www-form-urlencoded') ||
+        !isUserinfoPath(event.path)
     ) {
         return undefined;
     }
