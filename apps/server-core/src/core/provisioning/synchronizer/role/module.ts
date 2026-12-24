@@ -196,11 +196,11 @@ export class RoleProvisioningSynchronizer extends BaseProvisioningSynchronizer<R
                 this.globalPermissions.has(p.name));
         }
 
-        if (relations.globalPermissionsExclude && relations.globalPermissionsExclude.length > 0) {
+        if (relations.globalPermissionsExcluded && relations.globalPermissionsExcluded.length > 0) {
             // names only: `*` is no exclusion, and resolving it here would
             // take every binding of the role away
             const excludeSet = new Set(
-                relations.globalPermissionsExclude
+                relations.globalPermissionsExcluded
                     .map((name) => name.trim().toLowerCase())
                     .filter((name) => name !== '*'),
             );

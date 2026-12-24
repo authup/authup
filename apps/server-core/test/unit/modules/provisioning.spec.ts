@@ -323,7 +323,7 @@ describe('app/modules/provisioning', () => {
 
         expect(await readBinding(realmAdmin.id, declared.id)).toMatchObject({ realmScope: 'own' });
 
-        await boot({ globalPermissionsExclude: ['declared_4191'] });
+        await boot({ globalPermissionsExcluded: ['declared_4191'] });
 
         expect(await readBinding(realmAdmin.id, declared.id)).toBeNull();
     });

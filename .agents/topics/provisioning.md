@@ -175,7 +175,7 @@ names of the merged provisioning data (the role synchronizer's `globalPermission
 through the API is therefore bound by its creator, never by a boot, which is
 also what `PermissionService.assignToRealmAdminRoles` does on create. A
 permission-side flag was rejected: the rule would spread over every entry and
-need a column for the API path. `globalPermissionsExclude` removes an existing
+need a column for the API path. `globalPermissionsExcluded` removes an existing
 binding and a `globalPermissionsRealmScopeOverrides` name rewrites its reach;
 the role's default reach is never reasserted, so a binding no key names keeps
 what an administrator set.

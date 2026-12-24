@@ -18,7 +18,7 @@ export type RoleProvisioningRelations = PathProvisioningRelations & {
     /**
      * Exclude these permission names from globalPermissions wildcard resolution.
      */
-    globalPermissionsExclude?: string[],
+    globalPermissionsExcluded?: string[],
 
     /**
      * Narrow the `*` wildcard of globalPermissions to the global permissions

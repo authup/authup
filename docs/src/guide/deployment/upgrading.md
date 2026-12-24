@@ -15,9 +15,9 @@ provisioning file declares. A global permission created through the API is
 bound to `realm_admin` only by a role-permission its creator writes.
 
 - Bindings that exist are kept. Remove one with `DELETE /role-permissions/:id`,
-  or list the permission under `globalPermissionsExclude` of `realm_admin` in a
+  or list the permission under `globalPermissionsExcluded` of `realm_admin` in a
   provisioning file.
-- `globalPermissionsExclude` and `globalPermissionsRealmScopeOverrides` are now
+- `globalPermissionsExcluded` and `globalPermissionsRealmScopeOverrides` are now
   applied to existing bindings of a role whose relations provisioning applies:
   an excluded permission is unbound and an overridden reach is rewritten on
   every start. For `realm_admin` this includes the built-in lists, so a reach
@@ -25,6 +25,13 @@ bound to `realm_admin` only by a role-permission its creator writes.
   `own`.
 
 See [Provisioning](./provisioning.md#limiting-what-realm_admin-receives).
+
+### `globalPermissionsExclude` is renamed to `globalPermissionsExcluded`
+
+The role relation of a provisioning file that keeps permissions out of a `'*'`
+wildcard is now `globalPermissionsExcluded`. A file that still uses the old key
+is refused at start with a message naming the new one. It also refuses `'*'` as
+an entry: an exclusion names permissions.
 
 ### A blank `USER_ADMIN_PASSWORD` or `CLIENT_SYSTEM_SECRET` refuses the start
 

@@ -499,7 +499,7 @@ in addition. List it as well if the permission should still require a grant.
 | `path`                             | `string`                | Full path of the [folder](#path) the role is filed under, in the realm of the role (a global folder for a global role). |
 | `globalPath`                       | `string`                | Full path of a global folder, instead of `path`. |
 | `globalPermissions`                | `string[]`              | Permission names to assign (global scope). `'*'` = all.                             |
-| `globalPermissionsExclude`         | `string[]`              | Permission names to exclude when using `'*'` wildcard in `globalPermissions`.        |
+| `globalPermissionsExcluded`         | `string[]`              | Permission names to exclude when using `'*'` wildcard in `globalPermissions`.        |
 | `globalPermissionsDeclaredOnly`    | `boolean`               | Narrows the `'*'` wildcard to the global permissions the provisioning data declares. A permission created through the API is then bound only when it is named. |
 | `globalPermissionsRealmScope`      | `string`                | Default `realmScope` (`own`, `ownOrNull`, `any`) stamped on each `globalPermissions` junction entry. |
 | `globalPermissionsRealmScopeOverrides` | `Record<string, string[]>` | Per-permission `realmScope` overrides. Key = `realmScope` value, value = permission names. |
@@ -1091,7 +1091,7 @@ roles:
         - '*'       # assigns every permission in the same realm
 ```
 
-Use `globalPermissionsExclude` to exclude specific permissions from a wildcard,
+Use `globalPermissionsExcluded` to exclude specific permissions from a wildcard,
 `globalPermissionsRealmScope` to set the default junction `realmScope`,
 and `globalPermissionsRealmScopeOverrides` to override the scope for specific permissions:
 
@@ -1101,7 +1101,7 @@ roles: [
         attributes: { name: 'realm_admin', builtIn: true },
         relations: {
             globalPermissions: ['*'],
-            globalPermissionsExclude: ['realm_create', 'realm_update', 'realm_delete'],
+            globalPermissionsExcluded: ['realm_create', 'realm_update', 'realm_delete'],
             globalPermissionsRealmScope: 'own',
             globalPermissionsRealmScopeOverrides: {
                 ownOrNull: [
@@ -1142,7 +1142,7 @@ roles:
   - attributes:
       name: realm_admin
     relations:
-      globalPermissionsExclude:
+      globalPermissionsExcluded:
         - catalog_manage          # never held by realm_admin
       globalPermissionsRealmScopeOverrides:
         own:

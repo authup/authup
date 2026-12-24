@@ -297,7 +297,7 @@ describe('core/provisioning/synchronizer/role', () => {
                 attributes: { name: 'ops', realmId },
                 relations: {
                     globalPermissions: ['*'],
-                    globalPermissionsExclude: ['realm_update'],
+                    globalPermissionsExcluded: ['realm_update'],
                 },
             } as RoleProvisioningEntity);
 
@@ -323,7 +323,7 @@ describe('core/provisioning/synchronizer/role', () => {
                 attributes: { name: 'ops', realmId },
                 relations: {
                     globalPermissions: ['*'],
-                    globalPermissionsExclude: ['*'],
+                    globalPermissionsExcluded: ['*'],
                 },
             } as RoleProvisioningEntity);
 
@@ -360,7 +360,7 @@ describe('core/provisioning/synchronizer/role', () => {
                 attributes: { name: 'ops', realmId },
                 relations: {
                     globalPermissions: ['*'],
-                    globalPermissionsExclude: ['realm_update'],
+                    globalPermissionsExcluded: ['realm_update'],
                 },
             } as RoleProvisioningEntity);
 
