@@ -1,5 +1,45 @@
 # Changelog
 
+## [1.0.0-beta.83](https://github.com/authup/authup/compare/v1.0.0-beta.82...v1.0.0-beta.83) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server-core:** require the global scope for own-account routes ([#4199](https://github.com/authup/authup/issues/4199))
+* adopt repoly for the repositories and the attribute store ([#4188](https://github.com/authup/authup/issues/4188))
+
+### Features
+
+* **client-web-admin:** define the admin area once, with own tabs and plain labels ([#4185](https://github.com/authup/authup/issues/4185)) ([414fe1a](https://github.com/authup/authup/commit/414fe1ad782dcbfd9cf46283e7ad039c084571cd))
+* **server-core:** adopt the bulk writes and the atomic removal of repoly 0.2.0 ([#4192](https://github.com/authup/authup/issues/4192)) ([e45d577](https://github.com/authup/authup/commit/e45d577e0970b3a14a4aff2a1d16af2c2f3bd692))
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group across 1 directory with 14 updates ([#4194](https://github.com/authup/authup/issues/4194)) ([2e995ef](https://github.com/authup/authup/commit/2e995ef644c5248f8748f4c3112423c14e95fed5))
+* **deps:** bump the minorandpatch group with 2 updates ([#4170](https://github.com/authup/authup/issues/4170)) ([4ce5bb2](https://github.com/authup/authup/commit/4ce5bb2ba76a0eb252cdc108122c1279ad0ce05f))
+* **server-core:** require the global scope for own-account routes ([#4199](https://github.com/authup/authup/issues/4199)) ([83f7775](https://github.com/authup/authup/commit/83f7775b81110e861910f84b8032055539be3ffe))
+
+
+### Code Refactoring
+
+* adopt repoly for the repositories and the attribute store ([#4188](https://github.com/authup/authup/issues/4188)) ([6d53a1a](https://github.com/authup/authup/commit/6d53a1a51e63f530ba4e991b0dd128366cb389b7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/access bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/client-web-kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/core-http-kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/core-kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/core-realtime-kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/errors bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/i18n bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/specs bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+
 ## [1.0.0-beta.82](https://github.com/authup/authup/compare/v1.0.0-beta.81...v1.0.0-beta.82) (2026-12-21)
 
 

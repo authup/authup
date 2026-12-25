@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.0.0-beta.83](https://github.com/authup/authup/compare/v1.0.0-beta.82...v1.0.0-beta.83) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* adopt repoly for the repositories and the attribute store ([#4188](https://github.com/authup/authup/issues/4188))
+
+### Bug Fixes
+
+* ensure consistent version for release ([eed7d2f](https://github.com/authup/authup/commit/eed7d2f5e2e3ca6cd5cb9e52d40ea956be07c8ed))
+
+
+### Code Refactoring
+
+* adopt repoly for the repositories and the attribute store ([#4188](https://github.com/authup/authup/issues/4188)) ([6d53a1a](https://github.com/authup/authup/commit/6d53a1a51e63f530ba4e991b0dd128366cb389b7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/access bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/core-kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/server-kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+
 ## [1.0.0-beta.82](https://github.com/authup/authup/compare/v1.0.0-beta.81...v1.0.0-beta.82) (2026-12-21)
 
 
