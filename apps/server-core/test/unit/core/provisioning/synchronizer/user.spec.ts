@@ -34,6 +34,7 @@ import { ProvisioningEntityStrategyType } from '../../../../../src/core/provisio
 import { UserProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/user/module.ts';
 import { FakePathRepository } from '../../entities/path/fake-repository.ts';
 import { FakeUserRepository } from '../../entities/user/fake-repository.ts';
+import { FakeSessionManager } from '../../helpers/fake-session-manager.ts';
 
 describe('core/provisioning/synchronizer/user', () => {
     const realmId = randomUUID();
@@ -42,6 +43,7 @@ describe('core/provisioning/synchronizer/user', () => {
     let pathRepository: FakePathRepository;
     let roleRepository: MemoryEntityRepository<Role>;
     let userRoleRepository: MemoryEntityRepository<UserRole>;
+    let sessionManager: FakeSessionManager;
     let synchronizer: UserProvisioningSynchronizer;
 
     beforeEach(() => {
@@ -49,7 +51,9 @@ describe('core/provisioning/synchronizer/user', () => {
         pathRepository = new FakePathRepository();
         roleRepository = new MemoryEntityRepository<Role>();
         userRoleRepository = new MemoryEntityRepository<UserRole>();
+        sessionManager = new FakeSessionManager();
         synchronizer = new UserProvisioningSynchronizer({
+            sessionManager,
             userRepository,
             pathRepository,
             userRoleRepository: userRoleRepository as
@@ -259,6 +263,51 @@ describe('core/provisioning/synchronizer/user', () => {
                 type: ProvisioningEntityStrategyType.MERGE,
                 attributes: ['displayName'],
             })).toEqual(hash);
+        });
+
+        it.each(strategies)('should end the sessions of a user whose password it rewrites under $type $attributes', async (strategy) => {
+            const user = userRepository.seed({
+                name: 'alice',
+                realmId,
+                password: await credentialsService.protect('first-password'),
+            });
+
+            await synchronize('second-password', strategy);
+
+            expect(sessionManager.revokeByOwnerCalls).toEqual([{ sub: user.id, subKind: 'user' }]);
+        });
+
+        it.each(strategies)('should keep the sessions of a user whose password is unchanged under $type $attributes', async (strategy) => {
+            userRepository.seed({
+                name: 'alice',
+                realmId,
+                password: await credentialsService.protect('first-password'),
+            });
+
+            await synchronize('first-password', strategy);
+
+            expect(sessionManager.revokeByOwnerCalls).toHaveLength(0);
+        });
+
+        it('should revoke nothing under a selective merge that does not list the password', async () => {
+            userRepository.seed({
+                name: 'alice',
+                realmId,
+                password: await credentialsService.protect('first-password'),
+            });
+
+            await synchronize('second-password', {
+                type: ProvisioningEntityStrategyType.MERGE,
+                attributes: ['displayName'],
+            });
+
+            expect(sessionManager.revokeByOwnerCalls).toHaveLength(0);
+        });
+
+        it('should revoke nothing for a user it creates', async () => {
+            await synchronize('first-password');
+
+            expect(sessionManager.revokeByOwnerCalls).toHaveLength(0);
         });
     });
 });

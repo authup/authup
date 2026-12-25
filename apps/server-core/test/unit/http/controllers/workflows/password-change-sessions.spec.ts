@@ -13,7 +13,8 @@ import {
     it,
 } from 'vitest';
 import { Client as HTTPClient } from '@authup/core-http-kit';
-import { PermissionName } from '@authup/core-kit';
+import { PermissionName, REALM_MASTER_NAME } from '@authup/core-kit';
+import { ProvisionerModule } from '../../../../../src/app/index.ts';
 import { createFakeUser, httpRequest } from '../../../../utils/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 
@@ -76,6 +77,36 @@ describe('password change ends the other sessions', () => {
         const session = await login(user.name, password);
 
         await suite.client.user.update(user.id, { password: 'admin-change-after-password' });
+
+        expect((await refresh(session.refresh_token!)).status).toEqual(400);
+        expect((await me(session.access_token)).status).toEqual(401);
+    });
+
+    it('a provisioning pass rewriting the password ends every session', async () => {
+        const password = 'provisioned-before-password';
+        const { data: user } = await suite.client.user.create(createFakeUser({ password }));
+
+        const session = await login(user.name, password);
+
+        const provision = (declared: string) => new ProvisionerModule([{
+            load: async () => ({
+                realms: [{
+                    attributes: { name: REALM_MASTER_NAME },
+                    relations: {
+                        users: [{
+                            strategy: { type: 'merge', attributes: ['password'] },
+                            attributes: { name: user.name, password: declared },
+                        }],
+                    },
+                }],
+            }),
+        }]).setup(suite.container);
+
+        await provision(password);
+
+        expect((await me(session.access_token)).status).toEqual(200);
+
+        await provision('provisioned-after-password');
 
         expect((await refresh(session.refresh_token!)).status).toEqual(400);
         expect((await me(session.access_token)).status).toEqual(401);
