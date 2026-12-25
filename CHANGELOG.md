@@ -3,6 +3,50 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.0-beta.83](https://github.com/authup/authup/compare/v1.0.0-beta.82...v1.0.0-beta.83) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server-core:** require the global scope for own-account routes ([#4199](https://github.com/authup/authup/issues/4199))
+* `RecordTarget.owner` is now `RecordTarget.client`: the argument of `evaluateRecord`, `evaluateRecordOneOf`, `reachesRecord`, `reachesRecordOneOf`, each target of `evaluateRecordUpdate` and the result of the `recordTarget` callback of `readScoped`. The `owner` resolver of `AbstractEntityService.evaluateUpdate` in `@authup/server-kit` is `client` as well.
+* **server-core:** the role relation globalPermissionsExclude of a provisioning file is now globalPermissionsExcluded. A file using the old key is refused at start.
+* adopt repoly for the repositories and the attribute store ([#4188](https://github.com/authup/authup/issues/4188))
+
+### Features
+
+* adopt confinity 3.0.0 features ([#4173](https://github.com/authup/authup/issues/4173)) ([b04cbc8](https://github.com/authup/authup/commit/b04cbc81bf21612ce0a19cc014fb3af937320d72)), refs [#4171](https://github.com/authup/authup/issues/4171)
+* **client-web-admin:** add the admin package with sections and host context ([#4176](https://github.com/authup/authup/issues/4176)) ([6d79938](https://github.com/authup/authup/commit/6d79938fb30c64e04fdf7d0c148531689c037f8c))
+* **client-web-admin:** add the route builder and move five sections' pages ([#4181](https://github.com/authup/authup/issues/4181)) ([9d29860](https://github.com/authup/authup/commit/9d298606fff3fd2380f62165953a09b53c512fd1))
+* **client-web-admin:** boot a whole admin console with createAdminConsole ([#4187](https://github.com/authup/authup/issues/4187)) ([2f6e85e](https://github.com/authup/authup/commit/2f6e85ed25965619b931461c9c2db8a2d2138c86))
+* **client-web-admin:** define the admin area once, with own tabs and plain labels ([#4185](https://github.com/authup/authup/issues/4185)) ([414fe1a](https://github.com/authup/authup/commit/414fe1ad782dcbfd9cf46283e7ad039c084571cd))
+* **client-web-components-theme:** style the admin page headings by default ([#4186](https://github.com/authup/authup/issues/4186)) ([dc2b38a](https://github.com/authup/authup/commit/dc2b38abf08ebf16df33d9e8c965a9c19a984013))
+* **client-web-kit:** check a permission against a record's realm ([#4161](https://github.com/authup/authup/issues/4161)) ([fb426d3](https://github.com/authup/authup/commit/fb426d3e65effddcbff56761ea97c42349e6e265))
+* **client-web-kit:** pick up a login made in another tab ([#4164](https://github.com/authup/authup/issues/4164)) ([fb426d3](https://github.com/authup/authup/commit/fb426d3e65effddcbff56761ea97c42349e6e265))
+* **server-core:** adopt the bulk writes and the atomic removal of repoly 0.2.0 ([#4192](https://github.com/authup/authup/issues/4192)) ([e45d577](https://github.com/authup/authup/commit/e45d577e0970b3a14a4aff2a1d16af2c2f3bd692))
+* **server-core:** bind realm_admin only to declared global permissions ([#4195](https://github.com/authup/authup/issues/4195)) ([214dfcf](https://github.com/authup/authup/commit/214dfcfb3c039496f4b716e34f569bb1adb1cb6a))
+* **server-core:** keep names and request metadata out of the refresh token ([#4169](https://github.com/authup/authup/issues/4169)) ([414d74b](https://github.com/authup/authup/commit/414d74ba7a98eb35ead39e86a3123c1a2c6902a9))
+
+
+### Bug Fixes
+
+* **client-web-admin:** support a Nuxt host ([#4184](https://github.com/authup/authup/issues/4184)) ([6349be6](https://github.com/authup/authup/commit/6349be662e98c74aa13397e83c03bf5e33a9eca7))
+* **client-web-kit:** end a session only on a refused refresh grant ([#4165](https://github.com/authup/authup/issues/4165)) ([fb426d3](https://github.com/authup/authup/commit/fb426d3e65effddcbff56761ea97c42349e6e265))
+* **deps:** bump the minorandpatch group across 1 directory with 14 updates ([#4194](https://github.com/authup/authup/issues/4194)) ([2e995ef](https://github.com/authup/authup/commit/2e995ef644c5248f8748f4c3112423c14e95fed5))
+* **deps:** bump the minorandpatch group with 2 updates ([#4170](https://github.com/authup/authup/issues/4170)) ([4ce5bb2](https://github.com/authup/authup/commit/4ce5bb2ba76a0eb252cdc108122c1279ad0ce05f))
+* **deps:** bump the minorandpatch group with 2 updates ([#4203](https://github.com/authup/authup/issues/4203)) ([fc1426a](https://github.com/authup/authup/commit/fc1426ae352bd64641953fd36bdd544c49246f29))
+* ensure consistent version for release ([eed7d2f](https://github.com/authup/authup/commit/eed7d2f5e2e3ca6cd5cb9e52d40ea956be07c8ed))
+* gate collection reads once and rename the record owner to client ([#4196](https://github.com/authup/authup/issues/4196)) ([a38afc6](https://github.com/authup/authup/commit/a38afc6d2bca08bc085d4b9c0f8399a39ad033de))
+* harden the userinfo path check, session-token list and password recovery ([#4200](https://github.com/authup/authup/issues/4200)) ([abb2f03](https://github.com/authup/authup/commit/abb2f03812837fa38df7e1691d100b05154eb985))
+* **server-core:** keep a misbehaving LDAP provider from ending the process ([#4198](https://github.com/authup/authup/issues/4198)) ([2130755](https://github.com/authup/authup/commit/213075594e0859be288b832604d4dea166c37ea7))
+* **server-core:** load record check columns for joined user rows and the stored row of a write ([#4175](https://github.com/authup/authup/issues/4175)) ([615e071](https://github.com/authup/authup/commit/615e0713e4c8f52c9d6f22f6a4495704e4fc704a))
+* **server-core:** require the global scope for own-account routes ([#4199](https://github.com/authup/authup/issues/4199)) ([83f7775](https://github.com/authup/authup/commit/83f7775b81110e861910f84b8032055539be3ffe))
+
+
+### Code Refactoring
+
+* adopt repoly for the repositories and the attribute store ([#4188](https://github.com/authup/authup/issues/4188)) ([6d53a1a](https://github.com/authup/authup/commit/6d53a1a51e63f530ba4e991b0dd128366cb389b7))
+
 ## [1.0.0-beta.82](https://github.com/authup/authup/compare/v1.0.0-beta.81...v1.0.0-beta.82) (2026-12-21)
 
 

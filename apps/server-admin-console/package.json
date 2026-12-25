@@ -1,7 +1,7 @@
 {
     "name": "@authup/server-admin-console",
     "type": "module",
-    "version": "1.0.0-beta.82",
+    "version": "1.0.0-beta.83",
     "description": "The service that serves the Authup admin console with its runtime configuration and theme.",
     "license": "AGPL-3.0-only",
     "bin": {
@@ -52,10 +52,10 @@
     },
     "homepage": "https://github.com/authup/authup#readme",
     "dependencies": {
-        "@authup/client-admin-console": "^1.0.0-beta.82",
-        "@authup/kit": "^1.0.0-beta.82",
-        "@authup/server-config": "^1.0.0-beta.82",
-        "@authup/server-console-kit": "^1.0.0-beta.82",
+        "@authup/client-admin-console": "^1.0.0-beta.83",
+        "@authup/kit": "^1.0.0-beta.83",
+        "@authup/server-config": "^1.0.0-beta.83",
+        "@authup/server-console-kit": "^1.0.0-beta.83",
         "@ebec/http": "^4.3.2",
         "@routup/assets": "^6.3.0",
         "@routup/basic": "^3.3.0",

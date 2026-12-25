@@ -1,7 +1,7 @@
 {
     "name": "@authup/server-adapter-node",
     "type": "module",
-    "version": "1.0.0-beta.82",
+    "version": "1.0.0-beta.83",
     "description": "Authenticate Node http and Express requests with Authup access tokens.",
     "exports": {
         "./package.json": "./package.json",
@@ -53,10 +53,10 @@
     },
     "homepage": "https://github.com/authup/authup#readme",
     "dependencies": {
-        "@authup/server-adapter-kit": "^1.0.0-beta.82"
+        "@authup/server-adapter-kit": "^1.0.0-beta.83"
     },
     "devDependencies": {
-        "@authup/errors": "^1.0.0-beta.82",
+        "@authup/errors": "^1.0.0-beta.83",
         "vitest": "^5.1.1"
     },
     "publishConfig": {
