@@ -207,6 +207,20 @@ An LDAP provider dials its `url` (`ldap://` or `ldaps://`) on every login.
 | `minVersion`, `maxVersion` | `TLSv1.2` or `TLSv1.3`. |
 | `ciphers` | An OpenSSL cipher list. |
 
+### Outbound addresses and mapping patterns
+
+Authup calls the addresses a provider is configured with (the token and
+userinfo URLs, an LDAP server) from the server, as they are written. The same
+holds for a client's back-channel logout URL. Which hosts the server can reach
+is the operator's network policy: restrict outbound traffic there if
+administrators of a realm should not be able to point Authup at internal
+services.
+
+An attribute or role mapping whose source value is a regular expression is
+evaluated inside the server process during login. Grant the permissions to
+manage identity providers and their mappings only to administrators you trust
+with that.
+
 ## Troubleshooting
 
 **"The login request is unknown or expired."** The browser did not present the

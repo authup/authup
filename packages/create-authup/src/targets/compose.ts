@@ -16,6 +16,27 @@ import {
 
 const DOCS_URL = 'https://authup.org/guide/deployment';
 
+// What every location proxied to the API sets. One fragment, since TRUST_PROXY counts this nginx as a hop on every
+// request: a location without it would pass a caller's own X-Forwarded-For through as the address authup reads.
+const NGINX_API_PROXY = `        proxy_set_header Host               $host;
+        proxy_set_header X-Real-IP          $remote_addr;
+        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto  $scheme;
+        proxy_set_header X-Forwarded-Tls-Client-Cert "";
+        proxy_pass                          http://authup_api;`;
+
+function nginxApiLocation(location: string): string {
+    return `    location ${location} {\n${NGINX_API_PROXY}\n    }`;
+}
+
+// The sign-in pair stays on the API.
+const NGINX_API_EXACT_LOCATIONS = [
+    '= /console/admin/login/start',
+    '= /console/admin/callback',
+    '= /console/account/login/start',
+    '= /console/account/callback',
+];
+
 const NGINX_CONF = `# Written by npm create authup: the console split's routing, ${DOCS_URL}/console-replicas
 # TLS, if any, terminates in front of this proxy; X-Forwarded-Proto is passed through as the scheme it sees.
 upstream authup_api             { server authup:3000; }
@@ -30,10 +51,7 @@ server {
     absolute_redirect off;
 
     # The sign-in pair stays on the API. Exact matches, so they win over the prefix rules below.
-    location = /console/admin/login/start   { proxy_pass http://authup_api; }
-    location = /console/admin/callback      { proxy_pass http://authup_api; }
-    location = /console/account/login/start { proxy_pass http://authup_api; }
-    location = /console/account/callback    { proxy_pass http://authup_api; }
+${NGINX_API_EXACT_LOCATIONS.map((location) => nginxApiLocation(location)).join('\n\n')}
 
     location /console/auth/ {
         rewrite ^/console/auth(/.*)$ $1 break;
@@ -59,14 +77,7 @@ server {
         proxy_pass                          http://authup_account_console;
     }
 
-    location / {
-        proxy_set_header Host               $host;
-        proxy_set_header X-Real-IP          $remote_addr;
-        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto  $scheme;
-        proxy_set_header X-Forwarded-Tls-Client-Cert "";
-        proxy_pass                          http://authup_api;
-    }
+${nginxApiLocation('/')}
 }
 `;
 

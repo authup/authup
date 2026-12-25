@@ -31,6 +31,9 @@ const COMPOSE_LINES = ['compose', URL_ANSWER, '', '', 'db-secret', '', '', 'admi
 // target, url, database, registration, recovery, admin password, redis
 const SQLITE_LINES = ['bare-metal', URL_ANSWER, 'sqlite', '', '', 'admin-secret', ''];
 
+// target, url, database, registration, recovery, admin password, redis, redis url
+const SQLITE_REDIS_PASSWORD_LINES = [...SQLITE_LINES.slice(0, -1), 'y', 'redis://:redis-secret@127.0.0.1:6379'];
+
 type RunResult = {
     code: number | null,
     stdout: string,
@@ -163,7 +166,8 @@ describe('create-authup bin', () => {
         expect(result.code).toEqual(0);
         // the passwords live in .env; docker-compose.yml carries only ${...} references
         expect(fs.statSync(path.join(cwd, '.env')).mode & 0o777).toEqual(0o600);
-        expect(fs.statSync(path.join(cwd, 'docker-compose.yml')).mode & 0o777).not.toEqual(0o600);
+        // a file without a password gets whatever the umask leaves, which may itself be owner-only
+        expect(fs.statSync(path.join(cwd, 'docker-compose.yml')).mode & 0o777).toEqual(0o666 & ~process.umask());
 
         // an overwrite has to reset the mode: writeFileSync's mode applies to a file it creates
         fs.chmodSync(path.join(cwd, '.env'), 0o644);
@@ -172,5 +176,19 @@ describe('create-authup bin', () => {
 
         expect(forced.code).toEqual(0);
         expect(fs.statSync(path.join(cwd, '.env')).mode & 0o777).toEqual(0o600);
+    }, TIMEOUT);
+    it.skipIf(process.platform === 'win32')('should write authup.yml owner-only when it carries a redis password', async () => {
+        const plain = createTempDir();
+
+        expect((await runWizard(plain, [...SQLITE_LINES.slice(0, -1), 'y', ''])).code).toEqual(0);
+        expect(fs.readFileSync(path.join(plain, 'authup.yml'), 'utf8')).toContain('redis://127.0.0.1:6379');
+        expect(fs.statSync(path.join(plain, 'authup.yml')).mode & 0o777).toEqual(0o666 & ~process.umask());
+
+        const cwd = createTempDir();
+        const result = await runWizard(cwd, SQLITE_REDIS_PASSWORD_LINES);
+
+        expect(result.code).toEqual(0);
+        expect(fs.readFileSync(path.join(cwd, 'authup.yml'), 'utf8')).toContain('redis-secret');
+        expect(fs.statSync(path.join(cwd, 'authup.yml')).mode & 0o777).toEqual(0o600);
     }, TIMEOUT);
 });

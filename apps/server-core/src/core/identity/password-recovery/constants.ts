@@ -10,3 +10,9 @@
  * `reset_expires` timestamp and the expiry note in the reset mail.
  */
 export const PASSWORD_RESET_EXPIRES_IN_MINUTES = 30;
+
+/**
+ * Seconds an account waits between two reset mails. A request inside the
+ * window sends nothing and leaves the pending code in place.
+ */
+export const PASSWORD_RESET_COOLDOWN_SECONDS = 60;

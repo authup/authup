@@ -34,6 +34,11 @@ export type PasswordForgotResult = {
     resetExpires: string,
 };
 
+export type PasswordResetState = {
+    resetHash: string | null,
+    resetExpires: string | null,
+};
+
 export type PasswordResetResult = {
     resetAt: string,
 };

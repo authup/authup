@@ -372,7 +372,37 @@ describe('renderCompose', () => {
 
         expect(conf).toContain('upstream authup_api             { server authup:3000; }');
         expect(conf).toContain('upstream authup_admin_console   { server authup-console:3021; }');
-        expect(conf).toContain('location = /console/admin/login/start   { proxy_pass http://authup_api; }');
+
+        const forwarded = [
+            'proxy_set_header Host               $host;',
+            'proxy_set_header X-Real-IP          $remote_addr;',
+            'proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;',
+            'proxy_set_header X-Forwarded-Proto  $scheme;',
+            'proxy_set_header X-Forwarded-Tls-Client-Cert "";',
+            'proxy_pass                          http://authup_api;',
+        ];
+        const locationBlock = (location: string) => {
+            const start = conf.indexOf(`    location ${location} {\n`);
+
+            expect(start, `no block for ${location}`).toBeGreaterThan(-1);
+
+            return conf.slice(start, conf.indexOf('\n    }\n', start))
+                .split('\n')
+                .slice(1)
+                .map((line) => line.trim());
+        };
+
+        expect(locationBlock('/')).toEqual(forwarded);
+
+        for (const location of [
+            '= /console/admin/login/start',
+            '= /console/admin/callback',
+            '= /console/account/login/start',
+            '= /console/account/callback',
+        ]) {
+            expect(locationBlock(location), location).toEqual(forwarded);
+        }
+
         expect(conf).toContain('rewrite ^/console/account(/.*)$ $1 break;');
         expect(conf).toContain('absolute_redirect off;');
         expect(conf).not.toContain('${');

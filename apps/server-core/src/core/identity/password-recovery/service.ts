@@ -29,14 +29,15 @@ import type {
     PasswordRecoveryServiceContext,
     PasswordRecoveryServiceOptions,
     PasswordResetResult,
+    PasswordResetState,
 } from './types.ts';
 import type { IMailClient, IMailTemplateRenderer } from '../../mail/types.ts';
 import { MailTemplateName } from '../../mail/index.ts';
 import type { IEventService, IRealmRepository, IUserRepository } from '../../entities/index.ts';
 import type { IdentityWorkflowContext } from '../types.ts';
 import type { ISessionManager } from '../../authentication/session/types.ts';
-import { PASSWORD_RESET_EXPIRES_IN_MINUTES } from './constants.ts';
-import type { Realm } from '@authup/core-kit';
+import { PASSWORD_RESET_COOLDOWN_SECONDS, PASSWORD_RESET_EXPIRES_IN_MINUTES } from './constants.ts';
+import type { Realm, User } from '@authup/core-kit';
 import { resolveRealmFeature } from '../../entities/realm/settings.ts';
 
 export class PasswordRecoveryService implements IPasswordRecoveryService {
@@ -100,9 +101,21 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
         // the code is mailed, only its digest is stored, so reading the table
         // yields nothing that resets a password.
         const resetCode = randomBytes(32).toHex();
+        const resetHash = digestSHA256(resetCode);
 
-        // the mail goes out before the code is stored: a send that fails
-        // leaves the account as it was, with nothing to take back.
+        // the code is stored before the mail goes out, under the lock of the
+        // row: of requests arriving together one stores its code, and the
+        // others find it inside the cooldown.
+        const claim = await this.claimReset(entity.id, { resetHash, resetExpires });
+
+        // inside the cooldown nothing is sent or written, and the answer is
+        // the one an unknown account gets.
+        if (!claim) {
+            return { resetExpires };
+        }
+
+        const { entity: merged, previous } = claim;
+
         try {
             // realmId MUST ride the link: resetPassword resolves the realm
             // from the request and filters the lookup by it, so a realm-less
@@ -111,7 +124,7 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
             const resetUrl = this.options.publicUrl ?
                 `${this.options.publicUrl.replace(/\/+$/, '')}/password-reset` +
                 `?token=${encodeURIComponent(resetCode)}` +
-                `&realmId=${encodeURIComponent(entity.realmId)}` :
+                `&realmId=${encodeURIComponent(merged.realmId)}` :
                 undefined;
 
             const mail = await this.mailTemplateRenderer.render({
@@ -125,19 +138,16 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
             });
 
             await this.mailClient.send({
-                to: entity.email,
+                to: merged.email,
                 ...mail,
             });
         } catch {
+            // a code nobody received is taken back: the account holds what
+            // it held before the request.
+            await this.releaseReset(merged.id, resetHash, previous);
+
             throw new ValidationError('Password recovery failed. Could not send reset email.');
         }
-
-        const merged = this.repository.merge(entity, {
-            resetExpires,
-            resetHash: digestSHA256(resetCode),
-        });
-
-        await this.repository.save(merged);
 
         await this.eventService?.record({
             scope: EventScope.IDENTITY,
@@ -152,6 +162,67 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
         });
 
         return { resetExpires: merged.resetExpires! };
+    }
+
+    /**
+     * Store a new code on the account unless one was issued inside the
+     * cooldown, and answer the row with what it held before.
+     */
+    protected async claimReset(
+        id: string,
+        next: PasswordResetState,
+    ): Promise<{ entity: User, previous: PasswordResetState } | null> {
+        return this.repository.transaction(async (repository) => {
+            // the locking read comes first; the recovery columns are read
+            // after it, since a plain lookup does not select them.
+            const locked = await repository.findOneBy({ id });
+            const current = locked ? await repository.findOneByWithEmail({ id }) : null;
+
+            if (!current || this.isResetCoolingDown(current)) {
+                return null;
+            }
+
+            const previous: PasswordResetState = {
+                resetHash: current.resetHash ?? null,
+                resetExpires: current.resetExpires ?? null,
+            };
+
+            const entity = await repository.save(repository.merge(current, next));
+
+            return { entity, previous };
+        }, { lock: 'write-non-key' });
+    }
+
+    /**
+     * Put back what the account held before a code that was never mailed,
+     * unless the row has moved on since (a reset, a new password).
+     */
+    protected async releaseReset(id: string, resetHash: string, previous: PasswordResetState): Promise<void> {
+        await this.repository.transaction(async (repository) => {
+            const locked = await repository.findOneBy({ id });
+            const current = locked ? await repository.findOneByWithEmail({ id }) : null;
+
+            if (!current || current.resetHash !== resetHash) {
+                return;
+            }
+
+            await repository.save(repository.merge(current, previous));
+        }, { lock: 'write-non-key' });
+    }
+
+    /**
+     * Whether a code was issued to the account less than the cooldown ago.
+     * The issue time is the stored expiry minus the validity window.
+     */
+    protected isResetCoolingDown(entity: User): boolean {
+        if (!entity.resetHash || !entity.resetExpires) {
+            return false;
+        }
+
+        const issuedAt = new Date(entity.resetExpires).getTime() - (1000 * 60 * PASSWORD_RESET_EXPIRES_IN_MINUTES);
+
+        return Number.isFinite(issuedAt) &&
+            Date.now() - issuedAt < 1000 * PASSWORD_RESET_COOLDOWN_SECONDS;
     }
 
     async resetPassword(data: Record<string, any>): Promise<PasswordResetResult> {

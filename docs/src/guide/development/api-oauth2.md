@@ -509,6 +509,11 @@ your own client credentials list none of them: reading another subject's
 rows takes the `EVENT_READ` permission, an administrator's. Clients without
 a `backchannelLogoutUri` are never contacted and leave no row.
 
+The `status` and `errorCode` of a failed row describe the answer of the URL
+the client was given. Whoever may change a client's `backchannelLogoutUri`
+and read its rows sees them, so hand out the permission to edit a client with
+that in mind.
+
 ### 8. Device Authorization Grant (RFC 8628)
 
 The device grant ([RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628))

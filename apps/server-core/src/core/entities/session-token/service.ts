@@ -11,6 +11,7 @@ import {
     appendQueryConditions,
     evaluateRecord,
     isPermissionError,
+    scopeQuery,
 } from '@authup/access';
 import { AuthupError, EntityNotFoundError, ErrorCode } from '@authup/errors';
 import { isObject } from '@authup/kit';
@@ -134,36 +135,34 @@ export class SessionTokenService extends AbstractEntityService implements ISessi
     ): Promise<EntityRepositoryFindManyResult<SessionToken>> {
         const parsed = await decodeQuery(query, { schema: sessionTokenSchema, actor });
 
-        let canReadAll = true;
-
-        try {
-            await actor.permissionEvaluator.preEvaluate({ name: PermissionName.SESSION_READ });
-        } catch (e) {
-            if (!this.mayActOnOwnAccount(actor)) {
-                throw e;
-            }
-
-            canReadAll = false;
-        }
-
-        if (!canReadAll) {
-            // Self-service: mandatory ownership scope through the session,
-            // AND-injected so a client filter cannot displace it.
-            const scoped = appendQueryConditions(
-                parsed,
+        // The row carries no realm or subject of its own, so the reach and
+        // the ownership alternative are both conditions on the joined
+        // session. A grant whose policy does not lower falls back to the
+        // per-row loop below.
+        const scope = await scopeQuery(parsed, actor.permissionEvaluator, {
+            names: [PermissionName.SESSION_READ],
+            ownership: actor.identity && this.mayActOnOwnAccount(actor) ?
                 and(
-                    eq('session.sub', actor.identity!.data.id),
-                    eq('session.subKind', actor.identity!.type),
-                ),
-            );
+                    eq('session.sub', actor.identity.data.id),
+                    eq('session.subKind', actor.identity.type),
+                ) :
+                null,
+            selfService: true,
+            realmAttributeName: 'session.realmId',
+            widen: (input) => widenSparseRootProjection(input, sessionTokenSchema),
+        });
 
-            const result = await this.repository.findMany(scoped);
+        if (!scope.post) {
+            const result = await this.repository.findMany(scope.query);
 
-            return { ...result, data: await redactUnreachedRelations(result.data, scoped, sessionTokenSchema, actor) };
+            return {
+                ...result,
+                data: await redactUnreachedRelations(result.data, scope.query, sessionTokenSchema, actor),
+            };
         }
 
         // the rows are evaluated one by one, each on its whole default row
-        const widened = widenSparseRootProjection(parsed, sessionTokenSchema);
+        const widened = scope.query;
         const { data: entities, meta } = await this.repository.findMany(widened);
 
         const data: SessionToken[] = [];

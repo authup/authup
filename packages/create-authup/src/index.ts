@@ -16,7 +16,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 import { createReadlineAsk } from './ask.ts';
-import { SECRET_FILES, TARGETS } from './constants.ts';
+import { TARGETS, resolveSecretFiles } from './constants.ts';
 import { describeExposure } from './deployment.ts';
 import { collectAnswers } from './prompts.ts';
 import { dockerRunCommand } from './targets/docker.ts';
@@ -107,9 +107,11 @@ async function main(): Promise<void> {
         process.exit(1);
     }
 
+    const secretFiles = resolveSecretFiles(answers);
+
     for (const name of files) {
         const target = path.join(process.cwd(), name);
-        const secret = SECRET_FILES.has(name);
+        const secret = secretFiles.has(name);
 
         fs.writeFileSync(target, rendered[name], secret ? { encoding: 'utf8', mode: 0o600 } : 'utf8');
 
