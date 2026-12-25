@@ -264,6 +264,74 @@ describe('core/identity/password-recovery/service', () => {
 
                 expect(renewed!.resetHash).not.toEqual(resetHash);
             });
+
+            it('should send one mail for a burst of requests arriving together', async () => {
+                const masterRealm = realmRepository.getMasterRealm();
+
+                repository.seed(createFakeUser({
+                    name: 'burst-user',
+                    realmId: masterRealm.id,
+                }));
+
+                const service = new PasswordRecoveryService({
+                    options: {
+                        passwordRecoveryEnabled: true,
+                        emailVerificationEnabled: true,
+                    },
+                    mailClient,
+                    mailTemplateRenderer,
+                    repository,
+                    realmRepository,
+                });
+
+                const results = await Promise.all(
+                    Array.from({ length: 5 }, () => service.forgotPassword({ name: 'burst-user' })),
+                );
+
+                expect(mailClient.sent).toHaveLength(1);
+                expect(repository.transactionOptions).toEqual({ lock: 'write-non-key' });
+
+                for (const result of results) {
+                    expect(result).toEqual(results[0]);
+                }
+            });
+
+            it('should put a pending code back when the mail for a new one cannot be sent', async () => {
+                const masterRealm = realmRepository.getMasterRealm();
+                const resetHash = createHash('sha256').update('pending-code').digest('hex');
+                const resetExpires = new Date(startedAt + (20 * 60 * 1000)).toISOString();
+                const entity = repository.seed(createFakeUser({
+                    name: 'pending-user',
+                    realmId: masterRealm.id,
+                    resetHash,
+                    resetExpires,
+                }));
+
+                mailClient.failNext(new Error('SMTP error'));
+
+                const service = new PasswordRecoveryService({
+                    options: {
+                        passwordRecoveryEnabled: true,
+                        emailVerificationEnabled: true,
+                    },
+                    mailClient,
+                    mailTemplateRenderer,
+                    repository,
+                    realmRepository,
+                });
+
+                await expect(service.forgotPassword({ name: 'pending-user' }))
+                    .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+
+                const kept = await repository.findOneById(entity.id);
+
+                expect(kept!.resetHash).toEqual(resetHash);
+                expect(kept!.resetExpires).toEqual(resetExpires);
+
+                await service.forgotPassword({ name: 'pending-user' });
+
+                expect(mailClient.sent).toHaveLength(1);
+            });
         });
 
         it('should accept name instead of email for lookup', async () => {
