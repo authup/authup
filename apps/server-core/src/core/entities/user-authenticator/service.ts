@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
     BuiltInPolicyType,
     appendQueryConditions,
-    assertQueryKeysReadable,
+    compileQueryReach,
     evaluateRecord,
     reachesRecord,
 } from '@authup/access';
@@ -218,7 +218,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         // non-expressible policy falls back to the per-row loop below.
         const compiled = isSelf ?
             { verdict: 'allow' as const } :
-            await actor.permissionEvaluator.compile({ name: PermissionName.USER_AUTHENTICATOR_READ });
+            await compileQueryReach(parsed, actor.permissionEvaluator, { name: PermissionName.USER_AUTHENTICATOR_READ });
 
         if (compiled.verdict !== 'post') {
             const ownership = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
@@ -248,8 +248,6 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 meta,
             };
         }
-
-        await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: [PermissionName.USER_AUTHENTICATOR_READ] });
 
         // the rows are evaluated one by one, each on its whole default row
         const widened = widenSparseRootProjection(parsed, userAuthenticatorSchema, ['realmId', 'userId']);

@@ -274,5 +274,30 @@ describe('user email filter', () => {
                 { status: 400 },
             );
         });
+
+        it('should narrow a self-service list to the own rows', async () => {
+            const createSelfReader = async (permissionName: `${PermissionName}`) => {
+                const { data: policy } = await suite.client.policy.create({
+                    name: `${permissionName}-withheld-keys-${marker}`,
+                    type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                    invert: true,
+                    names: ['createdAt'],
+                } as any);
+
+                return createReader([permissionName], policy.id);
+            };
+
+            const sessionReader = await createSelfReader(PermissionName.SESSION_READ);
+            const sessions = await sessionReader.session.getMany({ sorts: ['-createdAt'] });
+
+            // its token's session, of the many the realm holds
+            expect(sessions.data).toHaveLength(1);
+            expect(sessions.meta.total).toEqual(1);
+
+            const consentReader = await createSelfReader(PermissionName.CONSENT_READ);
+            const consents = await consentReader.consent.getMany({ sorts: ['-createdAt'] });
+
+            expect(consents.meta.total).toEqual(0);
+        });
     });
 });

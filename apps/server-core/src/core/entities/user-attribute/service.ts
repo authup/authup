@@ -9,7 +9,7 @@ import {
     BuiltInPolicyType,
     PermissionError,
     appendQueryConditions,
-    assertQueryKeysReadable,
+    compileQueryReach,
     evaluateRecord,
     reachesRecord,
     reachesRecordOneOf,
@@ -91,6 +91,10 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         const parsed = await decodeQuery(query, { schema: userAttributeSchema, actor });
 
+        const self = actor.identity && actor.identity.type === 'user' ?
+            eq('userId', actor.identity.data.id) :
+            null;
+
         // Compile the foreign-row gate into a row condition (#3286 phase 3),
         // mirroring canReachUserAttribute: own rows (the actor's userId) are
         // always readable, foreign rows require USER_READ or USER_UPDATE.
@@ -100,16 +104,12 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         // A grant policy is written against the user, not this row, so
         // naming the realm column keeps it off the attribute table: such a
         // grant is decided per row, its reach still pushes down.
-        const compiled = await actor.permissionEvaluator.compile({
+        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realmAttributeName: 'realmId',
-        });
+        }, { selfService: !!self });
 
         if (compiled.verdict !== 'post') {
-            const self = actor.identity && actor.identity.type === 'user' ?
-                eq('userId', actor.identity.data.id) :
-                null;
-
             let scoped = parsed;
 
             if (compiled.verdict === 'deny') {
@@ -125,8 +125,6 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
             return { ...result, data: await redactUnreachedRelations(result.data, scoped, userAttributeSchema, actor) };
         }
-
-        await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: READ_PERMISSION_NAMES });
 
         // the rows are evaluated one by one, each on its whole default row
         const widened = widenSparseRootProjection(parsed, userAttributeSchema, ['realmId', 'userId']);

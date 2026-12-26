@@ -8,7 +8,7 @@
 import {
     BuiltInPolicyType,
     appendQueryConditions,
-    assertQueryKeysReadable,
+    compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
@@ -68,15 +68,13 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
 
         let parsed = await decodeQuery(query, { schema: clientTokenExchangeCapabilitySchema, actor });
 
-        const compiled = await actor.permissionEvaluator.compile({ name: READ_PERMISSION_NAMES });
+        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, { name: READ_PERMISSION_NAMES });
 
         if (compiled.verdict === 'deny') {
             parsed = appendQueryConditions(parsed, inArray('id', []));
         } else if (compiled.verdict === 'conditional') {
             parsed = appendQueryConditions(parsed, compiled.condition);
         } else if (compiled.verdict === 'post') {
-            await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: READ_PERMISSION_NAMES });
-
             // the rows are evaluated one by one, each on its whole default row
             parsed = widenSparseRootProjection(parsed, clientTokenExchangeCapabilitySchema, ['realmId']);
         }

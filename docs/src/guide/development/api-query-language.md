@@ -79,7 +79,9 @@ tell whether an address has an account.
 
 An attribute names policy covers the keys of `filter` and `sort` as well as
 the returned fields: a key the policy withholds from the caller is refused with
-a `400`, whatever `fields` asks for.
+a `400`, whatever `fields` asks for. The lists that serve a caller its own
+records without a permission (sessions, events, consents, linked accounts)
+answer those records instead.
 
 ### Expression form
 

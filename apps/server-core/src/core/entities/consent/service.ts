@@ -8,7 +8,7 @@
 import {
     BuiltInPolicyType,
     appendQueryConditions,
-    assertQueryKeysReadable,
+    compileQueryReach,
     evaluateRecord,
     reachesRecord,
 } from '@authup/access';
@@ -104,17 +104,22 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
             });
         }
 
+        const ownership = actor.identity && this.mayActOnOwnAccount(actor) ?
+            and(eq('sub', actor.identity.data.id), eq('subKind', actor.identity.type)) :
+            null;
+
         // Compile CONSENT_READ into a row condition (#3286 phase 3). Own rows are
         // always readable, so ownership composes as an OR-alternative — the whole
         // gate runs as WHERE and pagination/totals stay exact. A non-expressible
         // policy falls back to the per-row loop below.
-        const compiled = await actor.permissionEvaluator.compile({ name: PermissionName.CONSENT_READ });
+        const compiled = await compileQueryReach(
+            parsed,
+            actor.permissionEvaluator,
+            { name: PermissionName.CONSENT_READ },
+            { selfService: !!ownership },
+        );
 
         if (compiled.verdict !== 'post') {
-            const ownership = actor.identity && this.mayActOnOwnAccount(actor) ?
-                and(eq('sub', actor.identity.data.id), eq('subKind', actor.identity.type)) :
-                null;
-
             let scoped = parsed;
 
             if (compiled.verdict === 'deny') {
@@ -128,8 +133,6 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
 
             return this.repository.findMany(scoped, { ...(options.realmId ? { realmId: options.realmId } : {}) });
         }
-
-        await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: [PermissionName.CONSENT_READ] });
 
         // the rows are evaluated one by one, each on its whole default row
         const widened = widenSparseRootProjection(parsed, consentSchema, ['realmId', 'sub', 'subKind']);

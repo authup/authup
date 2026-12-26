@@ -193,11 +193,11 @@ and decoding, adapters only execute.
   row** (`UserService.scopeRead`, #4206): `meta.total` counts withheld rows,
   so it would tell whether an address has an account. Dropping the filter was
   rejected: it widens the read to every row.
-- **A key a query filters or sorts by is read** (#4206): on a `post` verdict
-  `assertQueryKeysReadable` (`@authup/access`, run by `scopeQuery`) refuses
-  one no grant allows, and `readRequestAttributeNames` adds the keys to the
-  names each row is judged by. A list lowering its reach without `scopeQuery`
-  must call the first itself.
+- **A key a query filters or sorts by is read** (#4206). A list compiles its
+  reach with `compileQueryReach` (`@authup/access`, used by `scopeQuery`),
+  never `evaluator.compile`: it refuses a key no grant allows, or narrows a
+  self-service list to the own rows, so a grant never takes them away.
+  `readRequestAttributeNames` adds the keys to the names each row is judged by.
 - **A key an attribute store serves declares no type**, so its operand
   decodes as text (`coerce: false`) and the schema's
   `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled

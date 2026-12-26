@@ -8,7 +8,7 @@
 import {
     BuiltInPolicyType,
     appendQueryConditions,
-    assertQueryKeysReadable,
+    compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
@@ -67,7 +67,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         // A grant policy is written against the role, not this row, so
         // naming the realm column keeps it off the attribute table: such a
         // grant is decided per row, its reach still pushes down.
-        const compiled = await actor.permissionEvaluator.compile({
+        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: permissionNames,
             realmAttributeName: 'realmId',
         });
@@ -78,8 +78,6 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         } else if (compiled.verdict === 'conditional') {
             parsed = appendQueryConditions(parsed, compiled.condition);
         } else if (compiled.verdict === 'post') {
-            await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: permissionNames });
-
             // the rows are evaluated one by one, each on its whole default row
             parsed = widenSparseRootProjection(parsed, roleAttributeSchema, ['realmId']);
         }

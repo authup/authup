@@ -456,6 +456,23 @@ describe('scopeQuery', () => {
             await expect(scopeQuery(query, await create([restricted]), { names })).rejects.toBeInstanceOf(ParseError);
         });
 
+        it('narrows a self-service list to the ownership term', async () => {
+            const query = new Query({ filters: and(eq('salary', 1)) });
+            const evaluator = await create([restricted]);
+
+            const scope = await scopeQuery(query, evaluator, {
+                names,
+                ownership,
+                selfService: true,
+            });
+
+            expect(scope.post).toBe(false);
+            expect(collect(scope.query.filters)).toEqual([['salary', 1], ['id', 'u1']]);
+
+            await expect(scopeQuery(query, evaluator, { names, ownership })).rejects.toBeInstanceOf(ParseError);
+            await expect(scopeQuery(query, evaluator, { names, selfService: true })).rejects.toBeInstanceOf(ParseError);
+        });
+
         it('serves any other key', async () => {
             const query = new Query({ filters: and(eq('title', 'a')), sorts: new Sorts([new Sort('title', 'ASC')]) });
 
