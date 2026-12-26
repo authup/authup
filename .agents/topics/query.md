@@ -177,7 +177,7 @@ and decoding, adapters only execute.
   description, so it fails open if a description key is renamed. Keep its
   *should have sort allow-lists to check* guard.
 - Structures whose leading column is not queryable (session
-  `ipAddress`/`userAgent`, `user.email`) stay undeclared on purpose.
+  `ipAddress`/`userAgent`) stay undeclared on purpose.
 - (filter, sort) composites exist only on the unbounded tables:
   `auth_events (realm_id, created_at)`, `auth_sessions (user_id, seen_at)` and
   `(realm_id, seen_at)`, `auth_session_tokens (session_id, created_at)`. The
@@ -187,9 +187,12 @@ and decoding, adapters only execute.
 **Queryable surface**
 
 - The API is public, so the surface is wider than the consoles use: a column
-  may become filterable when it is readable (never a `select: false` secret,
-  hence `user.email` stays out), leads a real index, and compares correctly
-  once bound.
+  may become filterable when it is readable (never a secret), leads a real
+  index, and compares correctly once bound.
+- **A filter by `user.email` is refused (400) when the reach is decided per
+  row** (`UserService.scopeRead`, #4206): `meta.total` counts withheld rows,
+  so it would tell whether an address has an account. Dropping the filter was
+  rejected: it widens the read to every row.
 - **A key an attribute store serves declares no type**, so its operand
   decodes as text (`coerce: false`) and the schema's
   `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled

@@ -74,15 +74,24 @@ function collectFilterFields(node: ICondition, prefix: string, output: string[])
 }
 
 /**
- * Every relation path a filter leaf or a sort key traverses
- * (`user.realm.name` traverses `user` and `user.realm`).
+ * The key of every filter leaf of the query, at any depth.
  */
-function collectKeyRelationPaths(query: IQuery): string[] {
+export function readFilterFieldNames(query: IQuery): string[] {
     const names: string[] = [];
 
     if (query.filters) {
         collectFilterFields(query.filters, '', names);
     }
+
+    return names;
+}
+
+/**
+ * Every relation path a filter leaf or a sort key traverses
+ * (`user.realm.name` traverses `user` and `user.realm`).
+ */
+function collectKeyRelationPaths(query: IQuery): string[] {
+    const names = readFilterFieldNames(query);
 
     if (query.sorts) {
         for (const sort of query.sorts.value) {
