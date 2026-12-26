@@ -24,6 +24,7 @@ import type { IPathRepository } from '../../../entities/path/types.ts';
 import type { UserProvisioningEntity } from '../../entities/user/index.ts';
 import { ProvisioningEntityStrategyAction, normalizeEntityProvisioningStrategy } from '../../strategy/index.ts';
 import type { ProvisioningSynchronizeContext } from '../../types.ts';
+import type { ProvisioningWritePlan } from '../types.ts';
 import { BaseProvisioningSynchronizer } from '../base.ts';
 import { ProvisioningEntityResolver } from '../entity-resolver.ts';
 import { ProvisioningJunctionSynchronizer } from '../junction-synchronizer.ts';
@@ -137,7 +138,11 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
                 break;
         }
 
-        const attributes = await this.applyWrite(this.userRepository, carryRelationPath(plan, pathId), input.attributes);
+        const attributes = await this.applyWrite(
+            this.userRepository,
+            carryRelationPath(passwordRewritten ? this.endPendingReset(plan, input.attributes) : plan, pathId),
+            input.attributes,
+        );
 
         // after the write: the sessions were opened with the password this
         // pass replaced
@@ -157,6 +162,24 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
             ...input,
             attributes,
         };
+    }
+
+    /**
+     * A reset code mailed before the password was rewritten would undo it, so
+     * the write clears it, also under a merge that lists its keys.
+     */
+    protected endPendingReset(
+        plan: ProvisioningWritePlan<User>,
+        attributes: Partial<User>,
+    ): ProvisioningWritePlan<User> {
+        attributes.resetHash = null;
+        attributes.resetExpires = null;
+
+        if (plan.action !== ProvisioningEntityStrategyAction.MERGE || !plan.keys) {
+            return plan;
+        }
+
+        return { ...plan, keys: [...plan.keys, 'resetHash', 'resetExpires'] };
     }
 
     /**

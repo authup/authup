@@ -18,7 +18,7 @@ import {
 import { BuiltInPolicyType } from '@authup/access';
 import type { PolicyData } from '@authup/access';
 import type { OAuth2IdentityProvider, Realm, User } from '@authup/core-kit';
-import { IdentityProviderProtocol, buildUserFakeEmail } from '@authup/core-kit';
+import { EntityType, IdentityProviderProtocol, buildUserFakeEmail } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
 import { EntityConflictError } from 'repoly';
 import { createNanoID } from '@authup/kit';
@@ -158,6 +158,29 @@ describe('core/identity/provider/account', () => {
         expect(account.user.id).toBeDefined();
         expect(account.user.name).toEqual('foobarbaz');
         expect(account.user.email).toEqual(buildUserFakeEmail('foobarbaz'));
+    });
+
+    it('should not carry the created user in the account event', async () => {
+        const publisher = suite.container.resolve(DatabaseInjectionKey.DomainEventPublisher);
+        const publish = vi.spyOn(publisher, 'safePublish');
+
+        try {
+            const account = await accountManager.save({
+                data: claims,
+                id: 'event-payload',
+                attributeCandidates: { name: ['event-payload'] },
+                provider,
+            });
+
+            const event = publish.mock.calls
+                .map(([input]) => input.content)
+                .find((content) => content.type === EntityType.IDENTITY_PROVIDER_ACCOUNT);
+
+            expect(event?.data).toMatchObject({ id: account.id, userId: account.user.id });
+            expect(event?.data).not.toHaveProperty('user');
+        } finally {
+            publish.mockRestore();
+        }
     });
 
     it('should create user with alternative name', async () => {

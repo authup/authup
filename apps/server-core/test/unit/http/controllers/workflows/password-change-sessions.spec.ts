@@ -15,6 +15,7 @@ import {
 import { Client as HTTPClient } from '@authup/core-http-kit';
 import { PermissionName, REALM_MASTER_NAME } from '@authup/core-kit';
 import { ProvisionerModule } from '../../../../../src/app/index.ts';
+import { UserEntity } from '../../../../../src/index.ts';
 import { createFakeUser, httpRequest } from '../../../../utils/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 
@@ -106,7 +107,23 @@ describe('password change ends the other sessions', () => {
 
         expect((await me(session.access_token)).status).toEqual(200);
 
+        await suite.client.user.passwordForgot({ name: user.name });
+
+        const readReset = () => suite.dataSource.getRepository(UserEntity)
+            .createQueryBuilder('user')
+            .addSelect(['user.resetHash', 'user.resetExpires'])
+            .where('user.id = :id', { id: user.id })
+            .getOneOrFail();
+
+        expect((await readReset()).resetHash).toBeTruthy();
+
+        // an unchanged password keeps the code, a new one ends it
+        await provision(password);
+        expect((await readReset()).resetHash).toBeTruthy();
+
         await provision('provisioned-after-password');
+
+        expect(await readReset()).toMatchObject({ resetHash: null, resetExpires: null });
 
         expect((await refresh(session.refresh_token!)).status).toEqual(400);
         expect((await me(session.access_token)).status).toEqual(401);

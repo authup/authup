@@ -91,15 +91,17 @@ export class IdentityProviderAccountManager implements IIdentityProviderAccountM
         const user = await this.saveUser(identity);
 
         try {
+            // The user is attached after the save: the row handed to it is what
+            // the created event publishes.
             account = await this.repository.save({
                 providerId: identity.provider.id,
                 providerUserId: identity.id,
                 providerUserName: user.name, // todo: parse identity.name
                 providerRealmId: identity.provider.realmId,
-                user,
                 userId: user.id,
                 userRealmId: user.realmId,
             });
+            account.user = user;
         } catch (e) {
             if (!isEntityConflictError(e)) {
                 throw e;
