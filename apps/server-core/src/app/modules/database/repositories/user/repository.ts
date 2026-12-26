@@ -65,6 +65,14 @@ export class UserRepositoryAdapter extends EntityRepositoryAdapter<User> impleme
 
         qb.where(translated);
 
+        // An address is not unique in a realm: the account that proved it
+        // comes first, then the one that has held it longest.
+        qb.orderBy('user.active', 'DESC')
+            .addOrderBy('user.emailVerified', 'DESC')
+            .addOrderBy('user.createdAt', 'ASC')
+            .addOrderBy('user.id', 'ASC')
+            .limit(1);
+
         return qb.getOne();
     }
 

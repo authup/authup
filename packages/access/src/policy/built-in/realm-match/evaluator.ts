@@ -14,7 +14,12 @@ import {
     or,
 } from '@rapiq/core';
 import { DecisionStrategy, hasOwnProperty  } from '@authup/kit';
-import { RealmScope, normalizeRealmScope, realmScopeMatches } from '../../../realm-scope/index.ts';
+import {
+    RealmScope,
+    normalizeRealmScope,
+    realmScopeMatches,
+    toComparableRealmName,
+} from '../../../realm-scope/index.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
 import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
 import { PolicyIssueCode, definePolicyIssueItem } from '../../evaluation/issue/index.ts';
@@ -142,8 +147,10 @@ export class RealmMatchPolicyEvaluator implements IPolicyEvaluator {
             terms.push(eq(key, identity.realmId));
         }
 
-        if (identity.realmName !== undefined) {
-            terms.push(eq(key, identity.realmName));
+        const realmName = toComparableRealmName(identity.realmName);
+
+        if (realmName !== undefined) {
+            terms.push(eq(key, realmName));
         }
 
         if (terms.length === 0) {
@@ -296,6 +303,8 @@ export class RealmMatchPolicyEvaluator implements IPolicyEvaluator {
             }
         }
 
+        const realmName = toComparableRealmName(identity.realmName);
+
         let count = 0;
         let evaluated = false;
 
@@ -311,9 +320,9 @@ export class RealmMatchPolicyEvaluator implements IPolicyEvaluator {
             const attributeValue = attributes[key];
 
             if (
-                (attributeValue === null && policy.attributeNullMatchAll) ||
                 attributeValue === identity.realmId ||
-                attributeValue === identity.realmName
+                (realmName !== undefined && attributeValue === realmName) ||
+                (attributeValue === null && policy.attributeNullMatchAll)
             ) {
                 outcome = true;
             }

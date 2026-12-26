@@ -22,6 +22,7 @@ import type {
     RoleAttribute,
     RolePermission,
     Scope,
+    User,
     UserAttribute,
     UserAuthenticator as UserAuthenticatorModel,
     UserPermission,
@@ -821,6 +822,13 @@ export class HTTPControllerModule {
         });
     }
 
+    private createUserRepository(container: IContainer): UserRepositoryAdapter {
+        return new UserRepositoryAdapter({
+            repository: container.resolve<Repository<User>>(UserEntity),
+            realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
+        }, container.resolve(DatabaseInjectionKey.QueryCache));
+    }
+
     private createRoleRepository(container: IContainer): RoleRepositoryAdapter {
         return new RoleRepositoryAdapter({
             repository: container.resolve<Repository<Role>>(RoleEntity),
@@ -970,7 +978,7 @@ export class HTTPControllerModule {
         const repository = new RoleAttributeRepositoryAdapter(
             container.resolve<Repository<RoleAttribute>>(RoleAttributeEntity),
         );
-        const service = new RoleAttributeService({ repository });
+        const service = new RoleAttributeService({ repository, roleRepository: this.createRoleRepository(container) });
 
         return new RoleAttributeController({ service });
     }
@@ -1427,7 +1435,7 @@ export class HTTPControllerModule {
         const repository = new UserAttributeRepositoryAdapter(
             container.resolve<Repository<UserAttribute>>(UserAttributeEntity),
         );
-        const service = new UserAttributeService({ repository });
+        const service = new UserAttributeService({ repository, userRepository: this.createUserRepository(container) });
 
         return new UserAttributeController({ service });
     }

@@ -6,18 +6,18 @@
  */
 
 import {
-    BuiltInPolicyType,
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
+    evaluateRecordUpdate,
     reachesRecordOneOf,
 } from '@authup/access';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import { ValidatorGroup, isObject } from '@authup/kit';
 import { inArray } from '@rapiq/core';
 import { PermissionName } from '@authup/core-kit';
-import type { RoleAttribute } from '@authup/core-kit';
+import type { Role, RoleAttribute } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import { AbstractEntityService } from '@authup/server-kit';
@@ -25,25 +25,29 @@ import { buildErrorMessageForAttribute } from 'validup';
 import type { IRoleAttributeRepository, IRoleAttributeService } from './types.ts';
 import {
     decodeQuery,
-    readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
 import { roleAttributeSchema } from './schema.ts';
-import { EntityAttributeValidator } from '../attribute/index.ts';
+import type { IRoleRepository } from '../role/types.ts';
+import { EntityAttributeValidator, buildAttributePolicyData } from '../attribute/index.ts';
 
 export type RoleAttributeServiceContext = {
     repository: IRoleAttributeRepository;
+    roleRepository: Pick<IRoleRepository, 'findManyBy' | 'findOneBy'>;
 };
 
 export class RoleAttributeService extends AbstractEntityService implements IRoleAttributeService {
     protected repository: IRoleAttributeRepository;
+
+    protected roleRepository: RoleAttributeServiceContext['roleRepository'];
 
     protected validator: EntityAttributeValidator;
 
     constructor(ctx: RoleAttributeServiceContext) {
         super();
         this.repository = ctx.repository;
+        this.roleRepository = ctx.roleRepository;
         this.validator = new EntityAttributeValidator();
     }
 
@@ -93,7 +97,18 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
 
         const data: RoleAttribute[] = [];
 
+        const roles = entities.length > 0 ?
+            await this.roleRepository.findManyBy(inArray('id', [...new Set(entities.map((entity) => entity.roleId))])) :
+            [];
+        const rolesById = new Map(roles.map((role) => [role.id, role]));
+
         for (const entity of entities) {
+            const role = rolesById.get(entity.roleId);
+
+            if (!role) {
+                continue;
+            }
+
             const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
                 name: [
                     PermissionName.ROLE_READ,
@@ -101,10 +116,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
                     PermissionName.ROLE_DELETE,
                 ],
                 realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
-                },
+                data: buildAttributePolicyData(role, entity, parsed),
             });
 
             if (!reached) {
@@ -145,7 +157,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
                 PermissionName.ROLE_DELETE,
             ],
             realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            data: buildAttributePolicyData(await this.readRole(entity.roleId), entity),
         });
 
         return entity;
@@ -196,7 +208,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.ROLE_UPDATE,
             realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: { attributes: { [data.name]: data.value } } },
+            data: buildAttributePolicyData(await this.readRole(entity.roleId), entity),
         });
 
         await this.repository.save(entity);
@@ -227,7 +239,9 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         // realmId would pick the realm ROLE_UPDATE is gated against, and a
         // body id would retarget the save onto another row. To move an
         // attribute, delete + recreate.
-        const current = { attributes: { [entity.name]: entity.value } };
+        const role = await this.readRole(entity.roleId);
+        const realm = entity.realmId ?? null;
+        const current = { realm, data: buildAttributePolicyData(role, entity) };
 
         const patch: Partial<RoleAttribute> = {};
 
@@ -241,15 +255,11 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
 
         entity = this.repository.merge(entity, patch);
 
-        const realmId = entity.realmId ?? null;
-
-        await this.evaluateUpdate(
-            actor,
-            PermissionName.ROLE_UPDATE,
+        await evaluateRecordUpdate(actor.permissionEvaluator, {
+            name: PermissionName.ROLE_UPDATE,
             current,
-            { attributes: { [entity.name]: entity.value } },
-            { realm: () => realmId },
-        );
+            next: { realm, data: buildAttributePolicyData(role, entity) },
+        });
 
         await this.repository.save(entity);
 
@@ -271,7 +281,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.ROLE_UPDATE,
             realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            data: buildAttributePolicyData(await this.readRole(entity.roleId), entity),
         });
 
         const { id: entityId } = entity;
@@ -280,5 +290,18 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         entity.id = entityId;
 
         return entity;
+    }
+
+    /**
+     * The role a ROLE_* grant is judged on.
+     */
+    private async readRole(id: string): Promise<Role> {
+        const role = await this.roleRepository.findOneBy({ id });
+
+        if (!role) {
+            throw new EntityNotFoundError();
+        }
+
+        return role;
     }
 }

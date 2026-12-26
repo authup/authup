@@ -12,7 +12,9 @@ import {
     expect,
     it,
 } from 'vitest';
+import { UserEntity } from '../../../../../src/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
+import { createFakeUser } from '../../../../utils/index.ts';
 
 describe('http/controller/password', () => {
     const suite = createTestApplication();
@@ -31,5 +33,24 @@ describe('http/controller/password', () => {
             .passwordForgot({ name: 'admin' });
 
         expect(response.resetExpires).toBeDefined();
+    });
+
+    it('should reset the account that verified an address several accounts carry', async () => {
+        const email = 'shared-address@example.com';
+
+        const { data: older } = await suite.client.user.create(createFakeUser({ email }));
+        const { data: inactive } = await suite.client.user.create(createFakeUser({ email, active: false }));
+        const { data: verified } = await suite.client.user.create(createFakeUser({ email, emailVerified: true }));
+
+        await suite.client.user.passwordForgot({ email });
+
+        const rows = await suite.dataSource.getRepository(UserEntity)
+            .createQueryBuilder('user')
+            .addSelect('user.resetHash')
+            .where('user.id IN (:...ids)', { ids: [older.id, inactive.id, verified.id] })
+            .getMany();
+
+        expect(rows).toHaveLength(3);
+        expect(rows.filter((row) => row.resetHash).map((row) => row.id)).toEqual([verified.id]);
     });
 });

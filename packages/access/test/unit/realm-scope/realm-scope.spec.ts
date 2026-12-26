@@ -86,6 +86,15 @@ describe('realm-scope', () => {
             expect(realmScopeMatches(RealmScope.OWN, 'master', null, 'other')).toBe(false);
         });
 
+        it('never reads a uuid-shaped realm name as a realm id', () => {
+            const own = '0195a000-0000-7000-8000-00000000000a';
+            const foreign = '0195a000-0000-7000-8000-00000000000b';
+
+            expect(realmScopeMatches(RealmScope.OWN, foreign, own, foreign)).toBe(false);
+            expect(realmScopeMatches(RealmScope.OWN_OR_NULL, [own, foreign], own, foreign)).toBe(false);
+            expect(realmScopeMatches(RealmScope.OWN, own, own, foreign)).toBe(true);
+        });
+
         it('a missing/undefined scope coerces to own (fail-closed)', () => {
             expect(realmScopeMatches(undefined, B, A)).toBe(false);
             expect(realmScopeMatches(undefined, A, A)).toBe(true);

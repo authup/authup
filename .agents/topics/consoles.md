@@ -276,7 +276,8 @@ the split topology works unchanged.
   deployment routes those two exact paths to the API set. The kick URL comes
   from `buildConsoleLoginURL`. The callback requires
   `Sec-Fetch-Site: same-origin` (else login CSRF into the attacker's
-  account), validates `state` before consuming the pending entry (a second
+  account; hosted pages navigate to request-chosen addresses, so the login
+  cookie is `__Host-` named per console where the session cookie is), validates `state` before consuming the pending entry (a second
   tab must not burn the first), maps `error` through a closed set, and
   revokes BOTH tokens. Cookie `maxAge` is the remaining lifetime in SECONDS;
   path is `getURLBasePath(publicUrl) || '/'`, never a hard-coded `/`.

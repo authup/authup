@@ -290,7 +290,7 @@ may change.
   hundreds of module requests.
 - Security guards (the dev servers ride a listener bound to `HOST`):
   - `CONSOLE_FS_DENY` (`apps/authup/src/dev/server/module.ts`) adds
-    `**/*.sql`, `**/*.sqlite`, `**/authup.yml`, `**/.env`, `**/.env.*`,
+    `**/*.sql`, `**/*.sqlite`, `**/authup.<ext>`, `**/provisioning/**`, `**/.env`, `**/.env.*`,
     `**/writable/**`, since `/@fs/` would otherwise serve the sqlite file
     holding plaintext signing keys. Supplying `fs.deny` REPLACES vite's
     default, which vite does not export, so `VITE_FS_DENY_DEFAULT` must track

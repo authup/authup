@@ -17,13 +17,11 @@ import {
     OAuth2TokenKind,
     serializeOAuth2Scope,
 } from '@authup/specs';
-import { setResponseCookie, unsetResponseCookie, useRequestCookie } from '@routup/basic/cookie';
+import { useRequestCookie } from '@routup/basic/cookie';
 import { useRequestQuery } from '@routup/basic/query';
 import type { IAppEvent } from 'routup';
 import { sendRedirect } from 'routup';
 import {
-    CONSOLE_LOGIN_COOKIE,
-    CONSOLE_LOGIN_TTL,
     SYSTEM_CLIENT_SCOPE_NAMES,
     createOAuth2PKCE,
     createSessionSecret,
@@ -35,7 +33,12 @@ import type {
     ISessionManager,
     ISessionRepository,
 } from '../../../../../core/index.ts';
-import { setSessionCookie } from '../../../cookie/index.ts';
+import {
+    buildConsoleLoginCookieName,
+    setConsoleLoginCookie,
+    setSessionCookie,
+    unsetConsoleLoginCookie,
+} from '../../../cookie/index.ts';
 import { INTERNAL_HTTP_CLIENT_FACTORY_STORE_KEY } from '../../../middleware/index.ts';
 import { isSameOriginRequest } from '../../../request/index.ts';
 import type { ConsoleLoginContext, ConsoleLoginDefinition } from './types.ts';
@@ -124,7 +127,7 @@ export class ConsoleLogin {
             realmId,
         });
 
-        this.setLoginCookie(event, id);
+        setConsoleLoginCookie(event, this.baseURL, this.definition.segment, id);
 
         const url = new URL(`${this.trimmedBaseURL()}/authorize`);
 
@@ -157,17 +160,18 @@ export class ConsoleLogin {
         // own login cookie in the victim's browser from a sibling subdomain
         // and then navigates them here logs the VICTIM into the ATTACKER's
         // account. Every real flow arrives from the same-origin `/authorize`
-        // document, so nothing legitimate is refused.
+        // document, so nothing legitimate is refused. The name of the login
+        // cookie is the other half (`buildConsoleLoginCookieName`).
         if (!isSameOriginRequest(event, this.baseURL, { logger: this.logger })) {
             throw new BadRequestError('The login request did not originate from this origin.');
         }
 
-        const pendingId = useRequestCookie(event, CONSOLE_LOGIN_COOKIE);
+        const pendingId = useRequestCookie(event, buildConsoleLoginCookieName(this.baseURL, this.definition.segment));
 
         // Cleared whichever way this goes: it is single use, and a cookie
         // outliving its pending login only produces a confusing refusal on
         // some later page load.
-        this.unsetLoginCookie(event);
+        unsetConsoleLoginCookie(event, this.baseURL, this.definition.segment);
 
         if (typeof pendingId !== 'string' || pendingId.length === 0) {
             return this.refuse(event, OAuth2ErrorCode.INVALID_REQUEST);
@@ -346,47 +350,5 @@ export class ConsoleLogin {
 
     protected buildCallbackURL() : string {
         return `${this.trimmedBaseURL()}/${this.definition.segment}/callback`;
-    }
-
-    /**
-     * Whether the cookies may carry the `Secure` flag. Read from the parsed
-     * URL rather than the raw string: `publicUrl` is validated but never
-     * canonicalized, so a configured `HTTPS://...` would leave a prefix test
-     * false and silently drop the flag.
-     */
-    protected isSecureBaseURL() : boolean {
-        try {
-            return new URL(this.baseURL).protocol === 'https:';
-        } catch {
-            return false;
-        }
-    }
-
-    /**
-     * Scoped to the routes that read it, so it never rides an ordinary API
-     * request and two consoles keep separate logins in flight, and
-     * `SameSite=Lax` because the return leg is a top-level navigation that
-     * may come back through an external identity provider, which a `Strict`
-     * cookie would not accompany. It holds nothing but the id of a single-use
-     * cache entry.
-     */
-    protected buildLoginCookiePath() : string {
-        // The API's own path, not the console's: this cookie is set and read
-        // by the two routes below, which stay on this origin.
-        return `${this.basePath()}/${this.definition.segment}`;
-    }
-
-    protected setLoginCookie(event: IAppEvent, value: string) : void {
-        setResponseCookie(event, CONSOLE_LOGIN_COOKIE, value, {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: this.isSecureBaseURL(),
-            path: this.buildLoginCookiePath(),
-            maxAge: CONSOLE_LOGIN_TTL / 1000,
-        });
-    }
-
-    protected unsetLoginCookie(event: IAppEvent) : void {
-        unsetResponseCookie(event, CONSOLE_LOGIN_COOKIE, { path: this.buildLoginCookiePath() });
     }
 }

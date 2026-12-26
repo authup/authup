@@ -47,6 +47,16 @@ describe('authorization/check-evaluator', () => {
         await expect(evaluator.preEvaluateOneOf({ name: ['user_update', 'nope'] })).resolves.toBeUndefined();
     });
 
+    it('never reads a uuid-shaped realm name as a realm id', async () => {
+        const evaluator = await createAuthorizationCheckEvaluator({
+            permissions: result,
+            identity: { ...identity, realmName: FOREIGN_REALM_ID },
+        });
+
+        await expect(evaluator.evaluate({ name: 'user_update', data: withRealm(REALM_ID) })).resolves.toBeUndefined();
+        await expect(evaluator.evaluate({ name: 'user_update', data: withRealm(FOREIGN_REALM_ID) })).rejects.toThrow();
+    });
+
     it('denies a permission absent from the answer', async () => {
         const evaluator = await buildEvaluator();
 

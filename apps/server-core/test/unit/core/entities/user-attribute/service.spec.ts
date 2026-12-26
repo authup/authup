@@ -25,6 +25,8 @@ import { ErrorCode, ValidationError } from '@authup/errors';
 import { BuiltInPolicyType, PermissionError } from '@authup/access';
 import { ValidupError } from 'validup';
 import { UserAttributeService } from '../../../../../src/core/entities/user-attribute/service.ts';
+import type { ICondition } from '@rapiq/core';
+import type { UserAttributeServiceContext } from '../../../../../src/core/entities/user-attribute/service.ts';
 import { MemoryEntityRepository } from '@repoly/memory';
 import { FakePermissionEvaluator, createAllowAllActor, createDenyAllActor } from '@authup/server-test-kit';
 import type { FakeActorContext } from '@authup/server-test-kit';
@@ -71,10 +73,19 @@ describe('core/entities/user-attribute/service', () => {
     // The realm each known user lives in: what the join-column validation
     // loads onto `data.user` from `data.userId`, and nothing else.
     let userRealms: Map<string, string>;
+    let userNames: Map<string, string>;
+    let userRepository: UserAttributeServiceContext['userRepository'];
+
+    const readUser = (id: string) => ({
+        id,
+        name: userNames.get(id) ?? 'someone',
+        realmId: userRealms.get(id) ?? randomUUID(),
+    } as User);
 
     beforeEach(() => {
         repository = new MemoryEntityRepository<UserAttribute>({ defaults: { realmId: randomUUID() } });
         userRealms = new Map();
+        userNames = new Map();
         repository.onValidateRelations((data: Record<string, any>) => {
             if (data.userId) {
                 data.user = {
@@ -83,7 +94,21 @@ describe('core/entities/user-attribute/service', () => {
                 };
             }
         });
-        service = new UserAttributeService({ repository });
+        userRepository = {
+            findManyBy: async (where) => {
+                const { value } = where as ICondition & { value: string[] };
+
+                return value.map((id) => readUser(id));
+            },
+            // the hidden columns this read selects on top of a plain one
+            findOneByWithEmail: async ({ id }) => ({
+                ...readUser(id),
+                email: `${id}@example.com`,
+                resetHash: 'digest',
+                resetExpires: 'soon',
+            }),
+        };
+        service = new UserAttributeService({ repository, userRepository });
     });
 
     describe('getMany', () => {
@@ -710,9 +735,11 @@ describe('core/entities/user-attribute/service', () => {
                         return;
                     }
 
-                    const attributes = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTES) as Partial<UserAttribute>;
+                    const attributes = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTES) as Partial<User>;
 
-                    if (!attributes.name?.startsWith('app-')) {
+                    const hasForeignName = Object.keys(attributes.attributes ?? {}).some((key) => !key.startsWith('app-'));
+
+                    if (hasForeignName) {
                         throw PermissionError.denied('name');
                     }
                 });
@@ -751,6 +778,59 @@ describe('core/entities/user-attribute/service', () => {
                 await expect(service.update(entity.id, { name: 'other' }, actor))
                     .rejects.toBeInstanceOf(PermissionError);
             });
+        });
+    });
+
+    describe('a grant policy written against the user', () => {
+        const protectedId = randomUUID();
+        const otherId = randomUUID();
+
+        let actor: FakeActorContext;
+
+        beforeEach(() => {
+            userNames.set(protectedId, 'protected');
+
+            // `{ query: { name: 'protected' }, invert: true }` on every grant
+            actor = createAllowAllActor();
+            actor.permissionEvaluator.setBehavior((call) => {
+                const record = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTES) as Record<string, any> | undefined;
+
+                if (!record) {
+                    return;
+                }
+
+                expect(record).not.toHaveProperty('resetHash');
+                expect(record).not.toHaveProperty('resetExpires');
+
+                if (record.name === 'protected') {
+                    throw PermissionError.denied('protected user');
+                }
+            });
+        });
+
+        it('should refuse every write and read of a user the policy excludes', async () => {
+            const entity = repository.seed(createFakeUserAttribute({ name: 'tier', userId: protectedId }));
+
+            await expect(service.create({
+                name: 'tier',
+                value: 'x',
+                userId: protectedId,
+            }, actor)).rejects.toBeInstanceOf(PermissionError);
+            await expect(service.update(entity.id, { value: 'x' }, actor)).rejects.toBeInstanceOf(PermissionError);
+            await expect(service.delete(entity.id, actor)).rejects.toBeInstanceOf(PermissionError);
+            await expect(service.getOne(entity.id, actor)).rejects.toBeInstanceOf(PermissionError);
+            expect((await service.getMany({}, actor)).data).toHaveLength(0);
+        });
+
+        it('should not mistake the attribute name for the user name', async () => {
+            const created = await service.create({
+                name: 'protected',
+                value: 'x',
+                userId: otherId,
+            }, actor);
+
+            expect((await service.getOne(created.id, actor)).name).toBe('protected');
+            expect((await service.getMany({}, actor)).data).toHaveLength(1);
         });
     });
 
@@ -885,12 +965,12 @@ describe('core/entities/user-attribute/service', () => {
                         throw PermissionError.denied('test');
                     }
 
-                    const attributes = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTES) as Partial<UserAttribute> | undefined;
+                    const attributes = call.ctx.data?.get(BuiltInPolicyType.ATTRIBUTES) as Partial<User> | undefined;
 
                     if (
                         call.method === 'evaluate' &&
                         options.updateGrant === 'restricted' &&
-                        attributes?.userId === userId
+                        attributes?.id === userId
                     ) {
                         throw PermissionError.denied('bound to another user');
                     }

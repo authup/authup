@@ -35,6 +35,10 @@ write('src/main.ts', 'export const value: number = 1;\n');
 write('writable/db.sql', SECRET);
 write('writable/keys.json', `{"key":"${SECRET}"}`);
 write('authup.yml', `secret: ${SECRET}\n`);
+write('authup.yaml', `secret: ${SECRET}\n`);
+write('authup.json', `{"secret":"${SECRET}"}`);
+write('authup.ts', `export default { secret: '${SECRET}' };\n`);
+write('provisioning/users.yml', `password: ${SECRET}\n`);
 write('.env', `SECRET=${SECRET}\n`);
 
 let vite : ViteDevServer;
@@ -80,6 +84,10 @@ describe('createConsoleViteServer', () => {
         '/writable/db.sql',
         '/writable/keys.json',
         '/authup.yml',
+        '/authup.yaml',
+        '/authup.json',
+        '/authup.ts',
+        '/provisioning/users.yml',
         '/.env',
     ])('refuses %s however it is requested', async (file) => {
         const urls = [
