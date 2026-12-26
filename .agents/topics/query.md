@@ -189,10 +189,6 @@ and decoding, adapters only execute.
 - The API is public, so the surface is wider than the consoles use: a column
   may become filterable when it is readable (never a secret), leads a real
   index, and compares correctly once bound.
-- **A filter by `user.email` is refused (400) when the reach is decided per
-  row** (`UserService.scopeRead`, #4206): `meta.total` counts withheld rows,
-  so it would tell whether an address has an account. Dropping the filter was
-  rejected: it widens the read to every row.
 - **A key a query filters or sorts by is read** (#4206). A list compiles its
   reach with `compileQueryReach` (`@authup/access`, used by `scopeQuery`),
   never `evaluator.compile`: it refuses a key no grant allows, or narrows a

@@ -191,17 +191,18 @@ describe('core/entities/user/service', () => {
             expect(result.meta.total).toBe(1);
         });
 
-        it('should refuse an email filter when the reach is decided per row', async () => {
-            const [user] = repository.seed([createFakeUser({ name: 'other', email: 'other@example.com' })]);
+        it('should serve an email filter when the reach is decided per row', async () => {
+            const [user] = repository.seed([
+                createFakeUser({ name: 'other', email: 'other@example.com' }),
+                createFakeUser({ name: 'another', email: 'another@example.com' }),
+            ]);
 
-            const spy = vi.spyOn(repository, 'findMany');
-
-            await expect(service.getMany(
+            const result = await service.getMany(
                 { filter: { email: user.email } },
                 createSelfActor(randomUUID()),
-            )).rejects.toThrow(/email/);
+            );
 
-            expect(spy).not.toHaveBeenCalled();
+            expect(result.data.map((row) => row.id)).toEqual([user.id]);
         });
 
         it('should apply an email filter within a compiled reach', async () => {
