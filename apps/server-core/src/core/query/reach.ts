@@ -5,10 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { readQueryKeys } from '@authup/access';
 import type { EntityType } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
 import type {
-    ICondition,
     IQuery,
     Schema,
     SchemaRegistry,
@@ -17,8 +17,6 @@ import {
     Fields,
     ParseError,
     Query,
-    isFilter,
-    isFilters,
     isGroupedQuery,
     pruneFiltersByRelations,
     pruneSortsByRelations,
@@ -53,46 +51,14 @@ export async function compileRelationVerdict(
     }
 }
 
-function collectFilterFields(node: ICondition, prefix: string, output: string[]): void {
-    if (isFilter(node)) {
-        const field = prefix ? `${prefix}.${node.field}` : node.field;
-
-        output.push(field);
-
-        if (node.operator === 'elemMatch' && typeof node.value === 'object' && node.value !== null) {
-            collectFilterFields(node.value as ICondition, field, output);
-        }
-
-        return;
-    }
-
-    if (isFilters(node)) {
-        for (const child of node.value) {
-            collectFilterFields(child, prefix, output);
-        }
-    }
-}
-
 /**
  * Every relation path a filter leaf or a sort key traverses
  * (`user.realm.name` traverses `user` and `user.realm`).
  */
 function collectKeyRelationPaths(query: IQuery): string[] {
-    const names: string[] = [];
-
-    if (query.filters) {
-        collectFilterFields(query.filters, '', names);
-    }
-
-    if (query.sorts) {
-        for (const sort of query.sorts.value) {
-            names.push(sort.name);
-        }
-    }
-
     const paths = new Set<string>();
 
-    for (const name of names) {
+    for (const name of readQueryKeys(query)) {
         const segments = name.split('.');
 
         for (let i = 1; i < segments.length; i++) {

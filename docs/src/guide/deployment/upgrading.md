@@ -7,6 +7,20 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.80)
 
+### An `attributeNames` policy covers the keys a list filters and sorts by
+
+**Breaking.** A list read whose permission carries an `attributeNames` policy is
+judged by the keys of its `filter` and `sort` too, not by the returned fields
+alone. A key the policy withholds answers `400`; where another grant allows it
+for some records, the other records are left out. The lists that serve a caller
+its own records without a permission (sessions, session tokens, events,
+consents, linked accounts, and a user's attributes) answer those of them that
+match instead of the `400`.
+
+**Action required:** an allowlist policy must name every key its callers filter
+or sort by, also when their requests project other `fields`. The same holds for
+an application that calls `scopeQuery` or `readScoped` of `@authup/access`.
+
 ### The `tls` setting of an LDAP identity provider accepts a fixed set of keys
 
 `tls` takes `rejectUnauthorized`, `servername`, `ca`, `cert`, `key`,

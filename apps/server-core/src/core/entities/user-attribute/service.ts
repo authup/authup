@@ -9,6 +9,7 @@ import {
     BuiltInPolicyType,
     PermissionError,
     appendQueryConditions,
+    compileQueryReach,
     evaluateRecord,
     reachesRecord,
     reachesRecordOneOf,
@@ -26,7 +27,7 @@ import type { IUserAttributeRepository, IUserAttributeService } from './types.ts
 import { evaluateUserWrite } from '../user/write.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -90,6 +91,10 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         const parsed = await decodeQuery(query, { schema: userAttributeSchema, actor });
 
+        const self = actor.identity && actor.identity.type === 'user' ?
+            eq('userId', actor.identity.data.id) :
+            null;
+
         // Compile the foreign-row gate into a row condition (#3286 phase 3),
         // mirroring canReachUserAttribute: own rows (the actor's userId) are
         // always readable, foreign rows require USER_READ or USER_UPDATE.
@@ -99,16 +104,12 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         // A grant policy is written against the user, not this row, so
         // naming the realm column keeps it off the attribute table: such a
         // grant is decided per row, its reach still pushes down.
-        const compiled = await actor.permissionEvaluator.compile({
+        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realmAttributeName: 'realmId',
-        });
+        }, { selfService: !!self });
 
         if (compiled.verdict !== 'post') {
-            const self = actor.identity && actor.identity.type === 'user' ?
-                eq('userId', actor.identity.data.id) :
-                null;
-
             let scoped = parsed;
 
             if (compiled.verdict === 'deny') {
@@ -139,7 +140,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
                 actor,
                 entity,
                 READ_PERMISSION_NAMES,
-                readResponseAttributeNames(entity, widened),
+                readRequestAttributeNames(entity, widened),
             );
 
             if (canRead) {

@@ -8,6 +8,7 @@
 import {
     BuiltInPolicyType,
     appendQueryConditions,
+    compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
@@ -24,7 +25,7 @@ import { buildErrorMessageForAttribute } from 'validup';
 import type { IRoleAttributeRepository, IRoleAttributeService } from './types.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -66,7 +67,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         // A grant policy is written against the role, not this row, so
         // naming the realm column keeps it off the attribute table: such a
         // grant is decided per row, its reach still pushes down.
-        const compiled = await actor.permissionEvaluator.compile({
+        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: permissionNames,
             realmAttributeName: 'realmId',
         });
@@ -102,7 +103,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
                 },
             });
 

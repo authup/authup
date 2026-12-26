@@ -191,6 +191,51 @@ describe('core/entities/user/service', () => {
             expect(result.meta.total).toBe(1);
         });
 
+        it('should refuse an email filter when the reach is decided per row', async () => {
+            const [user] = repository.seed([createFakeUser({ name: 'other', email: 'other@example.com' })]);
+
+            const spy = vi.spyOn(repository, 'findMany');
+
+            await expect(service.getMany(
+                { filter: { email: user.email } },
+                createSelfActor(randomUUID()),
+            )).rejects.toThrow(/email/);
+
+            expect(spy).not.toHaveBeenCalled();
+        });
+
+        it('should apply an email filter within a compiled reach', async () => {
+            const realmId = randomUUID();
+            const [user] = repository.seed([
+                createFakeUser({
+                    name: 'reached',
+                    email: 'reached@example.com',
+                    realmId,
+                }),
+                createFakeUser({
+                    name: 'sibling',
+                    email: 'sibling@example.com',
+                    realmId,
+                }),
+                createFakeUser({
+                    name: 'foreign',
+                    email: 'foreign@example.com',
+                    realmId: randomUUID(),
+                }),
+            ]);
+
+            const actor = createSelfActor(randomUUID());
+
+            actor.permissionEvaluator.setCompileResult({ verdict: 'conditional', condition: eq('realmId', realmId) });
+
+            const reached = await service.getMany({ filter: { email: user.email } }, actor);
+            const foreign = await service.getMany({ filter: { email: 'foreign@example.com' } }, actor);
+
+            expect(reached.data.map((row) => row.id)).toEqual([user.id]);
+            expect(foreign.data).toEqual([]);
+            expect(foreign.meta.total).toBe(0);
+        });
+
         it('should propagate a non-permission failure of the per-record check', async () => {
             repository.seed([createFakeUser({ name: 'other' })]);
 

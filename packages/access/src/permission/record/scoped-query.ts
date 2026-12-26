@@ -9,6 +9,7 @@ import { Query, inArray, or } from '@rapiq/core';
 import type { ICondition, IQuery } from '@rapiq/core';
 import type { IPermissionEvaluator } from '../evaluator/index.ts';
 import { reachesRecordOneOf } from './module.ts';
+import { compileQueryReach } from './query-keys.ts';
 import type {
     ScopeQueryOptions,
     ScopedQuery,
@@ -101,13 +102,13 @@ async function lowerScope(
         };
     }
 
-    const compiled = await evaluator.compile({
+    const compiled = await compileQueryReach(query, evaluator, {
         name: options.names,
         ...readDefinitionOwner(options),
         ...(options.realmAttributeName ? { realmAttributeName: options.realmAttributeName } : {}),
         ...(options.clientAttributeName ? { clientAttributeName: options.clientAttributeName } : {}),
         ...(typeof options.realm !== 'undefined' ? { realm: options.realm } : {}),
-    });
+    }, { selfService: !!options.selfService && !!ownership });
 
     switch (compiled.verdict) {
         case 'allow':

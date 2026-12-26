@@ -8,6 +8,7 @@
 import {
     BuiltInPolicyType,
     appendQueryConditions,
+    compileQueryReach,
     evaluateRecord,
     reachesRecord,
 } from '@authup/access';
@@ -27,7 +28,7 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -106,21 +107,21 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
             });
         }
 
+        const self = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
+            eq('userId', actor.identity.data.id) :
+            null;
+
         // The realm reach of the grant, compiled into a row condition and
         // lowered onto `userRealmId` — this entity carries no `realmId`
         // (issue #3601). Own rows stay readable whatever the reach says, the
         // same short-circuit `isOwnedBy` applies per row below, so the
         // ownership term is OR-ed onto it.
-        const compiled = await actor.permissionEvaluator.compile({
+        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
             realmAttributeName: 'userRealmId',
-        });
+        }, { selfService: !!self });
 
         if (compiled.verdict !== 'post') {
-            const self = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
-                eq('userId', actor.identity.data.id) :
-                null;
-
             let scoped = parsed;
 
             if (compiled.verdict === 'deny') {
@@ -153,7 +154,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
                 realm: entity.userRealmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, widened),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
                 },
             });
 

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
     BuiltInPolicyType,
     appendQueryConditions,
+    compileQueryReach,
     evaluateRecord,
     reachesRecord,
 } from '@authup/access';
@@ -101,7 +102,7 @@ import type {
 import type { WebauthnContext } from './webauthn.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -217,7 +218,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         // non-expressible policy falls back to the per-row loop below.
         const compiled = isSelf ?
             { verdict: 'allow' as const } :
-            await actor.permissionEvaluator.compile({ name: PermissionName.USER_AUTHENTICATOR_READ });
+            await compileQueryReach(parsed, actor.permissionEvaluator, { name: PermissionName.USER_AUTHENTICATOR_READ });
 
         if (compiled.verdict !== 'post') {
             const ownership = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
@@ -269,7 +270,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, widened),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
                 },
             });
 
