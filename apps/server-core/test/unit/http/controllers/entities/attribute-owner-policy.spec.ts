@@ -174,7 +174,12 @@ describe.each(['user', 'role'] as const)('policy of a %s grant on its custom att
         const { data } = await actor.getMany({ filters: { [ownerKey]: owner.id } });
 
         expect(data.map((entry: any) => entry.name)).toEqual(['color']);
-        await expectClientError(() => actor.getMany({ filters: { [ownerKey]: owner.id, value: 'a' } }), { status: 400 });
+
+        // a key the list supports, which the allowlist does not name
+        const query = { filters: { [ownerKey]: owner.id, name: 'color' } };
+
+        expect((await attributes(suite.client).getMany(query)).data).toHaveLength(1);
+        await expectClientError(() => actor.getMany(query), { status: 400 });
     });
 
     it('allows exactly the attribute an allowlist names', async () => {

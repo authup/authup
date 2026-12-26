@@ -108,7 +108,7 @@ A policy written against the attribute row has to be rewritten:
 - a condition on `userId` or `roleId` becomes one on `id`,
 - an attribute-names policy names the attribute as `attributes.<name>`, for a
   read and for a write. A list is also judged by the keys it filters and sorts
-  by, as they are written in the query (`name`, `value`, `userId`, `roleId`).
+  by, as they are written in the query (for example `name`, `userId` or `roleId`).
 
 As on `/users`, a write is judged with the `email` of the user, and a read
 without it.
