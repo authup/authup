@@ -70,10 +70,29 @@ every session of that user, as a change through the API does. A declared
 plaintext password the stored hash already stands for is not a change, so
 leaving `userAdminPasswordReset` on signs nobody out. A password declared as a
 bcrypt hash cannot be compared with another hash of the same password: unless
-it equals the stored hash it counts as a change.
+it equals the stored hash it counts as a change. A password-reset code mailed
+before the change stops working.
 
 `userAdminPassword` is read like a provisioned password: a value that is a
 bcrypt hash is stored as it is instead of being hashed again.
+
+### A grant policy on users and roles also decides their custom attributes
+
+A policy on a `user_read`, `user_update`, `role_read`, `role_update` or
+`role_delete` grant is written against the user or role. `/user-attributes`
+and `/role-attributes` evaluated it against the attribute row instead, so a
+condition on `name` read the name of the attribute, and one on a column only
+the user or role has read nothing. They now present the user or role, with the
+attribute under `attributes`.
+
+A policy written against the attribute row has to be rewritten:
+
+- a condition on the attribute's `name` or `value` becomes one on
+  `attributes.<name>`,
+- a condition on `userId` or `roleId` becomes one on `id`,
+- a list of attribute names names the attribute as `attributes.<name>`.
+
+A grant without a policy behaves as before.
 
 ### `realm_admin` no longer receives permissions created through the API
 

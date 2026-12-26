@@ -8,7 +8,8 @@
 import { randomUUID } from 'node:crypto';
 import { defineEntityQuery } from 'repoly';
 import { PermissionName } from '@authup/core-kit';
-import type { RoleAttribute } from '@authup/core-kit';
+import type { Role, RoleAttribute } from '@authup/core-kit';
+import type { ICondition } from '@rapiq/core';
 import { eq } from '@rapiq/core';
 import { applyQuery } from '@rapiq/adapter-memory';
 import {
@@ -30,7 +31,11 @@ describe('core/entities/role-attribute/service', () => {
     let repository: MemoryEntityRepository<RoleAttribute>;
     let service: RoleAttributeService;
 
-    let roles: Map<string, { id: string, realmId: string | null }>;
+    let roles: Map<string, {
+        id: string,
+        name?: string,
+        realmId: string | null
+    }>;
 
     const createRole = (realmId: string | null) => {
         const id = randomUUID();
@@ -48,7 +53,21 @@ describe('core/entities/role-attribute/service', () => {
                 data.role = roles.get(data.roleId);
             }
         });
-        service = new RoleAttributeService({ repository });
+
+        const readRole = (id: string) => ({
+            name: 'some-role',
+            realmId: null,
+            ...roles.get(id),
+            id,
+        } as Role);
+
+        service = new RoleAttributeService({
+            repository,
+            roleRepository: {
+                findManyBy: async (where) => (where as ICondition & { value: string[] }).value.map((id) => readRole(id)),
+                findOneBy: async (where) => readRole((where as { id: string }).id),
+            },
+        });
     });
 
     describe('getMany', () => {
@@ -81,9 +100,9 @@ describe('core/entities/role-attribute/service', () => {
                     return;
                 }
 
-                const entity = call.ctx.data.get('attributes') as RoleAttribute;
+                const role = call.ctx.data.get('attributes') as Role;
 
-                if (entity && entity.id === denied.id) {
+                if (role && role.id === denied.roleId) {
                     throw PermissionError.denied('test');
                 }
             });
@@ -501,6 +520,37 @@ describe('core/entities/role-attribute/service', () => {
 
             await expect(service.update(result.id, { value }, createAllowAllActor()))
                 .resolves.toMatchObject({ value });
+        });
+    });
+
+    describe('a grant policy written against the role', () => {
+        it('should refuse every write and read of a role the policy excludes', async () => {
+            const roleId = createRole(null);
+
+            roles.set(roleId, {
+                id: roleId,
+                name: 'protected',
+                realmId: null,
+            });
+
+            const entity = repository.seed(createFakeRoleAttribute({ name: 'tier', roleId }));
+            const actor = createAllowAllActor();
+
+            actor.permissionEvaluator.setBehavior((call) => {
+                if (call.ctx.data?.get<Partial<Role>>(BuiltInPolicyType.ATTRIBUTES)?.name === 'protected') {
+                    throw PermissionError.denied('protected role');
+                }
+            });
+
+            await expect(service.create({
+                name: 'tier',
+                value: 'x',
+                roleId,
+            }, actor)).rejects.toBeInstanceOf(PermissionError);
+            await expect(service.update(entity.id, { value: 'x' }, actor)).rejects.toBeInstanceOf(PermissionError);
+            await expect(service.delete(entity.id, actor)).rejects.toBeInstanceOf(PermissionError);
+            await expect(service.getOne(entity.id, actor)).rejects.toBeInstanceOf(PermissionError);
+            expect((await service.getMany({}, actor)).data).toHaveLength(0);
         });
     });
 

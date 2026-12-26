@@ -10,28 +10,32 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
-    reachesRecord,
     reachesRecordOneOf,
 } from '@authup/access';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import { eq, inArray, or } from '@rapiq/core';
 import { PermissionName, UserAttributeName } from '@authup/core-kit';
-import type { UserAttribute } from '@authup/core-kit';
+import type { User, UserAttribute } from '@authup/core-kit';
 import { ValidatorGroup, isObject } from '@authup/kit';
 import { buildErrorMessageForAttribute } from 'validup';
 import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import { AbstractEntityService } from '@authup/server-kit';
 import type { IUserAttributeRepository, IUserAttributeService } from './types.ts';
+import type { IUserRepository } from '../user/types.ts';
 import { evaluateUserWrite } from '../user/write.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
 import { userAttributeSchema } from './schema.ts';
-import { EntityAttributeValidator, buildSelfWriteAttributeNames } from '../attribute/index.ts';
+import {
+    EntityAttributeValidator,
+    buildAttributeOwnerRecord,
+    buildAttributeReadData,
+    buildSelfWriteAttributeNames,
+} from '../attribute/index.ts';
 
 const PROPERTY_NAMES : ReadonlySet<unknown> = new Set(Object.values(UserAttributeName));
 
@@ -51,6 +55,7 @@ function assertNoPropertyName(name: unknown) : void {
 
 export type UserAttributeServiceContext = {
     repository: IUserAttributeRepository;
+    userRepository: Pick<IUserRepository, 'findManyBy' | 'findOneByWithEmail'>;
 };
 
 /**
@@ -69,11 +74,14 @@ function buildSelfWriteData(attributes: Record<string, unknown>): Record<string,
 export class UserAttributeService extends AbstractEntityService implements IUserAttributeService {
     protected repository: IUserAttributeRepository;
 
+    protected userRepository: UserAttributeServiceContext['userRepository'];
+
     protected validator: EntityAttributeValidator;
 
     constructor(ctx: UserAttributeServiceContext) {
         super();
         this.repository = ctx.repository;
+        this.userRepository = ctx.userRepository;
         this.validator = new EntityAttributeValidator();
     }
 
@@ -134,13 +142,13 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         const data: UserAttribute[] = [];
 
+        const users = entities.length > 0 ?
+            await this.userRepository.findManyBy(inArray('id', [...new Set(entities.map((entity) => entity.userId))])) :
+            [];
+        const usersById = new Map(users.map((user) => [user.id, user]));
+
         for (const entity of entities) {
-            const canRead = await this.canReachUserAttribute(
-                actor,
-                entity,
-                READ_PERMISSION_NAMES,
-                readResponseAttributeNames(entity, widened),
-            );
+            const canRead = await this.canReadUserAttribute(actor, entity, usersById.get(entity.userId));
 
             if (canRead) {
                 data.push(entity);
@@ -170,7 +178,8 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             throw new EntityNotFoundError();
         }
 
-        const canRead = await this.canReachUserAttribute(actor, entity, READ_PERMISSION_NAMES);
+        const [user] = await this.userRepository.findManyBy(inArray('id', [entity.userId]));
+        const canRead = await this.canReadUserAttribute(actor, entity, user);
 
         if (!canRead) {
             throw new PermissionError();
@@ -244,10 +253,10 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         await evaluateUserWrite(actor, {
             self: isSelfTarget,
             realm: entity.realmId,
-            update: () => evaluateRecord(actor.permissionEvaluator, {
+            update: async () => evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_UPDATE,
                 realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                data: { [BuiltInPolicyType.ATTRIBUTES]: buildAttributeOwnerRecord(await this.readUser(entity.userId), entity) },
             }),
             selfData: () => buildSelfWriteData({ [entity.name]: entity.value }),
         });
@@ -304,7 +313,17 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         await evaluateUserWrite(actor, {
             self: isSelfTarget,
             realm: before.realmId,
-            update: () => this.evaluateUpdate(actor, PermissionName.USER_UPDATE, before, updated, { realm: (row) => row.realmId }),
+            update: async () => {
+                const user = await this.readUser(before.userId);
+
+                await this.evaluateUpdate(
+                    actor,
+                    PermissionName.USER_UPDATE,
+                    buildAttributeOwnerRecord(user, before),
+                    buildAttributeOwnerRecord(user, updated),
+                    { realm: () => before.realmId },
+                );
+            },
             // a rename removes the stored key and writes the new one: the
             // policy judges both, the stored row and the updated row
             selfData: () => buildSelfWriteData({
@@ -342,10 +361,10 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         await evaluateUserWrite(actor, {
             self: isSelfTarget,
             realm: entity.realmId,
-            update: () => evaluateRecord(actor.permissionEvaluator, {
+            update: async () => evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_UPDATE,
                 realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                data: { [BuiltInPolicyType.ATTRIBUTES]: buildAttributeOwnerRecord(await this.readUser(entity.userId), entity) },
             }),
             selfData: () => buildSelfWriteData({ [entity.name]: null }),
         });
@@ -372,11 +391,29 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_UPDATE });
     }
 
-    private async canReachUserAttribute(
+    /**
+     * The user a USER_UPDATE grant is judged on, as a write of the user
+     * itself presents it: with the address, without a pending reset code.
+     */
+    private async readUser(id: string): Promise<Partial<User>> {
+        const user = await this.userRepository.findOneByWithEmail({ id });
+
+        if (!user) {
+            throw new EntityNotFoundError();
+        }
+
+        const output: Partial<User> = { ...user };
+
+        delete output.resetHash;
+        delete output.resetExpires;
+
+        return output;
+    }
+
+    private async canReadUserAttribute(
         actor: ActorContext,
         entity: UserAttribute,
-        name: string | string[],
-        attributeNames?: string[],
+        user: User | undefined,
     ): Promise<boolean> {
         const isMe = actor.identity &&
             actor.identity.type === 'user' &&
@@ -386,17 +423,14 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             return true;
         }
 
-        const ctx = {
-            name,
-            realm: entity.realmId,
-            data: {
-                [BuiltInPolicyType.ATTRIBUTES]: entity,
-                ...(attributeNames ? { [BuiltInPolicyType.ATTRIBUTE_NAMES]: attributeNames } : {}),
-            },
-        };
+        if (!user) {
+            return false;
+        }
 
-        return Array.isArray(name) ?
-            reachesRecordOneOf(actor.permissionEvaluator, ctx) :
-            reachesRecord(actor.permissionEvaluator, ctx);
+        return reachesRecordOneOf(actor.permissionEvaluator, {
+            name: READ_PERMISSION_NAMES,
+            realm: entity.realmId,
+            data: buildAttributeReadData(user, entity),
+        });
     }
 }

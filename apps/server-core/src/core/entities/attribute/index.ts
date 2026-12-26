@@ -6,5 +6,6 @@
  */
 
 export * from './names.ts';
+export * from './record.ts';
 export * from './types.ts';
 export * from './validator.ts';
