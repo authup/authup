@@ -68,6 +68,7 @@ function answerFor(targetRealms: AuthorizationCheckTargetRealms | undefined) : C
 function buildStore(
     answer: (targetRealms: AuthorizationCheckTargetRealms | undefined) => CheckAnswer | Promise<CheckAnswer> = answerFor,
     cookieSession = false,
+    realmName = INTROSPECTION.realm_name,
 ) {
     const httpClient = createFakeClient({
         handlers: {
@@ -77,7 +78,7 @@ function buildStore(
                 expires_in: 3600,
                 refresh_token: 'abc',
             }),
-            'POST /token/introspect': () => ({ ...INTROSPECTION }),
+            'POST /token/introspect': () => ({ ...INTROSPECTION, realm_name: realmName }),
             'GET /sessions/@me/introspect': () => ({ ...INTROSPECTION }),
             'POST /token/revoke': () => ({}),
         },
@@ -142,6 +143,20 @@ describe('core/store (record realm)', () => {
         })).rejects.toThrow();
 
         expect(foreignCalls()).toEqual([{ targetRealms: ['realm-2'], authorization: 'Bearer xyz' }]);
+    });
+
+    it('asks about a foreign realm whose id the own realm is named after', async () => {
+        const foreign = '0195a000-0000-7000-8000-00000000000b';
+        const { store, foreignCalls } = buildStore(answerFor, false, foreign);
+
+        await store.login({ name: 'admin', password: 'start123' });
+
+        await expect(store.permissionEvaluator.preEvaluateOneOf({
+            name: 'user_read',
+            data: realm(foreign),
+        })).resolves.toBeUndefined();
+
+        expect(foreignCalls()).toHaveLength(1);
     });
 
     it('answers the own realm and null without a request', async () => {

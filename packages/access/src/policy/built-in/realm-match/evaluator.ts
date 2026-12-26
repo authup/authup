@@ -320,8 +320,8 @@ export class RealmMatchPolicyEvaluator implements IPolicyEvaluator {
             const attributeValue = attributes[key];
 
             if (
-                attributeValue === realmName ||
                 attributeValue === identity.realmId ||
+                (realmName !== undefined && attributeValue === realmName) ||
                 (attributeValue === null && policy.attributeNullMatchAll)
             ) {
                 outcome = true;

@@ -69,9 +69,9 @@ export function minRealmScope(values: Array<`${RealmScope}` | null | undefined>)
 }
 
 /**
- * The realm name a resource realm may be compared with. A
- * realm may be named after the id of another one, so a name shaped like an id
- * is never compared: it would read as the other realm.
+ * The realm name a resource realm may be compared with. A realm may be named
+ * after the id of another one, so a name shaped like an id is never compared:
+ * it would read as the other realm.
  */
 export function toComparableRealmName(name: string | null | undefined): string | null | undefined {
     return typeof name === 'string' && isUUID(name) ? undefined : name;

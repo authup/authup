@@ -60,6 +60,26 @@ describe('src/policy/attribute-realm', () => {
         expect(JSON.stringify(condition)).not.toContain(foreign);
     });
 
+    it('should never match an undefined attribute against a realm name left out', async () => {
+        const evaluator = new RealmMatchPolicyEvaluator();
+
+        for (const realmName of ['1b17ab3d-3e87-4d63-9997-374ed9a58c23', undefined]) {
+            const outcome = await evaluator.evaluate({ attributeName: 'realmId' }, definePolicyEvaluationContext({
+                data: new PolicyData({
+                    [BuiltInPolicyType.IDENTITY]: {
+                        type: 'user',
+                        id: '245e3c5d-5747-4fbd-8554-c33d34780c58',
+                        realmId: 'c641912c-21e5-4cb4-84b6-169e2b2bb023',
+                        realmName,
+                    },
+                    [BuiltInPolicyType.ATTRIBUTES]: { realmId: undefined },
+                }),
+            }));
+
+            expect(outcome.success).toBeFalsy();
+        }
+    });
+
     it('should permit by lazy attribute name matching', async () => {
         const config : RealmMatchPolicy = { attributeNameStrict: true };
 

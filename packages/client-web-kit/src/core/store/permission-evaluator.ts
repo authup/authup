@@ -19,6 +19,7 @@ import {
     PermissionMemoryProvider,
     PolicyEngine,
     createAuthorizationCheckEvaluator,
+    toComparableRealmName,
 } from '@authup/access';
 import type { OAuth2TokenPermission } from '@authup/specs';
 
@@ -127,8 +128,10 @@ export class StorePermissionEvaluator implements IPermissionEvaluator {
             own.add(realms.identity.realmId);
         }
 
-        if (realms.identity.realmName) {
-            own.add(realms.identity.realmName);
+        const realmName = toComparableRealmName(realms.identity.realmName);
+
+        if (realmName) {
+            own.add(realmName);
         }
 
         const foreign = new Set<string>();
