@@ -9,6 +9,7 @@ import { getURLBasePath } from '@authup/kit';
 import { setResponseCookie, unsetResponseCookie } from '@routup/basic/cookie';
 import type { IAppEvent } from 'routup';
 import { SESSION_COOKIE } from '../../../core/index.ts';
+import { isHostCookieSupported, isSecureBaseURL } from './helpers.ts';
 
 /**
  * The console session cookie's flags live here, in ONE place, because every
@@ -29,14 +30,6 @@ export function buildSessionCookiePath(baseURL: string) : string {
     return getURLBasePath(baseURL) || '/';
 }
 
-function isSecureBaseURL(baseURL: string) : boolean {
-    try {
-        return new URL(baseURL).protocol === 'https:';
-    } catch {
-        return false;
-    }
-}
-
 /**
  * The console session cookie's name. An https deployment served at the root
  * of its host prefixes it with `__Host-`, which a browser only accepts from
@@ -48,7 +41,7 @@ function isSecureBaseURL(baseURL: string) : boolean {
  * then not `Secure`, or scoped to the base path), which keeps the plain name.
  */
 export function buildSessionCookieName(baseURL: string) : string {
-    if (isSecureBaseURL(baseURL) && buildSessionCookiePath(baseURL) === '/') {
+    if (isHostCookieSupported(baseURL)) {
         return `__Host-${SESSION_COOKIE}`;
     }
 
