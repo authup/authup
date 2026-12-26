@@ -8,6 +8,7 @@
 import {
     BuiltInPolicyType,
     appendQueryConditions,
+    assertQueryKeysReadable,
     evaluateRecord,
     reachesRecord,
 } from '@authup/access';
@@ -36,7 +37,7 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -128,6 +129,8 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
             return this.repository.findMany(scoped, { ...(options.realmId ? { realmId: options.realmId } : {}) });
         }
 
+        await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: [PermissionName.CONSENT_READ] });
+
         // the rows are evaluated one by one, each on its whole default row
         const widened = widenSparseRootProjection(parsed, consentSchema, ['realmId', 'sub', 'subKind']);
         const { data: entities, meta } = await this.repository.findMany(widened, { ...(options.realmId ? { realmId: options.realmId } : {}) });
@@ -146,7 +149,7 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, widened),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
                 },
             });
 

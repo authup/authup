@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
     BuiltInPolicyType,
     appendQueryConditions,
+    assertQueryKeysReadable,
     evaluateRecord,
     reachesRecord,
 } from '@authup/access';
@@ -101,7 +102,7 @@ import type {
 import type { WebauthnContext } from './webauthn.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -248,6 +249,8 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             };
         }
 
+        await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: [PermissionName.USER_AUTHENTICATOR_READ] });
+
         // the rows are evaluated one by one, each on its whole default row
         const widened = widenSparseRootProjection(parsed, userAuthenticatorSchema, ['realmId', 'userId']);
         const { data: entities, meta } = await this.repository.findMany(
@@ -269,7 +272,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, widened),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
                 },
             });
 

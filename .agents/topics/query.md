@@ -65,7 +65,7 @@ and decoding, adapters only execute.
   unprojected read; never derive that list from `allowed`. A write check
   reads such a column onto a COPY of the stored row (`UserService`), never
   onto the entity it saves. The
-  service names the response keys with `readResponseAttributeNames` and trims
+  service names the response keys with `readRequestAttributeNames` and trims
   (`trimReachCheckFields`, also run by `redactUnreachedRelations`). `retain`
   lists the columns the repository force-selects, which stay in the response.
   A joined row still without `realmId` is dropped. A new
@@ -193,6 +193,11 @@ and decoding, adapters only execute.
   row** (`UserService.scopeRead`, #4206): `meta.total` counts withheld rows,
   so it would tell whether an address has an account. Dropping the filter was
   rejected: it widens the read to every row.
+- **A key a query filters or sorts by is read** (#4206): on a `post` verdict
+  `assertQueryKeysReadable` (`@authup/access`, run by `scopeQuery`) refuses
+  one no grant allows, and `readRequestAttributeNames` adds the keys to the
+  names each row is judged by. A list lowering its reach without `scopeQuery`
+  must call the first itself.
 - **A key an attribute store serves declares no type**, so its operand
   decodes as text (`coerce: false`) and the schema's
   `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled

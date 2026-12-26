@@ -8,6 +8,7 @@
 import {
     BuiltInPolicyType,
     appendQueryConditions,
+    assertQueryKeysReadable,
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
@@ -24,7 +25,7 @@ import { buildErrorMessageForAttribute } from 'validup';
 import type { IRoleAttributeRepository, IRoleAttributeService } from './types.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -77,6 +78,8 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         } else if (compiled.verdict === 'conditional') {
             parsed = appendQueryConditions(parsed, compiled.condition);
         } else if (compiled.verdict === 'post') {
+            await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: permissionNames });
+
             // the rows are evaluated one by one, each on its whole default row
             parsed = widenSparseRootProjection(parsed, roleAttributeSchema, ['realmId']);
         }
@@ -102,7 +105,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
                 },
             });
 

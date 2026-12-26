@@ -10,7 +10,7 @@ import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     redactUnreachedRelations,
     widenToSchema,
 } from '../../query/index.ts';
@@ -43,7 +43,7 @@ export async function readJunctionCollection<T extends Record<string, any>>(
                 ...(definition ? { client: readJunctionOwner(row, definition, owners) } : {}),
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: options.attributes(row),
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
                 },
             }),
             finish: (rows, scope) => redactUnreachedRelations(rows, scope.query, schema, actor),

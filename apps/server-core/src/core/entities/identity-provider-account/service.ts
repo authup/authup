@@ -8,6 +8,7 @@
 import {
     BuiltInPolicyType,
     appendQueryConditions,
+    assertQueryKeysReadable,
     evaluateRecord,
     reachesRecord,
 } from '@authup/access';
@@ -27,7 +28,7 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -135,6 +136,8 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
             return this.repository.findMany(scoped, repositoryOptions);
         }
 
+        await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: [PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ] });
+
         // the rows are evaluated one by one, each on its whole default row
         const widened = widenSparseRootProjection(parsed, identityProviderAccountSchema, ['userRealmId', 'userId']);
         const { data: entities, meta } = await this.repository.findMany(widened, repositoryOptions);
@@ -153,7 +156,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
                 realm: entity.userRealmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, widened),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
                 },
             });
 

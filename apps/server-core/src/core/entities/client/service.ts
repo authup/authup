@@ -51,7 +51,7 @@ import { CLIENT_READ_PERMISSIONS } from './constants.ts';
 import { removeClientOwnedDefinitions } from './owned.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
     widenToSchema,
@@ -179,7 +179,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
                 },
             }),
             finish: async (rows, scope) => {
@@ -238,7 +238,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
                 },
             });
         }

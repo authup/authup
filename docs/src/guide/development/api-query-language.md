@@ -77,6 +77,10 @@ The filter applies within the users the caller can read. It is refused with a
 attribute names policy, for example), because the number of matches would then
 tell whether an address has an account.
 
+An attribute names policy covers the keys of `filter` and `sort` as well as
+the returned fields: a key the policy withholds from the caller is refused with
+a `400`, whatever `fields` asks for.
+
 ### Expression form
 
 The same parameter also accepts a nested expression, which is the only way to

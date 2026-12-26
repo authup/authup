@@ -47,7 +47,11 @@ describe('user email filter', () => {
     /**
      * A client of the master realm holding the permissions at own reach.
      */
-    const createReader = async (names: `${PermissionName}`[], policyId?: string): Promise<HTTPClient> => {
+    const createReader = async (
+        names: `${PermissionName}`[],
+        policyId?: string,
+        extra?: { name: `${PermissionName}`, policyId: string },
+    ): Promise<HTTPClient> => {
         const secret = randomUUID();
         const { data: client } = await suite.client.client.create({
             ...createFakeClient(),
@@ -59,14 +63,19 @@ describe('user email filter', () => {
             secretEncrypted: false,
         });
 
-        for (const name of names) {
-            const { data: permission } = await suite.client.permission.getOne(name);
+        const grants = [
+            ...names.map((name) => ({ name, policyId })),
+            ...(extra ? [extra] : []),
+        ];
+
+        for (const grant of grants) {
+            const { data: permission } = await suite.client.permission.getOne(grant.name);
 
             await suite.client.clientPermission.create({
                 clientId: client.id,
                 permissionId: permission.id,
                 realmScope: RealmScope.OWN,
-                ...(policyId ? { policyId } : {}),
+                ...(grant.policyId ? { policyId: grant.policyId } : {}),
             });
         }
 
@@ -183,6 +192,87 @@ describe('user email filter', () => {
             await readStats(eq('name', user.name));
 
             await expectClientError(() => readStats(eq('email', `own-${marker}@example.com`)), { status: 400 });
+        });
+    });
+
+    describe('a key an attribute names policy withholds', () => {
+        let policyId: string;
+        let reader: HTTPClient;
+
+        beforeAll(async () => {
+            await suite.client.user.update(user.id, {
+                displayName: 'Withheld Label',
+                attributes: { salary: '70000' },
+            });
+
+            ({ data: { id: policyId } } = await suite.client.policy.create({
+                name: `user-withheld-keys-${marker}`,
+                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                invert: true,
+                names: ['displayName', 'attributes.salary'],
+            } as any));
+
+            reader = await createReader([PermissionName.USER_READ], policyId);
+        });
+
+        it('should refuse a filter by it, whatever the read projects and the value is', async () => {
+            for (const filters of [
+                { displayName: 'Withheld Label' },
+                { displayName: 'Another Label' },
+                { attributes: { salary: '70000' } },
+            ]) {
+                await expectClientError(() => reader.user.getMany({ filters, fields: ['id'] } as any), { status: 400 });
+                await suite.client.user.getMany({ filters, fields: ['id'] } as any);
+            }
+        });
+
+        it('should refuse a sort by it', async () => {
+            await expectClientError(
+                () => reader.user.getMany({ sorts: ['displayName'], fields: ['id'] }),
+                { status: 400 },
+            );
+        });
+
+        it('should serve a filter by a key the policy allows', async () => {
+            const { data } = await reader.user.getMany({ filters: { name: user.name }, fields: ['id'] });
+
+            expect(data.map((row) => row.id)).toEqual([user.id]);
+        });
+
+        it('should withhold the row where only another record is granted the key', async () => {
+            const { data: rowPolicy } = await suite.client.policy.create({
+                name: `user-withheld-keys-row-${marker}`,
+                type: BuiltInPolicyType.ATTRIBUTES,
+                invert: false,
+                query: { name: 'nobody' },
+            } as any);
+            const partial = await createReader([PermissionName.USER_READ], policyId, {
+                name: PermissionName.USER_UPDATE,
+                policyId: rowPolicy.id,
+            });
+
+            const withheld = await partial.user.getMany({ filters: { displayName: 'Withheld Label' }, fields: ['id'] });
+            const served = await partial.user.getMany({ filters: { name: user.name }, fields: ['id'] });
+
+            expect(withheld.data).toEqual([]);
+            expect(served.data.map((row) => row.id)).toEqual([user.id]);
+        });
+
+        it('should refuse it on a list that lowers its reach itself', async () => {
+            const { data: policy } = await suite.client.policy.create({
+                name: `user-attribute-withheld-keys-${marker}`,
+                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                invert: true,
+                names: ['value'],
+            } as any);
+            const attributeReader = await createReader([PermissionName.USER_READ], policy.id);
+
+            await attributeReader.userAttribute.getMany({ filters: { name: 'salary' }, fields: ['id'] });
+
+            await expectClientError(
+                () => attributeReader.userAttribute.getMany({ filters: { value: '70000' }, fields: ['id'] }),
+                { status: 400 },
+            );
         });
     });
 });

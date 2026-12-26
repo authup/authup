@@ -9,6 +9,7 @@ import {
     BuiltInPolicyType,
     PermissionError,
     appendQueryConditions,
+    assertQueryKeysReadable,
     evaluateRecord,
     reachesRecord,
     reachesRecordOneOf,
@@ -26,7 +27,7 @@ import type { IUserAttributeRepository, IUserAttributeService } from './types.ts
 import { evaluateUserWrite } from '../user/write.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -125,6 +126,8 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             return { ...result, data: await redactUnreachedRelations(result.data, scoped, userAttributeSchema, actor) };
         }
 
+        await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: READ_PERMISSION_NAMES });
+
         // the rows are evaluated one by one, each on its whole default row
         const widened = widenSparseRootProjection(parsed, userAttributeSchema, ['realmId', 'userId']);
         const {
@@ -139,7 +142,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
                 actor,
                 entity,
                 READ_PERMISSION_NAMES,
-                readResponseAttributeNames(entity, widened),
+                readRequestAttributeNames(entity, widened),
             );
 
             if (canRead) {

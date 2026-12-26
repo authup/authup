@@ -8,6 +8,7 @@
 import {
     BuiltInPolicyType,
     appendQueryConditions,
+    assertQueryKeysReadable,
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
@@ -30,7 +31,7 @@ import {
 } from '@authup/server-kit';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -74,6 +75,8 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
         } else if (compiled.verdict === 'conditional') {
             parsed = appendQueryConditions(parsed, compiled.condition);
         } else if (compiled.verdict === 'post') {
+            await assertQueryKeysReadable(parsed, actor.permissionEvaluator, { names: READ_PERMISSION_NAMES });
+
             // the rows are evaluated one by one, each on its whole default row
             parsed = widenSparseRootProjection(parsed, clientTokenExchangeCapabilitySchema, ['realmId']);
         }
@@ -92,7 +95,7 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
                 },
             });
 

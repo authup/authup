@@ -9,6 +9,7 @@ import { Query, inArray, or } from '@rapiq/core';
 import type { ICondition, IQuery } from '@rapiq/core';
 import type { IPermissionEvaluator } from '../evaluator/index.ts';
 import { reachesRecordOneOf } from './module.ts';
+import { assertQueryKeysReadable } from './query-keys.ts';
 import type {
     ScopeQueryOptions,
     ScopedQuery,
@@ -133,6 +134,8 @@ async function lowerScope(
                 ownership,
             };
         default: {
+            await assertQueryKeysReadable(query, evaluator, options);
+
             const retain = [
                 ...(typeof options.realm === 'undefined' ? [options.realmAttributeName ?? 'realmId'] : []),
                 ...(options.clientAttributeName ? [options.clientAttributeName] : []),
