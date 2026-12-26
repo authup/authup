@@ -75,6 +75,13 @@ describe('createOpenInEditorGuard', () => {
         expect(result.reachedBehind).toEqual(false);
     });
 
+    it('refuses the dot-suffixed spelling connect would still route to vite', async () => {
+        const result = await requestThroughGuard('/__open-in-editor.x?file=src/index.ts');
+
+        expect(result.status).toEqual(404);
+        expect(result.reachedBehind).toEqual(false);
+    });
+
     it('lets every other path through', async () => {
         const result = await requestThroughGuard('/users/1');
 

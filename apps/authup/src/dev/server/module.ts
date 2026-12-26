@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { FILE_EXTENSIONS, FILE_NAME } from '@authup/server-config';
 import { getPort } from 'get-port-please';
 import path from 'node:path';
 import type { ViteDevServer } from 'vite';
@@ -36,8 +37,10 @@ const VITE_FS_DENY_DEFAULT = [
  * to the workspace root, so every file in the checkout is readable by anyone
  * who can reach the port. `apps/server-core/writable/db.sql` alone holds
  * `auth_keys.decryption_key` as a plaintext PKCS#8 RSA ACTIVE SIGNING KEY,
- * which is every token this deployment will ever issue, and `authup.yml`
- * holds the database and SMTP credentials next to it.
+ * which is every token this deployment will ever issue, and the
+ * configuration file holds the database and SMTP credentials next to it, and
+ * the provisioning directory may hold passwords. A file named through
+ * `--configFile`, or a provisioning directory of another name, is not covered.
  *
  * `deny` is the right lever rather than narrowing `fs.allow`: it has higher
  * priority than `allow`, and the allow-list genuinely has to span the whole
@@ -60,7 +63,8 @@ const CONSOLE_FS_DENY = [
     ...VITE_FS_DENY_DEFAULT,
     '**/*.sql',
     '**/*.sqlite',
-    '**/authup.yml',
+    `**/${FILE_NAME}.{${FILE_EXTENSIONS.join(',')}}`,
+    '**/provisioning/**',
     '**/.env',
     '**/.env.*',
     '**/writable/**',

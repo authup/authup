@@ -8,6 +8,8 @@
 import type { Handler, IAppEvent } from 'routup';
 import { defineCoreHandler } from 'routup';
 
+const OPEN_IN_EDITOR = '__open-in-editor';
+
 /**
  * The one path a console dev server must never answer.
  *
@@ -30,12 +32,19 @@ import { defineCoreHandler } from 'routup';
  * so `/__OPEN-IN-EDITOR` reaches the middleware exactly as `/__open-in-editor`
  * does. A literal segment comparison here would refuse the spelling connect
  * matches loosely while letting every other casing walk straight past it.
+ *
+ * Connect also ends a route at a `.`, so `/__open-in-editor.x` reaches the
+ * middleware as well.
  */
 export function createOpenInEditorGuard() : Handler {
     return defineCoreHandler((event: IAppEvent) => {
         const segments = event.path.split('/').map((segment) => segment.toLowerCase());
 
-        if (segments.includes('__open-in-editor')) {
+        const isEditorPath = segments.some(
+            (segment) => segment === OPEN_IN_EDITOR || segment.startsWith(`${OPEN_IN_EDITOR}.`),
+        );
+
+        if (isEditorPath) {
             event.response.status = 404;
 
             return null;
