@@ -71,7 +71,7 @@ caller who may not read realms gets the whole condition dropped rather than an
 error.
 
 Users can be filtered by `email`, which is stored in lower case:
-`filter[email]=jane@example.com`, or `filter[email]=~example.com` for a domain.
+`filter[email]=jane@example.com`, or `filter[email]=~@example.com` for a domain.
 The filter applies within the users the caller can read. It is refused with a
 `400` when a policy on the caller's permission can only be decided per user (an
 attribute names policy, for example), because the number of matches would then
@@ -79,9 +79,13 @@ tell whether an address has an account.
 
 An attribute names policy covers the keys of `filter` and `sort` as well as
 the returned fields: a key the policy withholds from the caller is refused with
-a `400`, whatever `fields` asks for. The lists that serve a caller its own
-records without a permission (sessions, events, consents, linked accounts)
-answer those records instead.
+a `400`, whatever `fields` asks for. Two cases answer a result instead:
+
+- Another grant of the caller allows the key for some records: the matching
+  records among them are returned, the others are left out.
+- The list serves a caller its own records without a permission (sessions,
+  session tokens, events, consents, linked accounts, and a user's attributes):
+  the caller's own matching records are returned.
 
 ### Expression form
 

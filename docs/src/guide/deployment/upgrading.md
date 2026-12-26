@@ -13,8 +13,9 @@ either requires operator action or deliberately changes behavior.
 judged by the keys of its `filter` and `sort` too, not by the returned fields
 alone. A key the policy withholds answers `400`; where another grant allows it
 for some records, the other records are left out. The lists that serve a caller
-its own records without a permission (sessions, events, consents, linked
-accounts) answer those records instead of the `400`.
+its own records without a permission (sessions, session tokens, events,
+consents, linked accounts, and a user's attributes) answer those of them that
+match instead of the `400`.
 
 **Action required:** an allowlist policy must name every key its callers filter
 or sort by, also when their requests project other `fields`. The same holds for
