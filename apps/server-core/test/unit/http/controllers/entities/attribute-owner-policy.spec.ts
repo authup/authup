@@ -155,6 +155,28 @@ describe.each(['user', 'role'] as const)('policy of a %s grant on its custom att
         await actor.delete(created.id);
     });
 
+    it('judges a list by the attribute and by the keys of its query', async () => {
+        const owner = await createOwner();
+
+        for (const name of ['tier', 'color']) {
+            await attributes(suite.client).create({
+                [ownerKey]: owner.id,
+                name,
+                value: 'a',
+            });
+        }
+
+        const actor = await createActor({
+            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+            names: ['attributes.color', ownerKey],
+        });
+
+        const { data } = await actor.getMany({ filters: { [ownerKey]: owner.id } });
+
+        expect(data.map((entry: any) => entry.name)).toEqual(['color']);
+        await expectClientError(() => actor.getMany({ filters: { [ownerKey]: owner.id, value: 'a' } }), { status: 400 });
+    });
+
     it('allows exactly the attribute an allowlist names', async () => {
         const owner = await createOwner();
         const actor = await createActor({

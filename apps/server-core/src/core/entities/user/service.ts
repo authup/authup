@@ -11,11 +11,12 @@ import {
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
+    readQueryKeys,
     scopeQuery,
 } from '@authup/access';
 import { ValidatorGroup, isUUID } from '@authup/kit';
 import { EntityNotFoundError, InternalError, ValidationError } from '@authup/errors';
-import { eq } from '@rapiq/core';
+import { ErrorCode, FiltersParseError, eq } from '@rapiq/core';
 import type { IQuery } from '@rapiq/core';
 import {
     PermissionName,
@@ -38,7 +39,7 @@ import { UserCredentialsService } from '../../authentication/credential/entities
 import type { IUserRepository, IUserService } from './types.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
     widenToSchema,
@@ -90,7 +91,7 @@ export class UserService extends AbstractEntityService implements IUserService {
     }
 
     async scopeRead(query: IQuery, actor: ActorContext): Promise<ScopedQuery> {
-        return scopeQuery(query, actor.permissionEvaluator, {
+        const scope = await scopeQuery(query, actor.permissionEvaluator, {
             names: [
                 PermissionName.USER_READ,
                 PermissionName.USER_UPDATE,
@@ -102,6 +103,19 @@ export class UserService extends AbstractEntityService implements IUserService {
             widen: widenToSchema(userSchema),
             retain: ['id'],
         });
+
+        // The rows are checked after the fetch, so the list's `meta.total`
+        // counts the withheld ones too: a filter by email would tell whether
+        // an address has an account. Dropping it would widen the read to
+        // every row. The statistic counts own rows only and shares the gate.
+        if (scope.post && readQueryKeys(query).includes('email')) {
+            throw new FiltersParseError({
+                message: 'The key email can not be filtered by, since the access to users is decided per record.',
+                code: ErrorCode.KEY_VALIDATE_REJECTED,
+            });
+        }
+
+        return scope;
     }
 
     async getMany(
@@ -147,7 +161,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query),
                 },
             });
 
@@ -217,7 +231,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
                 },
             });
         }

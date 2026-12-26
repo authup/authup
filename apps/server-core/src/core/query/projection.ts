@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { readQueryKeys } from '@authup/access';
 import { flattenObject, isObject } from '@authup/kit';
 import {
     Field,
@@ -163,26 +164,21 @@ export function widenToSchema(schema: Schema<any>): (query: IQuery, retain: stri
 }
 
 /**
- * The attribute names of the row as the response carries it: its flattened
- * keys without the {@link ReachCheckField} columns of the query. A joined
- * row names the relation `path` it sits at, and reads the columns the query
- * added below that path.
+ * The attribute names a request reads of the row: the flattened keys the
+ * response carries (without the {@link ReachCheckField} columns of the
+ * query) and the keys the query filters and sorts by, since the match tells
+ * their value. A joined row names the relation `path` it sits at, and reads
+ * the columns the query added below that path; a key through the relation is
+ * judged with the root row.
  */
-export function readResponseAttributeNames(row: Record<string, any>, query: IQuery, path?: string): string[] {
-    const names = Object.keys(flattenObject(row));
-
-    if (!query.fields) {
-        return names;
-    }
-
+export function readRequestAttributeNames(row: Record<string, any>, query: IQuery, path?: string): string[] {
     const prefix = path ? `${path}.` : '';
-    const added = query.fields.value
+    const added = (query.fields?.value ?? [])
         .filter((field) => field instanceof ReachCheckField && field.name.startsWith(prefix))
         .map((field) => field.name.substring(prefix.length));
 
-    if (added.length === 0) {
-        return names;
-    }
+    const names = Object.keys(flattenObject(row))
+        .filter((name) => added.every((item) => !(name === item || name.startsWith(`${item}.`))));
 
-    return names.filter((name) => added.every((item) => !(name === item || name.startsWith(`${item}.`))));
+    return path ? names : [...new Set([...names, ...readQueryKeys(query)])];
 }

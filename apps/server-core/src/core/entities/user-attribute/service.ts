@@ -9,11 +9,13 @@ import {
     BuiltInPolicyType,
     PermissionError,
     appendQueryConditions,
+    compileQueryReach,
     evaluateRecord,
     evaluateRecordUpdate,
     reachesRecordOneOf,
 } from '@authup/access';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
+import type { IQuery } from '@rapiq/core';
 import { eq, inArray, or } from '@rapiq/core';
 import { PermissionName, UserAttributeName } from '@authup/core-kit';
 import type { User, UserAttribute } from '@authup/core-kit';
@@ -98,6 +100,10 @@ export class UserAttributeService extends AbstractEntityService implements IUser
 
         const parsed = await decodeQuery(query, { schema: userAttributeSchema, actor });
 
+        const self = actor.identity && actor.identity.type === 'user' ?
+            eq('userId', actor.identity.data.id) :
+            null;
+
         // Compile the foreign-row gate into a row condition (#3286 phase 3),
         // mirroring canReadUserAttribute: own rows (the actor's userId) are
         // always readable, foreign rows require USER_READ or USER_UPDATE.
@@ -107,16 +113,12 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         // A grant policy is written against the user, not this row, so
         // naming the realm column keeps it off the attribute table: such a
         // grant is decided per row, its reach still pushes down.
-        const compiled = await actor.permissionEvaluator.compile({
+        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realmAttributeName: 'realmId',
-        });
+        }, { selfService: !!self });
 
         if (compiled.verdict !== 'post') {
-            const self = actor.identity && actor.identity.type === 'user' ?
-                eq('userId', actor.identity.data.id) :
-                null;
-
             let scoped = parsed;
 
             if (compiled.verdict === 'deny') {
@@ -148,7 +150,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         const usersById = new Map(users.map((user) => [user.id, user]));
 
         for (const entity of entities) {
-            const canRead = await this.canReadUserAttribute(actor, entity, usersById.get(entity.userId));
+            const canRead = await this.canReadUserAttribute(actor, entity, usersById.get(entity.userId), widened);
 
             if (canRead) {
                 data.push(entity);
@@ -412,6 +414,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         actor: ActorContext,
         entity: UserAttribute,
         user: User | undefined,
+        query?: IQuery,
     ): Promise<boolean> {
         const isMe = actor.identity &&
             actor.identity.type === 'user' &&
@@ -428,7 +431,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         return reachesRecordOneOf(actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realm: entity.realmId,
-            data: buildAttributePolicyData(user, entity),
+            data: buildAttributePolicyData(user, entity, query),
         });
     }
 }

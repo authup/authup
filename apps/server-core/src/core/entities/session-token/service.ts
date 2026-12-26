@@ -33,7 +33,7 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IOAuth2TokenRepository, ISessionTokenRepository  } from '../../oauth2/index.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -178,7 +178,7 @@ export class SessionTokenService extends AbstractEntityService implements ISessi
                 actor,
                 PermissionName.SESSION_READ,
                 entity,
-                readResponseAttributeNames(entity, widened),
+                readRequestAttributeNames(entity, widened),
             );
 
             if (!reached) {

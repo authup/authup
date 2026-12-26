@@ -8,6 +8,7 @@
 import {
     BuiltInPolicyType,
     appendQueryConditions,
+    compileQueryReach,
     evaluateRecord,
     reachesRecord,
 } from '@authup/access';
@@ -36,7 +37,7 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -103,17 +104,22 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
             });
         }
 
+        const ownership = actor.identity && this.mayActOnOwnAccount(actor) ?
+            and(eq('sub', actor.identity.data.id), eq('subKind', actor.identity.type)) :
+            null;
+
         // Compile CONSENT_READ into a row condition (#3286 phase 3). Own rows are
         // always readable, so ownership composes as an OR-alternative — the whole
         // gate runs as WHERE and pagination/totals stay exact. A non-expressible
         // policy falls back to the per-row loop below.
-        const compiled = await actor.permissionEvaluator.compile({ name: PermissionName.CONSENT_READ });
+        const compiled = await compileQueryReach(
+            parsed,
+            actor.permissionEvaluator,
+            { name: PermissionName.CONSENT_READ },
+            { selfService: !!ownership },
+        );
 
         if (compiled.verdict !== 'post') {
-            const ownership = actor.identity && this.mayActOnOwnAccount(actor) ?
-                and(eq('sub', actor.identity.data.id), eq('subKind', actor.identity.type)) :
-                null;
-
             let scoped = parsed;
 
             if (compiled.verdict === 'deny') {
@@ -146,7 +152,7 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(entity, widened),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
                 },
             });
 

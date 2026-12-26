@@ -9,7 +9,10 @@ import {
     Field,
     Fields,
     FilterCompoundOperator,
+    ParseError,
     Query,
+    Sort,
+    Sorts,
     and,
     eq,
     inArray,
@@ -403,6 +406,91 @@ describe('scopeQuery', () => {
 
             expect(scope.post).toBe(true);
             expect(calls).toEqual([['id']]);
+        });
+    });
+
+    describe('a key an attribute names policy withholds', () => {
+        const create = (grants: { realmScope: string, policies: string[] }[]) => createAuthorizationEvaluator({
+            catalog: {
+                policies: {
+                    binding: { type: 'permissionBinding' },
+                    withheld: {
+                        type: 'attributeNames',
+                        names: ['salary'],
+                        invert: true,
+                    },
+                    published: { type: 'attributes', query: { published: { $eq: true } } },
+                },
+                permissions: [{
+                    name: 'post_read',
+                    realmId: null,
+                    clientId: null,
+                    decisionStrategy: null,
+                    policies: ['binding'],
+                }],
+            },
+            grants: grants.map((grant) => ({
+                name: 'post_read',
+                realm_id: null,
+                client_id: null,
+                realm_scope: grant.realmScope,
+                policies: grant.policies,
+            })),
+            identity: {
+                id: '245e3c5d-5747-4fbd-8554-c33d34780c58',
+                type: 'user',
+                realmId: 'c641912c-21e5-4cb4-84b6-169e2b2bb023',
+                realmName: 'master',
+                clientId: null,
+            },
+        });
+
+        const names = ['post_read'];
+        const restricted = { realmScope: 'own', policies: ['withheld'] };
+
+        it.each([
+            ['filter', new Query({ filters: and(eq('salary', 1)) })],
+            ['nested filter', new Query({ filters: or(eq('title', 'a'), eq('salary', 1)) })],
+            ['sort', new Query({ sorts: new Sorts([new Sort('salary', 'DESC')]) })],
+        ])('refuses a %s by it', async (_name, query) => {
+            await expect(scopeQuery(query, await create([restricted]), { names })).rejects.toBeInstanceOf(ParseError);
+        });
+
+        it('narrows a self-service list to the ownership term', async () => {
+            const query = new Query({ filters: and(eq('salary', 1)) });
+            const evaluator = await create([restricted]);
+
+            const scope = await scopeQuery(query, evaluator, {
+                names,
+                ownership,
+                selfService: true,
+            });
+
+            expect(scope.post).toBe(false);
+            expect(collect(scope.query.filters)).toEqual([['salary', 1], ['id', 'u1']]);
+
+            await expect(scopeQuery(query, evaluator, { names, ownership })).rejects.toBeInstanceOf(ParseError);
+            await expect(scopeQuery(query, evaluator, { names, selfService: true })).rejects.toBeInstanceOf(ParseError);
+        });
+
+        it('serves any other key', async () => {
+            const query = new Query({ filters: and(eq('title', 'a')), sorts: new Sorts([new Sort('title', 'ASC')]) });
+
+            expect((await scopeQuery(query, await create([restricted]), { names })).post).toBe(true);
+        });
+
+        it('serves the key when another grant may allow it for some rows', async () => {
+            const query = new Query({ filters: and(eq('salary', 1)) });
+            const evaluator = await create([restricted, { realmScope: 'own', policies: ['published'] }]);
+
+            expect((await scopeQuery(query, evaluator, { names })).post).toBe(true);
+        });
+
+        it('serves the key to an actor without such a policy', async () => {
+            const query = new Query({ filters: and(eq('salary', 1)) });
+            const evaluator = await create([{ realmScope: 'own', policies: [] }]);
+
+            expect((await scopeQuery(query, evaluator, { names })).post).toBe(false);
         });
     });
 

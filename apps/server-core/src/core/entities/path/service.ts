@@ -38,7 +38,7 @@ import type { IPathRepository, IPathService, PathReadOptions } from './types.ts'
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
 import {
     decodeQuery,
-    readResponseAttributeNames,
+    readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -101,7 +101,7 @@ export class PathService extends AbstractEntityService implements IPathService {
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readResponseAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
                 },
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),
