@@ -6,10 +6,10 @@
  */
 
 import {
-    BuiltInPolicyType,
     appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
+    evaluateRecordUpdate,
     reachesRecordOneOf,
 } from '@authup/access';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
@@ -29,7 +29,7 @@ import {
 } from '../../query/index.ts';
 import { roleAttributeSchema } from './schema.ts';
 import type { IRoleRepository } from '../role/types.ts';
-import { EntityAttributeValidator, buildAttributeOwnerRecord, buildAttributeReadData } from '../attribute/index.ts';
+import { EntityAttributeValidator, buildAttributePolicyData } from '../attribute/index.ts';
 
 export type RoleAttributeServiceContext = {
     repository: IRoleAttributeRepository;
@@ -115,7 +115,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
                     PermissionName.ROLE_DELETE,
                 ],
                 realm: entity.realmId,
-                data: buildAttributeReadData(role, entity),
+                data: buildAttributePolicyData(role, entity),
             });
 
             if (!reached) {
@@ -156,7 +156,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
                 PermissionName.ROLE_DELETE,
             ],
             realm: entity.realmId,
-            data: buildAttributeReadData(await this.readRole(entity.roleId), entity),
+            data: buildAttributePolicyData(await this.readRole(entity.roleId), entity),
         });
 
         return entity;
@@ -207,7 +207,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.ROLE_UPDATE,
             realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: buildAttributeOwnerRecord(await this.readRole(entity.roleId), entity) },
+            data: buildAttributePolicyData(await this.readRole(entity.roleId), entity),
         });
 
         await this.repository.save(entity);
@@ -239,7 +239,8 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         // body id would retarget the save onto another row. To move an
         // attribute, delete + recreate.
         const role = await this.readRole(entity.roleId);
-        const current = buildAttributeOwnerRecord(role, entity);
+        const realm = entity.realmId ?? null;
+        const current = { realm, data: buildAttributePolicyData(role, entity) };
 
         const patch: Partial<RoleAttribute> = {};
 
@@ -253,15 +254,11 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
 
         entity = this.repository.merge(entity, patch);
 
-        const realmId = entity.realmId ?? null;
-
-        await this.evaluateUpdate(
-            actor,
-            PermissionName.ROLE_UPDATE,
+        await evaluateRecordUpdate(actor.permissionEvaluator, {
+            name: PermissionName.ROLE_UPDATE,
             current,
-            buildAttributeOwnerRecord(role, entity),
-            { realm: () => realmId },
-        );
+            next: { realm, data: buildAttributePolicyData(role, entity) },
+        });
 
         await this.repository.save(entity);
 
@@ -283,7 +280,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.ROLE_UPDATE,
             realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: buildAttributeOwnerRecord(await this.readRole(entity.roleId), entity) },
+            data: buildAttributePolicyData(await this.readRole(entity.roleId), entity),
         });
 
         const { id: entityId } = entity;
@@ -293,6 +290,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
 
         return entity;
     }
+
     /**
      * The role a ROLE_* grant is judged on.
      */

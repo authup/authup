@@ -294,7 +294,7 @@ at `own` reach writes the actor's own realm only (the delete passes the realm's
 | **Simple CRUD** | role, scope, realm, permission | Validator + validateRelations + checkUniqueness + permission checks |
 | **Junction** | client-permission, user-permission, client-scope, role-permission, permission-policy | Validator (UUID fields), validateRelations populates join entities, duplicate check on unique key, realmId extraction from joins |
 | **Junction with superset check** | client-role, user-role, identity-provider-role-mapping | Same as junction + `identityPermissionProvider.isSuperset(await this.getActorGrants(actor), await identityPermissionProvider.getFor(role))` in service to verify the actor's grants (as its request resolved them) cover all permissions in the target role |
-| **Attribute** | role-attribute, user-attribute | Per-record filtering in `getMany`, written under the parent's UPDATE permission, whose policy judges the parent record (`buildAttributeOwnerRecord`), never the row; a foreign user-attribute row is read under `USER_READ` or `USER_UPDATE` (#4030) |
+| **Attribute** | role-attribute, user-attribute | Per-record filtering in `getMany`, written under the parent's UPDATE permission, whose policy judges the parent record (`buildAttributePolicyData`), never the row; a foreign user-attribute row is read under `USER_READ` or `USER_UPDATE` (#4030) |
 | **Complex with secrets** | client | Uses `{Entity}CredentialsService` for secret handling, per-record secret filtering in `getMany` |
 | **Complex with self-access** | client, user | Self-edit fallback via `{ENTITY}_SELF_MANAGE` permission with ATTRIBUTE_NAMES policy, self-access detection in `getOne`, name-lock protection (user) |
 | **Policy** | policy | Built-in protection, parent type validation, uses PERMISSION_* permissions (intentional: policies are managed under permission domain) |
@@ -327,7 +327,7 @@ default 10. No composition rules: length only (NIST 800-63B).
 the save, and `UserService.save` does the same on an update carrying
 `password`, keeping only the session the user changed its own password with
 (read from the injected `requestContext`); an administrator's change keeps
-none. The update also clears a pending reset code, as does an address change, a federated login's included (provisioning does not). An update flipping `active` to false (`UserService` and `ClientService`)
+none. The update also clears a pending reset code, as does an address change, a federated login's included, and provisioning rewriting a password. An update flipping `active` to false (`UserService` and `ClientService`)
 revokes every session of that subject, and the authorization middleware treats
 a resolved identity that is not `active` as no credential at all: the bearer
 branch and the MFA ticket answer 401, the console cookie leaves the request

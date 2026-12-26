@@ -87,10 +87,16 @@ attribute under `attributes`.
 
 A policy written against the attribute row has to be rewritten:
 
-- a condition on the attribute's `name` or `value` becomes one on
-  `attributes.<name>`,
+- a condition on the attribute's `name` becomes an attribute-names policy
+  listing `attributes.<name>`. A pattern over names has no counterpart: list
+  the names,
+- a condition on its `value` becomes one on `attributes.<name>`,
 - a condition on `userId` or `roleId` becomes one on `id`,
-- a list of attribute names names the attribute as `attributes.<name>`.
+- an attribute-names policy names the attribute as `attributes.<name>`, for a
+  read and for a write.
+
+As on `/users`, a write is judged with the `email` of the user, and a read
+without it.
 
 A grant without a policy behaves as before.
 

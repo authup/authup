@@ -100,17 +100,9 @@ describe('src/http/controllers/role-attribute', () => {
 
         reader.setAuthorizationHeader({ type: 'Bearer', token: token.access_token });
 
-        const { data } = await reader.roleAttribute.getMany();
+        const { data } = await reader.roleAttribute.getMany({ filters: { id: attribute.id } });
 
-        let readable: boolean;
-
-        try {
-            await reader.roleAttribute.getOne(attribute.id);
-            readable = true;
-        } catch {
-            readable = false;
-        }
-
-        expect(data.some((row) => row.id === attribute.id)).toEqual(readable);
+        expect(data.map((row) => row.id)).toEqual([attribute.id]);
+        expect((await reader.roleAttribute.getOne(attribute.id)).data.id).toEqual(attribute.id);
     });
 });

@@ -10,6 +10,7 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
+    evaluateRecordUpdate,
     reachesRecordOneOf,
 } from '@authup/access';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
@@ -32,8 +33,7 @@ import {
 import { userAttributeSchema } from './schema.ts';
 import {
     EntityAttributeValidator,
-    buildAttributeOwnerRecord,
-    buildAttributeReadData,
+    buildAttributePolicyData,
     buildSelfWriteAttributeNames,
 } from '../attribute/index.ts';
 
@@ -99,7 +99,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         const parsed = await decodeQuery(query, { schema: userAttributeSchema, actor });
 
         // Compile the foreign-row gate into a row condition (#3286 phase 3),
-        // mirroring canReachUserAttribute: own rows (the actor's userId) are
+        // mirroring canReadUserAttribute: own rows (the actor's userId) are
         // always readable, foreign rows require USER_READ or USER_UPDATE.
         // USER_SELF_MANAGE is deliberately not compiled: its ATTRIBUTE_NAMES
         // denylist policy is non-lowerable, and the self leg is the ownership
@@ -256,7 +256,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             update: async () => evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_UPDATE,
                 realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: buildAttributeOwnerRecord(await this.readUser(entity.userId), entity) },
+                data: buildAttributePolicyData(await this.readUser(entity.userId), entity),
             }),
             selfData: () => buildSelfWriteData({ [entity.name]: entity.value }),
         });
@@ -316,13 +316,11 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             update: async () => {
                 const user = await this.readUser(before.userId);
 
-                await this.evaluateUpdate(
-                    actor,
-                    PermissionName.USER_UPDATE,
-                    buildAttributeOwnerRecord(user, before),
-                    buildAttributeOwnerRecord(user, updated),
-                    { realm: () => before.realmId },
-                );
+                await evaluateRecordUpdate(actor.permissionEvaluator, {
+                    name: PermissionName.USER_UPDATE,
+                    current: { realm: before.realmId, data: buildAttributePolicyData(user, before) },
+                    next: { realm: before.realmId, data: buildAttributePolicyData(user, updated) },
+                });
             },
             // a rename removes the stored key and writes the new one: the
             // policy judges both, the stored row and the updated row
@@ -364,7 +362,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
             update: async () => evaluateRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_UPDATE,
                 realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: buildAttributeOwnerRecord(await this.readUser(entity.userId), entity) },
+                data: buildAttributePolicyData(await this.readUser(entity.userId), entity),
             }),
             selfData: () => buildSelfWriteData({ [entity.name]: null }),
         });
@@ -430,7 +428,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         return reachesRecordOneOf(actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realm: entity.realmId,
-            data: buildAttributeReadData(user, entity),
+            data: buildAttributePolicyData(user, entity),
         });
     }
 }

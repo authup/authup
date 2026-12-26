@@ -404,18 +404,10 @@ describe('src/http/controllers/user-attribute', () => {
         });
 
         it('lists the attributes the per-row gate admits instead of failing the query', async () => {
-            const { data } = await reader.userAttribute.getMany();
+            const { data } = await reader.userAttribute.getMany({ filters: { id: attribute.id } });
 
-            let readable: boolean;
-
-            try {
-                await reader.userAttribute.getOne(attribute.id);
-                readable = true;
-            } catch {
-                readable = false;
-            }
-
-            expect(data.some((row) => row.id === attribute.id)).toEqual(readable);
+            expect(data.map((row) => row.id)).toEqual([attribute.id]);
+            expect((await reader.userAttribute.getOne(attribute.id)).data.id).toEqual(attribute.id);
         });
     });
 });
