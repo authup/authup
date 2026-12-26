@@ -13,6 +13,7 @@ import type {
     IUserRepository,
     IUserRoleRepository,
 } from '../../../entities/index.ts';
+import type { ISessionManager } from '../../../authentication/session/types.ts';
 import type { IPathRepository } from '../../../entities/path/types.ts';
 
 export type UserProvisioningSynchronizerContext = {
@@ -30,4 +31,9 @@ export type UserProvisioningSynchronizerContext = {
      * declaration fails the boot.
      */
     pathRepository?: IPathRepository,
+    /**
+     * Ends the sessions of an existing user whose password a pass rewrites;
+     * without it they outlive the password they were opened with.
+     */
+    sessionManager?: ISessionManager,
 };

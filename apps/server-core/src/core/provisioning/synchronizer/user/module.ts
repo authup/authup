@@ -12,9 +12,10 @@ import type {
     UserPermission,
     UserRole,
 } from '@authup/core-kit';
-import { buildUserFakeEmail } from '@authup/core-kit';
+import { IdentityType, buildUserFakeEmail } from '@authup/core-kit';
 import { isBCryptHash } from '@authup/kit';
 import { UserCredentialsService } from '../../../authentication/credential/index.ts';
+import type { ISessionManager } from '../../../authentication/session/types.ts';
 import type {
     IClientRepository,
     IUserRepository,
@@ -36,6 +37,8 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
 
     protected pathRepository?: IPathRepository;
 
+    protected sessionManager?: ISessionManager;
+
     protected permissionResolver: ProvisioningEntityResolver<Permission>;
 
     protected roleResolver: ProvisioningEntityResolver<Role>;
@@ -52,6 +55,7 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
         this.userRepository = ctx.userRepository;
         this.clientRepository = ctx.clientRepository;
         this.pathRepository = ctx.pathRepository;
+        this.sessionManager = ctx.sessionManager;
 
         this.permissionResolver = new ProvisioningEntityResolver(ctx.permissionRepository);
         this.roleResolver = new ProvisioningEntityResolver(ctx.roleRepository);
@@ -100,6 +104,8 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
             input.attributes.pathId = pathId;
         }
 
+        let passwordRewritten = false;
+
         switch (plan.action) {
             case ProvisioningEntityStrategyAction.CREATE:
                 await this.protectPassword(input.attributes);
@@ -111,7 +117,7 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
                 break;
             case ProvisioningEntityStrategyAction.MERGE:
                 if (!plan.keys || plan.keys.includes('password')) {
-                    await this.protectPassword(input.attributes, plan.existing.id);
+                    passwordRewritten = await this.protectPassword(input.attributes, plan.existing.id);
                 }
 
                 if (plan.keys && plan.keys.includes('email')) {
@@ -122,7 +128,7 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
 
                 break;
             case ProvisioningEntityStrategyAction.REPLACE:
-                await this.protectPassword(input.attributes, plan.existing.id);
+                passwordRewritten = await this.protectPassword(input.attributes, plan.existing.id);
 
                 input.attributes.email = input.attributes.email ||
                     plan.existing.email ||
@@ -132,6 +138,12 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
         }
 
         const attributes = await this.applyWrite(this.userRepository, carryRelationPath(plan, pathId), input.attributes);
+
+        // after the write: the sessions were opened with the password this
+        // pass replaced
+        if (passwordRewritten) {
+            await this.sessionManager?.revokeByOwner({ sub: attributes.id, subKind: IdentityType.USER });
+        }
 
         // createOnly leaves a row it did not create alone, and that includes
         // its roles and permissions.
@@ -150,12 +162,13 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
     /**
      * Hash a declared plaintext password. One the stored hash of the user
      * `id` already stands for is dropped, which leaves the column unwritten.
+     * Answers whether a password is left to write.
      */
-    protected async protectPassword(attributes: Partial<User>, id?: string): Promise<void> {
+    protected async protectPassword(attributes: Partial<User>, id?: string): Promise<boolean> {
         const { password } = attributes;
 
         if (!password) {
-            return;
+            return false;
         }
 
         const hashed = isBCryptHash(password);
@@ -170,13 +183,15 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
             if (unchanged) {
                 delete attributes.password;
 
-                return;
+                return false;
             }
         }
 
         if (!hashed) {
             attributes.password = await this.credentialsService.protect(password);
         }
+
+        return true;
     }
 
     protected async synchronizeRelations(attributes: User, input: UserProvisioningEntity): Promise<void> {
