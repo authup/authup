@@ -34,6 +34,32 @@ describe('src/policy/attribute-realm', () => {
         expect(outcome.success).toBeTruthy();
     });
 
+    it('should never read a uuid-shaped realm name as a realm id', async () => {
+        const foreign = '1b17ab3d-3e87-4d63-9997-374ed9a58c23';
+        const identity = {
+            type: 'user',
+            id: '245e3c5d-5747-4fbd-8554-c33d34780c58',
+            realmId: 'c641912c-21e5-4cb4-84b6-169e2b2bb023',
+            realmName: foreign,
+        };
+        const config : RealmMatchPolicy = { attributeName: 'realmId' };
+        const evaluator = new RealmMatchPolicyEvaluator();
+
+        const outcome = await evaluator.evaluate(config, definePolicyEvaluationContext({
+            data: new PolicyData({
+                [BuiltInPolicyType.IDENTITY]: identity,
+                [BuiltInPolicyType.ATTRIBUTES]: { realmId: foreign },
+            }),
+        }));
+
+        expect(outcome.success).toBeFalsy();
+
+        const data = new PolicyData({ [BuiltInPolicyType.IDENTITY]: identity });
+        const condition = await evaluator.toCondition(config, definePolicyEvaluationContext({ data }));
+
+        expect(JSON.stringify(condition)).not.toContain(foreign);
+    });
+
     it('should permit by lazy attribute name matching', async () => {
         const config : RealmMatchPolicy = { attributeNameStrict: true };
 

@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { isUUID } from '@authup/kit';
 import { REALM_SCOPE_ORDER, RealmScope } from './constants.ts';
 
 /**
@@ -68,6 +69,15 @@ export function minRealmScope(values: Array<`${RealmScope}` | null | undefined>)
 }
 
 /**
+ * The realm name a resource realm may be compared with. A
+ * realm may be named after the id of another one, so a name shaped like an id
+ * is never compared: it would read as the other realm.
+ */
+export function toComparableRealmName(name: string | null | undefined): string | null | undefined {
+    return typeof name === 'string' && isUUID(name) ? undefined : name;
+}
+
+/**
  * Whether `scope` reaches a single resource realm `resourceRealmId` for an actor whose
  * realm is `identityRealmId`/`identityRealmName`.
  *
@@ -75,7 +85,8 @@ export function minRealmScope(values: Array<`${RealmScope}` | null | undefined>)
  * - `none`        -> never.
  * - realm-less actor (no realmId and no realmName) -> never `own`/`ownOrNull`.
  * - resource realm `null` (global) -> only `ownOrNull`.
- * - concrete resource realm -> must equal the actor's own realm (by id or name).
+ * - concrete resource realm -> must equal the actor's own realm (by id, or by a name
+ *   not shaped like an id).
  */
 function matchesSingle(
     normalized: `${RealmScope}`,
@@ -87,7 +98,7 @@ function matchesSingle(
         return normalized === RealmScope.OWN_OR_NULL;
     }
 
-    return resourceRealmId === identityRealmId || resourceRealmId === identityRealmName;
+    return resourceRealmId === identityRealmId || resourceRealmId === toComparableRealmName(identityRealmName);
 }
 
 /**

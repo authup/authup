@@ -14,6 +14,7 @@ import type {
 } from '../../permission/evaluator/index.ts';
 import { buildPermissionKey } from '../../permission/grant/index.ts';
 import { BuiltInPolicyType } from '../../policy/index.ts';
+import { toComparableRealmName } from '../../realm-scope/index.ts';
 import type { AuthorizationCheckEvaluatorInput } from '../types.ts';
 import { parseAuthorizationCheckEvaluatorInput } from './schema.ts';
 
@@ -73,8 +74,10 @@ export async function createAuthorizationCheckEvaluator(
         ownKeys.add(identity.realmId);
     }
 
-    if (identity?.realmName) {
-        ownKeys.add(identity.realmName);
+    const realmName = toComparableRealmName(identity?.realmName);
+
+    if (realmName) {
+        ownKeys.add(realmName);
     }
 
     const matchesRealm = (realms: Set<string | null>, value: string | null) : boolean => {
