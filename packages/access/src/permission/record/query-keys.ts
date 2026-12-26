@@ -5,11 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { 
-    ErrorCode, 
-    ParseError, 
-    isFilter, 
-    isFilters, 
+import {
+    ErrorCode,
+    ParseError,
+    isFilter,
+    isFilters,
 } from '@rapiq/core';
 import type { ICondition, IQuery } from '@rapiq/core';
 import { BuiltInPolicyType, PolicyData } from '../../policy/index.ts';
