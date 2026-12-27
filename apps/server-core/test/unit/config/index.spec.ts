@@ -676,6 +676,11 @@ describe('src/config/*.ts', () => {
                 .toEqual([path.join(directory, 'authup.yml')]);
         });
 
+        it('should refuse an explicitly named file that does not exist', async () => {
+            await expect(readConfigRawFromFS<Config>(CONFIG_SCHEMA, { cwd: directory, file: 'missing.yml' }))
+                .rejects.toThrow(path.join(directory, 'missing.yml'));
+        });
+
         it('should name the reason a configuration file could not be parsed', async () => {
             await fs.promises.writeFile(
                 path.join(directory, 'authup.yml'),

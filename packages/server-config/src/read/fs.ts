@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { SchemaInput } from 'confinity';
+import type { ConfigFiles, SchemaInput } from 'confinity';
 import { findUnknownSchemaPaths, readConfigFiles, readSchemaFromFileTree } from 'confinity';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -151,23 +151,14 @@ function assertNoRetiredConfigFile(file: string | string[]) {
 export async function readConfigFileTree<T extends ObjectLiteral>(
     options: ConfigReadFsOptions<T> = {},
 ) : Promise<{ tree: unknown, files: string[] }> {
-    let files : string[];
+    let files : ConfigFiles;
 
     if (options.file) {
         assertNoRetiredConfigFile(options.file);
 
-        files = Array.isArray(options.file) ? options.file : [options.file];
-
-        // Upstream: tada5hi/confinity#144 (local check until `files` can mark a file as required)
-        // confinity skips a named file that does not exist; one the operator
-        // named explicitly is an error.
-        for (const file of files) {
-            const filePath = path.resolve(options.cwd || process.cwd(), file);
-
-            if (!fs.existsSync(filePath)) {
-                throw new Error(`The configuration file ${filePath} does not exist.`);
-            }
-        }
+        // a file the operator named must exist, a candidate need not
+        files = (Array.isArray(options.file) ? options.file : [options.file])
+            .map((file) => ({ path: file, required: true }));
     } else {
         files = CANDIDATES;
     }
