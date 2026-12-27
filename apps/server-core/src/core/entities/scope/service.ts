@@ -9,6 +9,8 @@ import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     evaluateRecord,
+    evaluateRecordOneOf,
+    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -28,8 +30,8 @@ import { AbstractEntityService } from '@authup/server-kit';
 import type { IScopeRepository, IScopeService } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -103,14 +105,22 @@ export class ScopeService extends AbstractEntityService implements IScopeService
             throw new EntityNotFoundError();
         }
 
-        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            record: entity,
-            schema: scopeSchema,
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, scopeSchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
 
-        entity = omitRecordAttributes(entity, withheld);
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }

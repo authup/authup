@@ -9,6 +9,8 @@ import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     evaluateRecord,
+    evaluateRecordOneOf,
+    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -33,8 +35,8 @@ import type { IRoleRepository, IRoleService } from './types.ts';
 import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -128,15 +130,23 @@ export class RoleService extends AbstractEntityService implements IRoleService {
             throw new EntityNotFoundError();
         }
 
-        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            client: entity.clientId ?? null,
-            record: entity,
-            schema: roleSchema,
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                client: entity.clientId ?? null,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, roleSchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
 
-        entity = omitRecordAttributes(entity, withheld);
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }

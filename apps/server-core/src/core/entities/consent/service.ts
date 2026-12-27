@@ -10,6 +10,7 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
+    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
@@ -38,8 +39,8 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     trimReachCheckFields,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -184,14 +185,22 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.CONSENT_READ });
 
-            const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-                name: PermissionName.CONSENT_READ,
-                realm: entity.realmId,
-                record: entity,
-                schema: consentSchema,
-            });
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.CONSENT_READ,
+                    realm: entity.realmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, consentSchema),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
 
-            entity = omitRecordAttributes(entity, withheld);
+                entity = omitRecordAttributes(entity, e.names);
+            }
         }
 
         return entity;

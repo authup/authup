@@ -11,6 +11,8 @@ import {
     BuiltInPolicyType,
     appendQueryConditions,
     evaluateRecord,
+    evaluateRecordOneOf,
+    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -55,8 +57,8 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -160,14 +162,22 @@ export class KeyService extends AbstractEntityService implements IKeyService {
         // check, so the key it adds to the record is judged like any other.
         entity.decryptionKey = null;
 
-        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            record: entity,
-            schema: keySchema,
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, keySchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
 
-        entity = omitRecordAttributes(entity, withheld);
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }

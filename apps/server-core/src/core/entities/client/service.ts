@@ -9,7 +9,9 @@ import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     evaluateRecord,
+    evaluateRecordOneOf,
     hasUnboundedReach,
+    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -51,8 +53,8 @@ import { CLIENT_READ_PERMISSIONS } from './constants.ts';
 import { removeClientOwnedDefinitions } from './owned.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     redactUnreachedRelations,
     widenSparseRootProjection,
     widenToSchema,
@@ -237,13 +239,22 @@ export class ClientService extends AbstractEntityService implements IClientServi
         let withheld: string[] = [];
 
         if (!isMe) {
-            withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-                name: CLIENT_READ_PERMISSIONS,
-                realm: entity.realmId,
-                record: entity,
-                schema: clientSchema,
-                query: parsed,
-            });
+            try {
+                await evaluateRecordOneOf(actor.permissionEvaluator, {
+                    name: CLIENT_READ_PERMISSIONS,
+                    realm: entity.realmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, clientSchema, parsed),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                withheld = e.names;
+            }
         }
 
         await this.revealSecret(entity);

@@ -5,13 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { RecordTarget } from '@authup/access';
-import type {
-    IQuery,
-    ObjectLiteral,
-    Parameter,
-    Schema,
-} from '@rapiq/core';
+import type { ObjectLiteral, Parameter, Schema } from '@rapiq/core';
 import type { EntityType } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
 
@@ -65,14 +59,4 @@ export type DecodeQueryOptions<RECORD extends ObjectLiteral = ObjectLiteral> = {
      * the rows it acts on.
      */
     throwOnFailure?: boolean,
-};
-
-export type RecordReadContext = Pick<RecordTarget, 'realm' | 'client'> & {
-    /** The read permission, or several of which any suffices. */
-    name: string | string[],
-    record: Record<string, any>,
-    /** The schema of the record. */
-    schema: Schema<any>,
-    /** The query of the read: the columns it loaded for the check alone are not judged. */
-    query?: IQuery,
 };

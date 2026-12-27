@@ -11,6 +11,7 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
+    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecord,
     scopeQuery,
@@ -35,8 +36,8 @@ import { SESSION_FILTER_KEYS } from '../../authentication/index.ts';
 import type { ISessionService, SessionDeleteManyOptions, SessionDeleteManyResult } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     redactUnreachedRelations,
     schemaRegistry,
     widenToSchema,
@@ -146,14 +147,22 @@ export class SessionService extends AbstractEntityService implements ISessionSer
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.SESSION_READ });
 
-            const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-                name: PermissionName.SESSION_READ,
-                realm: entity.realmId,
-                record: entity,
-                schema: sessionSchema,
-            });
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.SESSION_READ,
+                    realm: entity.realmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, sessionSchema),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
 
-            entity = omitRecordAttributes(entity, withheld);
+                entity = omitRecordAttributes(entity, e.names);
+            }
         }
 
         return entity;

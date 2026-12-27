@@ -210,8 +210,8 @@ and decoding, adapters only execute.
   relations reach a row with a map (user, role) passes `registry` as well,
   or that map is read as one field. A record read asks per key instead: `evaluateRecord` /
   `evaluateRecordOneOf` raise a `PermissionAttributesError` naming the keys
-  withheld on a record the actor reaches (`readWithheldAttributes` returns
-  them), and the read answers `omitRecordAttributes(entity, names)`, **a copy**: a repository may hand
+  withheld on a record the actor reaches, and the read answers
+  `omitRecordAttributes(entity, error.names)`, **a copy**: a repository may hand
   out the object it caches (the session one does), so the record itself is
   never changed. A step that reads the record (a policy tree, a client
   secret) runs before the copy is taken. The names judged are those a list

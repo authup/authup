@@ -10,6 +10,8 @@ import {
     BuiltInPolicyType,
     appendQueryConditions,
     evaluateRecord,
+    evaluateRecordOneOf,
+    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -42,8 +44,8 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -136,14 +138,22 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
             throw new EntityNotFoundError();
         }
 
-        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            record: entity,
-            schema: trustAnchorSchema,
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, trustAnchorSchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
 
-        entity = omitRecordAttributes(entity, withheld);
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }

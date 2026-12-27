@@ -9,6 +9,8 @@ import type { PolicyTypeDescription } from '@authup/core-http-kit';
 import {
     BuiltInPolicyType,
     evaluateRecord,
+    evaluateRecordOneOf,
+    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -46,8 +48,8 @@ import { assertPolicyResource } from './resource.ts';
 import type { IPolicyRepository, IPolicyService, PolicyGetOneOptions } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     redactUnreachedRelations,
     widenToSchema,
 } from '../../query/index.ts';
@@ -197,13 +199,25 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             throw new EntityNotFoundError();
         }
 
-        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            client: entity.clientId ?? null,
-            record: entity,
-            schema: policySchema,
-        });
+        let withheld: string[] = [];
+
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                client: entity.clientId ?? null,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, policySchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
+
+            withheld = e.names;
+        }
 
         if (options.expanded) {
             // the tree is read by the id of the record, before a withheld
@@ -213,15 +227,25 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 const output: Policy[] = [];
 
                 for (const node of nodes ?? []) {
-                    const names = await readWithheldAttributes(actor.permissionEvaluator, {
-                        name: PERMISSION_NAMES,
-                        realm: node.realmId,
-                        client: node.clientId ?? null,
-                        record: node,
-                        schema: policySchema,
-                    });
+                    let current = node;
 
-                    const current = omitRecordAttributes(node, names);
+                    try {
+                        await evaluateRecordOneOf(actor.permissionEvaluator, {
+                            name: PERMISSION_NAMES,
+                            realm: node.realmId,
+                            client: node.clientId ?? null,
+                            data: {
+                                [BuiltInPolicyType.ATTRIBUTES]: node,
+                                [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(node, policySchema),
+                            },
+                        });
+                    } catch (e) {
+                        if (!isPermissionAttributesError(e)) {
+                            throw e;
+                        }
+
+                        current = omitRecordAttributes(node, e.names);
+                    }
 
                     // every descendant is checked, also below withheld children
                     const children = await visit(node.children);

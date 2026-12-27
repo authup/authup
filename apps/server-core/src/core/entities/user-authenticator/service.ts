@@ -11,6 +11,7 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
+    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
@@ -102,8 +103,8 @@ import type {
 import type { WebauthnContext } from './webauthn.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     redactUnreachedRelations,
     schemaRegistry,
     widenSparseRootProjection,
@@ -311,14 +312,22 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_AUTHENTICATOR_READ });
 
-            const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-                name: PermissionName.USER_AUTHENTICATOR_READ,
-                realm: entity.realmId,
-                record: entity,
-                schema: userAuthenticatorSchema,
-            });
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.USER_AUTHENTICATOR_READ,
+                    realm: entity.realmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, userAuthenticatorSchema),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
 
-            entity = omitRecordAttributes(entity, withheld);
+                entity = omitRecordAttributes(entity, e.names);
+            }
         }
 
         return entity;

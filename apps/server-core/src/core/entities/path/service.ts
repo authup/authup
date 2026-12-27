@@ -10,6 +10,8 @@ import {
     BuiltInPolicyType,
     appendQueryConditions,
     evaluateRecord,
+    evaluateRecordOneOf,
+    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -38,8 +40,8 @@ import type { IPathRepository, IPathService, PathReadOptions } from './types.ts'
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -119,14 +121,22 @@ export class PathService extends AbstractEntityService implements IPathService {
 
         let entity = await this.findOneByKeyOrFail(id, options);
 
-        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            record: entity,
-            schema: pathSchema,
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, pathSchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
 
-        entity = omitRecordAttributes(entity, withheld);
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }

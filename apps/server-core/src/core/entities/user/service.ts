@@ -9,6 +9,8 @@ import type { ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     evaluateRecord,
+    evaluateRecordOneOf,
+    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecordOneOf,
     scopeQuery,
@@ -42,7 +44,6 @@ import {
     decodeQuery,
     readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     trimReachCheckFields,
     widenSparseRootProjection,
     widenToSchema,
@@ -217,15 +218,22 @@ export class UserService extends AbstractEntityService implements IUserService {
         }
 
         if (!isMe) {
-            const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-                name: permissionNames,
-                realm: entity.realmId,
-                record: entity,
-                schema: userSchema,
-                query: parsed,
-            });
+            try {
+                await evaluateRecordOneOf(actor.permissionEvaluator, {
+                    name: permissionNames,
+                    realm: entity.realmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, userSchema, parsed),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
 
-            entity = omitRecordAttributes(entity, withheld);
+                entity = omitRecordAttributes(entity, e.names);
+            }
         }
 
         trimReachCheckFields([entity], parsed);

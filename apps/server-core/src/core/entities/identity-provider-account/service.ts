@@ -10,6 +10,7 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
+    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
@@ -29,8 +30,8 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     trimReachCheckFields,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -188,14 +189,22 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ });
 
-            const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-                name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
-                realm: entity.userRealmId,
-                record: entity,
-                schema: identityProviderAccountSchema,
-            });
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
+                    realm: entity.userRealmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, identityProviderAccountSchema),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
 
-            entity = omitRecordAttributes(entity, withheld);
+                entity = omitRecordAttributes(entity, e.names);
+            }
         }
 
         return entity;

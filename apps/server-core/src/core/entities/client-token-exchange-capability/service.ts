@@ -10,6 +10,8 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
+    evaluateRecordOneOf,
+    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecordOneOf,
 } from '@authup/access';
@@ -31,8 +33,8 @@ import {
 } from '@authup/server-kit';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
-    readWithheldAttributes,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -129,14 +131,22 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
             throw new EntityNotFoundError();
         }
 
-        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
-            name: READ_PERMISSION_NAMES,
-            realm: entity.realmId,
-            record: entity,
-            schema: clientTokenExchangeCapabilitySchema,
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: READ_PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, clientTokenExchangeCapabilitySchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
 
-        entity = omitRecordAttributes(entity, withheld);
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }
