@@ -12,11 +12,13 @@ import { describe, expect, it } from 'vitest';
 import { runPathTransaction } from '../../../../src/app/modules/database/repositories/path/unwind.ts';
 
 function createManager() : EntityManager {
-    const dataSource = {
-        options: { type: 'postgres' },
+    const dataSource = { options: { type: 'postgres' } };
+    const manager = {
+        connection: dataSource,
+        dataSource,
         transaction: (fn: (manager: EntityManager) => Promise<unknown>) => fn(manager),
-    };
-    const manager = { connection: dataSource, dataSource } as unknown as EntityManager;
+        query: async () => [],
+    } as unknown as EntityManager;
 
     return manager;
 }
@@ -29,6 +31,7 @@ describe('runPathTransaction', () => {
     it.each([
         ['the driver', () => createDeadlock()],
         ['repoly', () => new EntityDeadlockError({ entity: 'path', cause: createDeadlock() })],
+        ['the refused commit', () => new Error('The transaction was aborted.', { cause: createDeadlock() })],
     ])('should run again after a deadlock reported by %s', async (_name, createError) => {
         let attempts = 0;
 

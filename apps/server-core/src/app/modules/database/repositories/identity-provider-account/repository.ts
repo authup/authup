@@ -18,7 +18,7 @@ import type {
 import { fetchMany } from '@repoly/typeorm';
 import { applyQuery } from '../query.ts';
 import { IdentityProviderAccountEntity } from '../../../../../adapters/database/domains/index.ts';
-import { isDatabaseUniqueViolationError, isRowLockSupported } from 'typeorm-extension';
+import { isDatabaseUniqueViolationError, isRowLockSupported, runInTransaction } from 'typeorm-extension';
 import type {
     IIdentityProviderAccountRepository,
     IdentityProviderAccountFindManyOptions,
@@ -95,7 +95,7 @@ export class IdentityProviderAccountRepositoryAdapter implements IIdentityProvid
         // mysql / postgres: real concurrency. Lock the user's account rows,
         // count, and delete in one transaction so two concurrent unlinks for
         // the same user cannot both read > 1 and both delete.
-        return this.dataSource.transaction(async (manager) => {
+        return runInTransaction(this.dataSource, async (manager) => {
             const repository = manager.getRepository(IdentityProviderAccountEntity);
 
             const rows = await repository.createQueryBuilder('identityProviderAccount')

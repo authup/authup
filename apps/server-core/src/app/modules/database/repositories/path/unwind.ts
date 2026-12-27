@@ -8,7 +8,7 @@
 import { isEntityDeadlockError } from 'repoly';
 import { Brackets, In } from 'typeorm';
 import type { EntityManager } from 'typeorm';
-import { isDatabaseLockConflictError, isRowLockSupported } from 'typeorm-extension';
+import { isDatabaseLockConflictError, isRowLockSupported, runInTransaction } from 'typeorm-extension';
 import {
     ClientEntity,
     PathEntity,
@@ -166,11 +166,16 @@ export async function runPathTransaction<R>(
 
     for (let attempt = 1; attempt <= TRANSACTION_ATTEMPTS; attempt++) {
         try {
-            return await manager.connection.transaction(fn);
+            return await runInTransaction(manager, (transaction) => fn(transaction));
         } catch (e) {
             // a write of the repository answers a deadlock with the error of
-            // repoly, a query builder with the one of the driver
-            if (!isEntityDeadlockError(e) && !isDatabaseLockConflictError(e)) {
+            // repoly, a query builder with the one of the driver, and a
+            // swallowed one (the audit row) is the cause of the refused commit
+            if (
+                !isEntityDeadlockError(e) &&
+                !isDatabaseLockConflictError(e) &&
+                !(Error.isError(e) && isDatabaseLockConflictError(e.cause))
+            ) {
                 throw e;
             }
 
