@@ -52,10 +52,11 @@ export class CommittedEventHandler implements IDomainEventHandler, EntitySubscri
             return;
         }
 
-        // The row is copied: the caller keeps working with the saved entity.
+        // The row is copied with what it nests: the caller keeps working with
+        // the saved entity (a policy tree restores the children it detached).
         levels[levels.length - 1]!.push({
             ...ctx,
-            content: { ...ctx.content, data: { ...ctx.content.data } },
+            content: structuredClone(ctx.content),
         });
     }
 

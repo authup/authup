@@ -7,7 +7,12 @@
 
 import { randomUUID } from 'node:crypto';
 import { DomainEventPublisher } from '@authup/server-kit';
-import type { EntityManager } from 'typeorm';
+import type {
+    EntityManager,
+    QueryRunner,
+    TransactionCommitEvent,
+    TransactionStartEvent,
+} from 'typeorm';
 import {
     afterAll,
     beforeAll,
@@ -15,6 +20,7 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 import { CommittedEventHandler, DatabaseInjectionKey, RoleEntity } from '../../../../src/index.ts';
 import { createTestApplication } from '../../../app/index.ts';
@@ -120,6 +126,37 @@ describe('adapters/database/committed-event-handler', () => {
         });
 
         expect(delivered).toEqual([`${outer} created`, `${released} created`]);
+    });
+
+    it('delivers a nested value as it was when the event was raised', async () => {
+        const publish = vi.fn(async () => undefined);
+        const handler = new CommittedEventHandler({ publish, safePublish: publish });
+        const queryRunner = { isTransactionActive: true } as QueryRunner;
+        const parent: Record<string, any> = { name: 'parent' };
+
+        handler.afterTransactionStart({ queryRunner } as TransactionStartEvent);
+        await handler.handle({
+            content: {
+                type: 'policy',
+                event: 'created',
+                data: { name: 'child', parent },
+            },
+            destinations: [],
+            transaction: { queryRunner },
+        });
+
+        parent.children = [{ name: 'child', parent }];
+
+        Object.assign(queryRunner, { isTransactionActive: false });
+        await handler.afterTransactionCommit({ queryRunner } as TransactionCommitEvent);
+
+        expect(publish).toHaveBeenCalledWith(expect.objectContaining({
+            content: {
+                type: 'policy',
+                event: 'created',
+                data: { name: 'child', parent: { name: 'parent' } },
+            },
+        }));
     });
 
     it('delivers the row as it was written', async () => {

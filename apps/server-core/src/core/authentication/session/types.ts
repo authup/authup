@@ -26,6 +26,11 @@ export type SessionRevocation = SessionOwner & {
      * The session that is kept (the one the subject caused it from).
      */
     keptSessionId: string | null,
+    /**
+     * The sessions an earlier attempt could not end. They are retried whatever
+     * their age, and after their row is gone: a cached copy may be left.
+     */
+    failedSessionIds: string[] | null,
     createdAt: string,
 };
 
@@ -46,6 +51,8 @@ export interface ISessionRevocationRepository {
      * Every pending revocation, the oldest first.
      */
     findAll(): Promise<SessionRevocation[]>;
+
+    updateFailedSessionIds(id: string, failedSessionIds: string[]): Promise<void>;
 
     removeById(id: string): Promise<void>;
 }
@@ -277,7 +284,7 @@ export interface ISessionManager {
 
     /**
      * Carry out the revocations that did not complete, each for the sessions
-     * that existed when it was recorded.
+     * that existed when it was recorded and those an earlier attempt failed on.
      */
     retryRevocations(): Promise<void>;
 

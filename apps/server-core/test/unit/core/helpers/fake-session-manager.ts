@@ -15,6 +15,7 @@ export function buildFakeSessionRevocation(owner: SessionOwner, keptSessionId?: 
         sub: owner.sub,
         subKind: owner.subKind,
         keptSessionId: keptSessionId ?? null,
+        failedSessionIds: null,
         createdAt: new Date().toISOString(),
     };
 }

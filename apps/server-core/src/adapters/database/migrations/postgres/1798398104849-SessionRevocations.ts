@@ -13,8 +13,8 @@
 
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class SessionRevocations1798393566451 implements MigrationInterface {
-    name = 'SessionRevocations1798393566451';
+export class SessionRevocations1798398104849 implements MigrationInterface {
+    name = 'SessionRevocations1798398104849';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
@@ -23,6 +23,7 @@ export class SessionRevocations1798393566451 implements MigrationInterface {
                 "sub" character varying(64) NOT NULL,
                 "sub_kind" character varying(64) NOT NULL,
                 "kept_session_id" uuid,
+                "failed_session_ids" text,
                 "created_at" TIMESTAMP NOT NULL DEFAULT now(),
                 CONSTRAINT "PK_56e778ffa842836eeb50672c876" PRIMARY KEY ("id")
             )

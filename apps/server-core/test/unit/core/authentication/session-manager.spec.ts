@@ -255,6 +255,9 @@ describe('SessionManager', () => {
         const buildRevoker = () => {
             const revocationRepository: ISessionRevocationRepository = {
                 findAll: async () => [...pending],
+                updateFailedSessionIds: async (id, failedSessionIds) => {
+                    pending = pending.map((row) => (row.id === id ? { ...row, failedSessionIds } : row));
+                },
                 removeById: async (id) => {
                     pending = pending.filter((row) => row.id !== id);
                 },
@@ -272,6 +275,7 @@ describe('SessionManager', () => {
                 ...owner,
                 id: randomUUID(),
                 keptSessionId,
+                failedSessionIds: null,
                 createdAt: recordedAt,
             };
 
@@ -324,7 +328,7 @@ describe('SessionManager', () => {
             await manager.completeRevocation(revocation);
             await manager.retryRevocations();
 
-            expect(pending).toEqual([revocation]);
+            expect(pending).toEqual([{ ...revocation, failedSessionIds: [stuck.id] }]);
 
             restore();
 
@@ -335,6 +339,25 @@ describe('SessionManager', () => {
 
             expect(await repository.findOneById(stuck.id)).toBeNull();
             expect(await repository.findOneById(kept.id)).not.toBeNull();
+            expect(await repository.findOneById(fresh.id)).not.toBeNull();
+            expect(pending).toEqual([]);
+        });
+
+        it('retries a session it failed to end, also one newer than the record', async () => {
+            // opened while the write was not committed yet
+            const late = seedSession({ ...owner, createdAt: after });
+            const manager = buildRevoker();
+            const restore = failRemovalOf(late.id);
+
+            await manager.completeRevocation(record());
+
+            restore();
+
+            const fresh = seedSession({ ...owner, createdAt: after });
+
+            await manager.retryRevocations();
+
+            expect(await repository.findOneById(late.id)).toBeNull();
             expect(await repository.findOneById(fresh.id)).not.toBeNull();
             expect(pending).toEqual([]);
         });

@@ -17,10 +17,12 @@ import {
 } from 'vitest';
 import {
     AuthenticationInjectionKey,
+    CacheInjectionKey,
     SessionEntity,
     SessionRepository,
     SessionRevocationEntity,
     UserRepositoryAdapter,
+    recordSessionRevocation,
 } from '../../../../../src/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 import { createFakeUser } from '../../../../utils/index.ts';
@@ -87,6 +89,50 @@ describe('app/modules/authentication/session-revocation', () => {
 
         expect(await countSessions(user.id)).toBe(0);
         expect(await findRevocations(user.id)).toEqual([]);
+    });
+
+    it('retries the cache cleanup of a session whose row is gone', async () => {
+        const user = await createSignedInUser();
+        const session = await suite.dataSource.getRepository(SessionEntity).findOneByOrFail({ sub: user.id });
+        const manager = suite.container.resolve(AuthenticationInjectionKey.SessionManager);
+        const cache = suite.container.resolve(CacheInjectionKey);
+
+        // a ping writes the session into the cache
+        await suite.container.resolve(AuthenticationInjectionKey.SessionRepository)
+            .update(session, { seenAt: new Date().toISOString() });
+
+        const drop = vi.spyOn(Object.getPrototypeOf(cache), 'drop').mockRejectedValue(new Error('unavailable'));
+
+        await suite.client.user.update(user.id, { password: 'second-password-123' });
+
+        drop.mockRestore();
+
+        expect(await countSessions(user.id)).toBe(0);
+        expect(await manager.findOneById(session.id)).not.toBeNull();
+
+        await manager.retryRevocations();
+
+        expect(await manager.findOneById(session.id)).toBeNull();
+        expect(await findRevocations(user.id)).toEqual([]);
+    });
+
+    it('covers a session opened after the transaction of the write began', async () => {
+        const user = await createSignedInUser();
+
+        await suite.dataSource.transaction(async (manager) => {
+            // fixes now() on postgres
+            await manager.getRepository(SessionEntity).countBy({ sub: user.id });
+            await suite.client.token.createWithPassword({
+                username: user.name,
+                password: PASSWORD,
+                realm_id: user.realmId,
+            });
+            await recordSessionRevocation(manager, { sub: user.id, subKind: IdentityType.USER });
+        });
+
+        await suite.container.resolve(AuthenticationInjectionKey.SessionManager).retryRevocations();
+
+        expect(await countSessions(user.id)).toBe(0);
     });
 
     it('does not store the change when the revocation cannot be recorded', async () => {

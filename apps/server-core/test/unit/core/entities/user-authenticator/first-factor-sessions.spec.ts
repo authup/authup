@@ -236,14 +236,17 @@ describe('UserAuthenticatorService: sessions predating the first factor', () => 
         expect(completed).toHaveBeenCalledWith(repository.revocations[0]);
     });
 
-    it('records nothing for a confirmation the repository refuses', async () => {
-        const enrolled = await service.enroll({ kind: UserAuthenticatorKind.TOTP }, makeActor());
+    it('stores no factor when the revocation cannot be recorded', async () => {
+        const record = vi.spyOn(repository, 'recordSessionRevocation').mockRejectedValue(new Error('unavailable'));
 
-        vi.spyOn(repository, 'save').mockRejectedValue(new Error('refused'));
+        await expect(service.enroll({ kind: UserAuthenticatorKind.RECOVERY }, makeActor())).rejects.toThrow('unavailable');
 
-        await expect(service.confirm(enrolled.data.id, totpCode(enrolled.meta.secret!), makeActor())).rejects.toThrow('refused');
+        expect(await repository.hasConfirmedByUser(userId)).toBe(false);
 
-        expect(repository.revocations).toEqual([]);
-        expect(sessionManager.revokeByOwnerCalls).toEqual([]);
+        record.mockRestore();
+
+        const enrolled = await service.enroll({ kind: UserAuthenticatorKind.RECOVERY }, makeActor());
+
+        expect(enrolled.meta.codes?.length).toBeGreaterThan(0);
     });
 });

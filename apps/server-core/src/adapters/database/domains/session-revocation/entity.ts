@@ -43,6 +43,16 @@ export class SessionRevocationEntity implements SessionRevocation {
     })
     keptSessionId: string | null;
 
+    @Column({
+        name: 'failed_session_ids',
+        type: 'simple-json',
+        nullable: true,
+        default: null,
+    })
+    failedSessionIds: string[] | null;
+
+    // On sqlite this and the one of the session have a resolution of a second:
+    // a retry ends a session opened within the same one, never too few.
     @CreateDateColumn({ name: 'created_at', transformer: dateToISOStringTransformer })
     createdAt: string;
 }

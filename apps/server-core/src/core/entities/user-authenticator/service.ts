@@ -477,6 +477,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 primary.name = name;
                 primary.confirmed = true;
 
+                const revocation = await recordRevocation();
                 const saved = await repository.save(primary);
 
                 // cleanup of any stray duplicates (invariant anomaly)
@@ -484,10 +485,11 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                     await repository.remove(duplicate);
                 }
 
-                return { entity: saved, revocation: await recordRevocation() };
+                return { entity: saved, revocation };
             }
 
             return {
+                revocation: await recordRevocation(),
                 entity: await repository.save(repository.create({
                     kind: UserAuthenticatorKind.EMAIL,
                     name,
@@ -495,7 +497,6 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                     userId: user.id,
                     realmId: user.realmId,
                 })),
-                revocation: await recordRevocation(),
             };
         });
 
@@ -616,10 +617,11 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 existing.codes = JSON.stringify(stored);
                 existing.confirmed = true;
 
-                return { entity: await repository.save(existing), revocation: await recordRevocation() };
+                return { revocation: await recordRevocation(), entity: await repository.save(existing) };
             }
 
             return {
+                revocation: await recordRevocation(),
                 entity: await repository.save(repository.create({
                     kind: UserAuthenticatorKind.RECOVERY,
                     name,
@@ -628,7 +630,6 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                     userId: user.id,
                     realmId: user.realmId,
                 })),
-                revocation: await recordRevocation(),
             };
         });
 
@@ -845,7 +846,9 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 // A session issued before the user's first confirmed factor
                 // never proved one and would outlive it. The user keeps the
                 // session it enrolled from; an enrollment by another actor
-                // keeps none.
+                // keeps none. Recorded before the factor is stored: better-sqlite3
+                // opens no transaction, and a stored factor would lock the
+                // user out of a retry.
                 recordRevocation: async () => {
                     if (confirmed || !this.sessionManager) {
                         return undefined;
@@ -886,8 +889,8 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             apply(current);
 
             return {
-                output: await repository.save(current), 
                 revocation: await recordRevocation(),
+                output: await repository.save(current),
                 changed: true, 
             };
         });

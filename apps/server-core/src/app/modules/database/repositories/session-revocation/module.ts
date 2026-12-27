@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { createUUIDv7 } from '@authup/kit';
 import type { EntityManager, Repository } from 'typeorm';
 import { SessionRevocationEntity } from '../../../../../adapters/database/domains/index.ts';
 import type { ISessionRevocationRepository, SessionOwner, SessionRevocation } from '../../../../../core/index.ts';
@@ -20,11 +21,19 @@ export async function recordSessionRevocation(
 ): Promise<SessionRevocation> {
     const repository = manager.getRepository(SessionRevocationEntity);
 
-    return repository.save(repository.create({
+    const id = createUUIDv7();
+
+    await repository.insert({
+        id,
         sub: owner.sub,
         subKind: owner.subKind,
         keptSessionId: keptSessionId ?? null,
-    }));
+        // now(), the column default, is the start of the transaction on
+        // postgres: a session opened since would not be covered
+        ...(manager.connection.options.type === 'postgres' ? { createdAt: () => 'clock_timestamp()' } : {}),
+    });
+
+    return repository.findOneByOrFail({ id });
 }
 
 export class SessionRevocationRepositoryAdapter implements ISessionRevocationRepository {
@@ -36,6 +45,10 @@ export class SessionRevocationRepositoryAdapter implements ISessionRevocationRep
 
     async findAll(): Promise<SessionRevocation[]> {
         return this.repository.find({ order: { createdAt: 'ASC' } });
+    }
+
+    async updateFailedSessionIds(id: string, failedSessionIds: string[]): Promise<void> {
+        await this.repository.update({ id }, { failedSessionIds });
     }
 
     async removeById(id: string): Promise<void> {
