@@ -211,8 +211,10 @@ central PII write boundary.
     client (pg deprecates that).
   - Not atomic on the query-builder insert path (`Repository.insert`): the INSERT already committed, so the row is an
     ordinary autocommitted write there.
-  - Residual: on postgres a failed audit INSERT aborts the whole transaction
-    and the write is silently rolled back while the API answers success. It is
+  - Residual: on postgres a failed audit INSERT aborts the whole transaction,
+    and a plain `save()` or typeorm's own `transaction()` is then silently
+    rolled back while the API answers success. Open a transaction with
+    `runInTransaction` (typeorm-extension), which rejects there. It is
     infrastructure-only because every column is truncated, enum-typed or
     server-minted; admitting free text into `scope`, `name` or `actorType`
     would reopen it.
