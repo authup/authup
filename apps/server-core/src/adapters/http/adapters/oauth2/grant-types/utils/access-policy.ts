@@ -20,9 +20,10 @@ export type AccessPolicyBackstopInput = {
     client: Client,
     grantType: `${OAuth2TokenGrant}`,
     /**
-     * Built from the blob scalars, so no identity is loaded. `type` is
-     * narrowed past the plain string the evaluator takes, because the audit
-     * row carries it as the actor kind.
+     * Built from what the grant already holds (the scalars of a code, the
+     * authenticated user), so no identity is loaded. `type` is narrowed past
+     * the plain string the evaluator takes, because the audit row carries it
+     * as the actor kind.
      */
     subject: IdentityPolicyData & { type: `${OAuth2SubKind}` },
     sessionId: string | null,
@@ -37,7 +38,8 @@ export type AccessPolicyBackstopInput = {
 
 /**
  * The /token half of the application access policy: a code minted before the
- * policy was attached (or outside authorize()) must not redeem. Attribute-rich
+ * policy was attached (or outside authorize()) must not redeem, and the
+ * password grant has no other leg. Attribute-rich
  * policies stay enforced at the issuance legs, which is why the subject is the
  * blob's own scalars. A policy id with no wired evaluator denies (fail
  * closed). Denial is invalid_grant (RFC 6749 section 5.2 has no

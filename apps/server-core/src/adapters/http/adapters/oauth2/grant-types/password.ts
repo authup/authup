@@ -23,6 +23,7 @@ import type {
     ICredentialsAuthenticator,
     IIdentityResolver,
     ILoginThrottleService,
+    IOAuth2AccessPolicyEvaluator,
     IRealmRepository,
     IUserAuthenticatorService,
     OAuth2ClientAuthenticator,
@@ -35,6 +36,7 @@ import {
 import type { HTTPOAuth2PasswordGrantContext, IHTTPOAuth2Grant } from './types.ts';
 import type { CertificateSource } from '../../../request/index.ts';
 import {
+    assertAccessPolicyBackstop,
     extractClientCredentialsFromRequest,
     extractOAuth2ClientCertificateEvidence,
     readRealmHint,
@@ -54,6 +56,8 @@ export class HTTPPasswordGrant extends PasswordGrantType implements IHTTPOAuth2G
 
     protected userAuthenticatorService? : IUserAuthenticatorService;
 
+    protected accessPolicyEvaluator? : IOAuth2AccessPolicyEvaluator;
+
     protected certificateSource: CertificateSource;
 
     constructor(ctx: HTTPOAuth2PasswordGrantContext) {
@@ -65,6 +69,7 @@ export class HTTPPasswordGrant extends PasswordGrantType implements IHTTPOAuth2G
         this.loginThrottleService = ctx.loginThrottleService;
         this.identityResolver = ctx.identityResolver;
         this.userAuthenticatorService = ctx.userAuthenticatorService;
+        this.accessPolicyEvaluator = ctx.accessPolicyEvaluator;
         this.certificateSource = ctx.certificateSource ?? 'disabled';
     }
 
@@ -148,6 +153,27 @@ export class HTTPPasswordGrant extends PasswordGrantType implements IHTTPOAuth2G
             if (reservation) {
                 await this.loginThrottleService?.release(throttle, reservation);
             }
+        }
+
+        // Ahead of the second factor, unlike at /authorize: an mfa ticket
+        // completes the login without coming back here.
+        if (client) {
+            await assertAccessPolicyBackstop({
+                client,
+                grantType: OAuth2TokenGrant.PASSWORD,
+                subject: {
+                    type: IdentityType.USER,
+                    id: user.id,
+                    realmId: user.realmId,
+                    realmName: user.realm?.name ?? null,
+                    clientId: null,
+                },
+                sessionId: null,
+                request: { ipAddress, userAgent },
+                evaluator: this.accessPolicyEvaluator,
+                eventService: this.eventService,
+                metrics: this.metrics,
+            });
         }
 
         const mfaVerifiedAt = await this.verifySecondFactor(user, body, {

@@ -66,6 +66,12 @@ const PUBLIC: string[] = [EntityType.REALM, EntityType.IDENTITY_PROVIDER];
 /** The schemas no list of the client reads. */
 const UNLISTED: string[] = [EntityType.EVENT_REFERENCE];
 
+/** The setup grants two readers every permission and reads every list once. */
+const SETUP_TIMEOUT = 300_000;
+
+/** A list is read in every query shape by three callers. */
+const LIST_TIMEOUT = 120_000;
+
 /** The one attribute name the reader of the suite may read. */
 const ALLOWED = 'id';
 
@@ -268,7 +274,7 @@ describe('the attribute names of a list read', () => {
             ['an allowlist', ...await createReader({ names: [ALLOWED] })],
             ['a denylist', ...await createReader({ names: [...names], invert: true })],
         ];
-    });
+    }, SETUP_TIMEOUT);
 
     afterAll(async () => {
         await suite.teardown();
@@ -309,5 +315,6 @@ describe('the attribute names of a list read', () => {
             // a list without a row would pass whatever it answers
             expect(total).toBeGreaterThan(0);
         },
+        LIST_TIMEOUT,
     );
 });

@@ -159,6 +159,7 @@ export class TokenController {
                 userAuthenticatorService: ctx.userAuthenticatorService,
                 mfaChallengeProvider: ctx.userAuthenticatorService,
                 mfaLoginService: ctx.mfaLoginService,
+                accessPolicyEvaluator: ctx.accessPolicyEvaluator,
                 logger: ctx.logger,
                 certificateSource: ctx.certificateSource,
             }),

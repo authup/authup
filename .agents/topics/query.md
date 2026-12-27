@@ -199,7 +199,8 @@ and decoding, adapters only execute.
   instead, by the keys a row carries (`readRequestAttributeNames`): a read of
   a whole map or a stored document (`OBJECT_FIELDS`), a withheld field of an
   included relation (its condition is read against the related row), a reach
-  that stays `post`, a statistic. **A list whose rows carry a key the query
+  that stays `post`. A statistic passes no fields and narrows a `post` reach
+  to the own rows. **A list whose rows carry a key the query
   does not project (policies, session tokens, consents) passes no `fields`**:
   no field verdict covers such a key. `query-attribute-names.spec.ts` reads
   every list under an allowlist and a denylist and fails on a value under a

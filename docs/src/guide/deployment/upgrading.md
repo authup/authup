@@ -7,6 +7,20 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.80)
 
+### The password grant respects a client's access policy
+
+**Breaking.** `POST /token` with `grant_type=password` and a `client_id` now
+evaluates the access policy of that client (`accessPolicyId`), as the
+authorization code, device and token exchange grants do. A user the policy
+excludes is answered `400` with `invalid_grant`.
+
+A request without a client, a client without an access policy, and refresh
+tokens issued earlier behave as before.
+
+**Action required:** check each client that carries an access policy and signs
+users in with their password. Extend the policy to the users who should keep
+access. To end the access of a user admitted before, revoke the user's session.
+
 ### An `attributeNames` policy decides the fields of a list, not its records
 
 **Breaking.** A list read whose permission carries an `attributeNames` policy
@@ -28,8 +42,9 @@ refuse a record that carries a withheld field.
 
 Still decided per record, with every key of it: a read of the whole
 `attributes` map or of an event's `data`, a withheld field of an included
-relation, lists of policies, session tokens and consents, of user and role
-attributes, and statistics.
+relation, lists of policies, session tokens and consents, and of user and role
+attributes. A statistic (`@stats`) is not decided per record: for such a caller
+it counts the caller's own records alone, as before.
 
 **Action required:** a client that relied on a record being left out, or on a
 `403`, to learn that it may not read a field must check for the field instead.

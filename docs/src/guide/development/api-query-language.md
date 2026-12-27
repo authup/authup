@@ -164,7 +164,8 @@ pagination, and it is exact wherever authorization can run as a `WHERE` clause.
 Where a policy cannot be expressed as one (a consensus of policies, a custom
 policy type), and for an attribute names policy on a read whose fields do not
 name every key (the whole `attributes` map, an event's `data`, a withheld field
-of an included relation, a list of policies, session tokens or consents), the
+of an included relation, a list of policies, session tokens or consents, of user
+or role attributes), the
 rows of a page are checked one by one and `meta.total` stays the count of candidate rows: an upper bound on what
 the caller may read, on the same scale as `page[offset]`. A page may then hold
 fewer rows than the limit, or none, while later pages still hold rows, so page
