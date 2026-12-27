@@ -79,3 +79,19 @@ export async function buildConsoleApplications(
 
     return applications;
 }
+
+/**
+ * Tear every application down and only then report a failure: `teardown()`
+ * rejects when a module fails to close, and the exit that follows must not
+ * cut off the ones still closing.
+ */
+export async function teardownApplications(
+    applications: Pick<Application, 'teardown'>[],
+) : Promise<void> {
+    const results = await Promise.allSettled(applications.map((application) => application.teardown()));
+    const failed = results.find((result) => result.status === 'rejected');
+
+    if (failed) {
+        throw failed.reason;
+    }
+}
