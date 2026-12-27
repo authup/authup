@@ -22,6 +22,11 @@ export class LdapClient implements ILdapClient {
 
     protected driver : Client;
 
+    protected timeout : number;
+
+    /** Whether the open connection was upgraded by StartTLS. */
+    protected secured : boolean;
+
     protected pending : Set<(error: Error) => void>;
 
     protected lastError : Error | undefined;
@@ -36,6 +41,8 @@ export class LdapClient implements ILdapClient {
         this.options = options;
         this.pending = new Set();
         this.lastError = undefined;
+        this.timeout = timeout;
+        this.secured = false;
         this.tls = this.parseTls(options.tls);
         this.driver = ldap.createClient({
             url: options.url,
@@ -83,17 +90,27 @@ export class LdapClient implements ILdapClient {
             this.pending.add(fail);
 
             const listener = () => {
-                if (this.options.startTLS) {
+                // a second bind reuses the connection, which takes one upgrade
+                if (this.options.startTLS && !this.secured) {
+                    // ldapjs bounds the reply to the request, not the handshake after it
+                    const timer = setTimeout(
+                        () => this.handleError(new Error('The ldap StartTLS handshake timed out.')),
+                        this.timeout,
+                    );
+
                     this.driver.starttls(
                         this.tls || {},
                         null,
                         (err) => {
+                            clearTimeout(timer);
+
                             if (err) {
                                 fail(err);
 
                                 return;
                             }
 
+                            this.secured = true;
                             succeed();
                         },
                     );
@@ -118,6 +135,7 @@ export class LdapClient implements ILdapClient {
                 succeed();
             };
 
+            this.secured = false;
             this.driver.connect();
             this.driver.once('connect', listener);
             this.driver.once('timeout', errorListener);
