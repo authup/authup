@@ -6,9 +6,18 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { PermissionError } from '@authup/access';
+import {
+    BuiltInPolicyType,
+    LocalPolicyDecisionPoint,
+    PermissionError,
+    PermissionEvaluator,
+    PermissionMemoryProvider,
+    PolicyDefaultEvaluators,
+    PolicyEngine,
+    RealmScope,
+} from '@authup/access';
 import type { User } from '@authup/core-kit';
-import { EventScope, IdentityType } from '@authup/core-kit';
+import { EventScope, IdentityType, PermissionName } from '@authup/core-kit';
 import { buildUUIDv7LowerBound } from '@authup/kit';
 import type { ActorContext } from '@authup/server-kit';
 import { FakePermissionEvaluator } from '@authup/server-test-kit';
@@ -22,6 +31,7 @@ import {
     vi,
 } from 'vitest';
 import { EventService } from '../../../../../src/core/entities/event/service.ts';
+import { toNarrowable } from '../../helpers/index.ts';
 import { FakeEventRepository } from './fake-repository.ts';
 
 const NOW = Date.UTC(2026, 10, 25, 12, 0, 0);
@@ -125,6 +135,35 @@ describe('EventService.getFeed', () => {
             value: buildUUIDv7LowerBound(NOW - 30_000),
         });
         expect(query.sorts.value.map((sort) => [sort.name, sort.operator])).toEqual([['id', 'ASC']]);
+    });
+
+    it('reaches no foreign event through a grant that withholds the id the feed orders by', async () => {
+        const findMany = spyFindMany();
+
+        await buildService().getFeed({ fields: 'scope' }, {
+            ...actor,
+            permissionEvaluator: toNarrowable(new PermissionEvaluator({
+                provider: new PermissionMemoryProvider([{
+                    permission: { name: PermissionName.EVENT_READ },
+                    realmScope: RealmScope.ANY,
+                    policies: [
+                        {
+                            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                            invert: true,
+                            names: ['id'],
+                        },
+                    ],
+                }]),
+                policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
+            })),
+        });
+
+        // what is left is the ownership term: the actor's own events
+        expect(collectLeaves((findMany.mock.calls[0][0] as IQuery).filters)).toContainEqual({
+            operator: 'eq',
+            field: 'actorId',
+            value: actor.identity!.data.id,
+        });
     });
 
     it('withholds changes younger than the settle window', async () => {

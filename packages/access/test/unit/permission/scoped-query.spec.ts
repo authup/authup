@@ -34,6 +34,7 @@ import {
     createAuthorizationEvaluator,
     narrowScopedQuery,
     readScoped,
+    redactQueryReachFields,
     scopeQuery,
 } from '../../../src/index.ts';
 
@@ -492,7 +493,7 @@ describe('scopeQuery', () => {
     describe('the fields of a query under an attribute names policy', () => {
         const realmId = 'c641912c-21e5-4cb4-84b6-169e2b2bb023';
 
-        const create = (grants: string[][]) => createAuthorizationEvaluator({
+        const create = (grants: string[][], realmScope = 'own') => createAuthorizationEvaluator({
             catalog: {
                 policies: {
                     binding: { type: 'permissionBinding' },
@@ -502,6 +503,11 @@ describe('scopeQuery', () => {
                         invert: true,
                     },
                     published: { type: 'attributes', query: { published: { $eq: true } } },
+                    undecided: {
+                        type: 'composite',
+                        decisionStrategy: 'consensus',
+                        children: [{ type: 'attributes', query: { published: { $eq: true } } }],
+                    },
                 },
                 permissions: [{
                     name: 'post_read',
@@ -515,7 +521,7 @@ describe('scopeQuery', () => {
                 name: 'post_read',
                 realm_id: null,
                 client_id: null,
-                realm_scope: 'own',
+                realm_scope: realmScope,
                 policies,
             })),
             identity: {
@@ -648,6 +654,17 @@ describe('scopeQuery', () => {
             });
 
             const scope = await scopeQuery(query, withheld, { names, fields: { schema: related } });
+
+            expect(scope.post).toBe(true);
+            expect(scope.query).toBe(query);
+        });
+
+        it('decides per row when a field is left undecided, though the rows are not', async () => {
+            const query = project('id', 'salary');
+
+            // every row is reached without `salary`; with it only through a
+            // grant whose policy does not lower
+            const scope = await scopeQuery(query, await create([['withheld'], ['undecided']], 'any'), { names, fields: { schema } });
 
             expect(scope.post).toBe(true);
             expect(scope.query).toBe(query);
@@ -842,5 +859,43 @@ describe('readScoped', () => {
         await expect(result).rejects.toBeInstanceOf(PermissionError);
         expect(resolved).toBe(false);
         expect(calls.executed).toEqual([]);
+    });
+});
+
+describe('redactQueryReachFields', () => {
+    it('judges a field by the row as it was fetched, then removes what is hidden', () => {
+        const rows = [
+            {
+                id: 'a',
+                name: 'A',
+                realmId: 'r1',
+            },
+            {
+                id: 'b',
+                name: 'B',
+                realmId: 'r2',
+            },
+        ];
+
+        redactQueryReachFields({
+            verdict: 'allow',
+            gated: true,
+            hidden: ['realmId'],
+            query: new Query({ fields: new Fields([new Field('id'), new Field('name', undefined, eq('realmId', 'r1'))]) }),
+        }, rows);
+
+        expect(rows).toEqual([{ id: 'a', name: 'A' }, { id: 'b' }]);
+    });
+
+    it('leaves the rows of a reach that is not gated', () => {
+        const rows = [{ id: 'a', name: 'A' }];
+
+        redactQueryReachFields({
+            verdict: 'post',
+            gated: false,
+            query: new Query({}),
+        }, rows);
+
+        expect(rows).toEqual([{ id: 'a', name: 'A' }]);
     });
 });

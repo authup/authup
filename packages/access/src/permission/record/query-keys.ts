@@ -144,7 +144,8 @@ function withAttributeNames(ctx: PermissionCompileContext, names: string[]): Per
 
 /**
  * The rows on which the actor may read the attribute `name`: `true` for
- * every row it reaches, `false` for none, else their condition.
+ * every row it reaches, `false` for none, else their condition. Undefined
+ * when they are not decided without the row.
  */
 async function compileFieldReach(
     evaluator: IPermissionEvaluator,
@@ -152,7 +153,7 @@ async function compileFieldReach(
     name: string,
     ownership: ICondition | null,
     open: string,
-): Promise<ICondition | boolean> {
+): Promise<ICondition | boolean | undefined> {
     const compiled = await evaluator.compile(withAttributeNames(ctx, [name]));
 
     // no grant withholds the name: every row the actor reaches shows it
@@ -168,8 +169,8 @@ async function compileFieldReach(
         case 'deny':
             return ownership ?? false;
         default:
-            // the reach of the rows lowered, so no name leaves one undecided
-            return ownership ?? false;
+            // a grant that allows the name does not lower: only a row tells
+            return undefined;
     }
 }
 
@@ -179,9 +180,10 @@ async function compileFieldReach(
  * fetched for the server alone, `internal`), one a grant allows for some
  * rows carries their condition.
  *
- * Undefined when a field of a related row is not readable on every row: the
+ * Undefined when a field of a related row is not readable on every row (the
  * condition of such a field is read against the related row, so the rows of
- * the query it holds for can not be expressed on it.
+ * the query it holds for can not be expressed on it), or when the rows a
+ * field is readable on are not decided without the row.
  */
 async function gateQueryFields(
     query: IQuery,
@@ -207,7 +209,7 @@ async function gateQueryFields(
 
         if (reach === true) {
             fields.push(field);
-        } else if (schema.hasRelationDeclaration(field.name.split('.')[0]!)) {
+        } else if (typeof reach === 'undefined' || schema.hasRelationDeclaration(field.name.split('.')[0]!)) {
             return undefined;
         } else if (reach === false) {
             hidden.push(field.name);
@@ -348,9 +350,10 @@ export function redactQueryReachFields(reach: QueryReach, rows: unknown[]): void
         return;
     }
 
+    // the conditions first: one may read a column that is hidden itself
+    redactFieldConditions(reach.query.fields, rows);
+
     for (const name of reach.hidden ?? []) {
         removePath(rows, name.split('.'));
     }
-
-    redactFieldConditions(reach.query.fields, rows);
 }
