@@ -72,10 +72,7 @@ error.
 
 Users can be filtered by `email`, which is stored in lower case:
 `filter[email]=jane@example.com`, or `filter[email]=~@example.com` for a domain.
-The filter applies within the users the caller can read. It is refused with a
-`400` when a policy on the caller's permission can only be decided per user (an
-attribute names policy, for example), because the number of matches would then
-tell whether an address has an account.
+The filter applies within the users the caller can read.
 
 An attribute names policy covers the keys of `filter` and `sort` as well as
 the returned fields: a key the policy withholds from the caller is refused with

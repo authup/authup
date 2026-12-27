@@ -239,6 +239,12 @@ describe('user email filter', () => {
             expect(data.map((row) => row.id)).toEqual([user.id]);
         });
 
+        it('should serve a filter by the email, which the policy allows', async () => {
+            const { data } = await reader.user.getMany({ filters: { email: `own-${marker}@example.com` }, fields: ['id'] });
+
+            expect(data.map((row) => row.id)).toEqual([user.id]);
+        });
+
         it('should withhold the row where only another record is granted the key', async () => {
             const { data: rowPolicy } = await suite.client.policy.create({
                 name: `user-withheld-keys-row-${marker}`,
