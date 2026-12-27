@@ -93,6 +93,23 @@ describe('src/hook (refresh timer)', () => {
         hook.clearTimer();
     });
 
+    it('should refresh at once when a suspended tab resumes past the expiry', async () => {
+        const { hook, creator } = createHook(() => ({
+            access_token: 'opaque',
+            token_type: 'Bearer',
+        }));
+
+        hook.setTimer(30 * DAY / 1000);
+
+        // The clock runs on while the timer is held back.
+        vi.setSystemTime(Date.now() + 31 * DAY);
+        await vi.advanceTimersByTimeAsync(25 * DAY);
+
+        expect(creator).toHaveBeenCalledTimes(1);
+
+        hook.clearTimer();
+    });
+
     it('should drop a re-armed timer when it is cleared', async () => {
         const { hook, creator } = createHook(() => ({
             access_token: 'opaque',

@@ -303,28 +303,20 @@ export class ClientAuthenticationHook extends EventEmitter<{
         const refreshInMs = (expiresIn - 60) * 1000;
 
         if (refreshInMs > 0) {
-            this.armTimer(refreshInMs);
+            this.armTimer(Date.now() + refreshInMs);
         }
     }
 
     /**
-     * A delay past what a timer holds is waited out in steps.
+     * A deadline past what a timer holds is waited out in steps, each measured
+     * by the clock: a suspended tab runs its timers late.
      */
-    protected armTimer(delay: number) {
-        const step = Math.min(delay, TIMER_MAX_DELAY);
+    protected armTimer(deadline: number) {
+        const delay = deadline - Date.now();
 
-        this.timer = setTimeout(
-            async () => {
-                if (delay > step) {
-                    this.armTimer(delay - step);
-
-                    return;
-                }
-
-                await this.refresh();
-            },
-            step,
-        );
+        this.timer = delay > TIMER_MAX_DELAY ?
+            setTimeout(() => this.armTimer(deadline), TIMER_MAX_DELAY) :
+            setTimeout(async () => this.refresh(), delay);
     }
 
     clearTimer() {
