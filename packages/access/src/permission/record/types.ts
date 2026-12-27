@@ -140,7 +140,7 @@ export type ScopeQueryOptions = {
     realm?: RecordRealm | false,
     /**
      * The schema of the rows. With it the attribute names policies of the
-     * grants are settled field by field (see `gateQueryFields`): a field
+     * grants are settled field by field (see `compileQueryReach`): a field
      * the actor may not read is left out of a row, and the rows are counted
      * and paged exactly. The fields of the query given are narrowed in
      * place. Absent, such a policy is decided per row.

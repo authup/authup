@@ -9,7 +9,7 @@ import { Query, inArray, or } from '@rapiq/core';
 import type { ICondition, IQuery } from '@rapiq/core';
 import type { IPermissionEvaluator } from '../evaluator/index.ts';
 import { reachesRecordOneOf } from './module.ts';
-import { compileQueryReach, gateQueryFields } from './query-keys.ts';
+import { compileQueryReach } from './query-keys.ts';
 import type {
     ScopeQueryOptions,
     ScopedQuery,
@@ -110,16 +110,11 @@ async function lowerScope(
         ...(typeof options.realm !== 'undefined' ? { realm: options.realm } : {}),
     };
 
-    let compiled = await compileQueryReach(query, evaluator, ctx);
-
-    // an attribute names policy never lowers: settle it field by field
-    if (compiled.verdict === 'post' && options.schema) {
-        compiled = await gateQueryFields(query, evaluator, ctx, {
-            schema: options.schema,
-            registry: options.registry,
-            ownership,
-        }) ?? compiled;
-    }
+    const compiled = await compileQueryReach(query, evaluator, ctx, {
+        schema: options.schema,
+        registry: options.registry,
+        ownership,
+    });
 
     switch (compiled.verdict) {
         case 'allow':

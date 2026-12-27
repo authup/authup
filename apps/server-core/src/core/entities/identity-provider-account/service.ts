@@ -10,7 +10,6 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
-    gateQueryFields,
     reachesRecord,
 } from '@authup/access';
 import { EntityNotFoundError } from '@authup/errors';
@@ -117,20 +116,10 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         // (issue #3601). Own rows stay readable whatever the reach says, the
         // same short-circuit `isOwnedBy` applies per row below, so the
         // ownership term is OR-ed onto it.
-        const reach = {
+        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
             realmAttributeName: 'userRealmId',
-        };
-
-        let compiled = await compileQueryReach(parsed, actor.permissionEvaluator, reach);
-
-        // an attribute names policy never lowers: settle it field by field
-        if (compiled.verdict === 'post') {
-            compiled = await gateQueryFields(parsed, actor.permissionEvaluator, reach, {
-                schema: identityProviderAccountSchema,
-                ownership: self,
-            }) ?? compiled;
-        }
+        }, { schema: identityProviderAccountSchema, ownership: self });
 
         if (compiled.verdict !== 'post') {
             let scoped = parsed;

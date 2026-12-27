@@ -13,9 +13,9 @@ import {
 import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
+    compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
-    gateQueryFields,
     hasUnboundedReach,
     readScoped,
     redactGatedFields,
@@ -224,15 +224,15 @@ export class ClientService extends AbstractEntityService implements IClientServi
             actor,
         });
 
-        // Which fields of the record the actor may read (an attribute names
-        // policy never lowers, so only a `post` reach holds one). Settled on
-        // a copy of the fields: the record is fetched and checked whole.
+        // Which fields of the record the actor may read, settled on a copy
+        // of the fields: the record is fetched and checked whole first. Any
+        // reach but `post` settles the attribute names policies.
         const gated = new Query({ fields: new Fields([...decoded.fields.value]) });
-        const reach = await actor.permissionEvaluator.compile({ name: CLIENT_READ_PERMISSIONS });
-        const isGated = reach.verdict === 'post' && !!await gateQueryFields(gated, actor.permissionEvaluator, { name: CLIENT_READ_PERMISSIONS }, {
+        const reach = await compileQueryReach(gated, actor.permissionEvaluator, { name: CLIENT_READ_PERMISSIONS }, {
             schema: clientSchema,
             ownership: actor.identity && actor.identity.type === 'client' ? eq('id', actor.identity.data.id) : null,
         });
+        const isGated = reach.verdict !== 'post';
 
         const parsed = widenSparseRootProjection(decoded, clientSchema, ['realmId', 'id']);
         const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));

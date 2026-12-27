@@ -8,9 +8,9 @@
 import type { ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
+    compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
-    gateQueryFields,
     reachesRecordOneOf,
     redactGatedFields,
     scopeQuery,
@@ -204,15 +204,15 @@ export class UserService extends AbstractEntityService implements IUserService {
             actor,
         });
 
-        // Which fields of the record the actor may read (an attribute names
-        // policy never lowers, so only a `post` reach holds one). Settled on
-        // a copy of the fields: the record is fetched and checked whole.
+        // Which fields of the record the actor may read, settled on a copy
+        // of the fields: the record is fetched and checked whole first. Any
+        // reach but `post` settles the attribute names policies.
         const gated = new Query({ fields: new Fields([...decoded.fields.value]) });
-        const reach = await actor.permissionEvaluator.compile({ name: permissionNames });
-        const isGated = reach.verdict === 'post' && !!await gateQueryFields(gated, actor.permissionEvaluator, { name: permissionNames }, {
+        const reach = await compileQueryReach(gated, actor.permissionEvaluator, { name: permissionNames }, {
             schema: userSchema,
             ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null,
         });
+        const isGated = reach.verdict !== 'post';
 
         const parsed = widenSparseRootProjection(decoded, userSchema, ['realmId', 'id']);
         const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
