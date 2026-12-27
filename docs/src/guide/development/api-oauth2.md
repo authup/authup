@@ -178,6 +178,9 @@ curl -X POST 'http://localhost:3000/token' \
   -d 'realm_id=REALM_ID_OR_NAME'
 ```
 
+When the request names a client that carries an access policy, a user the
+policy excludes is answered `400` with `invalid_grant`.
+
 A confidential client authenticating on this grant by **name** must belong to
 the same realm as the user; clients identified by UUID are unaffected. The
 realm parameter constrains **name** resolution only. A UUID-identified user
