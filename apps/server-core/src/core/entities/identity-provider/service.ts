@@ -25,10 +25,7 @@ import { ValidatorGroup, isUUID } from '@authup/kit';
 import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import { AbstractEntityService } from '@authup/server-kit';
-import {
-    decodeQuery,
-    readRecordAttributeNames,
-} from '../../query/index.ts';
+import { decodeQuery, readRecordAttributeNames } from '../../query/index.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import { identityProviderSchema } from './schema.ts';

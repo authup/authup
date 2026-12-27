@@ -121,19 +121,13 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
                     passwordRewritten = await this.protectPassword(input.attributes, plan.existing.id);
                 }
 
-                if (plan.keys && plan.keys.includes('email')) {
-                    input.attributes.email = input.attributes.email ||
-                        plan.existing.email ||
-                        buildUserFakeEmail(input.attributes.name || plan.existing.name);
-                }
+                this.dropBlankEmail(input.attributes);
 
                 break;
             case ProvisioningEntityStrategyAction.REPLACE:
                 passwordRewritten = await this.protectPassword(input.attributes, plan.existing.id);
 
-                input.attributes.email = input.attributes.email ||
-                    plan.existing.email ||
-                    (input.attributes.name ? buildUserFakeEmail(input.attributes.name) : undefined);
+                this.dropBlankEmail(input.attributes);
 
                 break;
         }
@@ -157,6 +151,16 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
             ...input,
             attributes,
         };
+    }
+
+    /**
+     * An existing user keeps its address when the file declares none. The
+     * stored one is not known here: the column is not selected by default.
+     */
+    protected dropBlankEmail(attributes: Partial<User>): void {
+        if (!attributes.email) {
+            delete attributes.email;
+        }
     }
 
     /**

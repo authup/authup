@@ -157,7 +157,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
                 realm: entity.userRealmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, identityProviderAccountSchema, widened),
                 },
             });
 

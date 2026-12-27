@@ -126,6 +126,42 @@ describe('adapters/ldap client', () => {
         expect(driver.starttls).toHaveBeenCalledExactlyOnceWith(tls, null, expect.any(Function));
     });
 
+    it('should start tls once per connection', async () => {
+        const { driver } = mockDriver();
+
+        driver.connected = true;
+        // ldapjs refuses a second one on a secured connection
+        driver.starttls
+            .mockImplementationOnce((_options: unknown, _controls: unknown, done: (err: Error | null) => void) => done(null))
+            .mockImplementation((_options: unknown, _controls: unknown, done: (err: Error | null) => void) => done(new Error('STARTTLS already in progress or active')));
+
+        const client = new LdapClient({
+            url: 'ldap://127.0.0.1:1',
+            baseDn: 'dc=example,dc=com',
+            startTLS: true,
+        });
+
+        await client.connect();
+        await expect(client.connect()).resolves.toBeUndefined();
+        expect(driver.starttls).toHaveBeenCalledTimes(1);
+    });
+
+    it('should give up a tls handshake the server never answers', async () => {
+        const { driver } = mockDriver();
+
+        driver.connected = true;
+
+        const client = new LdapClient({
+            url: 'ldap://127.0.0.1:1',
+            baseDn: 'dc=example,dc=com',
+            startTLS: true,
+            timeout: 50,
+        });
+
+        await expect(client.connect()).rejects.toThrow('timed out');
+        expect(driver.destroy).toHaveBeenCalled();
+    });
+
     it('should treat a null tls value as none', () => {
         const { createClient } = mockDriver();
 

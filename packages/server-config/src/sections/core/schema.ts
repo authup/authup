@@ -460,6 +460,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             env: EnvironmentVariable.SECRETS_ENCRYPTION_KEY,
             readEnv: readEnvString,
             envFile: true,
+            rejectEmpty: true,
             // Validated where it is declared: a key that does not decode to 32
             // bytes is a boot failure, not a runtime surprise inside the
             // cipher.

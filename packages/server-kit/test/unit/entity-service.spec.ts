@@ -78,6 +78,36 @@ describe('AbstractEntityService.evaluateUpdate (#3654)', () => {
         expect(calls.map((c) => c.data?.has(BuiltInPolicyType.CLIENT_MATCH))).toEqual([true, true, false, false]);
     });
 
+    it('should judge both rows by the names of the changed fields', async () => {
+        const read = async (current: Record<string, any>, next: Record<string, any>) => {
+            const calls: PermissionEvaluationContext[] = [];
+
+            await new Service().run(createActor(calls), 'client_update', current, next, { realm: () => null });
+
+            const [stored, updated] = calls.map((c) => c.data?.get<string[]>(BuiltInPolicyType.ATTRIBUTE_NAMES));
+
+            expect(stored).toEqual(updated);
+
+            return stored;
+        };
+
+        expect(await read({ name: 'a', active: true }, { name: 'b', active: true })).toEqual(['name']);
+        expect(await read({ name: 'a' }, { name: 'a' })).toEqual([]);
+        // a value the stored row did not load is a change, a dropped one too
+        expect(await read({ id: 1 }, { id: 1, secret: null })).toEqual(['secret']);
+        expect(await read({ id: 1, url: 'x' }, { id: 1 })).toEqual(['url']);
+        // documents are named by the path of what differs
+        expect(await read({ tls: { ca: 'x', key: 'y' } }, { tls: { ca: 'x', key: 'z' } })).toEqual(['tls.key']);
+        expect(await read({ tls: { ca: 'x' } }, { tls: null })).toEqual(['tls.ca', 'tls']);
+        expect(await read({}, { attributes: {} })).toEqual(['attributes']);
+        expect(await read({ types: ['a'] }, { types: ['a'] })).toEqual([]);
+        expect(await read({ types: ['a'] }, { types: ['b'] })).toEqual(['types']);
+        expect(await read({ at: new Date(1) }, { at: new Date(2) })).toEqual(['at']);
+        // the row a changed foreign key loaded is no field of its own
+        expect(await read({ pathId: null }, { pathId: 'p', path: { id: 'p', name: 'x' } })).toEqual(['pathId']);
+        expect(await read({ pathId: 'p' }, { pathId: 'p', path: { id: 'other', name: 'x' } })).toEqual(['path.id', 'path.name']);
+    });
+
     it('should stop at a refused stored row', async () => {
         const calls: string[] = [];
         const actor = {

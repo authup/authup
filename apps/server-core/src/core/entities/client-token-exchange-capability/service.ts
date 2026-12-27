@@ -102,7 +102,7 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, clientTokenExchangeCapabilitySchema, parsed),
                 },
             });
 

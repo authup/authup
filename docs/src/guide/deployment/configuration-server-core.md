@@ -913,7 +913,7 @@ EVENT_LOG_AGGREGATE_RETENTION_DAYS=0
 LOGIN_ATTEMPT_THROTTLE_ENABLED=false
 LOGIN_ATTEMPT_THRESHOLD=5
 LOGIN_ATTEMPT_WINDOW=900
-SECRETS_ENCRYPTION_KEY=
+SECRETS_ENCRYPTION_KEY=<base64 32 bytes>
 MFA_ENABLED=false
 MFA_REQUIRED=false
 MFA_FRESHNESS_MAX_AGE=60
@@ -940,8 +940,9 @@ resolved against the working directory of the process. Setting a variable togeth
 `_FILE` variable, or naming a file that cannot be read, refuses the start. The `DB_*` variables
 have no `_FILE` form.
 
-`USER_ADMIN_PASSWORD` and `CLIENT_SYSTEM_SECRET` also refuse the start when they, or their `_FILE`
-variables, are set but blank, so an empty secret never falls back to the default.
+`USER_ADMIN_PASSWORD`, `CLIENT_SYSTEM_SECRET` and `SECRETS_ENCRYPTION_KEY` also refuse the start
+when they, or their `_FILE` variable, are set but blank, so an empty secret never falls back to the
+default.
 :::
 
 ::: tip File-only options

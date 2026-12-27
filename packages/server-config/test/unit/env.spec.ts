@@ -110,8 +110,22 @@ describe('readConfigRawFromEnv', () => {
         expect(issues[0].message).toContain('blank');
     });
 
-    it('should leave an absent secret and a blank encryption key to the defaults', () => {
-        process.env.SECRETS_ENCRYPTION_KEY = '';
+    it.each([
+        'SECRETS_ENCRYPTION_KEY',
+        'SECRETS_ENCRYPTION_KEY_FILE',
+        'USER_ADMIN_PASSWORD_FILE',
+        'CLIENT_SYSTEM_SECRET_FILE',
+    ])('should refuse a blank %s', (name) => {
+        process.env[name] = '';
+
+        const { issues } = safeReadConfigRawFromEnv<AuthupConfig>(SCHEMA);
+
+        expect(issues).toHaveLength(1);
+        expect(issues[0].message).toContain(name);
+    });
+
+    it('should leave an absent secret to the defaults', () => {
+        delete process.env.SECRETS_ENCRYPTION_KEY;
 
         const { data, issues } = safeReadConfigRawFromEnv<AuthupConfig>(SCHEMA);
 

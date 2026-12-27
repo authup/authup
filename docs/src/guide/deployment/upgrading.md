@@ -5,7 +5,7 @@ Entries are grouped by release, newest first. Routine changes (features, fixes) 
 [changelog](https://github.com/authup/authup/blob/master/CHANGELOG.md); anything listed here
 either requires operator action or deliberately changes behavior.
 
-## Next release (after v1.0.0-beta.80)
+## Next release (after v1.0.0-beta.82)
 
 ### The password grant respects a client's access policy
 
@@ -44,7 +44,7 @@ the read was refused with a `403` before. Reads of a junction record (a
 user's role, a role's permission, ...), of a user or role attribute, of a
 session token and of a client certificate identity still refuse.
 
-Still decided per record, with every key of it: a read of the whole
+Still decided per record, by the names the record would show: a read of the whole
 `attributes` map, a withheld field of an included
 relation, lists of policies, session tokens and consents, and of user and role
 attributes. A statistic (`@stats`) is not decided per record: for such a caller
@@ -55,6 +55,25 @@ it counts the caller's own records alone, as before.
 An allowlist policy must name every key its callers filter or sort by. An
 application that calls `scopeQuery` or `readScoped` of `@authup/access` keeps
 the per record check unless it passes the `schema` of its rows.
+
+### An `attributeNames` policy judges the fields an update changes
+
+**Breaking.** An update was judged by every field of the record, the unchanged ones included. A
+policy that withholds a field (`email` on `user_update`) refused every update of a record carrying
+it, and an allowlist had to name the whole record. The policy now judges the fields the update
+changes, derived ones included (a folder's `path` next to its `name`): withholding `email` refuses
+a change of the address and allows any other change, and the allowlist `['displayName']` allows a
+change of the display name alone. A foreign key is named by its own name (`pathId`). A changed
+document is still named by the path of what differs, as on a create: to withhold it from a write,
+list `tls.key`, not `tls`. A setting stored next to a user or realm (`locale`) counts as changed
+whenever it is sent.
+
+Deleting a user no longer fails because the policy on `user_delete` withholds `email`. A delete is
+otherwise judged by the whole record, as before.
+
+**Action required:** check each update permission carrying an `attributeNames` policy. If you used
+one to keep a record from being updated at all, bind an `attributes` or `realmMatch` policy instead:
+the update now passes when the changed fields are allowed.
 
 ### An inverted composite over an `attributeNames` policy judges each name
 
@@ -226,7 +245,7 @@ database schema and the HTTP API do not change.
 **Action required:** only if your code imports one of these: import it from `repoly` or
 `@repoly/memory` instead.
 
-### A blank `USER_ADMIN_PASSWORD` or `CLIENT_SYSTEM_SECRET` refuses the start
+### A blank `USER_ADMIN_PASSWORD`, `CLIENT_SYSTEM_SECRET` or `SECRETS_ENCRYPTION_KEY` refuses the start
 
 Set but blank (`USER_ADMIN_PASSWORD=`), either variable counted as not set, and the process started
 on the default `start123` without a word. It now refuses to start and names the variable. The same
@@ -234,8 +253,11 @@ holds for `authup config validate`. A variable that is absent keeps the default 
 
 Both variables, and `SECRETS_ENCRYPTION_KEY`, `REDIS` and `SMTP`, can also be read from a mounted
 secret through a `_FILE` variable, see
-[Configuration](./configuration-server-core.md). A blank `USER_ADMIN_PASSWORD_FILE` or
-`CLIENT_SYSTEM_SECRET_FILE` refuses the start as well.
+[Configuration](./configuration-server-core.md). A blank `USER_ADMIN_PASSWORD_FILE`,
+`CLIENT_SYSTEM_SECRET_FILE` or `SECRETS_ENCRYPTION_KEY_FILE` refuses the start too.
+
+A blank `SECRETS_ENCRYPTION_KEY` was accepted as "no key", so stored secrets were left without
+encryption. It refuses the start as well.
 
 **Action required:** only if your deployment passes one of these variables with an empty value
 (an unset compose substitution, an empty key of a Kubernetes secret). Give it a value or remove the
@@ -272,6 +294,38 @@ other answer keeps the tokens, and `resolve()` rejects with it. The authenticati
 failure with `isClientErrorEndingSession` instead of `isClientErrorDueOutage`. The routing of
 `@authup/client-web-nuxt` does this already.
 
+### A record check names the client owning the record `client`
+
+The record a check of `@authup/access` is evaluated against (`evaluateRecord`,
+`evaluateRecordOneOf`, `reachesRecord`, `reachesRecordOneOf`, each target of
+`evaluateRecordUpdate`) takes the client owning the record as `client` instead of `owner`. The
+resolver of `AbstractEntityService.evaluateUpdate` in `@authup/server-kit` is renamed the same
+way. The meaning is unchanged: `null` is a record no client owns, and an absent key leaves
+`clientMatch` unset. `realmId` and `clientId`, which name the owner of the permission definition,
+do not change.
+
+**Action required:** only if your code passes `owner` to one of these: pass `client`. An object
+built with a conditional spread is not reported by the compiler, so search for it.
+
+### A replica of v1.0.0-beta.82 cannot refresh a token of this release
+
+The refresh token no longer carries the realm name. A replica still running v1.0.0-beta.82
+that refreshes such a token issues tokens whose issuer lacks the realm, and other services refuse
+them. The same happens after a rollback.
+
+**Action required:** replace all replicas at once instead of rolling them. After a rollback to
+v1.0.0-beta.82, users and applications holding a refresh token of this release have to sign in again.
+
+## v1.0.0-beta.82
+
+### `GET /userinfo` answers a deprecated `id` again
+
+For a transition period the answer also carries the user id as `id` (the same value as `sub`), for
+every scope, so a client that reads only `id` keeps signing in. `id` is deprecated and will be
+removed in a later release: switch to `sub`.
+
+## v1.0.0-beta.81 (was: next release after v1.0.0-beta.80)
+
 ### `@authup/access` exports fewer names
 
 `@authup/access` keeps what a policy or permission check needs and drops what belonged to the
@@ -304,19 +358,6 @@ server or was internal.
 | the `REMOTE_POLICY_*` constants other than `REMOTE_POLICY_TYPE`, and `AUTHZEN_DECISION_POINT_*` | removed (internal defaults) |
 
 `AuthorizationSnapshotValidator` stays exported for a document that stores a snapshot.
-
-### A record check names the client owning the record `client`
-
-The record a check of `@authup/access` is evaluated against (`evaluateRecord`,
-`evaluateRecordOneOf`, `reachesRecord`, `reachesRecordOneOf`, each target of
-`evaluateRecordUpdate`) takes the client owning the record as `client` instead of `owner`. The
-resolver of `AbstractEntityService.evaluateUpdate` in `@authup/server-kit` is renamed the same
-way. The meaning is unchanged: `null` is a record no client owns, and an absent key leaves
-`clientMatch` unset. `realmId` and `clientId`, which name the owner of the permission definition,
-do not change.
-
-**Action required:** only if your code passes `owner` to one of these: pass `client`. An object
-built with a conditional spread is not reported by the compiler, so search for it.
 
 ### `grantDominates` and `isSameGrant` no longer know the fields of a stored policy
 
@@ -391,10 +432,6 @@ A client's own token is refused with `403`.
 the claim names instead of `firstName`, `lastName` or `emailVerified`, or request the record from
 `GET /users/@me` (with `fields=+email` for the address). Upgrade a separately deployed account
 console together with server-core.
-
-For a transition period the answer also carries the user id as `id` (the same value as `sub`), for
-every scope, so a client that reads only `id` keeps signing in. `id` is deprecated and will be
-removed in a later release: switch to `sub`.
 
 ### An application receives only the claims of its scopes
 
@@ -557,6 +594,9 @@ try {
     }
 }
 ```
+
+The release after v1.0.0-beta.82 adds `isClientErrorEndingSession`, which replaces this check: log out only
+when it answers `true`.
 
 The routing of `@authup/client-web-nuxt` does this already.
 

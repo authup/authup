@@ -153,7 +153,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, userSchema, scope.query),
                 },
             });
 
@@ -484,6 +484,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                             ...next,
                             ...requested,
                             email: typeof requested.email === 'undefined' ? storedEmail : requested.email,
+                            ...(emailChanged ? { emailVerified: false } : {}),
                         }, { realm: (row) => row.realmId }),
                         selfData,
                     });
@@ -638,7 +639,8 @@ export class UserService extends AbstractEntityService implements IUserService {
         }
 
         // the address is checked on a copy: the row is the one removed and
-        // answered below
+        // answered below. A policy may compare it, but a grant that withholds
+        // its name does not keep the user from being deleted.
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.USER_DELETE,
             realm: entity.realmId,
@@ -647,6 +649,8 @@ export class UserService extends AbstractEntityService implements IUserService {
                     ...entity,
                     email: await this.readStoredEmail(entity.id),
                 },
+                [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, userSchema)
+                    .filter((name) => name !== 'email'),
             },
         });
 

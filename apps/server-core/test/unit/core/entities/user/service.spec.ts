@@ -957,6 +957,64 @@ describe('core/entities/user/service', () => {
 
         // #3654: a grant restricted to one folder must hold for the stored row
         // AND the updated one, or a refile moves a foreign row into reach.
+        describe('USER_UPDATE grant with an attribute names policy', () => {
+            const buildActor = (permission: `${PermissionName}`, policy: { names: string[], invert?: boolean }): ActorContext => ({
+                permissionEvaluator: toNarrowable(new PermissionEvaluator({
+                    provider: new PermissionMemoryProvider([{
+                        permission: { name: permission },
+                        realmScope: RealmScope.ANY,
+                        policies: [{ type: BuiltInPolicyType.ATTRIBUTE_NAMES, ...policy }],
+                    }]),
+                    policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
+                })),
+            });
+
+            const seedUser = () => repository.seed(createFakeUser({ realmId: realmRepository.getMasterRealm().id }));
+
+            it('should allow a change of another field than the withheld one', async () => {
+                const { id, email } = seedUser();
+                const actor = buildActor(PermissionName.USER_UPDATE, { names: ['email'], invert: true });
+
+                await expect(service.update(id, { displayName: 'New' }, actor)).resolves.toMatchObject({ displayName: 'New' });
+                await expect(service.update(id, { displayName: 'Newer', email }, actor)).resolves.toMatchObject({ displayName: 'Newer' });
+                await expect(service.update(id, { email: 'other@example.com' }, actor)).rejects.toBeInstanceOf(PermissionError);
+                await expect(service.update(id, { displayName: 'Newest', email: 'other@example.com' }, actor)).rejects.toBeInstanceOf(PermissionError);
+            });
+
+            it('should allow a change of the allowed field alone', async () => {
+                const { id } = seedUser();
+                const actor = buildActor(PermissionName.USER_UPDATE, { names: ['displayName', 'pathId'] });
+                const { id: pathId } = pathRepository.seed(createFakePath({
+                    realmId: realmRepository.getMasterRealm().id,
+                    path: 'allowed',
+                }));
+
+                await expect(service.update(id, { displayName: 'New' }, actor)).resolves.toMatchObject({ displayName: 'New' });
+                await expect(service.update(id, { pathId }, actor)).resolves.toMatchObject({ pathId });
+                await expect(service.update(id, { firstName: 'New' }, actor)).rejects.toBeInstanceOf(PermissionError);
+                await expect(service.update(id, { password: 'new-password-1' }, actor)).rejects.toBeInstanceOf(PermissionError);
+            });
+
+            it('should judge the verification an address change resets', async () => {
+                const { id } = repository.seed(createFakeUser({
+                    realmId: realmRepository.getMasterRealm().id,
+                    emailVerified: true,
+                }));
+                const actor = buildActor(PermissionName.USER_UPDATE, { names: ['emailVerified'], invert: true });
+
+                await expect(service.update(id, { email: 'other@example.com' }, actor)).rejects.toBeInstanceOf(PermissionError);
+                await expect(service.update(id, { displayName: 'New' }, actor)).resolves.toMatchObject({ displayName: 'New' });
+            });
+
+            it('should delete a user whose address the policy withholds', async () => {
+                const { id } = seedUser();
+
+                await service.delete(id, buildActor(PermissionName.USER_DELETE, { names: ['email'], invert: true }));
+
+                expect(await repository.findOneBy({ id })).toBeNull();
+            });
+        });
+
         describe('restricted USER_UPDATE grant', () => {
             let realmId: string;
             let reachable: string;

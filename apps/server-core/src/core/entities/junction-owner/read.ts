@@ -47,7 +47,7 @@ export async function readJunctionCollection<T extends Record<string, any>>(
                 ...(definition ? { client: readJunctionOwner(row, definition, owners) } : {}),
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: options.attributes(row),
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, schema, scope.query),
                 },
             }),
             finish: (rows, scope) => redactUnreachedRelations(rows, scope.query, schema, actor),

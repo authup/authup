@@ -19,10 +19,13 @@ import {
     expect,
     it,
 } from 'vitest';
+import { EventEntity } from '../../../../../src/adapters/database/domains/index.ts';
+import { DatabaseInjectionKey } from '../../../../../src/app/modules/database/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeClient,
     createFakeNonLowerablePolicy,
+    createFakePath,
     createFakePermission,
     createFakeRole,
     createFakeUser,
@@ -289,18 +292,23 @@ describe('record policy (field projection)', () => {
             });
         });
 
-        it('should decide a role update and a role delete alike', async () => {
+        it('should decide a role update and a role delete by the folder names', async () => {
             const { data: { id } } = await suite.client.role.create({ ...createFakeRole(), realmId });
             const { data: row } = await suite.client.role.getOne(id);
 
             const updaters = await createReaders(PermissionName.ROLE_UPDATE, row);
 
-            await expectClientError(() => updaters.without.role.update(id, { description: 'refused' }), refusal);
-            expect((await suite.client.role.getOne(id)).data.description).toEqual(row.description);
+            const { data: folder } = await suite.client.path.create({ ...createFakePath(), realmId });
 
-            const { data: updated } = await updaters.complete.role.update(id, { description: 'updated' });
+            // an update is judged by the fields it changes, a delete by the record
+            await expectClientError(() => updaters.without.role.update(id, { pathId: folder.id }), refusal);
+            expect((await suite.client.role.getOne(id)).data.pathId).toBeNull();
 
-            expect(updated.description).toEqual('updated');
+            await updaters.without.role.update(id, { description: 'updated' });
+
+            const { data: updated } = await updaters.complete.role.update(id, { pathId: folder.id });
+
+            expect(updated).toMatchObject({ description: 'updated', pathId: folder.id });
 
             const deleters = await createReaders(PermissionName.ROLE_DELETE, row);
 
@@ -309,6 +317,72 @@ describe('record policy (field projection)', () => {
 
             await deleters.complete.role.delete(id);
             await expectClientError(() => suite.client.role.getOne(id), { status: 404 });
+        });
+    });
+
+    describe('a withheld document column decided per row', () => {
+        const withhold = (name: string) => ({
+            name,
+            type: BuiltInPolicyType.COMPOSITE,
+            decisionStrategy: 'unanimous',
+            invert: false,
+            children: [
+                createFakeNonLowerablePolicy(`${name}-row`),
+                {
+                    name: `${name}-names`,
+                    type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                    invert: true,
+                    names: ['query', 'data'],
+                },
+            ],
+        });
+
+        it('should withhold it from a policy list as from the record', async () => {
+            const { data: { id } } = await suite.client.policy.create({
+                name: `document-policy-${randomUUID()}`,
+                type: BuiltInPolicyType.ATTRIBUTES,
+                query: { name: { $eq: 'secret' } },
+                realmId,
+            } as any);
+
+            const reader = await createReader('document-policy', PermissionName.PERMISSION_READ, withhold('document-policy'));
+
+            expect((await reader.policy.getOne(id)).data).not.toHaveProperty('query');
+            expect(JSON.stringify((await reader.policy.getMany({ filters: { id } })).data)).not.toContain('secret');
+        });
+
+        it('should withhold it from an event list as from the record', async () => {
+            const { id } = await suite.container.resolve(DatabaseInjectionKey.DataSource).getRepository(EventEntity).save({
+                scope: 'entity',
+                name: 'created',
+                realmId,
+                data: { changed: ['secret'] },
+                expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+            } as any);
+
+            const reader = await createReader('document-event', PermissionName.EVENT_READ, withhold('document-event'));
+
+            expect((await reader.event.getOne(id)).data).not.toHaveProperty('data');
+            expect(JSON.stringify((await reader.event.getMany({ filters: { id } })).data)).not.toContain('secret');
+        });
+
+        it('should answer a policy list to an allowlist naming the document', async () => {
+            const { data: { id } } = await suite.client.policy.create({
+                name: `document-allowed-${randomUUID()}`,
+                type: BuiltInPolicyType.ATTRIBUTES,
+                query: { name: { $eq: 'x' } },
+                realmId,
+            } as any);
+            const { data: row } = await suite.client.policy.getOne(id);
+
+            const reader = await createReader('document-allowed', PermissionName.PERMISSION_READ, {
+                name: 'document-allowed',
+                type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+                invert: false,
+                names: [...Object.keys(row), 'realm', 'client', 'parent', 'children', 'path'],
+            });
+
+            expect((await reader.policy.getMany({ filters: { id } })).data.map((item) => item.id)).toEqual([id]);
         });
     });
 
@@ -359,6 +433,34 @@ describe('record policy (field projection)', () => {
                 userId,
                 userRealmId: realmId,
             }]);
+        });
+    });
+
+    describe('user writes under a policy withholding the address', () => {
+        const refusal = { status: 403, code: ErrorCode.PERMISSION_EVALUATION_FAILED };
+        const withhold = (name: string) => ({
+            name,
+            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+            invert: true,
+            names: ['email'],
+        });
+
+        it('should refuse a change of the address alone', async () => {
+            const { data: { id, email } } = await suite.client.user.create({ ...createFakeUser(), realmId });
+            const updater = await createReader('user-update-email', PermissionName.USER_UPDATE, withhold('user-update-email'));
+
+            expect((await updater.user.update(id, { displayName: 'New', email })).data.displayName).toEqual('New');
+            await expectClientError(() => updater.user.update(id, { email: 'other@example.com' }), refusal);
+
+            expect((await suite.client.user.getOne(id, { fields: ['+email'] })).data.email).toEqual(email);
+        });
+
+        it('should delete the user', async () => {
+            const { data: { id } } = await suite.client.user.create({ ...createFakeUser(), realmId });
+            const remover = await createReader('user-delete-email', PermissionName.USER_DELETE, withhold('user-delete-email'));
+
+            await remover.user.delete(id);
+            await expectClientError(() => suite.client.user.getOne(id), { status: 404 });
         });
     });
 

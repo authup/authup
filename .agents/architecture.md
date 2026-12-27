@@ -274,8 +274,11 @@ under `{ pathId: { $in: [<analyses>] } }` could refile any client into
 `analyses` and own it from then on. The stored row proves the actor may change
 this row at all, the updated row that it stays in reach afterwards, so a move
 out of reach is refused too. Snapshot the stored row BEFORE
-`repository.merge`, which mutates the entity in place. `DELETE` evaluates the
-stored row only and needs nothing more. The last argument is
+`repository.merge`, which mutates the entity in place. An attribute names policy
+judges the CHANGED fields alone (`ATTRIBUTE_NAMES`, from the diff of the two rows;
+a value the stored row did not load counts as changed), so a value a service sets
+outside `next` (a rotated secret) must be added to it. `DELETE` evaluates the
+stored row only. The last argument is
 `{ realm: (row) => ... }`, REQUIRED, resolving each row's record realm
 (entities `row.realmId`, read raw like every stored row, which holds for the
 updated row too since `realmId` is immutable and the updated row spreads the

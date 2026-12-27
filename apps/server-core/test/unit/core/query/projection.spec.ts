@@ -16,19 +16,19 @@ import {
     isGroupedQuery,
 } from '@rapiq/core';
 import type { IQuery } from '@rapiq/core';
+import { EntityType } from '@authup/core-kit';
 import { FakePermissionEvaluator } from '@authup/server-test-kit';
 import { describe, expect, it } from 'vitest';
 import { clientSchema } from '../../../../src/core/entities/client/schema.ts';
 import { eventSchema } from '../../../../src/core/entities/event/schema.ts';
 import { roleSchema } from '../../../../src/core/entities/role/schema.ts';
 import { userSchema } from '../../../../src/core/entities/user/schema.ts';
+import { readRecordAttributeNames, readRequestAttributeNames } from '../../../../src/core/query/names.ts';
 import { decodeQuery, schemaRegistry } from '../../../../src/core/query/index.ts';
 import {
     RECORD_CHECK_FIELDS,
     ReachCheckField,
     readDefaultFieldNames,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
 } from '../../../../src/core/query/projection.ts';
@@ -126,7 +126,7 @@ describe('core/query/projection', () => {
 
             expect(readAddedNames(widened)).toEqual(['email']);
             expect(readFieldNames(widened).filter((name) => name !== 'email')).toEqual(readFieldNames(parsed));
-            expect(readRequestAttributeNames({ id: 1, email: 'a@example.com' }, widened)).toEqual(['id']);
+            expect(readRequestAttributeNames({ id: 1, email: 'a@example.com' }, userSchema, widened)).toEqual(['id']);
         });
 
         it('should load a declared column next to the defaults on a projected read', async () => {
@@ -147,8 +147,8 @@ describe('core/query/projection', () => {
                 { schema: userSchema },
             );
 
-            expect(readRequestAttributeNames({ id: 1 }, parsed)).toEqual(['id', 'displayName', 'name']);
-            expect(readRequestAttributeNames({ id: 1 }, parsed, 'user')).toEqual(['id']);
+            expect(readRequestAttributeNames({ id: 1 }, userSchema, parsed)).toEqual(['id', 'displayName', 'name']);
+            expect(readRecordAttributeNames({ id: 1 }, roleSchema, parsed, 'user')).toEqual(['id']);
         });
 
         it('should leave a requested declared column a response column', async () => {
@@ -157,7 +157,7 @@ describe('core/query/projection', () => {
 
             expect(readFieldNames(widened)).toContain('email');
             expect(readAddedNames(widened)).not.toContain('email');
-            expect(readRequestAttributeNames({ id: 1, email: 'a@example.com' }, widened)).toEqual(['id', 'email']);
+            expect(readRequestAttributeNames({ id: 1, email: 'a@example.com' }, userSchema, widened)).toEqual(['id', 'email']);
         });
 
         it('should load no declared column on a grouped query', () => {
@@ -280,7 +280,7 @@ describe('core/query/projection', () => {
             const widened = widenSparseRootProjection(parsed, roleSchema);
             const row = { id: 1, name: 'a' };
 
-            expect(readRequestAttributeNames(row, widened)).toEqual(['id']);
+            expect(readRequestAttributeNames(row, roleSchema, widened)).toEqual(['id']);
             expect(row).toEqual({ id: 1, name: 'a' });
         });
 
@@ -292,17 +292,38 @@ describe('core/query/projection', () => {
                 id: 1,
                 name: 'a',
                 realmId: null,
-            }, widened)).toEqual(['id', 'realmId']);
+            }, roleSchema, widened)).toEqual(['id', 'realmId']);
         });
 
-        it('should answer every flattened key of an unprojected row', async () => {
+        it('should answer every key of an unprojected row', async () => {
             const parsed = await decodeQuery({}, { schema: roleSchema });
 
             expect(readRequestAttributeNames({
                 id: 1,
                 name: 'a',
                 realm: { id: 2, name: 'b' },
-            }, parsed)).toEqual(['id', 'name', 'realm.id', 'realm.name']);
+            }, roleSchema, parsed)).toEqual(['id', 'name', 'realm.id', 'realm.name']);
+        });
+
+        it('should name a document column by the column and a map by its keys', async () => {
+            const parsed = await decodeQuery({}, { schema: eventSchema });
+
+            expect(readRequestAttributeNames({ id: 1, data: { a: { b: 1 } } }, eventSchema, parsed)).toEqual(['id', 'data']);
+            expect(readRequestAttributeNames({
+                id: 1,
+                user: { attributes: { salary: 1 } },
+            }, schemaRegistry.get(EntityType.USER_ROLE)!, parsed)).toEqual(['id', 'user.attributes.salary']);
+        });
+    });
+
+    describe('the client summary of a row', () => {
+        it.each([EntityType.SESSION_TOKEN, EntityType.CONSENT])('should name its fields on a %s', async (type) => {
+            const schema = schemaRegistry.get(type)!;
+            const row = { id: 1, client: { id: 2, name: 'a' } };
+            const names = ['id', 'client.id', 'client.name'];
+
+            expect(readRecordAttributeNames(row, schema)).toEqual(names);
+            expect(readRequestAttributeNames(row, schema, await decodeQuery({}, { schema }))).toEqual(names);
         });
     });
 

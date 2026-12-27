@@ -129,7 +129,7 @@ export class KeyService extends AbstractEntityService implements IKeyService {
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, keySchema, scope.query),
                 },
             }),
             finish: (rows, scope) => {

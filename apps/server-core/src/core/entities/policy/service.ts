@@ -174,7 +174,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 client: row.clientId ?? null,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, policySchema, scope.query),
                 },
             }),
             finish: (rows, scope) => redactUnreachedRelations(rows, scope.query, policySchema, actor),
@@ -199,7 +199,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             throw new EntityNotFoundError();
         }
 
-        let withheld: string[] | undefined;
+        let withheld: string[] = [];
 
         try {
             await evaluateRecordOneOf(actor.permissionEvaluator, {
@@ -256,13 +256,13 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 return output;
             };
 
-            const root = withheld ? omitRecordAttributes(tree, withheld) : tree;
+            const root = omitRecordAttributes(tree, withheld);
             const children = await visit(tree.children);
 
             return 'children' in root ? { ...root, children } : root;
         }
 
-        return withheld ? omitRecordAttributes(entity, withheld) : entity;
+        return omitRecordAttributes(entity, withheld);
     }
 
     async create(
