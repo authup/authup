@@ -34,6 +34,9 @@ import { getClientRequestRetryState, isSafeRequestMethod } from './utils.ts';
 const HOOK_SYMBOL = Symbol.for('ClientResponseHook');
 const REQUEST_HOOK_SYMBOL = Symbol.for('ClientRequestHook');
 
+// setTimeout overflows past a signed 32-bit delay and fires at once.
+const TIMER_MAX_DELAY = 2 ** 31 - 1;
+
 export class ClientAuthenticationHook extends EventEmitter<{
     [K in keyof ClientAuthenticationHookEvents as `${K}`]: ClientAuthenticationHookEvents[K]
 }> {
@@ -290,11 +293,28 @@ export class ClientAuthenticationHook extends EventEmitter<{
         const refreshInMs = (expiresIn - 60) * 1000;
 
         if (refreshInMs > 0) {
-            this.timer = setTimeout(
-                async () => this.refresh(),
-                refreshInMs,
-            );
+            this.armTimer(refreshInMs);
         }
+    }
+
+    /**
+     * A delay past what a timer holds is waited out in steps.
+     */
+    protected armTimer(delay: number) {
+        const step = Math.min(delay, TIMER_MAX_DELAY);
+
+        this.timer = setTimeout(
+            async () => {
+                if (delay > step) {
+                    this.armTimer(delay - step);
+
+                    return;
+                }
+
+                await this.refresh();
+            },
+            step,
+        );
     }
 
     clearTimer() {
