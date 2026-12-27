@@ -16,7 +16,12 @@ import {
     normalizeError,
 } from '@authup/errors';
 import { isHTTPError } from '@ebec/http';
-import { isEntityConflictError, isEntityNotFoundError, isEntityValidationError } from 'repoly';
+import {
+    isEntityConflictError,
+    isEntityNotFoundError,
+    isEntityRelationError,
+    isEntityValidationError,
+} from 'repoly';
 import { isClientError, isClientErrorDueTimeout } from 'hapic';
 import { isBaseError as isQueryError, isParseError as isQueryParseError } from '@rapiq/core';
 import {
@@ -60,8 +65,8 @@ export function sanitizeError(input: unknown): AuthupError {
     }
 
     /**
-     * The errors of the entity repositories. A reference that names no row
-     * keeps the code of the lookup that failed.
+     * The errors of the entity repositories. A relation that does not hold
+     * has a code of its own; the validation guard matches it as well.
      */
     if (isEntityConflictError(input)) {
         return new EntityConflictError({ message: input.message, stack: input.stack });
@@ -72,7 +77,7 @@ export function sanitizeError(input: unknown): AuthupError {
     }
 
     if (isEntityValidationError(input)) {
-        return input.cause instanceof EntityRelationLookupError ?
+        return isEntityRelationError(input) ?
             new AuthupError({
                 code: ErrorCode.ENTITY_RELATION_INVALID,
                 message: input.message,

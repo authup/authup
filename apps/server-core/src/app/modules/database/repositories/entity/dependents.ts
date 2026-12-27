@@ -17,9 +17,7 @@ import { EntitySubscriber } from '../../../../../adapters/database/subscriber/in
  * default also counts the cache invalidation subscriber, which listens to
  * every entity, and would walk sessions, session tokens and authenticators
  * too. The chunks ride the transaction of the caller, so a failed delete
- * keeps them. Without one (a policy tree on better-sqlite3) each commits on
- * its own, and a repeat finishes the delete. The caller removes the parent
- * last.
+ * keeps them. The caller removes the parent last.
  */
 export async function removeAuditedEntityDependents(
     manager: EntityManager,
