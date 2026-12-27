@@ -677,8 +677,13 @@ describe('src/config/*.ts', () => {
         });
 
         it('should refuse an explicitly named file that does not exist', async () => {
-            await expect(readConfigRawFromFS<Config>(CONFIG_SCHEMA, { cwd: directory, file: 'missing.yml' }))
-                .rejects.toThrow(path.join(directory, 'missing.yml'));
+            const filePath = path.join(directory, 'missing.yml');
+
+            await expect(readConfigRawFromFS<Config>(CONFIG_SCHEMA, { cwd: directory, file: 'missing.yml' })).rejects.toMatchObject({
+                message: expect.stringContaining(filePath),
+                path: filePath,
+                cause: { code: 'ENOENT' },
+            });
         });
 
         it('should name the reason a configuration file could not be parsed', async () => {

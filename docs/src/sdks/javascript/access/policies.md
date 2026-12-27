@@ -176,6 +176,10 @@ pending.
 other one. An inverted `composite` policy over an `attributeNames` policy judges each name on
 its own as well, so an allowed name never makes up for a withheld one.
 
+`evaluateRecord` and `evaluateRecordUpdate` accept a set of names when each of them passes on
+its own, also when a different policy or grant allows each. A direct `evaluate` and the
+`reachesRecord` predicates judge the names together.
+
 **`Config`**
 ```typescript
 export interface AttributeNamesPolicy {
