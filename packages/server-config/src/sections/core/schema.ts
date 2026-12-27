@@ -68,7 +68,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             // Relative to `rootPath`, so one document means the same directory
             // to every service it configures, whichever process cwd each was
             // started from.
-            resolve: ({ value, get }) => resolveRootRelativePath(value as string, get('rootPath') as string),
+            resolve: ({ value, get }) => resolveRootRelativePath(value, get('rootPath') as string),
         },
 
         provisioningDirectoryPath: {
@@ -77,7 +77,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             description: 'Directory file-based provisioning is read from. Read-only to the process; a relative path resolves against rootPath.',
             env: EnvironmentVariable.PROVISIONING_DIRECTORY_PATH,
             readEnv: readEnvString,
-            resolve: ({ value, get }) => resolveRootRelativePath(value as string, get('rootPath') as string),
+            resolve: ({ value, get }) => resolveRootRelativePath(value, get('rootPath') as string),
         },
 
         policyTypes: {
@@ -87,7 +87,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             'Each module\'s default export is a policy type definition (definePolicy of @authup/access) or an array of them. The code runs in the server process with its privileges.',
             env: EnvironmentVariable.POLICY_TYPES,
             readEnv: readEnvArray,
-            resolve: ({ value, get }) => (value as string[]).map((entry) => resolvePolicyTypeSpecifier(entry, get('rootPath') as string)),
+            resolve: ({ value, get }) => (value ?? []).map((entry) => resolvePolicyTypeSpecifier(entry, get('rootPath') as string)),
         },
 
         policyEndpoints: {
@@ -150,7 +150,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
                 description: 'TCP port the health listener of `authup start worker` binds. Inherits `core.port` (PORT) when unset (0); set it only to run the worker and the API on one host. The listener binds `core.host`.',
                 env: EnvironmentVariable.WORKER_PORT,
                 readEnv: readEnvInt,
-                resolve: ({ value, get }) => (value as number) || get('core.port') as number,
+                resolve: ({ value, get }) => value || get('core.port') as number,
             },
         }, { pathPrefix: 'core.worker' }),
         migrationEnabled: {
@@ -175,7 +175,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             // deployment-wide one could never reach this listener.
             default: '',
             description: 'Host address the HTTP listener binds. Inherits the deployment-wide `host` (HOST) unless it names its own.',
-            resolve: ({ value, get }) => (value as string) || get('host') as string,
+            resolve: ({ value, get }) => value || get('host') as string,
         },
         mtlsPublicUrl: {
             validator: createValidator(z.url().nullable()),
@@ -191,7 +191,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
                     throw new Error('mtlsPublicUrl requires certificateSource to be enabled.');
                 }
 
-                return value as string | null;
+                return value ?? null;
             },
         },
         certificateSource: {
@@ -215,7 +215,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
                     throw new Error('forwardAuthEnabled requires certificateSource to be enabled.');
                 }
 
-                return value as boolean;
+                return value ?? false;
             },
         },
         trustProxy: {
@@ -241,7 +241,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             // Canonicalized where it is declared, so every surface reading it
             // (the app options, and therefore every proxy-dependent request
             // helper) sees the same shape whichever config surface set it.
-            resolve: ({ value }) => canonicalizeTrustProxyValue(value as MiddlewareOptions),
+            resolve: ({ value }) => canonicalizeTrustProxyValue(value),
         },
 
         middlewareBody: {
@@ -432,7 +432,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
                     throw new Error('loginAttemptThrottleEnabled requires eventLogEnabled.');
                 }
 
-                return value as boolean;
+                return value ?? false;
             },
         },
         loginAttemptThreshold: {
@@ -460,13 +460,14 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
             env: EnvironmentVariable.SECRETS_ENCRYPTION_KEY,
             readEnv: readEnvString,
             envFile: true,
+            rejectEmpty: true,
             // Validated where it is declared: a key that does not decode to 32
             // bytes is a boot failure, not a runtime surprise inside the
             // cipher.
             resolve: ({ value }) => {
-                assertSecretsEncryptionKey(value as string);
+                assertSecretsEncryptionKey(value);
 
-                return value as string;
+                return value ?? '';
             },
         },
 
@@ -488,7 +489,7 @@ export const CORE_SCHEMA = defineSchema<CoreConfig, never, EnvironmentVariable>(
                     throw new Error('mfaRequired requires mfaEnabled.');
                 }
 
-                return value as boolean;
+                return value ?? false;
             },
         },
         mfaFreshnessMaxAge: {

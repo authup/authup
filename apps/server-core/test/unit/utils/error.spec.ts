@@ -129,6 +129,17 @@ describe('src/utils/error', () => {
             expect(error.message).toEqual(input.message);
         });
 
+        it('should name the relation of a violated foreign key', () => {
+            const error = sanitizeError(new EntityRelationError({
+                entity: 'role',
+                relation: 'realm',
+                cause: new QueryFailedError('INSERT ...', [], Object.assign(new Error('violates foreign key'), { code: '23503' })),
+            }));
+
+            expect(error.code).toEqual(ErrorCode.ENTITY_RELATION_INVALID);
+            expect(error.message).toEqual('A relation of the role does not hold. Relation: realm.');
+        });
+
         it('should map a typeorm query failure by its driver code', () => {
             const driverError = Object.assign(new Error('No space left on device'), { code: 'ER_DISK_FULL', errno: 1021 });
             const error = sanitizeError(new QueryFailedError('INSERT ...', [], driverError));

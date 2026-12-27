@@ -10,6 +10,7 @@ import { BuiltInPolicyType, evaluateRecordUpdate } from '@authup/access';
 import type { Identity } from '@authup/core-kit';
 import { isObject } from '@authup/kit';
 import type { ActorContext, ActorIdentity } from './actor/types.ts';
+import { readChangedAttributeNames } from './changes.ts';
 import type { EntityUpdateEvaluationResolvers } from './types.ts';
 
 export abstract class AbstractEntityService {
@@ -64,7 +65,10 @@ export abstract class AbstractEntityService {
      * updated row alone lets an update move a row INTO reach, e.g. refile a
      * client into the folder an ATTRIBUTES policy grants (#3654).
      *
-     * Each row is evaluated as the ATTRIBUTES of its own check. `realm` is
+     * Each row is evaluated as the ATTRIBUTES of its own check. An attribute
+     * names policy decides which fields the actor may write, so it judges the
+     * fields the update changes, never the rest of the row: `current` has to
+     * be a snapshot taken before `next` was merged. `realm` is
      * required and resolves the RECORD's realm per row (the stored row's realm
      * for the stored check), which each grant's `realm_scope` is matched
      * against.
@@ -76,10 +80,14 @@ export abstract class AbstractEntityService {
         next: Record<string, any>,
         resolvers: EntityUpdateEvaluationResolvers,
     ): Promise<void> {
+        const names = readChangedAttributeNames(current, next);
         const target = (row: Record<string, any>) => ({
             realm: resolvers.realm(row),
             ...(resolvers.client ? { client: resolvers.client(row) } : {}),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: row },
+            data: {
+                [BuiltInPolicyType.ATTRIBUTES]: row,
+                [BuiltInPolicyType.ATTRIBUTE_NAMES]: names,
+            },
         });
 
         await evaluateRecordUpdate(actor.permissionEvaluator, {

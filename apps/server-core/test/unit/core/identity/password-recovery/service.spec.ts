@@ -588,6 +588,57 @@ describe('core/identity/password-recovery/service', () => {
             expect(user!.password).not.toBe('newpass123');
         });
 
+        describe('a change committed while the new password is hashed', () => {
+            const seedUser = () => repository.seed(createFakeUser({
+                name: 'raced-user',
+                active: true,
+                resetHash: createHash('sha256').update('raced-token').digest('hex'),
+                resetExpires: new Date(Date.now() + 60000).toISOString(),
+                realmId: realmRepository.getMasterRealm().id,
+            }));
+
+            const reset = () => new PasswordRecoveryService({
+                options: { passwordRecoveryEnabled: true, emailVerificationEnabled: true },
+                mailClient,
+                mailTemplateRenderer,
+                repository,
+                realmRepository,
+            }).resetPassword({
+                name: 'raced-user',
+                token: 'raced-token',
+                password: 'newpass123',
+            });
+
+            it('should keep a deactivation', async () => {
+                const { id } = seedUser();
+
+                repository.beforeTransaction = async () => {
+                    await repository.save({ ...(await repository.findOneBy({ id }))!, active: false });
+                };
+
+                await reset();
+
+                expect((await repository.findOneBy({ id }))!.active).toBe(false);
+                expect(repository.transactionOptions).toEqual({ lock: 'write-non-key' });
+            });
+
+            it('should refuse a code another request used', async () => {
+                const { id } = seedUser();
+
+                repository.beforeTransaction = async () => {
+                    await repository.save({
+                        ...(await repository.findOneBy({ id }))!,
+                        password: 'other',
+                        resetHash: null,
+                        resetExpires: null,
+                    });
+                };
+
+                await expect(reset()).rejects.toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND });
+                expect((await repository.findOneBy({ id }))!.password).toBe('other');
+            });
+        });
+
         it('should reject a new password below the default minimum length', async () => {
             const masterRealm = realmRepository.getMasterRealm();
 

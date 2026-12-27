@@ -258,20 +258,30 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
         const credentialsService = new UserCredentialsService();
         const hashedPassword = await credentialsService.protect(validated.password);
 
-        const merged = this.repository.merge(entity, {
-            resetAt: new Date().toISOString(),
-            resetHash: null,
-            resetExpires: null,
-            password: hashedPassword,
-        });
+        const { merged, revocation } = await this.repository.transaction(async (repository) => {
+            // The row may have moved on while the password was hashed: another
+            // request used the code, or a change voided it.
+            const locked = await repository.findOneBy({ id: entity.id });
+            const current = locked ? await repository.findOneByWithEmail({ id: entity.id }) : null;
 
-        const revocation = await this.repository.transaction(async (repository) => {
-            await repository.save(merged);
+            if (!current || current.resetHash !== where.resetHash) {
+                throw new EntityNotFoundError();
+            }
 
-            return this.sessionManager ?
-                repository.recordSessionRevocation({ sub: merged.id, subKind: IdentityType.USER }) :
-                undefined;
-        });
+            const merged = await repository.save(repository.merge(current, {
+                resetAt: new Date().toISOString(),
+                resetHash: null,
+                resetExpires: null,
+                password: hashedPassword,
+            }));
+
+            return {
+                merged,
+                revocation: this.sessionManager ?
+                    await repository.recordSessionRevocation({ sub: merged.id, subKind: IdentityType.USER }) :
+                    undefined,
+            };
+        }, { lock: 'write-non-key' });
 
         if (revocation) {
             await this.sessionManager?.completeRevocation(revocation);

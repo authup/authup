@@ -86,7 +86,7 @@ export class ScopeService extends AbstractEntityService implements IScopeService
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scopeSchema, scope.query),
                 },
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),

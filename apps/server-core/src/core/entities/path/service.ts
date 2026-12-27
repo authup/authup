@@ -105,7 +105,7 @@ export class PathService extends AbstractEntityService implements IPathService {
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, pathSchema, scope.query),
                 },
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),

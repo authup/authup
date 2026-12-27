@@ -130,7 +130,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
                 client: row.clientId ?? null,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, permissionSchema, scope.query),
                 },
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),

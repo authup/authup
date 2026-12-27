@@ -37,7 +37,7 @@ export const THEME_SCHEMA = defineSchema<
             // Relative to `rootPath`, so one document means the same directory
             // to every service it configures, whichever process cwd each was
             // started from.
-            resolve: ({ value, get }) => resolveRootRelativePath(value as string, get('rootPath') as string),
+            resolve: ({ value, get }) => resolveRootRelativePath(value, get('rootPath') as string),
         },
         fragmentsEnabled: {
             validator: createValidator(z.boolean()),

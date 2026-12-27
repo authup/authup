@@ -25,22 +25,12 @@ import {
     UserAttributeEntity,
 } from '../../../../../adapters/database/domains/index.ts';
 
-/**
- * The validators bound a value that enters. A row stored before the bound
- * existed may exceed it, and a write that leaves its value alone still
- * hands it over: refusing it here would freeze that row.
- *
- * Upstream: tada5hi/repoly#26 (an unchanged value of a legacy row is refused)
- */
-const CUSTOM_VALUE_LENGTH_MAX = Number.MAX_SAFE_INTEGER;
-
 export const USER_ATTRIBUTE_STORE : AttributeStore = {
     target: UserAttributeEntity,
     foreignKey: 'userId',
     scopeProperties: ['realmId'],
     properties: Object.values(UserAttributeName),
     custom: true,
-    customValueLengthMax: CUSTOM_VALUE_LENGTH_MAX,
 };
 
 export const REALM_ATTRIBUTE_STORE : AttributeStore = {
@@ -54,7 +44,6 @@ export const ROLE_ATTRIBUTE_STORE : AttributeStore = {
     foreignKey: 'roleId',
     scopeProperties: ['realmId'],
     custom: true,
-    customValueLengthMax: CUSTOM_VALUE_LENGTH_MAX,
 };
 
 export const POLICY_ATTRIBUTE_STORE : AttributeStore = {

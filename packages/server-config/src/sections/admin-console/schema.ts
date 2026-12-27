@@ -40,7 +40,7 @@ export const ADMIN_CONSOLE_SCHEMA = defineSchema<
             // `authup config schema` alike.
             resolve: ({ value, get }) => {
                 const publicUrl = get('publicUrl') as string;
-                const url = (value as string) ||
+                const url = value ||
                     `${publicUrl.replace(/\/+$/, '')}${ADMIN_CONSOLE_BASE_PATH}`;
 
                 // Another PATH is what this key is for; another DOMAIN
@@ -75,7 +75,7 @@ export const ADMIN_CONSOLE_SCHEMA = defineSchema<
             // Relative to `rootPath`, so one document means the same directory
             // to every service it configures, whichever process cwd each was
             // started from.
-            resolve: ({ value, get }) => resolveRootRelativePath(value as string, get('rootPath') as string),
+            resolve: ({ value, get }) => resolveRootRelativePath(value, get('rootPath') as string),
         },
         port: {
             validator: createValidator(z.number().nonnegative()),
@@ -93,7 +93,7 @@ export const ADMIN_CONSOLE_SCHEMA = defineSchema<
             description: 'Host address the HTTP listener binds. Inherits the deployment-wide `host` (HOST) unless it names its own.',
             env: EnvironmentVariable.ADMIN_CONSOLE_HOST,
             readEnv: readEnvString,
-            resolve: ({ value, get }) => (value as string) || get('host') as string,
+            resolve: ({ value, get }) => value || get('host') as string,
         },
     },
     { pathPrefix: 'adminConsole' },

@@ -178,7 +178,7 @@ export class SessionTokenService extends AbstractEntityService implements ISessi
                 actor,
                 PermissionName.SESSION_READ,
                 entity,
-                readRequestAttributeNames(entity, widened),
+                readRequestAttributeNames(entity, sessionTokenSchema, widened),
             );
 
             if (!reached) {

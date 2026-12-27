@@ -29,6 +29,7 @@ import type {
     IUserPermissionRepository,
     IUserRoleRepository,
 } from '../../../../../src/core/entities/index.ts';
+import type { UserProvisioningEntity } from '../../../../../src/core/provisioning/entities/user/index.ts';
 import { UserCredentialsService } from '../../../../../src/core/authentication/index.ts';
 import { ProvisioningEntityStrategyType } from '../../../../../src/core/provisioning/strategy/index.ts';
 import { UserProvisioningSynchronizer } from '../../../../../src/core/provisioning/synchronizer/user/module.ts';
@@ -139,6 +140,36 @@ describe('core/provisioning/synchronizer/user', () => {
         });
 
         expect(userRoleRepository.getAll()).toHaveLength(0);
+    });
+
+    // a plain read of a user does not carry its address
+    it.each([
+        ['replace', { type: ProvisioningEntityStrategyType.REPLACE }],
+        ['a merge listing the address', { type: ProvisioningEntityStrategyType.MERGE, attributes: ['email'] }],
+    ] as const)('should keep the address of an existing user under %s without one', async (_label, strategy) => {
+        const { id } = userRepository.seed({
+            name: 'alice',
+            realmId,
+            email: 'alice@company.org',
+        });
+        const findOneBy = userRepository.findOneBy.bind(userRepository);
+
+        userRepository.findOneBy = async (where) => {
+            const row = await findOneBy(where);
+
+            if (row) {
+                Reflect.deleteProperty(row, 'email');
+            }
+
+            return row;
+        };
+
+        await synchronizer.synchronize({
+            strategy: { ...strategy } as UserProvisioningEntity['strategy'],
+            attributes: { name: 'alice', realmId },
+        });
+
+        expect((await findOneBy({ id }))!.email).toEqual('alice@company.org');
     });
 
     it('should bind the declared role to a user it creates', async () => {

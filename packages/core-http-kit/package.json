@@ -72,7 +72,7 @@
     },
     "devDependencies": {
         "@authup/errors": "^1.0.0-beta.82",
-        "vitest": "^5.1.1"
+        "vitest": "^5.1.2"
     },
     "publishConfig": {
         "access": "public"

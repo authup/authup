@@ -4,16 +4,16 @@
         "strictPropertyInitialization": false,
         "allowImportingTsExtensions": true,
         "paths": {
-            "@authup/access": ["./packages/access/src"],
-            "@authup/server-console-kit": ["./packages/server-console-kit/src"],
-            "@authup/server-kit": ["./packages/server-kit/src"],
-            "@authup/server-test-kit": ["./packages/server-test-kit/src"],
-            "@authup/kit": ["./packages/kit/src"],
-            "@authup/errors": ["./packages/errors/src"],
-            "@authup/i18n": ["./packages/i18n/src"],
-            "@authup/core-kit": ["./packages/core-kit/src"],
-            "@authup/core-http-kit": ["./packages/core-http-kit/src"],
-            "@authup/specs": ["./packages/specs/src"]
+            "@authup/access": ["../../packages/access/src"],
+            "@authup/server-console-kit": ["../../packages/server-console-kit/src"],
+            "@authup/server-kit": ["../../packages/server-kit/src"],
+            "@authup/server-test-kit": ["../../packages/server-test-kit/src"],
+            "@authup/kit": ["../../packages/kit/src"],
+            "@authup/errors": ["../../packages/errors/src"],
+            "@authup/i18n": ["../../packages/i18n/src"],
+            "@authup/core-kit": ["../../packages/core-kit/src"],
+            "@authup/core-http-kit": ["../../packages/core-http-kit/src"],
+            "@authup/specs": ["../../packages/specs/src"]
         }
     }
 }

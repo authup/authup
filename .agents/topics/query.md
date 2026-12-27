@@ -197,7 +197,7 @@ and decoding, adapters only execute.
   on its own: one no grant allows is left out, one a grant allows for some
   rows carries their condition (`Field.condition`), and the keys the query
   filters and sorts by narrow the rows. Totals stay exact. Decided per row
-  instead, by the keys a row carries (`readRequestAttributeNames`): a read of
+  instead, by the names a row answers (`readRequestAttributeNames`): a read of
   a whole map, a withheld field of an
   included relation (its condition is read against the related row), a reach
   that stays `post`. A statistic passes no fields and narrows a `post` reach
