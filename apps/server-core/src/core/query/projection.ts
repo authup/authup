@@ -5,8 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { readQueryKeys } from '@authup/access';
-import { flattenObject, isObject } from '@authup/kit';
+import { isObject } from '@authup/kit';
 import {
     Field,
     Fields,
@@ -161,56 +160,4 @@ export function widenSparseRootProjection(
  */
 export function widenToSchema(schema: Schema<any>): (query: IQuery, retain: string[]) => IQuery {
     return (query, retain) => widenSparseRootProjection(query, schema, retain);
-}
-
-/**
- * The attribute names a record read answers, as a list read of the schema
- * names them: a column by its name (a stored document too, never the keys
- * inside it), a map the schema allows by its keys (`attributes.salary`) and
- * a loaded relation by its columns (`realm.name`, or `realm` when absent).
- * With the `query` of the read, the {@link ReachCheckField} columns loaded
- * for the check alone are left out.
- */
-export function readRecordAttributeNames(row: Record<string, any>, schema: Schema<any>, query?: IQuery): string[] {
-    const added = (query?.fields?.value ?? [])
-        .filter((field) => field instanceof ReachCheckField)
-        .map((field) => field.name);
-
-    const names: string[] = [];
-
-    for (const [key, value] of Object.entries(row)) {
-        if (added.includes(key)) {
-            continue;
-        }
-
-        const isNamespace = schema.fields.allowed.includes(`${key}.*`) || schema.hasRelationDeclaration(key);
-
-        if (isNamespace && isObject(value)) {
-            names.push(...Object.keys(value).map((item) => `${key}.${item}`));
-        } else {
-            names.push(key);
-        }
-    }
-
-    return names;
-}
-
-/**
- * The attribute names a request reads of the row: the flattened keys the
- * response carries (without the {@link ReachCheckField} columns of the
- * query) and the keys the query filters and sorts by, since the match tells
- * their value. A joined row names the relation `path` it sits at, and reads
- * the columns the query added below that path; a key through the relation is
- * judged with the root row.
- */
-export function readRequestAttributeNames(row: Record<string, any>, query: IQuery, path?: string): string[] {
-    const prefix = path ? `${path}.` : '';
-    const added = (query.fields?.value ?? [])
-        .filter((field) => field instanceof ReachCheckField && field.name.startsWith(prefix))
-        .map((field) => field.name.substring(prefix.length));
-
-    const names = Object.keys(flattenObject(row))
-        .filter((name) => added.every((item) => !(name === item || name.startsWith(`${item}.`))));
-
-    return path ? names : [...new Set([...names, ...readQueryKeys(query)])];
 }

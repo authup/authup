@@ -10,8 +10,6 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
-    evaluateRecordOneOf,
-    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecordOneOf,
 } from '@authup/access';
@@ -32,9 +30,9 @@ import {
     retryOnStaleRow,
 } from '@authup/server-kit';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     redactUnreachedRelations,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -100,10 +98,7 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
             const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
                 name: READ_PERMISSION_NAMES,
                 realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
-                },
+                data: buildRequestPolicyData(entity, clientTokenExchangeCapabilitySchema, parsed),
             });
 
             if (!reached) {
@@ -131,22 +126,14 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
             throw new EntityNotFoundError();
         }
 
-        try {
-            await evaluateRecordOneOf(actor.permissionEvaluator, {
-                name: READ_PERMISSION_NAMES,
-                realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, clientTokenExchangeCapabilitySchema),
-                },
-            });
-        } catch (e) {
-            if (!isPermissionAttributesError(e)) {
-                throw e;
-            }
+        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+            name: READ_PERMISSION_NAMES,
+            realm: entity.realmId,
+            record: entity,
+            schema: clientTokenExchangeCapabilitySchema,
+        });
 
-            entity = omitRecordAttributes(entity, e.names);
-        }
+        entity = omitRecordAttributes(entity, withheld);
 
         return entity;
     }

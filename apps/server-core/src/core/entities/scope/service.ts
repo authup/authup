@@ -9,8 +9,6 @@ import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     evaluateRecord,
-    evaluateRecordOneOf,
-    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -29,9 +27,9 @@ import type { IRealmRepository } from '../realm/types.ts';
 import { AbstractEntityService } from '@authup/server-kit';
 import type { IScopeRepository, IScopeService } from './types.ts';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -84,10 +82,7 @@ export class ScopeService extends AbstractEntityService implements IScopeService
             execute: (scoped) => this.repository.findMany(scoped),
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
-                },
+                data: buildRequestPolicyData(row, scopeSchema, scope.query),
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),
         });
@@ -105,22 +100,14 @@ export class ScopeService extends AbstractEntityService implements IScopeService
             throw new EntityNotFoundError();
         }
 
-        try {
-            await evaluateRecordOneOf(actor.permissionEvaluator, {
-                name: PERMISSION_NAMES,
-                realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, scopeSchema),
-                },
-            });
-        } catch (e) {
-            if (!isPermissionAttributesError(e)) {
-                throw e;
-            }
+        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+            name: PERMISSION_NAMES,
+            realm: entity.realmId,
+            record: entity,
+            schema: scopeSchema,
+        });
 
-            entity = omitRecordAttributes(entity, e.names);
-        }
+        entity = omitRecordAttributes(entity, withheld);
 
         return entity;
     }

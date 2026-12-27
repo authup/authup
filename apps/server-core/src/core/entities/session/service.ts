@@ -11,7 +11,6 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
-    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecord,
     scopeQuery,
@@ -35,9 +34,9 @@ import type { ISessionManager, ISessionRepository } from '../../authentication/i
 import { SESSION_FILTER_KEYS } from '../../authentication/index.ts';
 import type { ISessionService, SessionDeleteManyOptions, SessionDeleteManyResult } from './types.ts';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     redactUnreachedRelations,
     schemaRegistry,
     widenToSchema,
@@ -118,10 +117,7 @@ export class SessionService extends AbstractEntityService implements ISessionSer
             const reached = await reachesRecord(actor.permissionEvaluator, {
                 name: PermissionName.SESSION_READ,
                 realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query),
-                },
+                data: buildRequestPolicyData(entity, sessionSchema, scope.query),
             });
 
             if (!reached) {
@@ -147,22 +143,14 @@ export class SessionService extends AbstractEntityService implements ISessionSer
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.SESSION_READ });
 
-            try {
-                await evaluateRecord(actor.permissionEvaluator, {
-                    name: PermissionName.SESSION_READ,
-                    realm: entity.realmId,
-                    data: {
-                        [BuiltInPolicyType.ATTRIBUTES]: entity,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, sessionSchema),
-                    },
-                });
-            } catch (e) {
-                if (!isPermissionAttributesError(e)) {
-                    throw e;
-                }
+            const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+                name: PermissionName.SESSION_READ,
+                realm: entity.realmId,
+                record: entity,
+                schema: sessionSchema,
+            });
 
-                entity = omitRecordAttributes(entity, e.names);
-            }
+            entity = omitRecordAttributes(entity, withheld);
         }
 
         return entity;

@@ -9,8 +9,6 @@ import type { PolicyTypeDescription } from '@authup/core-http-kit';
 import {
     BuiltInPolicyType,
     evaluateRecord,
-    evaluateRecordOneOf,
-    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -47,9 +45,9 @@ import { POLICY_KEYS, PolicyAttributesValidator } from './attributes-validator.t
 import { assertPolicyResource } from './resource.ts';
 import type { IPolicyRepository, IPolicyService, PolicyGetOneOptions } from './types.ts';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     redactUnreachedRelations,
     widenToSchema,
 } from '../../query/index.ts';
@@ -172,10 +170,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
                 client: row.clientId ?? null,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
-                },
+                data: buildRequestPolicyData(row, policySchema, scope.query),
             }),
             finish: (rows, scope) => redactUnreachedRelations(rows, scope.query, policySchema, actor),
         });
@@ -199,25 +194,13 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             throw new EntityNotFoundError();
         }
 
-        let withheld: string[] | undefined;
-
-        try {
-            await evaluateRecordOneOf(actor.permissionEvaluator, {
-                name: PERMISSION_NAMES,
-                realm: entity.realmId,
-                client: entity.clientId ?? null,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, policySchema),
-                },
-            });
-        } catch (e) {
-            if (!isPermissionAttributesError(e)) {
-                throw e;
-            }
-
-            withheld = e.names;
-        }
+        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+            name: PERMISSION_NAMES,
+            realm: entity.realmId,
+            client: entity.clientId ?? null,
+            record: entity,
+            schema: policySchema,
+        });
 
         if (options.expanded) {
             // the tree is read by the id of the record, before a withheld
@@ -227,25 +210,15 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 const output: Policy[] = [];
 
                 for (const node of nodes ?? []) {
-                    let current = node;
+                    const names = await readWithheldAttributes(actor.permissionEvaluator, {
+                        name: PERMISSION_NAMES,
+                        realm: node.realmId,
+                        client: node.clientId ?? null,
+                        record: node,
+                        schema: policySchema,
+                    });
 
-                    try {
-                        await evaluateRecordOneOf(actor.permissionEvaluator, {
-                            name: PERMISSION_NAMES,
-                            realm: node.realmId,
-                            client: node.clientId ?? null,
-                            data: {
-                                [BuiltInPolicyType.ATTRIBUTES]: node,
-                                [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(node, policySchema),
-                            },
-                        });
-                    } catch (e) {
-                        if (!isPermissionAttributesError(e)) {
-                            throw e;
-                        }
-
-                        current = omitRecordAttributes(node, e.names);
-                    }
+                    const current = omitRecordAttributes(node, names);
 
                     // every descendant is checked, also below withheld children
                     const children = await visit(node.children);
@@ -256,13 +229,13 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 return output;
             };
 
-            const root = withheld ? omitRecordAttributes(tree, withheld) : tree;
+            const root = omitRecordAttributes(tree, withheld);
             const children = await visit(tree.children);
 
             return 'children' in root ? { ...root, children } : root;
         }
 
-        return withheld ? omitRecordAttributes(entity, withheld) : entity;
+        return omitRecordAttributes(entity, withheld);
     }
 
     async create(

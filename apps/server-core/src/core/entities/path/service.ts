@@ -10,8 +10,6 @@ import {
     BuiltInPolicyType,
     appendQueryConditions,
     evaluateRecord,
-    evaluateRecordOneOf,
-    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -39,9 +37,9 @@ import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import type { IPathRepository, IPathService, PathReadOptions } from './types.ts';
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -103,10 +101,7 @@ export class PathService extends AbstractEntityService implements IPathService {
             execute: (scoped) => this.repository.findMany(scoped),
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
-                },
+                data: buildRequestPolicyData(row, pathSchema, scope.query),
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),
         });
@@ -121,22 +116,14 @@ export class PathService extends AbstractEntityService implements IPathService {
 
         let entity = await this.findOneByKeyOrFail(id, options);
 
-        try {
-            await evaluateRecordOneOf(actor.permissionEvaluator, {
-                name: PERMISSION_NAMES,
-                realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, pathSchema),
-                },
-            });
-        } catch (e) {
-            if (!isPermissionAttributesError(e)) {
-                throw e;
-            }
+        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+            name: PERMISSION_NAMES,
+            realm: entity.realmId,
+            record: entity,
+            schema: pathSchema,
+        });
 
-            entity = omitRecordAttributes(entity, e.names);
-        }
+        entity = omitRecordAttributes(entity, withheld);
 
         return entity;
     }

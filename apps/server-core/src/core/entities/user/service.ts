@@ -9,8 +9,6 @@ import type { ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     evaluateRecord,
-    evaluateRecordOneOf,
-    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecordOneOf,
     scopeQuery,
@@ -41,9 +39,10 @@ import {
 import { UserCredentialsService } from '../../authentication/credential/entities/user/module.ts';
 import type { IUserRepository, IUserService } from './types.ts';
 import {
+    buildRequestPolicyData,
     decodeQuery,
     readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     trimReachCheckFields,
     widenSparseRootProjection,
     widenToSchema,
@@ -151,10 +150,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                     PermissionName.USER_DELETE,
                 ],
                 realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query),
-                },
+                data: buildRequestPolicyData(entity, userSchema, scope.query),
             });
 
             if (!reached) {
@@ -218,22 +214,15 @@ export class UserService extends AbstractEntityService implements IUserService {
         }
 
         if (!isMe) {
-            try {
-                await evaluateRecordOneOf(actor.permissionEvaluator, {
-                    name: permissionNames,
-                    realm: entity.realmId,
-                    data: {
-                        [BuiltInPolicyType.ATTRIBUTES]: entity,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, userSchema, parsed),
-                    },
-                });
-            } catch (e) {
-                if (!isPermissionAttributesError(e)) {
-                    throw e;
-                }
+            const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+                name: permissionNames,
+                realm: entity.realmId,
+                record: entity,
+                schema: userSchema,
+                query: parsed,
+            });
 
-                entity = omitRecordAttributes(entity, e.names);
-            }
+            entity = omitRecordAttributes(entity, withheld);
         }
 
         trimReachCheckFields([entity], parsed);
@@ -638,7 +627,8 @@ export class UserService extends AbstractEntityService implements IUserService {
         }
 
         // the address is checked on a copy: the row is the one removed and
-        // answered below
+        // answered below. A policy may compare it, but a grant that withholds
+        // its name does not keep the user from being deleted.
         await evaluateRecord(actor.permissionEvaluator, {
             name: PermissionName.USER_DELETE,
             realm: entity.realmId,
@@ -647,6 +637,8 @@ export class UserService extends AbstractEntityService implements IUserService {
                     ...entity,
                     email: await this.readStoredEmail(entity.id),
                 },
+                [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, userSchema)
+                    .filter((name) => name !== 'email'),
             },
         });
 

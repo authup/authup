@@ -11,8 +11,6 @@ import {
     BuiltInPolicyType,
     PermissionError,
     appendQueryConditions,
-    evaluateRecord,
-    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecord,
     scopeQuery,
@@ -48,9 +46,9 @@ import type {
     IEventService,
 } from './types.ts';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -246,10 +244,7 @@ export class EventService extends AbstractEntityService implements IEventService
             const reached = await reachesRecord(actor.permissionEvaluator, {
                 name: PermissionName.EVENT_READ,
                 realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query),
-                },
+                data: buildRequestPolicyData(entity, eventSchema, scope.query),
             });
 
             if (reached) {
@@ -326,22 +321,14 @@ export class EventService extends AbstractEntityService implements IEventService
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.EVENT_READ });
 
-            try {
-                await evaluateRecord(actor.permissionEvaluator, {
-                    name: PermissionName.EVENT_READ,
-                    realm: entity.realmId,
-                    data: {
-                        [BuiltInPolicyType.ATTRIBUTES]: entity,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, eventSchema),
-                    },
-                });
-            } catch (e) {
-                if (!isPermissionAttributesError(e)) {
-                    throw e;
-                }
+            const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+                name: PermissionName.EVENT_READ,
+                realm: entity.realmId,
+                record: entity,
+                schema: eventSchema,
+            });
 
-                entity = omitRecordAttributes(entity, e.names);
-            }
+            entity = omitRecordAttributes(entity, withheld);
         }
 
         return entity;

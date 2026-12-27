@@ -11,8 +11,6 @@ import {
     BuiltInPolicyType,
     appendQueryConditions,
     evaluateRecord,
-    evaluateRecordOneOf,
-    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -56,9 +54,9 @@ import type {
     KeyServiceReadOptions,
 } from './types.ts';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -127,10 +125,7 @@ export class KeyService extends AbstractEntityService implements IKeyService {
             execute: (scoped) => this.repository.findMany(scoped),
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
-                },
+                data: buildRequestPolicyData(row, keySchema, scope.query),
             }),
             finish: (rows, scope) => {
                 for (const row of rows) {
@@ -162,22 +157,14 @@ export class KeyService extends AbstractEntityService implements IKeyService {
         // check, so the key it adds to the record is judged like any other.
         entity.decryptionKey = null;
 
-        try {
-            await evaluateRecordOneOf(actor.permissionEvaluator, {
-                name: PERMISSION_NAMES,
-                realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, keySchema),
-                },
-            });
-        } catch (e) {
-            if (!isPermissionAttributesError(e)) {
-                throw e;
-            }
+        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+            name: PERMISSION_NAMES,
+            realm: entity.realmId,
+            record: entity,
+            schema: keySchema,
+        });
 
-            entity = omitRecordAttributes(entity, e.names);
-        }
+        entity = omitRecordAttributes(entity, withheld);
 
         return entity;
     }

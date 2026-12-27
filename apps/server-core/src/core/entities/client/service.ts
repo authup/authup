@@ -9,9 +9,7 @@ import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
     evaluateRecord,
-    evaluateRecordOneOf,
     hasUnboundedReach,
-    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -52,9 +50,9 @@ import type { ClientSecretRotateResult, IClientRepository, IClientService } from
 import { CLIENT_READ_PERMISSIONS } from './constants.ts';
 import { removeClientOwnedDefinitions } from './owned.ts';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     redactUnreachedRelations,
     widenSparseRootProjection,
     widenToSchema,
@@ -181,10 +179,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             execute: (scoped) => this.repository.findMany(scoped),
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
-                },
+                data: buildRequestPolicyData(row, clientSchema, scope.query),
             }),
             finish: async (rows, scope) => {
                 // before the trim: the secret is decrypted by the row's encryption
@@ -236,32 +231,23 @@ export class ClientService extends AbstractEntityService implements IClientServi
 
         // Every foreign read takes the reach evaluate, whatever the secret
         // projection: the row's configuration is realm-bound like its secret.
-        let withheld: string[] | undefined;
+        let withheld: string[] = [];
 
         if (!isMe) {
-            try {
-                await evaluateRecordOneOf(actor.permissionEvaluator, {
-                    name: CLIENT_READ_PERMISSIONS,
-                    realm: entity.realmId,
-                    data: {
-                        [BuiltInPolicyType.ATTRIBUTES]: entity,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, clientSchema, parsed),
-                    },
-                });
-            } catch (e) {
-                if (!isPermissionAttributesError(e)) {
-                    throw e;
-                }
-
-                withheld = e.names;
-            }
+            withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+                name: CLIENT_READ_PERMISSIONS,
+                realm: entity.realmId,
+                record: entity,
+                schema: clientSchema,
+                query: parsed,
+            });
         }
 
         await this.revealSecret(entity);
         await redactUnreachedRelations([entity], parsed, clientSchema, actor);
 
         // last: the steps above read the realm and the secret of the record
-        return withheld ? omitRecordAttributes(entity, withheld) : entity;
+        return omitRecordAttributes(entity, withheld);
     }
 
     async revealSecret(entity: Client): Promise<void> {
@@ -758,7 +744,11 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 actor,
                 PermissionName.CLIENT_UPDATE,
                 entity,
-                { ...entity, ...flags },
+                {
+                    ...entity,
+                    secret,
+                    ...flags,
+                },
                 { realm: (row) => row.realmId },
             );
 

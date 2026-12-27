@@ -17,8 +17,6 @@ import {
     BuiltInPolicyType,
     RealmScope,
     evaluateRecord,
-    evaluateRecordOneOf,
-    isPermissionAttributesError,
     omitRecordAttributes,
     readScoped,
     scopeQuery,
@@ -42,9 +40,9 @@ import { AbstractEntityService } from '@authup/server-kit';
 import type { IPermissionRepository, IPermissionService } from './types.ts';
 import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -128,10 +126,7 @@ export class PermissionService extends AbstractEntityService implements IPermiss
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
                 client: row.clientId ?? null,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
-                },
+                data: buildRequestPolicyData(row, permissionSchema, scope.query),
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),
         });
@@ -155,23 +150,15 @@ export class PermissionService extends AbstractEntityService implements IPermiss
             throw new EntityNotFoundError();
         }
 
-        try {
-            await evaluateRecordOneOf(actor.permissionEvaluator, {
-                name: PERMISSION_NAMES,
-                realm: entity.realmId,
-                client: entity.clientId ?? null,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, permissionSchema),
-                },
-            });
-        } catch (e) {
-            if (!isPermissionAttributesError(e)) {
-                throw e;
-            }
+        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+            name: PERMISSION_NAMES,
+            realm: entity.realmId,
+            client: entity.clientId ?? null,
+            record: entity,
+            schema: permissionSchema,
+        });
 
-            entity = omitRecordAttributes(entity, e.names);
-        }
+        entity = omitRecordAttributes(entity, withheld);
 
         return entity;
     }

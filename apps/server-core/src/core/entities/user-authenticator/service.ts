@@ -11,7 +11,6 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
-    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
@@ -102,9 +101,9 @@ import type {
 } from './types.ts';
 import type { WebauthnContext } from './webauthn.ts';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     redactUnreachedRelations,
     schemaRegistry,
     widenSparseRootProjection,
@@ -282,10 +281,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             const reached = await reachesRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_AUTHENTICATOR_READ,
                 realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
-                },
+                data: buildRequestPolicyData(entity, userAuthenticatorSchema, widened),
             });
 
             if (!reached) {
@@ -312,22 +308,14 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_AUTHENTICATOR_READ });
 
-            try {
-                await evaluateRecord(actor.permissionEvaluator, {
-                    name: PermissionName.USER_AUTHENTICATOR_READ,
-                    realm: entity.realmId,
-                    data: {
-                        [BuiltInPolicyType.ATTRIBUTES]: entity,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, userAuthenticatorSchema),
-                    },
-                });
-            } catch (e) {
-                if (!isPermissionAttributesError(e)) {
-                    throw e;
-                }
+            const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+                name: PermissionName.USER_AUTHENTICATOR_READ,
+                realm: entity.realmId,
+                record: entity,
+                schema: userAuthenticatorSchema,
+            });
 
-                entity = omitRecordAttributes(entity, e.names);
-            }
+            entity = omitRecordAttributes(entity, withheld);
         }
 
         return entity;

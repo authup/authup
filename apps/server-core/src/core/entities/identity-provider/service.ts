@@ -8,8 +8,6 @@
 import {
     BuiltInPolicyType,
     evaluateRecord,
-    evaluateRecordOneOf,
-    isPermissionAttributesError,
     omitRecordAttributes,
 } from '@authup/access';
 import type { IdentityProvider, IdentityProviderProtocol } from '@authup/core-kit';
@@ -27,7 +25,7 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import { AbstractEntityService } from '@authup/server-kit';
 import {
     decodeQuery,
-    readRecordAttributeNames,
+    readWithheldAttributes,
 } from '../../query/index.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
@@ -90,22 +88,14 @@ export class IdentityProviderService extends AbstractEntityService implements II
             throw new EntityNotFoundError();
         }
 
-        try {
-            await evaluateRecordOneOf(actor.permissionEvaluator, {
-                name: READ_PERMISSION_NAMES,
-                realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, identityProviderSchema),
-                },
-            });
-        } catch (e) {
-            if (!isPermissionAttributesError(e)) {
-                throw e;
-            }
+        const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+            name: READ_PERMISSION_NAMES,
+            realm: entity.realmId,
+            record: entity,
+            schema: identityProviderSchema,
+        });
 
-            entity = omitRecordAttributes(entity, e.names);
-        }
+        entity = omitRecordAttributes(entity, withheld);
 
         return entity;
     }

@@ -10,7 +10,6 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
-    isPermissionAttributesError,
     omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
@@ -29,9 +28,9 @@ import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
+    buildRequestPolicyData,
     decodeQuery,
-    readRecordAttributeNames,
-    readRequestAttributeNames,
+    readWithheldAttributes,
     trimReachCheckFields,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -155,10 +154,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
             const reached = await reachesRecord(actor.permissionEvaluator, {
                 name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
                 realm: entity.userRealmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
-                },
+                data: buildRequestPolicyData(entity, identityProviderAccountSchema, widened),
             });
 
             if (!reached) {
@@ -189,22 +185,14 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ });
 
-            try {
-                await evaluateRecord(actor.permissionEvaluator, {
-                    name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
-                    realm: entity.userRealmId,
-                    data: {
-                        [BuiltInPolicyType.ATTRIBUTES]: entity,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, identityProviderAccountSchema),
-                    },
-                });
-            } catch (e) {
-                if (!isPermissionAttributesError(e)) {
-                    throw e;
-                }
+            const withheld = await readWithheldAttributes(actor.permissionEvaluator, {
+                name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
+                realm: entity.userRealmId,
+                record: entity,
+                schema: identityProviderAccountSchema,
+            });
 
-                entity = omitRecordAttributes(entity, e.names);
-            }
+            entity = omitRecordAttributes(entity, withheld);
         }
 
         return entity;
