@@ -16,9 +16,13 @@ export function createSMTPClient(options?: SMTPOptions | string) : SMTPClient {
     if (typeof options === 'string') {
         transport = createTransport(options);
     } else if (options.connectionString) {
+        // nodemailer lets the options win over the url, so the default must
+        // not be handed on next to a url which decides the verification.
+        const isDecidedByURL = /[?&]tls\.rejectUnauthorized=/.test(options.connectionString);
+
         transport = createTransport({
             url: options.connectionString,
-            tls: { rejectUnauthorized: options.rejectUnauthorized ?? true },
+            ...(isDecidedByURL ? {} : { tls: { rejectUnauthorized: options.rejectUnauthorized ?? true } }),
         });
     } else {
         let auth: Record<string, any> | undefined;

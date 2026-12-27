@@ -23,7 +23,12 @@ import {
 import { defineCommand } from 'citty';
 import type { Application } from 'orkos';
 import type { ConsoleApplication } from '../console/index.ts';
-import { applyInternalApiUrl, buildConsoleApplications, readConsoleConfigs } from '../console/index.ts';
+import {
+    applyInternalApiUrl,
+    buildConsoleApplications,
+    readConsoleConfigs,
+    teardownApplications,
+} from '../console/index.ts';
 
 const ROLES = ['core', 'worker', 'console'] as const;
 const CONSOLE_NAMES = ['admin', 'account', 'auth'] as const;
@@ -177,9 +182,11 @@ export function defineCLIStartCommand(configFs: ConfigReadFsOptions = {}) {
                     // The consoles first: they are mounted ON this listener,
                     // so tearing the listener down under them would leave
                     // their modules to unwind against a socket that is gone.
-                    await Promise.all(consoles.map((mount) => mount.application.teardown()));
-
-                    await app.teardown();
+                    try {
+                        await teardownApplications(consoles.map((mount) => mount.application));
+                    } finally {
+                        await app.teardown();
+                    }
                 },
             }, buildShutdownHandlersOptions(app.container));
         },
@@ -257,9 +264,5 @@ async function startConsoles(configFs: ConfigReadFsOptions, selected?: ConsoleNa
         throw e;
     }
 
-    registerShutdownHandlers({
-        teardown: async () => {
-            await Promise.all(applications.map((application) => application.teardown()));
-        },
-    }, buildConsoleShutdownOptions(applications));
+    registerShutdownHandlers({ teardown: () => teardownApplications(applications) }, buildConsoleShutdownOptions(applications));
 }

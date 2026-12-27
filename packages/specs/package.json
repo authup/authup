@@ -62,7 +62,7 @@
         "smob": "^1.6.2"
     },
     "devDependencies": {
-        "vitest": "^5.1.1"
+        "vitest": "^5.1.2"
     },
     "publishConfig": {
         "access": "public"

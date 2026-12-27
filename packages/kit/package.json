@@ -60,7 +60,7 @@
         "uuidv7": "^1.2.1"
     },
     "devDependencies": {
-        "vitest": "^5.1.1"
+        "vitest": "^5.1.2"
     },
     "publishConfig": {
         "access": "public"

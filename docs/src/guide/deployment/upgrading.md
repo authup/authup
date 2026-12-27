@@ -263,6 +263,14 @@ encryption. It refuses the start as well.
 (an unset compose substitution, an empty key of a Kubernetes secret). Give it a value or remove the
 variable.
 
+### An `smtp://` connection string on port 465 uses TLS from the start
+
+`smtp://host:465` connected in plain text and relied on STARTTLS. Port 465 now means TLS from the
+start.
+
+**Action required:** only if your relay expects plain text on port 465. Add `?secure=false` to the
+connection string.
+
 ### One error for every unreadable environment variable
 
 A malformed environment variable stopped the read at the first one. Every variable that cannot be
