@@ -223,15 +223,20 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
     ): Promise<RoleAttribute> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.ROLE_UPDATE });
 
-        Object.assign(data, await this.validator.run(data, { group: ValidatorGroup.UPDATE }));
-
-        await this.repository.validateRelations(data);
-
         let entity = await this.repository.findOneBy({ id });
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
+
+        // an echoed name is no rename, and a stored one may predate the key rule
+        if (data.name === entity.name) {
+            delete data.name;
+        }
+
+        Object.assign(data, await this.validator.run(data, { group: ValidatorGroup.UPDATE }));
+
+        await this.repository.validateRelations(data);
 
         // Only the name and value are writable: the id, the owner and the
         // role-derived realmId are IMMUTABLE on update. A new owner would be

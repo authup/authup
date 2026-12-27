@@ -12,7 +12,7 @@ import { EntityRelationError } from 'repoly';
 import type { Repository } from 'typeorm';
 import type { IRoleAttributeRepository } from '../../../../../core/index.ts';
 import { RoleAttributeEntity } from '../../../../../adapters/database/domains/index.ts';
-import { ROLE_ATTRIBUTE_STORE } from '../attribute/index.ts';
+import { ROLE_ATTRIBUTE_STORE, omitLegacyAttributeKey } from '../attribute/index.ts';
 import { buildQueryOptions } from '../query.ts';
 
 export class RoleAttributeRepositoryAdapter extends TypeormAttributeRepository<RoleAttribute> implements IRoleAttributeRepository {
@@ -24,6 +24,10 @@ export class RoleAttributeRepositoryAdapter extends TypeormAttributeRepository<R
             store: ROLE_ATTRIBUTE_STORE,
             query: buildQueryOptions(RoleAttributeEntity),
         });
+    }
+
+    override async save(entity: RoleAttribute): Promise<RoleAttribute> {
+        return Object.assign(entity, await super.save(omitLegacyAttributeKey(entity)));
     }
 
     override async validateRelations(data: Partial<RoleAttribute>): Promise<void> {

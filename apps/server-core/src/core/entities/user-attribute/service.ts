@@ -273,17 +273,22 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         data: Record<string, any>,
         actor: ActorContext,
     ): Promise<UserAttribute> {
-        Object.assign(data, await this.validator.run(data, { group: ValidatorGroup.UPDATE }));
-
-        assertNoPropertyName(data.name);
-
-        await this.repository.validateRelations(data);
-
         let entity = await this.repository.findOneBy({ id });
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
+
+        // an echoed name is no rename, and a stored one may predate the key rule
+        if (data.name === entity.name) {
+            delete data.name;
+        }
+
+        Object.assign(data, await this.validator.run(data, { group: ValidatorGroup.UPDATE }));
+
+        assertNoPropertyName(data.name);
+
+        await this.repository.validateRelations(data);
 
         const isSelfTarget = !!actor.identity &&
             actor.identity.type === 'user' &&
