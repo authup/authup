@@ -509,6 +509,12 @@ describe('scopeQuery', () => {
                         invert: true,
                     },
                     published: { type: 'attributes', query: { published: { $eq: true } } },
+                    // not(only `salary`)
+                    inverted: {
+                        type: 'composite',
+                        invert: true,
+                        children: [{ type: 'attributeNames', names: ['salary'] }],
+                    },
                     undecided: {
                         type: 'composite',
                         decisionStrategy: 'consensus',
@@ -554,9 +560,9 @@ describe('scopeQuery', () => {
             return [field.name, field.operator === FieldOperator.EXCLUDE ? 'excluded' : collect(field.condition ?? and())];
         });
 
-        it('hides a field every grant withholds and keeps the rows', async () => {
+        it.each(['withheld', 'inverted'])('hides a field every grant withholds and keeps the rows (%s)', async (policy) => {
             const query = project('id', 'salary');
-            const scope = await scopeQuery(query, await create([['withheld']]), { names, schema });
+            const scope = await scopeQuery(query, await create([[policy]]), { names, schema });
 
             expect(scope.post).toBe(false);
             expect(collect(scope.query.filters)).toEqual([['realmId', realmId]]);

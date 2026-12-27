@@ -86,8 +86,9 @@ type Evaluate = (ctx: PermissionEvaluationContext) => Promise<void>;
 /**
  * The attribute names a refused evaluation judged, which an attribute names
  * policy withholds although the actor reaches the record: the record passes
- * once no name is judged, and each name is then judged on its own. Undefined
- * when no name was judged, or the record is out of reach whatever the names.
+ * once no name is judged, and each name is then judged on its own. Empty when
+ * each one passes, by a different rule. Undefined when no name was judged, one
+ * is malformed, or the record is out of reach whatever the names.
  */
 async function readWithheldAttributeNames(evaluate: Evaluate, ctx: PermissionEvaluationContext): Promise<string[] | undefined> {
     const data = ctx.data ?? new PolicyData();
@@ -106,6 +107,12 @@ async function readWithheldAttributeNames(evaluate: Evaluate, ctx: PermissionEva
         return undefined;
     }
 
+    const malformed = names.some((name) => typeof name !== 'string');
+
+    if (malformed) {
+        return undefined;
+    }
+
     const judge = (list: string[]) => {
         const next = data.clone();
 
@@ -121,7 +128,7 @@ async function readWithheldAttributeNames(evaluate: Evaluate, ctx: PermissionEva
     const withheld: string[] = [];
 
     for (const name of names) {
-        if (typeof name === 'string' && !await judge([name])) {
+        if (!await judge([name])) {
             withheld.push(name);
         }
     }
@@ -130,9 +137,11 @@ async function readWithheldAttributeNames(evaluate: Evaluate, ctx: PermissionEva
 }
 
 /**
- * Run a record evaluation. A refusal caused by an attribute names policy
- * alone is raised as a {@link PermissionAttributesError} naming the withheld
- * attributes.
+ * Run a record evaluation. Names are judged one by one: when all of them are
+ * refused together but each passes on its own (a different policy or grant
+ * allows each), the record passes. A refusal caused by an attribute names
+ * policy alone is raised as a {@link PermissionAttributesError} naming the
+ * withheld attributes.
  */
 async function evaluateOrExplain(evaluate: Evaluate, ctx: PermissionEvaluationContext): Promise<void> {
     try {
@@ -146,6 +155,10 @@ async function evaluateOrExplain(evaluate: Evaluate, ctx: PermissionEvaluationCo
 
         if (!names) {
             throw error;
+        }
+
+        if (names.length === 0) {
+            return;
         }
 
         throw new PermissionAttributesError(names, {
@@ -192,9 +205,11 @@ async function asPredicate(fn: () => Promise<void>): Promise<boolean> {
 }
 
 /**
- * {@link evaluateRecord} as a predicate. Only a permission error reads as
- * `false`; anything else propagates, so a failure on the authorization path
- * never turns into a quiet "not authorized".
+ * {@link evaluateRecord} as a predicate, with one evaluation: it judges the
+ * names together, never one by one, so several names no single rule allows read
+ * as `false`. Only a permission error reads as `false`; anything else
+ * propagates, so a failure on the authorization path never turns into a quiet
+ * "not authorized".
  */
 export async function reachesRecord(
     evaluator: IPermissionEvaluator,

@@ -543,6 +543,69 @@ describe('a record whose attributes are withheld', () => {
         expect(error.code).toEqual(ErrorCode.PERMISSION_EVALUATION_FAILED);
     });
 
+    it('names them under an inverted composite too, where another name passes', async () => {
+        const error = await evaluateRecord(create({
+            type: BuiltInPolicyType.COMPOSITE,
+            invert: true,
+            children: [{ type: BuiltInPolicyType.ATTRIBUTE_NAMES, names: ['lastName'] }],
+        }), {
+            name: 'user_read',
+            realm,
+            data: { [BuiltInPolicyType.ATTRIBUTES]: record() },
+        }).catch((e) => e);
+
+        expect(isPermissionAttributesError(error)).toBe(true);
+        expect(error.names).toEqual(['lastName']);
+    });
+
+    const allowlist = (name: string) => ({ type: BuiltInPolicyType.ATTRIBUTE_NAMES, names: [name] });
+
+    it.each([
+        ['an affirmative composite', { decisionStrategy: 'affirmative' }],
+        ['an inverted composite', { decisionStrategy: 'unanimous', invert: true }],
+    ])('passes names a different child of %s allows each', async (_label, options) => {
+        const evaluator = create({
+            type: BuiltInPolicyType.COMPOSITE,
+            children: [allowlist('id'), allowlist('name')],
+            ...options,
+        });
+
+        const evaluate = (names: unknown[]) => evaluateRecord(evaluator, {
+            name: 'user_read',
+            realm,
+            data: { [BuiltInPolicyType.ATTRIBUTE_NAMES]: names },
+        });
+
+        await expect(evaluate(['id'])).resolves.toBeUndefined();
+        await expect(evaluate(['name'])).resolves.toBeUndefined();
+        await expect(evaluate(['id', 'name'])).resolves.toBeUndefined();
+
+        const target = { realm, data: { [BuiltInPolicyType.ATTRIBUTES]: { id: 'u1', name: 'ada' } } };
+
+        await expect(evaluateRecordUpdate(evaluator, {
+            name: 'user_read',
+            current: target,
+            next: target,
+        })).resolves.toBeUndefined();
+    });
+
+    it('still names what neither child allows, and refuses a malformed name', async () => {
+        const evaluator = create({
+            type: BuiltInPolicyType.COMPOSITE,
+            decisionStrategy: 'affirmative',
+            children: [allowlist('id'), allowlist('name')],
+        });
+
+        const evaluate = (names: unknown[]) => evaluateRecord(evaluator, {
+            name: 'user_read',
+            realm,
+            data: { [BuiltInPolicyType.ATTRIBUTE_NAMES]: names },
+        }).catch((e) => e);
+
+        expect((await evaluate(['id', 'name', 'lastName'])).names).toEqual(['lastName']);
+        expect(isPermissionError(await evaluate(['id', 'name', 1]))).toBe(true);
+    });
+
     it('judges the names given in place of the keys of the record', async () => {
         const error = await evaluateRecord(create(withheld), {
             name: 'user_read',

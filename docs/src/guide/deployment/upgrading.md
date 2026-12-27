@@ -56,6 +56,24 @@ An allowlist policy must name every key its callers filter or sort by. An
 application that calls `scopeQuery` or `readScoped` of `@authup/access` keeps
 the per record check unless it passes the `schema` of its rows.
 
+### An inverted composite over an `attributeNames` policy judges each name
+
+**Breaking.** An inverted `composite` policy with an `attributeNames` policy below it passed
+as soon as one requested name was allowed, and then showed every field of the record, the
+withheld ones included. A list under the same policy showed no record. Each name is now
+judged on its own: such a policy over the allowlist `['id']` withholds `id` and allows every other field, in a
+list and in a single record. An update that carries a withheld field next to an allowed one
+is refused.
+
+A create, an update or a single read is also accepted when each of its fields is allowed on
+its own, by a different policy or grant. Before, one of them had to allow all fields.
+
+**Action required:** none, unless you use such a policy, or split the fields a caller may
+write over several policies or grants to keep them out of one request. If you use one, check
+that its list may show the records it now returns, with their allowed fields, and that
+nothing relied on the withheld field being shown or accepted. A check with an empty list of
+names now passes such a policy, where it was refused.
+
 ### The `tls` setting of an LDAP identity provider accepts a fixed set of keys
 
 `tls` takes `rejectUnauthorized`, `servername`, `ca`, `cert`, `key`,
