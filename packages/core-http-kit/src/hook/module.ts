@@ -103,6 +103,12 @@ export class ClientAuthenticationHook extends EventEmitter<{
         this.emit(ClientAuthenticationHookEventName.HEADER_UNSET);
     }
 
+    protected getSessionHeader() : string | undefined {
+        return this.authorizationHeader ?
+            stringifyAuthorizationHeader(this.authorizationHeader) :
+            undefined;
+    }
+
     // ------------------------------------------------
 
     /**
@@ -115,11 +121,7 @@ export class ClientAuthenticationHook extends EventEmitter<{
             getHeader(request.headers, HeaderName.AUTHORIZATION) :
             undefined;
 
-        if (
-            value &&
-            this.authorizationHeader &&
-            value === stringifyAuthorizationHeader(this.authorizationHeader)
-        ) {
+        if (value && value === this.getSessionHeader()) {
             getClientRequestRetryState(request).session = true;
         }
 
@@ -187,7 +189,15 @@ export class ClientAuthenticationHook extends EventEmitter<{
                         const code = getClientErrorCode(err);
 
                         if (isJWKErrorCode(code)) {
-                            this.unsetAuthorizationHeader();
+                            // A request sent with an older header says
+                            // nothing about the one held now.
+                            const value = request.headers ?
+                                getHeader(request.headers, HeaderName.AUTHORIZATION) :
+                                undefined;
+
+                            if (!value || value === this.getSessionHeader()) {
+                                this.unsetAuthorizationHeader();
+                            }
 
                             if (request.headers) {
                                 unsetHeader(
@@ -335,6 +345,9 @@ export class ClientAuthenticationHook extends EventEmitter<{
             return this.refreshPromise;
         }
 
+        // The session this refresh belongs to.
+        const header = this.getSessionHeader();
+
         this.refreshPromise = this.creator();
 
         return this.refreshPromise
@@ -377,8 +390,12 @@ export class ClientAuthenticationHook extends EventEmitter<{
                 // or an answer refusing nothing (a 403 from a WAF, a 404
                 // from an ingress without a route), says nothing about it:
                 // the header stays, and the next refused request refreshes
-                // again.
-                if (isClientErrorEndingSession(e)) {
+                // again. A session that replaced the refused one meanwhile
+                // keeps its header.
+                if (
+                    isClientErrorEndingSession(e) &&
+                    this.getSessionHeader() === header
+                ) {
                     this.unsetAuthorizationHeader();
                 }
 

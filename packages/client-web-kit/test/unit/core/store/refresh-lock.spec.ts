@@ -422,6 +422,41 @@ describe('core/store (refresh across tabs)', () => {
         expect(server.revoked).not.toContain('rt-foreign');
     });
 
+    it('follows the session another tab stored when its own token is refused meanwhile', async () => {
+        const server = createServer();
+        const jar = createJar(EXPIRED_SEED);
+
+        setLocks(createLocks(jar).locks);
+
+        const a = buildTab(server, jar, { hook: true });
+
+        await a.store.resolve();
+
+        const release = server.hold();
+        const refresh = a.hook().refresh();
+
+        await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+
+        // another tab signs out, which revokes the token in flight, and signs in as someone else
+        const foreign = signToken('user-2');
+
+        jar.set(CookieName.REFRESH_TOKEN, 'rt-foreign');
+        jar.set(CookieName.ACCESS_TOKEN, foreign);
+        jar.set(CookieName.ACCESS_TOKEN_EXPIRE_DATE, new Date(Date.now() + 3_600_000).toISOString());
+
+        server.refuseTokens();
+        release();
+
+        await refresh;
+
+        expect(a.store.user?.id).toEqual('user-2');
+        expect(a.store.refreshToken).toEqual('rt-foreign');
+        expect(jar.get(CookieName.REFRESH_TOKEN)).toEqual('rt-foreign');
+        expect(server.revoked).not.toContain('rt-foreign');
+    });
+
     it('refreshes unlocked when the lock api is missing', async () => {
         const server = createServer();
         const jar = createJar(EXPIRED_SEED);

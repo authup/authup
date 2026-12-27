@@ -227,7 +227,9 @@ presented twice, so a refresh must be the only one using its token.
   `invalid_client` / `unauthorized_client` (`isClientErrorEndingSession`,
   `@authup/core-http-kit`). An outage, a WAF 403 or an ingress 404 keeps the tokens and
   the hook's header; `resolve()` rejects with it, so a guard checks that helper before
-  `logout()`, which would revoke a good session. A stored refresh token gone after the
+  `logout()`, which would revoke a good session. It ends only the session whose token was
+  refused: the hook compares its header with the one the refresh started under, and the store
+  adopts a pair another tab stored meanwhile. A stored refresh token gone after the
   instance saw it means another tab signed out: the session ends, the in-memory token is
   never presented. One the instance does not hold (none, or another subject's) is
   adopted (#4164). Checked on resolve, focus and the `localStorage` `storage` event.

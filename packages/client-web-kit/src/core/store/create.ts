@@ -1451,7 +1451,7 @@ export function createStore(context: StoreCreateContext) {
                 return { response: current, applied: true };
             }
 
-            const adopted = readAdoptableGrant(presented);
+            let adopted = readAdoptableGrant(presented);
 
             if (!adopted && isStoredSessionGone()) {
                 await endSessionWithoutStored();
@@ -1462,7 +1462,33 @@ export function createStore(context: StoreCreateContext) {
             // A tab that slept through another tab's rotation, after the
             // access token lapsed, has nothing to adopt but must still never
             // present its consumed token: the storage holds the current one.
-            const response = adopted || await exchange(readStoredRefreshToken() || presented);
+            let response = adopted;
+
+            if (!response) {
+                const exchanged = readStoredRefreshToken() || presented;
+
+                try {
+                    response = await exchange(exchanged);
+                } catch (e) {
+                    // The refusal is about the exchanged token alone. Another
+                    // tab that stored a newer pair meanwhile (a login takes no
+                    // lock) holds a live session, which ending this one would
+                    // delete from the storage.
+                    if (
+                        isClientErrorEndingSession(e) &&
+                        generation === tokenGeneration.value &&
+                        refreshToken.value === presented
+                    ) {
+                        adopted = readAdoptableGrant(exchanged);
+                    }
+
+                    if (!adopted) {
+                        throw e;
+                    }
+
+                    response = adopted;
+                }
+            }
 
             // Zombie-commit guard (same contract as commitSession): a logout
             // that landed while the round-trip was in flight stays final, and
