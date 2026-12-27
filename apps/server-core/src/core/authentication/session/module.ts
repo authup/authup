@@ -10,19 +10,24 @@ import { IdentityType } from '@authup/core-kit';
 import type { Logger } from '@authup/server-kit';
 import { JWTError } from '@authup/specs';
 import { SESSION_REVOKE_CONCURRENCY } from './constants.ts';
+import { describeError } from '../../../utils/index.ts';
 import type {
     ISessionManager,
     ISessionRepository,
+    ISessionRevocationRepository,
     ISessionRevokeNotifier,
     SessionManagerContext,
     SessionManagerOptions,
     SessionOwner,
+    SessionRevocation,
 } from './types.ts';
 
 export class SessionManager implements ISessionManager {
     protected options: SessionManagerOptions;
 
     protected repository: ISessionRepository;
+
+    protected revocationRepository?: ISessionRevocationRepository;
 
     protected revokeNotifier?: ISessionRevokeNotifier;
 
@@ -33,6 +38,7 @@ export class SessionManager implements ISessionManager {
     constructor(ctx: SessionManagerContext) {
         this.options = ctx.options;
         this.repository = ctx.repository;
+        this.revocationRepository = ctx.revocationRepository;
         this.revokeNotifier = ctx.revokeNotifier;
         this.logger = ctx.logger;
     }
@@ -149,9 +155,53 @@ export class SessionManager implements ISessionManager {
     }
 
     async revokeByOwner(owner: SessionOwner, exceptId?: string): Promise<string[]> {
+        return this.revokeOwned(owner, (session) => session.id !== exceptId);
+    }
+
+    async completeRevocation(revocation: SessionRevocation): Promise<void> {
+        // every session: one opened while the write was not committed yet
+        // still rests on what it replaced
+        await this.runRevocation(revocation, () => true);
+    }
+
+    async retryRevocations(): Promise<void> {
+        const revocations = await this.revocationRepository?.findAll() ?? [];
+
+        for (const revocation of revocations) {
+            const recordedAt = new Date(revocation.createdAt).getTime();
+
+            await this.runRevocation(
+                revocation,
+                (session) => new Date(session.createdAt).getTime() <= recordedAt,
+            );
+        }
+    }
+
+    protected async runRevocation(
+        revocation: SessionRevocation,
+        covers: (session: Session) => boolean,
+    ): Promise<void> {
+        try {
+            const failed = await this.revokeOwned(
+                revocation,
+                (session) => session.id !== revocation.keptSessionId && covers(session),
+            );
+
+            if (failed.length === 0) {
+                await this.revocationRepository?.removeById(revocation.id);
+            }
+        } catch (e) {
+            this.logger?.error(describeError(e, `Revoking the sessions of ${revocation.subKind} ${revocation.sub} failed.`));
+        }
+    }
+
+    protected async revokeOwned(
+        owner: SessionOwner,
+        covers: (session: Session) => boolean,
+    ): Promise<string[]> {
         const sessions = await this.repository.findAllByOwner(owner);
         const failed = await this.revokeMany(sessions
-            .filter((session) => session.id !== exceptId)
+            .filter((session) => covers(session))
             .map((session) => session.id));
 
         if (failed.length > 0) {

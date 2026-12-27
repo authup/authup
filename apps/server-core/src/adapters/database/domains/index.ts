@@ -23,6 +23,7 @@ export * from './identity-provider-attribute-mapping/index.ts';
 export * from './identity-provider-permission-mapping/index.ts';
 export * from './identity-provider-role-mapping/index.ts';
 export * from './session/index.ts';
+export * from './session-revocation/index.ts';
 export * from './session-token/index.ts';
 export * from './trust-anchor/index.ts';
 export * from './path/index.ts';

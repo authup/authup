@@ -36,7 +36,7 @@ Three components run today, each once a minute:
 
 | Component | What it does |
 |-----------|--------------|
-| OAuth2 cleaner | Removes expired rows from `auth_sessions` and `auth_session_tokens` |
+| OAuth2 cleaner | Removes expired rows from `auth_sessions` and `auth_session_tokens`, and finishes session revocations that failed half way |
 | Event cleaner | Removes expired rows from `auth_events`, per the retention settings |
 | Event aggregator | Writes the daily counts in `auth_event_aggregates` the dashboard reads |
 
@@ -50,6 +50,11 @@ Both delete in bounded batches and stop when another process already removed
 the rows they selected, so running the sweeps in more than one process is
 safe. It is also pointless: one worker keeps up with any number of API
 replicas. Run a single instance.
+
+A new password, a deactivation or a first authenticator ends sessions. When one
+of them cannot be removed, the OAuth2 cleaner tries again and sends the
+back-channel logout tokens. The worker signs these itself, so give it the same
+`PUBLIC_URL` and `SECRETS_ENCRYPTION_KEY` as the API.
 
 The worker does not provision. The realms, clients, permissions and the admin
 user are still written by the API process on startup.
@@ -201,6 +206,7 @@ services:
         container_name: server-core-worker
         restart: unless-stopped
         environment:
+            - PUBLIC_URL=http://localhost:3000
             - DB_TYPE=postgres
             - DB_HOST=postgres
             - DB_PORT=5432
@@ -212,8 +218,7 @@ services:
 ```
 
 The worker needs no published port of its own. It does need the same
-database as the API, since the sweeps are plain deletes against the shared
-schema. This split is for the server databases (MySQL and Postgres): a SQLite
+database as the API, since the sweeps work on the shared schema. This split is for the server databases (MySQL and Postgres): a SQLite
 worker container would open its own database file inside the container and
 sweep nothing of the API's data, so a SQLite deployment keeps the sweeps in
 the API process instead. Neither container carries a volume: the image keeps

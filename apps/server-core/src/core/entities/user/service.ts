@@ -32,7 +32,7 @@ import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import { assertPathAssignable } from '../path/helpers.ts';
 import type { IPathRepository } from '../path/types.ts';
 import type { EventRequestContext } from '../event/types.ts';
-import type { ISessionManager } from '../../authentication/session/types.ts';
+import type { ISessionManager, SessionRevocation } from '../../authentication/session/types.ts';
 import {
     AbstractEntityService,
     assertRowUnchanged,
@@ -413,6 +413,7 @@ export class UserService extends AbstractEntityService implements IUserService {
             const { id } = entity;
 
             let deactivated = false;
+            let revocation: SessionRevocation | undefined;
 
             // Only the write runs inside the transaction. It pins one pooled
             // connection, and the permission evaluator, the join-column check
@@ -554,22 +555,28 @@ export class UserService extends AbstractEntityService implements IUserService {
                         merged.name = currentName;
                     }
 
-                    return repository.save(merged);
+                    const saved = await repository.save(merged);
+
+                    // A deactivation ends every session of the user, and a
+                    // new password every other one: a user changing its own
+                    // keeps the session it did so with.
+                    if ((deactivated || password) && this.sessionManager) {
+                        const self = !deactivated &&
+                            actor.identity?.type === 'user' &&
+                            actor.identity.data.id === id;
+
+                        revocation = await repository.recordSessionRevocation(
+                            { sub: id, subKind: 'user' },
+                            self ? this.requestContext?.()?.sessionId ?? undefined : undefined,
+                        );
+                    }
+
+                    return saved;
                 }, { lock: 'write-non-key' });
             });
 
-            // A deactivation ends every session of the user, and a new
-            // password every other one: a user changing its own keeps the
-            // session it did so with.
-            if (this.sessionManager && (deactivated || password)) {
-                const self = !deactivated &&
-                    actor.identity?.type === 'user' &&
-                    actor.identity.data.id === id;
-
-                await this.sessionManager.revokeByOwner(
-                    { sub: id, subKind: 'user' },
-                    self ? this.requestContext?.()?.sessionId ?? undefined : undefined,
-                );
+            if (revocation) {
+                await this.sessionManager?.completeRevocation(revocation);
             }
 
             return {

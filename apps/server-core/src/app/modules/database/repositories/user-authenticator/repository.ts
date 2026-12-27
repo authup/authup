@@ -14,11 +14,14 @@ import { applyQuery } from '../query.ts';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import type {
     IUserAuthenticatorRepository,
+    SessionOwner,
+    SessionRevocation,
     UserAuthenticatorFindManyOptions,
     UserAuthenticatorSecretsFilter,
 } from '../../../../../core/index.ts';
 import { isRowLockSupported } from 'typeorm-extension';
 import { resolveRowWriteLockMode } from '../helpers.ts';
+import { recordSessionRevocation } from '../session-revocation/index.ts';
 import { UserAuthenticatorEntity, UserEntity } from '../../../../../adapters/database/domains/index.ts';
 
 export class UserAuthenticatorRepositoryAdapter implements IUserAuthenticatorRepository {
@@ -42,6 +45,10 @@ export class UserAuthenticatorRepositoryAdapter implements IUserAuthenticatorRep
 
     async removeAllByUser(userId: string, kind: `${UserAuthenticatorKind}`): Promise<void> {
         await this.repository.delete({ userId, kind });
+    }
+
+    async recordSessionRevocation(owner: SessionOwner, keptSessionId?: string): Promise<SessionRevocation> {
+        return recordSessionRevocation(this.repository.manager, owner, keptSessionId);
     }
 
     async withUserLock<R>(

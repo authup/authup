@@ -9,7 +9,7 @@ import type { UserAuthenticator, UserAuthenticatorKind } from '@authup/core-kit'
 import type { IQuery } from '@rapiq/core';
 import type { ActorContext, ICache, Logger } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
-import type { ISessionManager } from '../../authentication/session/types.ts';
+import type { ISessionManager, ISessionRevocationRecorder } from '../../authentication/session/types.ts';
 import type { IRealmCipher } from '../../key/index.ts';
 import type { EventRequestContext, IEventService } from '../event/index.ts';
 import type { IMailClient, IMailTemplateRenderer } from '../../mail/index.ts';
@@ -36,7 +36,7 @@ export type UserAuthenticatorSecretsFilter = {
     confirmed?: boolean,
 };
 
-export interface IUserAuthenticatorRepository {
+export interface IUserAuthenticatorRepository extends ISessionRevocationRecorder {
     findMany(
         query: IQuery,
         options?: UserAuthenticatorFindManyOptions

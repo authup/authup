@@ -11,6 +11,7 @@ import {
     createEventCleanerComponent,
     createOAuth2CleanerComponent,
 } from '../../../components/index.ts';
+import { AuthenticationInjectionKey } from '../authentication/index.ts';
 import { CacheInjectionKey } from '../cache/index.ts';
 import { ConfigInjectionKey } from '../config/index.ts';
 import { DatabaseInjectionKey } from '../database/index.ts';
@@ -39,6 +40,7 @@ export class ComponentsModule implements IModule {
             ModuleName.LOGGER,
             ModuleName.CACHE,
             ModuleName.DATABASE,
+            ModuleName.AUTHENTICATION,
         ];
         this.options = options;
         this.registry = [];
@@ -70,7 +72,12 @@ export class ComponentsModule implements IModule {
         const registry: { name: string, component: IComponent }[] = [
             {
                 name: 'oauth2-cleaner',
-                component: createOAuth2CleanerComponent(dataSource, cache, logger),
+                component: createOAuth2CleanerComponent(
+                    dataSource,
+                    cache,
+                    container.resolve(AuthenticationInjectionKey.SessionManager),
+                    logger,
+                ),
             },
         ];
 

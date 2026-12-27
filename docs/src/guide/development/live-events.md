@@ -81,6 +81,6 @@ In the browser, `ClientManager` of [`@authup/core-realtime-kit`](https://github.
 ## Limits
 
 - **Keep Redis private.** Anyone who can connect to it reads the changes of every realm.
-- **A message can precede the commit.** It is published while the write's transaction is still open, so a read right after it may return the old state, and a write that is rolled back was announced anyway. Treat a message as a hint and read the entity before you act on it.
+- **A message follows the commit.** A write that is rolled back is never announced. Later writes may already have changed the entity by the time you handle a message, so treat it as a hint and read the entity before you act on it.
 - **Cascaded deletes.** Deleting a realm removes its content without a message per row. React to the realm's `deleted` message.
 - **Not every entity is published.** Sessions, keys, trust anchors, authenticators, the attribute and permission mappings of identity providers and the event log itself send no live events.

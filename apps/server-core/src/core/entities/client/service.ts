@@ -65,7 +65,7 @@ import { clientSchema } from './schema.ts';
 import { buildRealmLookupOptions, isRealmReachable } from '../realm/helpers.ts';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
 import type { IQuery } from '@rapiq/core';
-import type { ISessionManager } from '../../authentication/session/types.ts';
+import type { ISessionManager, SessionRevocation } from '../../authentication/session/types.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 
 /**
@@ -466,6 +466,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             const { id } = entity;
 
             let deactivated = false;
+            let revocation: SessionRevocation | undefined;
 
             // Only the write runs inside the transaction: it pins one pooled
             // connection, and the evaluator, join-column and uniqueness reads
@@ -577,12 +578,18 @@ export class ClientService extends AbstractEntityService implements IClientServi
                         merged.secret = await credentialsService.protect(patch.secret, merged);
                     }
 
-                    return repository.save(merged);
+                    const saved = await repository.save(merged);
+
+                    if (deactivated && this.sessionManager) {
+                        revocation = await repository.recordSessionRevocation({ sub: id, subKind: 'client' });
+                    }
+
+                    return saved;
                 }, { lock: 'write-non-key' });
             });
 
-            if (deactivated) {
-                await this.sessionManager?.revokeByOwner({ sub: id, subKind: 'client' });
+            if (revocation) {
+                await this.sessionManager?.completeRevocation(revocation);
             }
 
             if (!isOwnClient) {

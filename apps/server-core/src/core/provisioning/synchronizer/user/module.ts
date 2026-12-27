@@ -138,17 +138,12 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
                 break;
         }
 
-        const attributes = await this.applyWrite(
-            this.userRepository,
-            carryRelationPath(passwordRewritten ? this.endPendingReset(plan, input.attributes) : plan, pathId),
-            input.attributes,
-        );
-
-        // after the write: the sessions were opened with the password this
-        // pass replaced
-        if (passwordRewritten) {
-            await this.sessionManager?.revokeByOwner({ sub: attributes.id, subKind: IdentityType.USER });
-        }
+        const attributes = passwordRewritten ?
+            await this.applyPasswordWrite(
+                carryRelationPath(this.endPendingReset(plan, input.attributes), pathId),
+                input.attributes,
+            ) :
+            await this.applyWrite(this.userRepository, carryRelationPath(plan, pathId), input.attributes);
 
         // createOnly leaves a row it did not create alone, and that includes
         // its roles and permissions.
@@ -180,6 +175,32 @@ export class UserProvisioningSynchronizer extends BaseProvisioningSynchronizer<U
         }
 
         return { ...plan, keys: [...plan.keys, 'resetHash', 'resetExpires'] };
+    }
+
+    /**
+     * Write a user whose password this pass replaces, and end the sessions
+     * that were opened with the previous one.
+     */
+    protected async applyPasswordWrite(
+        plan: ProvisioningWritePlan<User>,
+        attributes: Partial<User>,
+    ): Promise<User> {
+        const { entity, revocation } = await this.userRepository.transaction(async (repository) => {
+            const entity = await this.applyWrite(repository, plan, attributes);
+
+            return {
+                entity,
+                revocation: this.sessionManager ?
+                    await repository.recordSessionRevocation({ sub: entity.id, subKind: IdentityType.USER }) :
+                    undefined,
+            };
+        });
+
+        if (revocation) {
+            await this.sessionManager?.completeRevocation(revocation);
+        }
+
+        return entity;
     }
 
     /**

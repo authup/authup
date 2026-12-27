@@ -50,8 +50,7 @@ import { OAuth2MfaRequiredError } from '@authup/specs';
 import { Secret, TOTP } from 'otpauth';
 import QRCode from 'qrcode';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
-import type { ISessionManager } from '../../authentication/session/types.ts';
-import { describeError } from '../../../utils/index.ts';
+import type { ISessionManager, SessionRevocation } from '../../authentication/session/types.ts';
 import { isRealmCipherBlobError } from '../../key/index.ts';
 import type { IRealmCipher } from '../../key/index.ts';
 import type { EventRequestContext, IEventService } from '../event/index.ts';
@@ -468,7 +467,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         // one email factor per user — update the existing marker row in place
         // rather than remove-then-create, so a failed save never leaves the user
         // with no email factor (the row is a pure marker: no secret/codes).
-        const { entity, firstFactor } = await this.withFactorLock(user.id, actor, async ({ repository, firstFactor }) => {
+        const { entity, revocation } = await this.withFactorLock(user.id, actor, async ({ repository, recordRevocation }) => {
             const existing = (await repository.findAllByUser(user.id))
                 .filter((device) => device.kind === UserAuthenticatorKind.EMAIL);
 
@@ -485,7 +484,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                     await repository.remove(duplicate);
                 }
 
-                return { entity: saved, firstFactor };
+                return { entity: saved, revocation: await recordRevocation() };
             }
 
             return {
@@ -496,14 +495,14 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                     userId: user.id,
                     realmId: user.realmId,
                 })),
-                firstFactor,
+                revocation: await recordRevocation(),
             };
         });
 
         await this.recordEvent(EventName.MFA_ENROLLED, entity);
 
-        if (firstFactor) {
-            await this.revokePreFactorSessions(user.id, actor);
+        if (revocation) {
+            await this.sessionManager?.completeRevocation(revocation);
         }
 
         return { data: this.sanitize(entity), meta: {} };
@@ -609,7 +608,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         // existing row via a single atomic save instead of delete-then-insert,
         // so a mid-operation failure can never leave the user with no codes.
         // The codes are hashed above, outside the lock.
-        const { entity, firstFactor } = await this.withFactorLock(user.id, actor, async ({ repository, firstFactor }) => {
+        const { entity, revocation } = await this.withFactorLock(user.id, actor, async ({ repository, recordRevocation }) => {
             const [existing] = await repository.findAllWithSecretsByUser(user.id, { kind: UserAuthenticatorKind.RECOVERY });
 
             if (existing) {
@@ -617,7 +616,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 existing.codes = JSON.stringify(stored);
                 existing.confirmed = true;
 
-                return { entity: await repository.save(existing), firstFactor };
+                return { entity: await repository.save(existing), revocation: await recordRevocation() };
             }
 
             return {
@@ -629,14 +628,14 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                     userId: user.id,
                     realmId: user.realmId,
                 })),
-                firstFactor,
+                revocation: await recordRevocation(),
             };
         });
 
         await this.recordEvent(EventName.MFA_ENROLLED, entity);
 
-        if (firstFactor) {
-            await this.revokePreFactorSessions(user.id, actor);
+        if (revocation) {
+            await this.sessionManager?.completeRevocation(revocation);
         }
 
         return {
@@ -700,7 +699,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         // LOGIN code is rejected.
         const {
             output, 
-            firstFactor, 
+            revocation,
             changed, 
         } = await this.confirmLocked(entity, actor, (current) => {
             current.confirmed = true;
@@ -712,8 +711,8 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
 
         await this.recordEvent(EventName.MFA_ENROLLED, output);
 
-        if (firstFactor) {
-            await this.revokePreFactorSessions(output.userId, actor);
+        if (revocation) {
+            await this.sessionManager?.completeRevocation(revocation);
         }
 
         return this.sanitize(output);
@@ -761,7 +760,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
 
         const {
             output, 
-            firstFactor, 
+            revocation,
             changed, 
         } = await this.confirmLocked(entity, actor, (current) => {
             current.parameters = JSON.stringify(credential);
@@ -777,40 +776,11 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
 
         await this.recordEvent(EventName.MFA_ENROLLED, output);
 
-        if (firstFactor) {
-            await this.revokePreFactorSessions(output.userId, actor);
+        if (revocation) {
+            await this.sessionManager?.completeRevocation(revocation);
         }
 
         return this.sanitize(output);
-    }
-
-    /**
-     * A session issued before the user's first confirmed factor never proved
-     * one and would outlive it. The user keeps the session it enrolled from;
-     * an enrollment by another actor keeps none. A failure is logged, never
-     * raised: the factor is already stored, so failing the request would
-     * withhold shown-once recovery codes and a retry would revoke nothing.
-     */
-    protected async revokePreFactorSessions(userId: string, actor: ActorContext): Promise<void> {
-        if (!this.sessionManager) {
-            return;
-        }
-
-        const self = !!actor.identity &&
-            actor.identity.type === IdentityType.USER &&
-            actor.identity.data.id === userId;
-
-        try {
-            await this.sessionManager.revokeByOwner(
-                { sub: userId, subKind: IdentityType.USER },
-                self ? this.requestContext?.()?.sessionId ?? undefined : undefined,
-            );
-        } catch (e) {
-            this.logger?.warn(describeError(
-                e,
-                `The sessions of user ${userId} predating its first factor could not be revoked.`,
-            ));
-        }
     }
 
     /**
@@ -843,7 +813,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
 
     /**
      * Run a change to the user's factor set under the user's row lock. The
-     * factor read deciding the session guard and the first-factor flag runs
+     * factor read deciding the session guard and the revocation runs
      * inside it, so a factor confirmed by a concurrent request is seen
      * before anything is written. The session is read beforehand: it is not
      * part of the factor state, and no pooled read may run inside the
@@ -852,7 +822,10 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
     protected async withFactorLock<R>(
         userId: string,
         actor: ActorContext,
-        fn: (ctx: { repository: IUserAuthenticatorRepository, firstFactor: boolean }) => Promise<R>,
+        fn: (ctx: {
+            repository: IUserAuthenticatorRepository,
+            recordRevocation: () => Promise<SessionRevocation | undefined>,
+        }) => Promise<R>,
     ): Promise<R> {
         const own = !!actor.identity &&
             actor.identity.type === IdentityType.USER &&
@@ -867,7 +840,23 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 throw this.buildFactorRequiredError();
             }
 
-            return fn({ repository, firstFactor: !confirmed });
+            return fn({
+                repository,
+                // A session issued before the user's first confirmed factor
+                // never proved one and would outlive it. The user keeps the
+                // session it enrolled from; an enrollment by another actor
+                // keeps none.
+                recordRevocation: async () => {
+                    if (confirmed || !this.sessionManager) {
+                        return undefined;
+                    }
+
+                    return repository.recordSessionRevocation(
+                        { sub: userId, subKind: IdentityType.USER },
+                        own ? this.requestContext?.()?.sessionId ?? undefined : undefined,
+                    );
+                },
+            });
         });
     }
 
@@ -877,10 +866,10 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         apply: (current: UserAuthenticator) => void,
     ): Promise<{
         output: UserAuthenticator, 
-        firstFactor: boolean, 
+        revocation?: SessionRevocation,
         changed: boolean 
     }> {
-        return this.withFactorLock(entity.userId, actor, async ({ repository, firstFactor }) => {
+        return this.withFactorLock(entity.userId, actor, async ({ repository, recordRevocation }) => {
             const current = await repository.findOneById(entity.id);
 
             if (!current) {
@@ -890,7 +879,6 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             if (current.confirmed) {
                 return {
                     output: current, 
-                    firstFactor: false, 
                     changed: false, 
                 };
             }
@@ -899,7 +887,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
 
             return {
                 output: await repository.save(current), 
-                firstFactor, 
+                revocation: await recordRevocation(),
                 changed: true, 
             };
         });

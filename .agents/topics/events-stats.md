@@ -223,6 +223,11 @@ central PII write boundary.
     (still a second connection, and a nested transaction fires it inside the
     outer one). Deferring plus riding the runner's manager would work and is
     the escape hatch if the residual ever bites.
+- **Redis and the socket get the events after the commit (#4193)**, through
+  `CommittedEventHandler`: a delivered event cannot be taken back, a rolled
+  back write must not announce one. It is registered on the publisher AND as a
+  subscriber of the data source; without the second it delivers at once. Never
+  route the audit handler through it: the row must be part of the write.
 - **Read API.** `GET /events` (+ realm mount), gated by `EVENT_READ` with the
   session-service shape: without it, own rows only (`actorId` + `actorType`);
   reach applied before pagination; the repository force-selects the gate

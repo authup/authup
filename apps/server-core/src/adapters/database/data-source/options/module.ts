@@ -67,6 +67,7 @@ import {
     ScopeEntity,
     ScopeSubscriber,
     SessionEntity,
+    SessionRevocationEntity,
     SessionTokenEntity,
     TrustAnchorEntity,
     UserAttributeEntity,
@@ -185,6 +186,7 @@ export class DataSourceOptionsBuilder {
                 EventAggregateEntity,
 
                 SessionEntity,
+                SessionRevocationEntity,
                 SessionTokenEntity,
 
                 TrustAnchorEntity,
