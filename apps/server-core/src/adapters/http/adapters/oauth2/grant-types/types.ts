@@ -78,6 +78,7 @@ export type HTTPOAuth2PasswordGrantContext = OAuth2PasswordGrantContext & {
      */
     identityResolver?: IIdentityResolver,
     userAuthenticatorService?: IUserAuthenticatorService,
+    accessPolicyEvaluator?: IOAuth2AccessPolicyEvaluator,
     certificateSource: CertificateSource,
 };
 

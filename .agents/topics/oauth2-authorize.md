@@ -340,7 +340,7 @@ no userinfo, `null` = no push. The validator's `.max(2000)` matches the
 ## Application Access Policy
 
 `Client.accessPolicyId` (FK to `auth_policies`, `ON DELETE RESTRICT`) gates who
-may obtain a token for the client via the interactive flows. `null` allows. A
+may obtain a token for the client on behalf of a user. `null` allows. A
 failure is `access_denied` (400, neutral message, no oracle).
 
 - **Evaluator**: `OAuth2AccessPolicyEvaluator` (`core/oauth2/access-policy/`)
@@ -348,7 +348,7 @@ failure is `access_denied` (400, neutral message, no oracle).
   has no `type`) and evaluates with IDENTITY data only. An `ATTRIBUTES` access
   policy therefore never passes. Fails closed on everything: dangling id, load
   failure, evaluation error, no evaluator wired.
-- **Four legs**:
+- **Five legs**:
   1. `OAuth2AuthorizationGate.evaluate`, last before issuance (realm, MFA,
      freshness, access policy), so a denial is shown only to a fully
      authenticated identity. `POST /authorize` and device approval.
@@ -361,6 +361,9 @@ failure is `access_denied` (400, neutral message, no oracle).
      (`adapters/http/adapters/oauth2/grant-types/utils/access-policy.ts`),
      subject from blob scalars, denial as `invalid_grant` (the artifact is
      burnt).
+  5. The password grant naming a client, through the same helper, right after
+     the password and BEFORE the second factor: an mfa ticket completes the
+     login without another check. Without a client no policy applies.
 - **Transport honors `redirectUriVerified`**: verified means
   `AuthorizeController.confirm` returns 200 `{ url: ...?error=access_denied }`;
   unverified means a 400 body and a terminal card. `redirectUri`/`state` are
