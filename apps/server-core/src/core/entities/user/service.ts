@@ -41,7 +41,6 @@ import type { IUserRepository, IUserService } from './types.ts';
 import {
     decodeQuery,
     readRequestAttributeNames,
-    schemaRegistry,
     trimReachCheckFields,
     widenSparseRootProjection,
     widenToSchema,
@@ -103,7 +102,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                 eq('id', actor.identity.data.id) :
                 null,
             widen: widenToSchema(userSchema),
-            fields: { schema: userSchema, registry: schemaRegistry },
+            schema: userSchema,
             retain: ['id'],
         });
     }
@@ -207,7 +206,7 @@ export class UserService extends AbstractEntityService implements IUserService {
             decoded,
             actor.permissionEvaluator,
             { name: permissionNames },
-            { fields: { schema: userSchema, registry: schemaRegistry }, ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null },
+            { schema: userSchema, ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null },
         );
 
         const parsed = widenSparseRootProjection(decoded, userSchema, ['realmId', 'id']);

@@ -29,7 +29,6 @@ import { eq, inArray, or } from '@rapiq/core';
 import {
     decodeQuery,
     readRequestAttributeNames,
-    schemaRegistry,
     trimReachCheckFields,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -120,7 +119,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
             realmAttributeName: 'userRealmId',
-        }, { fields: { schema: identityProviderAccountSchema, registry: schemaRegistry }, ownership: self });
+        }, { schema: identityProviderAccountSchema, ownership: self });
 
         if (compiled.verdict !== 'post') {
             let scoped = compiled.query;

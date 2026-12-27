@@ -21,11 +21,12 @@ import type {
     IField,
     IQuery,
     Schema,
+    SchemaRegistry,
 } from '@rapiq/core';
 import { BuiltInPolicyType, PolicyData } from '../../policy/index.ts';
 import { isPermissionError } from '../error/index.ts';
 import type { IPermissionEvaluator, PermissionCompileContext } from '../evaluator/index.ts';
-import type { QueryFieldsOptions, QueryReach, QueryReachOptions } from './types.ts';
+import type { QueryReach, QueryReachOptions } from './types.ts';
 
 function collectFilterKeys(node: ICondition, prefix: string, output: Set<string>): void {
     if (isFilter(node)) {
@@ -95,10 +96,14 @@ async function areQueryKeysReadable(
     return true;
 }
 
-function isMapField(name: string, options: QueryFieldsOptions): boolean {
+/**
+ * Whether a field name reads a whole map (`attributes`). With a registry
+ * the map of a related row is recognized too (`user.attributes`).
+ */
+function isMapField(name: string, schema: Schema<any>, registry?: SchemaRegistry): boolean {
     const segments = name.split('.');
 
-    let current: Schema<any> | undefined = options.schema;
+    let current: Schema<any> | undefined = schema;
 
     for (let i = 0; current && i < segments.length; i++) {
         const segment = segments[i]!;
@@ -107,11 +112,11 @@ function isMapField(name: string, options: QueryFieldsOptions): boolean {
             return i === segments.length - 1;
         }
 
-        if (!current.hasRelationDeclaration(segment) || !options.registry) {
+        if (!registry || !current.hasRelationDeclaration(segment)) {
             return false;
         }
 
-        current = options.registry.get(current.mapSchema(segment));
+        current = registry.get(current.mapSchema(segment));
     }
 
     return false;
@@ -123,12 +128,12 @@ function isMapField(name: string, options: QueryFieldsOptions): boolean {
  * undecoded query projects no field. A column that stores a document is one
  * field: its name is judged, not the keys of the document.
  */
-function isQueryGateable(query: IQuery, options: QueryFieldsOptions): boolean {
+function isQueryGateable(query: IQuery, schema: Schema<any>, registry?: SchemaRegistry): boolean {
     if (!query.fields || query.fields.value.length === 0 || isGroupedQuery(query)) {
         return false;
     }
 
-    return query.fields.value.every((field) => field.internal || !isMapField(field.name, options));
+    return query.fields.value.every((field) => field.internal || !isMapField(field.name, schema, registry));
 }
 
 function withAttributeNames(ctx: PermissionCompileContext, names: string[]): PermissionCompileContext {
@@ -243,14 +248,14 @@ async function gateQueryFields(
  * Compile the reach of a list read, given the query it serves.
  *
  * An attribute names policy is a predicate over the names a read asks for,
- * not over a row, so it leaves the reach undecided (`post`). With `fields`
+ * not over a row, so it leaves the reach undecided (`post`). With `schema`
  * it is settled field by field instead ({@link gateQueryFields}): the
  * policy then decides which fields a row shows, never whether the row is
  * read, and the reach lowers like any other. The keys the query filters and
  * sorts by still narrow the rows, since a match tells their value: a grant
  * that withholds one reaches no row.
  *
- * Without `fields`, for a query whose fields do not name its keys (a whole
+ * Without `schema`, for a query whose fields do not name its keys (a whole
  * map, a grouped query), when a field of a related row is withheld, or when
  * another policy does not lower either, the reach stays `post` and the
  * rows are checked one by one, unless no grant lets the actor read every key
@@ -274,7 +279,7 @@ export async function compileQueryReach(
         };
     }
 
-    if (options.fields && isQueryGateable(query, options.fields)) {
+    if (options.schema && isQueryGateable(query, options.schema, options.registry)) {
         const reach = await evaluator.compile(withAttributeNames(ctx, readQueryKeys(query)));
 
         // still `post`: another policy does not lower, and the check of a
@@ -286,7 +291,7 @@ export async function compileQueryReach(
                 evaluator,
                 ctx,
                 options.ownership ?? null,
-                options.fields.schema,
+                options.schema,
             );
 
         if (gated) {

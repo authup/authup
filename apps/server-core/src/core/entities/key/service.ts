@@ -56,7 +56,6 @@ import type {
 import {
     decodeQuery,
     readRequestAttributeNames,
-    schemaRegistry,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -80,7 +79,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(keySchema),
-    fields: { schema: keySchema, registry: schemaRegistry },
+    schema: keySchema,
 };
 
 export class KeyService extends AbstractEntityService implements IKeyService {

@@ -76,7 +76,9 @@ export class SessionService extends AbstractEntityService implements ISessionSer
                 null,
             selfService: true,
             widen: widenToSchema(sessionSchema),
-            fields: { schema: sessionSchema, registry: schemaRegistry },
+            schema: sessionSchema,
+            // an included user holds a map
+            registry: schemaRegistry,
             retain: ['sub', 'subKind'],
         });
     }

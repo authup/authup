@@ -77,21 +77,20 @@ export type RecordUpdateEvaluationContext = RecordPermission & {
     next: RecordTarget;
 };
 
-export type QueryFieldsOptions = {
+export type QueryReachOptions = {
     /**
-     * The schema of the rows. A whole map it allows (`'attributes.*'`) holds
-     * keys only a row tells, so a query projecting one is decided per row.
+     * The schema of the rows. With it the attribute names policies of the
+     * grants are settled field by field. A whole map it allows
+     * (`'attributes.*'`) holds keys only a row tells, so a query projecting
+     * one is decided per row.
      */
-    schema: Schema<any>,
+    schema?: Schema<any>,
     /**
-     * Resolves the schemas of the relations a field name runs through, to
-     * recognize a whole map of a related row.
+     * Resolves the schemas of the relations of `schema`, so that the whole
+     * map of a related row (`user.attributes`) is recognized as one too.
+     * Without it such a map is one field, judged by its name.
      */
     registry?: SchemaRegistry,
-};
-
-export type QueryReachOptions = {
-    fields?: QueryFieldsOptions,
     /** The rows the actor may always read, with every field. */
     ownership?: ICondition | null,
 };
@@ -154,12 +153,17 @@ export type ScopeQueryOptions = {
      */
     realm?: RecordRealm | false,
     /**
-     * Settles the attribute names policies of the grants field by field
-     * (see `compileQueryReach`): a field the actor may not read is left out
-     * of a row, and the rows are counted and paged exactly. Absent, such a
-     * policy is decided per row.
+     * The schema of the rows. With it the attribute names policies of the
+     * grants are settled field by field (see `compileQueryReach`): a field
+     * the actor may not read is left out of a row, and the rows are counted
+     * and paged exactly. Absent, such a policy is decided per row.
      */
-    fields?: QueryFieldsOptions,
+    schema?: Schema<any>,
+    /**
+     * Resolves the schemas of the relations of `schema`: see
+     * `QueryReachOptions.registry`.
+     */
+    registry?: SchemaRegistry,
     /**
      * Widens the query of a `post` verdict, so the per-row check the caller
      * runs sees the whole row rather than the requested projection. It

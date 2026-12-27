@@ -29,7 +29,6 @@ import type { IScopeRepository, IScopeService } from './types.ts';
 import {
     decodeQuery,
     readRequestAttributeNames,
-    schemaRegistry,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -50,7 +49,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(scopeSchema),
-    fields: { schema: scopeSchema, registry: schemaRegistry },
+    schema: scopeSchema,
 };
 
 export class ScopeService extends AbstractEntityService implements IScopeService {

@@ -10,6 +10,7 @@ import {
     Fields,
     FilterCompoundOperator,
     Query,
+    SchemaRegistry,
     Sort,
     Sorts,
     and,
@@ -546,7 +547,7 @@ describe('scopeQuery', () => {
         ]);
 
         it('hides a field every grant withholds and keeps the rows', async () => {
-            const scope = await scopeQuery(project('id', 'salary'), await create([['withheld']]), { names, fields: { schema } });
+            const scope = await scopeQuery(project('id', 'salary'), await create([['withheld']]), { names, schema });
 
             expect(scope.post).toBe(false);
             expect(collect(scope.query.filters)).toEqual([['realmId', realmId]]);
@@ -559,13 +560,13 @@ describe('scopeQuery', () => {
                 fields: { default: ['id', 'salary'], required: ['salary'] },
             });
 
-            const scope = await scopeQuery(project('id', 'salary'), await create([['withheld']]), { names, fields: { schema: forced } });
+            const scope = await scopeQuery(project('id', 'salary'), await create([['withheld']]), { names, schema: forced });
 
             expect(read(scope.query)).toEqual([['id', []], ['salary', 'hidden']]);
         });
 
         it('shows the field on the rows another grant allows it for', async () => {
-            const scope = await scopeQuery(project('id', 'salary'), await create([['withheld'], ['published']]), { names, fields: { schema } });
+            const scope = await scopeQuery(project('id', 'salary'), await create([['withheld'], ['published']]), { names, schema });
 
             expect(scope.post).toBe(false);
             expect(read(scope.query)).toEqual([['id', []], ['salary', [['realmId', realmId], ['published', true]]]]);
@@ -575,7 +576,7 @@ describe('scopeQuery', () => {
             const scope = await scopeQuery(project('id', 'salary'), await create([['withheld']]), {
                 names,
                 ownership,
-                fields: { schema },
+                schema,
             });
 
             expect(read(scope.query)).toEqual([['id', []], ['salary', [['id', 'u1']]]]);
@@ -584,7 +585,7 @@ describe('scopeQuery', () => {
         it('judges a key below a map by its own name', async () => {
             const scope = await scopeQuery(project('id', 'attributes.level', 'attributes.color'), await create([['withheld']]), {
                 names,
-                fields: { schema },
+                schema,
             });
 
             expect(read(scope.query)).toEqual([['id', []], ['attributes.color', []]]);
@@ -593,17 +594,17 @@ describe('scopeQuery', () => {
         it('reaches no row for a key the query filters by, since a match tells its value', async () => {
             const query = new Query({ fields: new Fields([new Field('id')]), filters: and(eq('salary', 1)) });
 
-            const scope = await scopeQuery(query, await create([['withheld']]), { names, fields: { schema } });
+            const scope = await scopeQuery(query, await create([['withheld']]), { names, schema });
 
             expect(scope.post).toBe(false);
             expect(collect(scope.query.filters)).toEqual([['salary', 1], ['id', []]]);
         });
 
         it.each([
-            ['a whole map', project('id', 'attributes'), {}],
-            ['no field', new Query({}), {}],
-        ])('decides per row when the query projects %s', async (_name, query, options) => {
-            const scope = await scopeQuery(query, await create([['withheld']]), { names, fields: { schema, ...options } });
+            ['a whole map', project('id', 'attributes')],
+            ['no field', new Query({})],
+        ])('decides per row when the query projects %s', async (_name, query) => {
+            const scope = await scopeQuery(query, await create([['withheld']]), { names, schema });
 
             expect(scope.post).toBe(true);
             expect(scope.query).toBe(query);
@@ -619,7 +620,7 @@ describe('scopeQuery', () => {
 
             const query = project('id', 'post.id');
 
-            expect((await scopeQuery(query, evaluator, { names, fields: { schema: related } })).post).toBe(false);
+            expect((await scopeQuery(query, evaluator, { names, schema: related })).post).toBe(false);
 
             // the policy withholds `salary`, and the allowlist names no `post.id`
             const withheld = await createAuthorizationEvaluator({
@@ -652,7 +653,7 @@ describe('scopeQuery', () => {
                 },
             });
 
-            const scope = await scopeQuery(query, withheld, { names, fields: { schema: related } });
+            const scope = await scopeQuery(query, withheld, { names, schema: related });
 
             expect(scope.post).toBe(true);
             expect(scope.query).toBe(query);
@@ -663,10 +664,32 @@ describe('scopeQuery', () => {
 
             // every row is reached without `salary`; with it only through a
             // grant whose policy does not lower
-            const scope = await scopeQuery(query, await create([['withheld'], ['undecided']], 'any'), { names, fields: { schema } });
+            const scope = await scopeQuery(query, await create([['withheld'], ['undecided']], 'any'), { names, schema });
 
             expect(scope.post).toBe(true);
             expect(scope.query).toBe(query);
+        });
+
+        it('recognizes the whole map of a related row with a registry, and reads it as one field without', async () => {
+            const comment = defineSchema<Record<string, any>>({
+                name: 'comment',
+                fields: { default: ['id', 'post.attributes'] },
+                relations: { allowed: ['post'] },
+            });
+            const registry = new SchemaRegistry();
+
+            registry.add(schema);
+            registry.add(comment);
+
+            const evaluator = await create([['withheld']]);
+            const query = project('id', 'post.attributes');
+
+            expect((await scopeQuery(query, evaluator, {
+                names,
+                schema: comment,
+                registry,
+            })).post).toBe(true);
+            expect((await scopeQuery(query, evaluator, { names, schema: comment })).post).toBe(false);
         });
 
         it('decides per row without the option', async () => {
@@ -675,7 +698,7 @@ describe('scopeQuery', () => {
 
         it('leaves the fields of an actor without such a policy as they are', async () => {
             const query = project('id', 'salary');
-            const scope = await scopeQuery(query, await create([[]]), { names, fields: { schema } });
+            const scope = await scopeQuery(query, await create([[]]), { names, schema });
 
             expect(scope.query.fields).toBe(query.fields);
         });

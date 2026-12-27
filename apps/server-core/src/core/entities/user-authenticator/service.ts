@@ -230,7 +230,12 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 decoded,
                 actor.permissionEvaluator,
                 { name: PermissionName.USER_AUTHENTICATOR_READ },
-                { fields: { schema: userAuthenticatorSchema, registry: schemaRegistry }, ownership },
+                {
+                    schema: userAuthenticatorSchema,
+                    // an included user holds a map
+                    registry: schemaRegistry,
+                    ownership,
+                },
             );
 
         const parsed = compiled.query;

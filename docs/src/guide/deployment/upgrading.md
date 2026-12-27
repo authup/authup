@@ -53,7 +53,7 @@ it counts the caller's own records alone, as before.
 `403`, to learn that it may not read a field must check for the field instead.
 An allowlist policy must name every key its callers filter or sort by. An
 application that calls `scopeQuery` or `readScoped` of `@authup/access` keeps
-the per record check unless it passes `fields`.
+the per record check unless it passes the `schema` of its rows.
 
 ### The `tls` setting of an LDAP identity provider accepts a fixed set of keys
 

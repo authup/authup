@@ -33,7 +33,6 @@ import {
     decodeQuery,
     readRequestAttributeNames,
     redactUnreachedRelations,
-    schemaRegistry,
     widenSparseRootProjection,
 } from '../../query/index.ts';
 import { assertCapabilitySubjectRealmReach } from './helpers.ts';
@@ -73,7 +72,7 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
             parsed,
             actor.permissionEvaluator,
             { name: READ_PERMISSION_NAMES },
-            { fields: { schema: clientTokenExchangeCapabilitySchema, registry: schemaRegistry } },
+            { schema: clientTokenExchangeCapabilitySchema },
         );
 
         parsed = compiled.query;

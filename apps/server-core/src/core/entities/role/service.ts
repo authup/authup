@@ -34,7 +34,6 @@ import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForS
 import {
     decodeQuery,
     readRequestAttributeNames,
-    schemaRegistry,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -61,7 +60,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(roleSchema),
-    fields: { schema: roleSchema, registry: schemaRegistry },
+    schema: roleSchema,
     clientAttributeName: 'clientId',
 };
 
