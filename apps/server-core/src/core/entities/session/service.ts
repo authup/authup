@@ -35,6 +35,7 @@ import { SESSION_FILTER_KEYS } from '../../authentication/index.ts';
 import type { ISessionService, SessionDeleteManyOptions, SessionDeleteManyResult } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     redactUnreachedRelations,
     schemaRegistry,
@@ -149,7 +150,10 @@ export class SessionService extends AbstractEntityService implements ISessionSer
                 await evaluateRecord(actor.permissionEvaluator, {
                     name: PermissionName.SESSION_READ,
                     realm: entity.realmId,
-                    data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, sessionSchema),
+                    },
                 });
             } catch (e) {
                 entity = omitWithheldAttributes(entity, e);

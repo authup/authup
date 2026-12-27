@@ -29,6 +29,7 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -191,7 +192,10 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
                 await evaluateRecord(actor.permissionEvaluator, {
                     name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
                     realm: entity.userRealmId,
-                    data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, identityProviderAccountSchema),
+                    },
                 });
             } catch (e) {
                 entity = omitWithheldAttributes(entity, e);

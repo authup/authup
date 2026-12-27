@@ -34,6 +34,7 @@ import type { IRoleRepository, IRoleService } from './types.ts';
 import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
@@ -133,7 +134,10 @@ export class RoleService extends AbstractEntityService implements IRoleService {
                 name: PERMISSION_NAMES,
                 realm: entity.realmId,
                 client: entity.clientId ?? null,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, roleSchema),
+                },
             });
         } catch (e) {
             entity = omitWithheldAttributes(entity, e);

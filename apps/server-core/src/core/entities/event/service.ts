@@ -48,6 +48,7 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
@@ -328,7 +329,10 @@ export class EventService extends AbstractEntityService implements IEventService
                 await evaluateRecord(actor.permissionEvaluator, {
                     name: PermissionName.EVENT_READ,
                     realm: entity.realmId,
-                    data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, eventSchema),
+                    },
                 });
             } catch (e) {
                 entity = omitWithheldAttributes(entity, e);

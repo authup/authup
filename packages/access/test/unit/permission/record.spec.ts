@@ -612,6 +612,14 @@ describe('a record whose attributes are withheld', () => {
         expect(entity).toEqual(record());
     });
 
+    it('removes a withheld attribute whose own name holds a dot', () => {
+        // flattened, both read `attributes.profile.private.note`
+        const entity = { id: 'u1', attributes: { profile: { 'private.note': 'x', public: 'y' } } };
+
+        expect(omitWithheldAttributes(entity, new PermissionAttributesError(['attributes.profile.private.note'])))
+            .toEqual({ id: 'u1', attributes: { profile: { public: 'y' } } });
+    });
+
     it('keeps the class of a record', () => {
         class Entity {
             id = 'u1';

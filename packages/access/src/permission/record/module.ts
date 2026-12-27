@@ -242,30 +242,43 @@ export async function evaluateRecordUpdate(
 }
 
 /**
- * The value without the property at the path, copied along the path: the
- * value given is left as it is, what the path does not touch is shared.
+ * The value without the attribute of that name, copied along the way: the
+ * value given is left as it is, what the name does not touch is shared.
+ *
+ * A name is a flattened key path, and a key may hold a dot itself: every
+ * path that reads as the name is removed (`profile.private.note` is the key
+ * `note` below `profile.private`, and the key `private.note` below
+ * `profile`).
  */
-function withoutPath<T>(value: T, segments: string[]): T {
+function withoutAttribute<T>(value: T, name: string): T {
     if (Array.isArray(value)) {
-        return value.map((item) => withoutPath(item, segments)) as T;
+        return value.map((item) => withoutAttribute(item, name)) as T;
     }
 
-    const [head, ...rest] = segments;
-
-    if (typeof head === 'undefined' || !isObject(value) || !(head in value)) {
+    if (!isObject(value)) {
         return value;
     }
 
-    // an entity instance stays one
-    const copy: Record<string, any> = Object.assign(Object.create(Object.getPrototypeOf(value)), value);
+    let copy: Record<string, any> | undefined;
 
-    if (rest.length === 0) {
-        Reflect.deleteProperty(copy, head);
-    } else {
-        copy[head] = withoutPath(copy[head], rest);
+    for (const [key, item] of Object.entries(value)) {
+        if (key === name) {
+            // an entity instance stays one
+            copy ??= Object.assign(Object.create(Object.getPrototypeOf(value)), value);
+
+            Reflect.deleteProperty(copy!, key);
+        } else if (name.startsWith(`${key}.`)) {
+            const next: unknown = withoutAttribute(item, name.substring(key.length + 1));
+
+            if (next !== item) {
+                copy ??= Object.assign(Object.create(Object.getPrototypeOf(value)), value);
+
+                copy![key] = next;
+            }
+        }
     }
 
-    return copy as T;
+    return (copy ?? value) as T;
 }
 
 /**
@@ -283,7 +296,7 @@ export function omitWithheldAttributes<T extends object>(record: T, error: unkno
     let output = record;
 
     for (const name of error.names) {
-        output = withoutPath(output, name.split('.'));
+        output = withoutAttribute(output, name);
     }
 
     return output;

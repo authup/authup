@@ -41,6 +41,7 @@ import { UserCredentialsService } from '../../authentication/credential/entities
 import type { IUserRepository, IUserService } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -222,7 +223,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                     realm: entity.realmId,
                     data: {
                         [BuiltInPolicyType.ATTRIBUTES]: entity,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, userSchema, parsed),
                     },
                 });
             } catch (e) {

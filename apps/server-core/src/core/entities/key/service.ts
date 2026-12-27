@@ -56,6 +56,7 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
@@ -156,18 +157,22 @@ export class KeyService extends AbstractEntityService implements IKeyService {
             throw new EntityNotFoundError();
         }
 
+        // Belt-and-braces null of private material (see getMany). Before the
+        // check, so the key it adds to the record is judged like any other.
+        entity.decryptionKey = null;
+
         try {
             await evaluateRecordOneOf(actor.permissionEvaluator, {
                 name: PERMISSION_NAMES,
                 realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, keySchema),
+                },
             });
         } catch (e) {
             entity = omitWithheldAttributes(entity, e);
         }
-
-        // Belt-and-braces null of private material (see getMany).
-        entity.decryptionKey = null;
 
         return entity;
     }

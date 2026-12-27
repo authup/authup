@@ -39,6 +39,7 @@ import type { IPathRepository, IPathService, PathReadOptions } from './types.ts'
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
@@ -123,7 +124,10 @@ export class PathService extends AbstractEntityService implements IPathService {
             await evaluateRecordOneOf(actor.permissionEvaluator, {
                 name: PERMISSION_NAMES,
                 realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, pathSchema),
+                },
             });
         } catch (e) {
             entity = omitWithheldAttributes(entity, e);

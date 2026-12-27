@@ -38,6 +38,7 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -187,7 +188,10 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
                 await evaluateRecord(actor.permissionEvaluator, {
                     name: PermissionName.CONSENT_READ,
                     realm: entity.realmId,
-                    data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, consentSchema),
+                    },
                 });
             } catch (e) {
                 entity = omitWithheldAttributes(entity, e);

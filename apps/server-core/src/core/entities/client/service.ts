@@ -53,6 +53,7 @@ import { CLIENT_READ_PERMISSIONS } from './constants.ts';
 import { removeClientOwnedDefinitions } from './owned.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
@@ -244,7 +245,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                     realm: entity.realmId,
                     data: {
                         [BuiltInPolicyType.ATTRIBUTES]: entity,
-                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, clientSchema, parsed),
                     },
                 });
             } catch (e) {

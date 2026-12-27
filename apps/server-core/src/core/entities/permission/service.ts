@@ -42,6 +42,7 @@ import type { IPermissionRepository, IPermissionService } from './types.ts';
 import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
@@ -158,7 +159,10 @@ export class PermissionService extends AbstractEntityService implements IPermiss
                 name: PERMISSION_NAMES,
                 realm: entity.realmId,
                 client: entity.clientId ?? null,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, permissionSchema),
+                },
             });
         } catch (e) {
             entity = omitWithheldAttributes(entity, e);

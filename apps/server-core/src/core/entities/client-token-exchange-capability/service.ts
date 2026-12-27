@@ -32,6 +32,7 @@ import {
 } from '@authup/server-kit';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
@@ -133,7 +134,10 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
             await evaluateRecordOneOf(actor.permissionEvaluator, {
                 name: READ_PERMISSION_NAMES,
                 realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, clientTokenExchangeCapabilitySchema),
+                },
             });
         } catch (e) {
             entity = omitWithheldAttributes(entity, e);

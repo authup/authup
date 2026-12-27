@@ -48,6 +48,7 @@ import { assertPolicyResource } from './resource.ts';
 import type { IPolicyRepository, IPolicyService, PolicyGetOneOptions } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     redactUnreachedRelations,
     widenToSchema,
@@ -205,7 +206,10 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 name: PERMISSION_NAMES,
                 realm: entity.realmId,
                 client: entity.clientId ?? null,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, policySchema),
+                },
             });
         } catch (e) {
             if (!isPermissionAttributesError(e)) {
@@ -230,7 +234,10 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                             name: PERMISSION_NAMES,
                             realm: node.realmId,
                             client: node.clientId ?? null,
-                            data: { [BuiltInPolicyType.ATTRIBUTES]: node },
+                            data: {
+                                [BuiltInPolicyType.ATTRIBUTES]: node,
+                                [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(node, policySchema),
+                            },
                         });
                     } catch (e) {
                         current = omitWithheldAttributes(node, e);

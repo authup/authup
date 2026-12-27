@@ -214,7 +214,10 @@ and decoding, adapters only execute.
   `omitWithheldAttributes(entity, error)`, **a copy**: a repository may hand
   out the object it caches (the session one does), so the record itself is
   never changed. A step that reads the record (a policy tree, a client
-  secret) runs before the copy is taken.
+  secret) runs before the copy is taken. The names judged are those a list
+  would (`readRecordAttributeNames`: a document column is one name). Still
+  refusing: junction, user and role attribute, session token and client
+  certificate identity reads, which judge another record.
 - **A key an attribute store serves declares no type**, so its operand
   decodes as text (`coerce: false`) and the schema's
   `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled

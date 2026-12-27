@@ -9,7 +9,6 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BuiltInPolicyType, RealmScope } from '@authup/access';
 import { Client as HTTPClient, pickEntityAPI } from '@authup/core-http-kit';
-import { isClientError } from 'hapic';
 import { EntityType, PermissionName } from '@authup/core-kit';
 import type { EntityTypeMap } from '@authup/core-kit';
 import { isObject } from '@authup/kit';
@@ -36,6 +35,7 @@ import {
     createFakePath,
     createFakeRole,
     createFakeUser,
+    expectClientError,
 } from '../../utils/index.ts';
 
 function readVariants(schema: Schema<any>): Record<string, any>[] {
@@ -69,6 +69,24 @@ const PUBLIC: string[] = [EntityType.REALM, EntityType.IDENTITY_PROVIDER];
  * holds (`attributes.<name>`), not by the columns of the row.
  */
 const OWNER_JUDGED: string[] = [EntityType.USER_ATTRIBUTE, EntityType.ROLE_ATTRIBUTE];
+
+/**
+ * The record reads that still refuse a record carrying a withheld name:
+ * a junction is judged by the rows it joins, a client certificate identity
+ * by its client, a session token by its session.
+ */
+const RECORD_REFUSING: string[] = [
+    EntityType.CLIENT_CERTIFICATE_IDENTITY,
+    EntityType.CLIENT_PERMISSION,
+    EntityType.CLIENT_ROLE,
+    EntityType.CLIENT_SCOPE,
+    EntityType.IDENTITY_PROVIDER_ROLE_MAPPING,
+    EntityType.PERMISSION_POLICY,
+    EntityType.ROLE_PERMISSION,
+    EntityType.SESSION_TOKEN,
+    EntityType.USER_PERMISSION,
+    EntityType.USER_ROLE,
+];
 
 /** The schemas no list of the client reads. */
 const UNLISTED: string[] = [EntityType.EVENT_REFERENCE];
@@ -318,8 +336,8 @@ describe('the attribute names of a list read', () => {
             // a list without a row would pass whatever it answers
             expect(total).toBeGreaterThan(0);
 
-            // The record read of a row answers the allowed name alone too, or
-            // refuses the record (a junction, a row judged by its owner).
+            // The record read of a row answers the allowed name alone too,
+            // with its id. The reads that judge another record refuse.
             const readerIds = readers.map(([,, readerId]) => readerId);
             const [row] = (await read(suite.client, name, {})).data
                 .filter((item: Record<string, any>) => [item.sub, item.actorId, item.session?.sub].every((id) => !readerIds.includes(id)));
@@ -331,21 +349,30 @@ describe('the attribute names of a list read', () => {
                     continue;
                 }
 
-                const keys = new Set<string>();
-
-                try {
-                    readValueKeys((await api.getOne(row.id)).data, '', keys);
-                } catch (e) {
-                    expect(isClientError(e) && e.response?.status, `${name} record under ${label}`).toEqual(403);
+                if (RECORD_REFUSING.includes(name)) {
+                    await expectClientError(() => api.getOne!(row.id), { status: 403 });
 
                     continue;
                 }
 
-                keys.delete(ALLOWED);
+                const { data } = await api.getOne(row.id);
+                const keys = new Set<string>();
 
-                expect([...keys], `${name} record under ${label}`).toEqual([]);
+                readValueKeys(data, '', keys);
+
+                expect([...keys], `${name} record under ${label}`).toEqual([ALLOWED]);
+                expect(data.id).toEqual(row.id);
             }
         },
         LIST_TIMEOUT,
     );
+
+    it('should answer a stored document whole to a reader allowed its column', async () => {
+        const [documentReader] = await createReader({ names: [ALLOWED, 'data'] });
+
+        const { data } = await documentReader.event.getOne(eventId);
+
+        // one field, as in a list: not judged by the keys inside it
+        expect(data).toEqual({ id: eventId, data: { changed: ['name'] } });
+    }, LIST_TIMEOUT);
 });

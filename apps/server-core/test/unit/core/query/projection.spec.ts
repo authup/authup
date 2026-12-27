@@ -19,6 +19,7 @@ import type { IQuery } from '@rapiq/core';
 import { FakePermissionEvaluator } from '@authup/server-test-kit';
 import { describe, expect, it } from 'vitest';
 import { clientSchema } from '../../../../src/core/entities/client/schema.ts';
+import { eventSchema } from '../../../../src/core/entities/event/schema.ts';
 import { roleSchema } from '../../../../src/core/entities/role/schema.ts';
 import { userSchema } from '../../../../src/core/entities/user/schema.ts';
 import { decodeQuery, schemaRegistry } from '../../../../src/core/query/index.ts';
@@ -26,6 +27,7 @@ import {
     RECORD_CHECK_FIELDS,
     ReachCheckField,
     readDefaultFieldNames,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -324,6 +326,38 @@ describe('core/query/projection', () => {
             trimReachCheckFields(rows, widened);
 
             expect(rows).toEqual([{ id: 1, realmId: null }, { id: 2, realmId: 'x' }]);
+        });
+    });
+
+    describe('readRecordAttributeNames', () => {
+        it('should name a column by its name, a stored document included', () => {
+            expect(readRecordAttributeNames({
+                id: 1,
+                name: 'a',
+                data: { reason: 'x', nested: { deep: 1 } },
+            }, eventSchema)).toEqual(['id', 'name', 'data']);
+        });
+
+        it('should name the keys of a map and the columns of a relation', () => {
+            expect(readRecordAttributeNames({
+                id: 1,
+                attributes: { salary: 1, profile: { note: 'x' } },
+                realm: { id: 2, name: 'master' },
+            }, userSchema)).toEqual(['id', 'attributes.salary', 'attributes.profile', 'realm.id', 'realm.name']);
+        });
+
+        it('should name an absent relation by its own name', () => {
+            expect(readRecordAttributeNames({ id: 1, realm: null }, userSchema)).toEqual(['id', 'realm']);
+        });
+
+        it('should leave out the columns a query loaded for the check alone', async () => {
+            const parsed = widenSparseRootProjection(await decodeQuery({ fields: 'id' }, { schema: userSchema }), userSchema);
+
+            expect(readRecordAttributeNames({
+                id: 1,
+                name: 'a',
+                email: 'a@example.com',
+            }, userSchema, parsed)).toEqual(['id']);
         });
     });
 });
