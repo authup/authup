@@ -26,6 +26,7 @@ import { isClientError, isClientErrorDueTimeout } from 'hapic';
 import { isBaseError as isQueryError, isParseError as isQueryParseError } from '@rapiq/core';
 import {
     EntityRelationLookupError,
+    isDatabaseForeignKeyViolationError,
     isDatabaseUniqueViolationError,
     readDatabaseErrorCode,
 } from 'typeorm-extension';
@@ -80,7 +81,11 @@ export function sanitizeError(input: unknown): AuthupError {
         return isEntityRelationError(input) ?
             new AuthupError({
                 code: ErrorCode.ENTITY_RELATION_INVALID,
-                message: input.message,
+                // The message for a foreign key the database refuses does not
+                // name the relation, the one of a missing reference does.
+                message: input.relation && isDatabaseForeignKeyViolationError(input.cause) ?
+                    `${input.message} Relation: ${input.relation}.` :
+                    input.message,
                 stack: input.stack,
             }) :
             new ValidationError({ message: input.message, stack: input.stack });

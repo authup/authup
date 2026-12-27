@@ -82,7 +82,7 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
         // asking, so a console computes the identical issuer with no
         // server-core anywhere. That is what lets a console stand alone.
         resolve: ({ value, get }) => derivePublicUrl(
-            value as string | undefined,
+            value,
             get('core.host') as string,
             get('core.port') as number,
             get('env') as string,
@@ -99,7 +99,7 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
         // deployment answers at one address from both sides. It resolves
         // rather than defaults because `publicUrl` is itself derived, and a
         // static default cannot read another key.
-        resolve: ({ value, get }) => (value as string | undefined) || get('publicUrl') as string,
+        resolve: ({ value, get }) => value || get('publicUrl') as string,
         env: EnvironmentVariable.INTERNAL_URL,
         readEnv: readEnvString,
     },
@@ -121,7 +121,7 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
         // origins: server-core builds its client redirect allowlist from this
         // and the account console matches its `ref` back link against it, and
         // neither may depend on the other having normalized first.
-        resolve: ({ value, get }) => resolveTrustedOrigins(value as string[] | undefined, get('env') as string),
+        resolve: ({ value, get }) => resolveTrustedOrigins(value, get('env') as string),
         env: EnvironmentVariable.TRUSTED_ORIGINS,
         readEnv: readEnvArray,
     },
