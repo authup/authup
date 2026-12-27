@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isObject } from '@authup/kit';
+import { flattenObject, isObject } from '@authup/kit';
 import { BuiltInPolicyType, PolicyData } from '../../policy/index.ts';
-import { isPermissionError } from '../error/index.ts';
+import { PermissionAttributesError, isPermissionError } from '../error/index.ts';
 import type { IPermissionEvaluator, PermissionEvaluationContext } from '../evaluator/index.ts';
 import type {
     RecordEvaluationContext,
@@ -81,6 +81,81 @@ function buildEvaluationContext(ctx: RecordEvaluationContext): PermissionEvaluat
     };
 }
 
+type Evaluate = (ctx: PermissionEvaluationContext) => Promise<void>;
+
+/**
+ * The attribute names a refused evaluation judged, which an attribute names
+ * policy withholds although the actor reaches the record: the record passes
+ * once no name is judged, and each name is then judged on its own. Undefined
+ * when no name was judged, or the record is out of reach whatever the names.
+ */
+async function readWithheldAttributeNames(evaluate: Evaluate, ctx: PermissionEvaluationContext): Promise<string[] | undefined> {
+    const data = ctx.data ?? new PolicyData();
+
+    let names: unknown;
+
+    if (data.has(BuiltInPolicyType.ATTRIBUTE_NAMES)) {
+        names = data.get(BuiltInPolicyType.ATTRIBUTE_NAMES);
+    } else if (data.has(BuiltInPolicyType.ATTRIBUTES)) {
+        const attributes: unknown = data.get(BuiltInPolicyType.ATTRIBUTES);
+
+        names = isObject(attributes) ? Object.keys(flattenObject(attributes)) : [];
+    }
+
+    if (!Array.isArray(names) || names.length === 0) {
+        return undefined;
+    }
+
+    const judge = (list: string[]) => {
+        const next = data.clone();
+
+        next.set(BuiltInPolicyType.ATTRIBUTE_NAMES, list);
+
+        return asPredicate(() => evaluate({ ...ctx, data: next }));
+    };
+
+    if (!await judge([])) {
+        return undefined;
+    }
+
+    const withheld: string[] = [];
+
+    for (const name of names) {
+        if (typeof name === 'string' && !await judge([name])) {
+            withheld.push(name);
+        }
+    }
+
+    return withheld;
+}
+
+/**
+ * Run a record evaluation. A refusal caused by an attribute names policy
+ * alone is raised as a {@link PermissionAttributesError} naming the withheld
+ * attributes.
+ */
+async function evaluateOrExplain(evaluate: Evaluate, ctx: PermissionEvaluationContext): Promise<void> {
+    try {
+        await evaluate(ctx);
+    } catch (error) {
+        if (!isPermissionError(error)) {
+            throw error;
+        }
+
+        const names = await readWithheldAttributeNames(evaluate, ctx);
+
+        if (!names) {
+            throw error;
+        }
+
+        throw new PermissionAttributesError(names, {
+            message: error.message,
+            code: error.code,
+            issues: error.issues,
+        });
+    }
+}
+
 /**
  * Throws a permission error unless `name` passes for the record: each grant's
  * `realm_scope` is matched against the record's realm and its policies are
@@ -91,7 +166,7 @@ export async function evaluateRecord(
     evaluator: IPermissionEvaluator,
     ctx: RecordEvaluationContext,
 ): Promise<void> {
-    await evaluator.evaluate(buildEvaluationContext(ctx));
+    await evaluateOrExplain((input) => evaluator.evaluate(input), buildEvaluationContext(ctx));
 }
 
 /** {@link evaluateRecord} where ANY of the names suffices, like `evaluateOneOf()`. */
@@ -99,7 +174,7 @@ export async function evaluateRecordOneOf(
     evaluator: IPermissionEvaluator,
     ctx: RecordEvaluationContext,
 ): Promise<void> {
-    await evaluator.evaluateOneOf(buildEvaluationContext(ctx));
+    await evaluateOrExplain((input) => evaluator.evaluateOneOf(input), buildEvaluationContext(ctx));
 }
 
 async function asPredicate(fn: () => Promise<void>): Promise<boolean> {
@@ -125,7 +200,7 @@ export async function reachesRecord(
     evaluator: IPermissionEvaluator,
     ctx: RecordEvaluationContext,
 ): Promise<boolean> {
-    return asPredicate(() => evaluateRecord(evaluator, ctx));
+    return asPredicate(() => evaluator.evaluate(buildEvaluationContext(ctx)));
 }
 
 /** {@link evaluateRecordOneOf} as a predicate, like {@link reachesRecord}. */
@@ -133,7 +208,7 @@ export async function reachesRecordOneOf(
     evaluator: IPermissionEvaluator,
     ctx: RecordEvaluationContext,
 ): Promise<boolean> {
-    return asPredicate(() => evaluateRecordOneOf(evaluator, ctx));
+    return asPredicate(() => evaluator.evaluateOneOf(buildEvaluationContext(ctx)));
 }
 
 /**
@@ -164,4 +239,60 @@ export async function evaluateRecordUpdate(
         clientId: ctx.clientId,
         options: ctx.options,
     });
+}
+
+/**
+ * The value without the attribute of that name, copied along the way: the
+ * value given is left as it is, what the name does not touch is shared.
+ *
+ * A name is a flattened key path, and a key may hold a dot itself: every
+ * path that reads as the name is removed (`profile.private.note` is the key
+ * `note` below `profile.private`, and the key `private.note` below
+ * `profile`).
+ */
+function withoutAttribute<T>(value: T, name: string): T {
+    if (Array.isArray(value)) {
+        return value.map((item) => withoutAttribute(item, name)) as T;
+    }
+
+    if (!isObject(value)) {
+        return value;
+    }
+
+    let copy: Record<string, any> | undefined;
+
+    for (const [key, item] of Object.entries(value)) {
+        if (key === name) {
+            // an entity instance stays one
+            copy ??= Object.assign(Object.create(Object.getPrototypeOf(value)), value);
+
+            Reflect.deleteProperty(copy!, key);
+        } else if (name.startsWith(`${key}.`)) {
+            const next: unknown = withoutAttribute(item, name.substring(key.length + 1));
+
+            if (next !== item) {
+                copy ??= Object.assign(Object.create(Object.getPrototypeOf(value)), value);
+
+                copy![key] = next;
+            }
+        }
+    }
+
+    return (copy ?? value) as T;
+}
+
+/**
+ * A copy of the record without the attributes of those names (flattened key
+ * paths, as a {@link PermissionAttributesError} names the ones withheld
+ * from an actor). The record given is never changed: a repository may hand
+ * out the object it caches. What no name touches is shared with it.
+ */
+export function omitRecordAttributes<T extends object>(record: T, names: string[]): T {
+    let output = record;
+
+    for (const name of names) {
+        output = withoutAttribute(output, name);
+    }
+
+    return output;
 }

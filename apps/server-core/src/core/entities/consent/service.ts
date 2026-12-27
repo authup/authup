@@ -10,6 +10,8 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
 import {
@@ -37,6 +39,7 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -171,7 +174,7 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
     }
 
     async getOne(id: string, actor: ActorContext, options: ConsentServiceReadOptions = {}): Promise<Consent> {
-        const entity = await this.repository.findOneById(id);
+        let entity = await this.repository.findOneById(id);
 
         if (!entity || (options.realmId && entity.realmId !== options.realmId)) {
             // A realm mismatch on the nested mount fails as not-found (no
@@ -181,11 +184,23 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
 
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.CONSENT_READ });
-            await evaluateRecord(actor.permissionEvaluator, {
-                name: PermissionName.CONSENT_READ,
-                realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-            });
+
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.CONSENT_READ,
+                    realm: entity.realmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, consentSchema),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                entity = omitRecordAttributes(entity, e.names);
+            }
         }
 
         return entity;

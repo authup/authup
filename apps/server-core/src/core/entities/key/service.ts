@@ -12,6 +12,8 @@ import {
     appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -55,6 +57,7 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
@@ -149,20 +152,32 @@ export class KeyService extends AbstractEntityService implements IKeyService {
     ): Promise<Key> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
+        let entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
-
-        // Belt-and-braces null of private material (see getMany).
+        // Belt-and-braces null of private material (see getMany). Before the
+        // check, so the key it adds to the record is judged like any other.
         entity.decryptionKey = null;
+
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, keySchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
+
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }

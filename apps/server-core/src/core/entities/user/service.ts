@@ -8,18 +8,16 @@
 import type { ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
-    compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecordOneOf,
-    redactGatedFields,
     scopeQuery,
 } from '@authup/access';
 import { ValidatorGroup, isUUID } from '@authup/kit';
 import { EntityNotFoundError, InternalError, ValidationError } from '@authup/errors';
 import {
-    Fields,
-    Query,
     eq,
 } from '@rapiq/core';
 import type { IQuery } from '@rapiq/core';
@@ -44,6 +42,7 @@ import { UserCredentialsService } from '../../authentication/credential/entities
 import type { IUserRepository, IUserService } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -198,24 +197,16 @@ export class UserService extends AbstractEntityService implements IUserService {
 
         // the record check below reads the whole default row, also when the
         // key turns out not to name the actor's own row
-        const decoded = await decodeQuery(query, {
-            schema: userSchema,
-            parameters: ['fields', 'relations'],
-            actor,
-        });
-
-        // Which fields of the record the actor may read, settled on a copy
-        // of the fields: the record is fetched and checked whole first. Any
-        // reach but `post` settles the attribute names policies.
-        const gated = new Query({ fields: new Fields([...decoded.fields.value]) });
-        const reach = await compileQueryReach(gated, actor.permissionEvaluator, { name: permissionNames }, {
-            schema: userSchema,
-            ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null,
-        });
-        const isGated = reach.verdict !== 'post';
-
-        const parsed = widenSparseRootProjection(decoded, userSchema, ['realmId', 'id']);
-        const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
+        const parsed = widenSparseRootProjection(
+            await decodeQuery(query, {
+                schema: userSchema,
+                parameters: ['fields', 'relations'],
+                actor,
+            }),
+            userSchema,
+            ['realmId', 'id'],
+        );
+        let entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -227,17 +218,21 @@ export class UserService extends AbstractEntityService implements IUserService {
         }
 
         if (!isMe) {
-            await evaluateRecordOneOf(actor.permissionEvaluator, {
-                name: permissionNames,
-                realm: entity.realmId,
-                data: {
-                    [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: isGated ? [] : readRequestAttributeNames(entity, parsed),
-                },
-            });
+            try {
+                await evaluateRecordOneOf(actor.permissionEvaluator, {
+                    name: permissionNames,
+                    realm: entity.realmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, userSchema, parsed),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
 
-            if (isGated) {
-                redactGatedFields(gated, [entity]);
+                entity = omitRecordAttributes(entity, e.names);
             }
         }
 

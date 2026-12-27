@@ -9,6 +9,8 @@ import {
     BuiltInPolicyType,
     evaluateRecord,
     evaluateRecordOneOf,
+    isPermissionAttributesError,
+    omitRecordAttributes,
 } from '@authup/access';
 import type { IdentityProvider, IdentityProviderProtocol } from '@authup/core-kit';
 import {
@@ -23,7 +25,10 @@ import { ValidatorGroup, isUUID } from '@authup/kit';
 import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import { AbstractEntityService } from '@authup/server-kit';
-import { decodeQuery } from '../../query/index.ts';
+import {
+    decodeQuery,
+    readRecordAttributeNames,
+} from '../../query/index.ts';
 import { findOneByIdOrNameKey } from '../id-or-name.ts';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import { identityProviderSchema } from './schema.ts';
@@ -79,17 +84,28 @@ export class IdentityProviderService extends AbstractEntityService implements II
         actor: ActorContext,
         options?: RealmReadOptions,
     ): Promise<IdentityProvider> {
-        const entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
+        let entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: READ_PERMISSION_NAMES,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: READ_PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, identityProviderSchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
+
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }

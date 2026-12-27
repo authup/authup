@@ -6,6 +6,7 @@
  */
 
 import { ErrorCode, isAuthupError, matchesInstanceof } from '@authup/errors';
+import { PERMISSION_ATTRIBUTES_ERROR_INSTANCE, type PermissionAttributesError } from './attributes.ts';
 import { PERMISSION_ERROR_INSTANCE, type PermissionError } from './module.ts';
 
 export function isPermissionError(input: unknown): input is PermissionError {
@@ -20,4 +21,8 @@ export function isPermissionError(input: unknown): input is PermissionError {
     return input.code === ErrorCode.PERMISSION_NOT_FOUND ||
         input.code === ErrorCode.PERMISSION_DENIED ||
         input.code === ErrorCode.PERMISSION_EVALUATION_FAILED;
+}
+
+export function isPermissionAttributesError(input: unknown): input is PermissionAttributesError {
+    return matchesInstanceof(input, PERMISSION_ATTRIBUTES_ERROR_INSTANCE);
 }

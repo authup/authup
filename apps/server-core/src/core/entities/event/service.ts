@@ -12,6 +12,8 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecord,
     scopeQuery,
 } from '@authup/access';
@@ -47,6 +49,7 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
@@ -314,7 +317,7 @@ export class EventService extends AbstractEntityService implements IEventService
     }
 
     async getOne(id: string, actor: ActorContext, options: EventServiceReadOptions = {}): Promise<Event> {
-        const entity = await this.repository.findOneById(id);
+        let entity = await this.repository.findOneById(id);
 
         if (!entity || (options.realmId && entity.realmId !== options.realmId)) {
             throw new EntityNotFoundError();
@@ -322,11 +325,23 @@ export class EventService extends AbstractEntityService implements IEventService
 
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.EVENT_READ });
-            await evaluateRecord(actor.permissionEvaluator, {
-                name: PermissionName.EVENT_READ,
-                realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-            });
+
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.EVENT_READ,
+                    realm: entity.realmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, eventSchema),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                entity = omitRecordAttributes(entity, e.names);
+            }
         }
 
         return entity;

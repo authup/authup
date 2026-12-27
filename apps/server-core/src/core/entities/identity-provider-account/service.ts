@@ -10,6 +10,8 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
 import { EntityNotFoundError } from '@authup/errors';
@@ -28,6 +30,7 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -175,7 +178,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         actor: ActorContext,
         options: IdentityProviderAccountServiceReadOptions = {},
     ): Promise<IdentityProviderAccount> {
-        const entity = await this.repository.findOneById(id);
+        let entity = await this.repository.findOneById(id);
 
         if (!entity || (options.realmId && entity.userRealmId !== options.realmId)) {
             // A realm mismatch on the nested mount fails as not-found (no
@@ -185,11 +188,23 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
 
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ });
-            await evaluateRecord(actor.permissionEvaluator, {
-                name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
-                realm: entity.userRealmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-            });
+
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
+                    realm: entity.userRealmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, identityProviderAccountSchema),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                entity = omitRecordAttributes(entity, e.names);
+            }
         }
 
         return entity;

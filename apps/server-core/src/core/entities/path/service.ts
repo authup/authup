@@ -11,6 +11,8 @@ import {
     appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -38,6 +40,7 @@ import type { IPathRepository, IPathService, PathReadOptions } from './types.ts'
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
@@ -116,13 +119,24 @@ export class PathService extends AbstractEntityService implements IPathService {
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.findOneByKeyOrFail(id, options);
+        let entity = await this.findOneByKeyOrFail(id, options);
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, pathSchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
+
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }

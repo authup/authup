@@ -11,6 +11,8 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
 import { ValidatorGroup } from '@authup/kit';
@@ -102,6 +104,7 @@ import type {
 import type { WebauthnContext } from './webauthn.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     redactUnreachedRelations,
     schemaRegistry,
@@ -304,18 +307,31 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         actor: ActorContext,
         options: { userId?: string } = {},
     ): Promise<UserAuthenticator> {
-        const entity = await this.resolveOne(id, options.userId);
+        // sanitized before the check, so the keys it blanks are judged like any other
+        let entity = this.sanitize(await this.resolveOne(id, options.userId));
 
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_AUTHENTICATOR_READ });
-            await evaluateRecord(actor.permissionEvaluator, {
-                name: PermissionName.USER_AUTHENTICATOR_READ,
-                realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-            });
+
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.USER_AUTHENTICATOR_READ,
+                    realm: entity.realmId,
+                    data: {
+                        [BuiltInPolicyType.ATTRIBUTES]: entity,
+                        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, userAuthenticatorSchema),
+                    },
+                });
+            } catch (e) {
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                entity = omitRecordAttributes(entity, e.names);
+            }
         }
 
-        return this.sanitize(entity);
+        return entity;
     }
 
     protected async resolveOne(id: string, userId?: string): Promise<UserAuthenticator> {

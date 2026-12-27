@@ -18,6 +18,8 @@ import {
     RealmScope,
     evaluateRecord,
     evaluateRecordOneOf,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -41,6 +43,7 @@ import type { IPermissionRepository, IPermissionService } from './types.ts';
 import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
@@ -146,18 +149,29 @@ export class PermissionService extends AbstractEntityService implements IPermiss
             realmRepository: this.realmRepository,
             clientRepository: this.clientRepository,
         }, options);
-        const entity = row ? await this.repository.findOneById(row.id) : null;
+        let entity = row ? await this.repository.findOneById(row.id) : null;
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            client: entity.clientId ?? null,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                client: entity.clientId ?? null,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, permissionSchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
+
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }

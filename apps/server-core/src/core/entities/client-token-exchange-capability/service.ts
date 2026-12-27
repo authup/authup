@@ -11,6 +11,8 @@ import {
     compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecordOneOf,
 } from '@authup/access';
 import {
@@ -31,6 +33,7 @@ import {
 } from '@authup/server-kit';
 import {
     decodeQuery,
+    readRecordAttributeNames,
     readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
@@ -122,17 +125,28 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
     ): Promise<ClientTokenExchangeCapability> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: READ_PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneBy({ id });
+        let entity = await this.repository.findOneBy({ id });
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: READ_PERMISSION_NAMES,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: READ_PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRecordAttributeNames(entity, clientTokenExchangeCapabilitySchema),
+                },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
+
+            entity = omitRecordAttributes(entity, e.names);
+        }
 
         return entity;
     }

@@ -39,9 +39,10 @@ field:
   `tls`) is one field. A policy withholds it by the name of the column, no
   longer by a key inside the document (`data.changed`).
 
-The same holds for a single user or client record: a withheld field is left
-out, where the read was refused with a `403` before. Other record reads still
-refuse a record that carries a withheld field.
+The same holds for a single record: a withheld field is left out of it, where
+the read was refused with a `403` before. Reads of a junction record (a
+user's role, a role's permission, ...), of a user or role attribute, of a
+session token and of a client certificate identity still refuse.
 
 Still decided per record, with every key of it: a read of the whole
 `attributes` map, a withheld field of an included

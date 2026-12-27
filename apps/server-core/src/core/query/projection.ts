@@ -164,6 +164,38 @@ export function widenToSchema(schema: Schema<any>): (query: IQuery, retain: stri
 }
 
 /**
+ * The attribute names a record read answers, as a list read of the schema
+ * names them: a column by its name (a stored document too, never the keys
+ * inside it), a map the schema allows by its keys (`attributes.salary`) and
+ * a loaded relation by its columns (`realm.name`, or `realm` when absent).
+ * With the `query` of the read, the {@link ReachCheckField} columns loaded
+ * for the check alone are left out.
+ */
+export function readRecordAttributeNames(row: Record<string, any>, schema: Schema<any>, query?: IQuery): string[] {
+    const added = (query?.fields?.value ?? [])
+        .filter((field) => field instanceof ReachCheckField)
+        .map((field) => field.name);
+
+    const names: string[] = [];
+
+    for (const [key, value] of Object.entries(row)) {
+        if (added.includes(key)) {
+            continue;
+        }
+
+        const isNamespace = schema.fields.allowed.includes(`${key}.*`) || schema.hasRelationDeclaration(key);
+
+        if (isNamespace && isObject(value)) {
+            names.push(...Object.keys(value).map((item) => `${key}.${item}`));
+        } else {
+            names.push(key);
+        }
+    }
+
+    return names;
+}
+
+/**
  * The attribute names a request reads of the row: the flattened keys the
  * response carries (without the {@link ReachCheckField} columns of the
  * query) and the keys the query filters and sorts by, since the match tells
