@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { isEntityDeadlockError } from 'repoly';
 import { Brackets, In } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import { isDatabaseLockConflictError, isRowLockSupported } from 'typeorm-extension';
@@ -167,7 +168,9 @@ export async function runPathTransaction<R>(
         try {
             return await manager.connection.transaction(fn);
         } catch (e) {
-            if (!isDatabaseLockConflictError(e)) {
+            // a write of the repository answers a deadlock with the error of
+            // repoly, a query builder with the one of the driver
+            if (!isEntityDeadlockError(e) && !isDatabaseLockConflictError(e)) {
                 throw e;
             }
 

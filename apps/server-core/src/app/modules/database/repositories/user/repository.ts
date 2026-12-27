@@ -109,7 +109,10 @@ export class UserRepositoryAdapter extends EntityRepositoryAdapter<User> impleme
         });
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new UserRepositoryAdapter({
             repository: manager.getRepository(UserEntity),
             realmRepository: manager.getRepository(RealmEntity),

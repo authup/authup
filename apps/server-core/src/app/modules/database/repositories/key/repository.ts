@@ -382,7 +382,10 @@ export class KeyRepositoryAdapter extends EntityRepositoryAdapter<KeyEntity> imp
         return this.repository.maximum('priority', { realmId, use: use as `${JWKUse}` });
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new KeyRepositoryAdapter(manager, {
             secretsCipher: this.secretsCipher,
             logger: this.logger,

@@ -212,7 +212,10 @@ export class IdentityProviderRepositoryAdapter extends EntityRepositoryAdapter<I
         }
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new IdentityProviderRepositoryAdapter({
             repository: manager.getRepository(IdentityProviderEntity),
             realmRepository: manager.getRepository(RealmEntity),

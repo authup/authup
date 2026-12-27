@@ -152,7 +152,10 @@ export class RealmRepositoryAdapter extends EntityRepositoryAdapter<Realm> imple
         return entity;
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new RealmRepositoryAdapter(manager.getRepository(RealmEntity), this.cache) as this;
 
         instance.options = { ...this.options, lock };

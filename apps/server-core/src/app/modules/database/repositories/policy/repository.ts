@@ -104,7 +104,7 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
 
             await this.saveNode(repository, entity);
             await updateClosureTable(repository, entity, manager);
-        });
+        }, { strict: false });
 
         return entity;
     }
@@ -220,7 +220,7 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
     /**
      * Removes the subtree deepest first, each policy after its own
      * dependents, so no row of it is left to the database cascade. In one
-     * transaction (none on better-sqlite3): a refused policy keeps the tree.
+     * transaction: a refused policy keeps the tree.
      */
     async deleteFromTree(entity: Policy): Promise<void> {
         await this.transaction((repository) => repository.removeTree(entity));
@@ -237,7 +237,10 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
         }
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new PolicyRepositoryAdapter({
             repository: new PolicyRepository(manager),
             realmRepository: manager.getRepository(RealmEntity),

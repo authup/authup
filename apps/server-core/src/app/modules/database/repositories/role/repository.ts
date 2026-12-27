@@ -62,7 +62,10 @@ export class RoleRepositoryAdapter extends EntityRepositoryAdapter<Role> impleme
         return results.flat();
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new RoleRepositoryAdapter({
             repository: manager.getRepository(RoleEntity),
             realmRepository: manager.getRepository(RealmEntity),

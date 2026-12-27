@@ -16,7 +16,12 @@ import {
     ParseError,
     SchemaError,
 } from '@rapiq/core';
-import { EntityConflictError, EntityNotFoundError, EntityValidationError } from 'repoly';
+import {
+    EntityConflictError,
+    EntityNotFoundError,
+    EntityRelationError,
+    EntityValidationError,
+} from 'repoly';
 import { QueryFailedError } from 'typeorm';
 import { EntityRelationLookupError } from 'typeorm-extension';
 import { describeError, sanitizeError } from '../../../src/utils/index.ts';
@@ -103,9 +108,17 @@ describe('src/utils/error', () => {
             ['a refused value', new EntityValidationError('The value is too long.'), ErrorCode.BAD_REQUEST],
             [
                 'a reference naming no row',
-                new EntityValidationError({
+                new EntityRelationError({
                     message: 'The user does not exist.',
                     cause: EntityRelationLookupError.notFound('user', ['userId']),
+                }),
+                ErrorCode.ENTITY_RELATION_INVALID,
+            ],
+            [
+                'a violated foreign key',
+                new EntityRelationError({
+                    entity: 'role',
+                    cause: new QueryFailedError('DELETE ...', [], Object.assign(new Error('violates foreign key'), { code: '23503' })),
                 }),
                 ErrorCode.ENTITY_RELATION_INVALID,
             ],
