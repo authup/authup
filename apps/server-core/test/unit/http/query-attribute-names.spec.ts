@@ -43,8 +43,8 @@ type Variant = {
 
 function readVariants(schema: Schema<any>): Variant[] {
     const variants: Variant[] = [{
-        label: 'unprojected', 
-        raw: {}, 
+        label: 'unprojected',
+        raw: {},
         query: {},
     }];
 
