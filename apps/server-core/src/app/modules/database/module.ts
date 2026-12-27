@@ -21,6 +21,7 @@ import {
     hasDatabase,
 } from 'typeorm-extension';
 import {
+    CommittedEventHandler,
     DataSourceOptionsBuilder,
     EntitySubscriber,
     EventEntity,
@@ -295,8 +296,15 @@ export class DatabaseModule implements IModule {
                 this.eventRedisClient = client;
             }
 
-            publisher.register(new DomainEventRedisHandler(client));
-            publisher.register(new DomainEventSocketHandler(client));
+            const realtimePublisher = new DomainEventPublisher({ logger });
+
+            realtimePublisher.register(new DomainEventRedisHandler(client));
+            realtimePublisher.register(new DomainEventSocketHandler(client));
+
+            const handler = new CommittedEventHandler(realtimePublisher);
+
+            publisher.register(handler);
+            dataSource.subscribers.push(handler);
         }
 
         if (config.eventLogEnabled && config.eventLogEntityEnabled) {
