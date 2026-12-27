@@ -143,6 +143,21 @@ before the change stops working.
 `userAdminPassword` is read like a provisioned password: a value that is a
 bcrypt hash is stored as it is instead of being hashed again.
 
+### A session revocation that fails half way is finished later
+
+**Migration.** The new table `auth_session_revocations` holds a row while the sessions of a
+user or client are being ended after a new password, a deactivation or a first
+authenticator. The OAuth2 cleaner retries what is left once a minute.
+
+**Action required:** when the sweeps run in a [worker](./worker.md) of their own, give it the
+same `PUBLIC_URL` and `SECRETS_ENCRYPTION_KEY` as the API. It signs the back-channel logout
+tokens of a retried revocation.
+
+### Realtime events follow the commit
+
+The entity events on Redis and the socket are published once the write is committed, and not
+at all when it is rolled back. A consumer that reads the entity on a message sees the new state.
+
 ### A grant policy on users and roles also decides their custom attributes
 
 A policy on a `user_read`, `user_update`, `role_read`, `role_update` or

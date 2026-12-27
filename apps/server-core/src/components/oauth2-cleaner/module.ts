@@ -10,6 +10,7 @@ import type { IScheduledComponent } from 'hubwire';
 import { defineScheduledComponent } from 'hubwire';
 import type { Session } from '@authup/core-kit';
 import type { DataSource } from 'typeorm';
+import type { ISessionManager } from '../../core/index.ts';
 import { SessionEntity } from '../../adapters/database/domains/index.ts';
 import { SessionRepository } from '../../app/modules/authentication/repositories/session.ts';
 import { SessionTokenRepositoryAdapter } from '../../app/modules/oauth2/repositories/session-token/repository.ts';
@@ -17,6 +18,7 @@ import { SessionTokenRepositoryAdapter } from '../../app/modules/oauth2/reposito
 export function createOAuth2CleanerComponent(
     dataSource: DataSource,
     cache: ICache,
+    sessionManager: Pick<ISessionManager, 'retryRevocations'>,
     logger?: Logger,
 ) : IScheduledComponent {
     // Both sweeps run through the repository layer, which owns the
@@ -49,6 +51,12 @@ export function createOAuth2CleanerComponent(
             }
 
             await sessionRepository.deleteExpired(isoDate);
+
+            if (signal.aborted) {
+                return;
+            }
+
+            await sessionManager.retryRevocations();
         },
     });
 }

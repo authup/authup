@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+export * from './committed-event-handler.ts';
 export * from './module.ts';
 export * from './primary-key/index.ts';
 export * from './types.ts';

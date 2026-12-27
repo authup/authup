@@ -251,8 +251,13 @@ export function renderCompose(answers: Answers, version: string): Rendered {
                 image,
                 restart,
                 ...dependsOnBlock,
-                // the worker needs no url of its own; without one the CLI derives it and warns on every start
-                ...block('environment', [env('PUBLIC_URL', answers.publicUrl), ...dbEnv]),
+                // the worker signs the logout tokens of a revocation it finishes: the issuer is the public url
+                ...block('environment', [
+                    env('PUBLIC_URL', answers.publicUrl),
+                    ...dbEnv,
+                    '# the same key as above, once it is set there',
+                    '# - "SECRETS_ENCRYPTION_KEY=<base64 32 bytes>"',
+                ]),
                 'command: start worker',
             ]),
         );

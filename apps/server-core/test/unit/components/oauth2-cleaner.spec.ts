@@ -37,6 +37,7 @@ describe('components/oauth2-cleaner', () => {
         }),
     } as unknown as DataSource;
     const cache = {} as ICache;
+    const sessionManager = { retryRevocations: vi.fn(async () => undefined) };
 
     beforeEach(() => {
         findMock.mockReset();
@@ -54,7 +55,7 @@ describe('components/oauth2-cleaner', () => {
     });
 
     it('should sweep immediately, per minute, and stop on stop()', async () => {
-        const component = createOAuth2CleanerComponent(dataSource, cache);
+        const component = createOAuth2CleanerComponent(dataSource, cache, sessionManager);
 
         await component.start();
 
@@ -69,6 +70,18 @@ describe('components/oauth2-cleaner', () => {
         expect(findMock).toHaveBeenCalledTimes(4);
     });
 
+    it('should retry the pending session revocations on every pass', async () => {
+        sessionManager.retryRevocations.mockClear();
+
+        const component = createOAuth2CleanerComponent(dataSource, cache, sessionManager);
+
+        await component.start();
+        await vi.advanceTimersByTimeAsync(60_000);
+        await component.stop();
+
+        expect(sessionManager.retryRevocations).toHaveBeenCalledTimes(2);
+    });
+
     it('should sweep both tables through the batched delete-by-id path', async () => {
         // The regression this guards: a predicate DELETE over the whole
         // expired set, on the two tables that grow fastest. Each table must
@@ -79,7 +92,7 @@ describe('components/oauth2-cleaner', () => {
             .mockResolvedValueOnce([{ id: 'session-a' }]);
         deleteMock.mockResolvedValue({ affected: 1 });
 
-        const component = createOAuth2CleanerComponent(dataSource, cache);
+        const component = createOAuth2CleanerComponent(dataSource, cache, sessionManager);
 
         await component.start();
         await component.stop();
@@ -102,7 +115,7 @@ describe('components/oauth2-cleaner', () => {
         // fatal on modern node. The next tick must simply retry.
         findMock.mockRejectedValueOnce(new Error('connection lost'));
 
-        const component = createOAuth2CleanerComponent(dataSource, cache);
+        const component = createOAuth2CleanerComponent(dataSource, cache, sessionManager);
 
         await component.start();
         expect(findMock).toHaveBeenCalledTimes(1);
@@ -121,7 +134,7 @@ describe('components/oauth2-cleaner', () => {
 
         findMock.mockImplementation(() => gate);
 
-        const component = createOAuth2CleanerComponent(dataSource, cache);
+        const component = createOAuth2CleanerComponent(dataSource, cache, sessionManager);
 
         const started = component.start();
 
@@ -138,7 +151,7 @@ describe('components/oauth2-cleaner', () => {
     });
 
     it('should tolerate stop() without a prior start()', async () => {
-        const component = createOAuth2CleanerComponent(dataSource, cache);
+        const component = createOAuth2CleanerComponent(dataSource, cache, sessionManager);
 
         await expect(component.stop()).resolves.toBeUndefined();
         await flushMicrotasks();

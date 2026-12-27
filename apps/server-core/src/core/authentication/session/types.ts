@@ -16,6 +16,48 @@ export type SessionOwner = {
 };
 
 /**
+ * A revocation of every session of a subject, stored until it is complete.
+ * It covers the sessions that existed when it was recorded, so one opened
+ * afterwards is left alone.
+ */
+export type SessionRevocation = SessionOwner & {
+    id: string,
+    /**
+     * The session that is kept (the one the subject caused it from).
+     */
+    keptSessionId: string | null,
+    /**
+     * The sessions an earlier attempt could not end. They are retried whatever
+     * their age, and after their row is gone: a cached copy may be left.
+     */
+    failedSessionIds: string[] | null,
+    createdAt: string,
+};
+
+/**
+ * A repository whose writes can end the sessions of a subject.
+ */
+export interface ISessionRevocationRecorder {
+    /**
+     * Record that the sessions of the subject have to end. Called in the
+     * transaction of the write that causes it, so neither is stored without
+     * the other; `ISessionManager.completeRevocation` runs after it.
+     */
+    recordSessionRevocation(owner: SessionOwner, keptSessionId?: string): Promise<SessionRevocation>;
+}
+
+export interface ISessionRevocationRepository {
+    /**
+     * Every pending revocation, the oldest first.
+     */
+    findAll(): Promise<SessionRevocation[]>;
+
+    updateFailedSessionIds(id: string, failedSessionIds: string[]): Promise<void>;
+
+    removeById(id: string): Promise<void>;
+}
+
+/**
  * Filter keys a session query (list + bulk revoke) may target. Shared by the
  * repository's rapiq `filters.allowed` and the service's "is this a targeted
  * bulk revoke?" discriminator, so the two can never drift.
@@ -152,6 +194,10 @@ export type SessionManagerContext = {
     options: SessionManagerOptions,
     repository: ISessionRepository,
     /**
+     * Where the pending revocations are read and cleared.
+     */
+    revocationRepository?: ISessionRevocationRepository,
+    /**
      * Notified on every revoke (plan 064: the OAuth2 back-channel logout).
      * Optional so a fake-backed spec constructs the manager without one.
      */
@@ -227,6 +273,20 @@ export interface ISessionManager {
      * @param exceptId
      */
     revokeByOwner(owner: SessionOwner, exceptId?: string): Promise<string[]>;
+
+    /**
+     * Carry out a recorded revocation once its write committed, and clear it.
+     * Never fails: what is left is logged and retried by `retryRevocations`.
+     *
+     * @param revocation
+     */
+    completeRevocation(revocation: SessionRevocation): Promise<void>;
+
+    /**
+     * Carry out the revocations that did not complete, each for the sessions
+     * that existed when it was recorded and those an earlier attempt failed on.
+     */
+    retryRevocations(): Promise<void>;
 
     /**
      * Revoke sessions in bounded batches (SESSION_REVOKE_CONCURRENCY), each

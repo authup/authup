@@ -19,10 +19,12 @@ import {
 import { CacheInjectionKey } from '../../../../../src/app/modules/cache/index.ts';
 import { ComponentsModule } from '../../../../../src/app/modules/components/index.ts';
 import type { Config } from '../../../../../src/app/modules/config/index.ts';
+import { AuthenticationInjectionKey } from '../../../../../src/app/modules/authentication/index.ts';
 import { ConfigInjectionKey } from '../../../../../src/app/modules/config/index.ts';
 import { normalizeConfig } from '../../../../../src/app/modules/config/read.ts';
 import { DatabaseInjectionKey } from '../../../../../src/app/modules/database/index.ts';
 import { LoggerInjectionKey } from '../../../../../src/app/modules/logger/index.ts';
+import { FakeSessionManager } from '../../../core/helpers/index.ts';
 
 const flushMicrotasks = async () => {
     for (let i = 0; i < 20; i++) {
@@ -73,6 +75,7 @@ const createContext = (config: Config) : ComponentsTestContext => {
     container.register(CacheInjectionKey, { useValue: {} as ICache });
     container.register(DatabaseInjectionKey.DataSource, { useValue: dataSource });
     container.register(LoggerInjectionKey, { useValue: logger });
+    container.register(AuthenticationInjectionKey.SessionManager, { useValue: new FakeSessionManager() });
 
     return {
         container,

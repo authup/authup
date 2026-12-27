@@ -14,6 +14,7 @@ import type { EntityRepositoryFindManyResult, EntityRepositoryLookupOptions, IEn
 import type { IRealmProvisioner } from '../../provisioning/types.ts';
 import type { IPermissionRepository } from '../permission/types.ts';
 import type { IPolicyRepository } from '../policy/types.ts';
+import type { ISessionRevocationRecorder } from '../../authentication/session/types.ts';
 import type { IReadScoper } from '../../query/scope.ts';
 import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 
@@ -39,7 +40,7 @@ export interface ISystemClientProvisioner extends IRealmProvisioner {
     ensureForRealm(realm: Realm | { id: string }): Promise<void>;
 }
 
-export interface IClientRepository extends IEntityRepository<Client> {
+export interface IClientRepository extends IEntityRepository<Client>, ISessionRevocationRecorder {
     findOne(id: string, query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<Client | null>;
 
     findOneWithSecret(where: Record<string, any>): Promise<Client | null>;

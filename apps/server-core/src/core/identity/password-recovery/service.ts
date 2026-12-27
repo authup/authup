@@ -265,9 +265,17 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
             password: hashedPassword,
         });
 
-        await this.repository.save(merged);
+        const revocation = await this.repository.transaction(async (repository) => {
+            await repository.save(merged);
 
-        await this.sessionManager?.revokeByOwner({ sub: merged.id, subKind: IdentityType.USER });
+            return this.sessionManager ?
+                repository.recordSessionRevocation({ sub: merged.id, subKind: IdentityType.USER }) :
+                undefined;
+        });
+
+        if (revocation) {
+            await this.sessionManager?.completeRevocation(revocation);
+        }
 
         await this.eventService?.record({
             scope: EventScope.IDENTITY,

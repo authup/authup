@@ -87,6 +87,9 @@ describe('app/factory', () => {
             ModuleName.LOGGER,
             ModuleName.CACHE,
             ModuleName.DATABASE,
+            // the session manager, for the pending revocations
+            ModuleName.OAUTH2,
+            ModuleName.AUTHENTICATION,
             ModuleName.COMPONENTS,
             // the health listener, and nothing else that serves a request
             ModuleName.HTTP,
@@ -95,7 +98,6 @@ describe('app/factory', () => {
         // nothing that writes the provisioning graph.
         expect(names).not.toContain(ModuleName.PROVISIONING);
         expect(names).not.toContain(ModuleName.MAIL);
-        expect(names).not.toContain(ModuleName.OAUTH2);
         expect(names).not.toContain(ModuleName.IDENTITY);
     });
 

@@ -11,7 +11,7 @@ import type { IQuery } from '@rapiq/core';
 import type { EntityRepositoryLockMode, EntityRepositoryLookupOptions } from 'repoly';
 import type { Grant } from '@authup/access';
 import type { EntityManager, Repository } from 'typeorm';
-import type { IClientRepository } from '../../../../../core/index.ts';
+import type { IClientRepository, SessionOwner, SessionRevocation } from '../../../../../core/index.ts';
 import { resolveLockMode } from '@repoly/typeorm';
 import { loadBoundPermissions, loadBoundRoles } from '../bindings.ts';
 import type { IQueryCache } from '../../cache/index.ts';
@@ -23,6 +23,7 @@ import {
 } from '../../../../../adapters/database/domains/index.ts';
 import { EntityRepositoryAdapter } from '../entity/index.ts';
 import { RealmRepositoryAdapter } from '../realm/repository.ts';
+import { recordSessionRevocation } from '../session-revocation/index.ts';
 
 export type ClientRepositoryAdapterContext = {
     repository: Repository<Client>,
@@ -92,6 +93,10 @@ export class ClientRepositoryAdapter extends EntityRepositoryAdapter<Client> imp
             ownerColumn: 'clientId',
             ownerId: id,
         });
+    }
+
+    async recordSessionRevocation(owner: SessionOwner, keptSessionId?: string): Promise<SessionRevocation> {
+        return recordSessionRevocation(this.repository.manager, owner, keptSessionId);
     }
 
     override withManager(

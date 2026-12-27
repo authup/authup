@@ -27,6 +27,7 @@ export * from './attribute/index.ts';
 export * from './role-attribute/index.ts';
 export * from './role-permission/index.ts';
 export * from './scope/index.ts';
+export * from './session-revocation/index.ts';
 export * from './stats/index.ts';
 export * from './trust-anchor/index.ts';
 export * from './user/index.ts';

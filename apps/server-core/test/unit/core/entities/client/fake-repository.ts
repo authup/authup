@@ -12,6 +12,8 @@ import type { Grant } from '@authup/access';
 import { MemoryEntityRepository } from '@repoly/memory';
 import type { EntityRepositoryLookupOptions, EntityRepositoryTransactionOptions } from 'repoly';
 import type { IClientRepository } from '../../../../../src/core/entities/client/types.ts';
+import type { SessionOwner, SessionRevocation } from '../../../../../src/core/authentication/session/types.ts';
+import { buildFakeSessionRevocation } from '../../helpers/fake-session-manager.ts';
 
 export class FakeClientRepository extends MemoryEntityRepository<Client> implements IClientRepository {
     constructor() {
@@ -36,6 +38,16 @@ export class FakeClientRepository extends MemoryEntityRepository<Client> impleme
 
     async getBoundPermissions(_entity: string | Client): Promise<Grant[]> {
         return [];
+    }
+
+    revocations: SessionRevocation[] = [];
+
+    async recordSessionRevocation(owner: SessionOwner, keptSessionId?: string): Promise<SessionRevocation> {
+        const revocation = buildFakeSessionRevocation(owner, keptSessionId);
+
+        this.revocations.push(revocation);
+
+        return revocation;
     }
 
     transactionCalls = 0;

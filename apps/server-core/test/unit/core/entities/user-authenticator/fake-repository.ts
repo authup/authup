@@ -14,6 +14,8 @@ import type {
     UserAuthenticatorFindManyOptions,
     UserAuthenticatorSecretsFilter,
 } from '../../../../../src/core/index.ts';
+import type { SessionOwner, SessionRevocation } from '../../../../../src/core/authentication/session/types.ts';
+import { buildFakeSessionRevocation } from '../../helpers/fake-session-manager.ts';
 
 export class FakeUserAuthenticatorRepository implements IUserAuthenticatorRepository {
     public removeCalls: UserAuthenticator[] = [];
@@ -36,6 +38,16 @@ export class FakeUserAuthenticatorRepository implements IUserAuthenticatorReposi
 
         this.beforeWrite = undefined;
         await hook();
+    }
+
+    revocations: SessionRevocation[] = [];
+
+    async recordSessionRevocation(owner: SessionOwner, keptSessionId?: string): Promise<SessionRevocation> {
+        const revocation = buildFakeSessionRevocation(owner, keptSessionId);
+
+        this.revocations.push(revocation);
+
+        return revocation;
     }
 
     async withUserLock<R>(userId: string, fn: (repository: IUserAuthenticatorRepository) => Promise<R>): Promise<R> {

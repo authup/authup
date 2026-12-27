@@ -11,9 +11,10 @@ import type { Grant } from '@authup/access';
 import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult, EntityRepositoryLookupOptions, IEntityRepository } from 'repoly';
 import type { RealmReadOptions } from '../realm/types.ts';
+import type { ISessionRevocationRecorder } from '../../authentication/session/types.ts';
 import type { IReadScoper } from '../../query/scope.ts';
 
-export interface IUserRepository extends IEntityRepository<User> {
+export interface IUserRepository extends IEntityRepository<User>, ISessionRevocationRecorder {
     findOne(id: string, query?: IQuery, options?: EntityRepositoryLookupOptions): Promise<User | null>;
 
     findOneByWithEmail(where: Record<string, any>): Promise<User | null>;

@@ -9,7 +9,7 @@ import { SymmetricCipher } from '@authup/server-kit';
 import type { Repository } from 'typeorm';
 import { CacheInjectionKey } from '../cache/index.ts';
 import type { IContainer } from 'eldin';
-import type { IModule } from 'orkos';
+import type { IModule, ModuleDependency } from 'orkos';
 import { ModuleName } from '../constants.ts';
 import { LoggerInjectionKey } from '../logger/index.ts';
 
@@ -52,11 +52,17 @@ import { DatabaseInjectionKey } from '../database/index.ts';
 export class OAuth2Module implements IModule {
     readonly name: string;
 
-    readonly dependencies: string[];
+    readonly dependencies: (string | ModuleDependency)[];
 
     constructor() {
         this.name = ModuleName.OAUTH2;
-        this.dependencies = [ModuleName.DATABASE, ModuleName.CACHE, ModuleName.CONFIG, ModuleName.IDENTITY];
+        this.dependencies = [
+            ModuleName.DATABASE,
+            ModuleName.CACHE,
+            ModuleName.CONFIG,
+            // the grants need it, the worker (key store and signer only) does not
+            { name: ModuleName.IDENTITY, optional: true },
+        ];
     }
 
     async setup(container: IContainer) : Promise<void> {

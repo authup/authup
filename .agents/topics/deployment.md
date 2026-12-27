@@ -134,7 +134,9 @@ the same ORIGIN, whichever process answers.
 
 **Worker mode** (`authup start worker`, `createWorkerApplication` in
 `app/factory.ts`): config, logger, cache, database, components and a health
-listener, no API.
+listener, no API. OAuth2 and authentication are composed for the session
+manager alone (retried revocations sign logout tokens, so the worker needs the
+API's `publicUrl` and `secretsEncryptionKey`); identity and policy stay out.
 
 - `core.worker.enabled` (`WORKER_ENABLED`) says whether this process runs the
   sweeps. Default mode runs them alongside the API; worker mode requires it

@@ -53,9 +53,10 @@ async function migrateWorkerSchema(container: IContainer, dataSource: DataSource
 
 /**
  * Worker mode: the background components and the modules they stand on,
- * plus a health listener. No API, oauth2, identity, authentication, ldap,
- * mail or provisioning module, so the process serves nothing but its own
- * health and writes no provisioning graph.
+ * plus a health listener. OAuth2 and authentication are there for the session
+ * manager, which finishes pending revocations (it signs logout tokens). No
+ * API, identity, policy, ldap, mail or provisioning module, so the process
+ * serves nothing but its own health and writes no provisioning graph.
  *
  * `core.worker.enabled` is REQUIRED here: a process started for nothing but
  * the sweeps refuses to boot with them off, rather than coming up idle.
@@ -66,6 +67,8 @@ export function createWorkerApplication(context: CreateApplicationContext = {}) 
         .withLogger()
         .withCache()
         .withDatabase(new DatabaseModule({ migrate: migrateWorkerSchema }))
+        .withOAuth2()
+        .withAuthentication()
         .withComponents(new ComponentsModule({ required: true }))
         .withHTTP(new WorkerHealthModule())
         .build({ container: context.container });

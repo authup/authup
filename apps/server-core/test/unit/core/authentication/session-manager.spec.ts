@@ -15,7 +15,7 @@ import {
     it,
 } from 'vitest';
 import { SessionManager } from '../../../../src/core/authentication/session/module.ts';
-import type { ISessionRevokeNotifier } from '../../../../src/core/authentication/session/types.ts';
+import type { ISessionRevocationRepository, ISessionRevokeNotifier, SessionRevocation } from '../../../../src/core/authentication/session/types.ts';
 import { FakeSessionRepository } from '../entities/session/fake-repository.ts';
 
 const TIMESTAMP = '2026-01-01T00:00:00.000Z';
@@ -241,6 +241,147 @@ describe('SessionManager', () => {
             expect(failed).toEqual([sessions[0].id]);
             expect(await repository.findOneById(sessions[1].id)).toBeNull();
             expect(await repository.findOneById(sessions[2].id)).toBeNull();
+        });
+    });
+
+    describe('a recorded revocation', () => {
+        const owner = { sub: randomUUID(), subKind: IdentityType.USER };
+        const before = '2026-01-01T00:00:00.000Z';
+        const recordedAt = '2026-01-01T00:00:10.000Z';
+        const after = '2026-01-01T00:00:20.000Z';
+
+        let pending: SessionRevocation[];
+
+        const buildRevoker = () => {
+            const revocationRepository: ISessionRevocationRepository = {
+                findAll: async () => [...pending],
+                updateFailedSessionIds: async (id, failedSessionIds) => {
+                    pending = pending.map((row) => (row.id === id ? { ...row, failedSessionIds } : row));
+                },
+                removeById: async (id) => {
+                    pending = pending.filter((row) => row.id !== id);
+                },
+            };
+
+            return new SessionManager({
+                repository,
+                revocationRepository,
+                options: { maxAge: 3_600 },
+            });
+        };
+
+        const record = (keptSessionId: string | null = null) => {
+            const revocation = {
+                ...owner,
+                id: randomUUID(),
+                keptSessionId,
+                failedSessionIds: null,
+                createdAt: recordedAt,
+            };
+
+            pending.push(revocation);
+
+            return revocation;
+        };
+
+        const failRemovalOf = (id: string) => {
+            const remove = repository.remove.bind(repository);
+
+            repository.remove = async (session: Session) => {
+                if (session.id === id) {
+                    throw new Error('unavailable');
+                }
+
+                return remove(session);
+            };
+
+            return () => {
+                repository.remove = remove;
+            };
+        };
+
+        beforeEach(() => {
+            pending = [];
+        });
+
+        it('ends every session but the kept one and is cleared', async () => {
+            const kept = seedSession({ ...owner, createdAt: before });
+            const old = seedSession({ ...owner, createdAt: before });
+            // opened while the write was not committed yet
+            const late = seedSession({ ...owner, createdAt: after });
+
+            await buildRevoker().completeRevocation(record(kept.id));
+
+            expect(await repository.findOneById(kept.id)).not.toBeNull();
+            expect(await repository.findOneById(old.id)).toBeNull();
+            expect(await repository.findOneById(late.id)).toBeNull();
+            expect(pending).toEqual([]);
+        });
+
+        it('stays recorded while a session is left, and the retry ends it', async () => {
+            const kept = seedSession({ ...owner, createdAt: before });
+            const stuck = seedSession({ ...owner, createdAt: before });
+            const manager = buildRevoker();
+            const restore = failRemovalOf(stuck.id);
+            const revocation = record(kept.id);
+
+            await manager.completeRevocation(revocation);
+            await manager.retryRevocations();
+
+            expect(pending).toEqual([{ ...revocation, failedSessionIds: [stuck.id] }]);
+
+            restore();
+
+            // signed in with the new password in the meantime
+            const fresh = seedSession({ ...owner, createdAt: after });
+
+            await manager.retryRevocations();
+
+            expect(await repository.findOneById(stuck.id)).toBeNull();
+            expect(await repository.findOneById(kept.id)).not.toBeNull();
+            expect(await repository.findOneById(fresh.id)).not.toBeNull();
+            expect(pending).toEqual([]);
+        });
+
+        it('retries a session it failed to end, also one newer than the record', async () => {
+            // opened while the write was not committed yet
+            const late = seedSession({ ...owner, createdAt: after });
+            const manager = buildRevoker();
+            const restore = failRemovalOf(late.id);
+
+            await manager.completeRevocation(record());
+
+            restore();
+
+            const fresh = seedSession({ ...owner, createdAt: after });
+
+            await manager.retryRevocations();
+
+            expect(await repository.findOneById(late.id)).toBeNull();
+            expect(await repository.findOneById(fresh.id)).not.toBeNull();
+            expect(pending).toEqual([]);
+        });
+
+        it('stays recorded, and raises nothing, when the sessions cannot be read', async () => {
+            const session = seedSession({ ...owner, createdAt: before });
+            const manager = buildRevoker();
+            const findAllByOwner = repository.findAllByOwner.bind(repository);
+            const revocation = record();
+
+            repository.findAllByOwner = async () => {
+                throw new Error('unavailable');
+            };
+
+            await manager.completeRevocation(revocation);
+
+            expect(pending).toEqual([revocation]);
+
+            repository.findAllByOwner = findAllByOwner;
+
+            await manager.retryRevocations();
+
+            expect(await repository.findOneById(session.id)).toBeNull();
+            expect(pending).toEqual([]);
         });
     });
 

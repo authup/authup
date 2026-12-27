@@ -8,8 +8,8 @@
 import { randomUUID } from 'node:crypto';
 import type { User } from '@authup/core-kit';
 import { IdentityType, UserAuthenticatorKind } from '@authup/core-kit';
-import { MemoryCache, createNoopLogger } from '@authup/server-kit';
-import type { ActorContext, Logger } from '@authup/server-kit';
+import { MemoryCache } from '@authup/server-kit';
+import type { ActorContext } from '@authup/server-kit';
 import { FakePermissionEvaluator } from '@authup/server-test-kit';
 import { Secret, TOTP } from 'otpauth';
 import {
@@ -82,7 +82,6 @@ describe('UserAuthenticatorService: sessions predating the first factor', () => 
     let userRepository: FakeUserRepository;
     let sessionManager: FakeSessionManager;
     let requestSessionId: string;
-    let logLines: string[];
     let service: UserAuthenticatorService;
 
     beforeEach(async () => {
@@ -114,16 +113,6 @@ describe('UserAuthenticatorService: sessions predating the first factor', () => 
 
         requestSessionId = ownSessionId;
 
-        logLines = [];
-
-        const logger = createNoopLogger();
-
-        logger.warn = ((message: unknown) => {
-            logLines.push(String(message));
-
-            return logger;
-        }) as Logger['warn'];
-
         service = new UserAuthenticatorService({
             repository,
             userRepository,
@@ -132,7 +121,6 @@ describe('UserAuthenticatorService: sessions predating the first factor', () => 
             mailClient: new FakeMailClient(),
             mailTemplateRenderer: new MailTemplateRenderer(),
             sessionManager,
-            logger,
             requestContext: () => ({
                 actorType: IdentityType.USER,
                 actorId: null,
@@ -235,25 +223,30 @@ describe('UserAuthenticatorService: sessions predating the first factor', () => 
         expect(sessionManager.revokeByOwnerCalls).toEqual([]);
     });
 
-    it('still answers the enrollment when the sessions cannot be revoked', async () => {
-        vi.spyOn(sessionManager, 'revokeByOwner').mockRejectedValue(new Error('revoke failed'));
+    it('records the revocation with the factor, before any session is ended', async () => {
+        const completed = vi.spyOn(sessionManager, 'completeRevocation').mockResolvedValue();
 
-        const recovery = await service.enroll({ kind: UserAuthenticatorKind.RECOVERY }, makeActor());
+        await service.enroll({ kind: UserAuthenticatorKind.RECOVERY }, makeActor());
 
-        expect(recovery.meta.codes?.length).toBeGreaterThan(0);
-        expect(await repository.hasConfirmedByUser(userId)).toBe(true);
-        expect(logLines).toHaveLength(1);
-        expect(logLines[0]).toContain('revoke failed');
+        expect(repository.revocations).toMatchObject([{
+            sub: userId,
+            subKind: IdentityType.USER,
+            keptSessionId: ownSessionId,
+        }]);
+        expect(completed).toHaveBeenCalledWith(repository.revocations[0]);
     });
 
-    it('still confirms a first device when the sessions cannot be revoked', async () => {
-        vi.spyOn(sessionManager, 'revokeByOwner').mockRejectedValue(new Error('revoke failed'));
+    it('stores no factor when the revocation cannot be recorded', async () => {
+        const record = vi.spyOn(repository, 'recordSessionRevocation').mockRejectedValue(new Error('unavailable'));
 
-        const enrolled = await service.enroll({ kind: UserAuthenticatorKind.TOTP }, makeActor());
-        const confirmed = await service.confirm(enrolled.data.id, totpCode(enrolled.meta.secret!), makeActor());
+        await expect(service.enroll({ kind: UserAuthenticatorKind.RECOVERY }, makeActor())).rejects.toThrow('unavailable');
 
-        expect(confirmed.confirmed).toBe(true);
-        expect(logLines).toHaveLength(1);
-        expect(logLines[0]).toContain('revoke failed');
+        expect(await repository.hasConfirmedByUser(userId)).toBe(false);
+
+        record.mockRestore();
+
+        const enrolled = await service.enroll({ kind: UserAuthenticatorKind.RECOVERY }, makeActor());
+
+        expect(enrolled.meta.codes?.length).toBeGreaterThan(0);
     });
 });

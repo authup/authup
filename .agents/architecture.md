@@ -337,12 +337,12 @@ refresh token with its session. A deactivation written outside these services
 token endpoint checks the subject itself: the refresh grant answers
 `invalid_grant` when the token's subject does not resolve or is inactive,
 and `POST /token/introspect` reports a token `active: false` once its subject
-is inactive or its session is gone. The revocation above goes through
-`ISessionManager.revokeByOwner` (batched and failure-isolated, see
-*Back-channel logout*), so the refresh tokens
-(cascade) and the back-channel logout follow, and it runs after the write,
-never inside the #3526 transaction; a delete revokes BEFORE the removal,
-whose cascade would skip both, and refuses while one failed. A
+is inactive or its session is gone. The write records the revocation in its
+own transaction (`recordSessionRevocation`, #4207) and
+`ISessionManager.completeRevocation` ends the sessions after it, never inside
+it; the oauth2 cleaner retries what is left: the ids that failed, and sessions
+no newer than the record, or it would end a fresh sign-in. A delete revokes BEFORE the removal,
+whose cascade would skip the back-channel logout, and refuses while one failed. A
 resource server verifying tokens locally against the JWKS still accepts an
 issued access token until its `exp`.
 

@@ -7,7 +7,18 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Session } from '@authup/core-kit';
-import type { ISessionManager } from '../../../../src/core/authentication/session/types.ts';
+import type { ISessionManager, SessionOwner, SessionRevocation } from '../../../../src/core/authentication/session/types.ts';
+
+export function buildFakeSessionRevocation(owner: SessionOwner, keptSessionId?: string): SessionRevocation {
+    return {
+        id: randomUUID(),
+        sub: owner.sub,
+        subKind: owner.subKind,
+        keptSessionId: keptSessionId ?? null,
+        failedSessionIds: null,
+        createdAt: new Date().toISOString(),
+    };
+}
 
 export class FakeSessionManager implements ISessionManager {
     public createCalls: Partial<Session>[] = [];
@@ -29,6 +40,8 @@ export class FakeSessionManager implements ISessionManager {
         subKind: string,
         exceptId?: string
     }[] = [];
+
+    public retryRevocationsCalls = 0;
 
     /**
      * Session ids revokeByOwner reports as not revoked.
@@ -111,5 +124,16 @@ export class FakeSessionManager implements ISessionManager {
         }
 
         return [...this.revokeByOwnerFailures];
+    }
+
+    async completeRevocation(revocation: SessionRevocation): Promise<void> {
+        await this.revokeByOwner(
+            { sub: revocation.sub, subKind: revocation.subKind },
+            revocation.keptSessionId ?? undefined,
+        );
+    }
+
+    async retryRevocations(): Promise<void> {
+        this.retryRevocationsCalls += 1;
     }
 }
