@@ -102,7 +102,7 @@ async function lowerScope(
         };
     }
 
-    const reach = await compileQueryReach(query, evaluator, {
+    const compiled = await compileQueryReach(query, evaluator, {
         name: options.names,
         ...readDefinitionOwner(options),
         ...(options.realmAttributeName ? { realmAttributeName: options.realmAttributeName } : {}),
@@ -114,19 +114,17 @@ async function lowerScope(
         ownership,
     });
 
-    const { compiled } = reach;
-
     switch (compiled.verdict) {
         case 'allow':
             return {
-                query: reach.query,
+                query: compiled.query,
                 post: false,
                 ownership,
             };
         case 'conditional':
             return {
                 query: appendQueryConditions(
-                    reach.query,
+                    compiled.query,
                     ownership ? or(ownership, compiled.condition) : compiled.condition,
                 ),
                 post: false,
@@ -135,7 +133,7 @@ async function lowerScope(
             };
         case 'deny':
             return {
-                query: appendQueryConditions(reach.query, ownership ?? inArray('id', [])),
+                query: appendQueryConditions(compiled.query, ownership ?? inArray('id', [])),
                 post: false,
                 ownership,
             };
@@ -147,7 +145,7 @@ async function lowerScope(
             ];
 
             return {
-                query: options.widen ? options.widen(reach.query, retain) : reach.query,
+                query: options.widen ? options.widen(compiled.query, retain) : compiled.query,
                 post: true,
                 ownership,
             };

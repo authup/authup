@@ -116,19 +116,19 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         // (issue #3601). Own rows stay readable whatever the reach says, the
         // same short-circuit `isOwnedBy` applies per row below, so the
         // ownership term is OR-ed onto it.
-        const { compiled, query: gated } = await compileQueryReach(parsed, actor.permissionEvaluator, {
+        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
             realmAttributeName: 'userRealmId',
         }, { schema: identityProviderAccountSchema, ownership: self });
 
         if (compiled.verdict !== 'post') {
-            let scoped = gated;
+            let scoped = compiled.query;
 
             if (compiled.verdict === 'deny') {
-                scoped = appendQueryConditions(gated, self ?? inArray('id', []));
+                scoped = appendQueryConditions(compiled.query, self ?? inArray('id', []));
             } else if (compiled.verdict === 'conditional') {
                 scoped = appendQueryConditions(
-                    gated,
+                    compiled.query,
                     self ? or(self, compiled.condition) : compiled.condition,
                 );
             }

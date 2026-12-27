@@ -904,8 +904,7 @@ describe('redactQueryReachFields', () => {
         ];
 
         redactQueryReachFields({
-            compiled: { verdict: 'allow' },
-            gated: true,
+            verdict: 'allow',
             query: new Query({
                 fields: new Fields([
                     new Field('id'),
@@ -918,13 +917,12 @@ describe('redactQueryReachFields', () => {
         expect(rows).toEqual([{ id: 'a', name: 'A' }, { id: 'b' }]);
     });
 
-    it('leaves the rows of a reach that is not gated', () => {
+    it('leaves the rows of a reach decided per row', () => {
         const rows = [{ id: 'a', name: 'A' }];
 
         redactQueryReachFields({
-            compiled: { verdict: 'post' },
-            gated: false,
-            query: new Query({}),
+            verdict: 'post',
+            query: new Query({ fields: new Fields([new Field('name', FieldOperator.EXCLUDE)]) }),
         }, rows);
 
         expect(rows).toEqual([{ id: 'a', name: 'A' }]);

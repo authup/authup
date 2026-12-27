@@ -249,7 +249,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: reach.gated ? [] : readRequestAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: reach.verdict === 'post' ? readRequestAttributeNames(entity, parsed) : [],
                 },
             });
 

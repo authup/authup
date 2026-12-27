@@ -272,11 +272,7 @@ export async function compileQueryReach(
 
     // an attribute names policy never lowers, any other verdict holds none
     if (compiled.verdict !== 'post') {
-        return {
-            compiled,
-            query,
-            gated: false,
-        };
+        return { ...compiled, query };
     }
 
     if (options.schema && isQueryGateable(query, options.schema, options.registry)) {
@@ -295,19 +291,15 @@ export async function compileQueryReach(
             );
 
         if (gated) {
-            return {
-                compiled: reach,
-                query: gated,
-                gated: true,
-            };
+            return { ...reach, query: gated };
         }
     }
 
-    return {
-        compiled: await areQueryKeysReadable(query, evaluator, ctx) ? compiled : { verdict: 'deny' },
-        query,
-        gated: false,
-    };
+    if (await areQueryKeysReadable(query, evaluator, ctx)) {
+        return { ...compiled, query };
+    }
+
+    return { verdict: 'deny', query };
 }
 
 function removePath(value: unknown, segments: string[]): void {
@@ -335,12 +327,13 @@ function removePath(value: unknown, segments: string[]): void {
 }
 
 /**
- * Apply the field verdicts of a gated reach to rows fetched without them
- * (a record read checks the whole row first): removes, in place, what the
- * actor may not read of each row.
+ * Apply the field verdicts of a reach to rows fetched without them (a record
+ * read checks the whole row first): removes, in place, what the actor may
+ * not read of each row.
  */
 export function redactQueryReachFields(reach: QueryReach, rows: unknown[]): void {
-    if (!reach.gated) {
+    // a `post` reach left the fields as they were: the check of a row judges them
+    if (reach.verdict === 'post') {
         return;
     }
 

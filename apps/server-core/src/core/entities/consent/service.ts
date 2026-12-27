@@ -112,7 +112,7 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
         // always readable, so ownership composes as an OR-alternative — the whole
         // gate runs as WHERE and pagination/totals stay exact. A non-expressible
         // policy falls back to the per-row loop below.
-        const { compiled } = await compileQueryReach(
+        const compiled = await compileQueryReach(
             parsed,
             actor.permissionEvaluator,
             { name: PermissionName.CONSENT_READ },

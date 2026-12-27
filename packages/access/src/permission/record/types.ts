@@ -95,21 +95,13 @@ export type QueryReachOptions = {
     ownership?: ICondition | null,
 };
 
-/** What `compileQueryReach` answers for a list read. */
-export type QueryReach = {
-    /** The reach of the rows. */
-    compiled: PermissionCompileResult,
-    /**
-     * The query to read them with: the one given, or with its fields
-     * narrowed to what the actor may read (`gated`).
-     */
-    query: IQuery,
-    /**
-     * Whether the fields were narrowed, which settles the attribute names
-     * policies: the check of a row then judges no name.
-     */
-    gated: boolean,
-};
+/**
+ * The reach of a list read with the query to read it by: the query given,
+ * or with its fields narrowed to what the actor may read. Any verdict but
+ * `post` settles the attribute names policies of the grants, so a check of
+ * a row then judges no name.
+ */
+export type QueryReach = PermissionCompileResult & { query: IQuery };
 
 export type ScopeQueryOptions = {
     /**
