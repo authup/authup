@@ -18,6 +18,7 @@ import {
     RealmScope,
     evaluateRecord,
     evaluateRecordOneOf,
+    omitWithheldAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -146,18 +147,22 @@ export class PermissionService extends AbstractEntityService implements IPermiss
             realmRepository: this.realmRepository,
             clientRepository: this.clientRepository,
         }, options);
-        const entity = row ? await this.repository.findOneById(row.id) : null;
+        let entity = row ? await this.repository.findOneById(row.id) : null;
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            client: entity.clientId ?? null,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                client: entity.clientId ?? null,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            });
+        } catch (e) {
+            entity = omitWithheldAttributes(entity, e);
+        }
 
         return entity;
     }

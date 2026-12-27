@@ -41,7 +41,6 @@ import {
     createAuthorizationEvaluator,
     narrowScopedQuery,
     readScoped,
-    redactGatedFields,
     scopeQuery,
 } from '../../../src/index.ts';
 
@@ -908,32 +907,5 @@ describe('readScoped', () => {
         await expect(result).rejects.toBeInstanceOf(PermissionError);
         expect(resolved).toBe(false);
         expect(calls.executed).toEqual([]);
-    });
-});
-
-describe('redactGatedFields', () => {
-    it('judges a field by the row as it was fetched, then removes what is excluded', () => {
-        const rows = [
-            {
-                id: 'a',
-                name: 'A',
-                realmId: 'r1',
-            },
-            {
-                id: 'b',
-                name: 'B',
-                realmId: 'r2',
-            },
-        ];
-
-        redactGatedFields(new Query({
-            fields: new Fields([
-                new Field('id'),
-                new Field('name', undefined, eq('realmId', 'r1')),
-                new Field('realmId', FieldOperator.EXCLUDE),
-            ]),
-        }), rows);
-
-        expect(rows).toEqual([{ id: 'a', name: 'A' }, { id: 'b' }]);
     });
 });

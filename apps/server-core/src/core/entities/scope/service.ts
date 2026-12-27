@@ -10,6 +10,7 @@ import {
     BuiltInPolicyType,
     evaluateRecord,
     evaluateRecordOneOf,
+    omitWithheldAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -96,17 +97,21 @@ export class ScopeService extends AbstractEntityService implements IScopeService
     ): Promise<Scope> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName);
+        let entity = await this.repository.findOneByIdOrName(idOrName);
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            });
+        } catch (e) {
+            entity = omitWithheldAttributes(entity, e);
+        }
 
         return entity;
     }

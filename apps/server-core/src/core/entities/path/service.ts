@@ -11,6 +11,7 @@ import {
     appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
+    omitWithheldAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -116,13 +117,17 @@ export class PathService extends AbstractEntityService implements IPathService {
     ): Promise<Path> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.findOneByKeyOrFail(id, options);
+        let entity = await this.findOneByKeyOrFail(id, options);
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            });
+        } catch (e) {
+            entity = omitWithheldAttributes(entity, e);
+        }
 
         return entity;
     }

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BuiltInPolicyType, RealmScope } from '@authup/access';
 import { Client as HTTPClient, pickEntityAPI } from '@authup/core-http-kit';
+import { isClientError } from 'hapic';
 import { EntityType, PermissionName } from '@authup/core-kit';
 import type { EntityTypeMap } from '@authup/core-kit';
 import { isObject } from '@authup/kit';
@@ -316,6 +317,34 @@ describe('the attribute names of a list read', () => {
 
             // a list without a row would pass whatever it answers
             expect(total).toBeGreaterThan(0);
+
+            // The record read of a row answers the allowed name alone too, or
+            // refuses the record (a junction, a row judged by its owner).
+            const readerIds = readers.map(([,, readerId]) => readerId);
+            const [row] = (await read(suite.client, name, {})).data
+                .filter((item: Record<string, any>) => [item.sub, item.actorId, item.session?.sub].every((id) => !readerIds.includes(id)));
+
+            for (const [label, reader] of readers) {
+                const api = pickEntityAPI(reader, name as keyof EntityTypeMap);
+
+                if (!row || !api || !api.getOne || name === EntityType.USER_AUTHENTICATOR) {
+                    continue;
+                }
+
+                const keys = new Set<string>();
+
+                try {
+                    readValueKeys((await api.getOne(row.id)).data, '', keys);
+                } catch (e) {
+                    expect(isClientError(e) && e.response?.status, `${name} record under ${label}`).toEqual(403);
+
+                    continue;
+                }
+
+                keys.delete(ALLOWED);
+
+                expect([...keys], `${name} record under ${label}`).toEqual([]);
+            }
         },
         LIST_TIMEOUT,
     );

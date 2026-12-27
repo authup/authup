@@ -586,6 +586,38 @@ describe('core/entities/policy/service', () => {
                 .rejects.toThrow(PermissionError);
         });
 
+        it('should read the tree by the id of a record whose id is withheld, then leave the id out', async () => {
+            const root = seedNode('withheld-root');
+            const child = seedNode('withheld-child', { parentId: root.id });
+
+            const permissionEvaluator = new FakePermissionEvaluator();
+
+            // an attribute names policy that withholds `id`
+            permissionEvaluator.setBehavior((call) => {
+                if (call.method !== 'evaluateOneOf') {
+                    return;
+                }
+
+                const data = call.ctx.data!;
+                const judged = data.has(BuiltInPolicyType.ATTRIBUTE_NAMES) ?
+                    data.get<string[]>(BuiltInPolicyType.ATTRIBUTE_NAMES) :
+                    undefined;
+                const names = judged ?? Object.keys(data.get<Record<string, any>>(BuiltInPolicyType.ATTRIBUTES));
+
+                if (names.includes('id')) {
+                    throw PermissionError.denied('test');
+                }
+            });
+
+            const tree = await service.getOne(root.id, { permissionEvaluator }, { expanded: true });
+
+            expect(tree).not.toHaveProperty('id');
+            expect(tree.name).toEqual(root.name);
+            expect(tree.children).toHaveLength(1);
+            expect(tree.children![0]).not.toHaveProperty('id');
+            expect(tree.children![0]!.name).toEqual(child.name);
+        });
+
         it('should answer a tree whose every node is in reach', async () => {
             const realmId = randomUUID();
             const root = seedNode('reach-root', { realmId });

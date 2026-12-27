@@ -11,6 +11,7 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
+    omitWithheldAttributes,
     reachesRecord,
     scopeQuery,
 } from '@authup/access';
@@ -135,7 +136,7 @@ export class SessionService extends AbstractEntityService implements ISessionSer
     }
 
     async getOne(id: string, actor: ActorContext): Promise<Session> {
-        const entity = await this.repository.findOneById(id);
+        let entity = await this.repository.findOneById(id);
 
         if (!entity) {
             throw new EntityNotFoundError();
@@ -143,11 +144,16 @@ export class SessionService extends AbstractEntityService implements ISessionSer
 
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.SESSION_READ });
-            await evaluateRecord(actor.permissionEvaluator, {
-                name: PermissionName.SESSION_READ,
-                realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-            });
+
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.SESSION_READ,
+                    realm: entity.realmId,
+                    data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                });
+            } catch (e) {
+                entity = omitWithheldAttributes(entity, e);
+            }
         }
 
         return entity;

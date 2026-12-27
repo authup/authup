@@ -11,6 +11,7 @@ import {
     appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
+    omitWithheldAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -129,17 +130,21 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
     ): Promise<TrustAnchor> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
+        let entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            });
+        } catch (e) {
+            entity = omitWithheldAttributes(entity, e);
+        }
 
         return entity;
     }

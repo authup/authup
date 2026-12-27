@@ -5,11 +5,19 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { describe, expect, it } from 'vitest';
+import { ErrorCode } from '@authup/errors';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import type { IPermissionEvaluator, IdentityPolicyData } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
+    PermissionAttributesError,
+    PermissionError,
     PermissionEvaluator,
     PermissionMemoryProvider,
     PolicyData,
@@ -21,7 +29,9 @@ import {
     evaluateRecordOneOf,
     evaluateRecordUpdate,
     hasUnboundedReach,
+    isPermissionAttributesError,
     isPermissionError,
+    omitWithheldAttributes,
     reachesRecord,
     reachesRecordOneOf,
 } from '../../../src/index.ts';
@@ -494,5 +504,130 @@ describe('src/permission/record', () => {
         await expect(reachesRecord(failing, { name: 'event_read', realm: realmA })).rejects.toThrow('catalog down');
         await expect(reachesRecordOneOf(failing, { name: 'event_read', realm: realmA })).rejects.toThrow('catalog down');
         await expect(hasUnboundedReach(failing, 'event_read')).rejects.toThrow('catalog down');
+    });
+});
+
+describe('a record whose attributes are withheld', () => {
+    const realm = 'c641912c-21e5-4cb4-84b6-169e2b2bb023';
+
+    const create = (...policies: Record<string, any>[]) => new PermissionEvaluator({
+        provider: new PermissionMemoryProvider([{
+            permission: { name: 'user_read' },
+            policies: policies.map((policy) => typedPolicy(policy.type, policy)),
+        }]),
+        policyEngine: new PolicyEngine({ decisionPoints: [new LocalPolicyDecisionPoint(PolicyDefaultEvaluators)] }),
+    });
+
+    const withheld = {
+        type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+        invert: true,
+        names: ['lastName', 'attributes.salary'],
+    };
+
+    const record = () => ({
+        id: 'u1',
+        name: 'ada',
+        lastName: 'Lovelace',
+        attributes: { salary: 1, color: 'red' },
+    });
+
+    it('names the withheld attributes of a record the actor reaches', async () => {
+        const error = await evaluateRecordOneOf(create(withheld), {
+            name: ['user_read'],
+            realm,
+            data: { [BuiltInPolicyType.ATTRIBUTES]: record() },
+        }).catch((e) => e);
+
+        expect(isPermissionAttributesError(error)).toBe(true);
+        expect(error.names).toEqual(['lastName', 'attributes.salary']);
+        // still a refusal for a caller that does not ask
+        expect(isPermissionError(error)).toBe(true);
+        expect(error.code).toEqual(ErrorCode.PERMISSION_EVALUATION_FAILED);
+    });
+
+    it('judges the names given in place of the keys of the record', async () => {
+        const error = await evaluateRecord(create(withheld), {
+            name: 'user_read',
+            realm,
+            data: {
+                [BuiltInPolicyType.ATTRIBUTES]: record(),
+                [BuiltInPolicyType.ATTRIBUTE_NAMES]: ['id', 'lastName'],
+            },
+        }).catch((e) => e);
+
+        expect(isPermissionAttributesError(error)).toBe(true);
+        expect(error.names).toEqual(['lastName']);
+    });
+
+    it('refuses a record the actor does not reach as before', async () => {
+        const evaluator = create({
+            type: BuiltInPolicyType.COMPOSITE,
+            decisionStrategy: 'unanimous',
+            children: [withheld, { type: BuiltInPolicyType.ATTRIBUTES, query: { name: 'grace' } }],
+        });
+
+        const error = await evaluateRecordOneOf(evaluator, {
+            name: ['user_read'],
+            realm,
+            data: { [BuiltInPolicyType.ATTRIBUTES]: record() },
+        }).catch((e) => e);
+
+        expect(isPermissionError(error)).toBe(true);
+        expect(isPermissionAttributesError(error)).toBe(false);
+    });
+
+    it('answers a predicate with one evaluation', async () => {
+        const evaluator = create(withheld);
+        const evaluate = vi.spyOn(evaluator, 'evaluate');
+
+        expect(await reachesRecordOneOf(evaluator, {
+            name: ['user_read'],
+            realm,
+            data: { [BuiltInPolicyType.ATTRIBUTES]: record() },
+        })).toBe(false);
+        expect(evaluate).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers a copy of the record without the withheld attributes', async () => {
+        const entity = record();
+
+        let output = entity;
+
+        try {
+            await evaluateRecordOneOf(create(withheld), {
+                name: ['user_read'],
+                realm,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            });
+        } catch (e) {
+            output = omitWithheldAttributes(entity, e);
+        }
+
+        expect(output).toEqual({
+            id: 'u1',
+            name: 'ada',
+            attributes: { color: 'red' },
+        });
+        // a repository may hand out the object it caches
+        expect(entity).toEqual(record());
+    });
+
+    it('keeps the class of a record', () => {
+        class Entity {
+            id = 'u1';
+
+            lastName = 'Lovelace';
+        }
+
+        const output = omitWithheldAttributes(new Entity(), new PermissionAttributesError(['lastName']));
+
+        expect(output).toBeInstanceOf(Entity);
+        expect(output).toEqual({ id: 'u1' });
+    });
+
+    it('rethrows any other error', () => {
+        const error = PermissionError.denied('user_read');
+
+        expect(() => omitWithheldAttributes(record(), error)).toThrow(error);
     });
 });

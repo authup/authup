@@ -12,6 +12,7 @@ import {
     appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
+    omitWithheldAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -149,17 +150,21 @@ export class KeyService extends AbstractEntityService implements IKeyService {
     ): Promise<Key> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
+        let entity = await this.repository.findOneByIdOrName(idOrName, buildRealmLookupOptions(options));
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            });
+        } catch (e) {
+            entity = omitWithheldAttributes(entity, e);
+        }
 
         // Belt-and-braces null of private material (see getMany).
         entity.decryptionKey = null;

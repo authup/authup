@@ -15,7 +15,6 @@ import {
     or,
     serialize,
 } from '@rapiq/core';
-import { redactFieldConditions } from '@rapiq/adapter-memory';
 import type {
     ICondition,
     IField,
@@ -384,44 +383,4 @@ export async function compileQueryReach(
     }
 
     return { verdict: 'deny' };
-}
-
-function removePath(value: unknown, segments: string[]): void {
-    if (Array.isArray(value)) {
-        for (const item of value) {
-            removePath(item, segments);
-        }
-
-        return;
-    }
-
-    if (typeof value !== 'object' || value === null) {
-        return;
-    }
-
-    const [head, ...rest] = segments;
-
-    if (rest.length === 0) {
-        Reflect.deleteProperty(value, head!);
-
-        return;
-    }
-
-    removePath(Reflect.get(value, head!), rest);
-}
-
-/**
- * Apply the field verdicts of a query {@link compileQueryReach} narrowed to
- * rows fetched without them (a record read checks the whole row first):
- * removes, in place, what the actor may not read of each row.
- */
-export function redactGatedFields(query: IQuery, rows: unknown[]): void {
-    // the conditions first: one may read a column that is excluded itself
-    redactFieldConditions(query.fields, rows);
-
-    for (const field of query.fields.value) {
-        if (field.operator === FieldOperator.EXCLUDE) {
-            removePath(rows, field.name.split('.'));
-        }
-    }
 }

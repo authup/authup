@@ -208,8 +208,13 @@ and decoding, adapters only execute.
   withheld name. A column that stores a document (an event's `data`) is one
   field: its name is judged, never the keys of the document. A list whose
   relations reach a row with a map (user, role) passes `registry` as well,
-  or that map is read as one field. Of the record
-  reads, the user and client ones are gated.
+  or that map is read as one field. A record read asks per key instead: `evaluateRecord` /
+  `evaluateRecordOneOf` raise a `PermissionAttributesError` naming the keys
+  withheld on a record the actor reaches, and the read answers
+  `omitWithheldAttributes(entity, error)`, **a copy**: a repository may hand
+  out the object it caches (the session one does), so the record itself is
+  never changed. A step that reads the record (a policy tree, a client
+  secret) runs before the copy is taken.
 - **A key an attribute store serves declares no type**, so its operand
   decodes as text (`coerce: false`) and the schema's
   `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled

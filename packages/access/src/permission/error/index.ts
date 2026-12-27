@@ -5,5 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+export * from './attributes.ts';
 export * from './check.ts';
 export * from './module.ts';

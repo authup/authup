@@ -262,10 +262,13 @@ describe('record policy (field projection)', () => {
                 complete = pickDefinitionAPI(readers.complete, type);
             });
 
-            it('should refuse the record without the folder names and answer it with them', async () => {
-                await expectClientError(() => without.getOne(id), refusal);
+            it('should leave the folder out of the record without the folder names and answer it with them', async () => {
+                const { data } = await without.getOne(id);
 
-                expect((await complete.getOne(id)).data.id).toEqual(id);
+                expect(data.id).toEqual(id);
+                expect(data).not.toHaveProperty('pathId');
+
+                expect((await complete.getOne(id)).data).toHaveProperty('pathId');
             });
 
             it('should leave the folder out of a list without the folder names and contain it with them', async () => {

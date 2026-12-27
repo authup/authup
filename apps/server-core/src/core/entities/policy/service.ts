@@ -10,6 +10,8 @@ import {
     BuiltInPolicyType,
     evaluateRecord,
     evaluateRecordOneOf,
+    isPermissionAttributesError,
+    omitWithheldAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -196,36 +198,60 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: PERMISSION_NAMES,
-            realm: entity.realmId,
-            client: entity.clientId ?? null,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        let refusal: unknown;
 
-        if (options.expanded) {
-            const tree = await this.repository.findDescendantsTree(entity);
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: PERMISSION_NAMES,
+                realm: entity.realmId,
+                client: entity.clientId ?? null,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            });
+        } catch (e) {
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
 
-            // an unowned tree may mix realms, and attribute reach differs per node
-            const visit = async (nodes: Policy[] | undefined) => {
-                for (const node of nodes ?? []) {
-                    await evaluateRecordOneOf(actor.permissionEvaluator, {
-                        name: PERMISSION_NAMES,
-                        realm: node.realmId,
-                        client: node.clientId ?? null,
-                        data: { [BuiltInPolicyType.ATTRIBUTES]: node },
-                    });
-
-                    await visit(node.children);
-                }
-            };
-
-            await visit(tree.children);
-
-            return tree;
+            refusal = e;
         }
 
-        return entity;
+        if (options.expanded) {
+            // the tree is read by the id of the record, before a withheld
+            // attribute is left out of it
+            const tree = await this.repository.findDescendantsTree(entity);
+            const visit = async (nodes: Policy[] | undefined): Promise<Policy[]> => {
+                const output: Policy[] = [];
+
+                for (const node of nodes ?? []) {
+                    let current = node;
+
+                    try {
+                        await evaluateRecordOneOf(actor.permissionEvaluator, {
+                            name: PERMISSION_NAMES,
+                            realm: node.realmId,
+                            client: node.clientId ?? null,
+                            data: { [BuiltInPolicyType.ATTRIBUTES]: node },
+                        });
+                    } catch (e) {
+                        current = omitWithheldAttributes(node, e);
+                    }
+
+                    // every descendant is checked, also below withheld children
+                    const children = await visit(node.children);
+
+                    output.push('children' in current ? { ...current, children } : current);
+                }
+
+                return output;
+            };
+
+            const root = refusal ? omitWithheldAttributes(tree, refusal) : tree;
+            const children = await visit(tree.children);
+
+            return 'children' in root ? { ...root, children } : root;
+        }
+
+        return refusal ? omitWithheldAttributes(entity, refusal) : entity;
     }
 
     async create(

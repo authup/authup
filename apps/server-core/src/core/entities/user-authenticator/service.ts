@@ -11,6 +11,7 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
+    omitWithheldAttributes,
     reachesRecord,
 } from '@authup/access';
 import { ValidatorGroup } from '@authup/kit';
@@ -304,15 +305,20 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         actor: ActorContext,
         options: { userId?: string } = {},
     ): Promise<UserAuthenticator> {
-        const entity = await this.resolveOne(id, options.userId);
+        let entity = await this.resolveOne(id, options.userId);
 
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_AUTHENTICATOR_READ });
-            await evaluateRecord(actor.permissionEvaluator, {
-                name: PermissionName.USER_AUTHENTICATOR_READ,
-                realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-            });
+
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.USER_AUTHENTICATOR_READ,
+                    realm: entity.realmId,
+                    data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                });
+            } catch (e) {
+                entity = omitWithheldAttributes(entity, e);
+            }
         }
 
         return this.sanitize(entity);

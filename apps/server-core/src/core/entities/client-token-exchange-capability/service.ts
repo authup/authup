@@ -11,6 +11,7 @@ import {
     compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
+    omitWithheldAttributes,
     reachesRecordOneOf,
 } from '@authup/access';
 import {
@@ -122,17 +123,21 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
     ): Promise<ClientTokenExchangeCapability> {
         await actor.permissionEvaluator.preEvaluateOneOf({ name: READ_PERMISSION_NAMES });
 
-        const entity = await this.repository.findOneBy({ id });
+        let entity = await this.repository.findOneBy({ id });
 
         if (!entity) {
             throw new EntityNotFoundError();
         }
 
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: READ_PERMISSION_NAMES,
-            realm: entity.realmId,
-            data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-        });
+        try {
+            await evaluateRecordOneOf(actor.permissionEvaluator, {
+                name: READ_PERMISSION_NAMES,
+                realm: entity.realmId,
+                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+            });
+        } catch (e) {
+            entity = omitWithheldAttributes(entity, e);
+        }
 
         return entity;
     }

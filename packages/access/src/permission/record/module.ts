@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isObject } from '@authup/kit';
+import { flattenObject, isObject } from '@authup/kit';
 import { BuiltInPolicyType, PolicyData } from '../../policy/index.ts';
-import { isPermissionError } from '../error/index.ts';
+import { PermissionAttributesError, isPermissionAttributesError, isPermissionError } from '../error/index.ts';
 import type { IPermissionEvaluator, PermissionEvaluationContext } from '../evaluator/index.ts';
 import type {
     RecordEvaluationContext,
@@ -81,6 +81,81 @@ function buildEvaluationContext(ctx: RecordEvaluationContext): PermissionEvaluat
     };
 }
 
+type Evaluate = (ctx: PermissionEvaluationContext) => Promise<void>;
+
+/**
+ * The attribute names a refused evaluation judged, which an attribute names
+ * policy withholds although the actor reaches the record: the record passes
+ * once no name is judged, and each name is then judged on its own. Undefined
+ * when no name was judged, or the record is out of reach whatever the names.
+ */
+async function readWithheldAttributeNames(evaluate: Evaluate, ctx: PermissionEvaluationContext): Promise<string[] | undefined> {
+    const data = ctx.data ?? new PolicyData();
+
+    let names: unknown;
+
+    if (data.has(BuiltInPolicyType.ATTRIBUTE_NAMES)) {
+        names = data.get(BuiltInPolicyType.ATTRIBUTE_NAMES);
+    } else if (data.has(BuiltInPolicyType.ATTRIBUTES)) {
+        const attributes: unknown = data.get(BuiltInPolicyType.ATTRIBUTES);
+
+        names = isObject(attributes) ? Object.keys(flattenObject(attributes)) : [];
+    }
+
+    if (!Array.isArray(names) || names.length === 0) {
+        return undefined;
+    }
+
+    const judge = (list: string[]) => {
+        const next = data.clone();
+
+        next.set(BuiltInPolicyType.ATTRIBUTE_NAMES, list);
+
+        return asPredicate(() => evaluate({ ...ctx, data: next }));
+    };
+
+    if (!await judge([])) {
+        return undefined;
+    }
+
+    const withheld: string[] = [];
+
+    for (const name of names) {
+        if (typeof name === 'string' && !await judge([name])) {
+            withheld.push(name);
+        }
+    }
+
+    return withheld;
+}
+
+/**
+ * Run a record evaluation. A refusal caused by an attribute names policy
+ * alone is raised as a {@link PermissionAttributesError} naming the withheld
+ * attributes.
+ */
+async function evaluateOrExplain(evaluate: Evaluate, ctx: PermissionEvaluationContext): Promise<void> {
+    try {
+        await evaluate(ctx);
+    } catch (error) {
+        if (!isPermissionError(error)) {
+            throw error;
+        }
+
+        const names = await readWithheldAttributeNames(evaluate, ctx);
+
+        if (!names) {
+            throw error;
+        }
+
+        throw new PermissionAttributesError(names, {
+            message: error.message,
+            code: error.code,
+            issues: error.issues,
+        });
+    }
+}
+
 /**
  * Throws a permission error unless `name` passes for the record: each grant's
  * `realm_scope` is matched against the record's realm and its policies are
@@ -91,7 +166,7 @@ export async function evaluateRecord(
     evaluator: IPermissionEvaluator,
     ctx: RecordEvaluationContext,
 ): Promise<void> {
-    await evaluator.evaluate(buildEvaluationContext(ctx));
+    await evaluateOrExplain((input) => evaluator.evaluate(input), buildEvaluationContext(ctx));
 }
 
 /** {@link evaluateRecord} where ANY of the names suffices, like `evaluateOneOf()`. */
@@ -99,7 +174,7 @@ export async function evaluateRecordOneOf(
     evaluator: IPermissionEvaluator,
     ctx: RecordEvaluationContext,
 ): Promise<void> {
-    await evaluator.evaluateOneOf(buildEvaluationContext(ctx));
+    await evaluateOrExplain((input) => evaluator.evaluateOneOf(input), buildEvaluationContext(ctx));
 }
 
 async function asPredicate(fn: () => Promise<void>): Promise<boolean> {
@@ -125,7 +200,7 @@ export async function reachesRecord(
     evaluator: IPermissionEvaluator,
     ctx: RecordEvaluationContext,
 ): Promise<boolean> {
-    return asPredicate(() => evaluateRecord(evaluator, ctx));
+    return asPredicate(() => evaluator.evaluate(buildEvaluationContext(ctx)));
 }
 
 /** {@link evaluateRecordOneOf} as a predicate, like {@link reachesRecord}. */
@@ -133,7 +208,7 @@ export async function reachesRecordOneOf(
     evaluator: IPermissionEvaluator,
     ctx: RecordEvaluationContext,
 ): Promise<boolean> {
-    return asPredicate(() => evaluateRecordOneOf(evaluator, ctx));
+    return asPredicate(() => evaluator.evaluateOneOf(buildEvaluationContext(ctx)));
 }
 
 /**
@@ -164,4 +239,52 @@ export async function evaluateRecordUpdate(
         clientId: ctx.clientId,
         options: ctx.options,
     });
+}
+
+/**
+ * The value without the property at the path, copied along the path: the
+ * value given is left as it is, what the path does not touch is shared.
+ */
+function withoutPath<T>(value: T, segments: string[]): T {
+    if (Array.isArray(value)) {
+        return value.map((item) => withoutPath(item, segments)) as T;
+    }
+
+    const [head, ...rest] = segments;
+
+    if (typeof head === 'undefined' || !isObject(value) || !(head in value)) {
+        return value;
+    }
+
+    // an entity instance stays one
+    const copy: Record<string, any> = Object.assign(Object.create(Object.getPrototypeOf(value)), value);
+
+    if (rest.length === 0) {
+        Reflect.deleteProperty(copy, head);
+    } else {
+        copy[head] = withoutPath(copy[head], rest);
+    }
+
+    return copy as T;
+}
+
+/**
+ * Answer a refused record read with the record less the attributes that are
+ * withheld from the actor: given what {@link evaluateRecord} or
+ * {@link evaluateRecordOneOf} threw, answers a copy of the record without
+ * those attributes. The record given is never changed: a repository may
+ * hand out the object it caches. Any other error is thrown again.
+ */
+export function omitWithheldAttributes<T extends object>(record: T, error: unknown): T {
+    if (!isPermissionAttributesError(error)) {
+        throw error;
+    }
+
+    let output = record;
+
+    for (const name of error.names) {
+        output = withoutPath(output, name.split('.'));
+    }
+
+    return output;
 }

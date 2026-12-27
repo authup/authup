@@ -10,6 +10,7 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
+    omitWithheldAttributes,
     reachesRecord,
 } from '@authup/access';
 import {
@@ -171,7 +172,7 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
     }
 
     async getOne(id: string, actor: ActorContext, options: ConsentServiceReadOptions = {}): Promise<Consent> {
-        const entity = await this.repository.findOneById(id);
+        let entity = await this.repository.findOneById(id);
 
         if (!entity || (options.realmId && entity.realmId !== options.realmId)) {
             // A realm mismatch on the nested mount fails as not-found (no
@@ -181,11 +182,16 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
 
         if (!this.isOwnedBy(entity, actor)) {
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.CONSENT_READ });
-            await evaluateRecord(actor.permissionEvaluator, {
-                name: PermissionName.CONSENT_READ,
-                realm: entity.realmId,
-                data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
-            });
+
+            try {
+                await evaluateRecord(actor.permissionEvaluator, {
+                    name: PermissionName.CONSENT_READ,
+                    realm: entity.realmId,
+                    data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
+                });
+            } catch (e) {
+                entity = omitWithheldAttributes(entity, e);
+            }
         }
 
         return entity;
