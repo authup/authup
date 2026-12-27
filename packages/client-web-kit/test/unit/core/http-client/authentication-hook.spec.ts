@@ -15,6 +15,12 @@ import { injectStore, installStore } from '../../../../src/core/store/index.ts';
 
 const noop = () => undefined;
 
+const REFUSED = Object.assign(new Error('refused'), { response: { status: 400, data: { error: 'invalid_grant' } } });
+
+const settle = () => new Promise((resolve) => {
+    setTimeout(resolve, 0);
+});
+
 function buildApp(handlers: Record<string, FakeHandler> = {}) {
     const httpClient = createFakeClient({
         handlers: {
@@ -242,6 +248,80 @@ describe('core/http-client/authentication-hook', () => {
         await hook.refresh();
 
         expect(store.accessToken).toBeNull();
+        expect(httpClient.getAuthorizationHeader()).toBeUndefined();
+    });
+
+    it('keeps a newer session when the refresh of the replaced one is refused late', async () => {
+        const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+
+        const {
+            store,
+            hook,
+            httpClient,
+        } = buildApp({
+            'POST /token': async () => {
+                await gate;
+
+                throw REFUSED;
+            },
+            'POST /token/introspect': () => ({
+                active: true,
+                exp: 9999999999,
+                sub: 'user-b',
+                sub_kind: 'user',
+                name: 'b',
+                realm_id: 'realm-1',
+                realm_name: 'master',
+                permissions: [],
+            }),
+            'POST /authorization/check': () => [],
+        });
+
+        store.accessToken = 'at-a';
+        store.refreshToken = 'rt-a';
+
+        hook.attach(httpClient);
+
+        const refresh = hook.refresh();
+
+        await store.logout();
+        await store.loginWithTokenGrant({
+            access_token: 'at-b',
+            refresh_token: 'rt-b',
+            token_type: 'Bearer',
+            expires_in: 3600,
+        });
+        release();
+
+        await expect(refresh).rejects.toMatchObject({ response: { status: 400 } });
+        await settle();
+
+        expect(store.accessToken).toEqual('at-b');
+        expect(store.refreshToken).toEqual('rt-b');
+        expect(httpClient.getAuthorizationHeader()).toEqual('Bearer at-b');
+    });
+
+    it('ends the session whose refresh is refused', async () => {
+        const {
+            store,
+            hook,
+            httpClient,
+        } = buildApp({
+            'POST /token': () => {
+                throw REFUSED;
+            },
+        });
+
+        store.accessToken = 'at-a';
+        store.refreshToken = 'rt-a';
+
+        hook.attach(httpClient);
+
+        await expect(hook.refresh()).rejects.toMatchObject({ response: { status: 400 } });
+        await settle();
+
+        expect(store.accessToken).toBeNull();
+        expect(store.refreshToken).toBeNull();
         expect(httpClient.getAuthorizationHeader()).toBeUndefined();
     });
 });

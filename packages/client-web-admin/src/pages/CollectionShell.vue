@@ -1,5 +1,6 @@
 <script lang="ts">
-import type { EntityType, PermissionName } from '@authup/core-kit';
+import type { PermissionName } from '@authup/core-kit';
+import { EntityType } from '@authup/core-kit';
 import {
     TranslatorTranslationAppKey,
     TranslatorTranslationNamespace,
@@ -23,8 +24,8 @@ import { useAdminLabel } from '../composables/label.ts';
 import PageOutlet from '../route/PageOutlet.ts';
 
 /**
- * The frame of a section with an add page: breadcrumb, title row and the
- * outlet its list and add pages fill. Icon and title are the mounted section's.
+ * The frame of a section: breadcrumb, title row and the outlet its list and
+ * add pages fill. Icon and title are the mounted section's.
  */
 export default defineComponent({
     components: {
@@ -49,10 +50,13 @@ export default defineComponent({
             type: String as PropType<TranslatorTranslationAppKey>,
             required: true,
         },
-        /** Without it the add action is disabled. */
+        /**
+         * Without it the add action is disabled. A section without an add
+         * page names none and gets neither the action nor a deletion toast.
+         */
         createPermission: {
             type: String as PropType<PermissionName>,
-            required: true,
+            default: undefined,
         },
     },
     setup(props) {
@@ -68,27 +72,36 @@ export default defineComponent({
             count: 1,
         });
 
-        const handleDeleted = async (entity: RecordNamed) => {
+        const handleFailed = (e: Error) => errorToast.show(e);
+
+        const handleDeleted = async (entity: RecordNamed & { path?: unknown }) => {
             toast.show({
                 variant: 'success',
                 body: await translate({
                     namespace: TranslatorTranslationNamespace.APP,
                     key: TranslatorTranslationAppKey.ENTITY_DELETED,
-                    data: { entity: entityLabel.value, name: entity.name },
+                    data: {
+                        entity: entityLabel.value,
+                        // folders of one name are told apart by their full path
+                        name: props.type === EntityType.PATH ? entity.path : entity.name,
+                    },
                 }),
             });
         };
 
         return {
-            breadcrumbItems: useSectionBreadcrumb(props.section, { add: true }),
+            breadcrumbItems: useSectionBreadcrumb(props.section, { add: !!props.createPermission }),
             descriptionText: useTranslation({
                 namespace: TranslatorTranslationNamespace.APP,
                 key: props.description,
             }),
-            handleDeleted,
-            handleFailed: (e: Error) => errorToast.show(e),
-            hasAddPermission: usePermissionCheck({ name: props.createPermission }),
+            hasAddPermission: props.createPermission ?
+                usePermissionCheck({ name: props.createPermission }) :
+                false,
             icon,
+            listeners: props.createPermission ?
+                { deleted: handleDeleted, failed: handleFailed } :
+                { failed: handleFailed },
             sectionUrls: useSectionURLs(props.section),
             title: useAdminLabel(label),
         };
@@ -114,14 +127,12 @@ export default defineComponent({
                 </p>
             </div>
             <AContentAction
+                v-if="createPermission"
                 :overview-url="sectionUrls.overviewUrl"
                 :add-url="sectionUrls.addUrl"
                 :add-disabled="!hasAddPermission"
             />
         </div>
-        <PageOutlet
-            @deleted="handleDeleted"
-            @failed="handleFailed"
-        />
+        <PageOutlet v-on="listeners" />
     </div>
 </template>

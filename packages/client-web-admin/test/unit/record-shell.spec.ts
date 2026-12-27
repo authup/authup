@@ -5,9 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { AKeyForm } from '@authup/client-web-components';
+import { AKeyForm, ARealmForm } from '@authup/client-web-components';
 import type { FakeHandlerMap } from '@authup/core-http-kit/testing';
 import { VCBreadcrumb } from '@vuecs/navigation';
+import { flushPromises } from '@vue/test-utils';
 import {
     afterEach,
     describe,
@@ -69,6 +70,40 @@ describe('src/pages/RecordShell.vue', () => {
         wrapper.unmount();
     });
 
+    it('shows no tab for an overview that is alone', async () => {
+        const { wrapper } = await mountPage(`/trust-anchors/${ID}`, { [`GET /trust-anchors/${ID}`]: () => ({ data: { id: ID, name: 'first' }, meta: {} }) });
+
+        await vi.waitFor(() => expect(wrapper.findComponent(RecordTabBar).exists()).toBe(true), WAIT);
+        expect(wrapper.findComponent(RecordTabBar).props('items')).toMatchObject([{ name: '', url: '/trust-anchors' }]);
+
+        wrapper.unmount();
+    });
+
+    it('reads the endpoints of a realm again once it is renamed', async () => {
+        let name = 'first';
+        const { wrapper } = await mountPage(`/realms/${ID}`, {
+            [`GET /realms/${ID}`]: () => ({
+                data: { id: ID, name },
+                meta: {
+                    endpoints: {
+                        issuer: `https://idp/realms/${name}`,
+                        openidConfiguration: '',
+                        jwks: '',
+                    },
+                },
+            }),
+        });
+
+        await vi.waitFor(() => expect(wrapper.text()).toContain('https://idp/realms/first'), WAIT);
+
+        name = 'second';
+        wrapper.findComponent(ARealmForm).vm.$emit('updated', { id: ID, name });
+
+        await vi.waitFor(() => expect(wrapper.text()).toContain('https://idp/realms/second'), WAIT);
+
+        wrapper.unmount();
+    });
+
     it('shows the folders of a filed record, not a policy option named path', async () => {
         const filed = await mountPage(`/users/${ID}`, {
             [`GET /users/${ID}`]: () => ({
@@ -121,6 +156,55 @@ describe('src/pages/RecordShell.vue', () => {
         });
 
         await vi.waitFor(() => expect(router.currentRoute.value.path).toEqual('/keys'), WAIT);
+
+        wrapper.unmount();
+    });
+
+    it.each([
+        'keys',
+        'paths',
+        'realms',
+        'trust-anchors',
+        'events',
+        'sessions',
+    ])('leaves a visitor who moved on where they are when the read of %s fails', async (section) => {
+        const { promise: held, reject: fail } = Promise.withResolvers<void>();
+        // the other record carries the same key, so the URL param alone tells nothing
+        const { wrapper, router } = await mountPage(`/${section}/admin`, {
+            [`GET /${section}/admin`]: () => held,
+            'GET /users/admin': () => ({ data: { id: 'admin', name: 'admin' }, meta: {} }),
+        });
+
+        await router.push('/users/admin');
+
+        const replace = vi.spyOn(router, 'replace');
+
+        fail(new Error('not found'));
+        await vi.waitFor(() => expect(wrapper.find('h1').text()).toEqual('admin'), WAIT);
+
+        expect(replace).not.toHaveBeenCalled();
+        expect(router.currentRoute.value.path).toEqual('/users/admin');
+
+        wrapper.unmount();
+    });
+
+    it('leaves the URL of another record alone when a read by name finishes late', async () => {
+        const { promise: held, resolve: release } = Promise.withResolvers<void>();
+        const { wrapper, router } = await mountPage('/keys/first', {
+            'GET /keys/first': async () => {
+                await held;
+
+                return { data: { id: ID, name: 'first' }, meta: {} };
+            },
+            'GET /users/admin': () => ({ data: { id: 'admin', name: 'admin' }, meta: {} }),
+        });
+
+        await router.push('/users/admin');
+        release();
+        await vi.waitFor(() => expect(wrapper.find('h1').text()).toEqual('admin'), WAIT);
+        await flushPromises();
+
+        expect(router.currentRoute.value.path).toEqual('/users/admin');
 
         wrapper.unmount();
     });

@@ -5,7 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { inject } from 'vue';
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
+import { matchedRouteKey, useRoute } from 'vue-router';
 import type { RecordHeading, RecordNamed } from './types.ts';
 
 /**
@@ -89,4 +91,20 @@ export async function replaceRecordKeyWithId(
         query: route.query,
         hash: route.hash,
     });
+}
+
+/**
+ * Whether the visitor is still on the record page that asks. A read answers
+ * whenever it wants, and a host may keep this page mounted while the next one
+ * loads, so a page checks this before it navigates on the answer. The key in
+ * the URL alone does not tell: two sections may hold a record of one name.
+ *
+ * Resolves through `inject()`: call it synchronously in `setup()`.
+ */
+export function useIsCurrentRecord() : () => boolean {
+    const route = useRoute();
+    const page = inject(matchedRouteKey)?.value;
+    const { id } = route.params;
+
+    return () => route.params.id === id && (!page || route.matched.includes(page));
 }

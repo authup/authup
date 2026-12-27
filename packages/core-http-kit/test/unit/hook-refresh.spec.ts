@@ -453,4 +453,24 @@ describe('src/hook (retry disabled)', () => {
         expect(events).toEqual([]);
         expect(client.getAuthorizationHeader()).toEqual('Bearer at-0');
     });
+
+    it('should keep its header when a request with an older one is refused for its key', async () => {
+        const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+        const { client, hook } = createHookedClient(async () => {
+            await gate;
+
+            return { status: 404, body: { code: 'jwk_not_found', message: 'The key was not found.' } };
+        });
+
+        const pending = client.realm.getMany();
+
+        await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+        hook.setAuthorizationHeader({ type: 'Bearer', token: 'at-1' });
+        release();
+
+        await expect(pending).rejects.toMatchObject({ response: { status: 404 } });
+        expect(client.getAuthorizationHeader()).toEqual('Bearer at-1');
+    });
 });

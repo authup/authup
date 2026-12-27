@@ -20,6 +20,7 @@ import {
     replaceRecordKeyWithId,
     useAdminErrorToast,
     useAdminToast,
+    useIsCurrentRecord,
     usePathAncestors,
     useSectionBreadcrumb,
     useSectionURLs,
@@ -27,7 +28,7 @@ import {
 import { useRecordTabs, useRecordViewCrumb } from '../record/index.ts';
 import RecordTabBar from '../record/RecordTabBar.vue';
 import PageOutlet from '../route/PageOutlet.ts';
-import type { ShellRecord, ShellRecordLoadFn } from './types.ts';
+import type { ShellRecord, ShellRecordHeadingFn, ShellRecordLoadFn } from './types.ts';
 
 /**
  * The frame of a record: breadcrumb, heading, tabs and the outlet its
@@ -62,8 +63,24 @@ export default defineComponent({
             type: Boolean,
             default: false,
         },
+        /** No tab for the overview while it is the only one. */
+        hideLoneOverview: {
+            type: Boolean,
+            default: false,
+        },
+        /** Names the record; by default its display name or name over its description. */
+        heading: {
+            type: Function as PropType<ShellRecordHeadingFn>,
+            default: undefined,
+        },
+        /** Props of the pages inside the frame, next to the record itself. Reactive when `load` fills them. */
+        pageProps: {
+            type: Object as PropType<Record<string, unknown>>,
+            default: undefined,
+        },
     },
-    async setup(props) {
+    emits: { updated: (_updated: Partial<ShellRecord>) => true },
+    async setup(props, { emit }) {
         const route = useRoute();
         const router = useRouter();
 
@@ -74,6 +91,7 @@ export default defineComponent({
         const sectionUrls = useSectionURLs(props.section);
         const breadcrumbBase = useSectionBreadcrumb(props.section);
         const buildPathAncestors = usePathAncestors();
+        const isCurrentRecord = useIsCurrentRecord();
         const toast = useAdminToast();
         const errorToast = useAdminErrorToast();
         const translate = useTranslate();
@@ -98,18 +116,23 @@ export default defineComponent({
         try {
             entity.value = await props.load(route.params.id as string);
         } catch {
-            await router.replace({ path: sectionUrls.overviewUrl });
+            if (isCurrentRecord()) {
+                await router.replace({ path: sectionUrls.overviewUrl });
+            }
         }
 
-        await replaceRecordKeyWithId(router, route, entity.value?.id);
+        if (isCurrentRecord()) {
+            await replaceRecordKeyWithId(router, route, entity.value?.id);
+        }
 
         entityId.value = entity.value?.id;
 
         const items = computed(() => {
             const [overview, ...rest] = tabs.value;
+            const isLone = props.hideLoneOverview && rest.length === 0;
 
-            if (!overview || !props.back) {
-                return tabs.value;
+            if (!props.back) {
+                return isLone ? [] : tabs.value;
             }
 
             return [
@@ -118,29 +141,36 @@ export default defineComponent({
                     icon: 'fa6-solid:arrow-left',
                     url: sectionUrls.overviewUrl,
                 },
-                {
+                ...(overview && !isLone ? [{
                     ...overview,
                     name: generalLabel.value,
                     icon: 'fa6-solid:bars',
-                },
+                }] : []),
                 ...rest,
             ];
         });
 
-        const heading = computed(() => buildRecordHeading(
-            entity.value ?? {},
-            (record) => translateEntityName(props.type, record),
-        ));
+        const recordHeading = computed(() => {
+            if (entity.value && props.heading) {
+                return props.heading(entity.value);
+            }
+
+            return buildRecordHeading(
+                entity.value ?? {},
+                (record) => translateEntityName(props.type, record),
+            );
+        });
 
         const breadcrumbItems = computed(() => {
-            const path = entity.value?.path;
+            // a folder's own path is no folder it is filed under
+            const path = typeof entity.value?.path === 'object' ? entity.value.path : null;
 
             return buildEntityBreadcrumb({
                 base: breadcrumbBase.value,
                 // a custom policy type may store an option of its own named `path`
                 ancestors: buildPathAncestors(typeof path?.path === 'string' ? path : null),
                 entity: {
-                    label: heading.value.label,
+                    label: recordHeading.value.label,
                     url: admin.buildRecordURL(props.section, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
                 },
                 path: route.path,
@@ -162,6 +192,8 @@ export default defineComponent({
             if (entity.value) {
                 extendObject(entity.value, updated);
             }
+
+            emit('updated', updated);
         };
 
         return {
@@ -169,9 +201,9 @@ export default defineComponent({
             entity,
             handleFailed: (e: Error) => errorToast.show(e),
             handleUpdated,
-            heading,
             icon,
             items,
+            recordHeading,
         };
     },
 });
@@ -182,26 +214,32 @@ export default defineComponent({
             :items="breadcrumbItems"
             class="mb-2"
         />
-        <div class="mb-3">
+        <div :class="items.length > 0 ? 'mb-3' : 'mb-4'">
             <h1 class="a-title title no-border mb-0">
                 <VCIcon
                     :name="icon"
                     class="me-1"
-                /> {{ heading.label }}
+                /> {{ recordHeading.label }}
+                <slot
+                    name="title"
+                    :entity="entity"
+                />
             </h1>
             <p
-                v-if="heading.subTitle"
+                v-if="recordHeading.subTitle"
                 class="a-sub-title"
             >
-                {{ heading.subTitle }}
+                {{ recordHeading.subTitle }}
             </p>
         </div>
         <RecordTabBar
+            v-if="items.length > 0"
             :items="items"
             data-record-tabs
         />
         <div>
             <PageOutlet
+                v-bind="pageProps"
                 :entity="entity"
                 @updated="handleUpdated"
                 @failed="handleFailed"

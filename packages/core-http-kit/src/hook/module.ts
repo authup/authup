@@ -34,6 +34,9 @@ import { getClientRequestRetryState, isSafeRequestMethod } from './utils.ts';
 const HOOK_SYMBOL = Symbol.for('ClientResponseHook');
 const REQUEST_HOOK_SYMBOL = Symbol.for('ClientRequestHook');
 
+// setTimeout overflows past a signed 32-bit delay and fires at once.
+const TIMER_MAX_DELAY = 2 ** 31 - 1;
+
 export class ClientAuthenticationHook extends EventEmitter<{
     [K in keyof ClientAuthenticationHookEvents as `${K}`]: ClientAuthenticationHookEvents[K]
 }> {
@@ -100,6 +103,12 @@ export class ClientAuthenticationHook extends EventEmitter<{
         this.emit(ClientAuthenticationHookEventName.HEADER_UNSET);
     }
 
+    protected getSessionHeader() : string | undefined {
+        return this.authorizationHeader ?
+            stringifyAuthorizationHeader(this.authorizationHeader) :
+            undefined;
+    }
+
     // ------------------------------------------------
 
     /**
@@ -112,11 +121,7 @@ export class ClientAuthenticationHook extends EventEmitter<{
             getHeader(request.headers, HeaderName.AUTHORIZATION) :
             undefined;
 
-        if (
-            value &&
-            this.authorizationHeader &&
-            value === stringifyAuthorizationHeader(this.authorizationHeader)
-        ) {
+        if (value && value === this.getSessionHeader()) {
             getClientRequestRetryState(request).session = true;
         }
 
@@ -184,7 +189,15 @@ export class ClientAuthenticationHook extends EventEmitter<{
                         const code = getClientErrorCode(err);
 
                         if (isJWKErrorCode(code)) {
-                            this.unsetAuthorizationHeader();
+                            // A request sent with an older header says
+                            // nothing about the one held now.
+                            const value = request.headers ?
+                                getHeader(request.headers, HeaderName.AUTHORIZATION) :
+                                undefined;
+
+                            if (!value || value === this.getSessionHeader()) {
+                                this.unsetAuthorizationHeader();
+                            }
 
                             if (request.headers) {
                                 unsetHeader(
@@ -290,11 +303,20 @@ export class ClientAuthenticationHook extends EventEmitter<{
         const refreshInMs = (expiresIn - 60) * 1000;
 
         if (refreshInMs > 0) {
-            this.timer = setTimeout(
-                async () => this.refresh(),
-                refreshInMs,
-            );
+            this.armTimer(Date.now() + refreshInMs);
         }
+    }
+
+    /**
+     * A deadline past what a timer holds is waited out in steps, each measured
+     * by the clock: a suspended tab runs its timers late.
+     */
+    protected armTimer(deadline: number) {
+        const delay = deadline - Date.now();
+
+        this.timer = delay > TIMER_MAX_DELAY ?
+            setTimeout(() => this.armTimer(deadline), TIMER_MAX_DELAY) :
+            setTimeout(async () => this.refresh(), delay);
     }
 
     clearTimer() {
@@ -314,6 +336,9 @@ export class ClientAuthenticationHook extends EventEmitter<{
         if (this.refreshPromise) {
             return this.refreshPromise;
         }
+
+        // The session this refresh belongs to.
+        const header = this.getSessionHeader();
 
         this.refreshPromise = this.creator();
 
@@ -357,8 +382,12 @@ export class ClientAuthenticationHook extends EventEmitter<{
                 // or an answer refusing nothing (a 403 from a WAF, a 404
                 // from an ingress without a route), says nothing about it:
                 // the header stays, and the next refused request refreshes
-                // again.
-                if (isClientErrorEndingSession(e)) {
+                // again. A session that replaced the refused one meanwhile
+                // keeps its header.
+                if (
+                    isClientErrorEndingSession(e) &&
+                    this.getSessionHeader() === header
+                ) {
                     this.unsetAuthorizationHeader();
                 }
 

@@ -1,198 +1,67 @@
 <script lang="ts">
-import {
-    TranslatorTranslationAppKey,
-    TranslatorTranslationCommonKey,
-    TranslatorTranslationEntityKey,
-    TranslatorTranslationNamespace,
-} from '@authup/i18n';
-import { injectHTTPClient, useTranslations } from '@authup/client-web-kit';
-import { useTranslate } from '@ilingo/vue';
+import { injectHTTPClient } from '@authup/client-web-kit';
 import type { RealmEndpoints } from '@authup/core-http-kit';
 import type { Realm } from '@authup/core-kit';
-import { extendObject } from '@authup/kit';
-import { VCIcon } from '@vuecs/icon';
-import { VCBreadcrumb } from '@vuecs/navigation';
-import type { Ref } from 'vue';
-import { computed, defineComponent, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import {
-    buildEntityBreadcrumb,
-    buildRecordHeading,
-    replaceRecordKeyWithId,
-    useAdminErrorToast,
-    useAdminToast,
-    useSectionBreadcrumb,
-    useSectionURLs,
-} from '../../composables/index.ts';
-import { injectAdmin } from '../../admin/inject.ts';
-import { useRecordTabs, useRecordViewCrumb } from '../../record/index.ts';
-import RecordTabBar from '../../record/RecordTabBar.vue';
+import { EntityType } from '@authup/core-kit';
+import { defineComponent, reactive } from 'vue';
+import { useAdminErrorToast } from '../../composables/index.ts';
 import { AdminSectionName } from '../../sections/name.ts';
-import PageOutlet from '../../route/PageOutlet.ts';
+import RecordShell from '../RecordShell.vue';
+import type { ShellRecord, ShellRecordLoadFn } from '../types.ts';
 
 export default defineComponent({
-    components: {
-        PageOutlet,
-        RecordTabBar,
-        VCBreadcrumb,
-        VCIcon,
-    },
-    async setup() {
-        const toast = useAdminToast();
-        const errorToast = useAdminErrorToast();
-        const handleFailed = (e: unknown) => errorToast.show(e);
-        const route = useRoute();
-        const router = useRouter();
-
-        // These resolve through inject(), so they have to run before the
-        // record fetch below is awaited.
-        const admin = injectAdmin();
-        const sectionUrls = useSectionURLs(AdminSectionName.REALMS);
-        const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.REALMS);
-        const entityId = ref<string>();
-        const tabs = useRecordTabs(AdminSectionName.REALMS, entityId);
-        const viewCrumb = useRecordViewCrumb(AdminSectionName.REALMS, entityId);
-
-        const translationsDefault = useTranslations(
-            [
-                {
-                    namespace: TranslatorTranslationNamespace.COMMON,
-                    key: TranslatorTranslationCommonKey.GENERAL,
-                },
-                {
-                    namespace: TranslatorTranslationNamespace.ENTITY,
-                    key: TranslatorTranslationEntityKey.REALM,
-                    count: 1,
-                },
-            ],
-        );
-
-        const translate = useTranslate();
-
+    components: { RecordShell },
+    setup() {
         const httpClient = injectHTTPClient();
+        const errorToast = useAdminErrorToast();
 
-        // A record that cannot be loaded sends the visitor back to the
-        // collection; the template renders nothing until then (`v-if`).
-        let entity : Ref<Realm | null> = ref(null);
-        let endpoints : Ref<RealmEndpoints | null> = ref(null);
+        const pageProps = reactive<{ endpoints: RealmEndpoints | null }>({ endpoints: null });
+        let realm : Pick<Realm, 'id' | 'name'> | undefined;
 
-        try {
-            const response = await httpClient
-                .realm
-                .getOne(route.params.id as string);
+        const load : ShellRecordLoadFn = async (id) => {
+            const { data, meta } = await httpClient.realm.getOne(id);
 
-            entity = ref(response.data);
-            endpoints = ref(response.meta.endpoints);
-        } catch {
-            await router.replace({ path: sectionUrls.overviewUrl });
-        }
+            pageProps.endpoints = meta.endpoints;
+            realm = { id: data.id, name: data.name };
 
-        await replaceRecordKeyWithId(router, route, entity.value?.id);
-        entityId.value = entity.value?.id;
+            return data;
+        };
 
-        const items = computed(() => (entity.value ? [
-            {
-                name: '',
-                icon: 'fa6-solid:arrow-left',
-                url: sectionUrls.overviewUrl,
-            },
-            {
-                name: translationsDefault.general,
-                icon: 'fa6-solid:bars',
-                url: admin.buildRecordURL(AdminSectionName.REALMS, entity.value.id) ?? sectionUrls.overviewUrl,
-            },
-            // the overview is General here
-            ...tabs.value.slice(1),
-        ] : []));
-
-        const heading = computed(() => buildRecordHeading(entity.value ?? {}));
-
-        const breadcrumbItems = computed(() => buildEntityBreadcrumb({
-            base: breadcrumbBase.value,
-            entity: {
-                label: heading.value.label,
-                url: admin.buildRecordURL(AdminSectionName.REALMS, entity.value?.id ?? '') ?? sectionUrls.overviewUrl,
-            },
-            path: route.path,
-            tabs: items.value,
-            view: viewCrumb.value,
-        }));
-
-        const handleUpdated = async (e: Realm) => {
-            if (toast) {
-                toast.show({
-                    variant: 'success',
-                    body: await translate({
-                        namespace: TranslatorTranslationNamespace.APP,
-                        key: TranslatorTranslationAppKey.ENTITY_UPDATED,
-                        data: { entity: translationsDefault.realm },
-                    }),
-                });
-            }
-
-            if (!entity.value) {
+        // A rename moves the issuer, and the update response carries no meta,
+        // so the endpoints are re-read from the record.
+        const handleUpdated = async ({ name }: Partial<ShellRecord>) => {
+            if (!realm || !name || name === realm.name) {
                 return;
             }
 
-            const previousName = entity.value.name;
+            realm.name = name;
 
-            extendObject(entity.value, e);
+            try {
+                const { meta } = await httpClient.realm.getOne(realm.id);
 
-            // A rename moves the issuer, and the update response carries
-            // no meta, so the endpoints are re-read from the record.
-            if (typeof e.name !== 'undefined' && e.name !== previousName) {
-                try {
-                    const response = await httpClient
-                        .realm
-                        .getOne(entity.value.id);
-
-                    endpoints.value = response.meta.endpoints;
-                } catch (error) {
-                    handleFailed(error);
-                }
+                pageProps.endpoints = meta.endpoints;
+            } catch (e) {
+                await errorToast.show(e);
             }
         };
 
         return {
-            heading,
-            breadcrumbItems,
-            entity,
-            endpoints,
-            items,
+            section: AdminSectionName.REALMS,
+            type: EntityType.REALM,
             handleUpdated,
-            handleFailed,
+            load,
+            pageProps,
         };
     },
 });
 </script>
 <template>
-    <div v-if="entity">
-        <VCBreadcrumb
-            :items="breadcrumbItems"
-            class="mb-2"
-        />
-        <div class="mb-3">
-            <h1 class="a-title title no-border mb-0">
-                <VCIcon
-                    name="fa6-solid:building"
-                    class="me-1"
-                /> {{ heading.label }}
-            </h1>
-            <p
-                v-if="heading.subTitle"
-                class="a-sub-title"
-            >
-                {{ heading.subTitle }}
-            </p>
-        </div>
-        <RecordTabBar :items="items" />
-        <div>
-            <PageOutlet
-                :entity="entity"
-                :endpoints="endpoints"
-                @updated="handleUpdated"
-                @failed="handleFailed"
-            />
-        </div>
-    </div>
+    <RecordShell
+        :section="section"
+        :type="type"
+        :load="load"
+        :page-props="pageProps"
+        back
+        @updated="handleUpdated"
+    />
 </template>

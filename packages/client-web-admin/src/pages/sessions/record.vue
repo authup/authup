@@ -19,6 +19,7 @@ import { AdminSectionName } from '../../sections/name.ts';
 import {
     buildEntityBreadcrumb,
     useAdminErrorToast,
+    useIsCurrentRecord,
     useSectionBreadcrumb,
     useSectionURLs,
 } from '../../composables/index.ts';
@@ -57,6 +58,8 @@ export default defineComponent({
         // Resolve through inject(), so they have to run before the record
         // fetch below is awaited.
         const admin = injectAdmin();
+        const { icon } = admin.findSection(AdminSectionName.SESSIONS)!;
+        const isCurrentRecord = useIsCurrentRecord();
         const sectionUrls = useSectionURLs(AdminSectionName.SESSIONS);
         const breadcrumbBase = useSectionBreadcrumb(AdminSectionName.SESSIONS);
         const entityId = ref<string>();
@@ -85,10 +88,8 @@ export default defineComponent({
         // collection; the template renders nothing until then (`v-if`).
         let entity : Ref<Session | null> = ref(null);
 
-        const id = route.params.id as string;
-
         try {
-            const { data } = await httpClient.session.getOne(id);
+            const { data } = await httpClient.session.getOne(route.params.id as string);
 
             // The subject and the application are read on their own, so a
             // missing read permission (or a deleted row) costs only the name.
@@ -107,8 +108,7 @@ export default defineComponent({
                 client,
             });
         } catch {
-            // only while the visitor is still on this session
-            if (route.params.id === id) {
+            if (isCurrentRecord()) {
                 await router.replace({ path: sectionUrls.overviewUrl });
             }
         }
@@ -156,6 +156,7 @@ export default defineComponent({
             handleDeleted,
             handleFailed: (e: Error) => errorToast.show(e),
             hasDropPermission,
+            icon,
             items,
             sessionLabel,
             subjectName,
@@ -175,7 +176,7 @@ export default defineComponent({
                 <h1 class="a-title title no-border mb-0 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span>
                         <VCIcon
-                            name="fa6-solid:desktop"
+                            :name="icon"
                             class="me-1"
                         />
                         {{ subjectName }}

@@ -17,6 +17,8 @@ import {
 } from 'vitest';
 import { ClientAuthenticationHook } from '../../src/index.ts';
 
+const DAY = 24 * 60 * 60 * 1000;
+
 function buildJWT(exp: number) : string {
     return [
         base64URLEncode(JSON.stringify({ alg: 'none' })),
@@ -70,5 +72,56 @@ describe('src/hook (refresh timer)', () => {
 
         expect(vi.getTimerCount()).toEqual(0);
         expect(creator).toHaveBeenCalledTimes(1);
+    });
+
+    it('should wait out an expiry past what a timer can hold', async () => {
+        const { hook, creator } = createHook(() => ({
+            access_token: 'opaque',
+            token_type: 'Bearer',
+            expires_in: 30 * DAY / 1000,
+        }));
+
+        await hook.refresh();
+        expect(creator).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(29 * DAY);
+        expect(creator).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(DAY);
+        expect(creator).toHaveBeenCalledTimes(2);
+
+        hook.clearTimer();
+    });
+
+    it('should refresh at once when a suspended tab resumes past the expiry', async () => {
+        const { hook, creator } = createHook(() => ({
+            access_token: 'opaque',
+            token_type: 'Bearer',
+        }));
+
+        hook.setTimer(30 * DAY / 1000);
+
+        // The clock runs on while the timer is held back.
+        vi.setSystemTime(Date.now() + 31 * DAY);
+        await vi.advanceTimersByTimeAsync(25 * DAY);
+
+        expect(creator).toHaveBeenCalledTimes(1);
+
+        hook.clearTimer();
+    });
+
+    it('should drop a re-armed timer when it is cleared', async () => {
+        const { hook, creator } = createHook(() => ({
+            access_token: 'opaque',
+            token_type: 'Bearer',
+        }));
+
+        hook.setTimer(30 * DAY / 1000);
+        await vi.advanceTimersByTimeAsync(25 * DAY);
+
+        hook.clearTimer();
+        await vi.advanceTimersByTimeAsync(30 * DAY);
+
+        expect(creator).not.toHaveBeenCalled();
     });
 });

@@ -6,12 +6,19 @@
  */
 
 import type { Path } from '@authup/core-kit';
-import type { RecordNamed } from '../composables/index.ts';
+import type { RecordHeading, RecordNamed } from '../composables/index.ts';
 
 export type ShellRecord = RecordNamed & {
     id: string,
-    /** The folder the record is filed under, when its read includes the relation. */
-    path?: Pick<Path, 'id' | 'path'> | null,
+    /** `null` on a global record. */
+    realmId?: string | null,
+    /**
+     * The folder the record is filed under, when its read includes the
+     * relation; the full path on a record that is a folder itself.
+     */
+    path?: Pick<Path, 'id' | 'path'> | string | null,
 };
 
 export type ShellRecordLoadFn = (id: string) => Promise<ShellRecord>;
+
+export type ShellRecordHeadingFn = (record: ShellRecord) => RecordHeading;
