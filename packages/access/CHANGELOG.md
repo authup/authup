@@ -1,5 +1,43 @@
 # Changelog
 
+## [1.0.0-beta.83](https://github.com/authup/authup/compare/v1.0.0-beta.82...v1.0.0-beta.83) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* **access:** judge each name under an inverted composite policy ([#4218](https://github.com/authup/authup/issues/4218))
+* a record read under an attributeNames policy answers the record without the withheld fields instead of a 403. Reads of junction records, user and role attributes, session tokens and client certificate identities still refuse.
+* a list read under an attributeNames policy is judged by the requested fields and by its filter and sort keys. A grant whose policy withholds one of them grants no record for that read.
+* a policy on a user or role grant is evaluated against the user or role on /user-attributes and /role-attributes, with the attribute under attributes, instead of against the attribute row.
+* an attribute names allowlist must name every key its callers filter or sort by, also when their requests project other fields.
+* **server-core:** require the global scope for own-account routes ([#4199](https://github.com/authup/authup/issues/4199))
+* `RecordTarget.owner` is now `RecordTarget.client`: the argument of `evaluateRecord`, `evaluateRecordOneOf`, `reachesRecord`, `reachesRecordOneOf`, each target of `evaluateRecordUpdate` and the result of the `recordTarget` callback of `readScoped`. The `owner` resolver of `AbstractEntityService.evaluateUpdate` in `@authup/server-kit` is `client` as well.
+
+### Features
+
+* filter users by email and hold query keys to attribute name policies ([#4208](https://github.com/authup/authup/issues/4208)) ([8ada8da](https://github.com/authup/authup/commit/8ada8da16ec235c97727103e16fe54a06a004c45)), refs [#4206](https://github.com/authup/authup/issues/4206)
+* leave a withheld field out of a record read ([#4216](https://github.com/authup/authup/issues/4216)) ([3fc0125](https://github.com/authup/authup/commit/3fc012597fdd1f0b5bd76d2b57a8b92feb656abe))
+* settle attribute names policies field by field ([#4211](https://github.com/authup/authup/issues/4211)) ([4d3e424](https://github.com/authup/authup/commit/4d3e4246766250ec35e43be1423641e57b77eedd))
+
+
+### Bug Fixes
+
+* **access:** judge each name under an inverted composite policy ([#4218](https://github.com/authup/authup/issues/4218)) ([b28a719](https://github.com/authup/authup/commit/b28a7190a50d3c5f5046269328d327430efeb85f))
+* **deps:** bump all dependencies to their latest version ([#4221](https://github.com/authup/authup/issues/4221)) ([3cb4329](https://github.com/authup/authup/commit/3cb432913d9efe20bfe0cfe5369307033281a0e7))
+* **deps:** bump the minorandpatch group across 1 directory with 14 updates ([#4194](https://github.com/authup/authup/issues/4194)) ([2e995ef](https://github.com/authup/authup/commit/2e995ef644c5248f8748f4c3112423c14e95fed5))
+* **deps:** bump the minorandpatch group with 2 updates ([#4170](https://github.com/authup/authup/issues/4170)) ([4ce5bb2](https://github.com/authup/authup/commit/4ce5bb2ba76a0eb252cdc108122c1279ad0ce05f))
+* gate collection reads once and rename the record owner to client ([#4196](https://github.com/authup/authup/issues/4196)) ([a38afc6](https://github.com/authup/authup/commit/a38afc6d2bca08bc085d4b9c0f8399a39ad033de))
+* judge custom attributes on their owner and close smaller hardening gaps ([#4209](https://github.com/authup/authup/issues/4209)) ([1acb074](https://github.com/authup/authup/commit/1acb074f939cf582fef14c9f379fa207fbfe3167))
+* **server-core:** require the global scope for own-account routes ([#4199](https://github.com/authup/authup/issues/4199)) ([83f7775](https://github.com/authup/authup/commit/83f7775b81110e861910f84b8032055539be3ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/errors bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+
 ## [1.0.0-beta.82](https://github.com/authup/authup/compare/v1.0.0-beta.81...v1.0.0-beta.82) (2026-12-21)
 
 
