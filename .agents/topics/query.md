@@ -190,7 +190,7 @@ and decoding, adapters only execute.
   may become filterable when it is readable (never a secret), leads a real
   index, and compares correctly once bound.
 - **An attribute names policy decides the fields of a row, not whether the
-  row is read** (#4206). A list hands `fields: gateFieldsOf(schema)` to
+  row is read** (#4206). A list hands its schema (`fields`) to
   `scopeQuery` / `compileQueryReach` (never `evaluator.compile`). Where the
   reach lowers once the names are settled, each projected field is compiled
   on its own: one no grant allows is left out, one a grant allows for some
