@@ -12,7 +12,7 @@ import { EntityRelationError } from 'repoly';
 import type { Repository } from 'typeorm';
 import type { IUserAttributeRepository } from '../../../../../core/index.ts';
 import { UserAttributeEntity } from '../../../../../adapters/database/domains/index.ts';
-import { USER_ATTRIBUTE_STORE, omitLegacyAttributeKey } from '../attribute/index.ts';
+import { USER_ATTRIBUTE_STORE } from '../attribute/index.ts';
 import { buildQueryOptions } from '../query.ts';
 
 export class UserAttributeRepositoryAdapter extends TypeormAttributeRepository<UserAttribute> implements IUserAttributeRepository {
@@ -24,10 +24,6 @@ export class UserAttributeRepositoryAdapter extends TypeormAttributeRepository<U
             store: USER_ATTRIBUTE_STORE,
             query: buildQueryOptions(UserAttributeEntity),
         });
-    }
-
-    override async save(entity: UserAttribute): Promise<UserAttribute> {
-        return Object.assign(entity, await super.save(omitLegacyAttributeKey(entity)));
     }
 
     override async validateRelations(data: Partial<UserAttribute>): Promise<void> {

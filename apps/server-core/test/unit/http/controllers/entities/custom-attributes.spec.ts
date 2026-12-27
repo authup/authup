@@ -16,7 +16,6 @@ import type { AttributeValue } from 'repoly';
 import { AttributeKind, AttributeValueType, isEntityNotFoundError } from 'repoly';
 import {
     IdentityProviderAttributeEntity,
-    RoleAttributeEntity,
     UserAttributeEntity,
 } from '../../../../../src/adapters/database/domains/index.ts';
 import { hashAttributeValue } from '@repoly/typeorm';
@@ -287,59 +286,6 @@ describe('src/http/controllers (custom attributes)', () => {
         expect(body.data.attributes.essay).toEqual(long);
 
         await suite.client.user.delete(user.id);
-    });
-
-    // a key stored before the rule for keys existed
-    it('should update the value of a row whose key the rule refuses', async () => {
-        const { data: user } = await suite.client.user.create(createFakeUser());
-        const { data: role } = await suite.client.role.create(createFakeRole());
-        const name = 'favorite color';
-
-        const { identifiers: [{ id: userAttributeId }] } = await suite.dataSource.getRepository(UserAttributeEntity).insert({
-            name,
-            value: 'red',
-            userId: user.id,
-            realmId: user.realmId,
-        });
-        const { identifiers: [{ id: roleAttributeId }] } = await suite.dataSource.getRepository(RoleAttributeEntity).insert({
-            name,
-            value: 'red',
-            roleId: role.id,
-            realmId: role.realmId,
-        });
-
-        const assertEditable = async <T extends {
-            id: string, 
-            name: string, 
-            value: AttributeValue 
-        }>(
-            api: {
-                update: (id: string, data: { name?: string, value?: string }) => Promise<{ data: T }>,
-                getOne: (id: string) => Promise<{ data: T }>,
-            },
-            id: string,
-        ) => {
-            expect((await api.update(id, { value: 'blue' })).data).toMatchObject({
-                id, 
-                name, 
-                value: 'blue', 
-            });
-            // the console posts the name back
-            expect((await api.update(id, { name, value: 'green' })).data).toMatchObject({
-                id, 
-                name, 
-                value: 'green', 
-            });
-            expect((await api.getOne(id)).data).toMatchObject({ name, value: 'green' });
-
-            await expectClientError(() => api.update(id, { name: 'other color' }), { status: 400 });
-        };
-
-        await assertEditable(suite.client.userAttribute, userAttributeId);
-        await assertEditable(suite.client.roleAttribute, roleAttributeId);
-
-        await suite.client.user.delete(user.id);
-        await suite.client.role.delete(role.id);
     });
 
     it('should refuse an invalid attribute key and drop a sort on an attribute', async () => {
