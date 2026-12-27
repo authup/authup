@@ -17,7 +17,11 @@ import {
 } from '@authup/access';
 import { ValidatorGroup, isUUID } from '@authup/kit';
 import { EntityNotFoundError, InternalError, ValidationError } from '@authup/errors';
-import { eq } from '@rapiq/core';
+import {
+    Fields,
+    Query,
+    eq,
+} from '@rapiq/core';
 import type { IQuery } from '@rapiq/core';
 import {
     PermissionName,
@@ -200,16 +204,15 @@ export class UserService extends AbstractEntityService implements IUserService {
             actor,
         });
 
-        // which fields of the record the actor may read (an attribute names
-        // policy never lowers, so only a `post` reach holds one); the record
-        // itself is checked on its whole row first
+        // Which fields of the record the actor may read (an attribute names
+        // policy never lowers, so only a `post` reach holds one). Settled on
+        // a copy of the fields: the record is fetched and checked whole.
+        const gated = new Query({ fields: new Fields([...decoded.fields.value]) });
         const reach = await actor.permissionEvaluator.compile({ name: permissionNames });
-        const gated = reach.verdict === 'post' ?
-            await gateQueryFields(decoded, actor.permissionEvaluator, { name: permissionNames }, {
-                schema: userSchema,
-                ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null,
-            }) :
-            undefined;
+        const isGated = reach.verdict === 'post' && !!await gateQueryFields(gated, actor.permissionEvaluator, { name: permissionNames }, {
+            schema: userSchema,
+            ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null,
+        });
 
         const parsed = widenSparseRootProjection(decoded, userSchema, ['realmId', 'id']);
         const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
@@ -229,11 +232,11 @@ export class UserService extends AbstractEntityService implements IUserService {
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: gated ? [] : readRequestAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: isGated ? [] : readRequestAttributeNames(entity, parsed),
                 },
             });
 
-            if (gated) {
+            if (isGated) {
                 redactGatedFields(gated, [entity]);
             }
         }

@@ -8,8 +8,6 @@
 import {
     Field,
     FieldOperator,
-    Fields,
-    Query,
     and,
     isFilter,
     isFilters,
@@ -183,7 +181,7 @@ async function compileFieldReach(
 }
 
 /**
- * The query with every projected field narrowed to the rows the actor may
+ * The projected fields of the query, each narrowed to the rows the actor may
  * read it on: a field no grant allows is excluded (one the schema forces is
  * fetched for the server alone, `internal`), one a grant allows for some
  * rows carries their condition.
@@ -193,13 +191,13 @@ async function compileFieldReach(
  * the query it holds for can not be expressed on it), or when the rows a
  * field is readable on are not decided without the row.
  */
-async function narrowQueryFields(
+async function readFieldVerdicts(
     query: IQuery,
     evaluator: IPermissionEvaluator,
     ctx: PermissionCompileContext,
     ownership: ICondition | null,
     schema: Schema<any>,
-): Promise<IQuery | undefined> {
+): Promise<IField[] | undefined> {
     const fields: IField[] = [];
 
     const rows = await evaluator.compile(withAttributeNames(ctx, []));
@@ -233,39 +231,34 @@ async function narrowQueryFields(
         }
     }
 
-    return new Query({
-        fields: new Fields(fields),
-        filters: query.filters,
-        relations: query.relations,
-        pagination: query.pagination,
-        sorts: query.sorts,
-        groups: query.groups,
-        aggregates: query.aggregates,
-    });
+    return fields;
 }
 
 /**
  * Settle the attribute names policies of the grants field by field, for a
- * reach that compiled to `post`: answers the query with every projected
- * field narrowed to the rows the actor may read it on
- * ({@link narrowQueryFields}). Such a policy is a predicate over the names a
- * read asks for, not over a row, so it then decides which fields a row
- * shows, never whether the row is read. The query given is left as it is.
+ * reach that compiled to `post` (any other verdict holds no pending policy).
+ * Such a policy is a predicate over the names a read asks for, not over a
+ * row, so it then decides which fields a row shows, never whether the row
+ * is read.
  *
- * Undefined when the fields can not be settled before the rows are known:
- * the query projects a whole map or is grouped, a field of a related row is
- * withheld, or another policy keeps the reach or a field from lowering. The
- * rows are then checked one by one, as without this step.
+ * Narrows the projected fields of the query IN PLACE to the rows the actor
+ * may read each on ({@link readFieldVerdicts}), and answers the reach of the
+ * rows with the names settled: only the keys the query filters and sorts by
+ * are still judged (a match tells their value, so a grant that withholds
+ * one reaches no row). Every query sharing the fields of this one sees the
+ * change; a caller that needs them as they were gates a copy.
  *
- * Compile the reach of the query answered again, with `fieldsGated`. Only a
- * `post` reach needs the step: any other verdict holds no pending policy.
+ * Undefined, with the query untouched, when the fields can not be settled
+ * before the rows are known: the query projects a whole map or is grouped,
+ * a field of a related row is withheld, or another policy keeps the reach
+ * or a field from lowering. The rows are then checked one by one.
  */
 export async function gateQueryFields(
     query: IQuery,
     evaluator: IPermissionEvaluator,
     ctx: PermissionCompileContext,
     options: QueryFieldsGateOptions,
-): Promise<IQuery | undefined> {
+): Promise<PermissionCompileResult | undefined> {
     if (!isQueryGateable(query, options.schema, options.registry)) {
         return undefined;
     }
@@ -278,38 +271,38 @@ export async function gateQueryFields(
         return undefined;
     }
 
-    return narrowQueryFields(
+    // every verdict is read before a field is changed
+    const fields = await readFieldVerdicts(
         query,
         evaluator,
         ctx,
         options.ownership ?? null,
         options.schema,
     );
+
+    if (!fields) {
+        return undefined;
+    }
+
+    query.fields.value.splice(0, query.fields.value.length, ...fields);
+
+    return reach;
 }
 
 /**
  * Compile the reach of a list read, given the query it serves.
  *
- * With `fieldsGated` the fields of the query were settled by
- * {@link gateQueryFields}, so the attribute names policies only judge the
- * keys the query filters and sorts by (a match tells their value: a grant
- * that withholds one reaches no row) and the reach lowers like any other.
- *
- * Without it such a policy leaves the reach undecided (`post`) and the rows
- * are checked one by one, unless no grant lets the actor read every key of
- * the query: the reach is `deny` then, as every row of a page would be
- * dropped while its total still counted them.
+ * An attribute names policy leaves the reach undecided (`post`): settle it
+ * with {@link gateQueryFields}, or check the rows one by one. Unless no
+ * grant lets the actor read every key the query filters and sorts by: the
+ * reach is `deny` then, as every row of a page would be dropped while its
+ * total still counted them.
  */
 export async function compileQueryReach(
     query: IQuery,
     evaluator: IPermissionEvaluator,
     ctx: PermissionCompileContext,
-    options: { fieldsGated?: boolean } = {},
 ): Promise<PermissionCompileResult> {
-    if (options.fieldsGated) {
-        return evaluator.compile(withAttributeNames(ctx, readQueryKeys(query)));
-    }
-
     const compiled = await evaluator.compile(ctx);
 
     if (compiled.verdict !== 'post' || await areQueryKeysReadable(query, evaluator, ctx)) {
@@ -344,7 +337,7 @@ function removePath(value: unknown, segments: string[]): void {
 }
 
 /**
- * Apply the field verdicts of a query {@link gateQueryFields} answered to
+ * Apply the field verdicts of a query {@link gateQueryFields} narrowed to
  * rows fetched without them (a record read checks the whole row first):
  * removes, in place, what the actor may not read of each row.
  */

@@ -110,34 +110,28 @@ async function lowerScope(
         ...(typeof options.realm !== 'undefined' ? { realm: options.realm } : {}),
     };
 
-    let scoped = query;
     let compiled = await compileQueryReach(query, evaluator, ctx);
 
     // an attribute names policy never lowers: settle it field by field
     if (compiled.verdict === 'post' && options.schema) {
-        const gated = await gateQueryFields(query, evaluator, ctx, {
+        compiled = await gateQueryFields(query, evaluator, ctx, {
             schema: options.schema,
             registry: options.registry,
             ownership,
-        });
-
-        if (gated) {
-            scoped = gated;
-            compiled = await compileQueryReach(gated, evaluator, ctx, { fieldsGated: true });
-        }
+        }) ?? compiled;
     }
 
     switch (compiled.verdict) {
         case 'allow':
             return {
-                query: scoped,
+                query,
                 post: false,
                 ownership,
             };
         case 'conditional':
             return {
                 query: appendQueryConditions(
-                    scoped,
+                    query,
                     ownership ? or(ownership, compiled.condition) : compiled.condition,
                 ),
                 post: false,
@@ -146,7 +140,7 @@ async function lowerScope(
             };
         case 'deny':
             return {
-                query: appendQueryConditions(scoped, ownership ?? inArray('id', [])),
+                query: appendQueryConditions(query, ownership ?? inArray('id', [])),
                 post: false,
                 ownership,
             };
@@ -158,7 +152,7 @@ async function lowerScope(
             ];
 
             return {
-                query: options.widen ? options.widen(scoped, retain) : scoped,
+                query: options.widen ? options.widen(query, retain) : query,
                 post: true,
                 ownership,
             };

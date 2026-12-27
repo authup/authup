@@ -142,7 +142,8 @@ export type ScopeQueryOptions = {
      * The schema of the rows. With it the attribute names policies of the
      * grants are settled field by field (see `gateQueryFields`): a field
      * the actor may not read is left out of a row, and the rows are counted
-     * and paged exactly. Absent, such a policy is decided per row.
+     * and paged exactly. The fields of the query given are narrowed in
+     * place. Absent, such a policy is decided per row.
      */
     schema?: Schema<any>,
     /**

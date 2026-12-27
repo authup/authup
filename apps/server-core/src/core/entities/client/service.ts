@@ -5,7 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { eq } from '@rapiq/core';
+import {
+    Fields,
+    Query,
+    eq,
+} from '@rapiq/core';
 import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
@@ -220,16 +224,15 @@ export class ClientService extends AbstractEntityService implements IClientServi
             actor,
         });
 
-        // which fields of the record the actor may read (an attribute names
-        // policy never lowers, so only a `post` reach holds one); the record
-        // itself is checked on its whole row first
+        // Which fields of the record the actor may read (an attribute names
+        // policy never lowers, so only a `post` reach holds one). Settled on
+        // a copy of the fields: the record is fetched and checked whole.
+        const gated = new Query({ fields: new Fields([...decoded.fields.value]) });
         const reach = await actor.permissionEvaluator.compile({ name: CLIENT_READ_PERMISSIONS });
-        const gated = reach.verdict === 'post' ?
-            await gateQueryFields(decoded, actor.permissionEvaluator, { name: CLIENT_READ_PERMISSIONS }, {
-                schema: clientSchema,
-                ownership: actor.identity && actor.identity.type === 'client' ? eq('id', actor.identity.data.id) : null,
-            }) :
-            undefined;
+        const isGated = reach.verdict === 'post' && !!await gateQueryFields(gated, actor.permissionEvaluator, { name: CLIENT_READ_PERMISSIONS }, {
+            schema: clientSchema,
+            ownership: actor.identity && actor.identity.type === 'client' ? eq('id', actor.identity.data.id) : null,
+        });
 
         const parsed = widenSparseRootProjection(decoded, clientSchema, ['realmId', 'id']);
         const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
@@ -251,11 +254,11 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: gated ? [] : readRequestAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: isGated ? [] : readRequestAttributeNames(entity, parsed),
                 },
             });
 
-            if (gated) {
+            if (isGated) {
                 redactGatedFields(gated, [entity]);
             }
         }

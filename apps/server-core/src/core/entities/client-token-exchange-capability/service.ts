@@ -75,12 +75,12 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
 
         // an attribute names policy never lowers: settle it field by field
         if (compiled.verdict === 'post') {
-            const gated = await gateQueryFields(parsed, actor.permissionEvaluator, reach, { schema: clientTokenExchangeCapabilitySchema });
-
-            if (gated) {
-                parsed = gated;
-                compiled = await compileQueryReach(gated, actor.permissionEvaluator, reach, { fieldsGated: true });
-            }
+            compiled = await gateQueryFields(
+                parsed,
+                actor.permissionEvaluator,
+                reach,
+                { schema: clientTokenExchangeCapabilitySchema },
+            ) ?? compiled;
         }
 
         if (compiled.verdict === 'deny') {

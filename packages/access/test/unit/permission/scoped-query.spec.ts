@@ -551,11 +551,14 @@ describe('scopeQuery', () => {
         });
 
         it('hides a field every grant withholds and keeps the rows', async () => {
-            const scope = await scopeQuery(project('id', 'salary'), await create([['withheld']]), { names, schema });
+            const query = project('id', 'salary');
+            const scope = await scopeQuery(query, await create([['withheld']]), { names, schema });
 
             expect(scope.post).toBe(false);
             expect(collect(scope.query.filters)).toEqual([['realmId', realmId]]);
             expect(read(scope.query)).toEqual([['id', []], ['salary', 'excluded']]);
+            // narrowed in place
+            expect(scope.query.fields).toBe(query.fields);
         });
 
         it('still fetches a withheld column the schema forces, for the server alone', async () => {
@@ -672,6 +675,8 @@ describe('scopeQuery', () => {
 
             expect(scope.post).toBe(true);
             expect(scope.query).toBe(query);
+            // no field was changed on the way
+            expect(read(query)).toEqual([['id', []], ['salary', []]]);
         });
 
         it('recognizes the whole map of a related row with a registry, and reads it as one field without', async () => {

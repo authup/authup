@@ -27,7 +27,6 @@ import { AbstractEntityService } from '@authup/server-kit';
 import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
-import type { IQuery } from '@rapiq/core';
 import {
     decodeQuery,
     readRequestAttributeNames,
@@ -123,23 +122,18 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
             realmAttributeName: 'userRealmId',
         };
 
-        let gated: IQuery | undefined;
         let compiled = await compileQueryReach(parsed, actor.permissionEvaluator, reach);
 
         // an attribute names policy never lowers: settle it field by field
         if (compiled.verdict === 'post') {
-            gated = await gateQueryFields(parsed, actor.permissionEvaluator, reach, {
+            compiled = await gateQueryFields(parsed, actor.permissionEvaluator, reach, {
                 schema: identityProviderAccountSchema,
                 ownership: self,
-            });
-
-            if (gated) {
-                compiled = await compileQueryReach(gated, actor.permissionEvaluator, reach, { fieldsGated: true });
-            }
+            }) ?? compiled;
         }
 
         if (compiled.verdict !== 'post') {
-            let scoped = gated ?? parsed;
+            let scoped = parsed;
 
             if (compiled.verdict === 'deny') {
                 scoped = appendQueryConditions(scoped, self ?? inArray('id', []));

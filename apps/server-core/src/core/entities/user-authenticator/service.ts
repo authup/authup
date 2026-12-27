@@ -210,7 +210,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_AUTHENTICATOR_READ });
         }
 
-        const decoded = await decodeQuery(query, { schema: userAuthenticatorSchema, actor });
+        const parsed = await decodeQuery(query, { schema: userAuthenticatorSchema, actor });
         const findManyOptions = options.userId ? { owner: { userId: options.userId } } : {};
 
         // Own devices are ungated: the nested self read is already owner-scoped,
@@ -224,26 +224,19 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
 
         const reach = { name: PermissionName.USER_AUTHENTICATOR_READ };
 
-        let parsed = decoded;
-
         // the own devices are read whole
         let compiled = isSelf ?
             { verdict: 'allow' as const } :
-            await compileQueryReach(decoded, actor.permissionEvaluator, reach);
+            await compileQueryReach(parsed, actor.permissionEvaluator, reach);
 
         // an attribute names policy never lowers: settle it field by field
         if (compiled.verdict === 'post') {
-            const gated = await gateQueryFields(decoded, actor.permissionEvaluator, reach, {
+            compiled = await gateQueryFields(parsed, actor.permissionEvaluator, reach, {
                 schema: userAuthenticatorSchema,
                 // an included user holds a map
                 registry: schemaRegistry,
                 ownership,
-            });
-
-            if (gated) {
-                parsed = gated;
-                compiled = await compileQueryReach(gated, actor.permissionEvaluator, reach, { fieldsGated: true });
-            }
+            }) ?? compiled;
         }
 
         if (compiled.verdict !== 'post') {
