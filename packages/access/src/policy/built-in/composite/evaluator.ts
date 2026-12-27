@@ -123,7 +123,10 @@ export class CompositePolicyEvaluator implements IPolicyEvaluator {
                 ...(childPolicy.type ? [childPolicy.type] : []),
             ];
 
-            const invertChild = invertChildren && judgesAttributeNames(childPolicy);
+            // toggling a malformed `invert` would hide it from the child's validator
+            const invertChild = invertChildren &&
+                judgesAttributeNames(childPolicy) &&
+                typeof (childPolicy.invert ?? false) === 'boolean';
 
             let outcome = await decisionPoint.decide(
                 invertChild ? { ...childPolicy, invert: !childPolicy.invert } : childPolicy,

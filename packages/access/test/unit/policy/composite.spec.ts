@@ -367,6 +367,19 @@ describe('src/policy/composite (tri-state algebra)', () => {
             expect(broken.unevaluable).toBe(true);
         });
 
+        it.each(['false', 'true', 0, 1])('should not evaluate a child whose own invert is malformed (%j)', async (invert) => {
+            const malformed = { ...names(['id']), invert } as unknown as AnyPolicy;
+
+            for (const child of [malformed, { ...composite(DecisionStrategy.UNANIMOUS, [names(['id'])]), invert } as unknown as AnyPolicy]) {
+                for (const name of ['id', 'name']) {
+                    const outcome = await judge(composite(DecisionStrategy.UNANIMOUS, [child], true), [name]);
+
+                    expect(outcome.success).toBe(false);
+                    expect(outcome.unevaluable).toBe(true);
+                }
+            }
+        });
+
         it('should treat an excluded attributeNames policy as a neutral pass', async () => {
             const outcome = await judge(
                 composite(DecisionStrategy.UNANIMOUS, [names(['id']), truthy], true),
