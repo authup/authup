@@ -12,7 +12,7 @@ import type { IQuery, Schema } from '@rapiq/core';
 import { isObject } from '@authup/kit';
 import { schemaRegistry } from './module.ts';
 import { RELATION_TARGET_READ_GATES } from './relations.ts';
-import { readRequestAttributeNames, trimReachCheckFields } from './projection.ts';
+import { readRelationAttributeNames, trimReachCheckFields } from './projection.ts';
 import { compileRelationVerdict } from './reach.ts';
 import type { RelationVerdict } from './reach.ts';
 
@@ -83,7 +83,7 @@ async function reachesJoinedRow(
         ...(isOwnedDefinition(target) && typeof row.clientId !== 'undefined' ? { client: row.clientId } : {}),
         data: {
             [BuiltInPolicyType.ATTRIBUTES]: row,
-            [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, query, path),
+            [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRelationAttributeNames(row, query, path),
         },
     });
 

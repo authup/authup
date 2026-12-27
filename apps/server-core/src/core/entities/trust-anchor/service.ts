@@ -41,6 +41,7 @@ import type {
     TrustAnchorServiceReadOptions,
 } from './types.ts';
 import {
+    attributeNamesOf,
     decodeQuery,
     readRequestAttributeNames,
     trimReachCheckFields,
@@ -68,6 +69,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(trustAnchorSchema),
+    attributeNames: attributeNamesOf(trustAnchorSchema),
 };
 
 export class TrustAnchorService extends AbstractEntityService implements ITrustAnchorService {
@@ -114,7 +116,7 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query, trustAnchorSchema),
                 },
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),

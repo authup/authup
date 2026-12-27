@@ -31,6 +31,7 @@ import {
 } from '@authup/server-kit';
 import {
     decodeQuery,
+    readQueryAttributeNames,
     readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
@@ -68,7 +69,12 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
 
         let parsed = await decodeQuery(query, { schema: clientTokenExchangeCapabilitySchema, actor });
 
-        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, { name: READ_PERMISSION_NAMES });
+        const compiled = await compileQueryReach(
+            parsed,
+            actor.permissionEvaluator,
+            { name: READ_PERMISSION_NAMES },
+            { attributeNames: readQueryAttributeNames(parsed, clientTokenExchangeCapabilitySchema) },
+        );
 
         if (compiled.verdict === 'deny') {
             parsed = appendQueryConditions(parsed, inArray('id', []));
@@ -93,7 +99,7 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed, clientTokenExchangeCapabilitySchema),
                 },
             });
 

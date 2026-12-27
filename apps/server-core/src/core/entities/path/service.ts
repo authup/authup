@@ -37,6 +37,7 @@ import type { IRealmRepository, RealmReadOptions } from '../realm/types.ts';
 import type { IPathRepository, IPathService, PathReadOptions } from './types.ts';
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
 import {
+    attributeNamesOf,
     decodeQuery,
     readRequestAttributeNames,
     trimReachCheckFields,
@@ -58,6 +59,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(pathSchema),
+    attributeNames: attributeNamesOf(pathSchema),
 };
 
 export class PathService extends AbstractEntityService implements IPathService {
@@ -101,7 +103,7 @@ export class PathService extends AbstractEntityService implements IPathService {
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query, pathSchema),
                 },
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),

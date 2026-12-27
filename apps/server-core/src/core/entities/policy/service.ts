@@ -45,6 +45,7 @@ import { POLICY_KEYS, PolicyAttributesValidator } from './attributes-validator.t
 import { assertPolicyResource } from './resource.ts';
 import type { IPolicyRepository, IPolicyService, PolicyGetOneOptions } from './types.ts';
 import {
+    attributeNamesOf,
     decodeQuery,
     readRequestAttributeNames,
     redactUnreachedRelations,
@@ -112,6 +113,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(policySchema),
+    attributeNames: attributeNamesOf(policySchema),
     clientAttributeName: 'clientId',
 };
 
@@ -171,7 +173,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 client: row.clientId ?? null,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query, policySchema),
                 },
             }),
             finish: (rows, scope) => redactUnreachedRelations(rows, scope.query, policySchema, actor),

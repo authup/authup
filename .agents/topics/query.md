@@ -189,11 +189,17 @@ and decoding, adapters only execute.
 - The API is public, so the surface is wider than the consoles use: a column
   may become filterable when it is readable (never a secret), leads a real
   index, and compares correctly once bound.
-- **A key a query filters or sorts by is read** (#4206). A list compiles its
-  reach with `compileQueryReach` (`@authup/access`, used by `scopeQuery`),
-  never `evaluator.compile`: it refuses a key no grant allows, or narrows a
-  self-service list to the own rows, so a grant never takes them away.
-  `readRequestAttributeNames` adds the keys to the names each row is judged by.
+- **The names a read asks for are known before its rows** (#4206): the
+  columns the decoded query projects and the keys it filters and sorts by
+  (`readQueryAttributeNames`). A list hands them to `compileQueryReach`
+  (`attributeNames` of `scopeQuery`; never `evaluator.compile`), which settles
+  every attribute names policy with them: a grant withholding a name reaches
+  no row, the rest of the reach lowers, totals stay exact. The per-row check
+  of a `post` verdict judges the same names (`readRequestAttributeNames`).
+  The list must be whole, since a names list decides alone: a schema whose
+  rows carry a key the query does not list belongs in `ROW_KEYED_SCHEMAS`
+  (names unknown, decided per row). `query-attribute-names.spec.ts` fails for
+  a list that answers such a key. A statistic passes no names.
 - **A key an attribute store serves declares no type**, so its operand
   decodes as text (`coerce: false`) and the schema's
   `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled

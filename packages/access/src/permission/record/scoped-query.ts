@@ -108,7 +108,7 @@ async function lowerScope(
         ...(options.realmAttributeName ? { realmAttributeName: options.realmAttributeName } : {}),
         ...(options.clientAttributeName ? { clientAttributeName: options.clientAttributeName } : {}),
         ...(typeof options.realm !== 'undefined' ? { realm: options.realm } : {}),
-    }, { selfService: !!options.selfService && !!ownership });
+    }, { attributeNames: options.attributeNames ? options.attributeNames(query) : undefined });
 
     switch (compiled.verdict) {
         case 'allow':

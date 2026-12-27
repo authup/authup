@@ -118,6 +118,15 @@ export type ScopeQueryOptions = {
      */
     realm?: RecordRealm | false,
     /**
+     * The attribute names the read of a query asks for: EVERY key its
+     * response carries, or `undefined` when they are not known before the
+     * rows are. With them an attribute names policy on a grant is settled
+     * before the query runs (see `compileQueryReach`), so the reach lowers
+     * and pagination stays exact. The per-row check of a remaining `post`
+     * verdict must judge the same names.
+     */
+    attributeNames?: (query: IQuery) => string[] | undefined,
+    /**
      * Widens the query of a `post` verdict, so the per-row check the caller
      * runs sees the whole row rather than the requested projection. It
      * receives the columns that must stay in the response: the realm column

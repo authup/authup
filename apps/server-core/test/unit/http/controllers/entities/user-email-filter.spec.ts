@@ -10,7 +10,6 @@ import { BuiltInPolicyType, RealmScope } from '@authup/access';
 import { PermissionName } from '@authup/core-kit';
 import type { User } from '@authup/core-kit';
 import { Client as HTTPClient } from '@authup/core-http-kit';
-import type { ICondition } from '@rapiq/core';
 import {
     and,
     contains,
@@ -32,7 +31,6 @@ import {
     createFakeRealm,
     createFakeRole,
     createFakeUser,
-    expectClientError,
 } from '../../../../utils/index.ts';
 
 describe('user email filter', () => {
@@ -168,30 +166,34 @@ describe('user email filter', () => {
             expect(data.map((row) => row.id)).toEqual([user.id]);
         });
 
-        it('should refuse the filter for a known and an unknown address alike', async () => {
+        it('should answer no user for a known and an unknown address alike', async () => {
             for (const email of [`own-${marker}@example.com`, 'nobody@example.com']) {
-                await expectClientError(() => reader.user.getMany({ filters: { email } }), { status: 400 });
+                const { data, meta } = await reader.user.getMany({ filters: { email } });
+
+                expect(data).toEqual([]);
+                expect(meta.total).toEqual(0);
             }
         });
 
-        it('should refuse the filter inside a disjunction', async () => {
-            await expectClientError(
-                () => reader.user.getMany(defineQuery<User>({ filters: or(eq('name', 'nobody'), contains('email', marker)) })),
-                { status: 400 },
-            );
+        it('should answer no user for the filter inside a disjunction', async () => {
+            const { data, meta } = await reader.user.getMany(defineQuery<User>({ filters: or(eq('name', user.name), contains('email', marker)) }));
+
+            expect(data).toEqual([]);
+            expect(meta.total).toEqual(0);
         });
 
-        it('should refuse the filter on the statistic', async () => {
-            const readStats = (condition: ICondition) => reader.user.getStats({
-                filters: and(gte('createdAt', new Date(Date.now() - 86_400_000).toISOString()), condition),
+        it('should count no user for the filter on the statistic', async () => {
+            const query = {
+                filters: and(
+                    gte('createdAt', new Date(Date.now() - 86_400_000).toISOString()),
+                    eq('email', `own-${marker}@example.com`),
+                ),
                 groups: [{ name: 'bucket', params: ['createdAt', 'day'] }],
                 aggregates: ['count'],
-            });
+            };
 
-            // the same request is answered under another key
-            await readStats(eq('name', user.name));
-
-            await expectClientError(() => readStats(eq('email', `own-${marker}@example.com`)), { status: 400 });
+            expect((await suite.client.user.getStats(query)).data).not.toEqual([]);
+            expect((await reader.user.getStats(query)).data).toEqual([]);
         });
     });
 
@@ -215,22 +217,54 @@ describe('user email filter', () => {
             reader = await createReader([PermissionName.USER_READ], policyId);
         });
 
-        it('should refuse a filter by it, whatever the read projects and the value is', async () => {
+        it('should answer no user for a filter by it, whatever the read projects and the value is', async () => {
             for (const filters of [
                 { displayName: 'Withheld Label' },
                 { displayName: 'Another Label' },
                 { attributes: { salary: '70000' } },
             ]) {
-                await expectClientError(() => reader.user.getMany({ filters, fields: ['id'] } as any), { status: 400 });
-                await suite.client.user.getMany({ filters, fields: ['id'] } as any);
+                const { data, meta } = await reader.user.getMany({ filters, fields: ['id'] } as any);
+
+                expect(data).toEqual([]);
+                expect(meta.total).toEqual(0);
+            }
+
+            const { data } = await suite.client.user.getMany({ filters: { displayName: 'Withheld Label' }, fields: ['id'] });
+
+            expect(data.map((row) => row.id)).toEqual([user.id]);
+        });
+
+        it('should answer no user for a sort by it', async () => {
+            const { data, meta } = await reader.user.getMany({ sorts: ['displayName'], fields: ['id'] });
+
+            expect(data).toEqual([]);
+            expect(meta.total).toEqual(0);
+        });
+
+        it('should answer no user for a read that returns it', async () => {
+            // the last one also for the users that hold no such attribute
+            for (const query of [{ fields: ['id', 'displayName'] }, {}, { fields: ['id', 'attributes.salary'] }]) {
+                const { data, meta } = await reader.user.getMany(query as any);
+
+                expect(data).toEqual([]);
+                expect(meta.total).toEqual(0);
             }
         });
 
-        it('should refuse a sort by it', async () => {
-            await expectClientError(
-                () => reader.user.getMany({ sorts: ['displayName'], fields: ['id'] }),
-                { status: 400 },
-            );
+        it('should count and page the users it reaches alone', async () => {
+            const query = defineQuery<User>({
+                filters: contains('email', marker),
+                fields: ['id'],
+                pagination: { limit: 1 },
+            });
+
+            // the master realm user and the one of the foreign realm match
+            expect((await suite.client.user.getMany(query)).meta.total).toEqual(2);
+
+            const { data, meta } = await reader.user.getMany(query);
+
+            expect(data.map((row) => row.id)).toEqual([user.id]);
+            expect(meta.total).toEqual(1);
         });
 
         it('should serve a filter by a key the policy allows', async () => {
@@ -264,21 +298,21 @@ describe('user email filter', () => {
             expect(served.data.map((row) => row.id)).toEqual([user.id]);
         });
 
-        it('should refuse it on a list that lowers its reach itself', async () => {
+        it('should answer no row on a list that judges its rows by their owner', async () => {
             const { data: policy } = await suite.client.policy.create({
                 name: `user-attribute-withheld-keys-${marker}`,
                 type: BuiltInPolicyType.ATTRIBUTE_NAMES,
                 invert: true,
-                names: ['value'],
+                names: ['updatedAt'],
             } as any);
             const attributeReader = await createReader([PermissionName.USER_READ], policy.id);
 
-            await attributeReader.userAttribute.getMany({ filters: { name: 'salary' }, fields: ['id'] });
+            const served = await attributeReader.userAttribute.getMany({ filters: { name: 'salary' }, fields: ['id'] });
+            const withheld = await attributeReader.userAttribute.getMany({ sorts: ['-updatedAt'], fields: ['id'] });
 
-            await expectClientError(
-                () => attributeReader.userAttribute.getMany({ filters: { value: '70000' }, fields: ['id'] }),
-                { status: 400 },
-            );
+            expect(served.data).toHaveLength(1);
+            expect(withheld.data).toEqual([]);
+            expect(withheld.meta.total).toEqual(0);
         });
 
         it('should narrow a self-service list to the own rows', async () => {

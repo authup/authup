@@ -32,6 +32,7 @@ import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { IOAuth2TokenRepository, ISessionTokenRepository  } from '../../oauth2/index.ts';
 import {
+    attributeNamesOf,
     decodeQuery,
     readRequestAttributeNames,
     redactUnreachedRelations,
@@ -150,6 +151,7 @@ export class SessionTokenService extends AbstractEntityService implements ISessi
             selfService: true,
             realmAttributeName: 'session.realmId',
             widen: (input) => widenSparseRootProjection(input, sessionTokenSchema),
+            attributeNames: attributeNamesOf(sessionTokenSchema),
         });
 
         if (!scope.post) {
@@ -178,7 +180,7 @@ export class SessionTokenService extends AbstractEntityService implements ISessi
                 actor,
                 PermissionName.SESSION_READ,
                 entity,
-                readRequestAttributeNames(entity, widened),
+                readRequestAttributeNames(entity, widened, sessionTokenSchema),
             );
 
             if (!reached) {

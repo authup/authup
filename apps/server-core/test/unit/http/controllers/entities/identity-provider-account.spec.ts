@@ -13,7 +13,7 @@ import {
     expect,
     it,
 } from 'vitest';
-import { BuiltInPolicyType, RealmScope } from '@authup/access';
+import { RealmScope } from '@authup/access';
 import type { IdentityProvider, Realm, User } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
@@ -22,6 +22,7 @@ import { generateOAuth2CodeVerifier } from '../../../../../src/core/index.ts';
 import { IdentityProviderAccountEntity, UserEntity } from '../../../../../src/adapters/database/domains/index.ts';
 import {
     createFakeClient,
+    createFakeNonLowerablePolicy,
     createFakeOAuth2IdentityProvider,
     createFakeRealm,
     createFakeUser,
@@ -134,12 +135,7 @@ describe('identity-provider-account', () => {
         // inverted over a name no entity carries, so it always passes and the
         // realm reach stays the only thing deciding a row — it is there to be
         // non-lowerable, not to deny
-        const { data: postPolicy } = await suite.client.policy.create({
-            name: 'idp-account-iso-non-lowerable',
-            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-            invert: true,
-            names: ['aFieldNoEntityCarries'],
-        } as any);
+        const { data: postPolicy } = await suite.client.policy.create(createFakeNonLowerablePolicy('idp-account-iso-non-lowerable') as any);
 
         postReader = await createReader(postReaderSecret, postPolicy.id);
     });

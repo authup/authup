@@ -5,12 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import {
-    ErrorCode,
-    ParseError,
-    isFilter,
-    isFilters,
-} from '@rapiq/core';
+import { isFilter, isFilters } from '@rapiq/core';
 import type { ICondition, IQuery } from '@rapiq/core';
 import { BuiltInPolicyType, PolicyData } from '../../policy/index.ts';
 import { isPermissionError } from '../error/index.ts';
@@ -85,33 +80,39 @@ async function areQueryKeysReadable(
 }
 
 /**
- * Compile the reach of a list read, given the query it serves. The rows a
- * filter or a sort selects tell the value of its key, so a key an attribute
- * names policy withholds must not select them: when no grant lets the actor
- * read every key, the query is refused, or the reach is `deny` for a
- * `selfService` list, which then serves the actor's own rows. Policies that
- * need the row stay pending: a key withheld for some rows only is decided
- * per row, which takes {@link readQueryKeys} among the attribute names.
+ * Compile the reach of a list read, given the query it serves.
+ *
+ * An attribute names policy is a predicate over the names a read asks for,
+ * not over a row. With `attributeNames`, every name the response carries,
+ * it is settled here together with the keys the query filters and sorts by
+ * (the rows they select tell their value): a grant whose policy withholds a
+ * name reaches no row, and what is left of the reach lowers like any other.
+ * The list must be whole, since a names list decides alone.
+ *
+ * Without it such a policy stays pending and the reach is decided per row
+ * (`post`), unless no grant lets the actor read every key of the query:
+ * the reach is `deny` then, as the rows of a page would all be dropped
+ * while its total still counted them.
  */
 export async function compileQueryReach(
     query: IQuery,
     evaluator: IPermissionEvaluator,
     ctx: PermissionCompileContext,
-    options: { selfService?: boolean } = {},
+    options: { attributeNames?: string[] } = {},
 ): Promise<PermissionCompileResult> {
+    if (options.attributeNames) {
+        const data = ctx.data ? ctx.data.clone() : new PolicyData();
+
+        data.set(BuiltInPolicyType.ATTRIBUTE_NAMES, [...new Set([...options.attributeNames, ...readQueryKeys(query)])]);
+
+        return evaluator.compile({ ...ctx, data });
+    }
+
     const compiled = await evaluator.compile(ctx);
 
-    // an attribute names policy never lowers, any other verdict holds none
     if (compiled.verdict !== 'post' || await areQueryKeysReadable(query, evaluator, ctx)) {
         return compiled;
     }
 
-    if (options.selfService) {
-        return { verdict: 'deny' };
-    }
-
-    throw new ParseError({
-        message: 'The query filters or sorts by a key the actor is not permitted to read.',
-        code: ErrorCode.KEY_VALIDATE_REJECTED,
-    });
+    return { verdict: 'deny' };
 }

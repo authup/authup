@@ -15,17 +15,21 @@ import {
     Query,
     isGroupedQuery,
 } from '@rapiq/core';
-import type { IQuery } from '@rapiq/core';
+import type { IQuery, Schema } from '@rapiq/core';
 import { FakePermissionEvaluator } from '@authup/server-test-kit';
 import { describe, expect, it } from 'vitest';
 import { clientSchema } from '../../../../src/core/entities/client/schema.ts';
+import { policySchema } from '../../../../src/core/entities/policy/schema.ts';
 import { roleSchema } from '../../../../src/core/entities/role/schema.ts';
 import { userSchema } from '../../../../src/core/entities/user/schema.ts';
+import { userRoleSchema } from '../../../../src/core/entities/user-role/schema.ts';
 import { decodeQuery, schemaRegistry } from '../../../../src/core/query/index.ts';
 import {
     RECORD_CHECK_FIELDS,
     ReachCheckField,
     readDefaultFieldNames,
+    readQueryAttributeNames,
+    readRelationAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -124,7 +128,7 @@ describe('core/query/projection', () => {
 
             expect(readAddedNames(widened)).toEqual(['email']);
             expect(readFieldNames(widened).filter((name) => name !== 'email')).toEqual(readFieldNames(parsed));
-            expect(readRequestAttributeNames({ id: 1, email: 'a@example.com' }, widened)).toEqual(['id']);
+            expect(readRequestAttributeNames({ id: 1, email: 'a@example.com' }, widened, userSchema)).not.toContain('email');
         });
 
         it('should load a declared column next to the defaults on a projected read', async () => {
@@ -145,8 +149,8 @@ describe('core/query/projection', () => {
                 { schema: userSchema },
             );
 
-            expect(readRequestAttributeNames({ id: 1 }, parsed)).toEqual(['id', 'displayName', 'name']);
-            expect(readRequestAttributeNames({ id: 1 }, parsed, 'user')).toEqual(['id']);
+            expect(readRequestAttributeNames({ id: 1 }, parsed, userSchema)).toEqual(['id', 'realmId', 'displayName', 'name']);
+            expect(readRelationAttributeNames({ id: 1 }, parsed, 'user')).toEqual(['id']);
         });
 
         it('should leave a requested declared column a response column', async () => {
@@ -155,7 +159,7 @@ describe('core/query/projection', () => {
 
             expect(readFieldNames(widened)).toContain('email');
             expect(readAddedNames(widened)).not.toContain('email');
-            expect(readRequestAttributeNames({ id: 1, email: 'a@example.com' }, widened)).toEqual(['id', 'email']);
+            expect(readRequestAttributeNames({ id: 1, email: 'a@example.com' }, widened, userSchema)).toEqual(['id', 'email', 'realmId']);
         });
 
         it('should load no declared column on a grouped query', () => {
@@ -272,38 +276,6 @@ describe('core/query/projection', () => {
         });
     });
 
-    describe('readRequestAttributeNames', () => {
-        it('should answer the keys the response keeps', async () => {
-            const parsed = await decodeQuery({ fields: 'id' }, { schema: roleSchema });
-            const widened = widenSparseRootProjection(parsed, roleSchema);
-            const row = { id: 1, name: 'a' };
-
-            expect(readRequestAttributeNames(row, widened)).toEqual(['id']);
-            expect(row).toEqual({ id: 1, name: 'a' });
-        });
-
-        it('should keep a column the query did not add', async () => {
-            const parsed = await decodeQuery({ fields: 'id' }, { schema: roleSchema });
-            const widened = widenSparseRootProjection(parsed, roleSchema, ['realmId']);
-
-            expect(readRequestAttributeNames({
-                id: 1,
-                name: 'a',
-                realmId: null,
-            }, widened)).toEqual(['id', 'realmId']);
-        });
-
-        it('should answer every flattened key of an unprojected row', async () => {
-            const parsed = await decodeQuery({}, { schema: roleSchema });
-
-            expect(readRequestAttributeNames({
-                id: 1,
-                name: 'a',
-                realm: { id: 2, name: 'b' },
-            }, parsed)).toEqual(['id', 'name', 'realm.id', 'realm.name']);
-        });
-    });
-
     describe('trimReachCheckFields', () => {
         it('should remove the root columns the widening added, not the required ones', async () => {
             const parsed = await decodeQuery({ fields: 'id' }, { schema: roleSchema });
@@ -324,6 +296,83 @@ describe('core/query/projection', () => {
             trimReachCheckFields(rows, widened);
 
             expect(rows).toEqual([{ id: 1, realmId: null }, { id: 2, realmId: 'x' }]);
+        });
+    });
+
+    describe('readQueryAttributeNames', () => {
+        const read = async (schema: Schema<any>, query: Record<string, any>) => readQueryAttributeNames(
+            await decodeQuery(query, { schema }),
+            schema,
+        );
+
+        it('should name the default columns of an unprojected read', async () => {
+            expect((await read(userSchema, {}))!.sort()).toEqual([...readDefaultFieldNames(userSchema)!].sort());
+        });
+
+        it('should name the projected columns, the forced ones and the query keys', async () => {
+            expect(await read(userSchema, {
+                fields: 'id,name',
+                filter: { displayName: 'a' },
+                sort: 'createdAt',
+            })).toEqual(['id', 'name', 'realmId', 'displayName', 'createdAt']);
+        });
+
+        it('should name a key below a map and the columns of a relation', async () => {
+            expect(await read(userSchema, { fields: 'id,attributes.salary' })).toEqual(['id', 'attributes.salary', 'realmId']);
+            expect(await read(userRoleSchema, { include: 'role', fields: { role: 'name' } })).toEqual(expect.arrayContaining([
+                'roleId',
+                'role.name',
+                'role.realmId',
+            ]));
+        });
+
+        it('should not name a column loaded for the check of the row alone', async () => {
+            const parsed = await decodeQuery({ fields: 'id' }, { schema: userSchema });
+
+            expect(readQueryAttributeNames(widenSparseRootProjection(parsed, userSchema), userSchema)).toEqual(['id', 'realmId']);
+        });
+
+        it('should not know the names of a whole map, whose keys differ by row', async () => {
+            expect(await read(userSchema, { fields: 'id,attributes' })).toBeUndefined();
+            expect(await read(userRoleSchema, { include: 'user', fields: { user: 'id,attributes' } })).toBeUndefined();
+        });
+
+        it('should not know the names of a policy row, which carries the options of its type', async () => {
+            expect(await read(policySchema, {})).toBeUndefined();
+            expect(await read(clientSchema, { include: 'accessPolicy' })).toBeUndefined();
+            expect(await read(clientSchema, { include: 'realm' })).toBeDefined();
+        });
+
+        it('should not know the names of a grouped or an undecoded query', () => {
+            expect(readQueryAttributeNames(new Query({}), userSchema)).toBeUndefined();
+            expect(readQueryAttributeNames(new Query({
+                fields: new Fields([new Field('id')]),
+                groups: new Groups([new Group({
+                    name: 'realmId',
+                    lowering: {
+                        fn: undefined,
+                        field: 'realmId',
+                        args: [],
+                    },
+                })]),
+            }), userSchema)).toBeUndefined();
+        });
+    });
+
+    describe('readRequestAttributeNames', () => {
+        it('should name what the query asks for, whatever the row holds', async () => {
+            const parsed = await decodeQuery({ include: 'realm', fields: { realm: 'name' } }, { schema: userSchema });
+            const names = readRequestAttributeNames({ id: 1, realm: null }, parsed, userSchema);
+
+            expect(names).toContain('realm.name');
+            expect(names).not.toContain('realm');
+        });
+
+        it('should name the keys of the row when the query does not tell them', async () => {
+            const parsed = await decodeQuery({ fields: 'id,attributes', sort: 'name' }, { schema: userSchema });
+
+            expect(readRequestAttributeNames({ id: 1, attributes: { salary: 1 } }, parsed, userSchema))
+                .toEqual(['id', 'attributes.salary', 'name']);
         });
     });
 });

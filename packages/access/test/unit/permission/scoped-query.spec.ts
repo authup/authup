@@ -9,7 +9,6 @@ import {
     Field,
     Fields,
     FilterCompoundOperator,
-    ParseError,
     Query,
     Sort,
     Sorts,
@@ -452,25 +451,20 @@ describe('scopeQuery', () => {
             ['filter', new Query({ filters: and(eq('salary', 1)) })],
             ['nested filter', new Query({ filters: or(eq('title', 'a'), eq('salary', 1)) })],
             ['sort', new Query({ sorts: new Sorts([new Sort('salary', 'DESC')]) })],
-        ])('refuses a %s by it', async (_name, query) => {
-            await expect(scopeQuery(query, await create([restricted]), { names })).rejects.toBeInstanceOf(ParseError);
+        ])('reaches no row for a %s by it', async (_name, query) => {
+            const scope = await scopeQuery(query, await create([restricted]), { names });
+
+            expect(scope.post).toBe(false);
+            expect(collect(scope.query.filters)).toContainEqual(['id', []]);
         });
 
-        it('narrows a self-service list to the ownership term', async () => {
+        it('narrows to the ownership term', async () => {
             const query = new Query({ filters: and(eq('salary', 1)) });
-            const evaluator = await create([restricted]);
 
-            const scope = await scopeQuery(query, evaluator, {
-                names,
-                ownership,
-                selfService: true,
-            });
+            const scope = await scopeQuery(query, await create([restricted]), { names, ownership });
 
             expect(scope.post).toBe(false);
             expect(collect(scope.query.filters)).toEqual([['salary', 1], ['id', 'u1']]);
-
-            await expect(scopeQuery(query, evaluator, { names, ownership })).rejects.toBeInstanceOf(ParseError);
-            await expect(scopeQuery(query, evaluator, { names, selfService: true })).rejects.toBeInstanceOf(ParseError);
         });
 
         it('serves any other key', async () => {
@@ -491,6 +485,117 @@ describe('scopeQuery', () => {
             const evaluator = await create([{ realmScope: 'own', policies: [] }]);
 
             expect((await scopeQuery(query, evaluator, { names })).post).toBe(false);
+        });
+    });
+
+    describe('the attribute names a read asks for', () => {
+        const realmId = 'c641912c-21e5-4cb4-84b6-169e2b2bb023';
+
+        const create = (grants: string[][]) => createAuthorizationEvaluator({
+            catalog: {
+                policies: {
+                    binding: { type: 'permissionBinding' },
+                    withheld: {
+                        type: 'attributeNames',
+                        names: ['salary'],
+                        invert: true,
+                    },
+                    published: { type: 'attributes', query: { published: { $eq: true } } },
+                },
+                permissions: [{
+                    name: 'post_read',
+                    realmId: null,
+                    clientId: null,
+                    decisionStrategy: null,
+                    policies: ['binding'],
+                }],
+            },
+            grants: grants.map((policies) => ({
+                name: 'post_read',
+                realm_id: null,
+                client_id: null,
+                realm_scope: 'own',
+                policies,
+            })),
+            identity: {
+                id: '245e3c5d-5747-4fbd-8554-c33d34780c58',
+                type: 'user',
+                realmId,
+                realmName: 'master',
+                clientId: null,
+            },
+        });
+
+        const names = ['post_read'];
+        const read = (fields: string[]) => () => fields;
+
+        it('lowers the reach of a grant whose policy allows them', async () => {
+            const scope = await scopeQuery(new Query({}), await create([['withheld']]), {
+                names,
+                attributeNames: read(['id', 'title']),
+            });
+
+            expect(scope.post).toBe(false);
+            expect(collect(scope.query.filters)).toEqual([['realmId', realmId]]);
+        });
+
+        it('reaches no row through a grant whose policy withholds one', async () => {
+            const scope = await scopeQuery(new Query({}), await create([['withheld']]), {
+                names,
+                attributeNames: read(['id', 'salary']),
+            });
+
+            expect(scope.post).toBe(false);
+            expect(collect(scope.query.filters)).toEqual([['id', []]]);
+        });
+
+        it('keeps the rows another grant reaches', async () => {
+            const scope = await scopeQuery(new Query({}), await create([['withheld'], ['published']]), {
+                names,
+                attributeNames: read(['id', 'salary']),
+            });
+
+            expect(scope.post).toBe(false);
+            expect(collect(scope.query.filters)).toEqual([['realmId', realmId], ['published', true]]);
+        });
+
+        it('adds the keys the query filters and sorts by', async () => {
+            const query = new Query({ filters: and(eq('salary', 1)) });
+
+            const scope = await scopeQuery(query, await create([['withheld']]), {
+                names,
+                attributeNames: read(['id']),
+            });
+
+            expect(scope.post).toBe(false);
+            expect(collect(scope.query.filters)).toEqual([['salary', 1], ['id', []]]);
+        });
+
+        it('decides per row when the names are not known', async () => {
+            const scope = await scopeQuery(new Query({}), await create([['withheld']]), {
+                names,
+                attributeNames: () => undefined,
+            });
+
+            expect(scope.post).toBe(true);
+        });
+
+        it('reads the names of a query resolved after the pre-gate', async () => {
+            const seen: IQuery[] = [];
+            const query = new Query({});
+
+            await readScoped(async () => query, await create([['withheld']]), {
+                names,
+                attributeNames: (input) => {
+                    seen.push(input);
+
+                    return ['id'];
+                },
+                execute: async () => ({ data: [] }),
+                recordTarget: () => ({ realm: null }),
+            });
+
+            expect(seen).toEqual([query]);
         });
     });
 

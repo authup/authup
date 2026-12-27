@@ -116,7 +116,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realmAttributeName: 'realmId',
-        }, { selfService: !!self });
+        });
 
         if (compiled.verdict !== 'post') {
             let scoped = parsed;

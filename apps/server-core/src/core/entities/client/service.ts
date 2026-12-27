@@ -50,6 +50,7 @@ import type { ClientSecretRotateResult, IClientRepository, IClientService } from
 import { CLIENT_READ_PERMISSIONS } from './constants.ts';
 import { removeClientOwnedDefinitions } from './owned.ts';
 import {
+    attributeNamesOf,
     decodeQuery,
     readRequestAttributeNames,
     redactUnreachedRelations,
@@ -114,6 +115,7 @@ export type ClientServiceContext = {
 const READ_SCOPE: ScopeQueryOptions = {
     names: CLIENT_READ_PERMISSIONS,
     widen: widenToSchema(clientSchema),
+    attributeNames: attributeNamesOf(clientSchema),
 };
 
 export class ClientService extends AbstractEntityService implements IClientService {
@@ -179,7 +181,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query, clientSchema),
                 },
             }),
             finish: async (rows, scope) => {
@@ -238,7 +240,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed, clientSchema),
                 },
             });
         }

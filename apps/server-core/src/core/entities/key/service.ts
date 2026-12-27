@@ -54,6 +54,7 @@ import type {
     KeyServiceReadOptions,
 } from './types.ts';
 import {
+    attributeNamesOf,
     decodeQuery,
     readRequestAttributeNames,
     trimReachCheckFields,
@@ -79,6 +80,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(keySchema),
+    attributeNames: attributeNamesOf(keySchema),
 };
 
 export class KeyService extends AbstractEntityService implements IKeyService {
@@ -125,7 +127,7 @@ export class KeyService extends AbstractEntityService implements IKeyService {
                 realm: row.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: row,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query, keySchema),
                 },
             }),
             finish: (rows, scope) => {

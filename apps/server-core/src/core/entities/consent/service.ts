@@ -37,6 +37,7 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
+    readQueryAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -116,7 +117,7 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
             parsed,
             actor.permissionEvaluator,
             { name: PermissionName.CONSENT_READ },
-            { selfService: !!ownership },
+            { attributeNames: readQueryAttributeNames(parsed, consentSchema) },
         );
 
         if (compiled.verdict !== 'post') {
@@ -152,7 +153,7 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened, consentSchema),
                 },
             });
 

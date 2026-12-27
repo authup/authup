@@ -25,3 +25,25 @@ export function createFakeTimePolicy(data: Partial<TimePolicyExtended> = {}) {
         ...data,
     } satisfies Partial<TimePolicyExtended>;
 }
+
+/**
+ * A policy that passes every row and can not be lowered to a row condition
+ * (a consensus never is), so a list whose grant carries it is decided per
+ * row.
+ */
+export function createFakeNonLowerablePolicy(name: string) {
+    return {
+        name,
+        type: BuiltInPolicyType.COMPOSITE,
+        decisionStrategy: 'consensus',
+        invert: false,
+        children: [
+            {
+                name: `${name}-any`,
+                type: BuiltInPolicyType.ATTRIBUTES,
+                invert: false,
+                query: { id: { $exists: true } },
+            },
+        ],
+    };
+}

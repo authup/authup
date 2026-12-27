@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { DecisionStrategy } from '@authup/kit';
 import { randomUUID } from 'node:crypto';
 import { AttributeKind, defineEntityQuery } from 'repoly';
 import { EntityType, PermissionName, ROLE_ADMIN_NAME } from '@authup/core-kit';
@@ -100,8 +101,9 @@ describe('core/entities/role/service', () => {
             expect(evaluated).toHaveLength(1);
             expect(evaluated[0]).toHaveProperty('name', 'projected');
             expect(evaluated[0]).toHaveProperty('displayName', 'Projected');
+            // what the read asks for: the projection and the columns the schema forces
             expect([...data.get<string[]>(BuiltInPolicyType.ATTRIBUTE_NAMES)].sort())
-                .toEqual(['description', 'id', 'realmId']);
+                .toEqual(['clientId', 'description', 'id', 'realmId']);
 
             expect(result.data).toHaveLength(1);
             expect(Object.keys(result.data[0]!).sort()).toEqual(['description', 'id', 'realmId']);
@@ -116,7 +118,7 @@ describe('core/entities/role/service', () => {
             const data = actor.permissionEvaluator.evaluateOneOfCalls[0]!.data!;
 
             expect([...data.get<string[]>(BuiltInPolicyType.ATTRIBUTE_NAMES)].sort())
-                .toEqual(Object.keys(role).sort());
+                .toEqual([...readDefaultFieldNames(roleSchema)!].sort());
             expect(result.data[0]).toEqual(role);
         });
 
@@ -933,14 +935,9 @@ describe('core/entities/role/service', () => {
                 names,
                 policy: {
                     type: BuiltInPolicyType.COMPOSITE,
-                    children: [
-                        { type: BuiltInPolicyType.CLIENT_MATCH },
-                        {
-                            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-                            invert: true,
-                            names: ['secret'],
-                        },
-                    ],
+                    // a consensus is never lowered to a row condition
+                    decisionStrategy: DecisionStrategy.CONSENSUS,
+                    children: [{ type: BuiltInPolicyType.CLIENT_MATCH }],
                 },
             });
             const scope = await service.scopeRead(await decodeQuery({ fields: 'name' }, { schema: roleSchema, actor }), actor);

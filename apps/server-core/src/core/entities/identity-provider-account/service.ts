@@ -28,6 +28,7 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
     decodeQuery,
+    readQueryAttributeNames,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -119,7 +120,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
             realmAttributeName: 'userRealmId',
-        }, { selfService: !!self });
+        }, { attributeNames: readQueryAttributeNames(parsed, identityProviderAccountSchema) });
 
         if (compiled.verdict !== 'post') {
             let scoped = parsed;
@@ -154,7 +155,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
                 realm: entity.userRealmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened, identityProviderAccountSchema),
                 },
             });
 

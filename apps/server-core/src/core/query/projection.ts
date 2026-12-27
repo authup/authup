@@ -15,6 +15,7 @@ import {
 } from '@rapiq/core';
 import type { IQuery, Schema } from '@rapiq/core';
 import { EntityType } from '@authup/core-kit';
+import { schemaRegistry } from './module.ts';
 import type { RecordCheckFields } from './types.ts';
 
 /**
@@ -164,21 +165,111 @@ export function widenToSchema(schema: Schema<any>): (query: IQuery, retain: stri
 }
 
 /**
- * The attribute names a request reads of the row: the flattened keys the
- * response carries (without the {@link ReachCheckField} columns of the
- * query) and the keys the query filters and sorts by, since the match tells
- * their value. A joined row names the relation `path` it sits at, and reads
- * the columns the query added below that path; a key through the relation is
- * judged with the root row.
+ * The schemas whose rows carry keys their query does not list: a policy
+ * carries every option of its type, a session token the session it is
+ * owned through, a consent its client. The names a read of such a row asks
+ * for are only known once the row is.
  */
-export function readRequestAttributeNames(row: Record<string, any>, query: IQuery, path?: string): string[] {
+const ROW_KEYED_SCHEMAS: string[] = [EntityType.POLICY, EntityType.SESSION_TOKEN, EntityType.CONSENT];
+
+/**
+ * Whether the keys a field name stands for are known without the row. They
+ * are not for a whole map (`attributes`, `user.attributes`), whose keys
+ * differ from row to row, nor for a row of the {@link ROW_KEYED_SCHEMAS}.
+ */
+function isFieldEnumerable(name: string, schema: Schema<any>): boolean {
+    const segments = name.split('.');
+
+    let current: Schema<any> | undefined = schema;
+
+    for (let i = 0; current && i < segments.length; i++) {
+        const segment = segments[i]!;
+
+        if (current.name && ROW_KEYED_SCHEMAS.includes(current.name)) {
+            return false;
+        }
+
+        if (current.fields.allowed.includes(`${segment}.*`)) {
+            return i < segments.length - 1;
+        }
+
+        if (!current.hasRelationDeclaration(segment)) {
+            return true;
+        }
+
+        current = schemaRegistry.get(current.mapSchema(segment));
+    }
+
+    return true;
+}
+
+/**
+ * The attribute names a read of the query asks for, known before a row is:
+ * the columns it projects (a decoded query lists them, the defaults and the
+ * forced ones included, without the {@link ReachCheckField} columns) and
+ * the keys it filters and sorts by, since the match tells their value.
+ * Undefined when the query does not tell them: a field of it is not
+ * enumerable (a whole map, a policy row), the query is grouped or was not
+ * decoded.
+ */
+export function readQueryAttributeNames(query: IQuery, schema: Schema<any>): string[] | undefined {
+    if (!query.fields || query.fields.value.length === 0 || isGroupedQuery(query)) {
+        return undefined;
+    }
+
+    const names: string[] = [];
+
+    for (const field of query.fields.value) {
+        if (field instanceof ReachCheckField || field.internal) {
+            continue;
+        }
+
+        if (!isFieldEnumerable(field.name, schema)) {
+            return undefined;
+        }
+
+        names.push(field.name);
+    }
+
+    return [...new Set([...names, ...readQueryKeys(query)])];
+}
+
+/**
+ * The `attributeNames` of a `scopeQuery` over rows of the schema.
+ */
+export function attributeNamesOf(schema: Schema<any>): (query: IQuery) => string[] | undefined {
+    return (query) => readQueryAttributeNames(query, schema);
+}
+
+function readRowAttributeNames(row: Record<string, any>, query: IQuery, path?: string): string[] {
     const prefix = path ? `${path}.` : '';
     const added = (query.fields?.value ?? [])
         .filter((field) => field instanceof ReachCheckField && field.name.startsWith(prefix))
         .map((field) => field.name.substring(prefix.length));
 
-    const names = Object.keys(flattenObject(row))
+    return Object.keys(flattenObject(row))
         .filter((name) => added.every((item) => !(name === item || name.startsWith(`${item}.`))));
+}
 
-    return path ? names : [...new Set([...names, ...readQueryKeys(query)])];
+/**
+ * The attribute names a request reads of a row: what its query asks for
+ * ({@link readQueryAttributeNames}), the same for every row, so the reach
+ * compiled with them and the check of a row agree. Only when the query does
+ * not tell them, the flattened keys the row carries (without the
+ * {@link ReachCheckField} columns) and the keys the query filters and sorts
+ * by.
+ */
+export function readRequestAttributeNames(row: Record<string, any>, query: IQuery, schema: Schema<any>): string[] {
+    return readQueryAttributeNames(query, schema) ??
+        [...new Set([...readRowAttributeNames(row, query), ...readQueryKeys(query)])];
+}
+
+/**
+ * The attribute names a request reads of a joined row at the relation
+ * `path`: the keys the row carries, without the columns the query added
+ * below that path. A key the query filters or sorts by through the relation
+ * is judged with the root row.
+ */
+export function readRelationAttributeNames(row: Record<string, any>, query: IQuery, path: string): string[] {
+    return readRowAttributeNames(row, query, path);
 }

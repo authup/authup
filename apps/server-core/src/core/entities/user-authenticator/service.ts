@@ -102,6 +102,7 @@ import type {
 import type { WebauthnContext } from './webauthn.ts';
 import {
     decodeQuery,
+    readQueryAttributeNames,
     readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
@@ -218,7 +219,12 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         // non-expressible policy falls back to the per-row loop below.
         const compiled = isSelf ?
             { verdict: 'allow' as const } :
-            await compileQueryReach(parsed, actor.permissionEvaluator, { name: PermissionName.USER_AUTHENTICATOR_READ });
+            await compileQueryReach(
+                parsed,
+                actor.permissionEvaluator,
+                { name: PermissionName.USER_AUTHENTICATOR_READ },
+                { attributeNames: readQueryAttributeNames(parsed, userAuthenticatorSchema) },
+            );
 
         if (compiled.verdict !== 'post') {
             const ownership = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
@@ -270,7 +276,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened, userAuthenticatorSchema),
                 },
             });
 

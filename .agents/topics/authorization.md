@@ -597,7 +597,7 @@ Defaults (declared in `app/modules/provisioning/sources/default/module.ts`):
   - A per-row read check (a list's `post` loop, the user and client record reads) hands
     `ATTRIBUTES` the row's whole default columns plus the columns its schema declares for
     the check (`RECORD_CHECK_FIELDS`, the user's `email`), whatever `fields=` asked for, and
-    `ATTRIBUTE_NAMES` the keys the response carries (topics/query.md). Judging the
+    `ATTRIBUTE_NAMES` the names the read asks for (topics/query.md). Judging the
     loaded columns instead would turn a field-level read gate into all-or-nothing.
   - permissionBinding -> `[PERMISSION_BINDING]`; IDENTITY deliberately NOT declared, so a
     missing identity is not evaluable and a scope-restricted bearer (`grants: []`) settles
@@ -699,11 +699,14 @@ token row has no realm column. Rejected:
 
 - Fetching the whole collection before paginating: schemas cap `maxLimit: 50` to bound
   reads; this would make list requests unbounded.
-- Lowering `attributeNames`: it is a predicate over the bag's KEYS, not row values, so it
-  has no row condition.
 
-`post` is only reached when a grant carries a non-lowerable policy; default `admin` /
-`realm_admin` grants are policy-free and compile `conditional`.
+An `attributeNames` policy is a predicate over names, not row values, so it needs no row
+condition: a list settles it at compile time with the names its read asks for
+(topics/query.md). `post` is only reached when a grant carries a policy that does not
+lower (a consensus, a custom type), or an `attributeNames` policy on a read whose names
+are unknown (a whole `attributes` map, `ROW_KEYED_SCHEMAS`, the attribute lists, a
+statistic); default `admin` / `realm_admin` grants are policy-free and compile
+`conditional`.
 
 ### Options on tree roots
 

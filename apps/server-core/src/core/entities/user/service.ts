@@ -37,6 +37,7 @@ import {
 import { UserCredentialsService } from '../../authentication/credential/entities/user/module.ts';
 import type { IUserRepository, IUserService } from './types.ts';
 import {
+    attributeNamesOf,
     decodeQuery,
     readRequestAttributeNames,
     trimReachCheckFields,
@@ -100,6 +101,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                 eq('id', actor.identity.data.id) :
                 null,
             widen: widenToSchema(userSchema),
+            attributeNames: attributeNamesOf(userSchema),
             retain: ['id'],
         });
     }
@@ -147,7 +149,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query, userSchema),
                 },
             });
 
@@ -217,7 +219,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed, userSchema),
                 },
             });
         }

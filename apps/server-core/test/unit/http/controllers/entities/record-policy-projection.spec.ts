@@ -22,6 +22,7 @@ import {
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeClient,
+    createFakeNonLowerablePolicy,
     createFakePermission,
     createFakeRole,
     createFakeUser,
@@ -130,12 +131,7 @@ describe('record policy (field projection)', () => {
                         invert: false,
                         query: { name: { $ne: withheld.name } },
                     },
-                    {
-                        name: 'record-policy-projection-role-names',
-                        type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-                        invert: true,
-                        names: ['aFieldNoEntityCarries'],
-                    },
+                    createFakeNonLowerablePolicy('record-policy-projection-role-names'),
                 ],
             });
         });
@@ -328,12 +324,7 @@ describe('record policy (field projection)', () => {
                         invert: false,
                         query: { roleId: { $ne: withheldRole.id } },
                     },
-                    {
-                        name: 'record-policy-projection-user-role-names',
-                        type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-                        invert: true,
-                        names: ['aFieldNoEntityCarries'],
-                    },
+                    createFakeNonLowerablePolicy('record-policy-projection-user-role-names'),
                 ],
             });
         });
@@ -472,12 +463,7 @@ describe('record policy (field projection)', () => {
                         invert: false,
                         query: { name: { $ne: 'a-name-no-client-carries' } },
                     },
-                    {
-                        name: 'record-policy-projection-client-secret-names',
-                        type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-                        invert: true,
-                        names: ['aFieldNoEntityCarries'],
-                    },
+                    createFakeNonLowerablePolicy('record-policy-projection-client-secret-names'),
                 ],
             });
         });
@@ -504,12 +490,7 @@ describe('record policy (field projection)', () => {
     });
 
     describe('user policy on a column outside the default row', () => {
-        const nonLowerable = (name: string) => ({
-            name,
-            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-            invert: true,
-            names: ['aFieldNoEntityCarries'],
-        });
+        const nonLowerable = createFakeNonLowerablePolicy;
 
         let withheld: User;
         let readable: User;

@@ -7,19 +7,34 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.80)
 
-### An `attributeNames` policy covers the keys a list filters and sorts by
+### An `attributeNames` policy is judged by what a list read asks for
 
 **Breaking.** A list read whose permission carries an `attributeNames` policy is
-judged by the keys of its `filter` and `sort` too, not by the returned fields
-alone. A key the policy withholds answers `400`; where another grant allows it
-for some records, the other records are left out. The lists that serve a caller
-its own records without a permission (sessions, session tokens, events,
-consents, linked accounts, and a user's attributes) answer those of them that
-match instead of the `400`.
+judged by the names the request asks for: the fields it returns and the keys of
+its `filter` and `sort`. A permission whose policy withholds one of them grants
+no record for that read, so the read answers the records another permission of
+the caller reaches, the caller's own records on the lists that serve them
+without a permission, or none. The decision is made before the query runs:
+`page[limit]`, `page[offset]` and `meta.total` are exact for such a caller.
+
+What changes for a caller under such a policy:
+
+- A `filter` or `sort` key is judged. A withheld one answers no record instead
+  of selecting records by a value the caller may not read.
+- A record is judged by the requested fields, not by the keys it happens to
+  carry. A read of `attributes.salary` under a policy that withholds it answers
+  no record, also for a user without that attribute; a read that includes
+  `realm` is judged by `realm.id`, `realm.name`, ..., also where the record has
+  no realm.
+- `meta.total` no longer counts records the policy withholds.
+
+Reads of the whole `attributes` map, of policies, session tokens and consents,
+of user and role attributes, and statistics are still decided per record.
 
 **Action required:** an allowlist policy must name every key its callers filter
 or sort by, also when their requests project other `fields`. The same holds for
-an application that calls `scopeQuery` or `readScoped` of `@authup/access`.
+an application that passes `attributeNames` to `scopeQuery` or `readScoped` of
+`@authup/access`; without it, such an application keeps the per record check.
 
 ### The `tls` setting of an LDAP identity provider accepts a fixed set of keys
 
