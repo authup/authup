@@ -48,6 +48,9 @@ ignores the flag fails closed).
   never masked to a settled value, and the composite settles despite them only when no
   resolution could change the outcome. `invert` is **never applied to a pending result**.
   Unknown stays unknown under negation.
+- An inverted composite with an `attributeNames` policy below it hands `invert` down to its
+  children (`not(a and b)` is `not(a) or not(b)`), because that policy inverts per name.
+  Inverting the settled result would let more names widen the reach (#4217).
 - `preEvaluate` (the pre-flight gate) is *derived* from data availability: it passes
   `pendingPolicies: 'permit'`, so a pending tree passes the gate unless it can only still
   fail (`reachable: 'fail'`, below); a tree that settles false or is not evaluable denies.

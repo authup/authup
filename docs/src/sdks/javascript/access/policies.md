@@ -172,6 +172,10 @@ record are read only when no names list is given. A caller that loads more of a 
 it hands out names the fields it hands out. When neither key is present, the policy stays
 pending.
 
+`invert` applies to each name: the policy then refuses the names it lists and allows every
+other one. An inverted `composite` policy over an `attributeNames` policy judges each name on
+its own as well, so an allowed name never makes up for a withheld one.
+
 **`Config`**
 ```typescript
 export interface AttributeNamesPolicy {

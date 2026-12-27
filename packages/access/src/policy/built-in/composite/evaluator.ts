@@ -9,7 +9,7 @@ import { defineIssueGroup } from '@ebec/core';
 import { DecisionStrategy } from '@authup/kit';
 import { LocalPolicyDecisionPoint } from '../../evaluation/engine/index.ts';
 import type { IPolicyEvaluator, PolicyEvaluationContext, PolicyEvaluationResult } from '../../evaluation/index.ts';
-import { maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
+import { invertPolicyResult, maybeInvertPolicyOutcome } from '../../evaluation/invert.ts';
 import type { PolicyIssue } from '../../evaluation/issue/index.ts';
 import { PolicyIssueCode, definePolicyIssueItem } from '../../evaluation/issue/index.ts';
 import type { PolicySide, PolicySides } from '../../evaluation/side/index.ts';
@@ -23,7 +23,34 @@ import {
     readPolicySides,
     writePolicySides,
 } from '../../evaluation/side/index.ts';
+import type { AnyPolicy } from '../../types.ts';
+import { BuiltInPolicyType } from '../constants.ts';
+import { isCompositePolicy } from './helper.ts';
 import { CompositePolicyValidator } from './validator.ts';
+
+const INVERTED_DECISION_STRATEGY : Record<`${DecisionStrategy}`, `${DecisionStrategy}`> = {
+    [DecisionStrategy.AFFIRMATIVE]: DecisionStrategy.UNANIMOUS,
+    [DecisionStrategy.UNANIMOUS]: DecisionStrategy.AFFIRMATIVE,
+    [DecisionStrategy.CONSENSUS]: DecisionStrategy.CONSENSUS,
+};
+
+function isPolicySkipped(type: string, ctx: PolicyEvaluationContext) : boolean {
+    return !!ctx.exclude?.includes(type) ||
+        (!!ctx.include && ctx.include.length > 0 && !ctx.include.includes(type));
+}
+
+/**
+ * Whether the policy judges attribute names, itself or through a child.
+ */
+function judgesAttributeNames(policy: AnyPolicy) : boolean {
+    if (policy.type === BuiltInPolicyType.ATTRIBUTE_NAMES) {
+        return true;
+    }
+
+    return isCompositePolicy(policy) &&
+        Array.isArray(policy.children) &&
+        policy.children.some((child) => judgesAttributeNames(child));
+}
 
 export class CompositePolicyEvaluator implements IPolicyEvaluator {
     protected validator : CompositePolicyValidator;
@@ -57,12 +84,27 @@ export class CompositePolicyEvaluator implements IPolicyEvaluator {
             };
         }
 
-        let count = 0;
+        // An attribute names policy is judged name by name and inverts that way
+        // itself (an allowlist becomes a denylist). Inverting its result instead
+        // would let one allowed name make up for a withheld one, so the node hands
+        // `invert` down to its children: not(a and b) is not(a) or not(b).
+        const invertChildren = !!policy.invert &&
+            !isPolicySkipped(BuiltInPolicyType.ATTRIBUTE_NAMES, ctx) &&
+            policy.children.some((child) => judgesAttributeNames(child));
+
+        const invert = !!policy.invert && !invertChildren;
+
+        // a tie of a consensus fails, and so passes once inverted
+        let count = invertChildren ? 1 : 0;
         let pending = 0;
         let unevaluable = 0;
 
-        const decisionStrategy = policy.decisionStrategy ??
+        let decisionStrategy = policy.decisionStrategy ??
             DecisionStrategy.UNANIMOUS;
+
+        if (invertChildren) {
+            decisionStrategy = INVERTED_DECISION_STRATEGY[decisionStrategy];
+        }
 
         // children are decided in this process: only a whole tree ever leaves it
         const decisionPoint = new LocalPolicyDecisionPoint(ctx.evaluators);
@@ -81,10 +123,16 @@ export class CompositePolicyEvaluator implements IPolicyEvaluator {
                 ...(childPolicy.type ? [childPolicy.type] : []),
             ];
 
-            const outcome = await decisionPoint.decide(childPolicy, {
-                ...ctx,
-                path,
-            });
+            const invertChild = invertChildren && judgesAttributeNames(childPolicy);
+
+            let outcome = await decisionPoint.decide(
+                invertChild ? { ...childPolicy, invert: !childPolicy.invert } : childPolicy,
+                { ...ctx, path },
+            );
+
+            if (invertChildren && !invertChild) {
+                outcome = invertPolicyResult(outcome);
+            }
 
             const sides = readPolicySides(outcome);
 
@@ -131,7 +179,7 @@ export class CompositePolicyEvaluator implements IPolicyEvaluator {
             if (outcome.success) {
                 if (decisionStrategy === DecisionStrategy.AFFIRMATIVE) {
                     return {
-                        success: maybeInvertPolicyOutcome(true, policy.invert),
+                        success: maybeInvertPolicyOutcome(true, invert),
                         issues: [],
                     };
                 }
@@ -147,7 +195,7 @@ export class CompositePolicyEvaluator implements IPolicyEvaluator {
                 }
 
                 if (decisionStrategy === DecisionStrategy.UNANIMOUS) {
-                    const success = maybeInvertPolicyOutcome(false, policy.invert);
+                    const success = maybeInvertPolicyOutcome(false, invert);
 
                     return {
                         success,
@@ -210,7 +258,7 @@ export class CompositePolicyEvaluator implements IPolicyEvaluator {
             }
         }
 
-        sides = invertPolicySides(sides, policy.invert);
+        sides = invertPolicySides(sides, invert);
 
         if (sides.pass.kind === 'always') {
             return { success: true };

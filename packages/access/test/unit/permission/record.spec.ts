@@ -543,6 +543,21 @@ describe('a record whose attributes are withheld', () => {
         expect(error.code).toEqual(ErrorCode.PERMISSION_EVALUATION_FAILED);
     });
 
+    it('names them under an inverted composite too, where another name passes', async () => {
+        const error = await evaluateRecord(create({
+            type: BuiltInPolicyType.COMPOSITE,
+            invert: true,
+            children: [{ type: BuiltInPolicyType.ATTRIBUTE_NAMES, names: ['lastName'] }],
+        }), {
+            name: 'user_read',
+            realm,
+            data: { [BuiltInPolicyType.ATTRIBUTES]: record() },
+        }).catch((e) => e);
+
+        expect(isPermissionAttributesError(error)).toBe(true);
+        expect(error.names).toEqual(['lastName']);
+    });
+
     it('judges the names given in place of the keys of the record', async () => {
         const error = await evaluateRecord(create(withheld), {
             name: 'user_read',

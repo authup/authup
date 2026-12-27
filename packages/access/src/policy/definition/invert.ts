@@ -6,46 +6,14 @@
  */
 
 import { not } from '@rapiq/core';
-import type { IPolicyEvaluator, PolicyEvaluationResult } from '../evaluation/index.ts';
+import type { IPolicyEvaluator } from '../evaluation/index.ts';
+import { invertPolicyResult } from '../evaluation/invert.ts';
 import { POLICY_INVERT_KEY } from './options.ts';
 
 function splitInvert(value: Record<string, any>) : [Record<string, any>, boolean] {
     const { [POLICY_INVERT_KEY]: invert, ...rest } = value;
 
     return [rest, !!invert];
-}
-
-function invertResult(result: PolicyEvaluationResult) : PolicyEvaluationResult {
-    // unknown stays unknown: a result that could not be evaluated is never flipped
-    if (result.unevaluable) {
-        return result;
-    }
-
-    if (result.pending) {
-        const {
-            reachable,
-            condition,
-            failCondition,
-            ...rest
-        } = result;
-
-        let reachableInverted : PolicyEvaluationResult['reachable'];
-
-        if (reachable === 'pass') {
-            reachableInverted = 'fail';
-        } else if (reachable === 'fail') {
-            reachableInverted = 'pass';
-        }
-
-        return {
-            ...rest,
-            ...(reachableInverted ? { reachable: reachableInverted } : {}),
-            ...(failCondition ? { condition: failCondition } : {}),
-            ...(condition ? { failCondition: condition } : {}),
-        };
-    }
-
-    return { ...result, success: !result.success };
 }
 
 /**
@@ -60,7 +28,7 @@ export function withPolicyInvert(evaluator: IPolicyEvaluator) : IPolicyEvaluator
             const [policy, invert] = splitInvert(value);
             const result = await evaluator.evaluate(policy, context);
 
-            return invert ? invertResult(result) : result;
+            return invert ? invertPolicyResult(result) : result;
         },
     };
 

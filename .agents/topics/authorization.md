@@ -704,7 +704,8 @@ An `attributeNames` policy is a predicate over names, not row values, so it has 
 condition: a list settles it field by field instead and it decides what a row shows
 (topics/query.md). `post` is only reached when a grant carries a policy that does not
 lower (a consensus, a custom type), or an `attributeNames` policy on a read whose fields
-do not name its keys; default `admin` / `realm_admin` grants are policy-free and compile
+do not name its keys; an inverted composite over one hands `invert` to its children, since
+inverting its result would let more names widen the reach (#4217); default `admin` / `realm_admin` grants are policy-free and compile
 `conditional`.
 
 ### Options on tree roots
