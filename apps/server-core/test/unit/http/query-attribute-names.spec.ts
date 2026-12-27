@@ -255,7 +255,7 @@ describe('the attribute names of a list read', () => {
         });
 
         // every name under which a list answers a value, the keys of the
-        // stored documents and maps among them
+        // maps among them
         const names = new Set<string>();
 
         for (const [name, schema] of listed()) {
@@ -263,14 +263,10 @@ describe('the attribute names of a list read', () => {
                 readValueKeys((await read(suite.client, name, query)).data, '', names);
             }
 
-            // a column that holds no value yet may hold one later; one that
-            // holds a document is withheld by the keys of the document alone
+            // a column that holds no value yet may hold one later, and a
+            // stored document is withheld by the name of its column
             for (const field of [...readDefaultFieldNames(schema) ?? [], ...schema.fields.allowed]) {
-                const isDocument = [...names].some((item) => item.startsWith(`${field}.`));
-
-                if (!isDocument) {
-                    names.add(field);
-                }
+                names.add(field);
             }
         }
 
@@ -288,8 +284,8 @@ describe('the attribute names of a list read', () => {
 
     // Whichever way a list settles an attribute names policy (field by
     // field, or row by row), it never answers a value under a name the
-    // policy withholds: a key its query does not project, the keys of a
-    // stored document and of a map included.
+    // policy withholds: a key its query does not project and the keys of a
+    // map included.
     it.each(schemaRegistry.getAll().map((schema) => [`${schema.name}`, schema] as const))(
         'should answer a %s list with the allowed name alone',
         async (name, schema) => {

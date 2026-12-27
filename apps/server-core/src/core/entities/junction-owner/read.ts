@@ -10,9 +10,9 @@ import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
     redactUnreachedRelations,
+    schemaRegistry,
     widenToSchema,
 } from '../../query/index.ts';
 import { loadJunctionOwners, readJunctionOwner } from './module.ts';
@@ -37,7 +37,7 @@ export async function readJunctionCollection<T extends Record<string, any>>(
             names: options.names,
             realmAttributeName: options.ownerRealmKey,
             widen: widenToSchema(schema),
-            fields: gateFieldsOf(schema),
+            fields: { schema, registry: schemaRegistry },
             execute: (parsed) => options.repository.findMany(parsed),
             prepare: definition ? (rows) => loadJunctionOwners(rows, definition) : undefined,
             recordTarget: (row, scope, owners) => ({

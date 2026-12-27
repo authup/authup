@@ -103,10 +103,6 @@ function isMapField(name: string, options: QueryFieldsOptions): boolean {
     for (let i = 0; current && i < segments.length; i++) {
         const segment = segments[i]!;
 
-        if (current.name && options.objects?.[current.name]?.includes(segment)) {
-            return true;
-        }
-
         if (current.fields.allowed.includes(`${segment}.*`)) {
             return i === segments.length - 1;
         }
@@ -123,8 +119,9 @@ function isMapField(name: string, options: QueryFieldsOptions): boolean {
 
 /**
  * Whether every field the query projects stands for one attribute name. A
- * whole map (`attributes`) or an object column holds keys only its rows
- * tell, and a grouped or undecoded query projects no field.
+ * whole map (`attributes`) holds keys only its rows tell, and a grouped or
+ * undecoded query projects no field. A column that stores a document is one
+ * field: its name is judged, not the keys of the document.
  */
 function isQueryGateable(query: IQuery, options: QueryFieldsOptions): boolean {
     if (!query.fields || query.fields.value.length === 0 || isGroupedQuery(query)) {

@@ -35,13 +35,16 @@ field:
 - A `filter` or `sort` key the policy withholds selects no record through that
   permission. Before, it was not judged at all.
 - `page[limit]`, `page[offset]` and `meta.total` are exact.
+- A column that stores a document (an event's `data`, an identity provider's
+  `tls`) is one field. A policy withholds it by the name of the column, no
+  longer by a key inside the document (`data.changed`).
 
 The same holds for a single user or client record: a withheld field is left
 out, where the read was refused with a `403` before. Other record reads still
 refuse a record that carries a withheld field.
 
 Still decided per record, with every key of it: a read of the whole
-`attributes` map or of an event's `data`, a withheld field of an included
+`attributes` map, a withheld field of an included
 relation, lists of policies, session tokens and consents, and of user and role
 attributes. A statistic (`@stats`) is not decided per record: for such a caller
 it counts the caller's own records alone, as before.

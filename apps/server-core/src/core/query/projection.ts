@@ -6,7 +6,6 @@
  */
 
 import { readQueryKeys } from '@authup/access';
-import type { QueryFieldsOptions } from '@authup/access';
 import { flattenObject, isObject } from '@authup/kit';
 import {
     Field,
@@ -16,7 +15,6 @@ import {
 } from '@rapiq/core';
 import type { IQuery, Schema } from '@rapiq/core';
 import { EntityType } from '@authup/core-kit';
-import { schemaRegistry } from './module.ts';
 import type { RecordCheckFields } from './types.ts';
 
 /**
@@ -34,28 +32,6 @@ export class ReachCheckField extends Field {}
  * A schema named here declares its default columns.
  */
 export const RECORD_CHECK_FIELDS: RecordCheckFields = { [EntityType.USER]: ['email'] };
-
-/**
- * The columns that hold a stored document, by entity type: an object whose
- * keys a row tells. A read that projects one is decided per row.
- */
-const OBJECT_FIELDS: Record<string, string[]> = {
-    [EntityType.EVENT]: ['data'],
-    [EntityType.IDENTITY_PROVIDER]: ['tls'],
-};
-
-/**
- * The `fields` of a `scopeQuery` over rows of the schema: its attribute
- * names policies are settled field by field. Not for a list whose rows carry
- * a key the query does not project, which no field verdict covers.
- */
-export function gateFieldsOf(schema: Schema<any>): QueryFieldsOptions {
-    return {
-        schema,
-        registry: schemaRegistry,
-        objects: OBJECT_FIELDS,
-    };
-}
 
 /**
  * The columns an unprojected join of the schema loads (its defaults, else

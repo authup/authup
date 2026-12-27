@@ -40,8 +40,8 @@ import { UserCredentialsService } from '../../authentication/credential/entities
 import type { IUserRepository, IUserService } from './types.ts';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
+    schemaRegistry,
     trimReachCheckFields,
     widenSparseRootProjection,
     widenToSchema,
@@ -103,7 +103,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                 eq('id', actor.identity.data.id) :
                 null,
             widen: widenToSchema(userSchema),
-            fields: gateFieldsOf(userSchema),
+            fields: { schema: userSchema, registry: schemaRegistry },
             retain: ['id'],
         });
     }
@@ -207,7 +207,7 @@ export class UserService extends AbstractEntityService implements IUserService {
             decoded,
             actor.permissionEvaluator,
             { name: permissionNames },
-            { fields: gateFieldsOf(userSchema), ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null },
+            { fields: { schema: userSchema, registry: schemaRegistry }, ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null },
         );
 
         const parsed = widenSparseRootProjection(decoded, userSchema, ['realmId', 'id']);

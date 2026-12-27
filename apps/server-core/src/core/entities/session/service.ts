@@ -34,9 +34,9 @@ import { SESSION_FILTER_KEYS } from '../../authentication/index.ts';
 import type { ISessionService, SessionDeleteManyOptions, SessionDeleteManyResult } from './types.ts';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
     redactUnreachedRelations,
+    schemaRegistry,
     widenToSchema,
 } from '../../query/index.ts';
 import { sessionSchema } from './schema.ts';
@@ -76,7 +76,7 @@ export class SessionService extends AbstractEntityService implements ISessionSer
                 null,
             selfService: true,
             widen: widenToSchema(sessionSchema),
-            fields: gateFieldsOf(sessionSchema),
+            fields: { schema: sessionSchema, registry: schemaRegistry },
             retain: ['sub', 'subKind'],
         });
     }

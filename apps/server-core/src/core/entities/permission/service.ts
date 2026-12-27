@@ -41,8 +41,8 @@ import type { IPermissionRepository, IPermissionService } from './types.ts';
 import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
+    schemaRegistry,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -74,7 +74,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(permissionSchema),
-    fields: gateFieldsOf(permissionSchema),
+    fields: { schema: permissionSchema, registry: schemaRegistry },
     clientAttributeName: 'clientId',
 };
 

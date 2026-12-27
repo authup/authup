@@ -38,8 +38,8 @@ import type { IPathRepository, IPathService, PathReadOptions } from './types.ts'
 import { assertPathBounds, buildPathForParent } from './helpers.ts';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
+    schemaRegistry,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -59,7 +59,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(pathSchema),
-    fields: gateFieldsOf(pathSchema),
+    fields: { schema: pathSchema, registry: schemaRegistry },
 };
 
 export class PathService extends AbstractEntityService implements IPathService {

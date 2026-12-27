@@ -31,9 +31,9 @@ import {
 } from '@authup/server-kit';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
     redactUnreachedRelations,
+    schemaRegistry,
     widenSparseRootProjection,
 } from '../../query/index.ts';
 import { assertCapabilitySubjectRealmReach } from './helpers.ts';
@@ -73,7 +73,7 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
             parsed,
             actor.permissionEvaluator,
             { name: READ_PERMISSION_NAMES },
-            { fields: gateFieldsOf(clientTokenExchangeCapabilitySchema) },
+            { fields: { schema: clientTokenExchangeCapabilitySchema, registry: schemaRegistry } },
         );
 
         parsed = compiled.query;

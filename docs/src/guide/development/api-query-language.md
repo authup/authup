@@ -163,7 +163,7 @@ maximum and has to page. The response's `meta.total` is the count before
 pagination, and it is exact wherever authorization can run as a `WHERE` clause.
 Where a policy cannot be expressed as one (a consensus of policies, a custom
 policy type), and for an attribute names policy on a read whose fields do not
-name every key (the whole `attributes` map, an event's `data`, a withheld field
+name every key (the whole `attributes` map, a withheld field
 of an included relation, a list of policies, session tokens or consents, of user
 or role attributes), the
 rows of a page are checked one by one and `meta.total` stays the count of candidate rows: an upper bound on what

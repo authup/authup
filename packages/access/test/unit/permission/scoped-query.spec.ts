@@ -535,7 +535,7 @@ describe('scopeQuery', () => {
 
         const schema = defineSchema<Record<string, any>>({
             name: 'post',
-            fields: { default: ['id', 'title', 'salary', 'document'], allowed: ['attributes.*'] },
+            fields: { default: ['id', 'title', 'salary'], allowed: ['attributes.*'] },
         });
 
         const names = ['post_read'];
@@ -601,7 +601,6 @@ describe('scopeQuery', () => {
 
         it.each([
             ['a whole map', project('id', 'attributes'), {}],
-            ['an object column', project('id', 'document'), { objects: { post: ['document'] } }],
             ['no field', new Query({}), {}],
         ])('decides per row when the query projects %s', async (_name, query, options) => {
             const scope = await scopeQuery(query, await create([['withheld']]), { names, fields: { schema, ...options } });

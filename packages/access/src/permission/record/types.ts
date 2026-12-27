@@ -88,11 +88,6 @@ export type QueryFieldsOptions = {
      * recognize a whole map of a related row.
      */
     registry?: SchemaRegistry,
-    /**
-     * The columns that hold an object (a stored document), by the name of
-     * their schema. A row tells its keys like those of a map.
-     */
-    objects?: Record<string, string[]>,
 };
 
 export type QueryReachOptions = {

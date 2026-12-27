@@ -28,8 +28,8 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
+    schemaRegistry,
     trimReachCheckFields,
     widenSparseRootProjection,
 } from '../../query/index.ts';
@@ -120,7 +120,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
             realmAttributeName: 'userRealmId',
-        }, { fields: gateFieldsOf(identityProviderAccountSchema), ownership: self });
+        }, { fields: { schema: identityProviderAccountSchema, registry: schemaRegistry }, ownership: self });
 
         if (compiled.verdict !== 'post') {
             let scoped = compiled.query;

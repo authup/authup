@@ -28,8 +28,8 @@ import { AbstractEntityService } from '@authup/server-kit';
 import type { IScopeRepository, IScopeService } from './types.ts';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
+    schemaRegistry,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -50,7 +50,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(scopeSchema),
-    fields: gateFieldsOf(scopeSchema),
+    fields: { schema: scopeSchema, registry: schemaRegistry },
 };
 
 export class ScopeService extends AbstractEntityService implements IScopeService {

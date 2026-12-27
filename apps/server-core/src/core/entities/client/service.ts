@@ -54,9 +54,9 @@ import { CLIENT_READ_PERMISSIONS } from './constants.ts';
 import { removeClientOwnedDefinitions } from './owned.ts';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
     redactUnreachedRelations,
+    schemaRegistry,
     widenSparseRootProjection,
     widenToSchema,
 } from '../../query/index.ts';
@@ -118,7 +118,7 @@ export type ClientServiceContext = {
 const READ_SCOPE: ScopeQueryOptions = {
     names: CLIENT_READ_PERMISSIONS,
     widen: widenToSchema(clientSchema),
-    fields: gateFieldsOf(clientSchema),
+    fields: { schema: clientSchema, registry: schemaRegistry },
 };
 
 export class ClientService extends AbstractEntityService implements IClientService {
@@ -227,7 +227,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
             decoded,
             actor.permissionEvaluator,
             { name: CLIENT_READ_PERMISSIONS },
-            { fields: gateFieldsOf(clientSchema), ownership: actor.identity && actor.identity.type === 'client' ? eq('id', actor.identity.data.id) : null },
+            { fields: { schema: clientSchema, registry: schemaRegistry }, ownership: actor.identity && actor.identity.type === 'client' ? eq('id', actor.identity.data.id) : null },
         );
 
         const parsed = widenSparseRootProjection(decoded, clientSchema, ['realmId', 'id']);

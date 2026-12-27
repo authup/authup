@@ -102,9 +102,9 @@ import type {
 import type { WebauthnContext } from './webauthn.ts';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
     redactUnreachedRelations,
+    schemaRegistry,
     widenSparseRootProjection,
 } from '../../query/index.ts';
 import { userAuthenticatorSchema } from './schema.ts';
@@ -230,7 +230,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 decoded,
                 actor.permissionEvaluator,
                 { name: PermissionName.USER_AUTHENTICATOR_READ },
-                { fields: gateFieldsOf(userAuthenticatorSchema), ownership },
+                { fields: { schema: userAuthenticatorSchema, registry: schemaRegistry }, ownership },
             );
 
         const parsed = compiled.query;

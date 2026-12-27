@@ -197,14 +197,16 @@ and decoding, adapters only execute.
   rows carries their condition (`Field.condition`), and the keys the query
   filters and sorts by narrow the rows. Totals stay exact. Decided per row
   instead, by the keys a row carries (`readRequestAttributeNames`): a read of
-  a whole map or a stored document (`OBJECT_FIELDS`), a withheld field of an
+  a whole map, a withheld field of an
   included relation (its condition is read against the related row), a reach
   that stays `post`. A statistic passes no fields and narrows a `post` reach
   to the own rows. **A list whose rows carry a key the query
   does not project (policies, session tokens, consents) passes no `fields`**:
   no field verdict covers such a key. `query-attribute-names.spec.ts` reads
   every list under an allowlist and a denylist and fails on a value under a
-  withheld name. Of the record reads, the user and client ones are gated.
+  withheld name. A column that stores a document (an event's `data`) is one
+  field: its name is judged, never the keys of the document. Of the record
+  reads, the user and client ones are gated.
 - **A key an attribute store serves declares no type**, so its operand
   decodes as text (`coerce: false`) and the schema's
   `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled

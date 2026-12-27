@@ -42,8 +42,8 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
+    schemaRegistry,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -69,7 +69,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(trustAnchorSchema),
-    fields: gateFieldsOf(trustAnchorSchema),
+    fields: { schema: trustAnchorSchema, registry: schemaRegistry },
 };
 
 export class TrustAnchorService extends AbstractEntityService implements ITrustAnchorService {

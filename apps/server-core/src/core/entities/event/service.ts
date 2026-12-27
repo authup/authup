@@ -47,8 +47,8 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
+    schemaRegistry,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -203,7 +203,7 @@ export class EventService extends AbstractEntityService implements IEventService
                 null,
             selfService: true,
             widen: widenToSchema(eventSchema),
-            fields: gateFieldsOf(eventSchema),
+            fields: { schema: eventSchema, registry: schemaRegistry },
             retain: ['actorId', 'actorType'],
         });
     }

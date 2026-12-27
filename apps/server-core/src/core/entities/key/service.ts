@@ -55,8 +55,8 @@ import type {
 } from './types.ts';
 import {
     decodeQuery,
-    gateFieldsOf,
     readRequestAttributeNames,
+    schemaRegistry,
     trimReachCheckFields,
     widenToSchema,
 } from '../../query/index.ts';
@@ -80,7 +80,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(keySchema),
-    fields: gateFieldsOf(keySchema),
+    fields: { schema: keySchema, registry: schemaRegistry },
 };
 
 export class KeyService extends AbstractEntityService implements IKeyService {
