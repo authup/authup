@@ -11,18 +11,9 @@ import {
     evaluateRecordOneOf,
     isPermissionAttributesError,
 } from '@authup/access';
-import type { IPermissionEvaluator, PolicyInput } from '@authup/access';
-import type { IQuery, Schema } from '@rapiq/core';
-import { readRecordAttributeNames, readRequestAttributeNames } from './names.ts';
+import type { IPermissionEvaluator } from '@authup/access';
+import { readRecordAttributeNames } from './names.ts';
 import type { RecordReadContext } from './types.ts';
-
-/** The policy data the per-row check of a list read judges a row of the schema by. */
-export function buildRequestPolicyData(row: Record<string, any>, schema: Schema<any>, query: IQuery): PolicyInput {
-    return {
-        [BuiltInPolicyType.ATTRIBUTES]: row,
-        [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, schema, query),
-    };
-}
 
 /**
  * The gate of a record read: throws unless the actor reaches the record, and

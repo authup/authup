@@ -30,8 +30,8 @@ import {
     retryOnStaleRow,
 } from '@authup/server-kit';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     redactUnreachedRelations,
     widenSparseRootProjection,
@@ -98,7 +98,10 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
             const reached = await reachesRecordOneOf(actor.permissionEvaluator, {
                 name: READ_PERMISSION_NAMES,
                 realm: entity.realmId,
-                data: buildRequestPolicyData(entity, clientTokenExchangeCapabilitySchema, parsed),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, clientTokenExchangeCapabilitySchema, parsed),
+                },
             });
 
             if (!reached) {

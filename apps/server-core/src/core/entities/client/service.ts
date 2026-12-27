@@ -50,8 +50,8 @@ import type { ClientSecretRotateResult, IClientRepository, IClientService } from
 import { CLIENT_READ_PERMISSIONS } from './constants.ts';
 import { removeClientOwnedDefinitions } from './owned.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     redactUnreachedRelations,
     widenSparseRootProjection,
@@ -179,7 +179,10 @@ export class ClientService extends AbstractEntityService implements IClientServi
             execute: (scoped) => this.repository.findMany(scoped),
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
-                data: buildRequestPolicyData(row, clientSchema, scope.query),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: row,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, clientSchema, scope.query),
+                },
             }),
             finish: async (rows, scope) => {
                 // before the trim: the secret is decrypted by the row's encryption

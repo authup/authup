@@ -101,8 +101,8 @@ import type {
 } from './types.ts';
 import type { WebauthnContext } from './webauthn.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     redactUnreachedRelations,
     schemaRegistry,
@@ -281,7 +281,10 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             const reached = await reachesRecord(actor.permissionEvaluator, {
                 name: PermissionName.USER_AUTHENTICATOR_READ,
                 realm: entity.realmId,
-                data: buildRequestPolicyData(entity, userAuthenticatorSchema, widened),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, userAuthenticatorSchema, widened),
+                },
             });
 
             if (!reached) {

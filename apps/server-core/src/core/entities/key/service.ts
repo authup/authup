@@ -54,8 +54,8 @@ import type {
     KeyServiceReadOptions,
 } from './types.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
@@ -125,7 +125,10 @@ export class KeyService extends AbstractEntityService implements IKeyService {
             execute: (scoped) => this.repository.findMany(scoped),
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
-                data: buildRequestPolicyData(row, keySchema, scope.query),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: row,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, keySchema, scope.query),
+                },
             }),
             finish: (rows, scope) => {
                 for (const row of rows) {

@@ -39,9 +39,9 @@ import {
 import { UserCredentialsService } from '../../authentication/credential/entities/user/module.ts';
 import type { IUserRepository, IUserService } from './types.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
     readRecordAttributeNames,
+    readRequestAttributeNames,
     readWithheldAttributes,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -150,7 +150,10 @@ export class UserService extends AbstractEntityService implements IUserService {
                     PermissionName.USER_DELETE,
                 ],
                 realm: entity.realmId,
-                data: buildRequestPolicyData(entity, userSchema, scope.query),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, userSchema, scope.query),
+                },
             });
 
             if (!reached) {

@@ -45,8 +45,8 @@ import { POLICY_KEYS, PolicyAttributesValidator } from './attributes-validator.t
 import { assertPolicyResource } from './resource.ts';
 import type { IPolicyRepository, IPolicyService, PolicyGetOneOptions } from './types.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     redactUnreachedRelations,
     widenToSchema,
@@ -170,7 +170,10 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
                 client: row.clientId ?? null,
-                data: buildRequestPolicyData(row, policySchema, scope.query),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: row,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, policySchema, scope.query),
+                },
             }),
             finish: (rows, scope) => redactUnreachedRelations(rows, scope.query, policySchema, actor),
         });

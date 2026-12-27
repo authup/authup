@@ -32,8 +32,8 @@ import { AbstractEntityService } from '@authup/server-kit';
 import type { IRoleRepository, IRoleService } from './types.ts';
 import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
@@ -101,7 +101,10 @@ export class RoleService extends AbstractEntityService implements IRoleService {
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
                 client: row.clientId ?? null,
-                data: buildRequestPolicyData(row, roleSchema, scope.query),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: row,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, roleSchema, scope.query),
+                },
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),
         });

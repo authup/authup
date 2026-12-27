@@ -28,8 +28,8 @@ import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -154,7 +154,10 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
             const reached = await reachesRecord(actor.permissionEvaluator, {
                 name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
                 realm: entity.userRealmId,
-                data: buildRequestPolicyData(entity, identityProviderAccountSchema, widened),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, identityProviderAccountSchema, widened),
+                },
             });
 
             if (!reached) {

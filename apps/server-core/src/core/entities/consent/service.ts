@@ -37,8 +37,8 @@ import type {
     IConsentService,
 } from './types.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -151,7 +151,10 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
             const reached = await reachesRecord(actor.permissionEvaluator, {
                 name: PermissionName.CONSENT_READ,
                 realm: entity.realmId,
-                data: buildRequestPolicyData(entity, consentSchema, widened),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, consentSchema, widened),
+                },
             });
 
             if (!reached) {

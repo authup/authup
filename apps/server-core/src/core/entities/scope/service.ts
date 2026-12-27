@@ -27,8 +27,8 @@ import type { IRealmRepository } from '../realm/types.ts';
 import { AbstractEntityService } from '@authup/server-kit';
 import type { IScopeRepository, IScopeService } from './types.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
@@ -82,7 +82,10 @@ export class ScopeService extends AbstractEntityService implements IScopeService
             execute: (scoped) => this.repository.findMany(scoped),
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
-                data: buildRequestPolicyData(row, scopeSchema, scope.query),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: row,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scopeSchema, scope.query),
+                },
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),
         });

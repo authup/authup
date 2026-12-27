@@ -40,8 +40,8 @@ import { AbstractEntityService } from '@authup/server-kit';
 import type { IPermissionRepository, IPermissionService } from './types.ts';
 import { applyOwningClientRealm, findClientOwnedRowByKey, findClientOwnedRowForSave } from '../client/owner-realm.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
@@ -126,7 +126,10 @@ export class PermissionService extends AbstractEntityService implements IPermiss
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
                 client: row.clientId ?? null,
-                data: buildRequestPolicyData(row, permissionSchema, scope.query),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: row,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, permissionSchema, scope.query),
+                },
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),
         });

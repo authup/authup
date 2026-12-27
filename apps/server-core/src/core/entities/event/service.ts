@@ -46,8 +46,8 @@ import type {
     IEventService,
 } from './types.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
@@ -244,7 +244,10 @@ export class EventService extends AbstractEntityService implements IEventService
             const reached = await reachesRecord(actor.permissionEvaluator, {
                 name: PermissionName.EVENT_READ,
                 realm: entity.realmId,
-                data: buildRequestPolicyData(entity, eventSchema, scope.query),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, eventSchema, scope.query),
+                },
             });
 
             if (reached) {

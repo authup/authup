@@ -41,8 +41,8 @@ import type {
     TrustAnchorServiceReadOptions,
 } from './types.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     trimReachCheckFields,
     widenToSchema,
@@ -114,7 +114,10 @@ export class TrustAnchorService extends AbstractEntityService implements ITrustA
             execute: (scoped) => this.repository.findMany(scoped),
             recordTarget: (row, scope) => ({
                 realm: row.realmId,
-                data: buildRequestPolicyData(row, trustAnchorSchema, scope.query),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: row,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, trustAnchorSchema, scope.query),
+                },
             }),
             finish: (rows, scope) => trimReachCheckFields(rows, scope.query),
         });

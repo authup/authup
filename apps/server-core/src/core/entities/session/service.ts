@@ -34,8 +34,8 @@ import type { ISessionManager, ISessionRepository } from '../../authentication/i
 import { SESSION_FILTER_KEYS } from '../../authentication/index.ts';
 import type { ISessionService, SessionDeleteManyOptions, SessionDeleteManyResult } from './types.ts';
 import {
-    buildRequestPolicyData,
     decodeQuery,
+    readRequestAttributeNames,
     readWithheldAttributes,
     redactUnreachedRelations,
     schemaRegistry,
@@ -117,7 +117,10 @@ export class SessionService extends AbstractEntityService implements ISessionSer
             const reached = await reachesRecord(actor.permissionEvaluator, {
                 name: PermissionName.SESSION_READ,
                 realm: entity.realmId,
-                data: buildRequestPolicyData(entity, sessionSchema, scope.query),
+                data: {
+                    [BuiltInPolicyType.ATTRIBUTES]: entity,
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, sessionSchema, scope.query),
+                },
             });
 
             if (!reached) {
