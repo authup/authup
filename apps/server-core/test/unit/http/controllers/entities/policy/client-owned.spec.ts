@@ -117,14 +117,14 @@ describe('client-owned policies', () => {
     it('attaches the global system.default even when a realm or client policy shares the name', async () => {
         const { data: realm } = await suite.client.realm.create(createFakeRealm());
 
-        await suite.client.policy.create(createFakeTimePolicy({
+        const { data: realmPolicy } = await suite.client.policy.create(createFakeTimePolicy({
             name: SystemPolicyName.DEFAULT,
             realmId: realm.id,
         }));
 
         const { data: owner } = await suite.client.client.create(createFakeClient());
 
-        await suite.client.policy.create(createFakeTimePolicy({
+        const { data: clientPolicy } = await suite.client.policy.create(createFakeTimePolicy({
             name: SystemPolicyName.DEFAULT,
             clientId: owner.id,
         }));
@@ -148,6 +148,11 @@ describe('client-owned policies', () => {
 
         expect(global.data).toHaveLength(1);
         expect(links.data[0].policyId).toEqual(global.data[0].id);
+
+        // a server database is shared by every spec file, and others look the
+        // global policy up by this name
+        await suite.client.policy.delete(realmPolicy.id);
+        await suite.client.policy.delete(clientPolicy.id);
     });
     describe('a name key (#4059)', () => {
         const headers = {
