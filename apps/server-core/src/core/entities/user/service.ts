@@ -484,6 +484,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                             ...next,
                             ...requested,
                             email: typeof requested.email === 'undefined' ? storedEmail : requested.email,
+                            ...(emailChanged ? { emailVerified: false } : {}),
                         }, { realm: (row) => row.realmId }),
                         selfData,
                     });

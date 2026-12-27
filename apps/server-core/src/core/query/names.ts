@@ -6,17 +6,37 @@
  */
 
 import { readQueryKeys } from '@authup/access';
+import { EntityType } from '@authup/core-kit';
 import { isObject } from '@authup/kit';
 import type { IQuery, Schema } from '@rapiq/core';
 import { schemaRegistry } from './module.ts';
 import { ReachCheckField } from './projection.ts';
 
+/**
+ * The summary (`id`, `name`, `displayName`) of the application a row belongs
+ * to. The repository always joins it, so the schema declares no relation.
+ */
+const CLIENT_SUMMARY_SCHEMAS: string[] = [EntityType.CONSENT, EntityType.SESSION_TOKEN];
+
+function resolveRelationSchema(schema: Schema<any> | undefined, key: string): Schema<any> | undefined {
+    if (!schema) {
+        return undefined;
+    }
+
+    if (key === 'client' && schema.name && CLIENT_SUMMARY_SCHEMAS.includes(schema.name)) {
+        return schemaRegistry.get(EntityType.CLIENT);
+    }
+
+    return schema.hasRelationDeclaration(key) ? schemaRegistry.get(schema.mapSchema(key)) : undefined;
+}
+
 function collectNames(row: Record<string, any>, schema: Schema<any> | undefined, prefix: string, output: string[]): void {
     for (const [key, value] of Object.entries(row)) {
         const name = `${prefix}${key}`;
+        const relation = isObject(value) ? resolveRelationSchema(schema, key) : undefined;
 
-        if (isObject(value) && schema?.hasRelationDeclaration(key)) {
-            collectNames(value, schemaRegistry.get(schema.mapSchema(key)), `${name}.`, output);
+        if (relation) {
+            collectNames(value, relation, `${name}.`, output);
         } else if (isObject(value) && schema?.fields.allowed.includes(`${key}.*`)) {
             output.push(...Object.keys(value).map((item) => `${name}.${item}`));
         } else {

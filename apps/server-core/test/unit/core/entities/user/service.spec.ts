@@ -995,6 +995,17 @@ describe('core/entities/user/service', () => {
                 await expect(service.update(id, { password: 'new-password-1' }, actor)).rejects.toBeInstanceOf(PermissionError);
             });
 
+            it('should judge the verification an address change resets', async () => {
+                const { id } = repository.seed(createFakeUser({
+                    realmId: realmRepository.getMasterRealm().id,
+                    emailVerified: true,
+                }));
+                const actor = buildActor(PermissionName.USER_UPDATE, { names: ['emailVerified'], invert: true });
+
+                await expect(service.update(id, { email: 'other@example.com' }, actor)).rejects.toBeInstanceOf(PermissionError);
+                await expect(service.update(id, { displayName: 'New' }, actor)).resolves.toMatchObject({ displayName: 'New' });
+            });
+
             it('should delete a user whose address the policy withholds', async () => {
                 const { id } = seedUser();
 

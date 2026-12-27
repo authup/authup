@@ -316,6 +316,17 @@ describe('core/query/projection', () => {
         });
     });
 
+    describe('the client summary of a row', () => {
+        it.each([EntityType.SESSION_TOKEN, EntityType.CONSENT])('should name its fields on a %s', async (type) => {
+            const schema = schemaRegistry.get(type)!;
+            const row = { id: 1, client: { id: 2, name: 'a' } };
+            const names = ['id', 'client.id', 'client.name'];
+
+            expect(readRecordAttributeNames(row, schema)).toEqual(names);
+            expect(readRequestAttributeNames(row, schema, await decodeQuery({}, { schema }))).toEqual(names);
+        });
+    });
+
     describe('trimReachCheckFields', () => {
         it('should remove the root columns the widening added, not the required ones', async () => {
             const parsed = await decodeQuery({ fields: 'id' }, { schema: roleSchema });

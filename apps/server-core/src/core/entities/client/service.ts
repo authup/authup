@@ -506,12 +506,25 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 const before: Partial<Client> = { ...stored };
                 const next = this.repository.merge(stored, dropEchoes(input));
 
+                // Before the check: the secret a changed method generates or
+                // clears is a change of the update too.
+                if (next.authMethod === ClientAuthMethod.SECRET) {
+                    if (!next.secret) {
+                        input.secret = credentialsService.generateSecret();
+                        next.secret = input.secret;
+                    }
+                } else {
+                    next.secret = null;
+                    next.secretHashed = false;
+                    next.secretEncrypted = false;
+                }
+
                 if (!isSelfEdit) {
                     await this.evaluateUpdate(actor, PermissionName.CLIENT_UPDATE, before, next, { realm: (row) => row.realmId });
 
                     // A client already holds its own secret, so replacing it
                     // takes no authority over what the client delegates.
-                    const changes = dropEchoes(input);
+                    const changes = dropEchoes(validated);
                     const changesAuthentication = TOKEN_EXCHANGE_AUTHENTICATION_KEYS
                         .filter((key) => !isOwnClient || key !== 'secret')
                         .some((key) => changes[key] !== undefined);
@@ -525,20 +538,6 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 // second pooled connection while that one is pinned (#3526).
                 if (validated.pathId) {
                     await assertPathAssignable(this.pathRepository, validated.pathId, stored.realmId);
-                }
-
-                if (next.authMethod === ClientAuthMethod.SECRET) {
-                    if (!input.secret && !next.secret) {
-                        input.secret = credentialsService.generateSecret();
-                    }
-
-                    if (input.secret) {
-                        next.secret = await credentialsService.protect(input.secret, next);
-                    }
-                } else {
-                    next.secret = null;
-                    next.secretHashed = false;
-                    next.secretEncrypted = false;
                 }
 
                 const patch = dropEchoes(input);

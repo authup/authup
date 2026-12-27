@@ -73,6 +73,49 @@ describe('core/entities/client/service', () => {
         });
     });
 
+    describe('CLIENT_UPDATE grant with a policy withholding the secret', () => {
+        const createActor = () => {
+            const actor = createAllowAllActor();
+
+            actor.permissionEvaluator.setBehavior((call) => {
+                const names = call.ctx.data?.get<string[]>(BuiltInPolicyType.ATTRIBUTE_NAMES);
+
+                if (call.method === 'evaluate' && names?.includes('secret')) {
+                    throw PermissionError.denied('secret');
+                }
+            });
+
+            return actor;
+        };
+
+        const seed = (data: Partial<Client>) => repository.seed(createFakeClient({
+            realmId: randomUUID(),
+            secretHashed: false,
+            secretEncrypted: false,
+            ...data,
+        }));
+
+        it('should refuse an update that generates a secret', async () => {
+            const { id } = seed({ authMethod: 'none', secret: null });
+
+            await expect(service.update(id, { authMethod: 'secret' }, createActor())).rejects.toBeInstanceOf(PermissionError);
+            expect((await repository.findOneBy({ id }))!.secret).toBeNull();
+        });
+
+        it('should refuse an update that clears the secret', async () => {
+            const { id } = seed({ authMethod: 'secret', secret: 'stored' });
+
+            await expect(service.update(id, { authMethod: 'none' }, createActor())).rejects.toBeInstanceOf(PermissionError);
+            expect((await repository.findOneBy({ id }))!.secret).toEqual('stored');
+        });
+
+        it('should allow an update that leaves the secret alone', async () => {
+            const { id } = seed({ authMethod: 'secret', secret: 'stored' });
+
+            await expect(service.update(id, { displayName: 'New' }, createActor())).resolves.toMatchObject({ displayName: 'New' });
+        });
+    });
+
     const buildSelfActor = (clientId: string): FakeActorContext => {
         const realmId = randomUUID();
 
